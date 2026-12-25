@@ -6,6 +6,7 @@ import {
   type ItemKey,
   type ItemView,
   MAX_WAIT_SECONDS,
+  type ProblemCode,
   ProblemError,
   type QtiValue,
   type ResponseId,
@@ -18,17 +19,10 @@ import { Countdown } from "./countdown.js";
 import {
   asError,
   ControllerClosedError,
-  NoItemOnScreenError,
-  OtherItemOnScreenError,
+  ItemNotOnScreenError,
   UnsentResponseError,
 } from "./errors.js";
-import {
-  base64,
-  fileData,
-  fileReference,
-  givenFile,
-  withFileData,
-} from "./file-response.js";
+import { fileData, givenFile, withFileData } from "./file-response.js";
 import type { Highlighting } from "./highlight-holding.js";
 import type { Highlight } from "./highlights.js";
 import {
@@ -41,10 +35,19 @@ import {
   isAnswer,
   isRefusedChange,
   isRefusedRetrieval,
+  MAX_TIMER_MILLISECONDS,
+  refusalCode,
   RepeatedRequests,
 } from "./repeated-requests.js";
-import { saveIdentifier, SaveQueue } from "./save-queue.js";
-import { deviceStore, type HeldSave, type SaveStore } from "./save-store.js";
+import {
+  type Answer,
+  emptied,
+  newest,
+  saveIdentifier,
+  SaveQueue,
+  type Version,
+} from "./save-queue.js";
+import { deviceStore, type SaveStore } from "./save-store.js";
 import type { Breaks, Snapshot } from "./snapshot.js";
 
 /**
@@ -55,13 +58,6 @@ import type { Breaks, Snapshot } from "./snapshot.js";
 const DEFAULT_WARNING_MINUTES = 5;
 
 /**
- * Maximum delay a timer keeps: the HTML standard takes a timer's delay
- * as a WebIDL `long`, and Node.js sets a longer delay to 1 ms. A retrieval
- * due later is scheduled for this delay, and runs early.
- */
-const MAX_TIMER_MILLISECONDS = 2_147_483_647;
-
-/**
  * A move the candidate asks for.
  */
 export type Move =
@@ -70,27 +66,19 @@ export type Move =
   | { readonly move: "item"; readonly item: ItemKey }
   | { readonly move: "end_test_part" };
 
-/** Whether `error` refuses a change to an item that has changed since. */
-function isOvertaken(error: unknown): boolean {
-  return (
-    error instanceof ProblemError &&
-    (error.problem.code === "stale_revision" ||
-      error.problem.code === "item_not_open")
-  );
-}
-
 /**
- * Whether `error` refuses a move, or the item, as the attempt shows none: it
- * has ended, or awaits a stage or a test part.
+ * The refusals of what the candidate asks for that something else has
+ * overtaken: the attempt stands at another item, at its end, or before a stage
+ * or a test part that it awaits, or the item has changed or closed.
  */
-function isMovedOn(error: unknown): boolean {
-  return (
-    error instanceof ProblemError &&
-    (error.problem.code === "attempt_not_in_progress" ||
-      error.problem.code === "awaiting_stage" ||
-      error.problem.code === "awaiting_opening")
-  );
-}
+const OVERTAKEN: ReadonlySet<ProblemCode | undefined> = new Set([
+  "attempt_not_in_progress",
+  "awaiting_opening",
+  "awaiting_stage",
+  "item_not_open",
+  "stale_position",
+  "stale_revision",
+]);
 
 /**
  * A function told of every new snapshot.
@@ -120,10 +108,11 @@ export interface OpenOptions {
  * interface and no DOM, and exposed as a {@link Snapshot}.
  *
  * The candidate's operations reach the kernel one after another, in the
- * order they are given. A response shows at once and is sent until the
- * kernel acknowledges or refuses it, through a closed page if need be, as
- * {@link SaveQueue} holds it; a play and a comment are sent in the same way
- * and not held on the device, and so are a move, a submission, and the end.
+ * order they are given, a response as it was given last. It shows at once and
+ * is sent until the kernel acknowledges or refuses it, through a closed page
+ * if need be, as {@link SaveQueue} holds it; a play and a comment are sent in
+ * the same way and not held on the device, and so are a move, a submission,
+ * and the end.
  *
  * The kernel decides where the attempt stands. Its state, position, and
  * timers arrive with every answer, and with those of the waiting request
@@ -132,7 +121,7 @@ export interface OpenOptions {
  * ```mermaid
  * stateDiagram-v2
  *   [*] --> Item: #present
- *   [*] --> Suspended: #begin
+ *   [*] --> Suspended: #adopt
  *   Item --> Item: #present
  *   Item --> Suspended: #adopt, without the item for a break
  *   Suspended --> Item: #adopt
@@ -173,25 +162,30 @@ export class AttemptController {
   /** Aborted by {@link AttemptController.close}. */
   readonly #closing = new AbortController();
   readonly #requests = new RepeatedRequests(this.#closing.signal, (outcome) => {
-    const isConnected = outcome !== "unanswered";
-    const isUnavailable = outcome === "unavailable";
-    const isTenantSuspended = outcome === "tenant_suspended";
-    if (
-      this.#snapshot.isConnected !== isConnected ||
-      this.#snapshot.isUnavailable !== isUnavailable ||
-      this.#snapshot.isTenantSuspended !== isTenantSuspended
-    ) {
-      this.#update({ isConnected, isUnavailable, isTenantSuspended });
-    }
+    this.#update({
+      isConnected: outcome !== "unanswered",
+      isUnavailable: outcome === "unavailable",
+      isTenantSuspended: outcome === "tenant_suspended",
+    });
   });
   readonly #countdown = new Countdown(() => this.#update());
   /** The latest revision known of each presented item's session. */
   readonly #revisions = new Map<ItemKey, number>();
+  /** The files asked for, but for those refused. */
+  readonly #files = new Map<FileId, Promise<Blob>>();
   #snapshot: Snapshot;
   /** The latest version of the attempt's state adopted. */
   #version = -1;
   /** The operations given so far, which run one after another. */
   #operations: Promise<void> = Promise.resolve();
+  /** The answer being sent, in which version, and what ends that. */
+  #delivery:
+    | {
+        readonly answer: Answer;
+        version: Version;
+        readonly ending: AbortController;
+      }
+    | undefined;
   /**
    * Whether the kernel last told of a suspension, a client's or a break, until
    * whose end it refuses every change. The snapshot may show it for longer:
@@ -220,11 +214,12 @@ export class AttemptController {
 
   private constructor(client: CandidateClient, store: SaveStore) {
     this.#client = client;
-    this.#saves = new SaveQueue(client.attempt, store, (failure) => {
-      this.#update({ failure });
+    this.#saves = new SaveQueue(client.attempt, store, (change) => {
+      this.#update(change);
     });
     this.#snapshot = {
       ...NO_ITEM,
+      ...this.#saves.shown(undefined),
       attempt: client.attempt,
       pnpDocument: client.pnpDocument,
       supports: client.supports,
@@ -239,11 +234,6 @@ export class AttemptController {
       untilOpening: undefined,
       breaks: undefined,
       timeWarningMinutes: DEFAULT_WARNING_MINUTES,
-      saves: {},
-      isHolding: false,
-      hasUnstored: false,
-      hasUnsent: false,
-      hasRefused: false,
       refusals: [],
       review: undefined,
       highlights: [],
@@ -279,15 +269,18 @@ export class AttemptController {
     const controller = new AttemptController(client, store);
     signal.addEventListener("abort", () => controller.close(), { once: true });
     let isBegun = false;
-    await controller.#saves.load((late) => {
+    await controller.#saves.load(() => {
       if (isBegun) {
-        controller.#sendAgain(late);
+        controller.#send(...controller.#saves.answers);
         controller.#update();
       }
     });
-    await controller.#begin();
+    await controller.#requests.send(
+      (signal) => controller.#showPosition(signal),
+      isRefusedRetrieval,
+    );
     isBegun = true;
-    controller.#sendAgain(controller.#saves.unsettled);
+    controller.#send(...controller.#saves.answers);
     // #follow reports its failure in the snapshot.
     void controller.#follow();
     return controller;
@@ -311,11 +304,13 @@ export class AttemptController {
 
   /**
    * Records `value` as the response `response` to `item`, with the `state` a
-   * portable custom interaction reports with it. The snapshot shows it at
-   * once as `accepted`, as `held` once it is stored on the device, and as
+   * portable custom interaction reports with it; or that state alone, where
+   * `value` is undefined, while the response stays as it is. The snapshot shows
+   * it at once as `accepted`, as `held` once it is stored on the device, and as
    * `saved` once the kernel acknowledges it. A value that holds a file, as
    * `fileValue` gives one, is uploaded, and then names the candidate file by
-   * its `id`.
+   * its `id`. A response given again before it is saved is sent as it was given
+   * last, and as before only where the kernel refuses that.
    *
    * A response to an item shown before, as text typed until the next item
    * arrived, is sent like any other, and the kernel decides whether that item
@@ -323,22 +318,31 @@ export class AttemptController {
    * during a break, or while a client has the attempt suspended, is held, and
    * saved once the attempt goes on.
    *
-   * Throws a {@link NoItemOnScreenError} or an {@link OtherItemOnScreenError}
-   * for an item that has not been shown, holding and sending nothing.
+   * Throws an {@link ItemNotOnScreenError} for an item that has not been
+   * shown, holding and sending nothing.
    */
   respond(
     item: ItemKey,
     response: ResponseId,
-    value: QtiValue,
+    value: QtiValue | undefined,
     state?: string,
   ): void {
     const { item: view, responses, states, brokenConstraints } = this.#snapshot;
     this.#requireShown(item);
-    const save = this.#saves.give({ item, response, value, state });
+    // The device keeps nothing of an attempt that has ended, whose refusal of
+    // the response follows at once.
+    const answer = this.#saves.give(
+      { item, response, value, state },
+      this.#snapshot.state !== "completed",
+    );
+    this.#endUpload((upload) => upload === answer);
     this.#update(
       view?.item === item
         ? {
-            responses: { ...responses, [response]: value },
+            responses:
+              value === undefined
+                ? responses
+                : { ...responses, [response]: value },
             states:
               state === undefined ? states : { ...states, [response]: state },
             brokenConstraints: Object.fromEntries(
@@ -349,15 +353,7 @@ export class AttemptController {
           }
         : {},
     );
-    // The device keeps nothing of an attempt that has ended, whose refusal of
-    // the response follows at once.
-    const held =
-      this.#snapshot.state === "completed"
-        ? Promise.resolve()
-        : this.#saves.hold(save).then(() => {
-            this.#update();
-          });
-    this.#send(save, held);
+    this.#send(answer);
   }
 
   /**
@@ -412,6 +408,26 @@ export class AttemptController {
   }
 
   /**
+   * The bytes of `file`, which a response of the attempt names by its `id`,
+   * during the attempt and in its review. The kernel is asked for them until
+   * it answers, and once however often this is called. Rejects with the
+   * refusal of the kernel or of an intermediary, after which a further call
+   * asks again.
+   */
+  file(file: FileId): Promise<Blob> {
+    let bytes = this.#files.get(file);
+    if (bytes === undefined) {
+      bytes = this.#requests.send(
+        (signal) => this.#client.file(file, { signal }),
+        isRefusedChange,
+      );
+      this.#files.set(file, bytes);
+      bytes.catch(() => this.#files.delete(file));
+    }
+    return bytes;
+  }
+
+  /**
    * The operations on the candidate's highlights and notes, once their
    * code has loaded, which it does at the first call; the snapshot shows
    * those the device holds soon after. They send nothing.
@@ -454,7 +470,7 @@ export class AttemptController {
     let isRepeated = false;
     return this.#repeat(async (signal) => {
       if (from === undefined) {
-        throw new NoItemOnScreenError();
+        throw new ItemNotOnScreenError();
       }
       if (this.#snapshot.item?.item === from) {
         this.#requireSent(from);
@@ -475,13 +491,7 @@ export class AttemptController {
         }
       } catch (error) {
         this.#showBrokenConstraints(error);
-        if (
-          !isMovedOn(error) &&
-          !(
-            error instanceof ProblemError &&
-            error.problem.code === "stale_position"
-          )
-        ) {
+        if (!OVERTAKEN.has(refusalCode(error))) {
           isRepeated ||= !isAnswer(error);
           throw error;
         }
@@ -515,7 +525,7 @@ export class AttemptController {
         );
       } catch (error) {
         this.#showBrokenConstraints(error);
-        if (isOvertaken(error)) {
+        if (OVERTAKEN.has(refusalCode(error))) {
           await this.#showPosition(signal);
         }
         throw error;
@@ -532,20 +542,17 @@ export class AttemptController {
    */
   end(): Promise<void> {
     return this.#repeat(async (signal) => {
-      if (this.#saves.hasUnsent()) {
+      if (this.#snapshot.unsentItems.length > 0) {
         throw new UnsentResponseError();
       }
       try {
         this.#complete(await this.#client.end({ signal }));
       } catch (error) {
         // Ended before, as by a request whose answer was lost.
-        if (
-          !(error instanceof ProblemError) ||
-          error.problem.code !== "attempt_not_in_progress"
-        ) {
+        if (!OVERTAKEN.has(refusalCode(error))) {
           throw error;
         }
-        this.#complete(await this.#client.state(undefined, { signal }));
+        await this.#showPosition(signal);
       }
     });
   }
@@ -658,6 +665,7 @@ export class AttemptController {
    */
   close(): void {
     this.#closing.abort();
+    this.#delivery?.ending.abort();
     clearTimeout(this.#renewal);
     this.#countdown.stop();
   }
@@ -675,12 +683,8 @@ export class AttemptController {
 
   /** Requires `item` to be the one on screen. */
   #requireOnScreen(item: ItemKey): void {
-    const { item: view } = this.#snapshot;
-    if (view === undefined) {
-      throw new NoItemOnScreenError();
-    }
-    if (view.item !== item) {
-      throw new OtherItemOnScreenError(item, view.item);
+    if (this.#snapshot.item?.item !== item) {
+      throw new ItemNotOnScreenError();
     }
   }
 
@@ -698,9 +702,9 @@ export class AttemptController {
    */
   #requireSent(item: ItemKey | undefined): asserts item is ItemKey {
     if (item === undefined) {
-      throw new NoItemOnScreenError();
+      throw new ItemNotOnScreenError();
     }
-    if (this.#saves.hasUnsent(item)) {
+    if (this.#snapshot.unsentItems.includes(item)) {
       throw new UnsentResponseError();
     }
   }
@@ -737,112 +741,138 @@ export class AttemptController {
   }
 
   /**
-   * Delivers `save`, which `isFromEarlierPage` says another page may have
-   * sent, after `held`, its writing to the device.
+   * Has each of `answers` settled in its turn: by its newest version, and by
+   * an older one only where the kernel, or an intermediary in its place, takes
+   * none after it.
    */
-  #send(save: HeldSave, held: Promise<void>, isFromEarlierPage = false): void {
-    this.#enqueue(async (signal) => {
-      await held;
-      await this.#deliver(save, isFromEarlierPage, signal);
-    }).catch((error: unknown) => {
-      this.#fail(error);
-    });
-  }
-
-  /** Sends `saves`, which the page that held them may have sent. */
-  #sendAgain(saves: readonly HeldSave[]): void {
-    for (const save of saves) {
-      this.#send(save, Promise.resolve(), true);
+  #send(...answers: readonly Answer[]): void {
+    for (const answer of answers) {
+      this.#enqueue(async () => {
+        for (
+          let version = newest(answer);
+          version !== undefined;
+          version = newest(answer)
+        ) {
+          await this.#deliver(answer, version);
+        }
+      }).catch((error: unknown) => {
+        this.#fail(error);
+      });
     }
   }
 
   /**
-   * Sends `save` until the kernel acknowledges or refuses it: a file it
-   * holds as an upload, and any other response in a save. Where another page
-   * has given a later response since the kernel applied `save`, the
+   * Sends `version` of `answer`, or what the candidate gives in its place
+   * before a request gets an answer, until the kernel acknowledges or refuses
+   * it: a file it holds as an upload, and any other response in a save. Where
+   * another page has given a later response since the kernel applied it, the
    * acknowledgement carries that one, and the snapshot shows it: with its
    * state, once the item is retrieved again, where a portable custom
-   * interaction gave it.
+   * interaction gave it. A file is given up once its response is given again
+   * or its item takes no answer, as what comes after it would wait for
+   * minutes; of the latter, a save of nothing under its identifier learns
+   * whether the kernel took it.
    */
-  async #deliver(
-    save: HeldSave,
-    isFromEarlierPage: boolean,
-    signal: AbortSignal,
-  ): Promise<void> {
-    const { id, item, response, value, state } = save;
-    const file = givenFile(value);
+  async #deliver(answer: Answer, version: Version): Promise<void> {
+    const { item, response } = answer;
+    const delivery = { answer, version, ending: new AbortController() };
+    this.#delivery = delivery;
     let stated = 0;
     let saved: SavedResponses;
     try {
-      saved = await this.#change(item, (revision) => {
-        stated = revision;
-        return file === undefined
-          ? this.#client.save(
-              item,
-              {
-                save: id,
-                revision,
-                responses: { [response]: value },
-                ...(state === undefined
-                  ? {}
-                  : { states: { [response]: state } }),
-              },
-              { signal },
-            )
-          : this.#client.upload(
-              item,
-              {
-                response,
-                save: id,
-                revision,
-                ...(file.name === undefined ? {} : { name: file.name }),
-              },
-              file.file,
-              { signal },
-            );
+      saved = await this.#change(
+        item,
+        async (revision, signal) => {
+          stated = revision;
+          delivery.version = newest(answer) ?? version;
+          const { save, writing } = delivery.version;
+          const { id, value, state } = save;
+          await writing;
+          const file = value && givenFile(value);
+          return file === undefined
+            ? this.#client.save(
+                item,
+                {
+                  save: id,
+                  revision,
+                  responses: value === undefined ? {} : { [response]: value },
+                  ...(state === undefined
+                    ? {}
+                    : { states: { [response]: state } }),
+                },
+                { signal },
+              )
+            : this.#client.upload(
+                item,
+                {
+                  response,
+                  save: id,
+                  revision,
+                  ...(file.name === undefined ? {} : { name: file.name }),
+                },
+                file.file,
+                { signal },
+              );
+        },
+        delivery.ending.signal,
+      ).finally(() => {
+        this.#delivery = undefined;
       });
     } catch (error) {
-      if (error instanceof UnexpectedResponseError) {
-        this.#saves.stopSending(save);
+      const sent = delivery.version;
+      if (delivery.ending.signal.aborted && !this.#isClosed()) {
+        if (newest(answer) === sent) {
+          // Its item, or the attempt, has closed.
+          sent.save = emptied(sent.save);
+        }
+        return;
       }
-      // A new candidate session token may save the response yet, and so may
-      // the attempt opened again, unless it is completed.
-      if (!(error instanceof ProblemError) || error.status === 401) {
-        if (
-          this.#snapshot.state === "completed" &&
-          !(error instanceof ControllerClosedError)
-        ) {
-          await this.#saves.settle(save, "refused");
+      if (error instanceof UnexpectedResponseError) {
+        this.#saves.stopSending(sent);
+        this.#fail(error);
+        return;
+      }
+      if (!(error instanceof ProblemError)) {
+        throw error;
+      }
+      if (error.status === 401) {
+        // A new candidate session token may save the response yet, unless the
+        // attempt is completed.
+        if (this.#snapshot.state === "completed") {
+          await this.#saves.settle(answer, sent, "refused", true);
         }
         throw error;
       }
       const { problem } = error;
-      await this.#saves.settle(save, "refused");
+      await this.#saves.settle(
+        answer,
+        sent,
+        "refused",
+        OVERTAKEN.has(problem.code),
+      );
       const { refusals, brokenConstraints: broken } = this.#snapshot;
-      this.#update({
-        refusals: [...refusals, { item, response, value, problem }],
-        brokenConstraints:
-          this.#snapshot.item?.item === item
-            ? { ...broken, ...brokenConstraints(problem) }
-            : broken,
-      });
-      if (
-        problem.code === "attempt_not_in_progress" &&
-        this.#snapshot.state !== "completed"
-      ) {
-        this.#complete(
-          await this.#requests.send(
-            () => this.#client.state(undefined, { signal }),
-            isRefusedRetrieval,
-          ),
-        );
+      const { value, order } = sent.save;
+      this.#update(
+        order === answer.order
+          ? {
+              refusals: [...refusals, { item, response, value, problem }],
+              brokenConstraints:
+                this.#snapshot.item?.item === item
+                  ? { ...broken, ...brokenConstraints(problem) }
+                  : broken,
+            }
+          : {},
+      );
+      if (problem.code === "attempt_not_in_progress") {
+        this.reconnect();
       }
       return;
     }
-    await this.#saves.settle(save, "saved");
+    const { save, isFromEarlierPage } = delivery.version;
+    await this.#saves.settle(answer, delivery.version, "saved");
     const recorded = saved.responses[response];
-    const data = fileData(value);
-    if (recorded === undefined || !this.#saves.isLatest(save)) {
+    const data = fileData(save.value);
+    if (recorded === undefined || save.order !== answer.order) {
       this.#update();
     } else if (isFromEarlierPage || saved.revision !== stated + 1) {
       const retrieved = this.#retrieved;
@@ -860,11 +890,6 @@ export class AttemptController {
         return;
       }
       this.#showResponse(item, response, recorded);
-      const kept = fileReference(recorded);
-      if (kept !== undefined && this.#snapshot.item?.item === item) {
-        // #retrieveFile reports its failure in the snapshot.
-        void this.#retrieveFile(item, response, kept);
-      }
     } else {
       // Nothing has changed the item since `save`. The response names the
       // file the kernel keeps, with its bytes.
@@ -876,38 +901,59 @@ export class AttemptController {
     }
   }
 
+  /** The answer whose file is being sent, if one is. */
+  get #upload(): Answer | undefined {
+    const { answer, version } = this.#delivery ?? {};
+    return version && fileData(version.save.value) !== undefined
+      ? answer
+      : undefined;
+  }
+
+  /** Ends the upload under way, if any, where `isOver` holds of its answer. */
+  #endUpload(isOver: (answer: Answer) => boolean = () => true): void {
+    if (this.#upload && isOver(this.#upload)) {
+      this.#delivery?.ending.abort();
+    }
+  }
+
   /**
-   * Sends a change to `item` until the kernel acknowledges or refuses it,
-   * based on the latest revision known of the item's session: the current
-   * one where another connection has changed the session since.
+   * Sends a change to `item` until the kernel acknowledges or refuses it, or
+   * `ending`, if any, is aborted, based on the latest revision known of the
+   * item's session: the current one where another connection has changed the
+   * session since.
    */
   #change(
     item: ItemKey,
     send: (revision: number, signal: AbortSignal) => Promise<SavedResponses>,
+    ending?: AbortSignal,
   ): Promise<SavedResponses> {
     let revision = this.#revisions.get(item) ?? 0;
-    return this.#requests.send(async (signal) => {
-      while (this.#isSuspended && !signal.aborted) {
-        await this.#requests.resumed();
-      }
-      for (;;) {
-        try {
-          const saved = await send(revision, signal);
-          this.#revisions.set(item, saved.revision);
-          this.#update({ ...this.#adopted(saved), ...this.#labelled(saved) });
-          return saved;
-        } catch (error) {
-          if (
-            !(error instanceof ProblemError) ||
-            error.problem.code !== "stale_revision" ||
-            error.problem.current_revision === undefined
-          ) {
-            throw error;
-          }
-          revision = error.problem.current_revision;
+    return this.#requests.send(
+      async (signal) => {
+        while (this.#isSuspended && !this.#isClosed()) {
+          await this.#requests.resumed();
         }
-      }
-    }, isRefusedChange);
+        for (;;) {
+          try {
+            const saved = await send(revision, signal);
+            this.#revisions.set(item, saved.revision);
+            this.#update({ ...this.#adopted(saved), ...this.#labelled(saved) });
+            return saved;
+          } catch (error) {
+            if (
+              !(error instanceof ProblemError) ||
+              error.problem.code !== "stale_revision" ||
+              error.problem.current_revision === undefined
+            ) {
+              throw error;
+            }
+            revision = error.problem.current_revision;
+          }
+        }
+      },
+      isRefusedChange,
+      ending,
+    );
   }
 
   /**
@@ -961,33 +1007,6 @@ export class AttemptController {
   }
 
   /**
-   * Adopts where the attempt stands as it is opened: the view of an item
-   * reports it, and the state where the kernel refuses the item as none is
-   * on screen.
-   */
-  async #begin(): Promise<void> {
-    let view: ItemView;
-    try {
-      view = await this.#requests.send(
-        (signal) => this.#client.item({ signal }),
-        isAnswer,
-      );
-    } catch (error) {
-      if (!(error instanceof ProblemError) || error.status !== 409) {
-        throw error;
-      }
-      await this.#adopt(
-        await this.#requests.send(
-          (signal) => this.#client.state(undefined, { signal }),
-          isAnswer,
-        ),
-      );
-      return;
-    }
-    this.#present(view);
-  }
-
-  /**
    * Keeps a waiting request for the attempt's state open until the attempt
    * is completed, and adopts each state the kernel reports. It waits on the
    * version these requests told of last: the answer to a save may tell of a
@@ -1013,8 +1032,9 @@ export class AttemptController {
 
   /**
    * Adopts the state and the position `status` reports. A new position is
-   * adopted by presenting its item, after the operations given before, and so
-   * is a change at the position on screen, which may have closed its item.
+   * adopted by presenting its item, after the operations given before but for
+   * a file being sent, and so is a change at the position on screen, which may
+   * have closed its item.
    */
   async #adopt(status: AttemptStatus): Promise<void> {
     if (status.version < this.#version) {
@@ -1031,14 +1051,17 @@ export class AttemptController {
       // It awaits a stage of an adaptive section, or a test part's opening.
       this.#await(status);
     } else if (status.state === "in_progress" && !this.#shows(status)) {
-      await this.#enqueue(async (signal) => {
+      const show = async (signal: AbortSignal) => {
         // The answer to a move given before may have brought the item.
         if (this.#shows(status)) {
           this.#update(this.#adopted(status));
         } else {
           this.#present(await this.#client.item({ signal }));
         }
-      });
+      };
+      await (this.#upload === undefined
+        ? this.#enqueue(show)
+        : show(this.#closing.signal));
     } else {
       this.#update(this.#adopted(status));
       if (status.breaks?.current !== undefined) {
@@ -1109,30 +1132,30 @@ export class AttemptController {
     };
   }
 
-  /** Shows where the attempt stands: its item, its end, or what it awaits. */
+  /**
+   * Shows where the attempt stands: its item, or its state where the kernel
+   * refuses the item, as none is on screen.
+   */
   async #showPosition(signal: AbortSignal): Promise<void> {
     try {
       this.#present(await this.#client.item({ signal }));
     } catch (error) {
-      if (!isMovedOn(error)) {
+      if (!(error instanceof ProblemError) || error.status !== 409) {
         throw error;
       }
       const status = await this.#client.state(undefined, { signal });
-      if (status.state === "completed") {
-        this.#complete(status);
-      } else if (status.position === undefined) {
-        this.#await(status);
-      } else {
+      if (status.state === "in_progress" && status.position !== undefined) {
+        // It has gone on since the refusal.
         throw error;
       }
+      await this.#adopt(status);
     }
   }
 
   /**
    * Shows `view` as the item on screen, the responses not yet saved over
    * those the kernel recorded, unless the kernel has reported since that the
-   * attempt shows none, as on a break. A file the kernel holds keeps the bytes the snapshot
-   * shows of it, as it never changes, or shows them once they are retrieved.
+   * attempt shows none, as on a break.
    */
   #present(view: ItemView): void {
     if (
@@ -1144,9 +1167,9 @@ export class AttemptController {
     }
     const { item } = view;
     this.#revisions.set(item, view.revision);
-    const { responses, states, missing } = presented(
+    const { responses, states } = presented(
       view,
-      this.#saves.unsettled,
+      this.#saves.answers,
       this.#snapshot.responses,
     );
     this.#update({
@@ -1158,10 +1181,13 @@ export class AttemptController {
       ...(this.#snapshot.item?.item === item ? {} : { brokenConstraints: {} }),
     });
     this.#scheduleRenewal(view);
-    this.#giveUpUnsent([item, ...view.moves.items]);
-    for (const [response, file] of missing) {
-      // #retrieveFile reports its failure in the snapshot.
-      void this.#retrieveFile(item, response, file);
+    const isClosed = view.item_state === "closed";
+    const open = [item, ...view.moves.items].filter(
+      (key) => key !== item || !isClosed,
+    );
+    this.#saves.keepOpen(open);
+    if (isClosed || view.position_change === "time_limit_elapsed") {
+      this.#endUpload((upload) => !open.includes(upload.item));
     }
   }
 
@@ -1186,7 +1212,8 @@ export class AttemptController {
     });
     this.#highlights = [];
     this.#scheduleRenewal(undefined);
-    this.#giveUpUnsent([]);
+    this.#saves.keepOpen([]);
+    this.#endUpload();
     // Both report their failures in the snapshot.
     void this.#saves.clear();
     // A device that keeps a highlight it cannot remove removes it as the
@@ -1197,20 +1224,6 @@ export class AttemptController {
     void this.#retrieveReview();
   }
 
-  /**
-   * Gives up the responses no longer sent but those to `open`, the items at
-   * which the candidate can still give one again: held, they would keep the
-   * attempt from ending.
-   */
-  #giveUpUnsent(open: readonly ItemKey[]): void {
-    // A failure of the store is the snapshot's, and nothing else fails.
-    void this.#saves.giveUpUnsent(open).then((isChanged) => {
-      if (isChanged) {
-        this.#update();
-      }
-    });
-  }
-
   async #retrieveReview(): Promise<void> {
     try {
       const review = await this.#requests.send(
@@ -1218,29 +1231,6 @@ export class AttemptController {
         isRefusedRetrieval,
       );
       this.#update({ review });
-    } catch (error) {
-      this.#fail(error);
-    }
-  }
-
-  /**
-   * Retrieves `file`, which `response` to `item` refers to, and shows its
-   * bytes in the response while it still refers to the file without them.
-   */
-  async #retrieveFile(
-    item: ItemKey,
-    response: ResponseId,
-    file: FileId,
-  ): Promise<void> {
-    try {
-      const data = await this.#requests.send(
-        async (signal) => base64(await this.#client.file(file, { signal })),
-        isRefusedRetrieval,
-      );
-      const shown = this.#snapshot.responses[response];
-      if (shown !== undefined && fileReference(shown) === file) {
-        this.#showResponse(item, response, withFileData(shown, data));
-      }
     } catch (error) {
       this.#fail(error);
     }
@@ -1325,11 +1315,7 @@ export class AttemptController {
     this.#countdown.run(next.state === "in_progress" && !this.#isClosed());
     this.#snapshot = {
       ...next,
-      saves: this.#saves.states(next.item?.item),
-      isHolding: this.#saves.unsettled.length > 0,
-      hasUnstored: this.#saves.hasUnstored,
-      hasUnsent: this.#saves.hasUnsent(),
-      hasRefused: this.#saves.hasRefused,
+      ...this.#saves.shown(next.item?.item),
       timers: this.#countdown.timers,
       untilDeliveryEnd: this.#countdown.untilDeliveryEnd,
       untilOpening: this.#countdown.untilOpening,

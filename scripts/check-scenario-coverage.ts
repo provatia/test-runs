@@ -16,9 +16,9 @@ import {
   placeOf,
   read,
   report,
-  type TrackedFile,
-  trackedFiles,
-  trackedPaths,
+  type RepositoryFile,
+  repositoryFiles,
+  repositoryPaths,
 } from "./lib/workspace.ts";
 
 /** A spec of the main specs or of an active change; its name is the group. */
@@ -31,27 +31,18 @@ const TASKS_FILE = /^openspec\/changes\/(?!archive\/)([^/]+)\/tasks\.md$/;
 /** What ends a title a reference names. */
 const TITLE_END = String.raw`(?=$|[\\\`":]| \*/|\.$)`;
 
-/** A requirement or a scenario of a spec, with the section it stands in. */
+/** A requirement or a scenario of a spec. */
 interface Titled {
   readonly kind: "Requirement" | "Scenario";
   readonly title: string;
-  /** The heading of the section of a delta, such as `REMOVED Requirements`. */
-  readonly section: string;
 }
 
 /** The requirements and scenarios of `text`, in order. */
 function titled(text: string): Titled[] {
-  let section = "";
   return Array.from(
-    text.matchAll(/^(##+) (?:(Requirement|Scenario): )?(.+?)\s*$/gm),
-    ([, level = "", kind, title = ""]): Titled | undefined => {
-      if (kind === undefined) {
-        section = level === "##" ? title : section;
-        return undefined;
-      }
-      return { kind: kind as Titled["kind"], title, section };
-    },
-  ).filter((each) => each !== undefined);
+    text.matchAll(/^##+ (Requirement|Scenario): (.+?)\s*$/gm),
+    ([, kind, title = ""]) => ({ kind: kind as Titled["kind"], title }),
+  );
 }
 
 /** The scenarios of each requirement of `titles`, by its title. */
@@ -101,8 +92,8 @@ function quotedBy(
  * those that tasks quote, and no ticked one does.
  */
 function waitingScenarios(
-  { path, text }: TrackedFile,
-  specs: readonly TrackedFile[],
+  { path, text }: RepositoryFile,
+  specs: readonly RepositoryFile[],
 ): Set<string> {
   const change = `openspec/changes/${TASKS_FILE.exec(path)?.[1] ?? ""}/`;
   const ofChange = new Map(
@@ -128,8 +119,8 @@ function waitingScenarios(
  * its `tasks`.
  */
 export function scenariosOf(
-  specs: readonly TrackedFile[],
-  tasks: readonly TrackedFile[],
+  specs: readonly RepositoryFile[],
+  tasks: readonly RepositoryFile[],
 ): Set<string> {
   const waiting = new Map(
     tasks.map((file) => [
@@ -148,23 +139,20 @@ export function scenariosOf(
       isMain
         ? []
         : titles
-            .filter(
-              ({ kind, section }) =>
-                kind === "Requirement" && /^(MODIFIED|REMOVED) /.test(section),
-            )
+            .filter(({ kind }) => kind === "Requirement")
             .map(({ title }) => `${spec}#${title}`),
     ),
   );
   const scenarios = new Set<string>();
   for (const { spec, isMain, waiting, titles } of read) {
     let requirement = "";
-    for (const { kind, title, section } of titles) {
+    for (const { kind, title } of titles) {
       if (kind === "Requirement") {
         requirement = `${spec}#${title}`;
       } else if (
         isMain
           ? !superseded.has(requirement)
-          : !section.startsWith("REMOVED ") && !waiting?.has(`${spec}#${title}`)
+          : !waiting?.has(`${spec}#${title}`)
       ) {
         scenarios.add(`${spec}#${title}`);
       }
@@ -193,9 +181,9 @@ export function unnamed(
  * `titles`.
  */
 export function unknownReferences(
-  specs: readonly TrackedFile[],
+  specs: readonly RepositoryFile[],
   titles: ReadonlySet<string>,
-  files: readonly TrackedFile[],
+  files: readonly RepositoryFile[],
 ): Finding[] {
   // A spec that is gone is named like the others of its directory.
   const directories = new Set(
@@ -215,6 +203,26 @@ export function unknownReferences(
   );
 }
 
+/** The references to a spec that one comment of `files` holds twice. */
+export function repeatedReferences(
+  files: readonly RepositoryFile[],
+): Finding[] {
+  const line = String.raw`\s*(?:///?|\*) `;
+  const repeated = new RegExp(
+    `^${line}(\\S+/\\S+#.+)\n(?:${line}.*\n)*?${line}\\1$`,
+    "gm",
+  );
+  return files.flatMap((file) =>
+    Array.from(
+      file.text.matchAll(repeated),
+      ({ 1: named = "", index }): Finding => ({
+        place: placeOf(file, index),
+        message: `one comment names ${named} twice`,
+      }),
+    ),
+  );
+}
+
 /** What stands between two words of a comment or a document: a line's end too. */
 const GAP = String.raw`(?:\s*\n\s*(?:(?://[/!]?|--|[*#]) *)?|\s+)`;
 
@@ -225,7 +233,7 @@ const GAP = String.raw`(?:\s*\n\s*(?:(?://[/!]?|--|[*#]) *)?|\s+)`;
  */
 export function unknownQuotations(
   titles: ReadonlySet<string>,
-  files: readonly TrackedFile[],
+  files: readonly RepositoryFile[],
 ): Finding[] {
   const quotation = new RegExp(
     `\\bspecs/([a-z-]+(?:/[a-z-]+)+)\`?,?${GAP}("[^"]+"(?:,?${GAP}(?:(?:and|or)${GAP})?"[^"]+")*)`,
@@ -254,7 +262,7 @@ export function unknownQuotations(
  */
 export function unknownDecisions(
   titles: ReadonlySet<string>,
-  files: readonly TrackedFile[],
+  files: readonly RepositoryFile[],
 ): Finding[] {
   const quoted = String.raw`\\?"[^"]+"`;
   const citation = new RegExp(
@@ -278,7 +286,7 @@ export function unknownDecisions(
 }
 
 /** The scenarios of `specs` whose title an earlier one of its spec has. */
-export function repeatedScenarios(specs: readonly TrackedFile[]): Finding[] {
+export function repeatedScenarios(specs: readonly RepositoryFile[]): Finding[] {
   return specs.flatMap((file) => {
     const seen = new Set<string>();
     return Array.from(
@@ -299,14 +307,14 @@ export function repeatedScenarios(specs: readonly TrackedFile[]): Finding[] {
 }
 
 if (import.meta.main) {
-  const specs = trackedFiles(SPEC_FILE);
+  const specs = repositoryFiles(SPEC_FILE);
   // Between two changes none is open.
-  const tasks = trackedPaths().filter((path) => TASKS_FILE.test(path));
+  const tasks = repositoryPaths().filter((path) => TASKS_FILE.test(path));
   const scenarios = scenariosOf(
     specs,
     tasks.map((path) => ({ path, text: read(path) })),
   );
-  const files = trackedFiles(/^(?!openspec\/).*(?<!\.md)$/);
+  const files = repositoryFiles(/^(?!openspec\/).*(?<!\.md)$/);
   const titles = new Set(
     specs.flatMap(({ path, text }) =>
       titled(text).map(
@@ -314,9 +322,9 @@ if (import.meta.main) {
       ),
     ),
   );
-  const documents = trackedFiles(/\.md$/);
+  const documents = repositoryFiles(/\.md$/);
   const decisions = new Set(
-    trackedFiles(/^openspec\/changes\/.+\/design\.md$/).flatMap(({ text }) =>
+    repositoryFiles(/^openspec\/changes\/.+\/design\.md$/).flatMap(({ text }) =>
       Array.from(text.matchAll(/^#### (.+)$/gm), ([, title = ""]) => title),
     ),
   );
@@ -328,6 +336,7 @@ if (import.meta.main) {
       }),
     ),
     ...unknownReferences(specs, titles, files),
+    ...repeatedReferences(files),
     ...unknownQuotations(titles, [...files, ...documents]),
     ...unknownDecisions(decisions, [...files, ...documents]),
     ...repeatedScenarios(specs),

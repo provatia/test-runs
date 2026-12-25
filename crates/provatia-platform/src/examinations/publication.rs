@@ -267,7 +267,6 @@ impl Examination {
             end_waits_for_answers: self.settings.end_waits_for_answers,
             answers_final_when_chosen: self.settings.answers_final_when_chosen,
             time_warning_minutes: Some(self.settings.time_warning_minutes),
-            exposure_limit_percent: self.settings.exposure_limit_percent,
             break_seconds: self.settings.break_minutes.map(|minutes| 60 * minutes),
             safe_exam_browser: parts.keys.as_ref(),
             part_schedule: &parts.part_schedule,

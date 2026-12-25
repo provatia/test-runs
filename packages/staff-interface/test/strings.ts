@@ -17,6 +17,8 @@ import { ENGLISH } from "../src/locales/english.ts";
 import { ENGLISH as EXAMINATIONS } from "../src/locales/examinations/english.ts";
 import { INDONESIAN as EXAMINATIONS_IN_INDONESIAN } from "../src/locales/examinations/indonesian.ts";
 import { INDONESIAN } from "../src/locales/indonesian.ts";
+import { ENGLISH as FORMULA_EDITOR } from "../src/locales/formula-editor/english.ts";
+import { INDONESIAN as FORMULA_EDITOR_IN_INDONESIAN } from "../src/locales/formula-editor/indonesian.ts";
 import { ENGLISH as ITEM_BANK } from "../src/locales/item-bank/english.ts";
 import { INDONESIAN as ITEM_BANK_IN_INDONESIAN } from "../src/locales/item-bank/indonesian.ts";
 import { ENGLISH as NEW_TEST } from "../src/locales/new-test/english.ts";
@@ -39,6 +41,7 @@ export const ALL_ENGLISH = {
   newTest: NEW_TEST,
   question: QUESTION,
   textEditor: TEXT_EDITOR,
+  formulaEditor: FORMULA_EDITOR,
   /** What the player shows in a preview. */
   player: PLAYER,
 };
@@ -57,5 +60,6 @@ export const ALL_INDONESIAN: AllStrings = {
   newTest: NEW_TEST_IN_INDONESIAN,
   question: QUESTION_IN_INDONESIAN,
   textEditor: TEXT_EDITOR_IN_INDONESIAN,
+  formulaEditor: FORMULA_EDITOR_IN_INDONESIAN,
   player: PLAYER_IN_INDONESIAN,
 };

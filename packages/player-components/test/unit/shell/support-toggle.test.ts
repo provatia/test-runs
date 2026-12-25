@@ -5,11 +5,9 @@ import "@provatia/tokens/tokens.css";
 import { expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
 
-import {
-  readPnpDocument,
-  toggledSupports,
-  ToggleSupportEvent,
-} from "../../../src/index.ts";
+import { toggledSupports } from "../../../src/accessibility/toggled-supports.ts";
+import { readPnpDocument } from "../../../src/accessibility/pnp-document.ts";
+import { ToggleSupportEvent } from "../../../src/index.ts";
 import { INDONESIAN } from "../../../src/locales/indonesian.ts";
 import type { ProvatiaSupportToggle } from "../../../src/shell/support-toggle.ts";
 import "../../../src/shell/support-toggle.ts";

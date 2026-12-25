@@ -194,6 +194,12 @@ pub struct ContentObject<I = ResourceId> {
     pub path: String,
     /// The topic of an item that has one.
     pub topic: Option<String>,
+    /// What is wrong with the key of an item's version, if anything is.
+    pub key_fault: Option<KeyFault>,
+    /// The kinds of companion material an item's version declares, each
+    /// once; empty for content of another kind.
+    #[serde(default)]
+    pub companion_materials: Vec<CompanionMaterialKind>,
     /// The item version each item reference of a test pins; empty for
     /// content of another kind.
     #[serde(default = "Vec::new")]
@@ -227,6 +233,9 @@ pub struct ContentDescription {
     /// then those of the items its version pins, each type of a variable
     /// once.
     pub context_variables: Vec<ContextVariableDescription>,
+    /// Whether its content plays a sound, that of a test counting the items,
+    /// the section documents, and the shared stimuli its version pins.
+    pub plays_sound: bool,
     /// The sections whose items a CAT engine chooses.
     pub adaptive_sections: Vec<AdaptiveSectionDescription>,
     /// The identifiers of the features of the QTI 3 Conformance
@@ -237,6 +246,15 @@ pub struct ContentDescription {
     /// Each processing rule of its document that never gives its variable a
     /// value.
     pub misfit_rules: Vec<MisfitRuleDescription>,
+    /// What is wrong with the key of an item, if anything is.
+    pub key_fault: Option<KeyFault>,
+    /// Each response variable of an item whose key no candidate can give, in
+    /// document order.
+    #[serde(default)]
+    pub unmatched_keys: Vec<UnmatchedKeyDescription>,
+    /// Each companion material an item declares, by kind.
+    #[serde(default)]
+    pub companion_materials: Vec<CompanionMaterialDescription>,
     /// The test parts and sections of a test; `None` for another kind of
     /// content.
     pub structure: Option<TestStructure>,
@@ -252,21 +270,6 @@ pub struct ContentDescription {
 
 impl ContentDescription {
     /// The outcome variable `identifier`, if declared.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use provatia_kernel_client::ContentDescription;
-    ///
-    /// let description: ContentDescription = serde_json::from_str(
-    ///     r#"{ "title": "Planets", "qti_identifier": "planets",
-    ///          "root": "rot_01m92px12qfcma3avvey6jgs5a", "path": "test.xml",
-    ///          "outcomes": [], "interactions": [], "context_variables": [],
-    ///          "adaptive_sections": [], "features": [], "items": [], "vendor_extensions": [], "misfit_rules": [] }"#,
-    /// )?;
-    /// assert_eq!(description.outcome("SCORE"), None);
-    /// # Ok::<(), serde_json::Error>(())
-    /// ```
     #[must_use]
     pub fn outcome(&self, identifier: &str) -> Option<&OutcomeDescription> {
         self.outcomes
@@ -423,6 +426,62 @@ pub struct MisfitRuleDescription {
     pub line: u32,
     /// The column it is at, counted from 1 in characters.
     pub column: u32,
+}
+
+/// What is wrong with the key of an item.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum KeyFault {
+    /// No response to the item scores.
+    ScoresNobody,
+    /// Its key holds a value that no candidate can give, and may still give
+    /// points for another.
+    UnmatchedKey,
+}
+
+/// A response variable whose key no candidate can give.
+#[derive(Debug, PartialEq, Deserialize)]
+pub struct UnmatchedKeyDescription {
+    /// The response variable.
+    pub variable: QtiIdentifier,
+    /// The values of its key that no candidate can give: an identifier that
+    /// is no option, or a pair that the interaction does not make, such as
+    /// `T1 G3`.
+    pub values: Vec<String>,
+    /// How many values a candidate can give at most, where only the whole
+    /// correct response scores, and it holds more.
+    pub most: Option<u64>,
+    /// The identifiers of the options, in document order.
+    pub options: Vec<String>,
+    /// The line its declaration begins on, counted from 1.
+    pub line: u32,
+    /// The column its declaration begins at, counted from 1 in characters.
+    pub column: u32,
+}
+
+/// A kind of companion material that an item declares.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CompanionMaterialKind {
+    /// A calculator.
+    Calculator,
+    /// A ruler.
+    Rule,
+    /// A protractor.
+    Protractor,
+    /// A file, such as a table to read.
+    DigitalMaterial,
+    /// A thing a candidate is handed, such as a globe.
+    PhysicalMaterial,
+}
+
+/// A material that an item declares for its candidates.
+#[derive(Debug, PartialEq, Deserialize)]
+pub struct CompanionMaterialDescription {
+    /// Its kind.
+    pub kind: CompanionMaterialKind,
+    /// What its author calls it, if anything.
+    pub title: Option<String>,
 }
 
 /// How many values a variable holds, as QTI declares it.
@@ -684,7 +743,7 @@ impl Client {
         self.send(request.query(query)).await
     }
 
-    /// A page of the tenant's tests that `query` asks for, oldest first.
+    /// A page of the tenant's tests that `query` asks for, newest first.
     /// Needs the scope `content:read`.
     pub async fn list_tests(
         &self,
@@ -693,6 +752,7 @@ impl Client {
         let request = self
             .get(&["content"])
             .query(&[("kind", ContentKind::Test)])
+            .query(&[("order", ContentOrder::NewestFirst)])
             .query(query);
         self.send(request).await
     }

@@ -205,7 +205,7 @@ pub(crate) fn adaptive_section(identifier: &str, held: &str, pool: &str) -> Stri
 /// A reference `identifier` to the item of [`points`], which holds `held`.
 pub(crate) fn item_ref(identifier: &str, held: &str) -> String {
     format!(
-        r#"<qti-assessment-item-ref identifier="{identifier}" href="item-1.xml">{held}</qti-assessment-item-ref>"#
+        r#"<qti-assessment-item-ref identifier="{identifier}" href="item.xml">{held}</qti-assessment-item-ref>"#
     )
 }
 

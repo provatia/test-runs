@@ -1,5 +1,4 @@
 import { expect, type Page, test } from "@playwright/test";
-import { HIGHLIGHTS_DATABASE_NAME } from "@provatia/attempt-controller";
 import { startAttemptOf } from "@provatia/kernel-testing/management";
 import { pnpDocument } from "@provatia/kernel-testing/pnp-document";
 import { PLANETS } from "@provatia/kernel-testing/test-packages";
@@ -72,12 +71,7 @@ test("highlights made in two pages of one attempt are both held, and shown once 
   // The second page opens once the device holds the first's highlight,
   // which it shows as it opens.
   await expect
-    .poll(() =>
-      first.evaluate(storedSaves, {
-        database: HIGHLIGHTS_DATABASE_NAME,
-        store: "highlights" as const,
-      }),
-    )
+    .poll(() => first.evaluate(storedSaves, { store: "highlights" as const }))
     .toHaveLength(1);
   const second = await context.newPage();
   await openHostPage(second, candidateSessionToken);
@@ -101,10 +95,7 @@ test("ending the attempt leaves no highlight and no note on the device", async (
   await page.keyboard.press("Enter");
   await page.getByRole("textbox", { name: "Note" }).fill("Check the year");
   const held = () =>
-    page.evaluate(storedSaves, {
-      database: HIGHLIGHTS_DATABASE_NAME,
-      store: "highlights" as const,
-    });
+    page.evaluate(storedSaves, { store: "highlights" as const });
   await expect.poll(held).toHaveLength(1);
   await page.keyboard.press("Escape");
   await endTest(page);

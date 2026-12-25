@@ -581,6 +581,16 @@ fn a_package_is_built_within_the_limits_given() {
         ["images/mars.svg: the files expand beyond the limit of 5500 bytes for a package"],
         "the manifest and the image pass the limit"
     );
+    assert_eq!(
+        rejections(Limits {
+            document_memory_bytes: 1_000,
+            ..Limits::default()
+        }),
+        [
+            "items/mars.xml: reading the documents takes more than the limit of 1000 bytes of \
+             memory for a package; split the package into smaller ones"
+        ]
+    );
 }
 
 #[test]

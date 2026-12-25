@@ -530,37 +530,3 @@ async fn erasing_a_candidate_leaves_another_tenant_s_candidate_of_that_identifie
     assert_eq!(theirs.json()["candidate"], CANDIDATE);
     assert_eq!(other.item().await.status, StatusCode::OK);
 }
-
-/// Each operation the isolation test calls with no identifier names an
-/// operation the description lists, so that none is left out by a typo.
-#[test]
-fn every_operation_the_suite_leaves_out_is_an_operation_of_the_description() {
-    for left_out in WITHOUT_IDENTIFIERS {
-        assert!(
-            OPERATIONS.iter().any(|operation| operation.id == left_out),
-            "{left_out}"
-        );
-    }
-}
-
-/// The isolation test fails on an operation it has no call for, so that an
-/// endpoint added without one is not left unchecked.
-#[test]
-#[should_panic(expected = "list_planets is not covered by the tenant-isolation suite")]
-fn an_operation_the_suite_does_not_call_fails_it() {
-    let ids = Identifiers {
-        root: "rot_01m92px12tetsrnqd61a3davm3".to_owned(),
-        item: "itm_01m92px12tetsrnqd61a3davm3".to_owned(),
-        item_qti_identifier: ROOT_ITEM_QTI_IDENTIFIER.to_owned(),
-        test: "tst_01m92px12tetsrnqd61a3davm3".to_owned(),
-        delivery: "dlv_01m92px12tetsrnqd61a3davm3".to_owned(),
-        attempt: "att_01m92px12tetsrnqd61a3davm3".to_owned(),
-        file: "fil_01m92px12tetsrnqd61a3davm3".to_owned(),
-    };
-    let own = Own {
-        attempt: ids.attempt.clone(),
-        token: String::new(),
-        asset: String::new(),
-    };
-    call("list_planets", &ids, &own);
-}

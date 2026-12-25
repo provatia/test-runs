@@ -12,7 +12,7 @@
               "quote": "No test taker will be admitted after test materials have been distributed."
             }
           ],
-          "demands": ["admission-closes-before-start"]
+          "demands": ["admission-closes"]
         },
         {
           "statement": "Where the institution asks for an ID, the staff who admit the test takers examine it.",

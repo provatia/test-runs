@@ -88,6 +88,51 @@ test("a hotspot holding an image is described by the content's descriptions, the
   ).toEqual(["Orbits are ellipses.", "IMG1"]);
 });
 
+/** `ORBITS`, whose hotspot `H2` takes two choices. */
+const WIDE_ORBIT = ORBITS.replace(
+  'hotspot-label="Middle orbit" match-max="1"',
+  'hotspot-label="Middle orbit" match-max="2"',
+);
+
+/** The response that holds each pair of `directedPair`. */
+function filled(...directedPair: string[][]) {
+  return { RESPONSE: { list: { directedPair } } };
+}
+
+/** player/rendering#Last of several choices taken out */
+test("pressing a hotspot that holds several choices takes out the one placed last, and a screen reader hears which", async () => {
+  const { component, part, reported } = await placeOrbits(WIDE_ORBIT, {
+    responses: filled(["IMG1", "H2"], ["TXT1", "H2"]),
+  });
+  const heard = () =>
+    component.shadowRoot?.querySelector('[role="status"]')?.textContent;
+  await userEvent.click(part("H2"));
+  expect(reported.get("RESPONSE")).toEqual(filled(["IMG1", "H2"]).RESPONSE);
+  await component.updateComplete;
+  expect(heard()).toBe("“Mars” taken out.");
+  await userEvent.click(part("H2"));
+  expect(reported.get("RESPONSE")).toEqual({ list: null });
+  await component.updateComplete;
+  expect(heard()).toBe("“A planet with rings” taken out.");
+});
+
+test("a choice for a hotspot that holds as many as it takes is refused by their names", async () => {
+  const { component, part, reported } = await placeOrbits(
+    WIDE_ORBIT.replace('max-associations="2"', 'max-associations="0"').replace(
+      "<qti-associable-hotspot",
+      '<qti-gap-text identifier="TXT2" match-max="1">Venus</qti-gap-text><qti-associable-hotspot',
+    ),
+    { responses: filled(["IMG1", "H2"], ["TXT1", "H2"]) },
+  );
+  await userEvent.click(part("TXT2"));
+  await userEvent.click(part("H2"));
+  await component.updateComplete;
+  expect(reported.has("RESPONSE")).toBe(false);
+  expect(component.querySelector('[slot="messages"]')?.textContent).toBe(
+    "“Middle orbit” is already matched with “A planet with rings” and “Mars”.",
+  );
+});
+
 /** What a screen reader says of `hotspot`: its name, and its descriptions. */
 function saidOf(hotspot: HTMLElement) {
   return {

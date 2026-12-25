@@ -4,9 +4,8 @@ use std::fmt;
 use std::str::FromStr;
 use thiserror::Error;
 
-use super::FromText;
-use super::number::{Canonical, Sealed};
-use super::{list, trimmed, write_list};
+use super::{FromText, list, trimmed, write_list};
+use crate::xml::is_ncname;
 
 /// The maximum length of an [`Identifier`] in UTF-8. A diagnostic of one
 /// element may name another by its identifier, and a test names an item's
@@ -123,14 +122,6 @@ impl FromText for Identifier {
     }
 }
 
-impl Sealed for Identifier {}
-
-impl Canonical for Identifier {
-    fn canonical(&self) -> String {
-        self.0.clone()
-    }
-}
-
 /// A space-separated list of identifiers, such as the categories of an item
 /// reference.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -175,44 +166,6 @@ impl fmt::Display for IdReferences {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
 #[error("not a QTI identifier")]
 pub struct IdentifierError;
-
-/// Whether `text` is an `NCName`: an XML 1.0 name, fifth edition, without
-/// `:` (XML Namespaces 1.0, production 4).
-pub(crate) fn is_ncname(text: &str) -> bool {
-    let mut characters = text.chars();
-    characters.next().is_some_and(is_name_start) && characters.all(is_name_continuation)
-}
-
-/// Whether `character` may start an `NCName`: `NameStartChar` of XML 1.0,
-/// fifth edition, production 4, other than `:`.
-fn is_name_start(character: char) -> bool {
-    matches!(character,
-        'A'..='Z'
-        | '_'
-        | 'a'..='z'
-        | '\u{C0}'..='\u{D6}'
-        | '\u{D8}'..='\u{F6}'
-        | '\u{F8}'..='\u{2FF}'
-        | '\u{370}'..='\u{37D}'
-        | '\u{37F}'..='\u{1FFF}'
-        | '\u{200C}'..='\u{200D}'
-        | '\u{2070}'..='\u{218F}'
-        | '\u{2C00}'..='\u{2FEF}'
-        | '\u{3001}'..='\u{D7FF}'
-        | '\u{F900}'..='\u{FDCF}'
-        | '\u{FDF0}'..='\u{FFFD}'
-        | '\u{10000}'..='\u{EFFFF}')
-}
-
-/// Whether `character` may continue an `NCName`: `NameChar` of XML 1.0,
-/// fifth edition, production 4a, other than `:`.
-pub(crate) fn is_name_continuation(character: char) -> bool {
-    is_name_start(character)
-        || matches!(
-            character,
-            '-' | '.' | '0'..='9' | '\u{B7}' | '\u{300}'..='\u{36F}' | '\u{203F}'..='\u{2040}'
-        )
-}
 
 #[cfg(test)]
 mod tests {

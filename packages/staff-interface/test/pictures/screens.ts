@@ -4,7 +4,11 @@
  * a screen that is new is shown here or fails the type check.
  */
 import { expect, type Page } from "@playwright/test";
-import type { ContentDescription } from "@provatia/platform-client";
+import type {
+  ContentDescription,
+  ImportedPackage,
+  ObservationCounts,
+} from "@provatia/platform-client";
 import { selectWords } from "@provatia/platform-testing/staff-screens";
 import { type Answers, refusal } from "@provatia/platform-testing/stand-in";
 
@@ -12,6 +16,8 @@ import type { ScreenPath } from "../../src/navigation/paths.ts";
 import type { AllStrings } from "../strings.ts";
 import { ENGLISH_FOR_GUIDES } from "../test-templates.ts";
 import {
+  ABSENT,
+  addedAnew,
   ADMINISTRATOR,
   ASSEMBLY,
   AT,
@@ -41,6 +47,7 @@ import {
   SOUND_READ,
   STAFF_IMPORTED,
   TEST,
+  underWay,
   UNLIKE,
 } from "./stand-in.ts";
 
@@ -160,6 +167,26 @@ function describedWith(described: Partial<ContentDescription>): Answers {
   };
 }
 
+/** What the import of a test and its three questions stored, two faulty. */
+const IMPORTED_PACKAGE: ImportedPackage = {
+  content: (
+    [
+      ["tst_ipa", "test", "Ulangan IPA", {}],
+      ["itm_1", "item", "Fotosintesis", { key_fault: "scores_nobody" }],
+      ["itm_2", "item", "Massa atom", { companion_materials: ["calculator"] }],
+      ["itm_3", "item", "Rantai makanan", {}],
+    ] as const
+  ).map(([id, kind, title, faults]) => ({
+    id,
+    kind,
+    title,
+    qti_identifier: id,
+    version: 1,
+    companion_materials: [],
+    ...faults,
+  })),
+};
+
 /** The refusal of a request that names the member at `pointer`. */
 function refusedAt(...pointers: readonly string[]): object {
   return refusal(400, "invalid_request", {
@@ -207,6 +234,36 @@ export function screens(
     ),
     (page) => page.getByLabel(question.isRight(2), { exact: true }).check(),
   );
+  /** The absent of the closed examination, on whose screen `then` is done. */
+  const ofAbsent = (...then: readonly Step[]): Shown => ({
+    at: `${AT.closed}/absent`,
+    answers: {
+      [`GET /v1${AT.closed}/entries`]: pageOf(ABSENT),
+      [`POST /v1${AT.practice}/entries`]: { added: ABSENT.map(addedAnew) },
+    },
+    then: each(...then),
+  });
+  const enterAbsentIn = (title: string) =>
+    press(
+      examinations.ofExamination(
+        strings.absences.enterCount(ABSENT.length),
+        title,
+      ),
+    );
+  /** The move of who is paused in the open examination, where `then` is done. */
+  const ofMovingSeveral = (...then: readonly Step[]): Shown => ({
+    at: `${AT.open}/invigilation/move`,
+    answers: {
+      [`GET /v1${AT.open}/observation`]: underWay,
+      ...Object.fromEntries(
+        ABSENT.map((entry, index) => [
+          `POST /v1${AT.open}/entries/${entry.id}/move`,
+          { added: addedAnew(entry, index) },
+        ]),
+      ),
+    },
+    then: each(...then),
+  });
   const ofKind = (
     kind: keyof AllStrings["questionKinds"],
     then: Step,
@@ -411,6 +468,24 @@ export function screens(
         then: press(examinations.additionalTimeFor(RECORDS[0]?.name ?? "")),
       },
     },
+    "/examinations/:examination/absent": {
+      absent: ofAbsent(),
+      "absent, to one of two rooms": ofAbsent(enterAbsentIn(OPEN.title)),
+      "absent, entered in another": ofAbsent(
+        enterAbsentIn(PRACTICE.title),
+        see(examinations.printSlips(ABSENT.length)),
+      ),
+    },
+    "/examinations/:examination/rooms": {
+      rooms: { at: `${AT.open}/rooms` },
+      "rooms, none": { at: `${AT.draft}/rooms` },
+    },
+    "/examinations/:examination/rooms/:room": {
+      room: { at: `${AT.open}/rooms/Lab%203` },
+    },
+    "/examinations/:examination/new-room": {
+      "new room": { at: `${AT.open}/new-room` },
+    },
     "/examinations/:examination/access-codes": {
       "access codes": { at: `${AT.open}/access-codes` },
     },
@@ -428,20 +503,47 @@ export function screens(
             not_started: 0,
             completed: 0,
             absent: 0,
+            refused: 0,
             withdrawn: 0,
             timed_units: [],
-          },
+          } satisfies ObservationCounts,
         },
       },
+    },
+    "/examinations/:examination/invigilation/move": {
+      "candidates to move": ofMovingSeveral(),
+      "candidates moved": ofMovingSeveral(
+        select(strings.moves.to, PRACTICE.id),
+        fill(strings.moves.reason, "Power cut, 09:10"),
+        async (page) => {
+          await page.getByRole("main").locator("button[type='submit']").click();
+        },
+        see(strings.moves.formerCodes),
+      ),
     },
     "/examinations/:examination/invigilation/:entry": {
       entry: { at: AT.entry },
     },
     "/examinations/:examination/invigilation/:entry/move": {
       "entry to move": { at: `${AT.entry}/move` },
+      "entry moved": {
+        at: `${AT.entry}/move`,
+        answers: {
+          [`POST /v1${AT.entry.replace("invigilation", "entries")}/move`]: {
+            added: addedAnew(ABSENT[2], 0),
+          },
+        },
+        then: each(
+          select(strings.moves.to, PRACTICE.id),
+          fill(strings.moves.reason, "Taken ill, 09:20"),
+          press(strings.moves.move(RECORDS[2]?.name ?? "")),
+          see(strings.moves.formerCode),
+        ),
+      },
     },
     "/examinations/:examination/report": {
       report: { at: `${AT.closed}/report` },
+      "report of a room": { at: `${AT.closed}/report?room=Lab+3` },
     },
     "/examinations/:examination/marking": {
       marking: { at: `${AT.closed}/marking` },
@@ -573,6 +675,11 @@ export function screens(
     },
     "/item-bank/import": {
       "package to import": { at: "/item-bank/import" },
+      "package imported, two to check": {
+        at: "/item-bank/import",
+        answers: { "POST /v1/packages": IMPORTED_PACKAGE },
+        then: each(importFile, see(itemBank.toCheck(2))),
+      },
     },
     "/item-bank/new-test": {
       "new test": { at: "/item-bank/new-test" },
@@ -914,6 +1021,31 @@ export function screens(
               ],
             },
           ),
+        },
+      },
+      "item, a wrong key and materials nobody gets": {
+        at: AT.item,
+        answers: {
+          [`GET /v1/questions/${ITEM.id}`]: refusal(
+            409,
+            "question_not_editable",
+          ),
+          ...describedWith({
+            key_fault: "scores_nobody",
+            unmatched_keys: [
+              {
+                variable: "RESPONSE",
+                values: ["C"],
+                options: ["A", "B"],
+                line: 12,
+                column: 9,
+              },
+            ],
+            companion_materials: [
+              { kind: "calculator" },
+              { kind: "digital_material", title: "Tabel periodik" },
+            ],
+          }),
         },
       },
       "item, a rule that gives no value": {

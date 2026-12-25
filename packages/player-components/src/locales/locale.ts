@@ -2,7 +2,7 @@
  * The words of the player and its components in one language: those of
  * English, whose names and shape every other language has.
  */
-import type { AppliedSupport } from "../accessibility/active-supports.js";
+import type { ToggledSupport } from "../accessibility/toggled-supports.js";
 import type { ENGLISH_BREAKS } from "./breaks-english.js";
 import type { ENGLISH_EDITING } from "./editing-english.js";
 import type { ENGLISH_STRINGS } from "./english.js";
@@ -29,7 +29,7 @@ export type TimeUnit = "minute" | "second";
  * its `<provatia-support-toggle>`, and of the note in which the item renderer
  * presents the content of a catalog card of the support.
  */
-export type SupportStrings = Readonly<Record<AppliedSupport, string>>;
+export type SupportStrings = Readonly<Record<ToggledSupport, string>>;
 
 /** The words of the components that `loadLaterComponents` loads. */
 export type LaterStrings = typeof ENGLISH_LATER;

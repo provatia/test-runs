@@ -12,16 +12,21 @@ import { heldFor } from "../content/response-values.js";
 import type { QuestionNumbers } from "../locales/locale.js";
 import { numbersOf, questionsOf } from "./questions.js";
 import { TEXT_STYLES } from "./text-styles.js";
-import { isWithinWarning, MINUTE_SECONDS, unitName } from "./time-left.js";
-import { limitsShown } from "./timers.js";
+import {
+  isWithinWarning,
+  type Limit,
+  limitsShown,
+  MINUTE_SECONDS,
+  unitName,
+} from "./time-left.js";
 import { UNLOADED_MILLISECONDS } from "./waits.js";
 import { LocalizedElement } from "../localized-element.js";
 
 /**
- * How long the connection is gone before the candidate is told, since one
- * that is back at once asks nothing of them.
+ * How long the connection is gone, or what the candidate asked for takes,
+ * before they are told: most of it is over before they could do anything.
  */
-const OFFLINE_MILLISECONDS = 3_000;
+const TOLD_MILLISECONDS = 3_000;
 
 /**
  * How long the candidate is told that the connection is back. Chosen: time to
@@ -29,15 +34,6 @@ const OFFLINE_MILLISECONDS = 3_000;
  * whether the answers are saved.
  */
 const ONLINE_MILLISECONDS = 6_000;
-
-/** How long a request of the candidate waits before they are told that it goes on. */
-const SLOW_MILLISECONDS = 3_000;
-
-/** The time left of a part of the test, or of all of it, as it was told. */
-interface TimeLeft {
-  readonly name: string | undefined;
-  readonly seconds: number;
-}
 
 /**
  * What the kernel refused because a minimum time has not passed: the end of
@@ -84,17 +80,17 @@ function elapsedUnits(
  *   and to load the page again where a page of the player has not loaded
  *   within 30;
  * - that the minutes the delivery warns at are left of the test or of a part
- *   of it, for one minute,
- *   and that the time of a part was up, until the next move;
+ *   of it, for one minute, and that the time of a part was up, until the next
+ *   move;
  * - that they cannot come back to a question, where the host says so;
  * - which answer the kernel did not take, by the number of its question, and
  *   why, until it is given again or the candidate moves on, and that the one
  *   on screen breaks a constraint of its question;
  * - on which questions left an answer was not given to the kernel, or their
  *   comment not taken by it, as the host says;
- * - that an answer must be given, or given again, before going on, in how
- *   many minutes the end they asked for is allowed, and that the attempt is
- *   suspended.
+ * - that an answer must be given before going on, to which questions one must
+ *   be given again, in how many minutes the end they asked for is allowed, and
+ *   that the attempt is suspended.
  *
  * The screen of a break says that the attempt stands still for it, and whether
  * the connection is gone meanwhile.
@@ -174,14 +170,14 @@ export class ProvatiaNotices extends LocalizedElement {
   /** The items left whose comment the kernel did not take. */
   declare lostComments: readonly ItemKey[];
 
-  /** The numbers of each item with one the candidate could open, by its key. */
-  readonly #numbers = new Map<ItemKey, QuestionNumbers>();
+  /** The number or the title of each item the candidate could open, by its key. */
+  readonly #places = new Map<ItemKey, QuestionNumbers | string>();
   /** The answers the kernel did not take, of which the candidate is told. */
   #refusals: readonly Refusal[] = [];
   /** The titles of the parts whose time was up at the last move. */
   #elapsed: readonly string[] = [];
-  /** The times left that are told. */
-  #timesLeft: readonly TimeLeft[] = [];
+  /** The times left that are told, as they were when they were first told. */
+  #timesLeft: readonly Limit[] = [];
   /** Whether the candidate is told that the connection is gone, or is back. */
   #connection: "offline" | "online" | undefined;
   /**
@@ -205,32 +201,28 @@ export class ProvatiaNotices extends LocalizedElement {
     this.lostComments = [];
   }
 
-  override disconnectedCallback(): void {
-    super.disconnectedCallback();
-    clearTimeout(this.#connectionTimer);
-    this.#connectionTimer = undefined;
-    clearTimeout(this.#slowTimer);
-  }
-
   protected override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("asked")) {
       clearTimeout(this.#slowTimer);
       this.#late = undefined;
       if (this.asked !== undefined) {
-        this.#tellLate("slow", SLOW_MILLISECONDS);
+        this.#tellLate("slow", TOLD_MILLISECONDS);
       }
     }
     if (!changed.has("snapshot")) {
       return;
     }
     const { snapshot } = this;
-    const before = changed.get("snapshot");
-    if (snapshot === undefined || snapshot.attempt !== before?.attempt) {
-      this.#numbers.clear();
+    const last = changed.get("snapshot");
+    // Nothing of another attempt is told, nor compared with this one.
+    const before = last?.attempt === snapshot?.attempt ? last : undefined;
+    if (before === undefined) {
+      this.#places.clear();
       this.#refusals = [];
       this.#elapsed = [];
       this.#timesLeft = [];
       this.#connection = undefined;
+      clearTimeout(this.#connectionTimer);
     }
     if (snapshot === undefined) {
       return;
@@ -238,14 +230,12 @@ export class ProvatiaNotices extends LocalizedElement {
     const { item } = snapshot;
     if (item !== undefined) {
       const { items, first_number: first = 1, questions, titles } = item.moves;
-      const numbers = numbersOf(item);
-      if (numbers !== undefined) {
-        this.#numbers.set(item.item, numbers);
+      const place = titles?.[item.item] ?? numbersOf(item);
+      if (place !== undefined) {
+        this.#places.set(item.item, place);
       }
       for (const numbered of questionsOf(items, first, [], questions, titles)) {
-        if (numbered.count > 0) {
-          this.#numbers.set(numbered.item, numbered);
-        }
+        this.#places.set(numbered.item, numbered.title ?? numbered);
       }
     }
     this.#followRefusals(before, snapshot);
@@ -276,8 +266,8 @@ export class ProvatiaNotices extends LocalizedElement {
 
   /**
    * Tells each time that came to the delivery's warning minutes since
-   * `before`, or appeared with
-   * less, for a minute, and which parts' time was up at the last move.
+   * `before`, or appeared with less, for a minute, and which parts' time was
+   * up at the last move.
    */
   #followTimes(before: Snapshot | undefined, snapshot: Snapshot): void {
     const limits = limitsShown(snapshot.timers, snapshot.untilDeliveryEnd);
@@ -286,13 +276,16 @@ export class ProvatiaNotices extends LocalizedElement {
       isWithinWarning(seconds, snapshot.timeWarningMinutes);
     this.#timesLeft = limits
       .filter(({ seconds }) => seconds > 0 && warned(seconds))
-      .flatMap(({ name, seconds }) => {
-        const told = this.#timesLeft.find((time) => time.name === name);
-        const previous = earlier.find((time) => time.name === name)?.seconds;
-        if (previous === undefined || !warned(previous)) {
-          return [{ name, seconds }];
+      .flatMap((limit) => {
+        const isOfPart = ({ identifier }: Limit) =>
+          identifier === limit.identifier;
+        const previous = earlier.find(isOfPart);
+        if (previous === undefined || !warned(previous.seconds)) {
+          return [limit];
         }
-        return told !== undefined && told.seconds - seconds < MINUTE_SECONDS
+        const told = this.#timesLeft.find(isOfPart);
+        return told !== undefined &&
+          told.seconds - limit.seconds < MINUTE_SECONDS
           ? [told]
           : [];
       });
@@ -311,7 +304,7 @@ export class ProvatiaNotices extends LocalizedElement {
       this.#late = late;
       this.requestUpdate();
       if (late === "slow" && this.asked === "check") {
-        this.#tellLate("unloaded", UNLOADED_MILLISECONDS - SLOW_MILLISECONDS);
+        this.#tellLate("unloaded", UNLOADED_MILLISECONDS - TOLD_MILLISECONDS);
       }
     }, milliseconds);
   }
@@ -328,10 +321,10 @@ export class ProvatiaNotices extends LocalizedElement {
   #followConnection(before: Snapshot | undefined, snapshot: Snapshot): void {
     const wasConnected = before?.isConnected ?? true;
     if (!snapshot.isConnected) {
-      if (wasConnected) {
+      if (wasConnected && this.#connection !== "offline") {
         clearTimeout(this.#connectionTimer);
         this.#connection = undefined;
-        this.#tellAfter(OFFLINE_MILLISECONDS, "offline");
+        this.#tellAfter(TOLD_MILLISECONDS, "offline");
       }
     } else if (this.#connection !== "offline") {
       if (!wasConnected) {
@@ -340,7 +333,7 @@ export class ProvatiaNotices extends LocalizedElement {
     } else if (!snapshot.isHolding) {
       this.#connection = "online";
       this.#tellAfter(ONLINE_MILLISECONDS, undefined);
-    } else if (snapshot.hasUnsent) {
+    } else if (snapshot.unsentItems.length > 0) {
       // What to do about the answer still held is told by itself.
       this.#connection = undefined;
     }
@@ -393,7 +386,7 @@ export class ProvatiaNotices extends LocalizedElement {
           : unsaved.other;
     return {
       key: `refusal ${item}`,
-      text: reason(this.#numbers.get(item)),
+      text: reason(this.#places.get(item)),
       isError: true,
     };
   }
@@ -428,10 +421,10 @@ export class ProvatiaNotices extends LocalizedElement {
               ),
             },
           ]),
-      ...this.#timesLeft.map(({ name, seconds }) => {
+      ...this.#timesLeft.map(({ identifier, name, seconds }) => {
         const minutes = Math.ceil(seconds / MINUTE_SECONDS);
         return {
-          key: `time ${name ?? ""}`,
+          key: `time ${identifier ?? ""}`,
           text:
             name === undefined
               ? notices.minutesLeft(minutes)
@@ -456,12 +449,12 @@ export class ProvatiaNotices extends LocalizedElement {
         key: `lost ${item}`,
         text: (snapshot.state === "completed"
           ? notices.unsaved.ended
-          : notices.unsaved.closed)(this.#numbers.get(item)),
+          : notices.unsaved.closed)(this.#places.get(item)),
         isError: true,
       })),
       ...this.lostComments.map((item) => ({
         key: `comment ${item}`,
-        text: notices.unsaved.comment(this.#numbers.get(item)),
+        text: notices.unsaved.comment(this.#places.get(item)),
         isError: true,
       })),
       ...(Object.keys(snapshot.brokenConstraints).length === 0
@@ -491,9 +484,11 @@ export class ProvatiaNotices extends LocalizedElement {
               text: this.#minimumTimeText(this.minimumTimeHold),
             },
           ]),
-      ...(snapshot.hasUnsent
-        ? [{ key: "unsent", text: notices.unsent, isError: true }]
-        : []),
+      ...snapshot.unsentItems.map((item) => ({
+        key: `unsent ${item}`,
+        text: notices.unsent(this.#places.get(item)),
+        isError: true,
+      })),
       ...(snapshot.state === "suspended" && snapshot.breaks?.state !== "running"
         ? [{ key: "suspended", text: notices.suspended }]
         : []),

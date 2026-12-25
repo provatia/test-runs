@@ -50,18 +50,25 @@ interface SaveBody {
   >;
 }
 
-/** The refusal of a request in conflict with the attempt, with `code`. */
-function problem(code: string, members: object = {}): Response {
+/**
+ * The refusal of a request with `code`: 409, in conflict with the attempt,
+ * unless `members` holds another status.
+ */
+function problem(
+  code: string,
+  members: { status?: number; current_revision?: number } = {},
+): Response {
+  const { status = 409 } = members;
   return jsonResponse(
     {
       type: "about:blank",
-      title: "Conflict",
-      status: 409,
+      title: "Refused",
+      status,
       code,
       detail: code,
       ...members,
     },
-    409,
+    status,
     "application/problem+json",
   );
 }
@@ -80,6 +87,8 @@ export class RecordingKernel {
    * interaction, whose state is the identifier it recorded.
    */
   readonly #isPortable: boolean;
+  /** The values no save may hold, as one over the length allowed. */
+  readonly #refused: ReadonlySet<string>;
   readonly #items = new Map<ItemKey, Item>(
     [FIRST_ITEM, SECOND_ITEM].map((item) => [
       item,
@@ -93,8 +102,9 @@ export class RecordingKernel {
   #version = 1;
   readonly #followers = new Set<() => void>();
 
-  constructor(isPortable = false) {
+  constructor(isPortable = false, refused: readonly string[] = []) {
     this.#isPortable = isPortable;
+    this.#refused = new Set(refused);
   }
 
   get state() {
@@ -104,6 +114,11 @@ export class RecordingKernel {
   /** Whether the candidate is on a break. */
   get isOnBreak(): boolean {
     return this.#break !== undefined;
+  }
+
+  /** Whether the kernel takes `value` as a response. */
+  takes(value: string): boolean {
+    return !this.#refused.has(value);
   }
 
   /** The response recorded for `item`. */
@@ -162,6 +177,7 @@ export class RecordingKernel {
       case "GET /review":
         return jsonResponse({
           ...this.#status(),
+          result_status: "final",
           review_policy: "none",
           test_feedback: [],
           items: [],
@@ -201,7 +217,11 @@ export class RecordingKernel {
       if (refusal !== undefined) {
         return refusal;
       }
-      this.#apply(item, save, given.base.identifier);
+      const value = given.base.identifier;
+      if (!this.takes(value)) {
+        return problem("invalid_response", { status: 422 });
+      }
+      this.#apply(item, save, value);
     }
     return jsonResponse({
       ...this.#status(),

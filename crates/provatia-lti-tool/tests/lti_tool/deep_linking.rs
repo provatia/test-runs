@@ -106,7 +106,7 @@ async fn kernel_listing(tests: Value, outcomes: Value) -> (LocalServer, Requests
                     "interactions": ["qti-choice-interaction"],
                     "context_variables": [],
                     "features": [],
-                    "items": [], "vendor_extensions": [], "misfit_rules": [],
+                    "items": [], "vendor_extensions": [], "misfit_rules": [], "plays_sound": false,
                     "adaptive_sections": [{ "identifier": "S2", "engine": "https://cat.example/" }],
                 })))
             }),
@@ -267,12 +267,12 @@ async fn the_picker_leads_to_the_next_page_of_the_tests_a_title_finds() {
             let mut pairs = asked.query_pairs();
             pairs.find_map(|(key, value)| (key == name).then(|| value.into_owned()))
         };
-        let title = given("title").unwrap_or_else(|| "any".to_owned());
+        let [title, order] = ["title", "order"].map(|name| given(name).unwrap_or_default());
         let (page, next) = match given("cursor") {
             None => ("first", Some("cur_second")),
             Some(_) => ("second", None),
         };
-        let test = listed_test(TEST, &format!("{title}, {page} page"), &[]);
+        let test = listed_test(TEST, &format!("{title}, {order}, {page} page"), &[]);
         Json(json!({ "data": [test], "next_cursor": next }))
     };
     let deliveries = || future::ready(Json(json!({ "data": [] })));
@@ -290,12 +290,18 @@ async fn the_picker_leads_to_the_next_page_of_the_tests_a_title_finds() {
         answer.text().await.expect("a page")
     };
     let found = read(url.clone()).await;
-    assert!(found.contains("algebra, first page"), "{found}");
+    assert!(
+        found.contains("algebra, newest_first, first page"),
+        "{found}"
+    );
     let (before, _) = found.split_once("\">More tests</a>").expect("a link");
     let (_, link) = before.rsplit_once("href=\"").expect("its address");
     let next = url.join(&link.replace("&amp;", "&")).expect("a URL");
     let last = read(next).await;
-    assert!(last.contains("algebra, second page"), "{last}");
+    assert!(
+        last.contains("algebra, newest_first, second page"),
+        "{last}"
+    );
     assert!(!last.contains("More tests"), "{last}");
 }
 

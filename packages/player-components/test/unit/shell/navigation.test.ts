@@ -2,6 +2,7 @@ import type { Move } from "@provatia/attempt-controller";
 import type { AvailableMoves } from "@provatia/kernel-client";
 import { expect, test } from "vitest";
 
+import { movesWith } from "../../../samples/attempts.ts";
 import {
   CheckAnswersEvent,
   NavigateEvent,
@@ -10,7 +11,6 @@ import {
 import { ENGLISH } from "../../../src/locales/index.ts";
 import { INDONESIAN } from "../../../src/locales/indonesian.ts";
 import { placeInPage } from "../../placed-item.ts";
-import { movesWith } from "../../shell.ts";
 
 /** A navigation that shows the moves `changed` names. */
 async function placed(

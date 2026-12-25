@@ -469,8 +469,8 @@
           },
           "parallelForms": {
             "count": 2,
-            "placeholder": "The partners say that large item banks keep two test takers from seeing the same questions, and not how large a bank is; the reference simulation holds two versions of each question of Reading, so that two candidates can be given a paper with no question in common.",
-            "demands": ["item-exposure-limit"]
+            "placeholder": "The partners say that large item banks keep two test takers from seeing the same questions, and not how large a bank is; the reference simulation holds two versions of each question of Reading, and gives each candidate one of them.",
+            "demands": ["form-to-blueprint-recorded"]
           },
           "questionKinds": [
             {

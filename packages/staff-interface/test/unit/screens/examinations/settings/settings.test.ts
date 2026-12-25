@@ -37,7 +37,7 @@ test("a change carries what differs alone, and removes what was emptied with nul
   const settings = {
     ...settingsOf(EXAMINATION),
     title: "Mars again",
-    endsAt: undefined,
+    endsAt: "",
     attemptLimit: "2",
     context: contextOf(null, { cohort: { base: { string: "south" } } }),
   };
@@ -325,25 +325,6 @@ test("answers final when chosen are read, created, and changed as the examinatio
   ).toEqual({ answers_final_when_chosen: true });
 });
 
-/** platform/attempt-settings#Exposure limit */
-test("an exposure limit is read, created, changed, and removed as the examination states it", () => {
-  const limited = { ...EXAMINATION, exposure_limit_percent: 40 };
-  expect(settingsOf(limited).exposureLimit).toBe("40");
-  expect(settingsOf(EXAMINATION).exposureLimit).toBe("");
-  expect(
-    creationOf({ ...NEW_SETTINGS, title: "UTBK", exposureLimit: " 40 " }),
-  ).toMatchObject({ exposure_limit_percent: 40 });
-  expect(creationOf({ ...NEW_SETTINGS, title: "UTBK" })).not.toHaveProperty(
-    "exposure_limit_percent",
-  );
-  expect(
-    changeOf({ ...settingsOf(EXAMINATION), exposureLimit: "40" }, EXAMINATION),
-  ).toEqual({ exposure_limit_percent: 40 });
-  expect(
-    changeOf({ ...settingsOf(limited), exposureLimit: "" }, limited),
-  ).toEqual({ exposure_limit_percent: null });
-});
-
 /** platform/staff-interface/examinations#Limit stated */
 test("a limit of breaks is read, created, changed, and removed as the examination states it", () => {
   const limited = { ...EXAMINATION, break_minutes: 10 };
@@ -393,8 +374,8 @@ test("a schedule of test parts is read, created, moved, and removed as the exami
   expect(changeOf(held, scheduled)).toEqual({});
   const moved = held.schedule.map((part) => ({
     ...part,
-    opensAt: part.opensAt?.replace("03-14", "03-15"),
-    closesAt: part.closesAt?.replace("03-14", "03-15"),
+    opensAt: part.opensAt.replace("03-14", "03-15"),
+    closesAt: part.closesAt.replace("03-14", "03-15"),
   }));
   expect(changeOf({ ...held, schedule: moved }, scheduled)).toEqual({
     part_schedule: [
@@ -426,4 +407,37 @@ test("linking items are sent as identifiers once they change, and a creation sen
     linking_items: [],
   });
   expect(creationOf(NEW_SETTINGS)).not.toHaveProperty("linking_items");
+});
+
+/** platform/staff-interface/examinations#Examination put off by a week */
+test("the hours of a room move with an examination that is moved as a whole, and with no other change of its times", () => {
+  const held: Examination = {
+    ...EXAMINATION,
+    opens_at: "2027-01-16T01:00:00Z",
+    closes_at: "2027-01-16T10:00:00Z",
+    room_hours: [
+      {
+        room: "Bandung 2",
+        opens_at: "2027-01-16T06:00:00Z",
+        closes_at: "2027-01-16T06:30:00Z",
+      },
+    ],
+  };
+  const settings = settingsOf(held);
+  const opensAt = "2027-01-23T01:00:00.000Z";
+  const closesAt = "2027-01-23T10:00:00.000Z";
+  expect(changeOf({ ...settings, opensAt, closesAt }, held)).toEqual({
+    opens_at: opensAt,
+    closes_at: closesAt,
+    room_hours: [
+      {
+        room: "Bandung 2",
+        opens_at: "2027-01-23T06:00:00.000Z",
+        closes_at: "2027-01-23T06:30:00.000Z",
+      },
+    ],
+  });
+  expect(changeOf({ ...settings, closesAt }, held)).toEqual({
+    closes_at: closesAt,
+  });
 });

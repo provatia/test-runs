@@ -15,9 +15,9 @@
 import {
   type Finding,
   report,
-  type TrackedFile,
-  trackedFiles,
-  trackedPaths,
+  type RepositoryFile,
+  repositoryFiles,
+  repositoryPaths,
 } from "./lib/workspace.ts";
 
 /** The states that `specs/player/design-system` "Component gallery" names. */
@@ -35,7 +35,7 @@ const SOURCES =
   /^packages\/(?:player-components|player)\/src\/.+\.ts$|^packages\/staff-interface\/src\/components\/index\.ts$/;
 
 /** The components `source` defines as elements, or exports for React. */
-function componentsOf({ path, text }: TrackedFile): string[] {
+function componentsOf({ path, text }: RepositoryFile): string[] {
   return path.endsWith("components/index.ts")
     ? Array.from(
         text.matchAll(/^export \{([^}]*)\}/gm),
@@ -58,8 +58,8 @@ function storyOf(state: string): string {
 
 /** What the gallery `entries` lack of the components of `sources`. */
 export function galleryFindings(
-  sources: readonly TrackedFile[],
-  entries: readonly TrackedFile[],
+  sources: readonly RepositoryFile[],
+  entries: readonly RepositoryFile[],
 ): Finding[] {
   return sources.flatMap((source) =>
     componentsOf(source).flatMap((component) => {
@@ -99,7 +99,7 @@ function identifierOf(text: string): string {
  * variant, the one that every story is taken in.
  */
 export function unpicturedStories(
-  entries: readonly TrackedFile[],
+  entries: readonly RepositoryFile[],
   paths: readonly string[],
 ): Finding[] {
   const pictures = new Set(
@@ -123,9 +123,11 @@ export function unpicturedStories(
 }
 
 if (import.meta.main) {
-  const entries = trackedFiles(/^packages\/[^/]+\/gallery\/.+\.stories\.tsx?$/);
+  const entries = repositoryFiles(
+    /^packages\/[^/]+\/gallery\/.+\.stories\.tsx?$/,
+  );
   report([
-    ...galleryFindings(trackedFiles(SOURCES), entries),
-    ...unpicturedStories(entries, trackedPaths()),
+    ...galleryFindings(repositoryFiles(SOURCES), entries),
+    ...unpicturedStories(entries, repositoryPaths()),
   ]);
 }

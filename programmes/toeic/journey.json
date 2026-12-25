@@ -17,7 +17,7 @@
               "quote": "No test taker will be admitted after test materials have been distributed."
             }
           ],
-          "demands": ["admission-closes-before-start"]
+          "demands": ["admission-closes"]
         },
         {
           "statement": "The staff of the centre check the candidate's ID before they give them a seat, and the photo they registered with, and may photograph them and confirm who they are by biometric means.",

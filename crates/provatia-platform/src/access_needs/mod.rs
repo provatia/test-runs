@@ -242,6 +242,24 @@ mod tests {
         }
     }
 
+    /// The sizes of the QTI 3 Best Practices and Implementation Guide, and
+    /// one that only a multiple of the default states.
+    #[test]
+    fn a_size_of_text_is_in_points_however_a_document_states_it() {
+        for (size, points) in [("1.6", 19.2), ("18", 18.0), ("6", 6.0)] {
+            let held = pnp(&format!(
+                "<text-appearance><font-size>{size}</font-size></text-appearance>"
+            ));
+            assert_eq!(read(&held).0.active, [text(points)], "{size}");
+        }
+        let small = AccessNeeds {
+            active: vec![text(5.0)],
+            ..AccessNeeds::default()
+        };
+        let written = small.written_into(None).expect("a document");
+        assert_eq!(read(&written).0, small, "{written}");
+    }
+
     /// `platform/candidates#Document from elsewhere changed`
     #[test]
     fn what_is_no_need_stays_and_is_named_without_its_value() {
@@ -328,9 +346,26 @@ mod tests {
     }
 
     #[test]
+    fn a_support_assigned_in_no_support_set_is_on_and_goes_with_its_need() {
+        let held = pnp(
+            "<answer-masking/><language-of-interface xml:lang=\"id\"/><line-reader/>\
+             <activate-as-option-set><line-reader/></activate-as-option-set>",
+        );
+        let (mut needs, others) = read(&held);
+        assert_eq!(needs.active, [SupportNeed::of(Need::AnswerMasking)]);
+        assert_eq!(needs.offered, [SupportNeed::of(Need::LineReader)]);
+        assert_eq!(others, OtherNeeds::default());
+
+        needs.offered = std::mem::take(&mut needs.active);
+        let written = needs.written_into(Some(&held)).expect("a document");
+        assert_eq!(read(&written), (needs, OtherNeeds::default()));
+        assert_eq!(AccessNeeds::default().written_into(Some(&written)), None);
+    }
+
+    #[test]
     fn a_support_the_player_does_nothing_with_is_no_need() {
         let (needs, others) = read(&pnp(
-            "<magnification/><braille><delivery-mode>refreshable</delivery-mode></braille><high-contrast/>\
+            "<magnification/><braille><delivery-mode>refreshable</delivery-mode></braille><keyword-emphasis/>\
              <spoken><reading-type>screen-reader</reading-type><link-indication>none</link-indication><typing-echo>none</typing-echo></spoken>\
              <activate-at-initialization-set><magnification/><spoken/><calculator-on-screen/></activate-at-initialization-set>",
         ));
@@ -340,7 +375,7 @@ mod tests {
             [
                 "magnification",
                 "braille",
-                "high-contrast",
+                "keyword-emphasis",
                 "spoken",
                 "calculator-on-screen"
             ]

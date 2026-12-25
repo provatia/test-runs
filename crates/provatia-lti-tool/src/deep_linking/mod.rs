@@ -293,19 +293,8 @@ async fn create_delivery(
         return Err(refuse(StatusCode::UNPROCESSABLE_ENTITY, Text::AdaptiveTest));
     }
     let request = CreateDelivery {
-        test: &test.id,
-        test_version: test.version,
-        title: None,
         review_policy,
-        ends_at: None,
-        end_waits_for_answers: false,
-        answers_final_when_chosen: false,
-        exposure_limit_percent: None,
-        break_seconds: None,
-        part_schedule: &[],
-        time_warning_minutes: None,
-        safe_exam_browser: None,
-        cat_engine_credentials: &[],
+        ..CreateDelivery::of(&test.id, test.version)
     };
     // One choice of a session creates one delivery, which a repeated post
     // returns. Another choice, as after a first whose answer was lost, has a

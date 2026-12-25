@@ -1,11 +1,11 @@
 //! Rescoring a delivery: a client replaces a version of one of its items
-//! with another that item processing accepts for re-evaluation and that
-//! declares the externally scored outcomes alike, the delivery records the
-//! replacement, and a bulk job re-evaluates the recorded responses of every
-//! completed attempt against it, one attempt at a time in the order of their
-//! identifiers, writing a result revision for each attempt whose outcomes
-//! or the items left out of it change, and skipping one whose stored state
-//! cannot be re-evaluated.
+//! with another that item processing accepts for re-evaluation, that the
+//! test takes in its place, and that declares the externally scored outcomes
+//! alike, the delivery records the replacement, and a bulk job re-evaluates
+//! the recorded responses of every completed attempt against it, one attempt
+//! at a time in the order of their identifiers, writing a result revision for
+//! each attempt whose outcomes or the items left out of it change, and
+//! skipping one whose stored state cannot be re-evaluated.
 //! Neither the items an attempt presented nor its plan change.
 
 use std::collections::BTreeMap;
@@ -109,11 +109,11 @@ impl RescoreDelivery {
     tag = "deliveries",
     summary = "Rescore a delivery",
     description = "Replaces the version of one of the delivery's items with another version of it, which the kernel \
-                   accepts when its response variables have the identifiers, cardinalities, and base types of the \
-                   version the delivery delivers, and its externally scored outcomes the identifiers, \
-                   cardinalities, base types, and `external-scored` values of that version's, which binds a \
-                   portable custom interaction to each response that version binds one to, and which refers only to \
-                   stimuli the delivery's test version pins. In the background, \
+                   accepts when it declares the response variables and the externally scored outcomes of the \
+                   version the delivery delivers, and no others, at least that version's other outcome variables, \
+                   each with the same cardinality and base type, and every other variable that the test reads of \
+                   it, when it binds a portable custom interaction to each response that version binds one to, and \
+                   when it refers only to stimuli the delivery's test version pins. In the background, \
                    the recorded responses to the item in every completed attempt are re-evaluated against the \
                    replacement and outcome processing runs again; each attempt whose outcomes change gains a result \
                    revision, `rescored`, and one whose stored state cannot be re-evaluated is skipped. The delivery \
@@ -130,7 +130,7 @@ impl RescoreDelivery {
         (status = 404, description = "No such delivery, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
         (status = 413, description = "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`", body = Problem, content_type = "application/problem+json"),
         (status = 415, description = "The body is not `application/json`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "A member of the body or the idempotency key is invalid: the item is not one the delivery's test pins, it has no such version, that version is the one the delivery delivers, or it declares its response variables or externally scored outcomes otherwise, binds no portable custom interaction to a response the delivered version binds one to, or refers to a stimulus the test version does not pin: `invalid_request`, `idempotency_key_reused`; or the version uses a feature the kernel does not deliver: `content_not_deliverable`", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "A member of the body or the idempotency key is invalid: the item is not one the delivery's test pins, it has no such version, that version is the one the delivery delivers, or it declares its response variables or externally scored outcomes otherwise, lacks another outcome variable of the delivered version or declares it otherwise, lacks a variable that the test reads of it, binds no portable custom interaction to a response the delivered version binds one to, or refers to a stimulus the test version does not pin: `invalid_request`, `idempotency_key_reused`; or the version uses a feature the kernel does not deliver: `content_not_deliverable`", body = Problem, content_type = "application/problem+json"),
         ApiCredentialProblems,
     ),
     security(("api_credential" = ["deliveries:write"])),
@@ -417,10 +417,10 @@ pub(crate) async fn rescore_attempt(
 /// Answers 404 for no such delivery, and refuses an item its test version
 /// does not pin, a version the item lacks, the version the delivery
 /// delivers, one whose response variables or externally scored outcomes
-/// are declared otherwise than in the version delivered, one that binds no
-/// portable custom interaction to a response the version delivered binds
-/// one to, and one that refers to a stimulus the test version does not pin
-/// (`invalid_request`).
+/// are declared otherwise than in the version delivered, one the test does
+/// not take, one that binds no portable custom interaction to a response the
+/// version delivered binds one to, and one that refers to a stimulus the test
+/// version does not pin (`invalid_request`).
 async fn record(
     transaction: &mut Transaction,
     cache: &ContentCache,

@@ -201,6 +201,6 @@ pub(crate) async fn get_item(
         template_values: recorded::template_values(content.item(), &session),
         outcomes: recorded::outcomes(content.item(), &session),
         awaiting_scores: recorded::awaiting_scores(content, &session),
-        asset_urls_valid_seconds: grant.seconds_valid(&asset_urls, attempt.record.now),
+        asset_urls_valid_seconds: grant.valid_seconds,
     }))
 }

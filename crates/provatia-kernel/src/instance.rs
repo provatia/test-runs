@@ -5,13 +5,13 @@ use std::sync::Arc;
 
 use axum::Router;
 use axum::extract::FromRef;
-use provatia_service::health::reachable;
 use provatia_service::notifications::Listener;
 use provatia_service::{Service, log};
 use serde_json::json;
 use sqlx::PgPool;
 use thiserror::Error;
 use tokio::sync::watch;
+use tokio::task::JoinSet;
 use tokio::time::Instant;
 
 use crate::asset_urls::AssetUrls;
@@ -19,19 +19,16 @@ use crate::attempts::bulk_jobs::BulkJobs;
 use crate::attempts::deadlines::Deadlines;
 use crate::attempts::engine_calls::CatEngineCalls;
 use crate::cat_engines::{CatEngines, CredentialKeys};
-use crate::collection::Collector;
 use crate::configuration::{Configuration, OperatorCredential};
 use crate::content::cache::ContentCache;
 use crate::content::creation::DocumentTurns;
 use crate::content::packages::PackageTurns;
 use crate::database::{DatabaseListenError, Databases};
 use crate::deliveries::ends::DeliveryEnds;
-use crate::endpoints;
-use crate::expiry::Expiry;
-use crate::metrics::Gauges;
 use crate::queue::{Work, Worker};
 use crate::storage::Storage;
-use crate::tenancy::{Directory, Refresher};
+use crate::tenancy::Directory;
+use crate::{collection, endpoints, expiry, metrics};
 
 /// The parts of a kernel instance, of which a handler names in its arguments
 /// those it takes, and the tasks that go on beside the requests.
@@ -66,38 +63,24 @@ pub struct Instance {
     workers: Arc<[Worker]>,
     /// What the workers do.
     work: Arc<watch::Sender<Work>>,
-    /// The task that reads the suspended tenants of the directory, which
-    /// stops with the instance's last copy.
-    _refresher: Arc<Refresher>,
-    /// The gauges of the operational metrics, and the task that reads their
-    /// counts while the instance holds the lease on them, which stop with
-    /// the instance's last copy.
-    _gauges: Arc<Gauges>,
-    /// The task that collects the object store while the instance holds the
-    /// lease on it, which stops with the instance's last copy.
-    _collector: Arc<Collector>,
-    /// The task that deletes what has expired while the instance holds the
-    /// lease on it, which stops with the instance's last copy.
-    _expiry: Arc<Expiry>,
+    /// The tasks that read the counts of the gauges, collect the object
+    /// store, and delete what has expired, each while the instance holds the
+    /// lease on it, which stop with the instance's last copy.
+    _leased: Arc<JoinSet<()>>,
 }
 
 impl Instance {
-    /// An instance serving `databases`, with `storage`, the asset URL window,
-    /// operator credential, and CAT engine credential key of
-    /// `configuration`, a client of CAT engines that calls insecure and
-    /// internal addresses as `configuration` allows, which is logged as a
-    /// `warning` when it does, an empty content cache, and a deadline
-    /// worker, a bulk job worker, and a worker of calls to CAT engines on
-    /// every database. It returns once a connection listens for
+    /// An instance serving `databases` with `storage`, as `configuration`
+    /// says, its workers and tasks running. It logs a `warning` when
+    /// `configuration` lets it call CAT engines at insecure and internal
+    /// addresses. It returns once a connection listens for
     /// notifications on every database, so that a change notified while it
-    /// serves wakes the requests waiting for it, and once it has read which
-    /// tenants are suspended.
+    /// serves wakes the requests waiting for it.
     ///
     /// # Errors
     ///
-    /// Returns why the client of CAT engines cannot be built, which database
-    /// cannot be listened on, and why, or why the tenant directory cannot be
-    /// read.
+    /// Returns why the client of CAT engines cannot be built, or which
+    /// database cannot be listened on, and why.
     pub async fn new(
         databases: Databases,
         storage: Storage,
@@ -143,7 +126,7 @@ impl Instance {
                         },
                         work.subscribe(),
                     ),
-                    Worker::start_partitioned(
+                    Worker::start(
                         database.clone(),
                         CatEngineCalls {
                             cache: Arc::clone(&content_cache),
@@ -156,21 +139,19 @@ impl Instance {
             })
             .collect();
         let directory = Arc::new(Directory::new(databases));
-        let refresher = Refresher::start(Arc::clone(&directory))
-            .await
-            .map_err(InstanceStartError::Directory)?;
+        let mut leased = JoinSet::new();
+        leased.spawn(metrics::keep_reading(Arc::clone(&directory)));
+        leased.spawn(collection::keep_collecting(
+            Arc::clone(&directory),
+            storage.clone(),
+        ));
+        leased.spawn(expiry::keep_expiring(Arc::clone(&directory)));
         Ok(Self {
-            _refresher: Arc::new(refresher),
-            _gauges: Arc::new(Gauges::start(Arc::clone(&directory))),
-            _collector: Arc::new(Collector::start(Arc::clone(&directory), storage.clone())),
-            _expiry: Arc::new(Expiry::start(Arc::clone(&directory))),
+            _leased: Arc::new(leased),
             directory,
             operator_credential: configuration.operator_credential.clone().map(Arc::new),
             storage,
-            asset_urls: AssetUrls {
-                window: configuration.asset_url_window,
-                keys: Arc::default(),
-            },
+            asset_urls: AssetUrls::default(),
             content_cache,
             cat_engines,
             cat_credential_keys,
@@ -219,19 +200,6 @@ impl Service for Instance {
             .collect()
     }
 
-    /// Whether the object store answers, and the instance knows which
-    /// tenants are suspended, as authenticating a request requires.
-    async fn ready(&self) -> bool {
-        let known = self.directory.suspensions_known();
-        if !known {
-            log::warning(
-                "a dependency is not reachable",
-                [("dependency", json!("tenant directory"))],
-            );
-        }
-        reachable("object store", self.storage.check_reachable()).await && known
-    }
-
     /// Has the workers claim no more rows, and finish the ones they hold.
     fn stop_claiming(&self) {
         self.work.send_replace(Work::Finish);
@@ -268,7 +236,4 @@ pub enum InstanceStartError {
     /// A database cannot be listened on for notifications.
     #[error("listening for notifications does not start")]
     Listen(#[source] DatabaseListenError),
-    /// The suspended tenants cannot be read from the tenant directory.
-    #[error("the tenant directory cannot be read")]
-    Directory(#[source] sqlx::Error),
 }

@@ -1,4 +1,4 @@
-/** What the candidate selected, across the shadow roots that show the content. */
+/** What the candidate selected, across the shadow roots that show content. */
 import type { RegionText } from "./marked-text.js";
 
 /** Where `container` and `offset` fall in the text `region` holds. */

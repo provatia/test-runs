@@ -268,7 +268,7 @@ for (const { browserLocale, strings } of LANGUAGES) {
       const actors = rows.getByRole("link");
 
       await page.goto(`/settings/audit-trail?actor=${id}`);
-      await expect(actors).toHaveText([name, name, name]);
+      await expect(actors).toHaveText([name, name, name, name]);
       await reach(page, actors.first());
       await page.keyboard.press("Enter");
       await expect(heading).toHaveText(name);
@@ -304,8 +304,9 @@ for (const { browserLocale, strings } of LANGUAGES) {
         auditTrail.actions["staff.set_password"],
         auditTrail.actions["staff.start_enrollment"],
         auditTrail.actions["staff.enroll"],
+        auditTrail.actions["staff.sign_in"],
       ]);
-      await expect(actors).toHaveText([former, former, former]);
+      await expect(actors).toHaveText([former, former, former, former]);
       await reach(page, actors.first());
       await page.keyboard.press("Enter");
       await expect(heading).toHaveText(former);

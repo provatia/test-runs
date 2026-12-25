@@ -6,11 +6,12 @@
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 
+use crate::results::supply;
 use crate::support::documents::{
-    ITEM_TYPE, QTI, TEST_TYPE, first_asking_nothing, item_of, item_ref, notes, package,
+    ESSAY, ITEM_TYPE, QTI, TEST_TYPE, first_asking_nothing, item_of, item_ref, notes, package,
     processed_item_of, test,
 };
-use crate::support::{CandidateAttempt, Checked, attempt_uuid, choice};
+use crate::support::{CandidateAttempt, Checked, attempt_uuid, choice, float};
 
 /// The text of the feedback block shown for a right response.
 const RIGHT: &str = "Mars is the red planet.";
@@ -170,7 +171,10 @@ fn markup(item: &Value) -> &str {
 async fn a_review_under_policy_none_holds_the_end_of_test_feedback_and_no_items() {
     let attempt = completed(r#"show-solution="true""#, false, &["ChoiceB"], "none").await;
     let review = attempt.review().await;
-    assert_eq!(review["items"], json!([]));
+    assert_eq!(
+        (&review["result_status"], &review["items"]),
+        (&json!("final"), &json!([]))
+    );
     let feedback = review["test_feedback"]
         .as_array()
         .expect("a review lists its test feedback");
@@ -224,6 +228,39 @@ async fn a_review_of_responses_shows_no_correct_response_or_score() {
     assert_eq!(item["responses"], choice("ChoiceB"));
     assert!(item.get("correct_responses").is_none() && item.get("outcomes").is_none());
     assert!(!markup(item).contains(RIGHT), "no feedback under responses");
+}
+
+/// kernel/review#Review before an essay is scored
+#[tokio::test]
+async fn a_review_gives_an_essay_no_score_until_a_person_has_scored_it() {
+    let test = test("essay", &item_ref("I1", "essay.xml")).replace(
+        "<qti-assessment-section ",
+        r#"<qti-item-session-control show-solution="true"/><qti-assessment-section "#,
+    );
+    let attempt = CandidateAttempt::start_of_package(&package(&[
+        (TEST_TYPE, "test.xml".to_owned(), test),
+        (ITEM_TYPE, "essay.xml".to_owned(), ESSAY.to_owned()),
+    ]))
+    .await;
+    attempt.write_essays(&[20]).await;
+    assert_eq!(attempt.end().await.status, StatusCode::OK);
+    attempt.set_review_policy("responses_and_solutions").await;
+    let read = async || {
+        let review = attempt.review().await;
+        (
+            review["result_status"].clone(),
+            items(&review)[0]["outcomes"].clone(),
+        )
+    };
+    assert_eq!(read().await, (json!("pending_external_scoring"), json!({})));
+
+    let scorer = attempt.tenant.client_with(&["results:score"]).await;
+    let supplied = supply(&scorer, &attempt, "SCORE", float(4.0)).await;
+    assert_eq!(supplied.status, StatusCode::OK, "{}", supplied.text());
+    assert_eq!(
+        read().await,
+        (json!("final"), json!({ "SCORE": float(4.0) }))
+    );
 }
 
 /// kernel/review#Solutions not declared

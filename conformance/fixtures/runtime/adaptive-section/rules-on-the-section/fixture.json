@@ -1,0 +1,98 @@
+{
+  "title": "An adaptive section whose pre-condition is false is passed without asking for a stage, and a branch rule that targets an adaptive section leads to it, where the session asks for its first stage",
+  "sources": [
+    {
+      "document": "CAT 1.0 implementation guide",
+      "section": "2.3 Restrictions",
+      "quote": "Branch rules and preconditions are still allowed on the adaptive sections themselves, and adaptive sections as a whole may be targeted by branch rules."
+    }
+  ],
+  "interpretations": ["INT-043"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "submit"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "state": "interacting",
+          "position": {
+            "testPart": "P1",
+            "item": "I2"
+          },
+          "stageRequest": null
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": {
+        "type": "submit"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "state": "awaitingStage",
+          "stageRequest": {
+            "section": "A2"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:35Z",
+      "input": {
+        "type": "stage",
+        "section": "A2",
+        "items": ["q2"]
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "q2"
+          },
+          "presented": ["I1", "I2", "I3", "q2"],
+          "items": {
+            "I3": {
+              "state": "initial"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

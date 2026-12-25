@@ -17,10 +17,6 @@ use crate::saved;
 /// gives its key.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct ItemInstance {
-    /// The categories of its reference.
-    pub(super) categories: Vec<Identifier>,
-    /// The sections that contain the item, outermost first.
-    pub(super) sections: Vec<Identifier>,
     /// The seed of its session's randomness, from which its initial session
     /// is derived.
     pub(super) seed: u64,
@@ -37,12 +33,10 @@ pub(super) struct ItemInstance {
 }
 
 impl ItemInstance {
-    /// The instance of the item `place` holds, with a seed drawn from
-    /// `random`, and no template defaults.
-    pub(super) fn created(place: &Place, random: &Random) -> Self {
+    /// An instance with a seed drawn from `random`, and no template
+    /// defaults.
+    pub(super) fn created(random: &Random) -> Self {
         Self {
-            categories: place.categories.clone(),
-            sections: place.sections.clone(),
             seed: random.next_u64(),
             template_defaults: BTreeMap::new(),
             session: None,
@@ -53,8 +47,6 @@ impl ItemInstance {
     pub(super) fn save(&self, key: &ItemKey) -> Json {
         saved::to_versioned(&InstanceRecord {
             occurrence: key.occurrence,
-            categories: self.categories.clone(),
-            sections: self.sections.clone(),
             seed: self.seed,
             template_defaults: saved::to_saved(&self.template_defaults),
         })

@@ -70,31 +70,9 @@
       }
     },
     {
-      "at": "2027-03-13T09:00:03+07:00",
-      "input": {
-        "type": "navigate",
-        "target": {
-          "item": "LISTENING2-01"
-        }
-      }
-    },
-    {
-      "at": "2027-03-13T09:00:04+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
       "at": "2027-03-13T09:00:05+07:00",
-      "input": {
-        "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "A"
-            }
-          }
-        }
+      "answers": {
+        "LISTENING2": "A........."
       }
     },
     {

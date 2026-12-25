@@ -42,9 +42,9 @@
       "types": "./dist/shell/part-schedule.d.ts",
       "default": "./dist/shell/part-schedule.js"
     },
-    "./support-toggle": {
-      "types": "./dist/shell/support-toggle.d.ts",
-      "default": "./dist/shell/support-toggle.js"
+    "./supports": {
+      "types": "./dist/accessibility/supports.d.ts",
+      "default": "./dist/accessibility/supports.js"
     },
     "./volume-control": {
       "types": "./dist/content/volume-control.d.ts",

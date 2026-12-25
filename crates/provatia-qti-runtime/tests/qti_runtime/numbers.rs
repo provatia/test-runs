@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 use provatia_qti::{AssessmentItem, Identifier};
 use provatia_qti_runtime::{
-    Context, Move, PartWindow, StageOutcomes, TestContent, TestInputError, TestSession, TestSetup,
+    Move, PartWindow, StageOutcomes, TestContent, TestInputError, TestSession, TestSetup,
 };
 
 use crate::support::{
@@ -444,12 +444,8 @@ fn the_questions_of_a_part_closed_before_the_start_are_counted() {
             (Identifier::from_static("english"), window(1_000)),
         ]);
         let setup = TestSetup {
-            seed: 1,
-            context: Context::default(),
-            additional_time: None,
-            unit_additional_time: BTreeMap::new(),
-            exposure: None,
             part_schedule,
+            ..TestSetup::new(1)
         };
         TestSession::with_setup(&content, at(start), setup).expect("the setup gives no context")
     };

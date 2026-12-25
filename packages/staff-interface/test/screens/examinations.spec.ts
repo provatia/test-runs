@@ -1,7 +1,8 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { testCatEngineCredentials } from "@provatia/kernel-testing/cat-engine";
 import type { Entry, Examination } from "@provatia/platform-client";
 import { enter } from "@provatia/platform-testing/candidates";
+import { reach } from "@provatia/platform-testing/screen-check";
 import { clockTime, fillTime } from "@provatia/platform-testing/staff-screens";
 import {
   asStaff,
@@ -98,7 +99,14 @@ for (const { browserLocale, strings } of LANGUAGES) {
       await hands.type(words.findTest, mark);
       await check();
       await press(`${mark} Mars examination`);
-      await fill(words.whom, `Year 12 ${mark}`);
+      await press(words.whom);
+      await reach(
+        page,
+        page.getByRole("checkbox", { name: `Year 12 ${mark}` }),
+      );
+      await page.keyboard.press("Space");
+      await check();
+      await page.keyboard.press("Escape");
       await fill(words.reads.score, words.reads.score_and_responses);
       await check();
       await press(words.submitCreate);
@@ -492,13 +500,25 @@ test("a draft is given an end and the context of its attempts, and loses them ag
 
   await page.goto(screen);
   const end = page.getByRole("group", { name: words.endsAt });
-  // A time half entered is no time, and is asked for rather than dropped.
-  await end.getByLabel("Day").fill("");
+  const opening = page.getByRole("group", { name: words.opensAt });
+  const clear = async (time: Locator, ...parts: readonly string[]) => {
+    for (const part of parts) {
+      await time.getByLabel(part).fill("");
+    }
+  };
+  // A time half entered, or missing where there has to be one, is no time, and
+  // is asked for rather than dropped.
+  await clear(end, "Day");
+  await clear(opening, "Day", "Month", "Year", "Hour", "Minute");
   await save(page);
   await expect(end).toContainText(words.rules["/ends_at"]);
-  for (const part of ["Month", "Year", "Hour", "Minute"]) {
-    await end.getByLabel(part).fill("");
-  }
+  await expect(opening).toContainText(words.rules["/opens_at"]);
+  await clear(end, "Month", "Year", "Hour", "Minute");
+  await fillTime(
+    page,
+    words.opensAt,
+    clockTime(new Date(draft.opens_at), TIME_ZONE),
+  );
   for (const name of ["cohort", "room"]) {
     await page
       .getByRole("button", { name: context.removeVariable(name) })

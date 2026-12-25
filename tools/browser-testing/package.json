@@ -11,6 +11,7 @@
     "./gallery-configuration": "./src/gallery-configuration.ts",
     "./gallery-tests": "./src/gallery-tests.ts",
     "./keys": "./src/keys.ts",
+    "./layout": "./src/layout.ts",
     "./microphone": "./src/microphone.ts",
     "./ports": "./src/ports.ts",
     "./services": "./src/services.ts",
@@ -26,7 +27,6 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "@axe-core/playwright": "catalog:",
     "@playwright/test": "catalog:",
     "@provatia/kernel-testing": "workspace:*",
     "@provatia/tokens": "workspace:*",

@@ -187,7 +187,7 @@ pub(crate) async fn submit(
         item: item.to_string(),
         markup,
         test_feedback,
-        asset_urls_valid_seconds: grant.seconds_valid(&asset_urls, attempt.record.now),
+        asset_urls_valid_seconds: grant.valid_seconds,
     };
     transaction.commit().await?;
     Ok(Json(submitted))

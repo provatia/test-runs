@@ -12,6 +12,7 @@ import {
   answerRequests,
   buttonOf,
   heldAnswer,
+  shownButton,
   showScreen,
 } from "../../../../support.tsx";
 
@@ -511,6 +512,29 @@ test("a score left is counted when the platform learns of it after the rescoring
   });
   await vi.advanceTimersByTimeAsync(60_000);
   expect(counted()).toBe(3);
+});
+
+/** platform/staff-interface/results#Results of two examinations to be ranked together */
+test("the download says that standardised scores compare within one examination, where it holds one", async () => {
+  const more = async (method: "standardised" | "irt_2pl") => {
+    answerRequests((path) =>
+      path.endsWith("/results")
+        ? { data: [] }
+        : path.endsWith("/release")
+          ? { releasable_entries: [], not_final: 0, released: 0, results: 0 }
+          : { ...CLOSED, cohort_scores: [{ method }] },
+    );
+    const { host } = showScreen(
+      <ExaminationResults id="exm_1" scopes={["results:read"]} />,
+    );
+    (await shownButton(host, ENGLISH.more)).click();
+    const shown = host.querySelector("[popover]");
+    await expect.poll(() => shown?.textContent).toContain(WORDS.export);
+    return shown?.textContent;
+  };
+
+  expect(await more("standardised")).toContain(WORDS.exportStandardised);
+  expect(await more("irt_2pl")).not.toContain(WORDS.exportStandardised);
 });
 
 /** platform/staff-interface/results#Download chosen */

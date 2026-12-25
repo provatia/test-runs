@@ -9,6 +9,7 @@
     "allowImportingTsExtensions": true
   },
   "include": [
+    "access",
     "attempts",
     "examination",
     "launch",

@@ -1,7 +1,9 @@
 //! Signing in with a password and a one-time password, the staff session
 //! and its cookie, how long it lasts, signing out, and the refusal of a
-//! changing request with a staff session from another origin.
+//! changing request with a staff session from another origin, and of a
+//! request from another staff member's screen.
 
+use provatia_platform::access::Role;
 use provatia_platform::staff::passwords::{HashError, Hashing};
 use provatia_platform::staff::sessions::{self, Credentials, REFUSAL_TIME, SignInError};
 use provatia_platform::staff::totp;
@@ -291,6 +293,53 @@ async fn a_sign_in_ends_the_session_its_browser_held() {
     .await
     .expect("the audit trail");
     assert_eq!(signed_out, 1);
+}
+
+/// platform/sign-in#Screen of the staff member before
+#[tokio::test]
+async fn a_request_of_one_staff_members_screen_is_refused_with_the_session_of_another() {
+    let instance = Instance::start(KERNEL).await;
+    let organization = instance.database.store_organization("Northfield").await;
+    let ani = instance
+        .staff_session(organization, "ani@example.org", &[Role::Administrator])
+        .await;
+    let budi = instance
+        .staff_session(organization, "budi@example.org", &[Role::Administrator])
+        .await;
+    let read = instance.read("/v1/me", &ani).await;
+    let id_of_ani = read["id"].as_str().expect("an identifier");
+    let create = async |session: &str, shown_to: &str| {
+        instance
+            .with_session(Method::POST, "/v1/candidate-records", session)
+            .header("Provatia-Staff-Member", shown_to)
+            .header("Idempotency-Key", "create-wayan")
+            .json(&json!({ "name": "Wayan Putra", "reference": "2027-0051" }))
+            .send_checked()
+            .await
+    };
+    let recorded = async || {
+        let recorded: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM audit_records WHERE action = 'candidate.create'",
+        )
+        .fetch_one(&instance.database.pool)
+        .await
+        .expect("the audit trail");
+        recorded
+    };
+
+    for shown_to in [id_of_ani, "", "Ani Wulandari"] {
+        let (status, refused) = refusal(&create(&budi, shown_to).await);
+        assert_eq!(status, StatusCode::UNAUTHORIZED, "{shown_to:?}");
+        assert_eq!(refused["code"], "unauthenticated");
+    }
+    assert_eq!(recorded().await, 0);
+
+    // Under her own session the same request is carried out, and once.
+    let created = create(&ani, id_of_ani).await;
+    assert_eq!(created.status(), StatusCode::CREATED);
+    let again = create(&ani, id_of_ani).await;
+    assert_eq!(again.json::<Value>()["id"], created.json::<Value>()["id"]);
+    assert_eq!(recorded().await, 1);
 }
 
 /// platform/sign-in#Time of a refused sign-in

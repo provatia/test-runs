@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines how the complete player presents an attempt: navigation, time, attempt states, breaks, save state, notices, comments, and review.
+Defines how the complete player presents an attempt: navigation, time, attempt states, breaks, save state, notices, comments, highlights with their notes, and review.
 
 ## Requirements
 
@@ -51,6 +51,21 @@ The player SHALL show the time left in the attempt as the attempt controller exp
 #### Scenario: Delivery's end reached
 - **WHEN** the kernel reports the attempt completed with the reason `delivery_ended`
 - **THEN** the player tells the candidate that the time is up for everyone, and shows no item
+
+### Requirement: Moved on by the time of an item
+Where the kernel moves the attempt on because an item's time ran out, the player SHALL show the next item, or the end, without the candidate's action, and SHALL tell a screen reader once that the time of the question ended. When a time that ran out changes the question on screen, the player SHALL ignore presses on the new question for the next 500 milliseconds, as they were meant for what stood there before.
+
+#### Scenario: Press as the question changes
+- **WHEN** the time of a question runs out as a candidate is about to press "Go on without an answer", and the press falls on an option of the next question, which stands there now
+- **THEN** no option is chosen, and the same press a second later chooses it
+
+#### Scenario: Time of a question ends
+- **WHEN** the time of the question on screen runs out in a linear test part
+- **THEN** the player shows the next question and announces once that the time of the previous one ended
+
+#### Scenario: Next asked for as the time of a question ends
+- **WHEN** a candidate presses Next at a question of a linear test part, and its time runs out before the player has read its answer
+- **THEN** the player shows the question after it, and passes over no other
 
 ### Requirement: Suspended and waiting states
 The player SHALL show a suspended state, accepting no input, while the kernel reports the attempt as suspended, and a waiting state while the kernel reports that the next item is not yet available, and SHALL continue from the same position when the state ends.
@@ -178,6 +193,17 @@ The player SHALL ask for confirmation before the page is left while a response t
 - **WHEN** a candidate tries to leave the page within a second of the last key
 - **THEN** the browser asks for confirmation before leaving
 
+### Requirement: Answers that could not be sent
+Of each question with an answer that an intermediary refused, the player SHALL tell the candidate that it could not be sent, naming the question by its number, or by its title where it has none, until the candidate gives the answer again. Where the candidate asks for the end meanwhile, the player SHALL open the first of these questions.
+
+#### Scenario: End while an earlier answer could not be sent
+- **WHEN** an intermediary has refused the file a candidate gave to question 2, question 3 is on screen, and the candidate ends the test
+- **THEN** the player opens question 2 and names it as the one to answer again, and once the kernel has the file it names none, and the candidate can end the test
+
+#### Scenario: Two answers that could not be sent
+- **WHEN** an intermediary has refused an answer to question 2, and one to a page titled "About you" that has no number
+- **THEN** the player names question 2 and "About you"
+
 ### Requirement: Notices
 The player SHALL tell the candidate when the connection has been lost for 3 seconds, what becomes of their answers meanwhile, and when it returns and every answer is saved, and each time the delivery's warning minutes come to remain in a time limit shown, and that every saved answer is kept when the time of the attempt is up, promising nothing of one that is not saved. Each SHALL be a notice that needs no dismissal and is announced to assistive technology.
 
@@ -214,7 +240,7 @@ The player SHALL tell the candidate when the connection has been lost for 3 seco
 - **THEN** the candidate is told a second time
 
 ### Requirement: Where notices stand
-A notice SHALL stand where the candidate goes on. It SHALL cover no control of the page before the end, and no control of a question that has the focus (WCAG 2.2 success criterion 2.4.11).
+A notice SHALL stand where the candidate goes on. It SHALL cover no control of the page before the end, and no control of a question that has the focus (WCAG 2.2 success criterion 2.4.11). A question scrolled away from the focus SHALL stay where the candidate reads it.
 
 #### Scenario: Notice on the page before the end
 - **WHEN** a candidate on the page before the end, on a screen 320 pixels wide, asks for the end without a connection
@@ -224,8 +250,12 @@ A notice SHALL stand where the candidate goes on. It SHALL cover no control of t
 - **WHEN** a notice is shown on a question longer than the screen, and the candidate moves the focus from control to control
 - **THEN** each control that has the focus is in sight, and under neither the notice, the moves, nor the save state
 
+#### Scenario: Question read with the keyboard
+- **WHEN** a candidate whose focus is on a choice presses Page Down twice to read on, and the connection is lost
+- **THEN** the question goes on with each press, and stays where they read as the notice comes and goes
+
 ### Requirement: Commenting
-When the kernel reports that comments are allowed on the current item, the player SHALL let the candidate enter a comment and SHALL save it with the item. What the candidate has typed in it as the item leaves the screen under them, and in the last seconds of the time, SHALL go the way of a typed answer. Where the kernel does not record it, the player SHALL say so, by the number of the question where the candidate knows it.
+When the kernel reports that comments are allowed on the current item, the player SHALL let the candidate enter a comment and SHALL save it with the item. What the candidate has typed in it as they go on, as the item leaves the screen under them, and in the last seconds of the time, SHALL go the way of a typed answer. Where the kernel does not record it, the player SHALL say so, by the number of the question where the candidate knows it.
 
 #### Scenario: Comment allowed
 - **WHEN** the current item allows comments and the candidate enters the comment "Question 2 has two correct answers"
@@ -234,6 +264,10 @@ When the kernel reports that comments are allowed on the current item, the playe
 #### Scenario: Comment left in its field while the attempt is suspended
 - **WHEN** the attempt is suspended while a candidate writes a comment, they leave the field, and the attempt resumes
 - **THEN** the player saves the comment
+
+#### Scenario: Comment typed as the candidate goes on
+- **WHEN** a candidate has typed a comment in a part navigated in linear mode, and presses Next with a screen reader, which leaves the focus in the comment's field
+- **THEN** the kernel records the comment before the move closes the item
 
 #### Scenario: Comment typed as a break of another page starts
 - **WHEN** a candidate writes a comment, another page of the attempt starts a break, and the candidate returns from it
@@ -258,6 +292,10 @@ For a completed attempt, the player SHALL show, read-only, the end-of-test feedb
 - **WHEN** the kernel returns an essay for review, whose correct response is NULL
 - **THEN** the player shows the candidate's response, the score, and the feedback, and no correct response
 
+#### Scenario: Drawing in review
+- **WHEN** the kernel returns for review an item whose response is a drawing
+- **THEN** the player shows the drawing as the candidate drew it
+
 #### Scenario: Review not permitted
 - **WHEN** the kernel returns no items for review
 - **THEN** the player shows that the attempt is complete, with any end-of-test feedback
@@ -268,6 +306,20 @@ In review, the player SHALL head each question by the number it had during the a
 #### Scenario: Review after a question passed over
 - **WHEN** the kernel returns the items 1 and 3 for review, reports the items 2 and 5 as not presented, and the item 4 as one that may not be reviewed
 - **THEN** the player heads them "Question 1" to "Question 5" in that order, and says of the second and the fifth that they were not opened, and of the fourth that it is not shown there
+
+### Requirement: Explanation in review
+In review, the player SHALL show the feedback blocks the kernel returns with an item last, after the item as the candidate answered it and the item with its correct responses, under the heading "Explanation", so that a candidate finds each question's explanation (`specs/kernel/review` "Explanation of each question") in one place after its answer; inline and modal feedback stay where the item places them.
+
+#### Scenario: Explanation after the answer
+- **WHEN** the kernel returns for review an item with the candidate's response, its correct response, and the feedback block "Mars has two moons"
+- **THEN** the player shows, in order, the item with the candidate's response, the item with its correct response, and "Mars has two moons" under the heading "Explanation", which the item with the candidate's response does not show
+
+### Requirement: Feedback that asks in review
+In review, a feedback block that holds an interaction, as one of an adaptive item may, SHALL stay where the item places it, as part of the question and not of its explanation.
+
+#### Scenario: Question asked in a feedback block
+- **WHEN** the kernel returns for review an adaptive item that asks its question in a feedback block, with the candidate's response, its correct response, and the feedback block "Mars has two moons"
+- **THEN** the player shows the question with the candidate's response and with its correct response, and "Mars has two moons" alone under the heading "Explanation"
 
 ### Requirement: Supports in review
 The player SHALL show the review with the candidate's active supports and the catalog cards the kernel returns with the review; the candidate turns the supports of `specs/player/accessibility` "PNP support sets" on and off as during the attempt.
@@ -347,6 +399,17 @@ What is answered SHALL be what the kernel reports, with the candidate's answer t
 #### Scenario: List after a reload
 - **WHEN** a candidate has answered the first of three questions, goes on to the second, and opens the attempt again on another device
 - **THEN** the list says that the first question is answered and that the others are not
+
+### Requirement: Recording played is no answer
+What the player tells is answered SHALL leave out the plays of a recording in an item that holds an interaction of another kind, as the kernel does (`specs/kernel/candidate-session` "Recording played is no answer"), so that a question whose recording was played and whose option was not chosen is passed over only as "Question about to be passed over" states.
+
+#### Scenario: Question listened to and passed over
+- **WHEN** a candidate in a linear test part plays the recording of a question, chooses no option, and asks for the next question
+- **THEN** the player shows that the question is not answered, and shows the next question only once the candidate goes on without an answer
+
+#### Scenario: Recordings alone
+- **WHEN** a candidate in a linear test part plays one of the two recordings of an item that asks nothing else, and asks for the next item
+- **THEN** the player shows the next item at once
 
 ### Requirement: Flagged questions
 The player SHALL let the candidate flag the question on screen to come back to it, and take the flag off. The device SHALL keep the flags with the attempt until it ends; they reach neither the kernel nor anyone else.
@@ -454,6 +517,10 @@ While an attempt is being opened for longer than 1 second, the player SHALL tell
 #### Scenario: Opened without a connection
 - **WHEN** a page gives the player an attempt while the kernel answers no request, and the connection returns
 - **THEN** the player tells that the test is opening, and then shows the first question
+
+#### Scenario: Words that do not load at first
+- **WHEN** a page gives the player an attempt, and the code of the words in the candidate's language does not load the first time it is asked for
+- **THEN** the player asks for it again, tells the host, and shows the first question once the words have loaded
 
 ### Requirement: Going on without a connection
 When a move or the end gets no answer, the player SHALL tell the candidate that it is carried out once the connection is back, SHALL go on accepting answers to the question on screen, and SHALL then carry it out with no further action. When what they asked for has taken 3 seconds though there is a connection, it SHALL tell them that it goes on by itself.
@@ -566,6 +633,10 @@ Where a candidate asks for a highlight with no text selected, the player SHALL s
 - **WHEN** a candidate on a phone presses "Highlight" with nothing selected, then selects "two moons", and presses it again
 - **THEN** the first press shows that words are selected in the text first, and the second highlights "two moons"
 
+#### Scenario: Option selected to be highlighted
+- **WHEN** a candidate selects the text of an option and presses "Highlight"
+- **THEN** the player shows, and a screen reader reads, that there is no text to highlight, and the option stays as it was
+
 #### Scenario: Highlight over the bound
 - **WHEN** a candidate who holds 500 highlights in an attempt selects "two moons" and presses "Highlight"
 - **THEN** the player shows, and a screen reader reads, that an attempt holds at most 500, and no highlight is made
@@ -609,13 +680,6 @@ Where the kernel refuses a move from the question on screen for a minimum time, 
 #### Scenario: Next before the minimum time
 - **WHEN** a candidate who has answered a question that is held while its recording plays asks for the next, and the kernel refuses with `minimum_time_not_elapsed`, stating 45 seconds
 - **THEN** the player still shows the question, says, visibly and to assistive technology, that the candidate can go on in 45 seconds, and does not say to answer it
-
-### Requirement: Explanation in review
-In review, the player SHALL show the feedback blocks the kernel returns with an item last, after the item as the candidate answered it and the item with its correct responses, under the heading "Explanation", so that a candidate finds each question's explanation (`specs/kernel/review` "Explanation of each question") in one place after its answer; inline and modal feedback stay where the item places them.
-
-#### Scenario: Explanation after the answer
-- **WHEN** the kernel returns for review an item with the candidate's response, its correct response, and the feedback block "Mars has two moons"
-- **THEN** the player shows, in order, the item with the candidate's response, the item with its correct response, and "Mars has two moons" under the heading "Explanation", which the item with the candidate's response does not show
 
 ### Requirement: Answer final once chosen
 Where the kernel says that a question's answer is final once chosen (`specs/kernel/candidate-session` "Answer final once chosen"), the player SHALL say so at the question, and SHALL give an option the candidate chooses only once they confirm it by a control beside the options that names it, as WCAG 2.2 success criterion 3.3.4 asks of a response that cannot be changed. The confirmation SHALL be offered only while the attempt takes answers.
@@ -661,38 +725,23 @@ Where the kernel names test parts that closed before the attempt started (`specs
 - **WHEN** a candidate starts at 09:30 an attempt whose part titled "Matematika Dasar" closed at 09:25
 - **THEN** the player tells the candidate, before the first question of the next part, that "Matematika Dasar" closed before they started and that no time is added
 
-### Requirement: Recording played is no answer
-What the player tells is answered SHALL leave out the plays of a recording in an item that holds an interaction of another kind, as the kernel does (`specs/kernel/candidate-session` "Recording played is no answer"), so that a question whose recording was played and whose option was not chosen is passed over only as "Question about to be passed over" states.
-
-#### Scenario: Question listened to and passed over
-- **WHEN** a candidate in a linear test part plays the recording of a question, chooses no option, and asks for the next question
-- **THEN** the player shows that the question is not answered, and shows the next question only once the candidate goes on without an answer
-
-#### Scenario: Recordings alone
-- **WHEN** a candidate in a linear test part plays one of the two recordings of an item that asks nothing else, and asks for the next item
-- **THEN** the player shows the next item at once
-
-### Requirement: Moved on by the time of an item
-Where the kernel moves the attempt on because an item's time ran out, the player SHALL show the next item, or the end, without the candidate's action, and SHALL tell a screen reader once that the time of the question ended. When a time that ran out changes the question on screen, the player SHALL ignore presses on the new question for the next 500 milliseconds, as they were meant for what stood there before.
-
-#### Scenario: Press as the question changes
-- **WHEN** the time of a question runs out as a candidate is about to press "Go on without an answer", and the press falls on an option of the next question, which stands there now
-- **THEN** no option is chosen, and the same press a second later chooses it
-
-#### Scenario: Time of a question ends
-- **WHEN** the time of the question on screen runs out in a linear test part
-- **THEN** the player shows the next question and announces once that the time of the previous one ended
-
-#### Scenario: Next asked for as the time of a question ends
-- **WHEN** a candidate presses Next at a question of a linear test part, and its time runs out before the player has read its answer
-- **THEN** the player shows the question after it, and passes over no other
-
 ### Requirement: Bar over the question
-The player SHALL show the tools, the save state, and the times in one bar over the question, the tools at its start and the others at its end, and, on a screen without room for both, the save state and the times on the first line and the tools under it, and SHALL give them to the keyboard and to assistive technology in the order they are seen. The save state and the times SHALL stay in sight while the question scrolls, on a screen high enough to leave the question its room.
+The player SHALL show the tools, the save state, and the times in one bar over the question, the tools at its start and the others at its end, and, on a screen without room for both, the save state and the times on the first line and the tools under it, and SHALL give them to the keyboard and to assistive technology in the order they are seen.
 
 #### Scenario: Wide and narrow screen
 - **WHEN** a candidate opens a question with a time limit on a screen 1280 pixels wide, and turns to one 320 pixels wide
 - **THEN** the tools stand before the save state on one line, and then under it, after it in the order of reading
+
+### Requirement: Room of the question
+The save state and the times above the question, and the notices and the moves below it, SHALL stay in place while the question scrolls, as long as together they leave it at least half of the height of what scrolls it. Where they leave it less, the notices and the moves SHALL stand after the question, and where the upper bar alone leaves it less, that bar SHALL stand before it. On a screen less than 30 rem high both SHALL scroll with the question.
+
+#### Scenario: Large text on a phone
+- **WHEN** a candidate whose browser shows text at 200% reads a question on a screen 320 pixels wide and 640 high, and the connection is lost and comes back
+- **THEN** the save state stays in place, the question has at least 320 pixels, the notices stand after it above the moves, and what the candidate reads does not move
+
+#### Scenario: Room at its limit
+- **WHEN** the two bars are 400 pixels high together on a screen 800 pixels high, and then 799
+- **THEN** on the first both stay in place, and on the second the notices and the moves stand after the question
 
 ### Requirement: Tools that can act
 The player SHALL offer "Highlight" and the supports of a question only while it shows one, and on the page before the end only the supports that change that page too.

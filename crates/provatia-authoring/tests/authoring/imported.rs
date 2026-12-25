@@ -3,15 +3,17 @@
 
 use std::collections::BTreeMap;
 
-use provatia_authoring::questions::choices::{PointsFor, ScoredOption};
+use provatia_authoring::questions::choices::{HowMany, PointsFor, ScoredOption};
 use provatia_authoring::questions::help::{Help, SignedVideo, Translation};
 use provatia_authoring::questions::one_answer::OneAnswer;
+use provatia_authoring::questions::passage::Passage;
 use provatia_authoring::questions::points::Points;
+use provatia_authoring::questions::statements::{Statement, Statements};
 use provatia_authoring::questions::videos::{Captions, Video};
 use provatia_authoring::questions::{Answers, Obstacle, Question};
 
 use crate::scoring::{score_by, several};
-use crate::support::{answer_option, identifier, question};
+use crate::support::{answer_option, column, identifier, question, stated_question};
 
 /// The document of a choice item written elsewhere, with `response` in
 /// its body before the interaction and `before` among its parts.
@@ -69,6 +71,7 @@ fn one_of_two() -> Question {
 
 /// platform/questions#Imported choice item
 /// platform/questions#Item in another hand
+/// platform/questions#Item that states what holds without it
 #[test]
 fn a_choice_item_written_elsewhere_is_read_as_a_question() {
     let document = imported("", &choice("shuffle=\"false\""));
@@ -79,6 +82,55 @@ fn a_choice_item_written_elsewhere_is_read_as_a_question() {
     for document in [document, by_another_url] {
         assert_eq!(Question::read(&document).as_ref(), Ok(&expected));
     }
+}
+
+/// platform/questions#Imported question with the same option twice
+#[tokio::test]
+async fn an_imported_question_with_the_same_option_twice_opens_and_is_stored_once_they_differ() {
+    let document = imported("", &choice("")).replace("Venus", "Mars");
+    let question = Question::read(&document).expect("a question");
+    let mut body = serde_json::to_value(&question).expect("JSON");
+    let refused = stated_question(&body).await.expect_err("a refusal");
+    let fields: Vec<_> = refused.iter().map(|error| error.field.as_str()).collect();
+    assert_eq!(fields, ["/options/1/text"]);
+    body["options"][1]["text"] = "Venus".into();
+    stated_question(&body).await.expect("a question");
+}
+
+/// platform/questions#Imported item without a language
+#[test]
+fn an_item_and_a_stimulus_without_a_language_are_read_without_one() {
+    let document = imported("", &choice("")).replace(" xml:lang=\"en\"", "");
+    let question = Question::read(&document).expect("a question");
+    assert_eq!(question.common.language, None);
+    let stimulus = "<qti-assessment-stimulus identifier=\"mars\" title=\"Mars\" \
+         xmlns=\"http://www.imsglobal.org/xsd/imsqtiasi_v3p0\">\
+         <qti-stimulus-body><p>Mars is red.</p></qti-stimulus-body></qti-assessment-stimulus>";
+    let passage = Passage::read(stimulus).expect("a passage");
+    assert_eq!(passage.language, None);
+}
+
+/// platform/questions#Item that states what holds without it
+#[test]
+fn a_column_that_any_number_of_statements_may_take_is_read_as_one_for_all() {
+    let statements = ["Mars is red", "Venus is blue"].map(|text| Statement {
+        statement: answer_option(&text[..1], text),
+        right: vec![identifier("yes")],
+    });
+    let asked = question(
+        Some(Points::ONE),
+        Answers::Statements(Statements {
+            statements: statements.to_vec(),
+            columns: vec![column("yes", "Yes", None), column("no", "No", Some(1))],
+            as_pairs: false,
+            points_for: PointsFor::All,
+            choose: HowMany::default(),
+        }),
+    );
+    let document = asked.document(&identifier("q1"));
+    let unbound = document.replace("match-max=\"2\"", "match-max=\"0\"");
+    assert_ne!(unbound, document);
+    assert_eq!(Question::read(&unbound), Ok(asked));
 }
 
 /// platform/questions#Imported question scored so
@@ -92,6 +144,7 @@ fn an_imported_question_whose_wrong_options_take_nothing_away_is_read_so_and_kep
     .replace(
         "</qti-correct-response>",
         "<qti-value>C</qti-value></qti-correct-response><qti-mapping default-value=\"0\">\
+         <qti-map-entry map-key=\"A\" mapped-value=\"0\"/>\
          <qti-map-entry map-key=\"B\" mapped-value=\"1\"/>\
          <qti-map-entry map-key=\"C\" mapped-value=\"1\"/></qti-mapping>",
     )
@@ -177,6 +230,38 @@ fn help_and_captions_stand_where_a_player_looks_for_them() {
     assert_eq!(refused, [Obstacle::Element("qti-catalog-info".to_owned())]);
 }
 
+/// platform/questions#Table with two right columns of a statement
+#[test]
+fn a_table_of_which_a_statement_has_two_right_columns_is_no_question() {
+    let asked = question(
+        Some(Points::ONE),
+        Answers::Statements(Statements {
+            statements: vec![Statement {
+                statement: answer_option("S", "Saturn"),
+                right: vec![identifier("rings"), identifier("giant")],
+            }],
+            columns: vec![
+                column("rings", "Has rings", None),
+                column("giant", "Is a giant", None),
+            ],
+            as_pairs: true,
+            points_for: PointsFor::All,
+            choose: HowMany::default(),
+        }),
+    );
+    let document = asked.document(&identifier("q1"));
+    let table = document.replace(
+        "<qti-match-interaction ",
+        "<qti-match-interaction class=\"qti-match-tabular\" ",
+    );
+    assert_ne!(table, document);
+    let class = Obstacle::Attribute {
+        element: "qti-match-interaction".to_owned(),
+        name: "class".to_owned(),
+    };
+    assert_eq!(Question::read(&table), Err(vec![class]));
+}
+
 /// platform/questions#Slider item
 /// platform/questions#Style sheet of an imported item
 #[test]
@@ -212,8 +297,14 @@ fn what_a_question_would_lose_is_named() {
             vec![element("p")],
         ),
         (
-            imported("", &choice("")).replace(" xml:lang=\"en\"", ""),
-            vec![missing("xml:lang of qti-assessment-item")],
+            imported(
+                "",
+                &format!(
+                    "<video src=\"a.mp4\"><source src=\"a.webm\"/></video>{}",
+                    choice("")
+                ),
+            ),
+            vec![element("video")],
         ),
         (
             imported(

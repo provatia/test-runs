@@ -1,13 +1,11 @@
-import { css, html, nothing, type PropertyValues } from "lit";
+import { css, html, nothing } from "lit";
 import { ref } from "lit/directives/ref.js";
 
 import { responseOf, valuesOf } from "../content/response-values.js";
-import { exposeAria, FIELD_STATES } from "./aria.js";
+import { exposeAria } from "./aria.js";
 import { booleanAttribute } from "./boolean-attribute.js";
-import {
-  INTERACTION_STYLES,
-  InteractionElement,
-} from "./interaction-element.js";
+import { FIELD_STATES, FieldInteraction } from "./field-interaction.js";
+import { INTERACTION_STYLES } from "./interaction-element.js";
 
 /** The keys that move a range, which commit the value it shows. */
 const RANGE_KEYS = new Set([
@@ -47,7 +45,7 @@ const MAX_SCALE_CHARACTERS = 36;
  * attributes the interaction declares, but its role, each ID reference as
  * the element it names.
  */
-class ProvatiaSliderInteraction extends InteractionElement {
+class ProvatiaSliderInteraction extends FieldInteraction {
   static override styles = [
     INTERACTION_STYLES,
     css`
@@ -159,13 +157,6 @@ class ProvatiaSliderInteraction extends InteractionElement {
 
   /** The value the thumb passes, while the candidate moves it. */
   #passed: number | undefined;
-
-  /** Renders the prompt as a child of the component, which a slot shows. */
-  protected override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has("interaction") || changed.has("context")) {
-      this.replaceChildren(...this.promptContent());
-    }
-  }
 
   /** Whether the response is a float, against an integer. */
   get #isFloat(): boolean {
@@ -405,7 +396,7 @@ class ProvatiaSliderInteraction extends InteractionElement {
           )}
         </div>
       </div>
-      ${this.messagesTemplate()}`;
+      ${this.clearTemplate()} ${this.messagesTemplate()}`;
   }
 }
 

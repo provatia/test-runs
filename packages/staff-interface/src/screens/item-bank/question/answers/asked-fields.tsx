@@ -1,13 +1,8 @@
 /** The text of a question or of a part of one, and its answers. */
 import { type ReactNode, Suspense, useRef } from "react";
 
-import { useLanguage } from "../../../../locales/localization.tsx";
 import { questionStrings } from "../../../../locales/part-strings.ts";
-import {
-  Parts,
-  reloadPage,
-  Unavailable,
-} from "../../../../navigation/parts.tsx";
+import { Parts } from "../../../../navigation/parts.tsx";
 import { TextFields, usePlaceRows } from "../text-fields.tsx";
 import type { PlacesHandle, TextPlaces } from "../text/text-editor.tsx";
 import { FIELDS, HEADS } from "./fields.tsx";
@@ -22,9 +17,7 @@ export function Loading({
   readonly children: ReactNode;
 }): ReactNode {
   return (
-    <Parts
-      failed={<Unavailable language={useLanguage()} onRetry={reloadPage} />}
-    >
+    <Parts>
       <Suspense fallback={null}>{children}</Suspense>
     </Parts>
   );

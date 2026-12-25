@@ -13,7 +13,7 @@ export const ENGLISH = {
     title: "Waiting to start",
     heading: (name: string) => `You are in, ${name}.`,
     explanation:
-      "Your invigilator will let you in soon. Then you press Start, and only then does your time begin.",
+      "Your invigilator will let you in soon, and then you press Start.",
     /** The explanation to a candidate whose attempt goes on. */
     resumes:
       "Your invigilator will let you go on soon. The examination opens here by itself, where you stopped, with every answer that was saved.",
@@ -21,11 +21,6 @@ export const ENGLISH = {
       `${name}, ${reference}. Not you? Press nothing, and tell your invigilator.`,
     offline:
       "This page gets no answer. You keep your place, and the page goes on by itself. If this lasts, check your network.",
-    resultReleased:
-      "Once your result is released, the same code shows it here.",
-    resultAtEnd: "Your result is shown here as soon as you end.",
-    resultTold:
-      "Your result is not shown here: whoever gave you the code will tell you.",
     /** Heads the result of an earlier attempt, completed at `time`. */
     earlier: (time: string) => `Your result of ${time}`,
   },
@@ -37,7 +32,6 @@ export const ENGLISH = {
   },
   start: {
     heading: (name: string) => `You may start, ${name}.`,
-    explanation: "Your time begins when you press Start.",
     /** Starts the attempt, and names the page in the browser's tab. */
     start: "Start",
     /** Why a press of Start did not start the attempt, by its reason. */
@@ -116,10 +110,6 @@ export const ENGLISH = {
     savedKept:
       "Every answer saved before the end is kept. One that had not arrived by then is not.",
     askWhy: "If you do not know why, ask whoever gave you the code.",
-    readLater:
-      "You may close this page. To see your result once it is released, enter the same code here again.",
-    toldLater:
-      "You may close this page. Your result is not shown here: whoever gave you the code will tell you.",
   },
   choice: {
     keep: "Keep the result",

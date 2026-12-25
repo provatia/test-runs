@@ -3,21 +3,30 @@
     xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
     identifier="upper-secondary-compulsory-subjects" title="Upper secondary school: compulsory subjects">
   <qti-outcome-declaration identifier="BIN_COHORT" view="candidate" interpretation="Bahasa Indonesia Wajib dan Literasi Membaca, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" external-scored="externalMachine"/>
-  <qti-outcome-declaration identifier="BIN_COHORT_LEVEL" view="candidate" interpretation="Predikat Bahasa Indonesia Wajib dan Literasi Membaca, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="string">
+  <qti-outcome-declaration identifier="BIN_COHORT_LEVEL" view="candidate" interpretation="Kategori Bahasa Indonesia Wajib dan Literasi Membaca, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="string">
     <qti-interpolation-table>
-      <qti-interpolation-table-entry source-value="725" target-value="Istimewa"/>
+      <qti-interpolation-table-entry source-value="725" target-value="Baik, predikat Istimewa"/>
+      <qti-interpolation-table-entry source-value="600.01" target-value="Baik"/>
+      <qti-interpolation-table-entry source-value="400.01" target-value="Memadai"/>
+      <qti-interpolation-table-entry source-value="200" target-value="Kurang"/>
     </qti-interpolation-table>
   </qti-outcome-declaration>
   <qti-outcome-declaration identifier="BING_COHORT" view="candidate" interpretation="Bahasa Inggris Wajib, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" external-scored="externalMachine"/>
-  <qti-outcome-declaration identifier="BING_COHORT_LEVEL" view="candidate" interpretation="Predikat Bahasa Inggris Wajib, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="string">
+  <qti-outcome-declaration identifier="BING_COHORT_LEVEL" view="candidate" interpretation="Kategori Bahasa Inggris Wajib, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="string">
     <qti-interpolation-table>
-      <qti-interpolation-table-entry source-value="725" target-value="Istimewa"/>
+      <qti-interpolation-table-entry source-value="725" target-value="Baik, predikat Istimewa"/>
+      <qti-interpolation-table-entry source-value="600.01" target-value="Baik"/>
+      <qti-interpolation-table-entry source-value="400.01" target-value="Memadai"/>
+      <qti-interpolation-table-entry source-value="200" target-value="Kurang"/>
     </qti-interpolation-table>
   </qti-outcome-declaration>
   <qti-outcome-declaration identifier="MAT_COHORT" view="candidate" interpretation="Matematika Wajib dan Numerasi Dasar, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" external-scored="externalMachine"/>
-  <qti-outcome-declaration identifier="MAT_COHORT_LEVEL" view="candidate" interpretation="Predikat Matematika Wajib dan Numerasi Dasar, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="string">
+  <qti-outcome-declaration identifier="MAT_COHORT_LEVEL" view="candidate" interpretation="Kategori Matematika Wajib dan Numerasi Dasar, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="string">
     <qti-interpolation-table>
-      <qti-interpolation-table-entry source-value="725" target-value="Istimewa"/>
+      <qti-interpolation-table-entry source-value="725" target-value="Baik, predikat Istimewa"/>
+      <qti-interpolation-table-entry source-value="600.01" target-value="Baik"/>
+      <qti-interpolation-table-entry source-value="400.01" target-value="Memadai"/>
+      <qti-interpolation-table-entry source-value="200" target-value="Kurang"/>
     </qti-interpolation-table>
   </qti-outcome-declaration>
   <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="85"/>

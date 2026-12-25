@@ -7,23 +7,22 @@
  */
 import { fileValue } from "@provatia/attempt-controller";
 import type { ItemView } from "@provatia/kernel-client";
-import { BUTTON } from "@provatia/tokens/parts/button";
 import { NOTICE } from "@provatia/tokens/parts/notice";
 import { css, html, nothing, type PropertyValues } from "lit";
 
 import { childText, numberOf } from "../accessibility/pnp-document.js";
-import { ResponseDelayedEvent } from "../events.js";
+import { valuesOf } from "../content/response-values.js";
+import { ResponseDelayedEvent, ResponseKeptEvent } from "../events.js";
+import { LoadedWords } from "../locales/loaded-words.js";
+import type { RecordingStrings } from "../locales/locale.js";
 import {
   INTERACTION_STYLES,
   InteractionElement,
 } from "./interaction-element.js";
-import { LoadedWords } from "../locales/loaded-words.js";
-import type { RecordingStrings } from "../locales/locale.js";
 import type {
   ItemStatus,
   PortableCustomInteractionComponent,
 } from "./renderer.js";
-import { valuesOf } from "../content/response-values.js";
 
 /** What the recording interaction is doing, or why it cannot. */
 type Phase =
@@ -39,7 +38,18 @@ type Phase =
   | "listening"
   | "preparing"
   | "recording"
+  /** The recorder did not start, or handed nothing over. */
+  | "empty"
   | "recorded";
+
+/** A recording under way. */
+interface Recording {
+  readonly recorder: MediaRecorder;
+  /** What the recorder has handed over, in order. */
+  readonly parts: Blob[];
+  /** Settles once the recorder has stopped, and handed over the last part. */
+  readonly stopped: Promise<unknown>;
+}
 
 /**
  * The media types the interaction records in, the first the browser can:
@@ -110,13 +120,14 @@ function fileName(type: string): string {
 /**
  * The recording interaction. Once the browser grants the microphone, and
  * the media interactions of its item that start by themselves have been
- * heard, or have stood still for `MAX_STILL_SECONDS`, it counts down the seconds of its `data-preparation-seconds`, then records
- * for those of its `data-response-seconds`, each multiplied by the time
- * multiplier of the candidate's PNP document, and reports the recording as
- * its response, a file, with the state `recorded`. It records once: a
- * response that holds a file is shown as recorded. While it records, its
- * state is `recording`, so that it says, where the page was reloaded before
- * the recording was saved, that the recording was lost, and starts again.
+ * heard, or have stood still for `MAX_STILL_SECONDS`, it counts down the
+ * seconds of its `data-preparation-seconds`, then records for those of its
+ * `data-response-seconds`, each multiplied by the time multiplier of the
+ * candidate's PNP document, and reports the recording as its response, a
+ * file, with the state `recorded`. It records once: a response that holds a
+ * file is shown as recorded. While it records, its state is `recording`, so
+ * that it says, where the page was reloaded before the recording was saved,
+ * that the recording was lost, and starts again.
  *
  * It asks for the microphone through a frame of its own, which holds no
  * content, runs no script, and has the page's origin, since a browser
@@ -129,8 +140,8 @@ function fileName(type: string): string {
  * Each phase is said once, as it starts, through a status, and the time
  * left shows in a timer that a screen reader reads when asked, so that it
  * is not interrupted each second. Left, or completed by the item renderer
- * as a time limit ends, it stops and reports what it recorded; left during
- * the preparation, it starts again from the preparation's start.
+ * as a time limit ends, it stops and reports what it recorded; left before
+ * it recorded anything, it starts again from the preparation's start.
  */
 class ProvatiaRecordingInteraction
   extends InteractionElement
@@ -145,7 +156,6 @@ class ProvatiaRecordingInteraction
 
   static override styles = [
     INTERACTION_STYLES,
-    BUTTON,
     NOTICE,
     css`
       :host {
@@ -174,7 +184,8 @@ class ProvatiaRecordingInteraction
       .left {
         margin: 0;
         display: flex;
-        gap: var(--provatia-semantic-space-gap-small);
+        flex-wrap: wrap;
+        column-gap: var(--provatia-semantic-space-gap-small);
         align-items: baseline;
       }
       .left span:last-child {
@@ -202,22 +213,17 @@ class ProvatiaRecordingInteraction
       (await import("../locales/recording-indonesian.js")).INDONESIAN_RECORDING,
   });
   #phase: Phase = "asking";
-  /** Whether a recording was lost with the page before this one. */
+  /** Whether an earlier recording was lost, with its page or as it began. */
   #isLost = false;
   /** The seconds left of the phase counted down. */
   #left = 0;
-  /** When the phase counted down ends, in the clock of `performance.now`. */
-  #endsAt = 0;
-  /** Counts the phase down, and ends it. */
+  /** Looks at the time of the phase, or at the media it waits for. */
   #ticks: ReturnType<typeof setInterval> | undefined;
   #stream: MediaStream | undefined;
-  /** The recorder while it records, and what settles once it has stopped. */
-  #recording:
-    | { readonly recorder: MediaRecorder; readonly stopped: Promise<unknown> }
-    | undefined;
-  #chunks: Blob[] = [];
-  /** Settles once the recording last stopped is reported. */
-  #reported: Promise<void> = Promise.resolve();
+  /** The recording under way. */
+  #recording: Recording | undefined;
+  /** Settles once a recording that has ended is reported, and is gone then. */
+  #given: Promise<void> | undefined;
   /**
    * What the browser is being asked for the microphone by, until it answers
    * or the component leaves the page, whose frame then never answers.
@@ -241,17 +247,17 @@ class ProvatiaRecordingInteraction
   }
 
   /**
-   * Resolves once the recording last stopped is reported: one still
-   * recording goes on, as a host asks this before the time ends too.
+   * Resolves once a recording that has ended is reported: one still under
+   * way goes on, as a host asks this before the time ends too.
    */
-  readResponse(): Promise<void> {
-    return this.#reported;
+  async readResponse(): Promise<void> {
+    await this.#given;
   }
 
   /** Stops recording, reports what was recorded, and frees the microphone. */
-  complete(): Promise<void> {
+  async complete(): Promise<void> {
     this.#stop();
-    return this.#reported;
+    await this.#given;
   }
 
   override connectedCallback(): void {
@@ -267,11 +273,13 @@ class ProvatiaRecordingInteraction
     this.#stop();
   }
 
+  protected override renderContent(): void {
+    super.renderContent();
+    this.groupHost("group");
+  }
+
   protected override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has("interaction") || changed.has("context")) {
-      this.replaceChildren(...this.promptContent());
-      this.groupHost("group");
-    }
+    super.willUpdate(changed);
     if (!this.hasUpdated) {
       if (valuesOf(this.response, "file").length > 0) {
         this.#phase = "recorded";
@@ -305,6 +313,10 @@ class ProvatiaRecordingInteraction
       return;
     }
     if (!this.#takesAnswer) {
+      if (this.shadowRoot?.activeElement?.localName === "button") {
+        // The control that asks again goes.
+        this.focusAfterUpdate(".phase");
+      }
       this.#stop();
     } else if (
       this.#phase === "asking" &&
@@ -394,7 +406,7 @@ class ProvatiaRecordingInteraction
       // component frees it.
       track.addEventListener("ended", () => this.#lose());
     }
-    this.#listen();
+    this.#listen(stream);
   }
 
   /**
@@ -413,20 +425,19 @@ class ProvatiaRecordingInteraction
       : undefined;
   }
 
-  /** Starts the preparation once the media of the item has been heard. */
-  #listen(): void {
-    clearInterval(this.#ticks);
+  /**
+   * Starts the preparation, for a recording of `stream`, once the media of the
+   * item has been heard.
+   */
+  #listen(stream: MediaStream): void {
     let heardTo = this.#awaited;
     let stoodSince = performance.now();
-    const prepare = () => {
-      this.#countDown("preparing", this.#seconds("data-preparation-seconds"));
-    };
     if (heardTo === undefined) {
-      prepare();
+      this.#prepare(stream);
       return;
     }
     this.#show("listening");
-    this.#ticks = setInterval(() => {
+    this.#tick(() => {
       const reached = this.#awaited;
       if (reached !== heardTo) {
         heardTo = reached;
@@ -437,9 +448,9 @@ class ProvatiaRecordingInteraction
         performance.now() - stoodSince >=
           this.#stretched(MAX_STILL_SECONDS) * 1000
       ) {
-        prepare();
+        this.#prepare(stream);
       }
-    }, TICK_MILLISECONDS);
+    });
   }
 
   /**
@@ -448,9 +459,7 @@ class ProvatiaRecordingInteraction
    */
   #lose(): void {
     if (this.#phase === "listening" || this.#phase === "preparing") {
-      clearInterval(this.#ticks);
-      this.#release();
-      this.#show("missing");
+      this.#end("missing");
     }
   }
 
@@ -483,41 +492,50 @@ class ProvatiaRecordingInteraction
     this.requestUpdate();
   }
 
-  /** Counts `phase` down for `seconds`, then goes on to what follows it. */
-  #countDown(phase: "preparing" | "recording", seconds: number): void {
+  /** Ends the phase under way, frees the microphone, and shows `phase`. */
+  #end(phase: Phase): void {
     clearInterval(this.#ticks);
-    this.#left = seconds;
-    this.#endsAt = performance.now() + seconds * 1000;
+    release(this.#stream);
+    this.#stream = undefined;
     this.#show(phase);
-    if (phase === "recording") {
-      this.#record();
-    }
-    this.#ticks = setInterval(() => {
-      this.#left = Math.max(
-        0,
-        Math.ceil((this.#endsAt - performance.now()) / 1000),
-      );
+  }
+
+  /** Does `look` from now on, every `TICK_MILLISECONDS`, in place of another. */
+  #tick(look: () => void): void {
+    clearInterval(this.#ticks);
+    this.#ticks = setInterval(look, TICK_MILLISECONDS);
+  }
+
+  /** Shows `phase`, and counts it down for `seconds` before `next`. */
+  #countDown(phase: Phase, seconds: number, next: () => void): void {
+    const endsAt = performance.now() + seconds * 1000;
+    this.#left = seconds;
+    this.#show(phase);
+    this.#tick(() => {
+      this.#left = Math.max(0, Math.ceil((endsAt - performance.now()) / 1000));
       this.requestUpdate();
-      if (this.#left > 0) {
-        return;
+      if (this.#left === 0) {
+        next();
       }
-      if (this.#phase === "preparing") {
-        this.#countDown("recording", this.#seconds("data-response-seconds"));
-      } else {
-        this.#stop();
-      }
-    }, TICK_MILLISECONDS);
-    if (seconds === 0 && phase === "preparing") {
-      this.#countDown("recording", this.#seconds("data-response-seconds"));
+    });
+  }
+
+  /** Counts the preparation down, where there is one, then records `stream`. */
+  #prepare(stream: MediaStream): void {
+    const seconds = this.#seconds("data-preparation-seconds");
+    if (seconds === 0) {
+      this.#record(stream);
+    } else {
+      this.#countDown("preparing", seconds, () => this.#record(stream));
     }
   }
 
-  /** Starts recording the microphone, and reports that it records. */
-  #record(): void {
-    const stream = this.#stream;
-    if (stream === undefined) {
-      return;
-    }
+  /**
+   * Records `stream` for the response time, and reports that it does. Where
+   * the recorder does not start, as with a microphone just gone, it says that
+   * nothing was recorded.
+   */
+  #record(stream: MediaStream): void {
     const mimeType = RECORDED_TYPES.find((type) =>
       MediaRecorder.isTypeSupported(type),
     );
@@ -525,94 +543,90 @@ class ProvatiaRecordingInteraction
       ...(mimeType === undefined ? {} : { mimeType }),
       audioBitsPerSecond: AUDIO_BITS_PER_SECOND,
     });
-    this.#chunks = [];
-    recorder.addEventListener("dataavailable", (event) => {
-      this.#chunks.push(event.data);
+    const parts: Blob[] = [];
+    recorder.addEventListener("dataavailable", ({ data }) => {
+      parts.push(data);
     });
     const stopped = new Promise((resolve) => {
       recorder.addEventListener("stop", resolve, { once: true });
     });
-    recorder.start(SLICE_MILLISECONDS);
-    this.#recording = { recorder, stopped };
+    try {
+      recorder.start(SLICE_MILLISECONDS);
+    } catch {
+      this.#end("empty");
+      return;
+    }
+    const recording = { recorder, parts, stopped };
+    this.#recording = recording;
     void stopped.then(() => {
       // It stopped by itself, as its microphone is gone.
-      if (this.#recording?.recorder === recorder) {
-        this.#stop();
+      if (this.#recording === recording) {
+        this.#stop("empty");
       }
     });
+    this.#countDown("recording", this.#seconds("data-response-seconds"), () =>
+      this.#stop("empty"),
+    );
     this.state = RECORDING_STATE;
     this.report({ base: null }, RECORDING_STATE);
   }
 
   /**
-   * Stops the countdown and the recording, and reports what was recorded;
-   * frees the microphone.
+   * Stops the recording under way, to be reported once its recorder has
+   * handed over the last of it, or whatever comes before a recording. Where
+   * nothing was recorded, `phase` follows: it starts again by itself where
+   * the item stopped it, and once the candidate asks where it ended.
    */
-  #stop(): void {
-    clearInterval(this.#ticks);
-    this.#ticks = undefined;
+  #stop(phase: "asking" | "empty" = "asking"): void {
     const recording = this.#recording;
-    this.#recording = undefined;
     if (recording !== undefined) {
       const { recorder, stopped } = recording;
+      this.#recording = undefined;
+      clearInterval(this.#ticks);
       if (recorder.state !== "inactive") {
         recorder.stop();
       }
-      // The microphone is freed once the recorder has given its last part.
-      this.#reported = Promise.race([
+      this.#given = Promise.race([
         stopped,
         new Promise((resolve) => setTimeout(resolve, STOP_MILLISECONDS)),
-      ]).then(() => {
-        this.#release();
-        return this.#give(recorder.mimeType);
-      });
+      ]).then(() => this.#give(recording, phase));
       this.dispatchEvent(new ResponseDelayedEvent());
-      this.#show("recorded");
-      return;
+    } else if (this.#given === undefined && this.#phase !== "recorded") {
+      this.#end(phase);
     }
-    if (this.#phase !== "recorded") {
-      // Left before it recorded, it starts again where it takes an answer.
-      this.#phase = "asking";
-    }
-    this.#release();
   }
 
-  /** Reports the recording of the media type `type` as the response. */
-  async #give(type: string): Promise<void> {
-    const recording = new Blob(this.#chunks, { type });
-    this.#chunks = [];
-    const value = await fileValue(recording, fileName(type));
-    this.state = RECORDED_STATE;
-    this.report(value, RECORDED_STATE);
-  }
-
-  /** Frees the microphone, which the browser then shows unused. */
-  #release(): void {
-    release(this.#stream);
-    this.#stream = undefined;
+  /**
+   * Reports what `recording` holds as the response. One that holds nothing,
+   * as where it was stopped within its first 0.1 seconds, is no answer: the
+   * response stays as it was, and `phase` follows.
+   */
+  async #give({ recorder, parts }: Recording, phase: Phase): Promise<void> {
+    const type = recorder.mimeType;
+    const recorded = new Blob(parts, { type });
+    let next = phase;
+    if (recorded.size === 0) {
+      this.#isLost = true;
+      this.dispatchEvent(new ResponseKeptEvent());
+    } else {
+      const value = await fileValue(recorded, fileName(type));
+      this.state = RECORDED_STATE;
+      this.report(value, RECORDED_STATE);
+      next = "recorded";
+    }
+    this.#given = undefined;
+    this.#end(next);
   }
 
   /** What the status says of `phase`. */
   #said(phase: Phase | "unrecorded", strings: RecordingStrings): string {
     switch (phase) {
-      case "asking":
-        return strings.asking;
-      case "impossible":
-        return strings.impossible;
-      case "refused":
-        return strings.refused;
-      case "missing":
-        return strings.missing;
-      case "listening":
-        return strings.listening;
       case "preparing":
         return strings.preparing(this.#seconds("data-preparation-seconds"));
       case "recording":
         return strings.recording(this.#seconds("data-response-seconds"));
-      case "recorded":
-        return strings.recorded;
-      case "unrecorded":
-        return strings.unrecorded;
+      default:
+        return strings[phase];
     }
   }
 
@@ -626,7 +640,9 @@ class ProvatiaRecordingInteraction
       this.#phase === "asking" && !this.#takesAnswer
         ? "unrecorded"
         : this.#phase;
-    const isRefused = phase === "refused" || phase === "missing";
+    const mayAskAgain =
+      phase === "refused" || phase === "missing" || phase === "empty";
+    const isError = mayAskAgain || phase === "impossible";
     const isCounted = phase === "preparing" || phase === "recording";
     return html`${this.promptTemplate()}
       <iframe
@@ -642,8 +658,8 @@ class ProvatiaRecordingInteraction
             : nothing
         }
         <p
-          class=${`phase ${isRefused || phase === "impossible" ? "provatia-notice" : ""}`}
-          data-tone=${isRefused || phase === "impossible" ? "error" : nothing}
+          class=${`phase ${isError ? "provatia-notice" : ""}`}
+          data-tone=${isError ? "error" : nothing}
           data-phase=${phase}
           role="status"
           tabindex="-1"
@@ -665,7 +681,7 @@ class ProvatiaRecordingInteraction
             : nothing
         }
         ${
-          isRefused
+          mayAskAgain
             ? html`<button
                 class="provatia-button"
                 @click=${() => {

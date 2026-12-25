@@ -38,10 +38,6 @@ pub struct Delivery {
     /// The minutes before the end of a time limit at which its candidates
     /// are warned.
     pub time_warning_minutes: i32,
-    /// The share of its attempts, in per cent, that may draw an item while
-    /// enough others remain, if it has an exposure limit.
-    #[serde(default)]
-    pub exposure_limit_percent: Option<i32>,
     /// The seconds the breaks of one attempt may take together, if they have
     /// a limit.
     #[serde(default)]
@@ -125,17 +121,6 @@ pub enum DeliveryState {
 
 /// What a candidate may see of a completed attempt, besides the test
 /// feedback shown at its end.
-///
-/// # Examples
-///
-/// ```
-/// use provatia_kernel_client::ReviewPolicy;
-///
-/// let policy: ReviewPolicy = serde_json::from_str(r#""responses_and_solutions""#)?;
-/// assert_eq!(policy, ReviewPolicy::ResponsesAndSolutions);
-/// assert_eq!(policy.as_str(), "responses_and_solutions");
-/// # Ok::<(), serde_json::Error>(())
-/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[non_exhaustive]
@@ -193,10 +178,6 @@ pub struct CreateDelivery<'a> {
     /// are warned, from 1 to 60; 5 when `None`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub time_warning_minutes: Option<i32>,
-    /// The share of its attempts, in per cent from 1 to 99, that may draw
-    /// an item while enough others remain; no limit when `None`.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub exposure_limit_percent: Option<i32>,
     /// The seconds the breaks of one attempt may take together, at most
     /// 86,400; no limit when `None`.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -213,6 +194,29 @@ pub struct CreateDelivery<'a> {
     /// reference; none for a test without adaptive sections.
     #[serde(skip_serializing_if = "<[_]>::is_empty")]
     pub cat_engine_credentials: &'a [CatEngineCredentials],
+}
+
+impl<'a> CreateDelivery<'a> {
+    /// A delivery of version `test_version` of `test` and its title, without
+    /// an end, a limit, or a schedule, of which a candidate may see nothing
+    /// more once an attempt is completed.
+    #[must_use]
+    pub fn of(test: &'a TestId, test_version: u32) -> Self {
+        Self {
+            test,
+            test_version,
+            title: None,
+            review_policy: ReviewPolicy::None,
+            ends_at: None,
+            end_waits_for_answers: false,
+            answers_final_when_chosen: false,
+            time_warning_minutes: None,
+            break_seconds: None,
+            safe_exam_browser: None,
+            part_schedule: &[],
+            cat_engine_credentials: &[],
+        }
+    }
 }
 
 /// The credentials a delivery calls a CAT engine with, which no request
@@ -416,5 +420,22 @@ impl Client {
     /// attempt is open, or the failure of the request.
     pub async fn delete_delivery(&self, delivery: &DeliveryId) -> Result<(), RequestError> {
         self.delete(&["deliveries", delivery.as_str()]).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_review_policy_has_the_name_the_kernel_writes() {
+        for policy in [
+            ReviewPolicy::None,
+            ReviewPolicy::Responses,
+            ReviewPolicy::ResponsesAndSolutions,
+        ] {
+            let written = serde_json::to_value(policy).expect("a name");
+            assert_eq!(written, policy.as_str());
+        }
     }
 }

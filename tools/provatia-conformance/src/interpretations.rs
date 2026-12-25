@@ -1,13 +1,29 @@
 //! The interpretation record check: the entries of
 //! `conformance/interpretations.md`, a section each, are numbered in order;
 //! a fixture, a source, and a document name only entries the record holds;
-//! and each entry is named by a fixture or a source.
+//! each entry is named by a fixture or a source; and a fixture whose item
+//! depends on INT-016 names it.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
+use provatia_qti::xml::{self, Element};
+
 use crate::Result;
 use crate::fixtures::Fixture;
+
+/// The elements of the choices of an interaction.
+const CHOICES: [&str; 9] = [
+    "qti-associable-hotspot",
+    "qti-gap",
+    "qti-gap-img",
+    "qti-gap-text",
+    "qti-hotspot-choice",
+    "qti-hottext",
+    "qti-inline-choice",
+    "qti-simple-associable-choice",
+    "qti-simple-choice",
+];
 
 /// Each way the record `text` disagrees with `fixtures` and with the
 /// sources and documents at `paths`, relative to `repository`: a path that
@@ -57,6 +73,61 @@ pub(crate) fn problems(
             .map(|entry| format!("{entry}: no fixture, test, or source relies on it")),
     );
     Ok(problems)
+}
+
+/// A problem for each document of `fixture` in which choices of two
+/// interactions have one identifier, unless the fixture names INT-016, by
+/// which they may. An implementation that reads the information model
+/// otherwise refuses the item, and its report would not say why.
+pub(crate) fn shared_choices(fixture: &Fixture) -> Result<Vec<String>> {
+    let mut problems = Vec::new();
+    if fixture.interpretations().contains(&"INT-016".to_owned()) {
+        return Ok(problems);
+    }
+    for path in fixture.documents()? {
+        // The check of the fixture's features reports one that must read and
+        // does not.
+        let Ok(root) = xml::parse(&crate::read(&path)?) else {
+            continue;
+        };
+        if let Some(identifier) = shared_choice(&root, &mut BTreeSet::new()) {
+            problems.push(format!(
+                "{}: {} gives {identifier} to choices of two interactions, and the fixture does not name INT-016",
+                fixture.id,
+                path.strip_prefix(&fixture.directory)?.display()
+            ));
+        }
+    }
+    Ok(problems)
+}
+
+/// An identifier that a choice of an interaction in `element` has and
+/// `taken`, the identifiers of the choices before the interaction, holds.
+fn shared_choice<'a>(element: &'a Element, taken: &mut BTreeSet<&'a str>) -> Option<&'a str> {
+    if !element.name.local.ends_with("-interaction") {
+        return element
+            .elements()
+            .find_map(|child| shared_choice(child, taken));
+    }
+    let own = choices(element);
+    let shared = own.intersection(taken).next().copied();
+    taken.extend(own);
+    shared
+}
+
+/// The identifiers of the choices in `element`.
+fn choices(element: &Element) -> BTreeSet<&str> {
+    element
+        .elements()
+        .flat_map(|child| {
+            let own = child
+                .attribute(None, "identifier")
+                .filter(|_| CHOICES.contains(&child.name.local.as_str()));
+            let mut found = choices(child);
+            found.extend(own.map(|identifier| identifier.value.as_str()));
+            found
+        })
+        .collect()
 }
 
 /// Each identifier of an entry that `text` names, `INT-` followed by
@@ -118,6 +189,40 @@ mod tests {
                 format!("{three}: no fixture, test, or source relies on it"),
             ]
         );
+    }
+
+    /// qti/conformance-suite#Choices of two interactions with one identifier
+    #[test]
+    fn a_fixture_whose_interactions_share_a_choice_names_int_016() {
+        let choices = |interaction: &str, choice: &str, identifiers: [&str; 2]| {
+            let [first, second] =
+                identifiers.map(|identifier| format!(r#"<{choice} identifier="{identifier}"/>"#));
+            format!("<{interaction}>{first}<p>{second}</p></{interaction}>")
+        };
+        let hottext = choices("qti-hottext-interaction", "qti-hottext", ["Mars", "Venus"]);
+        let found = |order: [&str; 2], interpretations: &[&str]| {
+            let directory = Scratch::new();
+            let order = choices("qti-order-interaction", "qti-simple-choice", order);
+            directory.write("item.xml", &format!("<body><p>{hottext}</p>{order}</body>"));
+            directory.write("broken.xml", "<body>");
+            let fixture = Fixture {
+                id: FixtureId::new("rendering/orbits"),
+                directory: directory.path().to_path_buf(),
+                document: json!({ "interpretations": interpretations }),
+            };
+            shared_choices(&fixture).expect("the documents are read")
+        };
+        assert_eq!(
+            found(["Earth", "Venus"], &["INT-001"]),
+            [
+                "rendering/orbits: item.xml gives Venus to choices of two interactions, and the fixture does not name INT-016"
+            ]
+        );
+        assert_eq!(
+            found(["Earth", "Venus"], &["INT-016"]),
+            Vec::<String>::new()
+        );
+        assert_eq!(found(["Earth", "Jupiter"], &[]), Vec::<String>::new());
     }
 
     /// qti/conformance-suite#Fixture depending on a recorded reading

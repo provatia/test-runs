@@ -2,9 +2,9 @@
   "title": "A stage that names an item reference the adaptive section does not hold is rejected, and the session still awaits a stage",
   "sources": [
     {
-      "document": "QTI 3.0.1 information model",
-      "section": "5.3 AdaptiveSelection Class Description",
-      "quote": "This information is required when a CAT engine is to be used to determine which items are to be supplied next."
+      "document": "CAT 1.0 implementation guide",
+      "section": "4.2 Item Stage",
+      "quote": "An array of the identifiers of items from the adaptive section item pool"
     },
     {
       "document": "QTI 3.0.1 information model",

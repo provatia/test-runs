@@ -89,7 +89,7 @@ The kernel SHALL refuse to store a test whose adaptive section, inline or in a s
 - **THEN** the kernel refuses it, naming the document's file and the settings, and stores nothing
 
 ### Requirement: Content description
-The kernel SHALL return, for any content version, the root and path that hold it and what `specs/qti/content-inspection` defines of it: its document description, for a test its structure, the conformance features it uses, and the vendor-defined extensions it contains. For a test version it SHALL also return the QTI identifier of each item it pins.
+The kernel SHALL return, for any content version, the root and path that hold it and what `specs/qti/content-inspection` defines of it: its document description, for a test its structure, the conformance features it uses, the vendor-defined extensions it contains, the keys that no candidate can give and whether no response scores, and the companion materials it declares. For a test version it SHALL also return the QTI identifier of each item it pins.
 
 #### Scenario: Client reads a test's score range
 - **WHEN** a client requests the description of a test version that declares a `SCORE` outcome with a maximum of 40
@@ -111,12 +111,35 @@ The kernel SHALL return, for any content version, the root and path that hold it
 - **WHEN** a client requests the description of a test version whose reference `I1` pins the item `q1`, and which pins a section document whose reference `I2` pins the item `q2`
 - **THEN** the description lists the items `q1` and `q2`
 
+#### Scenario: Client reads a key that names no option
+- **WHEN** a client requests the description of an item of the options `A` and `B` whose correct response is `C`
+- **THEN** the description says that nobody scores, and gives `C`, both options, and the line and column of the declaration
+
+#### Scenario: Client reads a wrong key on which some score
+- **WHEN** a client requests the description of an item of the options `A` and `B` whose mapping gives 1 point for `A` and 1 for `E`
+- **THEN** the description says that its key holds a value that no candidate can give, gives `E`, and does not say that nobody scores
+
+#### Scenario: Client reads a key of more options than may be chosen
+- **WHEN** a client requests the description of an item of the options `A`, `B`, and `C`, of which a candidate may choose 2, whose correct response is all three
+- **THEN** the description says that nobody scores, and gives the number 2 and the line and column of the declaration
+
+#### Scenario: Client reads a question's companion materials
+- **WHEN** a client requests the description of an item that declares a scientific calculator and the digital material "Orbital periods"
+- **THEN** the description lists the calculator with its description, and the digital material with its label
+
 ### Requirement: Questions in a test's description
 The description of a test version SHALL give, for each item reference whose item stands for several questions (`specs/kernel/candidate-session` "Questions an item stands for") or for none ("Items that stand for no question" there), how many.
 
 #### Scenario: Client reads which items stand for several questions
 - **WHEN** a client requests the description of a test version whose references `I1` and `I2` name an item that states 10 questions, and whose reference `I3` one that states 0
 - **THEN** the description gives 10 questions for each of the first two, and 0 for the third
+
+### Requirement: Sounds in a test's description
+The description of a content version SHALL say whether it plays a sound (`specs/qti/content-inspection` "Sounds of a document"), and that of a test version SHALL count the shared stimuli it pins.
+
+#### Scenario: Recording in a shared stimulus
+- **WHEN** a client requests the descriptions of a test version, of its one item, and of the shared stimulus of that item, which holds an `audio`
+- **THEN** those of the test version and of the stimulus say that they play a sound, and that of the item says that it plays none
 
 ### Requirement: Listing content
 The kernel SHALL list a tenant's content objects, each with the number of its latest version, filterable by kind, QTI identifier, title, and up to 100 identifiers. The filter by title SHALL give the objects whose title contains the text, both in lower case and Unicode Normalization Form C (Unicode Standard Annex #15).
@@ -147,6 +170,17 @@ The kernel SHALL return a content object by its identifier, as of its latest ver
 #### Scenario: Test read as of an earlier version
 - **WHEN** a client reads as of version 1 a test whose version 2 pins version 2 of an item, and version 1 its first
 - **THEN** the response gives the test at version 1 with the item at version 1
+
+### Requirement: Wrong keys and companion materials of an item
+Where the kernel returns an item as of a version, on its own or in the answer of the import that stored it, it SHALL say whether no response to that version scores ("Items that score nobody" of `specs/qti/content-inspection`), or else its key holds a value that no candidate can give ("Keys that no candidate can give" there), and SHALL give the kinds of companion material the version declares.
+
+#### Scenario: Item mended by a second version
+- **WHEN** the first version of an item has the key `C` over the options `A` and `B`, and its second the key `B`
+- **THEN** the item as of its first version says that nobody scores, and as of its second says nothing of its key
+
+#### Scenario: Import repeated after the question was mended
+- **WHEN** a client imports, with an idempotency key, a package of an item whose key names no option and that declares two calculators and a globe, stores a version without a fault, and repeats the import with the same key
+- **THEN** both answers say of the item that nobody scores, and give a calculator and a physical material, each once
 
 ### Requirement: Kinds and order of listed items
 The list of content SHALL give each item the kinds of interaction its latest version holds, each once: the name of the element, and for a portable custom interaction its type identifier too. It SHALL be filterable by up to 30 kinds of which an item holds at least one, and by up to 30 beside which it holds another. It SHALL give the objects created last first when the request asks for them so.

@@ -733,7 +733,7 @@ pub(crate) async fn get(
         .await?
         .ok_or_else(unknown)?;
     let releaser = entries::load_releaser(&mut transaction, entry.id).await?;
-    let withdrawals = withdrawals::list(&mut transaction, examination.id, Some(entry.id)).await?;
+    let withdrawals = withdrawals::list(&mut transaction, &[entry.id]).await?;
     let marked = marking::list_by_attempt(&mut transaction, &attempt).await?;
     let awaiting_marks: BTreeSet<provatia_kernel_client::AttemptId> = marked
         .iter()

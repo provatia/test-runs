@@ -1,4 +1,5 @@
 import { expect, type Page, type Route } from "@playwright/test";
+import { layoutFailures } from "@provatia/browser-testing/layout";
 import type {
   CandidateRecord,
   InvitedStaffMember,
@@ -9,8 +10,6 @@ import type {
 } from "@provatia/platform-client";
 import { enter, ESSAY } from "@provatia/platform-testing/candidates";
 import {
-  overlappingControls,
-  scrollsHorizontally,
   stringsOutsideLocale,
   wcagFailures,
 } from "@provatia/platform-testing/screen-check";
@@ -55,6 +54,9 @@ const TIME_ZONE = "Asia/Jakarta";
 const TEMPLATE = "academic-english-in-stages";
 const SECTION = "LISTENING1";
 
+/** The room of the examination, which has hours of its own. */
+const ROOM = "Lab 2";
+
 /**
  * A value for each parameter of the paths, by its name, made through the
  * API: an examination in progress with one entry that waits, one whose
@@ -79,7 +81,13 @@ async function parameters(
       },
     ],
   });
-  const { id, candidates, codes } = await publishedExamination(mark, 3);
+  const hours = {
+    opens_at: new Date(Date.now() - 300_000).toISOString(),
+    closes_at: new Date(Date.now() + 3_600_000).toISOString(),
+  };
+  const { id, candidates, codes } = await publishedExamination(mark, 3, {
+    room_hours: [{ room: ROOM, ...hours }],
+  });
   const group = await groupMarked(mark, candidates.slice(0, 1));
   await sitExamination(publicUrl, id, codes[0], ESSAY);
   const scored = await markEssay(id);
@@ -112,6 +120,7 @@ async function parameters(
     record: record?.id ?? "",
     examination: id,
     entry: codes[2]?.entry ?? "",
+    room: ROOM,
     item: "ESSAY",
     taken: open,
     attempt:
@@ -169,6 +178,7 @@ async function settled(page: Page): Promise<void> {
 /** What the test's data shows on one screen or another. */
 const SHOWN = [
   ...Object.values(DATA),
+  ROOM,
   DISPLAY_NAME,
   ESSAY.ESSAY.base.string,
   // What the items of the examination package ask, and how one is marked.
@@ -228,24 +238,22 @@ for (const { browserLocale, strings } of LANGUAGES) {
             ...(await languageNames(page, strings)),
           ]),
           wcag: await wcagFailures(page),
-          overlaps: await overlappingControls(page),
+          layout: await layoutFailures(page),
         };
         await page.setViewportSize({ width: 320, height: 640 });
-        let scrolls = await scrollsHorizontally(page);
-        found.overlaps.push(...(await overlappingControls(page)));
+        found.layout.push(...(await layoutFailures(page)));
         // A window of 1280 by 1024 pixels, enlarged four times.
         await page.setViewportSize({ width: 320, height: 256 });
-        scrolls ||= await scrollsHorizontally(page);
+        found.layout.push(...(await layoutFailures(page)));
         await page.setViewportSize(WHOLE);
         if (
           found.notFound ||
-          scrolls ||
           found.refusals.length > 0 ||
           found.strings.length > 0 ||
-          found.overlaps.length > 0 ||
+          found.layout.length > 0 ||
           Object.keys(found.wcag).length > 0
         ) {
-          failures[path] = { ...found, scrolls };
+          failures[path] = found;
         }
       }
       expect(failures).toEqual({});

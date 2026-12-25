@@ -14,8 +14,8 @@ const SELECTIONS = [
   },
   {
     id: "interactions-match-interaction--selected",
-    selected: '.provatia-pick[aria-pressed="true"]',
-    unselected: '.provatia-pick[aria-pressed="false"]',
+    selected: '.provatia-pick[aria-checked="true"]',
+    unselected: '.provatia-pick[aria-checked="false"]',
   },
 ] as const;
 

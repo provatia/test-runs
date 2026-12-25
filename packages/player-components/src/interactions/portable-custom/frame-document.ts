@@ -4,7 +4,7 @@
  * assets.
  */
 import { InteractionConstructionError } from "../../errors.js";
-import { BOOTSTRAP, REQUIRE_JS, SCRIPT_HASHES } from "./built-frame-scripts.js";
+import { FRAME_SCRIPT, FRAME_SCRIPT_HASH } from "./built-frame-scripts.js";
 
 /** Where an asset URL places its asset. */
 interface AssetLocation {
@@ -26,8 +26,9 @@ const UNRESERVED_SEGMENT = /^[0-9A-Za-z._~-]+$/;
 
 /**
  * Where the asset URL `url` places its asset, read from the form
- * `/v1/assets/<grant>/<root>/<path>` that `docs/kernel-api/assets.md` gives every
- * asset URL. Throws an `InteractionConstructionError` for a URL of another form.
+ * `/v1/assets/<grant>/<root>/<path>` that `docs/kernel-api/assets.md` gives
+ * every asset URL. Throws an `InteractionConstructionError` for a URL of
+ * another form.
  */
 export function assetLocation(url: URL): AssetLocation {
   const segments = url.pathname.split("/");
@@ -47,9 +48,9 @@ export function assetLocation(url: URL): AssetLocation {
 }
 
 /**
- * The content security policy of a frame: its inline scripts, by their
- * hashes, and scripts, styles, media, fonts, and data requests from the
- * delivery's asset prefix `prefix` alone, so that a module requests nothing
+ * The content security policy of a frame: its inline script, by its hash,
+ * and scripts, styles, media, fonts, and data requests from the delivery's
+ * asset prefix `prefix` alone, so that a module requests nothing
  * from another origin, nor anything of the kernel's but the delivery's
  * assets; and nothing else is loaded. A style, an image, media, or a font
  * may also be inline, which requests nothing.
@@ -57,7 +58,7 @@ export function assetLocation(url: URL): AssetLocation {
 function contentSecurityPolicy(prefix: string): string {
   return [
     "default-src 'none'",
-    `script-src ${SCRIPT_HASHES.join(" ")} ${prefix}`,
+    `script-src ${FRAME_SCRIPT_HASH} ${prefix}`,
     `style-src 'unsafe-inline' ${prefix}`,
     `img-src ${prefix} data: blob:`,
     `media-src ${prefix} data: blob:`,
@@ -88,7 +89,7 @@ function attributeValue(text: string): string {
  * `writing` states, given as the frame's `srcdoc`: its content security
  * policy; the kernel's base URL `base`, against which a path-absolute
  * asset URL of the content resolves, as it does in the page; and
- * RequireJS and the bootstrap inline, which their hashes let run.
+ * RequireJS and the bootstrap inline, which their hash lets run.
  */
 export function frameDocument(
   prefix: string,
@@ -110,7 +111,6 @@ export function frameDocument(
     // content wider than the frame scrolls across. Its text and surface
     // take the theme's tokens the page passes in.
     "<style>html { overflow-y: hidden; background: var(--provatia-semantic-color-surface-default); color: var(--provatia-semantic-color-text-default); font-family: var(--provatia-semantic-font-family-body); line-height: var(--provatia-semantic-font-line-height-body); } body { margin: 0; }</style>",
-    `<script>${REQUIRE_JS}</script>`,
-    `<script>${BOOTSTRAP}</script>`,
+    `<script>${FRAME_SCRIPT}</script>`,
   ].join("\n");
 }

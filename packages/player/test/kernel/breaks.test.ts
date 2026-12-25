@@ -26,6 +26,7 @@ import {
   noticesOf,
   openPlayer,
   placePlayer,
+  recordASecond,
   recordRequests,
   textOf,
 } from "./placed-player.ts";
@@ -365,7 +366,7 @@ test("a break during a recording is confirmed first, the recording going on mean
   await moveTo(candidateSessionToken, "SPOKEN");
   const element = placePlayer(candidateSessionToken);
   const said = () => textOf(element, "[data-phase]");
-  await expect.poll(said).toMatch(/^Recording\. Speak now/);
+  await recordASecond(element);
   const requests = recordRequests();
   const sent = () =>
     requests()
@@ -411,7 +412,7 @@ test("a recording under way as another page starts the break is kept, and is the
   await moveTo(candidateSessionToken, "SPOKEN");
   const element = placePlayer(candidateSessionToken);
   const said = () => textOf(element, "[data-phase]") ?? "";
-  await expect.poll(said).toMatch(/^Recording\. Speak now/);
+  await recordASecond(element);
   const client = await candidateClient(candidateSessionToken);
   await client.takeBreak({ save: crypto.randomUUID() as SaveId });
   await expect.poll(() => headingOf(element)).toBe(ON_BREAK);

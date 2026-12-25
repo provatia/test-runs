@@ -5,10 +5,7 @@
  * alone, which the gallery compares for each component.
  */
 import { expect, type Page, type Request, test } from "@playwright/test";
-import {
-  overlappingControls,
-  scrollsHorizontally,
-} from "@provatia/platform-testing/screen-check";
+import { layoutFailures } from "@provatia/browser-testing/layout";
 import { answerWith } from "@provatia/platform-testing/stand-in";
 
 import { ALL_ENGLISH } from "../strings.ts";
@@ -143,17 +140,17 @@ for (const [device, options] of Object.entries(DEVICES)) {
         await whole();
         await then?.(page);
         await whole();
-        // platform/staff-interface/accessibility "Minimum width"
-        expect(await scrollsHorizontally(page)).toBe(false);
         // What moves under the pointer as the window grows shows at times
         // that it is pointed at, and at others not.
         await page.mouse.move(0, 0);
         await showWhole(page, width, whole);
-        expect(await overlappingControls(page)).toEqual([]);
         await expect(page).toHaveScreenshot(
           `${name.replace(/\W+/g, "-")}--${String(width)}.png`,
           { timeout: PATIENCE_MILLISECONDS },
         );
+        // platform/staff-interface/accessibility "Minimum width"; after the
+        // picture, since a menu keeps the place it took beside larger text.
+        expect(await layoutFailures(page)).toEqual([]);
         expect(unanswered()).toEqual([]);
       });
     }

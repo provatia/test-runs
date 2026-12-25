@@ -12,9 +12,13 @@ function numbers({ first, last }: QuestionNumbers): string {
     : `${String(first)} sampai ${String(last)}`;
 }
 
-/** The question of the numbers `place`, or one the page does not know. */
-function question(place: QuestionNumbers | undefined): string {
-  return place === undefined ? "soal sebelumnya" : `soal ${numbers(place)}`;
+/** The question of the numbers or the title `place`, or one the page does not know. */
+function question(place: QuestionNumbers | string | undefined): string {
+  return typeof place === "object"
+    ? `soal ${numbers(place)}`
+    : place === undefined
+      ? "soal sebelumnya"
+      : `“${place}”`;
 }
 
 /**
@@ -84,14 +88,14 @@ export const INDONESIAN: Locale = {
         `Bagian berikutnya baru bisa dibuka ${String(count)} ${TIME_UNITS[unit]} lagi. Sampai saat itu, Anda bisa melanjutkan menjawab.`,
       moveAfterMinimumTime: (count, unit) =>
         `Anda baru bisa lanjut ${String(count)} ${TIME_UNITS[unit]} lagi.`,
-      unsent:
-        "Jawaban terakhir Anda tidak bisa dikirim. Jawab sekali lagi sebelum melanjutkan.",
+      unsent: (place) =>
+        `Jawaban terakhir Anda untuk ${question(place)} tidak bisa dikirim. Jawab sekali lagi sebelum melanjutkan.`,
       suspended:
         "Sedang dijeda. Jawaban Anda aman, dan Anda bisa melanjutkan di sini begitu jeda selesai.",
     },
     item: {
       timeCounts:
-        "Waktu yang Anda pakai untuk soal ini ikut menentukan nilainya.",
+        "Waktu yang Anda pakai untuk soal ini ikut menentukan skornya.",
       unloaded:
         "Sebagian soal ini tidak bisa ditampilkan. Periksa jaringan Anda, lalu coba lagi. Jika tetap begitu, lanjutkan saja, dan beri tahu pemberi tes.",
       retry: "Coba lagi",
@@ -102,9 +106,14 @@ export const INDONESIAN: Locale = {
       place: (place, count) => `Jawaban ${String(place)} dari ${String(count)}`,
       choose: "Pilih jawaban",
       none: "Belum dijawab",
+      clear: "Kosongkan jawaban",
+      cleared: "Jawaban dikosongkan.",
+      restore: "Kembalikan jawaban",
+      restored: "Jawaban dikembalikan.",
       notNumber:
         "Ini bukan angka, jadi tidak tersimpan. Tulis desimal dengan titik, seperti 3.7.",
-      notWhole: "Ini bukan bilangan bulat, jadi tidak tersimpan.",
+      notWhole:
+        "Ini bukan bilangan bulat, jadi tidak tersimpan. Tulis angkanya saja, seperti 1500.",
     },
     constraints: {
       min_choices: "Pilih lebih banyak jawaban.",
@@ -136,11 +145,14 @@ export const INDONESIAN: Locale = {
       joint: "dengan",
       remove: "Hapus",
       unpairable: "Keduanya tidak dapat dipasangkan.",
-      usedUp: "Pilihan ini sudah terpakai.",
+      matched: (choice, others) =>
+        `“${choice}” sudah dicocokkan dengan ${others}.`,
     },
     gapMatch: {
       choices: "Pilihan",
       empty: "Isian kosong",
+      usedUp: "Pilihan ini sudah terpakai.",
+      takenOut: (choice) => `“${choice}” dikeluarkan.`,
     },
     point: {
       label: "Titik",
@@ -157,10 +169,9 @@ export const INDONESIAN: Locale = {
       unreadable: "Berkas ini tidak dapat dibaca.",
     },
     drawing: {
-      keys: "Tombol panah menggerakkan pena, sepuluh langkah dengan Shift; spasi menambahkan titik pada garis, dan Escape mengakhirinya.",
+      keys: "Tombol panah menggerakkan pena, sepuluh langkah dengan Shift; Enter atau spasi menambahkan titik pada garis, dan Escape mengakhirinya.",
       endLine: "Akhiri garis",
-      clear: "Hapus semua",
-      restore: "Kembalikan gambarnya",
+      loading: "Gambarnya sedang dimuat.",
     },
     endAttempt: {
       label: "Kirim jawaban ini",
@@ -201,7 +212,8 @@ export const INDONESIAN: Locale = {
       shortPlace: (place, last) => `${numbers(place)} dari ${String(last)}`,
       list: "Daftar soal",
       loading: "Daftar soal sedang dimuat.",
-      unloaded: "Daftar soal tidak termuat. Periksa koneksi, lalu tekan lagi.",
+      unloaded:
+        "Daftar soal tidak termuat. Periksa jaringan Anda, lalu tekan lagi.",
       unanswered:
         "Daftar soal tidak termuat. Periksa jaringan Anda, lalu muat ulang halaman ini: jawaban Anda disimpan di perangkat ini.",
       answered: (answered, count) =>

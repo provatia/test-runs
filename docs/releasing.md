@@ -15,10 +15,10 @@ How Provatia is versioned, what a release may change in each surface clients dep
 | `provatia-kernel-<version>-<target>.tar.gz` | The kernel binary, built in release mode for the host's target, one of those `deny.toml` lists, with the licence and the notices of the crates it is built from |
 | `provatia-lti-tool-<version>-<target>.tar.gz` | The LTI tool binary, likewise |
 | `provatia-platform-<version>-<target>.tar.gz` | The assessment platform binary, likewise |
-| `provatia-kernel-<version>-<platform>.oci.tar` | The kernel's [release image](installing.md#on-one-machine), the root `Dockerfile`'s target `kernel` tagged `provatia-kernel:<version>`, as an OCI image layout archive built for the Docker server's platform, such as `linux-amd64`; `docker load --input` loads it |
+| `provatia-kernel-<version>-<platform>.oci.tar` | The kernel's [release image](installing.md#images-of-your-own-registry), the root `Dockerfile`'s target `kernel` tagged `provatia-kernel:<version>`, as an OCI image layout archive built for the Docker server's platform, such as `linux-amd64`; `docker load --input` loads it |
 | `provatia-lti-tool-<version>-<platform>.oci.tar` | The LTI tool's image, its target `lti-tool` tagged `provatia-lti-tool:<version>`, likewise |
-| `provatia-platform-<version>-<platform>.oci.tar` | The [assessment platform's image](installing.md#on-one-machine), its target `platform` tagged `provatia-platform:<version>`, likewise |
-| `provatia-<package>-<version>.tgz` | Each npm package, as `pnpm pack` makes it |
+| `provatia-platform-<version>-<platform>.oci.tar` | The [assessment platform's image](installing.md#images-of-your-own-registry), its target `platform` tagged `provatia-platform:<version>`, likewise |
+| `provatia-<package>-<version>.tgz` | Each npm package with what its build writes, as `pnpm pack` makes it: for the player and both interfaces, the bundle that a service serves |
 | `provatia-<name>-<version>.cdx.json` | The software bill of materials of each executable and npm package, in the CycloneDX 1.6 form: what it is built from, with versions and licences. Those of an image are the ones of its executable and of the bundles it serves |
 | `SHA256SUMS` | The SHA-256 checksum of every other file |
 

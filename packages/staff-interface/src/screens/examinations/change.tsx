@@ -17,6 +17,7 @@ import { useLoaded } from "../../api/loading.ts";
 import { type Read, useOperation } from "../../api/operation.ts";
 import { Button, Popover } from "../../components/index.ts";
 import { needRules } from "../../forms/access-needs/needs.ts";
+import { contextFaults } from "../../forms/attempt-context.tsx";
 import { Restorable, useSentDraft } from "../../forms/drafts.tsx";
 import { useStrings } from "../../locales/localization.tsx";
 import {
@@ -37,7 +38,7 @@ import {
   TitleField,
 } from "./settings/offer.tsx";
 import { OFFERED_NEEDS } from "./settings/question-screen.tsx";
-import { faultsOf, settingsRules } from "./settings/rules.ts";
+import { settingsRules } from "./settings/rules.ts";
 import {
   asPermitted,
   changeOf,
@@ -166,7 +167,7 @@ function ChangeForm({
   const { settings, held, chosen } = draft;
   const { offered, isDrawn } = useOffered(settings, chosen);
   const rules = {
-    ...settingsRules(settings, strings, areaStrings),
+    ...settingsRules(settings, strings, areaStrings, held.room_hours),
     ...needRules(saving.refusal, OFFERED_NEEDS, needs),
   };
   const fields = {
@@ -232,11 +233,7 @@ function ChangeForm({
         </Button>
       }
       onSubmit={() => {
-        const faults = [
-          ...(typeof settings.opensAt === "string" ? [] : ["/opens_at"]),
-          ...(typeof settings.closesAt === "string" ? [] : ["/closes_at"]),
-          ...faultsOf(settings),
-        ];
+        const faults = contextFaults(settings.context);
         if (faults.length > 0) {
           saving.refuse(...faults);
           return;

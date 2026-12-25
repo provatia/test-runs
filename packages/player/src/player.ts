@@ -8,16 +8,19 @@ import {
   UnsentResponseError,
 } from "@provatia/attempt-controller";
 import {
+  type ActiveSupports,
   CheckAnswersEvent,
   defaultRegistry,
   EndTestEvent,
   FlagItemEvent,
+  initialSupports,
   loadLaterComponents,
   loadLocale,
   type Locale,
   MediaPlayedEvent,
   type MinimumTimeHold,
   NavigateEvent,
+  NO_SUPPORTS,
   numbersOf,
   type ProvatiaComment,
   ProvatiaItem,
@@ -26,6 +29,7 @@ import {
   ResponseChangedEvent,
   ResponseDelayedEvent,
   ResponseKeptEvent,
+  RetrieveFileEvent,
   SaveCommentEvent,
   shippedLanguage,
   SubmitItemEvent,
@@ -46,6 +50,7 @@ import {
   questionsAnswered,
   saveState,
 } from "./answers.js";
+import { Bars } from "./bars.js";
 import { applyTokens } from "./design-tokens.js";
 import {
   AttemptCompletedEvent,
@@ -53,8 +58,7 @@ import {
   PlayerFailedEvent,
   PositionChangedEvent,
 } from "./events.js";
-import { loadFlags, storeFlags } from "./flags.js";
-import { FocusInSight } from "./focus-in-sight.js";
+import { KeptWithAttempt } from "./kept.js";
 import { PLAYER_STYLES } from "./player-styles.js";
 import {
   isBrokenConstraint,
@@ -63,7 +67,7 @@ import {
   isRefusal,
   secondsUntilAllowed,
 } from "./refusals.js";
-import { CandidateSupports, PLAYER_SUPPORTS } from "./supports.js";
+import type { CandidateSupports } from "./supports.js";
 import { Tools } from "./tools.js";
 
 /**
@@ -83,6 +87,15 @@ const QUICK_MILLISECONDS = 1_000;
 
 /** How long after code that the candidate waits for did not load it is asked for again. */
 const AGAIN_MILLISECONDS = 5_000;
+
+/**
+ * What a PNP document assigns that changes no question, and so has no toggle:
+ * the language of the interface, and the time, which the kernel gives.
+ */
+const UNSEEN_SUPPORTS: ReadonlySet<string> = new Set([
+  "language-of-interface",
+  "additional-testing-time",
+]);
 
 /** The whole seconds until the first time limit of `snapshot` ends. */
 function secondsLeft(snapshot: Snapshot): number {
@@ -180,6 +193,8 @@ export class ProvatiaPlayer extends LitElement {
    * opened at, as after a reload.
    */
   #toldOneWay: ItemKey | undefined;
+  /** What the device keeps with the attempt. */
+  #kept: KeptWithAttempt | undefined;
   /** The items the candidate flagged, which the device keeps. */
   #flagged: readonly ItemKey[] = [];
   /** When the question takes presses again, by the clock of its events. */
@@ -206,8 +221,6 @@ export class ProvatiaPlayer extends LitElement {
    * since one that ended without them, at its limit or by a client.
    */
   #isAway = false;
-  /** Whether an interaction of the item on screen records the candidate. */
-  readonly #isRecording: () => boolean;
   /** Whether the candidate has asked to return from the break. */
   #isReturning = false;
   /**
@@ -215,8 +228,13 @@ export class ProvatiaPlayer extends LitElement {
    * order they are read and focused in is then the other, as they are seen.
    */
   readonly #narrow = matchMedia("(width < 48rem)");
-  readonly #rearrange: () => void;
-  readonly #supports: CandidateSupports = new CandidateSupports(this);
+  /** The supports that the document of the attempt turns on. */
+  #given: ActiveSupports = NO_SUPPORTS;
+  /**
+   * What the candidate makes of them, once its code has loaded, which only an
+   * attempt that has supports asks for.
+   */
+  #supports: CandidateSupports | undefined;
   readonly #tools: Tools = new Tools(this);
   /**
    * Whether the kernel refused the comment the candidate last asked to
@@ -253,25 +271,6 @@ export class ProvatiaPlayer extends LitElement {
    * toolbar, and the footer.
    */
   #filled: ReadonlySet<string> = new Set();
-  /**
-   * Asks the browser to confirm leaving the page: a `beforeunload` event
-   * whose default is prevented prompts, once the page has had the
-   * candidate's activation (HTML, "Preventing navigation"). It listens
-   * only while a response is held and not saved, or its report delayed, as
-   * web.dev's "Back/forward cache" recommends of a `beforeunload` listener.
-   */
-  readonly #confirmLeaving: (event: BeforeUnloadEvent) => void;
-  /**
-   * Has what waits for the connection sent as the device is online again, the
-   * requests that open the attempt included.
-   */
-  readonly #reconnect: () => void;
-  /**
-   * Has the controller ask where the attempt stands as the page is shown
-   * again: the clock that counts the time left may have stood still while the
-   * device slept.
-   */
-  readonly #catchUp: () => void;
 
   constructor() {
     super();
@@ -280,23 +279,7 @@ export class ProvatiaPlayer extends LitElement {
     this.language = undefined;
     this.locale = undefined;
     this.registry = defaultRegistry;
-    this.#isRecording = () => this.#itemRenderer()?.isRecording === true;
-    this.#confirmLeaving = (event) => event.preventDefault();
-    this.#reconnect = () => {
-      if (this.#opening === undefined) {
-        this.#controller?.reconnect();
-        this.#itemRenderer()?.loadAgain();
-      } else {
-        this.#openAttempt();
-      }
-    };
-    this.#catchUp = () => {
-      if (document.visibilityState === "visible") {
-        this.#controller?.reconnect();
-      }
-    };
-    this.#rearrange = () => this.requestUpdate();
-    new FocusInSight(this, (bar) => {
+    new Bars(this, (bar) => {
       if (this.#checking !== undefined && this.#asked !== undefined) {
         // Why the end that was asked for waits stands below the control.
         bar.scrollIntoView({ block: "nearest" });
@@ -326,10 +309,7 @@ export class ProvatiaPlayer extends LitElement {
       this.#delaying.add(event.composedPath()[0]);
       this.#delayNoted();
     });
-    this.addEventListener(ResponseKeptEvent.type, (event) => {
-      this.#delaying.delete(event.composedPath()[0]);
-      this.#delayNoted();
-    });
+    this.addEventListener(ResponseKeptEvent.type, this.#noteReported);
     this.addEventListener(ResponseChangedEvent.type, (event) => {
       this.#respond(event);
     });
@@ -339,10 +319,13 @@ export class ProvatiaPlayer extends LitElement {
         return;
       }
       this.#controller?.play(item, event.identifier).catch((error: unknown) => {
-        if (!isLateInput(error) && !(error instanceof ControllerClosedError)) {
+        if (!isLateInput(error)) {
           this.#fail(error);
         }
       });
+    });
+    this.addEventListener(RetrieveFileEvent.type, (event) => {
+      event.bytes = this.#controller?.file(event.file);
     });
     this.addEventListener(NavigateEvent.type, ({ move }) => {
       // Neither rejects: #navigate handles the operation's failures.
@@ -370,9 +353,7 @@ export class ProvatiaPlayer extends LitElement {
         ...this.#flagged.filter((flagged) => flagged !== item),
         ...(isFlagged ? [item] : []),
       ];
-      if (this.#snapshot !== undefined) {
-        storeFlags(this.#snapshot.attempt, this.#flagged);
-      }
+      this.#kept?.write("flags", this.#flagged);
       this.requestUpdate();
     });
     for (const type of [
@@ -440,13 +421,16 @@ export class ProvatiaPlayer extends LitElement {
     this.addEventListener(EndTestEvent.type, () => {
       // #navigate handles the operation's failures. At the last item of a
       // linear part, the move that ends the test submits the item.
-      void this.#navigate("end", (controller) =>
-        controller.snapshot.item?.moves.next_ends_test === true
-          ? this.#move(controller, this.#itemRenderer() ?? undefined, {
-              move: "next",
-            })
-          : this.#leave(controller, () => controller.end()),
-      );
+      void this.#navigate("end", (controller) => {
+        const { item, unsentItems } = controller.snapshot;
+        const unsent = unsentItems[0] ?? item?.item;
+        const renderer = this.#itemRenderer() ?? undefined;
+        return unsent !== undefined && unsent !== item?.item
+          ? this.#move(controller, renderer, { move: "item", item: unsent })
+          : item?.moves.next_ends_test === true
+            ? this.#move(controller, renderer, { move: "next" })
+            : this.#leave(controller, () => controller.end());
+      });
     });
     this.addEventListener(RenderingFailedEvent.type, (event) => {
       if (event.error instanceof UnreadableResponseError) {
@@ -476,6 +460,51 @@ export class ProvatiaPlayer extends LitElement {
     this.#narrow.removeEventListener("change", this.#rearrange);
     this.#stop();
   }
+
+  /** Whether an interaction of the item on screen records the candidate. */
+  readonly #isRecording = () => this.#itemRenderer()?.isRecording === true;
+
+  /**
+   * Asks the browser to confirm leaving the page: a `beforeunload` event
+   * whose default is prevented prompts, once the page has had the
+   * candidate's activation (HTML, "Preventing navigation"). It listens
+   * only while a response is held and not saved, or its report delayed, as
+   * web.dev's "Back/forward cache" recommends of a `beforeunload` listener.
+   */
+  readonly #confirmLeaving = (event: BeforeUnloadEvent) =>
+    event.preventDefault();
+
+  /** Notes that the interaction an event comes from delays no report. */
+  readonly #noteReported = (event: Event) => {
+    this.#delaying.delete(event.composedPath()[0]);
+    this.#delayNoted();
+  };
+
+  /**
+   * Has what waits for the connection sent as the device is online again, the
+   * requests that open the attempt included.
+   */
+  readonly #reconnect = () => {
+    if (this.#opening === undefined) {
+      this.#controller?.reconnect();
+      this.#itemRenderer()?.loadAgain();
+    } else {
+      this.#openAttempt();
+    }
+  };
+
+  /**
+   * Has the controller ask where the attempt stands as the page is shown
+   * again: the clock that counts the time left may have stood still while the
+   * device slept.
+   */
+  readonly #catchUp = () => {
+    if (document.visibilityState === "visible") {
+      this.#controller?.reconnect();
+    }
+  };
+
+  readonly #rearrange = () => this.requestUpdate();
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     if ((changed.has("baseUrl") || changed.has("token")) && this.isConnected) {
@@ -515,30 +544,30 @@ export class ProvatiaPlayer extends LitElement {
   get #language(): string {
     return shippedLanguage([
       ...(this.language ? [this.language] : []),
-      ...this.#supports.active.document.interfaceLanguages,
+      ...this.#given.document.interfaceLanguages,
       ...navigator.languages,
     ]);
   }
 
   /**
    * Loads the shipped locale of the language to show, once, and shows it
-   * once loaded. Where its part does not load, as without a connection, the
-   * next update asks for it again.
+   * once loaded. The player shows nothing until it has words to show.
    */
   #loadLocale(): Promise<void> {
     const language = this.#language;
     let loading = this.#loading.get(language);
     if (loading === undefined) {
-      loading = loadLocale([language]).then(
-        (locale) => {
+      loading = this.#loadWhile(
+        () => this.isConnected && this.#language === language,
+        () => loadLocale([language]),
+      ).then((locale) => {
+        if (locale === undefined) {
+          this.#loading.delete(language);
+        } else {
           this.#shipped.set(language, locale);
           this.requestUpdate();
-        },
-        () => {
-          // The player shows nothing until it has words to show.
-          this.#loading.delete(language);
-        },
-      );
+        }
+      });
       this.#loading.set(language, loading);
     }
     return loading;
@@ -590,11 +619,18 @@ export class ProvatiaPlayer extends LitElement {
       return;
     }
     if (!signal.aborted) {
-      this.#supports.open(controller.snapshot);
-      if (this.locale === undefined) {
-        // The first item waits for the words of the PNP document's language.
-        await this.#loadLocale();
+      const { snapshot } = controller;
+      this.#given = initialSupports(snapshot.supports, snapshot.pnpDocument);
+      this.#kept = new KeptWithAttempt(snapshot.attempt);
+      if (snapshot.state === "completed") {
+        this.#kept.end();
       }
+      // The first item waits for the words of the PNP document's language, and
+      // for what the candidate made of the supports.
+      await Promise.all([
+        this.locale ?? this.#loadLocale(),
+        this.#loadSupports(snapshot),
+      ]);
     }
     clearTimeout(telling);
     if (signal.aborted) {
@@ -602,11 +638,7 @@ export class ProvatiaPlayer extends LitElement {
     }
     this.#opening = undefined;
     this.#controller = controller;
-    const { attempt, state } = controller.snapshot;
-    if (state === "completed") {
-      storeFlags(attempt, []);
-    }
-    this.#flagged = loadFlags(attempt);
+    this.#flagged = this.#kept?.read("flags") ?? [];
     this.#show(controller.snapshot);
     // The highlights the device holds, and the components that no first
     // question needs, load at the frame that first shows the item, as their
@@ -656,6 +688,7 @@ export class ProvatiaPlayer extends LitElement {
     this.#isHeld = false;
     this.#minimumTimeHold = undefined;
     this.#toldOneWay = undefined;
+    this.#kept = undefined;
     this.#flagged = [];
     this.#position = undefined;
     this.#hasSchedule = false;
@@ -663,13 +696,48 @@ export class ProvatiaPlayer extends LitElement {
     this.#hasEnded = false;
     this.#isEnding = false;
     this.#hasLost = false;
-    this.#supports.close();
+    this.#given = NO_SUPPORTS;
+    this.#supports?.close();
+    this.#supports = undefined;
     this.#tools.clear();
     this.#isCommentRefused = false;
     this.#lostAnswers = [];
     this.#lostComments = [];
     this.#delaying.clear();
     this.#delayNoted();
+  }
+
+  /**
+   * Loads what the candidate makes of the supports of the attempt `snapshot`
+   * shows, where it has any that show. Until it loads, the item has those the
+   * document turns on.
+   */
+  async #loadSupports(snapshot: Snapshot): Promise<void> {
+    const { supports } = snapshot;
+    const kept = this.#kept;
+    if (
+      this.#supports !== undefined ||
+      kept === undefined ||
+      [...supports.active, ...supports.offered].every((support) =>
+        UNSEEN_SUPPORTS.has(support),
+      )
+    ) {
+      return;
+    }
+    try {
+      const { CandidateSupports } = await import("./supports.js");
+      if (this.#kept === kept) {
+        this.#supports ??= new CandidateSupports(
+          this,
+          supports,
+          this.#given,
+          kept,
+        );
+        this.requestUpdate();
+      }
+    } catch {
+      // The next snapshot asks for it again.
+    }
   }
 
   /** Shows `snapshot`, and tells the host what changed since the last. */
@@ -699,17 +767,14 @@ export class ProvatiaPlayer extends LitElement {
       // As with the schedule, the next snapshot asks for it again.
       import("@provatia/player-components/breaks").catch(() => undefined);
     }
-    if (this.#supports.toggled.length > 0) {
-      import("@provatia/player-components/support-toggle").catch(
-        () => undefined,
-      );
-    }
+    // It never rejects.
+    void this.#loadSupports(snapshot);
     this.#followBreak(previous, snapshot);
     if (
       previous === undefined ||
       snapshot.item?.markup !== previous.item?.markup
     ) {
-      this.#tools.announce(snapshot, this.#supports.active.document);
+      this.#tools.announce(snapshot, this.#given.document);
     }
     this.#watchLeaving();
     if (previous === undefined) {
@@ -758,7 +823,7 @@ export class ProvatiaPlayer extends LitElement {
     if (snapshot.state === "completed" && previous.state !== "completed") {
       this.#hasEnded = true;
       this.#isEnding = true;
-      storeFlags(snapshot.attempt, []);
+      this.#kept?.end();
       void this.updateComplete.then(() => {
         this.renderRoot.querySelector<HTMLElement>(".over h2")?.focus();
       });
@@ -801,8 +866,7 @@ export class ProvatiaPlayer extends LitElement {
     } finally {
       // Once the controller holds the response, so that a page about to
       // be left as it is reported is still left only once confirmed.
-      this.#delaying.delete(event.composedPath()[0]);
-      this.#delayNoted();
+      this.#noteReported(event);
     }
   }
 
@@ -916,8 +980,8 @@ export class ProvatiaPlayer extends LitElement {
 
   /**
    * Counts an answer that an interaction has still not reported as its item,
-   * `item`, leaves as lost, once `recorded` has settled, the end of a recording under
-   * way: what it reports later reaches no one.
+   * `item`, leaves as lost, once `recorded` has settled, the end of a recording
+   * under way: what it reports later reaches no one.
    */
   async #settleDelay(
     item: ItemKey | undefined,
@@ -938,8 +1002,9 @@ export class ProvatiaPlayer extends LitElement {
         this.#lostAnswers = [...this.#lostAnswers, item];
       }
       this.#delayNoted();
-      this.#tellEnd();
     }
+    // Also where a recording that held nothing was all it waited for.
+    this.#tellEnd();
   }
 
   /** Shows whether an interaction delays the report of a change. */
@@ -989,10 +1054,7 @@ export class ProvatiaPlayer extends LitElement {
           this.#hasLost = true;
           this.#lostComments = [...this.#lostComments, item];
         }
-      } else if (
-        !isLateInput(error) &&
-        !(error instanceof ControllerClosedError)
-      ) {
+      } else if (!isLateInput(error)) {
         this.#fail(error);
       }
     } finally {
@@ -1020,16 +1082,17 @@ export class ProvatiaPlayer extends LitElement {
   }
 
   /**
-   * Loads those components as {@link ProvatiaPlayer.#loadLaterComponents}
-   * does, and again until they have loaded, while `isAwaited`. The host is
-   * told of the first failure.
+   * What `load` loads, which is asked for again until it has loaded, while
+   * `isAwaited`. The host is told of the first failure.
    */
-  async #loadLaterComponentsWhile(isAwaited: () => boolean): Promise<void> {
+  async #loadWhile<Part>(
+    isAwaited: () => boolean,
+    load: () => Promise<Part>,
+  ): Promise<Part | undefined> {
     let isTold = false;
     while (isAwaited()) {
       try {
-        await this.#loadLaterComponents();
-        return;
+        return await load();
       } catch (error) {
         if (!isTold) {
           isTold = true;
@@ -1040,6 +1103,7 @@ export class ProvatiaPlayer extends LitElement {
         });
       }
     }
+    return undefined;
   }
 
   /** Notes whether the host has assigned elements to the slot `slot`. */
@@ -1086,7 +1150,7 @@ export class ProvatiaPlayer extends LitElement {
     try {
       await Promise.all([
         this.#itemRenderer()?.readResponses(),
-        this.#loadLaterComponentsWhile(isAsked),
+        this.#loadWhile(isAsked, () => this.#loadLaterComponents()),
       ]);
     } catch (error) {
       this.#fail(error);
@@ -1151,13 +1215,16 @@ export class ProvatiaPlayer extends LitElement {
   /**
    * Has the interactions of the item on screen report their responses: text
    * the candidate has just typed, or a response or state that a portable
-   * custom interaction changed without telling. Resolves to whether the
+   * custom interaction changed without telling. A comment goes before the move
+   * too, since a press need not take the focus out of its field, and the item
+   * may take none once it has been left. Resolves to whether the
    * candidate may leave the item: beside an interaction whose answer cannot be
    * read stands that it is not saved, which they would leave unread, so they
    * are kept there once, and asked again, they go on.
    */
   async #readAnswers(): Promise<boolean> {
     const unread = this.#unread;
+    this.#commentField()?.save();
     await this.#itemRenderer()?.readResponses();
     if (this.#unread === unread || this.#keptAt === this.#shownItem) {
       return true;
@@ -1168,15 +1235,14 @@ export class ProvatiaPlayer extends LitElement {
   }
 
   /**
-   * Carries out a navigation operation on the open attempt, unless one is
-   * in progress, which the navigation shows meanwhile, once the item
-   * renderer has had the interactions of the item on screen report their
-   * responses; it is let go where the kernel moves the candidate on
-   * meanwhile, as at the end of the item's time, since it would leave an item
-   * they have not seen. It lasts as long as the kernel does not answer, of which the
-   * notices tell the candidate. Its failure is reported with a
-   * `PlayerFailedEvent`, unless the player closed the attempt or the attempt
-   * ended meanwhile.
+   * Carries out a navigation operation on the open attempt, unless one is in
+   * progress, which the navigation shows meanwhile, once the item renderer has
+   * had the interactions of the item on screen report their responses; it is
+   * let go where the kernel moves the candidate on meanwhile, as at the end of
+   * the item's time, since it would leave an item they have not seen. It lasts
+   * as long as the kernel does not answer, of which the notices tell the
+   * candidate. Its failure is reported with a `PlayerFailedEvent`, unless the
+   * player closed the attempt or the attempt ended meanwhile.
    */
   async #navigate(
     asked: "move" | "end",
@@ -1377,12 +1443,12 @@ export class ProvatiaPlayer extends LitElement {
     // anything to change there, as where no question is shown.
     const isQuestionShown = item !== undefined && this.#checking === undefined;
     const breaks = item === undefined ? undefined : snapshot?.breaks;
-    const toggled =
-      isQuestionShown || snapshot?.state === "completed"
-        ? this.#supports.toggled
-        : this.#supports.toggled.filter((support) =>
-            PLAYER_SUPPORTS.has(support),
-          );
+    const supports = this.#supports?.active ?? this.#given;
+    const toggles =
+      this.#supports?.toggles(
+        locale,
+        isQuestionShown || snapshot?.state === "completed",
+      ) ?? [];
     const panels = this.#tools.announced.filter(
       (tool) => !isAway && this.#filled.has(`tool-${tool.name}`),
     );
@@ -1395,7 +1461,7 @@ export class ProvatiaPlayer extends LitElement {
           (!isQuestionShown &&
             !this.#filled.has("toolbar") &&
             !this.#filled.has("tools") &&
-            toggled.length === 0 &&
+            toggles.length === 0 &&
             breaks === undefined)
         }
       >
@@ -1419,14 +1485,7 @@ export class ProvatiaPlayer extends LitElement {
                   </button>`
                 : nothing
             }
-            ${toggled.map(
-              (support) =>
-                html`<provatia-support-toggle
-                  .support=${support}
-                  .isOn=${this.#supports.active.names.has(support)}
-                  .locale=${locale}
-                ></provatia-support-toggle>`,
-            )}
+            ${toggles}
             ${
               breaks !== undefined
                 ? html`<provatia-break-control
@@ -1551,8 +1610,9 @@ export class ProvatiaPlayer extends LitElement {
                   .brokenConstraints=${snapshot?.brokenConstraints ?? {}}
                   .readOnly=${isSuspended}
                   .highlights=${snapshot?.highlights ?? []}
-                  .supports=${this.#supports.active}
+                  .supports=${supports}
                   .showsModalFeedback=${false}
+                  @provatia-response-kept=${this.#noteReported}
                   @provatia-response-changed=${(
                     event: ResponseChangedEvent,
                   ) => {
@@ -1570,7 +1630,7 @@ export class ProvatiaPlayer extends LitElement {
                           .base=${this.baseUrl}
                           .feedback=${item.test_feedback}
                           .catalogCards=${item.catalog_cards ?? []}
-                          .supports=${this.#supports.active}
+                          .supports=${supports}
                           .registry=${this.registry}
                           .locale=${locale}
                         ></provatia-test-feedback>
@@ -1595,7 +1655,7 @@ export class ProvatiaPlayer extends LitElement {
                     ? html`<provatia-review
                         .base=${this.baseUrl}
                         .review=${snapshot.review}
-                        .supports=${this.#supports.active}
+                        .supports=${supports}
                         .registry=${this.registry}
                         .locale=${locale}
                       ></provatia-review>`
@@ -1677,7 +1737,7 @@ export class ProvatiaPlayer extends LitElement {
             .submissions=${this.#submissions}
             .markup=${item?.markup}
             .catalogCards=${item?.catalog_cards ?? []}
-            .supports=${this.#supports.active}
+            .supports=${supports}
             .registry=${this.registry}
             .locale=${locale}
           ></provatia-modal-feedback>

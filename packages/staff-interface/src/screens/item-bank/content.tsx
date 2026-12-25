@@ -26,12 +26,7 @@ import { QuestionNote } from "../../lists/question-note.tsx";
 import { useLanguage, useStrings } from "../../locales/localization.tsx";
 import { itemBankStrings } from "../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../navigation/page.tsx";
-import {
-  part,
-  Parts,
-  reloadPage,
-  Unavailable,
-} from "../../navigation/parts.tsx";
+import { part, Parts } from "../../navigation/parts.tsx";
 import {
   ActionLink,
   Link,
@@ -40,7 +35,13 @@ import {
 } from "../../navigation/routing.tsx";
 import { shownDay } from "../../time/shown.ts";
 import { useToast } from "../../toast.tsx";
-import { MisfitRules, NotRun, Scores } from "./description.tsx";
+import {
+  Faults,
+  KeyRemedy,
+  MisfitRules,
+  NotRun,
+  Scores,
+} from "./description.tsx";
 import { QuestionSetShown } from "./question-set.tsx";
 import { NotChangedHere } from "./question/not-changed.tsx";
 import { References } from "./references.tsx";
@@ -404,10 +405,15 @@ function VersionScreen({
           </Link>
         </p>
       ) : null}
+      {isWrittenHere ? (
+        <Faults description={description.value}>
+          {isWriter && isLatest ? (
+            <KeyRemedy description={description.value} />
+          ) : null}
+        </Faults>
+      ) : null}
       {stored.value !== undefined ? (
-        <Parts
-          failed={<Unavailable language={language} onRetry={reloadPage} />}
-        >
+        <Parts>
           {"question" in stored.value ? (
             <QuestionShown stored={stored.value} />
           ) : (
@@ -415,7 +421,7 @@ function VersionScreen({
           )}
         </Parts>
       ) : obstacles?.code === "question_not_editable" ? (
-        <NotChangedHere problem={obstacles} />
+        <NotChangedHere problem={obstacles} description={description.value} />
       ) : (
         <RefusalNotice refusal={stored.refusal} />
       )}

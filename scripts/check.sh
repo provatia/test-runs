@@ -15,12 +15,14 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 crates() {
+  # Cargo's own warnings count too, such as that of a dependency nothing uses.
+  export CARGO_BUILD_WARNINGS=deny
   cargo fmt --all --check
-  cargo clippy --workspace --all-targets --locked -- -D warnings
+  cargo clippy --workspace --all-targets --locked
   # --all-targets leaves out the tests that need a running kernel.
   cargo clippy --locked --package provatia-kernel-client --package provatia-lti-tool \
-    --package provatia-platform --test against_kernel -- -D warnings
-  RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked
+    --package provatia-platform --test against_kernel
+  cargo doc --workspace --no-deps --locked
 }
 
 code() {

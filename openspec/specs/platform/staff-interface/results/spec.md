@@ -20,6 +20,21 @@ Where the staff interface shows an answer in its item, it SHALL set each rubric 
 - **WHEN** a marker takes a response of an essay whose rubric block, for scorers alone, follows the answer
 - **THEN** the rubric stands on a surface of its own under "Marking guide", and one that candidates read too stands as they read it
 
+### Requirement: Drawn answers
+Where the staff interface shows an answer in its item, it SHALL show a drawing as the candidate drew it. Where the drawing does not load, the question SHALL say so and offer to try again (`specs/player/rendering` "Drawing that does not come"): on an empty canvas a marker would mark an answer never given.
+
+#### Scenario: Drawing marked
+- **WHEN** a marker takes a response that is a drawing
+- **THEN** the question shows what the candidate drew
+
+#### Scenario: Drawing on a result
+- **WHEN** an administrator opens the result of a candidate whose answer is a drawing
+- **THEN** the question shows what the candidate drew
+
+#### Scenario: Drawing whose score is corrected
+- **WHEN** an administrator corrects the score of an answer that is a drawing
+- **THEN** the question shows what the candidate drew
+
 ### Requirement: Who reads a marker's comment
 The screen of a taken response SHALL say beside the comment's field, before anything is written in it, whether the candidate may read the comment with their result, as the response says it.
 
@@ -109,6 +124,13 @@ The result of an attempt of a closed examination SHALL offer who may release res
 #### Scenario: Cohort scores after a withdrawal
 - **WHEN** an administrator opens the cohort scores of a closed examination
 - **THEN** the screen says that withdrawn candidates are left out from the next computation on, beside the control that computes the scores again
+
+### Requirement: Standardised scores compare within one examination
+The page that sets the cohort scores of an examination, and the control that downloads its results where one of them is `standardised`, SHALL say that a standardised score compares the candidates of that examination alone.
+
+#### Scenario: Results of two examinations to be ranked together
+- **WHEN** an administrator opens the download of the results of an examination with a `standardised` cohort score, to rank them with those of another
+- **THEN** the page says that the standardised scores compare the candidates of this examination alone
 
 ### Requirement: Results downloaded as QTI
 The results of an examination SHALL offer their download as a table and, behind "More", as QTI documents for another system, and SHALL say of the second that it holds each candidate's answers and no name.

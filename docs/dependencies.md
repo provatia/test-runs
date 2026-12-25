@@ -42,7 +42,7 @@ flowchart TD
 | The fonts of a score report's document | [Noto Sans](https://github.com/notofonts/notofonts.github.io/tree/1b7533d520de10deaac4179bd5c4735410868e2f/fonts), Noto Sans Arabic, and [Noto Sans JP and KR](https://github.com/notofonts/noto-cjk/tree/f8d157532fbfaeda587e826d4cd5b21a49186f7c/Sans), Regular and static, under the SIL Open Font License 1.1, which each project gives as [`fonts/LICENSE`](https://github.com/notofonts/notofonts.github.io/blob/1b7533d520de10deaac4179bd5c4735410868e2f/fonts/LICENSE) and [`Sans/LICENSE`](https://github.com/notofonts/noto-cjk/blob/f8d157532fbfaeda587e826d4cd5b21a49186f7c/Sans/LICENSE) | One family draws Latin, Japanese, Korean, and Arabic alike. A font is no crate, so no licence of `deny.toml` covers it: `crates/provatia-platform/fonts/fetch-fonts.sh` fetches each file at a commit, against its checksum, with the licence of its project. The licence's conditions, as its text states them, are met so: the files are sold by no one (condition 1); the release image holds them unmodified with the licence and their copyright notices, in the licence's file and in each font's own names (2); a subset is a Modified Version, which deletes glyphs, and condition 3 forbids it only a Reserved Font Name, which neither licence declares; and the subsets are within the documents of reports, to which, as documents created using the fonts, condition 5 says the licence does not extend |
 | Comma-separated values that an export writes | `csv` | It writes RFC 4180, quoting a field only when it must. It reads any text without a fault, an unclosed double quote taking the rest of the file into one field, so an import, which names a record against the format, reads with [code of its own](../crates/provatia-platform/src/csv.rs) |
 | Telemetry | The crates of OpenTelemetry | An open protocol, whose receiver the operator chooses |
-| Small forms | `base16ct`, `base64`, `bytes`, `clap`, `data-encoding`, `form_urlencoded`, `futures-util`, `httpdate`, `time`, `unicode-normalization`, `uuid` | Most are already in the graph through the rows above |
+| Small forms | `base16ct`, `base64`, `bytes`, `clap`, `data-encoding`, `form_urlencoded`, `futures-util`, `httpdate`, `time`, `unicase`, `unicode-normalization`, `uuid` | Most are already in the graph through the rows above |
 | The base of the release images | `scratch`, with musl linked into the executable | Nothing to patch but the executable and the certificate authorities it carries |
 
 ## In the browser
@@ -62,7 +62,7 @@ flowchart TD
 | Need | Taken | Because |
 |---|---|---|
 | Packages, builds, formats, and lints | pnpm, Node.js, Vite, TypeScript, ESLint with `typescript-eslint`, Prettier | TypeScript stays at 6.0 until `typescript-eslint` supports 7 |
-| Tests in a browser | Vitest, Playwright, `axe-core` with `@axe-core/playwright` | |
+| Tests in a browser | Vitest, Playwright, `axe-core` | |
 | Sequences of steps drawn at random | `fast-check` | It shrinks a failing sequence to its shortest, as `proptest` does for the crates |
 | Galleries of components | Storybook | Built with its telemetry off. The install script of its esbuild only checks a binary, and is not run |
 | Specs and the changes that plan them | `@fission-ai/openspec` | `pnpm check-specs` validates them, with its telemetry and its check for updates off |

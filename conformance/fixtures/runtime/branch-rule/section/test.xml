@@ -7,13 +7,13 @@
       <qti-branch-rule target="S3">
         <qti-base-value base-type="boolean">true</qti-base-value>
       </qti-branch-rule>
-      <qti-assessment-item-ref identifier="I1" href="item-1.xml"/>
+      <qti-assessment-item-ref identifier="I1" href="item.xml"/>
     </qti-assessment-section>
     <qti-assessment-section identifier="S2" title="Practice" visible="true">
-      <qti-assessment-item-ref identifier="I2" href="item-2.xml"/>
+      <qti-assessment-item-ref identifier="I2" href="item.xml"/>
     </qti-assessment-section>
     <qti-assessment-section identifier="S3" title="Closing" visible="true">
-      <qti-assessment-item-ref identifier="I3" href="item-3.xml"/>
+      <qti-assessment-item-ref identifier="I3" href="item.xml"/>
     </qti-assessment-section>
   </qti-test-part>
 </qti-assessment-test>

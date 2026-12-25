@@ -17,10 +17,9 @@ import { type ReactNode, useEffect } from "react";
 import { ActorNames } from "../api/actor-names.tsx";
 import { ReadsOfScreen } from "../api/reads.tsx";
 import { Icon } from "../components/icon.tsx";
-import { Drafts } from "../forms/draft-store.tsx";
 import { shownLanguage } from "../language/language.ts";
 import type { Language } from "../locales/locale.ts";
-import { useLanguage, useStrings } from "../locales/localization.tsx";
+import { useStrings } from "../locales/localization.tsx";
 import {
   accessNeedsStrings,
   candidatesStrings,
@@ -31,13 +30,7 @@ import {
 } from "../locales/part-strings.ts";
 import { type AreaName, areasOf } from "../navigation/areas.ts";
 import { Page } from "../navigation/page.tsx";
-import {
-  type Part,
-  part,
-  Parts,
-  reloadPage,
-  Unavailable,
-} from "../navigation/parts.tsx";
+import { type Part, part, Parts } from "../navigation/parts.tsx";
 import {
   type AreaPath,
   screenAt,
@@ -212,7 +205,6 @@ export function Shell({
   ...account
 }: AccountProps & { readonly me: Me }): ReactNode {
   const strings = useStrings();
-  const language = useLanguage();
   const areas = areasOf(me);
   const address = usePath();
   const path = shownPath(me, address);
@@ -232,66 +224,62 @@ export function Shell({
     found !== undefined && WITHOUT_NAVIGATION.includes(found.screen);
 
   return (
-    <Drafts owner={me.id}>
-      <Toasts>
-        <div className="staff-shell" data-bare={isBare ? true : undefined}>
-          <header className="staff-header">
-            <Link to="/">
-              <img
-                className="staff-wordmark"
-                src={wordmark}
-                alt={strings.product}
-              />
-            </Link>
-            {areas.length < 2 || isBare ? null : (
-              <nav aria-label={strings.shell.navigation}>
-                <ul>
-                  {areas.map((each) => (
-                    <li key={each.name}>
-                      <Link to={each.path} isCurrent={each === area}>
-                        <Icon path={AREA_ICONS[each.name]} />
-                        {strings.areas[each.name]}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </nav>
-            )}
-            <Link to={ACCOUNT_PATH} isCurrent={path === ACCOUNT_PATH}>
-              {me.display_name}
-            </Link>
-          </header>
-          <ActorNames me={me}>
-            <main key={path} className="staff-main">
-              <Parts
-                failed={
-                  <Page title={strings.shell.notLoadedTitle}>
-                    <Unavailable language={language} onRetry={reloadPage} />
-                  </Page>
-                }
-              >
-                {path === ACCOUNT_PATH ? (
-                  <Account me={me} {...account} />
-                ) : found === undefined || Area === undefined ? (
-                  <NotFound />
-                ) : (
-                  <Area
-                    screen={found.screen}
-                    parameters={found.parameters}
-                    me={me}
-                    onMeChanged={account.onChanged}
-                  />
-                )}
-              </Parts>
-              <ReadsOfScreen />
-            </main>
-          </ActorNames>
-          <IdentityAsking />
-          <footer className="staff-footer">
-            {strings.shell.timeZone(localTimeZone())}
-          </footer>
-        </div>
-      </Toasts>
-    </Drafts>
+    <Toasts>
+      <div className="staff-shell" data-bare={isBare ? true : undefined}>
+        <header className="staff-header">
+          <Link to="/">
+            <img
+              className="staff-wordmark"
+              src={wordmark}
+              alt={strings.product}
+            />
+          </Link>
+          {areas.length < 2 || isBare ? null : (
+            <nav aria-label={strings.shell.navigation}>
+              <ul>
+                {areas.map((each) => (
+                  <li key={each.name}>
+                    <Link to={each.path} isCurrent={each === area}>
+                      <Icon path={AREA_ICONS[each.name]} />
+                      {strings.areas[each.name]}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          )}
+          <Link to={ACCOUNT_PATH} isCurrent={path === ACCOUNT_PATH}>
+            {me.display_name}
+          </Link>
+        </header>
+        <ActorNames me={me}>
+          <main key={path} className="staff-main">
+            <Parts
+              around={(said) => (
+                <Page title={strings.shell.notLoadedTitle}>{said}</Page>
+              )}
+            >
+              {path === ACCOUNT_PATH ? (
+                <Account me={me} {...account} />
+              ) : found === undefined || Area === undefined ? (
+                <NotFound />
+              ) : (
+                <Area
+                  screen={found.screen}
+                  parameters={found.parameters}
+                  me={me}
+                  onMeChanged={account.onChanged}
+                />
+              )}
+            </Parts>
+            <ReadsOfScreen />
+          </main>
+        </ActorNames>
+        <IdentityAsking />
+        <footer className="staff-footer">
+          {strings.shell.timeZone(localTimeZone())}
+        </footer>
+      </div>
+    </Toasts>
   );
 }

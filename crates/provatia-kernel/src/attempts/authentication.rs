@@ -18,6 +18,7 @@ use crate::deliveries::SafeExamBrowser;
 use crate::id::{AttemptId, TenantId};
 use crate::secret;
 use crate::tenancy::Directory;
+use crate::tenancy::tenants::TenantState;
 
 /// The name of the security scheme of candidate session tokens.
 pub(crate) const CANDIDATE_SESSION_TOKEN_SCHEME: &str = "candidate_session_token";
@@ -39,8 +40,6 @@ pub(crate) struct Candidate {
     /// Exam Browser, against which they are checked once the delivery's
     /// keys are read; a request that carries none passes no check.
     safe_exam_browser: Option<(HeaderMap, Uri)>,
-    /// The directory that says whether the tenant is suspended.
-    directory: Arc<Directory>,
     /// The request's observation, which the verified token's tenant and
     /// attempt are recorded in.
     context: Option<Arc<RequestContext>>,
@@ -114,7 +113,7 @@ impl Candidate {
         cache: &Arc<ContentCache>,
     ) -> Result<Verified<'_>, ApiError> {
         let issued = verify_candidate_session_token(&mut transaction, &self.digest).await?;
-        let Some((attempt, keys)) = issued else {
+        let Some((attempt, state, keys)) = issued else {
             return Err(
                 ApiError::new(Code::Unauthenticated, CANDIDATE_REFUSAL).with_challenge(
                     CANDIDATE_SESSION_TOKEN_SCHEME,
@@ -126,8 +125,7 @@ impl Candidate {
             context.set_tenant(self.tenant);
             context.set_attempt(attempt);
         }
-        self.directory
-            .require_active(self.tenant, Some(CANDIDATE_SESSION_TOKEN_SCHEME))?;
+        state.require_active(Some(CANDIDATE_SESSION_TOKEN_SCHEME))?;
         if let Some(keys) = keys {
             let verified = self
                 .safe_exam_browser
@@ -203,24 +201,23 @@ where
             digest: provatia_api::secret_digest(token),
             safe_exam_browser: carries_safe_exam_browser
                 .then(|| (parts.headers.clone(), uri.clone())),
-            directory,
             context: parts.extensions.get::<Arc<RequestContext>>().cloned(),
         })
     }
 }
 
 /// The attempt of the candidate session token whose digest is `digest`, if it
-/// exists and has not expired, with the keys of Safe Exam
-/// Browser its requests are checked against while the attempt is open.
+/// exists and has not expired, with its tenant's state and the keys of Safe
+/// Exam Browser its requests are checked against while the attempt is open.
 async fn verify_candidate_session_token(
     transaction: &mut Transaction,
     digest: &[u8],
-) -> Result<Option<(AttemptId, Option<SafeExamBrowser>)>, sqlx::Error> {
+) -> Result<Option<(AttemptId, TenantState, Option<SafeExamBrowser>)>, sqlx::Error> {
     // The limit, of one row of a key, keeps PostgreSQL from joining the
     // attempts in the order of their key, which read pages in proportion to
     // the attempts the tenant holds: the attempt is found by its key.
     let issued: Option<IssuedToken> = sqlx::query_as(
-        "SELECT t.attempt_id, keys.config_key, keys.browser_exam_keys
+        "SELECT t.attempt_id, (SELECT state FROM tenants), keys.config_key, keys.browser_exam_keys
          FROM candidate_session_tokens t
          CROSS JOIN LATERAL (
              SELECT d.safe_exam_browser_config_key AS config_key,
@@ -236,18 +233,20 @@ async fn verify_candidate_session_token(
     .bind(digest)
     .fetch_optional(&mut **transaction)
     .await?;
-    Ok(issued.map(|(attempt, config_key, browser_exam_keys)| {
-        let keys = config_key
-            .zip(browser_exam_keys)
-            .map(|(config_key, browser_exam_keys)| SafeExamBrowser {
-                config_key,
-                browser_exam_keys,
-            });
-        (attempt, keys)
-    }))
+    Ok(
+        issued.map(|(attempt, state, config_key, browser_exam_keys)| {
+            let keys = config_key
+                .zip(browser_exam_keys)
+                .map(|(config_key, browser_exam_keys)| SafeExamBrowser {
+                    config_key,
+                    browser_exam_keys,
+                });
+            (attempt, state, keys)
+        }),
+    )
 }
 
 /// A candidate session token as [`verify_candidate_session_token`] reads it:
-/// its attempt, and the Config Key and Browser Exam Keys of Safe
-/// Exam Browser of the attempt's delivery while the attempt is open.
-type IssuedToken = (AttemptId, Option<String>, Option<Vec<String>>);
+/// its attempt, its tenant's state, and the Config Key and Browser Exam Keys
+/// of Safe Exam Browser of the attempt's delivery while the attempt is open.
+type IssuedToken = (AttemptId, TenantState, Option<String>, Option<Vec<String>>);

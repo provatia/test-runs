@@ -39,7 +39,7 @@ const NEW_PASSAGE = "passage";
 
 /** A passage as it is written. */
 interface Draft {
-  readonly passage: Passage;
+  readonly passage: Passage & { readonly language: string };
   readonly sounds: readonly Sound[];
   readonly aids: Aids;
   /** The root of its files, once it has one. */
@@ -260,17 +260,19 @@ export function ChangedPassage({ id }: { readonly id: string }): ReactNode {
   const { value: stored, refusal } = useLoaded<StoredPassage>(
     `/v1/passages/${id}`,
   );
+  const language = useFirstLanguage();
   const initial = useMemo<Draft | undefined>(
     () =>
       stored && {
-        passage: stored.passage,
+        // An imported stimulus may lack one, which its author adds.
+        passage: { language, ...stored.passage },
         sounds: stored.passage.sounds ?? [],
         aids: aidsOf(stored.passage),
         root: stored.root,
         path: stored.path,
         changes: { passage: id, version: stored.version },
       },
-    [stored, id],
+    [stored, id, language],
   );
   const draftKey = changeKey(id);
   const parent = {

@@ -24,7 +24,9 @@ function requestedLocales(): string[] {
 }
 
 /** player/performance#First item in the PNP document's language */
-test("a page that names no language loads the words of Indonesian alone before the first item of a PNP document that asks for it, unless it tells that the attempt is still opening", async () => {
+test("a page that names no language loads the words of Indonesian alone before the first item of a PNP document that asks for it", async ({
+  skip,
+}) => {
   const shown = await openPlayer(PLANETS, {
     pnpDocument: pnpDocument('<language-of-interface xml:lang="id"/>'),
   });
@@ -37,7 +39,6 @@ test("a page that names no language loads the words of Indonesian alone before t
   }, 10);
   await whenShown(shown, '[data-choice-identifier="ChoiceA"]');
   clearInterval(watching);
-  expect(seen.isTold ? ["indonesian"] : requestedLocales()).toEqual([
-    "indonesian",
-  ]);
+  skip(seen.isTold, "the opening took more than 1 second");
+  expect(requestedLocales()).toEqual(["indonesian"]);
 });

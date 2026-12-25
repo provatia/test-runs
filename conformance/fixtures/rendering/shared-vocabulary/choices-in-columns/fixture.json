@@ -1,0 +1,40 @@
+{
+  "title": "The choices of a choice interaction stand one below the other, in the columns its stacking class names, read row by row or as its orientation class says, or side by side in a horizontal orientation",
+  "features": ["I-17", "I-19", "Q-2"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-19 QTI Shared Interaction Vocabulary Subset"
+    },
+    {
+      "document": "QTI 3 shared vocabulary and CSS classes",
+      "section": "1.2.1.4 Choice Orientation",
+      "quote": "Choices are displayed from left to right, horizontally."
+    },
+    {
+      "document": "QTI 3 shared vocabulary and CSS classes",
+      "section": "1.2.1.5 Choice Stacking",
+      "quote": "Choices are stacked in 2 columns."
+    },
+    {
+      "document": "QTI 3 shared vocabulary and CSS classes",
+      "section": "1.2.1.6 Combining Orientation and Choice Stacking",
+      "quote": "Horizontal stacking must result in a \"Z\" order of the choices, while vertical stacking must result in a so-called, \"Reverse N\" visual order of the choices."
+    }
+  ],
+  "interpretations": ["INT-062"],
+  "viewportWidth": 1000,
+  "subject": {
+    "item": "item.xml"
+  },
+  "expect": {
+    "shown": [
+      { "text": "Mercury", "above": "Venus" },
+      { "text": "Io", "beside": "Europa" },
+      { "text": "Io", "above": "Ganymede" },
+      { "text": "Titan", "above": "Rhea" },
+      { "text": "Titan", "beside": "Dione" },
+      { "text": "Ariel", "beside": "Miranda" }
+    ]
+  }
+}

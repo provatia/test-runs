@@ -4,43 +4,8 @@ import { FOCUS } from "@provatia/tokens/parts/focus";
 import { HIGHLIGHT } from "@provatia/tokens/parts/highlight";
 import { css, html, nothing, type PropertyValues } from "lit";
 
-import { clock, isWithinWarning, unitName } from "./time-left.js";
+import { clock, isWithinWarning, limitsShown } from "./time-left.js";
 import { LocalizedElement } from "../localized-element.js";
-
-/** A time left that ends something: a part of the test, or all of it. */
-interface Limit {
-  /** The title of the part, or `undefined` for the whole test. */
-  readonly name: string | undefined;
-  readonly seconds: number;
-}
-
-/**
- * The times left that matter to the candidate. The attempt ends with the
- * test's time or with its delivery, whichever is first, so that the later of
- * the two never comes; and neither does that of a part that lasts longer than
- * what holds it. Those of the parts come first, the innermost before the
- * others, and that of the whole test last.
- */
-export function limitsShown(
-  timers: readonly RemainingTime[],
-  deliveryEnd: number | undefined,
-): Limit[] {
-  const whole = Math.min(
-    deliveryEnd ?? Infinity,
-    ...timers.filter(({ unit }) => unit === "test").map((test) => test.seconds),
-  );
-  const limits: Limit[] =
-    whole === Infinity ? [] : [{ name: undefined, seconds: whole }];
-  for (const timer of timers) {
-    if (
-      timer.unit !== "test" &&
-      timer.seconds < (limits[0]?.seconds ?? Infinity)
-    ) {
-      limits.unshift({ name: unitName(timer), seconds: timer.seconds });
-    }
-  }
-  return limits;
-}
 
 /**
  * The time left, which a press hides and shows again, as WCAG 2.2 success
@@ -117,8 +82,8 @@ export class ProvatiaTimers extends LocalizedElement {
 
   /** Whether the candidate has hidden the time. */
   #isHidden = false;
-  /** How many of the limits shown are within the warning minutes. */
-  #ending = 0;
+  /** The identifiers of the limits shown that are within the warning minutes. */
+  #ending: readonly (string | undefined)[] = [];
 
   constructor() {
     super();
@@ -133,10 +98,10 @@ export class ProvatiaTimers extends LocalizedElement {
       changed.has("deliveryEnd") ||
       changed.has("warningMinutes")
     ) {
-      const ending = limitsShown(this.timers, this.deliveryEnd).filter(
-        ({ seconds }) => isWithinWarning(seconds, this.warningMinutes),
-      ).length;
-      if (ending > this.#ending) {
+      const ending = limitsShown(this.timers, this.deliveryEnd)
+        .filter(({ seconds }) => isWithinWarning(seconds, this.warningMinutes))
+        .map(({ identifier }) => identifier);
+      if (ending.some((identifier) => !this.#ending.includes(identifier))) {
         this.#isHidden = false;
       }
       this.#ending = ending;

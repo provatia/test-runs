@@ -7,9 +7,6 @@
           "0": {
             "instance": {
               "state": {
-                "sections": [
-                  "S1"
-                ],
                 "seed": 13757245211066428519
               },
               "version": 1
@@ -58,23 +55,44 @@
           "1": {
             "instance": {
               "state": {
-                "sections": [
-                  "S1"
-                ],
                 "seed": 17911839290282890590
               },
               "version": 1
             },
             "reference": "I2",
-            "session": null
+            "session": {
+              "state": {
+                "completionStatus": "unknown",
+                "durationMilliseconds": 0,
+                "interactingSince": 1767603625000,
+                "maxAttempts": 1,
+                "numAttempts": 1,
+                "outcomes": {
+                  "SCORE": {
+                    "single": {
+                      "float": 0.0
+                    }
+                  }
+                },
+                "qtiContext": "null",
+                "randomState": 17911839290282890590,
+                "responses": {
+                  "RESPONSE": "null"
+                },
+                "seed": 17911839290282890590,
+                "state": "interacting",
+                "validateResponses": false
+              },
+              "version": 1
+            }
           }
         },
         "test": {
           "state": {
-            "clock": 1767603620000,
+            "clock": 1767603625000,
             "durationMilliseconds": {
-              "P1": 20000,
-              "S1": 20000
+              "P1": 25000,
+              "S1": 25000
             },
             "given": [
               [
@@ -83,6 +101,11 @@
               ]
             ],
             "outcomes": {
+              "ORAL": {
+                "single": {
+                  "float": 0.0
+                }
+              },
               "SCORE": {
                 "single": {
                   "float": 1.0
@@ -95,14 +118,14 @@
             "random": 10451216379200822465,
             "state": "interacting",
             "suspended": false,
-            "testDurationMilliseconds": 20000,
+            "testDurationMilliseconds": 25000,
             "testGrantedMilliseconds": 0,
             "testPart": "P1"
           },
           "version": 1
         }
       },
-      "steps": 4,
+      "steps": 5,
       "versions": {}
     },
     {
@@ -111,9 +134,6 @@
           "0": {
             "instance": {
               "state": {
-                "sections": [
-                  "S1"
-                ],
                 "seed": 13757245211066428519
               },
               "version": 1
@@ -162,9 +182,6 @@
           "1": {
             "instance": {
               "state": {
-                "sections": [
-                  "S1"
-                ],
                 "seed": 17911839290282890590
               },
               "version": 1
@@ -213,6 +230,13 @@
               "P1": 320000,
               "S1": 320000
             },
+            "externalScores": {
+              "ORAL": {
+                "single": {
+                  "float": 5.0
+                }
+              }
+            },
             "given": [
               [
                 0,
@@ -220,9 +244,14 @@
               ]
             ],
             "outcomes": {
+              "ORAL": {
+                "single": {
+                  "float": 5.0
+                }
+              },
               "SCORE": {
                 "single": {
-                  "float": 3.0
+                  "float": 8.0
                 }
               }
             },
@@ -242,7 +271,7 @@
           "version": 1
         }
       },
-      "steps": 9,
+      "steps": 10,
       "versions": {}
     }
   ]

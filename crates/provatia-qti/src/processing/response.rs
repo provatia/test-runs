@@ -52,7 +52,7 @@ impl ResponseProcessing {
 
     /// Reads a response processing document, such as the document of a
     /// response processing template that a content package supplies. Its
-    /// rules are read as the QTI 3.0.1 binding states; the variables they
+    /// rules are read as the QTI 3.0.1 XSD states; the variables they
     /// name are those of the item that uses the template, so they are not
     /// checked here.
     ///
@@ -82,7 +82,7 @@ impl ResponseProcessing {
     /// # Errors
     ///
     /// Returns the diagnostics of a document that is not well-formed XML or
-    /// violates the QTI 3.0.1 binding.
+    /// violates the QTI 3.0.1 XSD.
     pub fn read(text: &str) -> Result<Self, DocumentError> {
         Self::read_tree(&xml::parse(text)?)
     }
@@ -94,8 +94,7 @@ impl ResponseProcessing {
     ///
     /// # Errors
     ///
-    /// Returns the diagnostics of a tree that violates the QTI 3.0.1
-    /// binding.
+    /// Returns the diagnostics of a tree that violates the QTI 3.0.1 XSD.
     pub fn read_tree(root: &Element) -> Result<Self, DocumentError> {
         read::tree(
             root,

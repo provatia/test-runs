@@ -58,7 +58,7 @@
   },
   "session": {
     "at": "2026-01-05T09:00:00Z",
-    "seed": 1,
+    "seed": 3,
     "expect": {
       "item": {
         "state": "initial",

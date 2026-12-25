@@ -9,19 +9,6 @@ const SVG: &str = "http://www.w3.org/2000/svg";
 
 /// An image file of a format a browser shows, as its content identifies
 /// it.
-///
-/// ```
-/// use provatia_qti_runtime::{ImageFile, ImageSize};
-///
-/// // The signature and header of a PNG image 640 pixels wide, 480 high.
-/// let mut png = b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR".to_vec();
-/// png.extend_from_slice(&640u32.to_be_bytes());
-/// png.extend_from_slice(&480u32.to_be_bytes());
-/// let file = ImageFile::identify(&png).expect("the file is an image");
-/// assert_eq!(file.media_type, "image/png");
-/// assert_eq!(file.size, Some(ImageSize { width: 640, height: 480 }));
-/// assert_eq!(ImageFile::identify(b"GIF8"), None);
-/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ImageFile {
     /// The media type of its format: `image/png`, `image/gif`,
@@ -41,15 +28,6 @@ impl ImageFile {
     /// [`ImageFile::identify`]'s answer: of the format of `media_type`,
     /// holding an image of `size`; `None` when `media_type` is not one of
     /// the formats `identify` tells apart.
-    ///
-    /// ```
-    /// use provatia_qti_runtime::{ImageFile, ImageSize};
-    ///
-    /// let size = Some(ImageSize { width: 640, height: 480 });
-    /// let file = ImageFile::of_type("image/png", size).expect("a format identify tells");
-    /// assert_eq!(file, ImageFile { media_type: "image/png", size });
-    /// assert_eq!(ImageFile::of_type("image/tiff", size), None);
-    /// ```
     #[must_use]
     pub fn of_type(media_type: &str, size: Option<ImageSize>) -> Option<Self> {
         let media_type = MEDIA_TYPES.into_iter().find(|known| *known == media_type)?;
@@ -404,6 +382,7 @@ mod tests {
         bmp.extend_from_slice(&40u32.to_le_bytes());
         bmp.extend_from_slice(&320i32.to_le_bytes());
         bmp.extend_from_slice(&(-200i32).to_le_bytes());
+        let png = b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR\0\0\x01\x40\0\0\0\xC8";
         let avif = b"\0\0\0\x18ftypmif1\0\0\0\0mif1avif".to_vec();
         let svg = br#"<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" width="320px" height="200"/>"#;
         let unsized_svg = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 3"/>"#;
@@ -411,7 +390,8 @@ mod tests {
         core_bmp.extend_from_slice(&[0; 12]);
         core_bmp.extend_from_slice(&12u32.to_le_bytes());
         core_bmp.extend_from_slice(&[0x40, 0x01, 0xC8, 0x00]);
-        let cases: [(&[u8], &str, Option<ImageSize>); 14] = [
+        let cases: [(&[u8], &str, Option<ImageSize>); 15] = [
+            (png, "image/png", Some(size(320, 200))),
             (&gif, "image/gif", Some(size(320, 200))),
             (&jpeg, "image/jpeg", Some(size(320, 200))),
             (&lossy, "image/webp", Some(size(320, 200))),
@@ -428,12 +408,11 @@ mod tests {
             (unsized_svg, "image/svg+xml", None),
         ];
         for (bytes, media_type, size) in cases {
-            assert_eq!(
-                ImageFile::identify(bytes),
-                Some(ImageFile { media_type, size }),
-                "{media_type}"
-            );
+            let file = Some(ImageFile { media_type, size });
+            assert_eq!(ImageFile::identify(bytes), file, "{media_type}");
+            assert_eq!(ImageFile::of_type(media_type, size), file, "{media_type}");
         }
+        assert_eq!(ImageFile::of_type("image/tiff", None), None);
     }
 
     /// A JPEG file of the segments `segments`, each a marker and its
@@ -543,6 +522,7 @@ mod tests {
             b"\0\0\0\x10freeavif\0\0\0\0",
             b"\0\0\0\x10ftypisom\0\0\0\0avif",
             b"<html xmlns=\"http://www.w3.org/1999/xhtml\"/>",
+            b"GIF8",
             b"",
         ] {
             assert_eq!(ImageFile::identify(bytes), None);

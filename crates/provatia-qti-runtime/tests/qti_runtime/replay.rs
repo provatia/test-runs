@@ -7,12 +7,15 @@ use std::collections::BTreeMap;
 use proptest::prelude::*;
 use provatia_qti::{Identifier, NavigationMode, Single, TestPartSection, VariableValue};
 use provatia_qti_runtime::{
-    Context, ExternalScore, ItemContent, ItemKey, ItemSession, ItemsNeeded, Move, PartWindow, Plan,
+    ExternalScore, ItemContent, ItemKey, ItemSession, ItemsNeeded, Move, PartWindow, Plan,
     Restored, StageOutcomes, TestContent, TestInputError, TestSession, TestSetup, TestState,
     Timestamp,
 };
 
-use crate::support::{self, at, choice, held, individual, key, plan, stored, stored_session};
+use crate::support::{
+    self, at, choice, constant, held, individual, item_ref, key, plan, points, rule, section,
+    stored, stored_session, test_part,
+};
 
 /// The choices a respond step selects from, by its index.
 const CHOICES: [&str; 4] = ["A", "B", "C", "D"];
@@ -24,34 +27,79 @@ const CHOICES: [&str; 4] = ["A", "B", "C", "D"];
 /// suspension, and an adaptive section.
 const TESTS: [&str; 11] = [
     "submission/individual",
-    "submission/simultaneous",
+    "selection/variable-of-instances-simultaneous",
     "time-limits/section-maximum",
     "branch-rule/section",
     "pre-condition/section-skipped",
     "selection/four-of-ten",
     "selection/with-replacement",
     "ordering/shuffle-with-fixed",
-    "selection/select-and-shuffle",
+    "selection/fixed-after-selection",
     "suspension/test-time",
     "adaptive-section/two-stages",
 ];
 
 /// The number of tests the property tests run: those of [`TESTS`], and
-/// three more that [`content_of`] names.
-const TEST_COUNT: usize = TESTS.len() + 3;
+/// four more that [`content_of`] names.
+const TEST_COUNT: usize = TESTS.len() + 4;
 
 /// The content of the test `test` of [`TESTS`], or, past its end, of
 /// `outcome-processing/total-score` navigated in linear mode, where each
 /// move submits an item and the test's outcome processing may wait, and of
-/// the two test parts of [`support::subtests`] and
-/// [`support::adaptive_subtests`], which [`session_of`] schedules.
+/// the two test parts of [`support::subtests`],
+/// [`support::adaptive_subtests`], and [`limited`], which [`session_of`]
+/// schedules.
 fn content_of(test: usize) -> TestContent {
     match test.checked_sub(TESTS.len()) {
         None => support::test(TESTS[test]),
         Some(0) => support::linear_total(),
         Some(1) => support::subtests(),
-        Some(_) => support::adaptive_subtests(),
+        Some(2) => support::adaptive_subtests(),
+        Some(_) => limited(),
     }
+}
+
+/// A test whose units hold one another and are timed each in its own way,
+/// and whose second part submits its items together, where the first gave a
+/// point.
+fn limited() -> TestContent {
+    let limits = |limits: &str| format!("<qti-time-limits {limits}/>");
+    let when = |variable: &str| {
+        let holds = format!(
+            r#"<qti-gte><qti-variable identifier="{variable}"/>{}</qti-gte>"#,
+            constant("integer", "1")
+        );
+        rule("qti-pre-condition", "", &holds)
+    };
+    let inner = section(
+        "S2",
+        &(when("I1.EARNED")
+            + &limits(r#"max-time="90" allow-late-submission="true""#)
+            + &item_ref("I2", &limits(r#"max-time="45""#))
+            + &item_ref("I3", "")),
+    );
+    let outer = section(
+        "S1",
+        &(limits(r#"min-time="20" max-time="240""#) + &item_ref("I1", "") + &inner),
+    );
+    let last = item_ref(
+        "I4",
+        &limits(r#"max-time="60" allow-late-submission="true""#),
+    );
+    points(&[
+        test_part(
+            "math",
+            ["linear", "individual"],
+            &(limits(r#"max-time="400" allow-late-submission="true""#)
+                + &outer
+                + &section("S3", &last)),
+        ),
+        test_part(
+            "english",
+            ["nonlinear", "simultaneous"],
+            &(when("TOTAL") + &section("S4", &(item_ref("I5", "") + &item_ref("I6", "")))),
+        ),
+    ])
 }
 
 /// The test of `content`, each part of it navigated in nonlinear mode.
@@ -101,12 +149,8 @@ fn session_of(test: usize, content: &TestContent, seed: u64) -> TestSession {
         (Identifier::from_static("english"), window(11)),
     ]);
     let setup = TestSetup {
-        seed,
-        context: Context::default(),
-        additional_time: None,
-        unit_additional_time: BTreeMap::new(),
-        exposure: None,
         part_schedule,
+        ..TestSetup::new(seed)
     };
     TestSession::with_setup(content, at(0), setup).expect("the setup gives no context")
 }
@@ -540,6 +584,43 @@ proptest! {
         let resumed = TestSession::restore(&content, &stored, Restored::All)
             .expect("the parts stored restore");
         prop_assert_eq!(original, resumed);
+    }
+
+    /// Of what the termination leaves, only the questions it still gives are
+    /// not read from the saved walk. That no time was spent in a unit is
+    /// recorded by one and not by the other, which read alike.
+    ///
+    /// qti/test-processing#Open session with its test parts out of order
+    #[test]
+    fn a_session_restored_as_ended_is_as_its_termination_leaves_it(
+        test in 0usize..TEST_COUNT,
+        steps in prop::collection::vec((step(), 0u32..120_000), 0..30),
+        seed in any::<u64>(),
+    ) {
+        let mut content = content_of(test);
+        let times = timestamps(&steps.iter().map(|(_, gap)| *gap).collect::<Vec<_>>());
+        let mut session = session_of(test, &content, seed);
+        for ((step, _), at) in steps.iter().zip(&times) {
+            let _accepted = apply_to_test(&mut session, &mut content, step, *at);
+        }
+        let saved = stored_session(&session.save());
+        // Where the clock stands still, any moment ends the session alike.
+        let clock = saved.test["state"]["clock"].as_i64().unwrap_or(0);
+        let last_input = Timestamp::from_unix_milliseconds(clock);
+        if session.terminate(&content, last_input).is_ok() {
+            let ended = TestSession::restore_ended(&content, &saved)
+                .expect("a session that restores restores as ended");
+            let left = |session: &TestSession| {
+                let mut saved = session.save();
+                let _given = saved.test["state"]["given"].take();
+                let mut spent = saved.test["state"]["durationMilliseconds"].take();
+                if let Some(units) = spent.as_object_mut() {
+                    units.retain(|_, milliseconds| *milliseconds != 0);
+                }
+                (saved, spent.as_object().cloned().unwrap_or_default())
+            };
+            prop_assert_eq!(left(&ended), left(&session));
+        }
     }
 
     #[test]

@@ -298,7 +298,7 @@ fn interaction<'p>(
         BodyPart::PortableCustomInteraction(interaction) => interaction.bound(),
         BodyPart::PositionObjectInteraction(interaction) => interaction.bound(),
         BodyPart::SelectPointInteraction(interaction) => interaction.bound(),
-        BodyPart::SliderInteraction(interaction) => Slider::bound(interaction)?,
+        BodyPart::SliderInteraction(interaction) => interaction.bound(),
         BodyPart::TextEntryInteraction(interaction) => interaction.bound(),
         BodyPart::UploadInteraction(interaction) => interaction.bound(),
         BodyPart::CustomInteraction(_) => return unsupported("qti-custom-interaction"),

@@ -11,8 +11,9 @@ import {
   publishExamination,
   TIME_ZONE,
 } from "../../steps/simulation.ts";
-import { expectOptions } from "../steps/question-screen.ts";
-import { scoresReadRun } from "../steps/results.ts";
+import { admissionRuns, roomStaffRuns } from "../steps/delivery.ts";
+import { expectOptions, timeLeftRun } from "../steps/question-screen.ts";
+import { reportRuns, scoresReadRun } from "../steps/results.ts";
 import { Runs } from "../steps/runs.ts";
 
 test.use({ timezoneId: TIME_ZONE });
@@ -23,7 +24,7 @@ const MARK = crypto.randomUUID().slice(0, 8);
 const ANI = { name: "Ani Wulandari", reference: `${MARK}-1` };
 const BUDI = { name: "Budi Santoso", reference: `${MARK}-2` };
 
-test("a candidate of UKBI Adaptif of Paket 1 is led by the first testlets past the others, corrects a sentence in two steps, and reads the score and its predikat at the end, and one of Paket 3 meets the preparation of Berbicara, as the journey sheet says", async ({
+test("a candidate of UKBI Adaptif of Paket 1 is led by the first testlets past the others, corrects a sentence in two steps, reads the score and its predikat at the end, and downloads the report, and one of Paket 3 meets the preparation of Berbicara, as the journey sheet says", async ({
   browser,
 }) => {
   const runs = new Runs("ukbi-adaptif");
@@ -42,8 +43,8 @@ test("a candidate of UKBI Adaptif of Paket 1 is led by the first testlets past t
 
   // Ani, of Paket 1, answers the first question alone: the first testlet of
   // Mendengarkan, of Merespons Kaidah, and of Membaca leads past the other
-  // three of its section, which are not counted, and 1 point is 251 on the
-  // table.
+  // three of its section, which are not counted, and 1 point of the 105 is
+  // 256 on the straight line from 251 to 800.
   const ani = await newPage(browser);
   await enterCode(ani, codeOf(ANI));
   await ani.getByRole("button", { name: "Start" }).click();
@@ -51,17 +52,26 @@ test("a candidate of UKBI Adaptif of Paket 1 is led by the first testlets past t
     await expectOptions(ani, "ABCD");
     await expect(ani.locator("provatia-item audio")).toHaveCount(1);
   });
+  await runs.run("recording plays once", async () => {
+    // A recording that five questions share starts by itself and counts no
+    // plays: once ended, it offers nothing that starts it again.
+    const recording = ani.locator("provatia-item audio");
+    const ended = () =>
+      recording.evaluate((audio: HTMLAudioElement) => audio.ended);
+    await expect.poll(ended, { timeout: 20_000 }).toBe(true);
+    await expect(recording).not.toHaveAttribute("controls");
+    await expect(ani.getByRole("button", { name: "Play" })).toHaveCount(0);
+    await ani.keyboard.press("Space");
+    expect(await ended(), "still ended after the space bar").toBe(true);
+  });
+  await timeLeftRun(runs, ani);
   await expectPlace(ani, 1, 10);
   await answer(ani, "A");
   await endPart(ani);
   await expectPlace(ani, 11, 17);
-  await runs.run("correction in two steps", async () => {
-    await expect(ani.getByText(/^Bagian [A-Z]$/)).toHaveText([
-      "Bagian A",
-      "Bagian B",
-    ]);
-    await expect(ani.getByText(/^Perbaikan [A-Z]$/)).toHaveCount(4);
-  });
+  await runs.run("four options of a correction", () =>
+    expectOptions(ani, "ABCD"),
+  );
   await endPart(ani);
   await expectPlace(ani, 18, 27);
   // Menulis and Berbicara follow for nobody whose entry does not name
@@ -69,7 +79,7 @@ test("a candidate of UKBI Adaptif of Paket 1 is led by the first testlets past t
   await endPartOrTest(ani);
   await expectPage(ani, "Done. All your answers are saved.");
   await runs.run("score at end", async () => {
-    await expect(ani.locator(".score")).toHaveText(/^\s*251\s+of 800\s*$/);
+    await expect(ani.locator(".score")).toHaveText(/^\s*256\s+of 800\s*$/);
   });
 
   // Budi, of Paket 3, goes through to Berbicara, whose first task counts
@@ -98,13 +108,19 @@ test("a candidate of UKBI Adaptif of Paket 1 is led by the first testlets past t
     [
       [
         "Perkiraan skor simulasi (simulation estimate of the score)",
-        "251 of 800",
+        "256 of 800",
       ],
       [
         "Perkiraan predikat simulasi (simulation estimate of the level)",
         "VII Terbatas",
       ],
     ],
+  );
+  await reportRuns(
+    runs,
+    browser,
+    { page: ani, code: codeOf(ANI), candidate: ANI.name },
+    ["report downloaded"],
   );
   await runs.run("ability at completion", async () => {
     // The ability from the three questions Ani was shown, the first of each
@@ -117,5 +133,8 @@ test("a candidate of UKBI Adaptif of Paket 1 is led by the first testlets past t
     ).toHaveText("UKBI_COHORT 448.63");
   });
 
+  const simulation = { programme: "ukbi-adaptif", test: "UKBI Adaptif" };
+  await admissionRuns(runs, browser, simulation);
+  await roomStaffRuns(runs, browser, simulation);
   runs.write();
 });

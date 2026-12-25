@@ -12,7 +12,9 @@ use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 use tokio::task::JoinSet;
 
-use crate::instance::{Answer, Enrolled, Instance, PASSWORD, SendChecked, wait_for_locks};
+use crate::instance::{
+    Answer, Enrolled, Instance, PASSWORD, SendChecked, session_of, wait_for_locks,
+};
 use crate::support::{KERNEL, enrolled_administrator, move_codes_back, staff_member_id};
 
 /// The name of the device cookie.
@@ -481,6 +483,7 @@ async fn a_device_cookie_a_reset_ended_is_counted_with_the_browsers_that_present
     let again = Enrolled {
         email_address: "ani@example.org".to_owned(),
         totp_secret,
+        session: session_of(&confirmed),
     };
     fail_ten(&instance, &again, Some(&stolen)).await;
 

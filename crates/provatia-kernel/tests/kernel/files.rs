@@ -13,7 +13,9 @@ use crate::support::documents::{
     IMAGE, ITEM_TYPE, PDF, TEST_TYPE, item_of, item_package, item_ref, package, test,
 };
 use crate::support::operations::EVERY_SCOPE;
-use crate::support::{CANDIDATE, CandidateAttempt, Checked, SCOPES, Tenant, end_now, intervene};
+use crate::support::{
+    BACKENDS, Backend, CANDIDATE, CandidateAttempt, Checked, SCOPES, Tenant, end_now, intervene,
+};
 
 /// The declaration of the response of a file interaction.
 const FILE_RESPONSE: &str =
@@ -35,7 +37,13 @@ pub(crate) fn upload_package(accepted: Option<&str>) -> Vec<(String, Vec<u8>)> {
 
 /// An attempt of [`upload_package`], its item presented.
 async fn uploading(accepted: Option<&str>) -> CandidateAttempt {
-    let attempt = CandidateAttempt::start_of_package(&upload_package(accepted)).await;
+    uploading_to(Backend::Filesystem, accepted).await
+}
+
+/// [`uploading`], with the files stored on `backend`.
+async fn uploading_to(backend: Backend, accepted: Option<&str>) -> CandidateAttempt {
+    let tenant = Tenant::on_backend(backend, &SCOPES).await;
+    let attempt = CandidateAttempt::start_of(tenant, &upload_package(accepted)).await;
     attempt.view().await;
     attempt
 }
@@ -193,60 +201,62 @@ async fn a_file_of_an_attempt_suspended_at_its_delivery_s_end_is_downloaded_afte
 /// kernel/candidate-session#Upload within limits
 #[tokio::test]
 async fn a_pdf_uploaded_to_an_interaction_accepting_pdf_is_recorded_and_retrieved() {
-    let attempt = uploading(Some("application/pdf")).await;
-    let uploaded = attempt
-        .upload(
-            "I1",
-            ("upload-1", 0),
-            ("report.pdf", "application/pdf"),
-            PDF.to_vec(),
-        )
-        .await;
-    let file = uploaded_file(&uploaded);
-    assert_eq!(
-        (&file["mime"], &file["name"]),
-        (&json!("application/pdf"), &json!("report.pdf"))
-    );
-    let id = file["id"].as_str().expect("the file has an identifier");
-    assert!(id.starts_with("fil_"), "{id}");
-    let view = attempt.item().await.json();
-    assert_eq!(view["responses"]["RESPONSE"]["base"]["file"], file);
-    let downloaded = attempt
-        .get(
-            &format!("/v1/attempts/{}/files/{id}", attempt.id),
-            &attempt.token,
-        )
-        .await;
-    assert_eq!(
-        (
-            downloaded.status,
-            downloaded.content_type(),
-            downloaded.body()
-        ),
-        (StatusCode::OK, "application/pdf", PDF)
-    );
+    for backend in BACKENDS {
+        let attempt = uploading_to(backend, Some("application/pdf")).await;
+        let uploaded = attempt
+            .upload(
+                "I1",
+                ("upload-1", 0),
+                ("report.pdf", "application/pdf"),
+                PDF.to_vec(),
+            )
+            .await;
+        let file = uploaded_file(&uploaded);
+        assert_eq!(
+            (&file["mime"], &file["name"]),
+            (&json!("application/pdf"), &json!("report.pdf"))
+        );
+        let id = file["id"].as_str().expect("the file has an identifier");
+        assert!(id.starts_with("fil_"), "{id}");
+        let view = attempt.item().await.json();
+        assert_eq!(view["responses"]["RESPONSE"]["base"]["file"], file);
+        let downloaded = attempt
+            .get(
+                &format!("/v1/attempts/{}/files/{id}", attempt.id),
+                &attempt.token,
+            )
+            .await;
+        assert_eq!(
+            (
+                downloaded.status,
+                downloaded.content_type(),
+                downloaded.body()
+            ),
+            (StatusCode::OK, "application/pdf", PDF)
+        );
 
-    let repeated = attempt
-        .upload(
-            "I1",
-            ("upload-1", 0),
-            ("report.pdf", "application/pdf"),
-            PDF.to_vec(),
-        )
-        .await;
-    assert_eq!(
-        repeated.json(),
-        uploaded.json(),
-        "a repeated upload is recorded once"
-    );
-    let kept = attempt
-        .tenant
-        .stored_objects()
-        .await
-        .into_iter()
-        .filter(|object| object.contains("/files/"))
-        .count();
-    assert_eq!(kept, 1, "the repeat's bytes are not kept");
+        let repeated = attempt
+            .upload(
+                "I1",
+                ("upload-1", 0),
+                ("report.pdf", "application/pdf"),
+                PDF.to_vec(),
+            )
+            .await;
+        assert_eq!(
+            repeated.json(),
+            uploaded.json(),
+            "a repeated upload is recorded once"
+        );
+        let kept = attempt
+            .tenant
+            .stored_objects()
+            .await
+            .into_iter()
+            .filter(|object| object.contains("/files/"))
+            .count();
+        assert_eq!(kept, 1, "the repeat's bytes are not kept");
+    }
 }
 
 /// An attempt at the recording interaction, whose module the content names.

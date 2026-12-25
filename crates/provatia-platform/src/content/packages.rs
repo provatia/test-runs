@@ -26,6 +26,7 @@ use utoipa::openapi::schema::{ArrayBuilder, ObjectBuilder, OneOfBuilder, Schema,
 
 use super::ContentKind;
 use super::endpoints::version;
+use super::item_faults::{CompanionMaterialKind, KeyFault};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, change, change_once};
@@ -97,6 +98,14 @@ struct ImportedContent {
     title: String,
     /// The number of that version, counted from 1.
     version: u32,
+    /// What is wrong with the key of that version of an item; absent where
+    /// nothing is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    key_fault: Option<KeyFault>,
+    /// The kinds of companion material that version of an item declares,
+    /// each once; empty for content of another kind.
+    companion_materials: Vec<CompanionMaterialKind>,
 }
 
 /// What an import stored.
@@ -130,6 +139,12 @@ fn imported<I: fmt::Display>(
         qti_identifier: imported.qti_identifier,
         title: imported.title,
         version: imported.version,
+        key_fault: imported.key_fault.map(KeyFault::from),
+        companion_materials: imported
+            .companion_materials
+            .into_iter()
+            .map(CompanionMaterialKind::from)
+            .collect(),
     })
 }
 

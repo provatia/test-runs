@@ -386,7 +386,7 @@ impl<'p> Reading<'p> {
                     return Some(None);
                 }
                 if !root.name.is(Some(LOM_NAMESPACE), "lom") {
-                    problems.push(unexpected_root(root, "lom", LOM_NAMESPACE));
+                    problems.push(root.unexpected_root("lom", LOM_NAMESPACE));
                     return None;
                 }
                 let qti = root
@@ -430,7 +430,7 @@ impl<'p> Reading<'p> {
                     Some(())
                 } else {
                     let expected = "cartridge_basiclti_link";
-                    problems.push(unexpected_root(root, expected, LTI_LINK_NAMESPACE));
+                    problems.push(root.unexpected_root(expected, LTI_LINK_NAMESPACE));
                     None
                 }
             };
@@ -887,18 +887,6 @@ struct Targets {
     items: BTreeMap<Identifier, PackagePath>,
     linked_items: BTreeMap<Identifier, PackagePath>,
     sections: BTreeMap<Identifier, PackagePath>,
-}
-
-/// The diagnostic of `root`, which is not the element `local` in
-/// `namespace` that its file holds.
-fn unexpected_root(root: &Element, local: &str, namespace: &str) -> Diagnostic {
-    Diagnostic::new(
-        root.position,
-        format!(
-            "the root element is {}; expected {local} in the namespace {namespace}",
-            root.qualified
-        ),
-    )
 }
 
 /// The package path `href`, written in the document at `base`, resolves to,

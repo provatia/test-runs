@@ -1,9 +1,10 @@
 //! What the commands read of a format sheet.
 
-use std::iter;
+use std::collections::BTreeSet;
+use std::{iter, slice};
 
 use provatia_qti::decimal;
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
 use crate::Result;
@@ -130,14 +131,34 @@ pub(crate) struct Score {
 pub(crate) struct Total {
     pub(crate) rule: TotalRule,
     /// The sections and scores it combines, where not the points of every
-    /// section that counts.
-    pub(crate) of: Option<Vec<String>>,
+    /// section that counts: a list for each form of the test, of which a
+    /// candidate takes one by the parts they choose.
+    #[serde(default, deserialize_with = "forms")]
+    pub(crate) of: Option<Vec<Vec<String>>>,
     pub(crate) multiply: Option<f64>,
     pub(crate) divide: Option<f64>,
     pub(crate) round_to: Option<f64>,
     pub(crate) maximum: f64,
     /// The least total with which a candidate passes.
     pub(crate) threshold: Option<Threshold>,
+}
+
+/// The scores of each form of the test, which a sheet writes as one list where
+/// the test has one form.
+fn forms<'de, D: Deserializer<'de>>(
+    of: D,
+) -> std::result::Result<Option<Vec<Vec<String>>>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Of {
+        One(Vec<String>),
+        Each(Vec<Vec<String>>),
+    }
+    let of = Option::deserialize(of)?;
+    Ok(of.map(|of| match of {
+        Of::One(form) => vec![form],
+        Of::Each(forms) => forms,
+    }))
 }
 
 #[derive(Debug, Deserialize)]
@@ -504,7 +525,6 @@ pub(crate) enum Interaction {
     BuildSentence,
     WrongPart,
     WrongWords,
-    Correction,
     DropDowns,
     WordBank,
     TypedWords,
@@ -641,6 +661,22 @@ impl FormatSheet {
             }
         }
         Ok(sheet)
+    }
+
+    /// The test parts, of those a candidate chooses, that the sections and
+    /// scores `form` come from.
+    pub(crate) fn choices<'a>(&'a self, form: &'a [String]) -> BTreeSet<&'a str> {
+        let sections = form.iter().flat_map(|name| {
+            let score = self.scores.iter().find(|score| score.identifier == *name);
+            score.map_or(slice::from_ref(name), |score| &score.sections)
+        });
+        let sections: BTreeSet<&String> = sections.collect();
+        let chosen = self.parts.iter().filter(|part| part.chosen.is_some());
+        let of_form = chosen.filter(|part| {
+            let mut own = part.sections.iter();
+            own.any(|section| sections.contains(&section.identifier))
+        });
+        of_form.map(|part| part.identifier.as_str()).collect()
     }
 
     /// The parts that route to the part `part`.

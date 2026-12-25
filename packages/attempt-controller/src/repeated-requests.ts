@@ -1,5 +1,6 @@
 import {
   pauseBeforeRetry,
+  type ProblemCode,
   ProblemError,
   UnexpectedResponseError,
 } from "@provatia/kernel-client";
@@ -12,8 +13,11 @@ import { ControllerClosedError } from "./errors.js";
  */
 const MAX_RETRY_AFTER_SECONDS = 60;
 
-/** The longest time a timer takes, 24 days. */
-const MAX_TIMER_MILLISECONDS = 2 ** 31 - 1;
+/**
+ * The longest delay a timer keeps, 24 days: the HTML standard takes a delay
+ * as a WebIDL `long`, and a longer one runs at once.
+ */
+export const MAX_TIMER_MILLISECONDS = 2 ** 31 - 1;
 
 /** Resolves once `milliseconds` have elapsed or one of `signals` aborts. */
 function pause(
@@ -40,21 +44,25 @@ function pause(
   });
 }
 
+/** Why the kernel refused what it answered with `error`, if it did. */
+export function refusalCode(error: unknown): ProblemCode | undefined {
+  return error instanceof ProblemError ? error.problem.code : undefined;
+}
+
 /**
  * Whether `error` refuses a request only because the operator has suspended
  * the tenant. The kernel refuses every request then, whatever it asks, and
  * takes it once the tenant is reinstated.
  */
 function isOfSuspendedTenant(error: unknown): boolean {
-  return (
-    error instanceof ProblemError && error.problem.code === "tenant_suspended"
-  );
+  return refusalCode(error) === "tenant_suspended";
 }
 
 /**
- * Whether `error` refuses a change for good. A refusal while the attempt is
- * suspended ends with the suspension; an intermediary's answer that is not
- * temporary, as 413 to an upload larger than it takes, would come again.
+ * Whether `error` refuses a change, or a file, for good. A refusal while the
+ * attempt is suspended ends with the suspension; an intermediary's answer
+ * that is not temporary, as 413 to an upload larger than it takes, would come
+ * again.
  */
 export function isRefusedChange(error: unknown): boolean {
   return error instanceof ProblemError
@@ -106,12 +114,11 @@ export type RequestOutcome =
 export class RepeatedRequests {
   /** Aborted as the controller is closed. */
   readonly #closing: AbortSignal;
-  /** Told after each answer, and each lack of one. */
+  /** Told as what came of a request differs from what came of the last. */
   readonly #onOutcome: (outcome: RequestOutcome) => void;
   /** Ends the pauses under way. */
   #resuming = new AbortController();
-  /** Whether the latest request got an answer, whatever the answer was. */
-  #isConnected = true;
+  #outcome: RequestOutcome = "answered";
 
   constructor(
     closing: AbortSignal,
@@ -122,24 +129,27 @@ export class RepeatedRequests {
   }
 
   /**
-   * The result of `request`, which is given the signal that closing aborts,
-   * once it succeeds. Rejects with an error that `isRefused` holds of, but
-   * for the refusal of a suspended tenant's requests, and with a
-   * {@link ControllerClosedError} once the controller is closed.
+   * The result of `request`, which is given `ending`, once it succeeds.
+   * Rejects with an error that `isRefused` holds of, but for the refusal of a
+   * suspended tenant's requests, and with a {@link ControllerClosedError}
+   * once the controller is closed, or `ending` is aborted, by which a request
+   * is given up before.
    */
   async send<T>(
     request: (signal: AbortSignal) => Promise<T>,
     isRefused: (error: unknown) => boolean,
+    ending = this.#closing,
   ): Promise<T> {
+    const isEnded = () => this.#closing.aborted || ending.aborted;
     let failures = 0;
     let retryAfter: number;
-    while (!this.#isClosed()) {
+    while (!isEnded()) {
       try {
-        const result = await request(this.#closing);
+        const result = await request(ending);
         this.#showOutcome("answered");
         return result;
       } catch (error) {
-        if (this.#isClosed()) {
+        if (isEnded()) {
           break;
         }
         const isAnswered =
@@ -165,6 +175,7 @@ export class RepeatedRequests {
       failures += 1;
       await pause(retryAfter * 1000 + pauseBeforeRetry(failures), [
         this.#closing,
+        ending,
         this.#resuming.signal,
       ]);
     }
@@ -193,16 +204,14 @@ export class RepeatedRequests {
    * was lost ends the pauses of the others.
    */
   #showOutcome(outcome: RequestOutcome): void {
-    const isConnected = outcome !== "unanswered";
-    const isBack = isConnected && !this.#isConnected;
-    this.#isConnected = isConnected;
+    const before = this.#outcome;
+    if (outcome === before) {
+      return;
+    }
+    this.#outcome = outcome;
     this.#onOutcome(outcome);
-    if (isBack) {
+    if (before === "unanswered") {
       this.resume();
     }
-  }
-
-  #isClosed(): boolean {
-    return this.#closing.aborted;
   }
 }

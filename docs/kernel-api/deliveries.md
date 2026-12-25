@@ -46,7 +46,6 @@ A request may also state what the candidate's question screen does:
 | `answers_final_when_chosen` | Whether the first option a candidate chooses in a question of one choice is their final answer ([Saving responses](candidate.md#saving-responses)); `false` unless the request states otherwise |
 | `time_warning_minutes` | The minutes before the end of a time limit at which its candidates are warned, which every answer to a candidate carries ([The attempt in every response](candidate.md#the-attempt-in-every-response)): a whole number from 1 to 60, 5 unless the request states another; one out of range is refused with `invalid_request`, naming `/time_warning_minutes` |
 | `break_seconds` | The seconds the [breaks](candidate.md#taking-a-break) of one attempt may take together, a whole number from 0, which allows none, to 86,400, a day; absent without a limit. One out of range is refused with `invalid_request`, naming `/break_seconds` |
-| `exposure_limit_percent` | The share of its attempts, a whole number from 1 to 99 per cent, that may draw an item while enough others remain: each attempt draws first the items that fewer than that share of the attempts drew, and then those drawn least, its own draw included in the count ([interpretation INT-099](../../conformance/interpretations.md#int-099-selection-within-an-exposure-limit)); attempts started at once are drawn one after another. Absent without a limit; one out of range is refused with `invalid_request`, naming `/exposure_limit_percent` |
 | `part_schedule` | When each test part opens and closes, as [The schedule of test parts](#the-schedule-of-test-parts) describes: an array of one entry for each test part of the test, in its order, each with the part's QTI identifier in `test_part` and RFC 3339 times in `opens_at` and `closes_at`. Absent without a schedule |
 
 A delivery whose attempts are taken in [Safe Exam Browser](https://safeexambrowser.org/developer/seb-config-key.html) states `safe_exam_browser`, an object of the keys its candidates' requests carry the hashes of, which a request with `deliveries:read` reads and no candidate session token does:
@@ -124,7 +123,7 @@ api "$PROVATIA_URL/v1/attempts/$adaptive_attempt/state?seen=0&wait=55" --header 
   | jq --exit-status '(.awaiting_stage | not) and .position == "A1"' >/dev/null
 ```
 
-While an engine fails, or answers with a stage the section cannot take, the attempt waits, and its time stands still:
+While an engine fails, or answers with a stage the section cannot take, the attempt waits, and its time stands still but for that of a scheduled test part:
 
 | When | The kernel | Recorded on the [trail](attempts.md#activity-trail) as |
 |---|---|---|
@@ -243,6 +242,7 @@ In the background, the responses to the item in every completed attempt are scor
 - A [result](results.md) whose outcomes or status change gains a revision with the reason `rescored`; one whose [processing stopped](results.md#processing-that-stopped) becomes final so.
 - What an attempt presented stays as it was, in the review and for scorers.
 - A templated item is scored by the values its candidate was shown, also where the version draws from another range, or draws one value more.
+- A value supplied for a context variable of the delivered item stands; every other context variable takes the default of the version.
 - An item that the version cannot score is left out: it keeps its score, and its result names the version and the reason in [`left_out`](results.md). The attempt's other items are scored again.
 - An attempt whose stored state cannot be used is skipped, keeps its result, and is logged for the operator.
 - A rescoring asked for while one runs starts the count again, and every attempt is scored against both.
@@ -250,7 +250,7 @@ In the background, the responses to the item in every completed attempt are scor
 
 | Reason | The item left out | What scores it |
 |---|---|---|
-| `several_adaptive_attempts` | The version is adaptive, and the candidate made more than one attempt: the score builds on each, and only the responses of the last are kept | A version that is not adaptive, from the last responses |
+| `several_adaptive_attempts` | The version is adaptive, and the candidate made more than one attempt, or took a hint that counts as none: the score builds on each, and only the responses of the last are kept | A version that is not adaptive, from the last responses |
 | `other_values` | The version would have shown the candidate another question: another printed number, template block, or choice, such as where another rule computes a number the item prints | A version that leaves what the item shows as it was, and corrects its answer key or response processing |
 | `score_out_of_range` | An [external scorer](results.md#external-scores) gave a score outside the `normal-minimum` and `normal-maximum` of the version, such as 8 where it allows 5 | A version whose range holds the score; or, once the score is given anew within the range, a further version |
 

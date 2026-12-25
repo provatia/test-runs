@@ -2,15 +2,23 @@
 //! a shape this build does not read, a plan that is not whole or not of the
 //! test, and a state no input leaves.
 
-use provatia_qti::{AssessmentItem, Identifier};
+use provatia_qti::{AssessmentItem, Identifier, Single, VariableValue};
 use provatia_qti_runtime::{
-    ItemContent, ItemSession, Move, RestoreError, Restored, SavedTestSession, TestSession,
+    ItemContent, ItemSession, Move, RestoreError, Restored, SavedTestSession, TestContent,
+    TestSession,
 };
 use serde_json::{Value as Json, json};
 
 use crate::support::{
     self, at, choice, held, individual, individual_with, key, plan, restore_failure, stored_session,
 };
+
+/// Why `saved`, a session whose walk through the test is out of order, does
+/// not restore, though it restores as ended.
+fn walk_failure(content: &TestContent, saved: &SavedTestSession) -> RestoreError {
+    TestSession::restore_ended(content, saved).expect("the session restores as ended");
+    restore_failure(content, saved)
+}
 
 #[test]
 fn a_session_restored_with_only_its_items_rejects_keys_no_plan_of_its_test_holds() {
@@ -56,7 +64,7 @@ fn a_session_saved_with_other_content_is_rejected_naming_what_the_content_lacks(
         .expect("the second item is available");
     let without_second = individual_with(|test| {
         test.replace(
-            r#"<qti-assessment-item-ref identifier="I2" href="item-2.xml"/>"#,
+            r#"<qti-assessment-item-ref identifier="I2" href="item.xml"/>"#,
             "",
         )
     });
@@ -83,16 +91,6 @@ fn a_section_saved_as_an_item_reference_is_rejected_naming_it() {
     assert!(matches!(
         restore_failure(&content, &saved),
         RestoreError::UnknownReference(reference) if reference.as_str() == "S1"
-    ));
-    let mut part_as_section = session.save();
-    part_as_section
-        .items
-        .get_mut(&0)
-        .expect("the test has I1")
-        .instance["state"]["sections"] = json!(["P1"]);
-    assert!(matches!(
-        restore_failure(&content, &part_as_section),
-        RestoreError::UnknownReference(reference) if reference.as_str() == "P1"
     ));
 }
 
@@ -127,26 +125,6 @@ fn a_session_presenting_the_items_otherwise_than_the_content_is_rejected_naming_
         .is_ok(),
         "a session restored with some of its items may lack the others"
     );
-    let mut outside_its_section = session.save();
-    outside_its_section
-        .items
-        .get_mut(&1)
-        .expect("the test has I2")
-        .instance["state"]["sections"] = json!([]);
-    assert!(matches!(
-        restore_failure(&content, &outside_its_section),
-        RestoreError::ReferenceMismatch(reference) if reference.as_str() == "I2"
-    ));
-    let mut other_categories = session.save();
-    other_categories
-        .items
-        .get_mut(&0)
-        .expect("the test has I1")
-        .instance["state"]["categories"] = json!(["hard"]);
-    assert!(matches!(
-        restore_failure(&content, &other_categories),
-        RestoreError::ReferenceMismatch(reference) if reference.as_str() == "I1"
-    ));
 }
 
 /// qti/test-processing#Saved session lacking its last item
@@ -355,10 +333,14 @@ fn a_form_of_another_version_or_a_misplaced_part_is_rejected() {
     for (given, what) in [
         (json!([[0, 3]]), "a third item given"),
         (json!([[1, 2]]), "the current item not given"),
+        (
+            json!([[0, 1], [u64::MAX, 2]]),
+            "a run that ends before it begins",
+        ),
     ] {
         let mut misgiven = saved.clone();
         misgiven.test["state"]["given"] = given;
-        let failure = restore_failure(&content, &misgiven);
+        let failure = walk_failure(&content, &misgiven);
         assert!(
             matches!(failure, RestoreError::PositionOutsideTest),
             "{what}: {failure}"
@@ -367,7 +349,7 @@ fn a_form_of_another_version_or_a_misplaced_part_is_rejected() {
     let mut outside = saved.clone();
     outside.test["state"]["position"] = 2.into();
     assert!(matches!(
-        restore_failure(&content, &outside),
+        walk_failure(&content, &outside),
         RestoreError::PositionOutsideTest
     ));
     let mut later_instance = saved.clone();
@@ -577,12 +559,12 @@ fn a_session_whose_engine_outcomes_or_adaptive_sections_differ_from_the_content_
     ));
     let beyond = with_test(&|state| state["adaptive"][0]["position"] = json!(99));
     assert!(matches!(
-        restore_failure(&content, &beyond),
+        walk_failure(&content, &beyond),
         RestoreError::PositionOutsideTest
     ));
     let reported_beyond = with_test(&|state| state["adaptive"][0]["reported"] = json!(99));
     assert!(matches!(
-        restore_failure(&content, &reported_beyond),
+        walk_failure(&content, &reported_beyond),
         RestoreError::PositionOutsideTest
     ));
     let unasked = with_test(&|state| state["adaptive"][0]["requested"] = Json::Null);
@@ -707,8 +689,10 @@ fn template_defaults_the_item_does_not_declare_or_of_another_type_are_rejected()
 
 /// The sections of the first part shuffle, so the content does not fix the
 /// place of each item, and still the parts follow one another.
+///
+/// qti/test-processing#Open session with its test parts out of order
 #[test]
-fn a_session_placing_an_item_of_a_later_part_before_an_earlier_one_is_rejected() {
+fn an_open_session_whose_parts_are_out_of_order_restores_as_ended_alone() {
     let content = support::test_with("test-structure/two-test-parts", |test| {
         test.replacen(
             r#"visible="true">"#,
@@ -716,15 +700,46 @@ fn a_session_placing_an_item_of_a_later_part_before_an_earlier_one_is_rejected()
             1,
         )
     });
-    let saved = TestSession::new(&content, at(0), 3).save();
+    let mut session = TestSession::new(&content, at(0), 3);
+    for (item, begun, answered) in [("I1", 0, 5_000), ("I2", 5_000, 9_000)] {
+        session.begin(&content, at(begun)).expect("the item begins");
+        session
+            .respond(&content, at(answered), &key(item), choice("B"))
+            .expect("the item takes the answer");
+        if item == "I1" {
+            session
+                .end_test_part(&content, at(answered))
+                .expect("the first part ends");
+        }
+    }
+    let saved = session.save();
     let mut reordered = saved.clone();
-    let last = saved.items.len() - 1;
-    reordered.items.insert(0, saved.items[&last].clone());
-    reordered.items.insert(last, saved.items[&0].clone());
+    reordered.items.insert(0, saved.items[&1].clone());
+    reordered.items.insert(1, saved.items[&0].clone());
     assert!(matches!(
         restore_failure(&content, &reordered),
         RestoreError::ReferenceMismatch(reference) if reference == saved.items[&0].reference
     ));
+
+    let ended = TestSession::restore_ended(&content, &reordered)
+        .expect("each item restores, whatever the order");
+    session
+        .terminate(&content, at(9_000))
+        .expect("an open session is terminated");
+    for ended in [&ended, &session] {
+        assert_eq!(
+            ended.outcome(&Identifier::from_static("SCORE")),
+            Some(&VariableValue::Single(Single::Float(2.0)))
+        );
+    }
+    for item in ["I1", "I2"] {
+        assert_eq!(
+            ended.item_session(&content, &key(item)),
+            session.item_session(&content, &key(item))
+        );
+    }
+    let restored = TestSession::restore(&content, &ended.save(), Restored::All);
+    assert_eq!(restored.expect("an ended session restores"), ended);
 }
 
 #[test]
@@ -746,7 +761,7 @@ fn adaptive_sections_placed_out_of_their_order_are_rejected() {
         state["adaptive"][1]["position"] = json!(0);
     });
     assert!(matches!(
-        restore_failure(&content, &swapped),
+        walk_failure(&content, &swapped),
         RestoreError::PositionOutsideTest
     ));
 }

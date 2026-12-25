@@ -351,6 +351,18 @@ test.for(Object.entries(QUESTIONS))(
 
 /** platform/questions#Gap taken out of notes */
 /** platform/questions#Text whose gaps are one question */
+/** platform/questions#Imported item without a language */
+test("an imported question without a language is saved in that of a new one", () => {
+  const lacking = {
+    title: "Dust",
+    text: "<p>Why is Mars red?</p>",
+    points: 1,
+    kind: "essay",
+  } as const;
+  const draft = draftOf(stored(lacking), "", emptyDraft("id", []));
+  expect(draft && questionOf(draft)).toEqual({ ...lacking, language: "id" });
+});
+
 test("the questions of a text are counted from its gaps as it is saved, and are one where nobody chose so", () => {
   const notes = {
     ...COMMON,
@@ -781,7 +793,9 @@ test.for([2, 3, 4])(
         gaps = withGap(gaps, "g1", withChoice(gapOf(gaps, "g1"), []));
       }
       const choices = gapOf(gaps, "g1").choices.map((choice, index) =>
-        index > 0 && index < count ? { ...choice, text: "wrong" } : choice,
+        index > 0 && index < count
+          ? { ...choice, text: `wrong ${String(index)}` }
+          : choice,
       );
       const list = listOf(withGap(gaps, "g1", { choices }));
       expect(list.choices).toHaveLength(count);
@@ -995,7 +1009,7 @@ test("a match or a choice that is added leaves the others in the order they had"
 });
 
 test("one text beside two entries is one match, taken as often as it stands there, and so is every other", () => {
-  const matches = lines("Rock", "Gas", " Rock ").map((match) => ({
+  const matches = lines("Red rock", "Gas", " Red  rock ").map((match) => ({
     ...match,
     takes: 1,
   }));
@@ -1014,7 +1028,7 @@ test("one text beside two entries is one match, taken as often as it stands ther
     as_pairs: true,
     columns: [
       { id: "B", text: "Gas", takes: 2 },
-      { id: "A", text: "Rock", takes: 2 },
+      { id: "A", text: "Red rock", takes: 2 },
     ],
     statements: [
       { id: "S1", right: ["A"] },
@@ -1142,6 +1156,8 @@ test("a word made a gap is right in it whatever way it is filled, and stands onc
     ],
     points_for: "each",
   });
+  const { bank: spaced } = withGapFor(gaps, "g2", "\u00a0Mars");
+  expect(spaced.words).toHaveLength(1);
 });
 
 test("gaps and marked words say what they lack, and where", () => {
@@ -1165,6 +1181,50 @@ test("gaps and marked words say what they lack, and where", () => {
   ]);
   expect(lacks({ ...gapped, gaps: { ...gaps, filled: "typed" } })).toEqual([
     ["accepted", "question-gap-g2-accepted-0"],
+  ]);
+});
+
+test("a line that reads the same as one before it is a fault in each list, and a word of a bank a fault of its own", () => {
+  const same = [
+    { id: "X", text: "caf\u00e9  noir" },
+    { id: "Y", text: '<span xml:lang="fr">caf\u00e9 noir</span>' },
+    { id: "Z", text: " cafe\u0301 noir" },
+  ];
+  const gap = {
+    ...gapOf(EMPTY.gaps, "g1"),
+    choices: same,
+    right: "X",
+    word: "X",
+  };
+  const gaps = { ...EMPTY.gaps, asked: { g1: gap, g2: gap } };
+  const entries = same.map((line) => ({ ...line, rights: ["A"] }));
+  const statements = same.map((line) => ({ ...line, right: "A" }));
+  const bank = { words: same, shown: ["X", "Y", "Z"] };
+  const gapped = { kind: "gaps", text: GAPPED } as const;
+  expect([
+    lacks({ kind: "one_answer", options: same, right: "X" }),
+    lacks({
+      kind: "statements",
+      columns: same,
+      statements: [{ id: "S", text: "Red", right: "X" }],
+    }),
+    lacks({ kind: "statements", statements }),
+    lacks({
+      kind: "pairs",
+      pairs: { entries, matches: lines("Drink", "Food"), shown: [] },
+    }),
+    lacks({ ...gapped, gaps: { ...gaps, filled: "from_list" } }),
+    lacks({ ...gapped, gaps: { ...gaps, filled: "from_bank", bank } }),
+  ]).toEqual([
+    [["twin", "question-option-Z"]],
+    [["twin", "question-column-Z"]],
+    [["twin", "question-statement-Z"]],
+    [["twin", "question-entry-Z"]],
+    [
+      ["twin", "question-gap-g1-choice-Z"],
+      ["twin", "question-gap-g2-choice-Z"],
+    ],
+    [["twinWord", "question-word-Z"]],
   ]);
 });
 
@@ -1197,6 +1257,37 @@ test("a gap with dashes has one for each character of its first answer, as a rea
     ["dashes", "question-gap-g1-accepted-0"],
   ]);
   expect(lacksOf("")).toEqual([["accepted", "question-gap-g1-accepted-0"]]);
+});
+
+/** platform/staff-interface/accessibility#Right number with its thousands parted */
+test("a right number is saved by its value with its thousands parted", () => {
+  const accepted = ["1.384,5", "2,384.5", "3 384,5", "-1.234.567,89"];
+  expect(
+    questionOf(asks("typed", "<p>How far?</p>", { accepted })),
+  ).toMatchObject({ accepted: ["1384.5", "2384.5", "3384.5", "-1234567.89"] });
+  expect(
+    lacks({ kind: "typed", accepted: ["1.384.5", "1,38.5", "1.384,5,0"] }),
+  ).toEqual(
+    [0, 1, 2].map((index) => ["number", `question-accepted-${String(index)}`]),
+  );
+});
+
+/** platform/staff-interface/questions#Right answer with an apostrophe */
+test("right answers that differ in an apostrophe alone are shown as one", () => {
+  const accepted = ["Al-Qur\u2019an", "Mushaf", "Al-Qur'an"];
+  const typed = { ...COMMON, kind: "typed", answer: "text", accepted } as const;
+  const text = '<p>It is <span id="g1"/>.</p>';
+  const gaps = {
+    ...COMMON,
+    text,
+    kind: "gaps",
+    filled: "typed",
+    gaps: [{ id: "g1", answer: "text", accepted }],
+  } as const;
+  const shown = accepted.slice(0, 2);
+  expect(draftOf(stored(typed), "", EMPTY)?.accepted).toEqual(shown);
+  const draft = draftOf(stored(gaps), "", EMPTY);
+  expect(draft?.gaps.asked).toMatchObject({ g1: { accepted: shown } });
 });
 
 /** platform/staff-interface/questions#Number with dashes */

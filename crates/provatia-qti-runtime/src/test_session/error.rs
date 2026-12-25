@@ -5,7 +5,7 @@ use std::time::Duration;
 use provatia_qti::Identifier;
 use thiserror::Error;
 
-use super::{ItemKey, Move};
+use super::{ItemKey, ItemVersionError, Move};
 use crate::item_session::ItemInputError;
 
 /// The rule that an input a test session rejected broke: an open test, the
@@ -105,6 +105,9 @@ pub enum TestInputError {
     /// The item's session rejected the input.
     #[error("the item session rejected the input")]
     Item(#[source] ItemInputError),
+    /// The test does not take the version an item is re-evaluated against.
+    #[error("the test does not take the version of the item")]
+    ItemVersion(#[source] ItemVersionError),
     /// The input needs the session of an item that was not restored.
     #[error("the session of item {0} was not restored")]
     NotRestored(ItemKey),

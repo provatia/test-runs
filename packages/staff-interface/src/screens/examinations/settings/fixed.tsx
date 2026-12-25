@@ -53,13 +53,8 @@ function unusualLines(
   settings: Settings,
   words: ExaminationsStrings["examinations"],
 ): readonly (string | false)[] {
-  const {
-    breakMinutes,
-    deviceCheck,
-    exposureLimit,
-    linkingItems,
-    startCodeMinutes,
-  } = settings;
+  const { breakMinutes, deviceCheck, linkingItems, startCodeMinutes } =
+    settings;
   return [
     settings.safeExamBrowser && words.safeExamBrowserOn,
     startCodeMinutes !== "" && words.startCodeFixed(Number(startCodeMinutes)),
@@ -70,7 +65,6 @@ function unusualLines(
     settings.warningMinutes !== NEW_SETTINGS.warningMinutes &&
       words.warningMinutesFixed(Number(settings.warningMinutes)),
     breakMinutes !== "" && line(words.breakMinutes, breakMinutes),
-    exposureLimit !== "" && words.exposureLimitFixed(Number(exposureLimit)),
     linkingItems !== "" &&
       words.linkingItemsFixed(linkingItems.replaceAll(" ", ", ")),
   ];

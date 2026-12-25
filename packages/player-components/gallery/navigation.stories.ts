@@ -1,23 +1,11 @@
-import type { AvailableMoves, ItemKey } from "@provatia/kernel-client";
+import type { AvailableMoves } from "@provatia/kernel-client";
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 
+import { movesWith } from "../samples/attempts.ts";
 import { focusOnceUpdated } from "./support.ts";
 
 /** The moves between the first and the last question. */
-const MOVES: AvailableMoves = {
-  next: true,
-  previous: true,
-  items: ["I1", "I2", "I3"] as ItemKey[],
-  answered: [],
-  chosen_labels: {},
-  without_interaction: [],
-  closed_unanswered: [],
-  end_test_part: false,
-  end_test: true,
-  next_submits: false,
-  next_needs_response: false,
-  next_ends_test: false,
-};
+const MOVES = movesWith({ previous: true });
 
 /** What a story of the navigation shows. */
 interface Arguments {

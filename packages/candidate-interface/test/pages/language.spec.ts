@@ -10,9 +10,10 @@ import { REPORT_STRINGS } from "../../src/locales/report.ts";
 import {
   admitEvery,
   CANDIDATE_NAME,
+  dataOf,
   enterCode,
   move,
-  ORGANIZATION,
+  PAGE_STRINGS,
   PAGES,
   pressStart,
   publishedExamination,
@@ -52,12 +53,7 @@ test("a candidate whose PNP document asks for Indonesian waits and takes the exa
   await expect(heading).toHaveText(INDONESIAN.waiting.heading(CANDIDATE_NAME));
   await expect(page.locator("html")).toHaveAttribute("lang", "id");
   expect(
-    await stringsOutsideLocale(page, INDONESIAN, [
-      CANDIDATE_NAME,
-      examination.reference,
-      examination.title,
-      ORGANIZATION,
-    ]),
+    await stringsOutsideLocale(page, PAGE_STRINGS.id, dataOf(examination)),
   ).toEqual([]);
   // platform/candidate-interface#Title in a language not stated
   await expect(
@@ -67,12 +63,7 @@ test("a candidate whose PNP document asks for Indonesian waits and takes the exa
   await admitEvery(examination);
   await expect(heading).toHaveText(INDONESIAN.start.heading(CANDIDATE_NAME));
   expect(
-    await stringsOutsideLocale(page, INDONESIAN, [
-      CANDIDATE_NAME,
-      examination.reference,
-      examination.title,
-      ORGANIZATION,
-    ]),
+    await stringsOutsideLocale(page, PAGE_STRINGS.id, dataOf(examination)),
   ).toEqual([]);
   await expect(
     page.getByText(examination.title, { exact: true }),
@@ -119,12 +110,7 @@ test("a candidate who chooses Indonesian on the waiting page reads the pages in 
     page.getByRole("combobox", { name: INDONESIAN.language }),
   ).toBeFocused();
   expect(
-    await stringsOutsideLocale(page, INDONESIAN, [
-      CANDIDATE_NAME,
-      examination.reference,
-      examination.title,
-      ORGANIZATION,
-    ]),
+    await stringsOutsideLocale(page, PAGE_STRINGS.id, dataOf(examination)),
   ).toEqual([]);
   await page.reload();
   await expect(heading).toHaveText(INDONESIAN.waiting.heading(CANDIDATE_NAME));
@@ -206,9 +192,9 @@ for (const [language, tag, strings, differences] of [
 
     await expect(heading).toHaveText(strings.refused.title);
     await expect(page.locator("html")).toHaveAttribute("lang", tag);
-    expect(await stringsOutsideLocale(page, strings, [ORGANIZATION])).toEqual(
-      [],
-    );
+    expect(
+      await stringsOutsideLocale(page, PAGE_STRINGS[tag], dataOf(examination)),
+    ).toEqual([]);
   });
 
   /** platform/candidate-interface#Moved to another examination during the attempt */
@@ -230,9 +216,9 @@ for (const [language, tag, strings, differences] of [
     await expect(heading).toHaveText(strings.end.over);
     await expect(page.getByText(strings.end.savedKept)).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("lang", tag);
-    expect(await stringsOutsideLocale(page, strings, [ORGANIZATION])).toEqual(
-      [],
-    );
+    expect(
+      await stringsOutsideLocale(page, PAGE_STRINGS[tag], dataOf(examination)),
+    ).toEqual([]);
   });
 }
 

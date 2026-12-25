@@ -3,6 +3,7 @@ import type {
   ResponseConstraint,
   ResponseId,
 } from "@provatia/kernel-client";
+import { BUTTON } from "@provatia/tokens/parts/button";
 import { FOCUS } from "@provatia/tokens/parts/focus";
 import { moveFocus } from "@provatia/tokens/presses";
 import {
@@ -12,27 +13,30 @@ import {
   nothing,
   type PropertyValues,
 } from "lit";
+import { keyed } from "lit/directives/keyed.js";
 
 import {
   type ActiveSupports,
   NO_SUPPORTS,
 } from "../accessibility/active-supports.js";
 import { ResponseChangedEvent } from "../events.js";
-import type { Strings } from "../locales/locale.js";
+import type { Locale } from "../locales/locale.js";
 import type { RenderContext } from "../content/registry.js";
 import type { ResponseDeclaration } from "../content/response-declaration.js";
-import { referencedElements } from "./aria.js";
+import { isNull, responseOf } from "../content/response-values.js";
 import type { InteractionComponent } from "./renderer.js";
 import { slotted } from "./slotted.js";
 import { LocalizedElement } from "../localized-element.js";
 
 /**
- * The styles the built-in interactions share: the ring of the focus, the
- * prompt, which asks the question, and the messages of the constraints
- * beneath the interaction.
+ * The styles the built-in interactions share: the ring of the focus, buttons,
+ * the prompt, which asks the question, beneath the interaction the control
+ * that takes the answer back and the messages of the constraints, and what is
+ * told to a screen reader alone.
  */
 export const INTERACTION_STYLES: CSSResultGroup = [
   FOCUS,
+  BUTTON,
   css`
     [part="prompt"] {
       margin-block-end: var(--provatia-semantic-space-gap-large);
@@ -40,50 +44,30 @@ export const INTERACTION_STYLES: CSSResultGroup = [
       font-weight: var(--provatia-semantic-font-weight-strong);
       line-height: var(--provatia-semantic-font-line-height-question);
     }
+    .clear {
+      margin-block-start: var(--provatia-semantic-space-gap-small);
+    }
+    .clear:not([data-shown]) {
+      visibility: hidden;
+    }
     ::slotted([slot="messages"]) {
       display: block;
       margin-block-start: var(--provatia-semantic-space-gap-small);
       color: var(--provatia-semantic-color-status-error);
     }
+    .told {
+      position: absolute;
+      width: var(--provatia-semantic-size-border-default);
+      height: var(--provatia-semantic-size-border-default);
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
   `,
 ];
 
-/** The interactions that stand in the text as its gaps. */
-const GAPS = "qti-text-entry-interaction, qti-inline-choice-interaction";
-
-/**
- * The layout of an interaction in the running text, its first child the
- * line of its controls: that line sits on the baseline of the text around
- * it, as the first item of a column does, and the messages of the
- * constraints beneath it. The controls alone set the interaction's width,
- * so that a message moves no text of the line; a message wider than the
- * controls runs on past their end, or, where that is past the end of the
- * content, past their start, below the text of the line. It wraps at half the
- * width of the narrowest column, so that one of the two has room for it. A
- * field fills the width of the interaction, which a class
- * `qti-input-width-<n>` of the shared vocabulary may set.
- */
-export const INLINE_INTERACTION_STYLES = css`
-  :host {
-    display: inline-flex;
-    flex-direction: column;
-    max-width: 100%;
-  }
-  .provatia-field-control {
-    min-inline-size: max(var(--provatia-semantic-size-target), 100%);
-  }
-  .messages {
-    display: flex;
-    contain: inline-size;
-  }
-  ::slotted([slot="messages"]) {
-    flex-shrink: 0;
-    max-inline-size: max(100%, 0.5 * var(--provatia-semantic-size-column));
-  }
-  :host([data-message-before]) .messages {
-    justify-content: flex-end;
-  }
-`;
+/** The attributes that ask for an answer, of an interaction or its choices. */
+const MINIMA = ["min-choices", "min-associations", "match-min"];
 
 /**
  * The attribute of the QTI 3 shared vocabulary that declares the author's
@@ -100,44 +84,11 @@ const AUTHOR_MESSAGES: Partial<Record<ResponseConstraint, string>> = {
 };
 
 /**
- * Why a component refuses an action of the candidate: a selection past
- * `max-choices` or `max-associations`, the constraint it would break; a pair,
- * or a choice placed in a gap, that the match groups forbid, that is made
- * already, or for which a choice's `match-max` leaves no room; a choice that
- * its `match-max` leaves out of any further one; and text that is not the
- * number, or the whole number, that the response holds.
+ * Why a component refuses an action of the candidate: the constraint it would
+ * break, for which content may have a message of its own, or what the locale
+ * says of it.
  */
-export type Refusal =
-  | "max_choices"
-  | "max_associations"
-  | "unpairable"
-  | "used_up"
-  | "not_number"
-  | "not_whole";
-
-/** The locale's message of what breaks no constraint of the kernel's. */
-function ownMessage(
-  refusal: Exclude<Refusal, ResponseConstraint>,
-  { answer, association }: Strings,
-): string {
-  switch (refusal) {
-    case "unpairable":
-      return association.unpairable;
-    case "used_up":
-      return association.usedUp;
-    case "not_number":
-      return answer.notNumber;
-    case "not_whole":
-      return answer.notWhole;
-  }
-}
-
-/** Whether `refusal` is one of {@link ownMessage}'s. */
-function isOwn(
-  refusal: ResponseConstraint | Refusal,
-): refusal is Exclude<Refusal, ResponseConstraint> {
-  return ["unpairable", "used_up", "not_number", "not_whole"].includes(refusal);
-}
+export type Refusal = ResponseConstraint | ((locale: Locale) => string);
 
 /**
  * The element that shows the messages of the constraints: a child of the
@@ -189,6 +140,12 @@ export abstract class InteractionElement
   protected hasPrompt = false;
 
   /**
+   * Whether the interaction has taken answers since the component was created:
+   * it is only read until then, as in a review or by a marker.
+   */
+  protected wasOpen = false;
+
+  /**
    * The component's own accessibility semantics, which it gives its host.
    * The ARIA attributes content gives the interaction, which the item
    * renderer gives the host, override them, as an author's attributes
@@ -206,6 +163,10 @@ export abstract class InteractionElement
    * shows until the candidate's next accepted change.
    */
   #refused: Refusal | undefined;
+  /** What the status region says to a screen reader. */
+  #told: ((locale: Locale) => string) | undefined;
+  /** The answer taken back, which the control beneath would restore. */
+  #cleared: QtiValue | undefined;
   readonly #messages = messagesElement();
   /** The text of the messages shown, which a change of the list replaces. */
   #shown = "";
@@ -238,6 +199,35 @@ export abstract class InteractionElement
   }
 
   /**
+   * Has a screen reader hear `words`, until the candidate's next accepted
+   * change: what an action did that the control it was done by does not say.
+   */
+  tell(words: (locale: Locale) => string): void {
+    this.#told = words;
+    this.requestUpdate();
+  }
+
+  /**
+   * Focuses, once the component has updated, the first element of its
+   * shadow root that one of `selectors` names, tried in order: the control
+   * that takes the place of one the update removes, so that the focus stays
+   * in the interaction.
+   */
+  focusAfterUpdate(...selectors: readonly string[]): void {
+    // An update never rejects, so nothing is lost.
+    void this.updateComplete.then(() => {
+      moveFocus(() => {
+        selectors
+          .map((selector) =>
+            this.renderRoot.querySelector<HTMLElement | SVGElement>(selector),
+          )
+          .find((found) => found !== null)
+          ?.focus();
+      });
+    });
+  }
+
+  /**
    * Records `value` as the response the interaction shows and reports it, with
    * `state` where it has one, with a `ResponseChangedEvent`: also one that the
    * candidate gave before the interaction became read-only.
@@ -248,6 +238,24 @@ export abstract class InteractionElement
     this.dispatchEvent(
       new ResponseChangedEvent(this.responseIdentifier, value, state),
     );
+  }
+
+  /**
+   * Renders what the interaction shows of its content as children of the
+   * component, which its slots show: its prompt, and what a subclass adds.
+   * Called once, before the component first renders.
+   */
+  protected renderContent(): void {
+    this.replaceChildren(...this.promptContent());
+  }
+
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    super.willUpdate(changed);
+    this.wasOpen ||= !this.readOnly;
+    if (!this.hasUpdated) {
+      this.renderContent();
+      this.append(this.#messages);
+    }
   }
 
   /**
@@ -264,27 +272,16 @@ export abstract class InteractionElement
     this.internals.ariaReadOnly =
       this.readOnly && this.internals.role === "radiogroup" ? "true" : null;
     this.#showMessages();
+    const focused = this.shadowRoot?.activeElement;
+    const isByKeyboard = focused?.matches(":focus-visible") === true;
     super.update(changed);
-    this.#placeMessages();
-    this.#describe();
-  }
-
-  /**
-   * The field of the shadow root that carries the interaction's ARIA
-   * attributes, once rendered, which the messages describe in place of the
-   * host; none by default.
-   */
-  protected describedField(): Element | null {
-    return null;
-  }
-
-  /**
-   * What the component itself has describe that field, between the
-   * descriptions the interaction declares and the messages; nothing by
-   * default.
-   */
-  protected fieldDescriptions(): readonly Element[] {
-    return [];
+    this.describe(
+      this.#messages.hasChildNodes() ? [this.#messages] : [],
+      this.#broken.length > 0,
+    );
+    if (focused) {
+      this.#keepFocus(focused as HTMLElement | SVGElement, isByKeyboard);
+    }
   }
 
   /**
@@ -294,6 +291,8 @@ export abstract class InteractionElement
   protected noteChange(): void {
     this.#broken = [];
     this.#refused = undefined;
+    this.#told = undefined;
+    this.#cleared = undefined;
     this.requestUpdate();
   }
 
@@ -324,56 +323,22 @@ export abstract class InteractionElement
   }
 
   /**
-   * Focuses, once the component has updated, the first element of its
-   * shadow root that one of `selectors` names, tried in order: the control
-   * that takes the place of one the update removes, so that the focus stays
-   * in the interaction.
-   */
-  protected focusAfterUpdate(...selectors: readonly string[]): void {
-    // An update never rejects, so nothing is lost.
-    void this.updateComplete.then(() => {
-      moveFocus(() => {
-        selectors
-          .map((selector) =>
-            this.renderRoot.querySelector<HTMLElement | SVGElement>(selector),
-          )
-          .find((found) => found !== null)
-          ?.focus();
-      });
-    });
-  }
-
-  /**
-   * Focuses, once the component has updated, the control `selector` names,
-   * which the candidate's key moves to, or which the update moved with its
-   * choice: the next press is meant for it.
-   */
-  protected keepFocusAfterUpdate(selector: string): void {
-    void this.updateComplete.then(() => {
-      this.renderRoot
-        .querySelector<HTMLElement | SVGElement>(selector)
-        ?.focus();
-    });
-  }
-
-  /**
-   * The message of `constraint`, or of a refusal: the one the interaction
-   * declares for it, in the language of the content, or the locale's, in the
+   * The message of `refusal`: the one the interaction declares for the
+   * constraint, in the language of the content, or the locale's, in the
    * locale's.
    */
-  #messageOf(constraint: ResponseConstraint | Refusal): HTMLElement {
-    const attribute = isOwn(constraint)
-      ? undefined
-      : AUTHOR_MESSAGES[constraint];
+  #messageOf(refusal: Refusal): HTMLElement {
+    const message = document.createElement("span");
+    const attribute =
+      typeof refusal === "string" ? AUTHOR_MESSAGES[refusal] : undefined;
     const declared =
       attribute === undefined ? null : this.interaction.getAttribute(attribute);
-    const message = document.createElement("span");
     if (declared === null) {
       message.lang = this.locale.language;
-      const { strings } = this.locale;
-      message.textContent = isOwn(constraint)
-        ? ownMessage(constraint, strings)
-        : strings.constraints[constraint];
+      message.textContent =
+        typeof refusal === "string"
+          ? this.locale.strings.constraints[refusal]
+          : refusal(this.locale);
     } else {
       message.textContent = declared;
     }
@@ -381,22 +346,17 @@ export abstract class InteractionElement
   }
 
   /**
-   * Keeps the element of the messages a child of the component, whose
-   * content the component replaces when it renders the interaction again,
-   * and shows in it the message of each constraint to show, each on a line
-   * of its own, replaced only when the list changes, so that the live
-   * region announces each once.
+   * Shows the message of each constraint to show, each on a line of its own,
+   * replaced only when the list changes, so that the live region announces
+   * each once.
    */
   #showMessages(): void {
-    if (this.#messages.parentNode !== this) {
-      this.append(this.#messages);
-    }
     const messages = [
       ...new Set([
         ...this.#broken,
         ...(this.#refused === undefined ? [] : [this.#refused]),
       ]),
-    ].map((constraint) => this.#messageOf(constraint));
+    ].map((refusal) => this.#messageOf(refusal));
     const shown = messages
       .map((message) => `${message.lang} ${message.textContent}`)
       .join("\n");
@@ -411,51 +371,13 @@ export abstract class InteractionElement
   }
 
   /**
-   * Has the messages of an interaction in the running text run past the start
-   * of its controls where they would run past the end of the content.
+   * Has `messages`, those that show, describe the interaction, marked invalid
+   * where it `isInvalid`: the host, through `ElementInternals`.
    */
-  #placeMessages(): void {
-    const root = this.getRootNode();
-    if (!(root instanceof ShadowRoot) || !this.#messages.hasChildNodes()) {
-      return;
-    }
-    this.removeAttribute("data-message-before");
-    const content = root.host.getBoundingClientRect();
-    const messages = this.#messages.getBoundingClientRect();
-    this.toggleAttribute(
-      "data-message-before",
-      messages.right > content.right || messages.left < content.left,
-    );
-  }
-
-  /**
-   * Has the messages describe the interaction, marked invalid while the
-   * kernel's show: the host, through `ElementInternals`, or, once rendered,
-   * the field that carries the interaction's ARIA attributes, after the
-   * descriptions the interaction declares and the component's own, its `aria-invalid` the
-   * interaction's while no message of the kernel's shows.
-   */
-  #describe(): void {
-    const field = this.describedField();
-    const hasMessages = this.#messages.childElementCount > 0;
-    const isInvalid = this.#broken.length > 0;
+  protected describe(messages: readonly Element[], isInvalid: boolean): void {
     this.internals.ariaDescribedByElements =
-      field === null && hasMessages ? [this.#messages] : null;
-    this.internals.ariaInvalid = field === null && isInvalid ? "true" : null;
-    if (field === null) {
-      return;
-    }
-    const descriptions = [
-      ...referencedElements(this.interaction, "aria-describedby", this),
-      ...this.fieldDescriptions(),
-      ...(hasMessages ? [this.#messages] : []),
-    ];
-    // An empty list would leave an empty attribute on the field.
-    field.ariaDescribedByElements =
-      descriptions.length === 0 ? null : descriptions;
-    field.ariaInvalid = isInvalid
-      ? "true"
-      : this.interaction.getAttribute("aria-invalid");
+      messages.length === 0 ? null : messages;
+    this.internals.ariaInvalid = isInvalid ? "true" : null;
   }
 
   /**
@@ -471,27 +393,110 @@ export abstract class InteractionElement
   }
 
   /**
-   * The hidden name of a field that content does not name, the locale's
-   * `answer.label`, which the field refers to as `answer-label`; and of one
-   * gap of several in the item, its place among them, those the content names
-   * counted too.
+   * The control beneath an interaction whose answer the candidate replaces and
+   * cannot undo, which takes it back, so that they may still leave the
+   * question unanswered. Where giving the answer again takes more than one
+   * press, `answer` gives what the control then brings back, until the next
+   * answer. There is none where a minimum asks for an answer, nor where the
+   * interaction is only read. Its place is kept while it does not show, so
+   * that nothing beneath it moves.
    */
-  protected answerLabelTemplate() {
-    const { answer } = this.locale.strings;
-    const gaps = [...this.interaction.ownerDocument.querySelectorAll(GAPS)];
-    const place = gaps.indexOf(this.interaction) + 1;
-    return html`<span id="answer-label" lang=${this.locale.language} hidden
-      >${
-        place > 0 && gaps.length > 1
-          ? answer.place(place, gaps.length)
-          : answer.label
-      }</span
-    >`;
+  protected clearTemplate(answer?: () => QtiValue | undefined) {
+    const asksForAnswer = [
+      this.interaction,
+      ...this.interaction.querySelectorAll("[match-min]"),
+    ].some((element) =>
+      MINIMA.some((name) => Number(element.getAttribute(name)) > 0),
+    );
+    if (asksForAnswer || !this.wasOpen) {
+      return nothing;
+    }
+    const isAnswered = this.response !== undefined && !isNull(this.response);
+    const cleared = isAnswered ? undefined : this.#cleared;
+    const strings = this.locale.strings.answer;
+    return html`<button
+      class="provatia-button clear"
+      data-variant="text"
+      ?data-shown=${(isAnswered || cleared !== undefined) && !this.readOnly}
+      lang=${this.locale.language}
+      @click=${(event: MouseEvent) => {
+        this.#takeBack(event, cleared, cleared ? undefined : answer?.());
+      }}
+    >
+      ${cleared === undefined ? strings.clear : strings.restore}
+    </button>`;
   }
 
-  /** The messages of the constraints, shown beneath the interaction. */
+  /** What holds the answer, or else the first control. */
+  get #holder(): HTMLElement | SVGElement | undefined {
+    return [
+      ':checked, [aria-checked="true"]',
+      'input:not([type="file"]), button:not(.clear), [tabindex="0"]',
+    ]
+      .flatMap((selector) =>
+        [this.renderRoot, this].map((root) =>
+          root.querySelector<HTMLElement | SVGElement>(selector),
+        ),
+      )
+      .find((found) => found !== null);
+  }
+
+  /**
+   * Keeps the focus of `focused` in an update, which takes it where it moves
+   * the row of a control. From a control that goes, as the one that clears does
+   * once the interaction closes, and one that belongs to a part of the answer
+   * does with it, it moves to what then holds the answer, or else to the first
+   * control; the page scrolls there where the candidate goes `isByKeyboard`.
+   */
+  #keepFocus(focused: HTMLElement | SVGElement, isByKeyboard: boolean): void {
+    const isHidden = this.readOnly && focused.matches(".clear");
+    if (isHidden || !focused.isConnected) {
+      void this.updateComplete.then(() => {
+        // The press that removed a control has moved the focus by itself.
+        if (isHidden || document.activeElement === document.body) {
+          this.#holder?.focus({ preventScroll: !isByKeyboard });
+        }
+      });
+    } else if (this.shadowRoot?.activeElement !== focused) {
+      focused.focus();
+    }
+  }
+
+  /**
+   * Takes the answer back, and has the control bring back `answer`, if any; or
+   * gives `cleared` again, which it took back. From a control that goes, the
+   * focus moves to what held the answer, or else to the first control; the page
+   * does not scroll there under a pointer.
+   */
+  #takeBack(
+    event: MouseEvent,
+    cleared: QtiValue | undefined,
+    answer: QtiValue | undefined,
+  ): void {
+    const holder = (cleared ?? answer) ? undefined : this.#holder;
+    this.respond(
+      cleared ??
+        responseOf([], "identifier", this.declaration?.cardinality ?? "single"),
+    );
+    this.#cleared = answer;
+    this.tell(({ strings }) =>
+      cleared ? strings.answer.restored : strings.answer.cleared,
+    );
+    // The second of two presses would undo what the first has done.
+    moveFocus(() => {
+      holder?.focus({ preventScroll: event.detail > 0 });
+    });
+  }
+
+  /**
+   * Beneath the interaction, the messages of the constraints, and the status
+   * region that says what {@link tell} was given last.
+   */
   protected messagesTemplate() {
-    return html`<div class="messages"><slot name="messages"></slot></div>`;
+    return html`<div class="messages"><slot name="messages"></slot></div>
+      <span class="told" role="status" lang=${this.locale.language}
+        >${keyed(this.#told, this.#told?.(this.locale))}</span
+      >`;
   }
 
   /** The prompt, shown through its slot, where the interaction has one. */

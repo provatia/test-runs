@@ -181,7 +181,10 @@ function Question({
         />
       ) : (
         <>
-          <ItemShown answered={answered} />
+          <ItemShown
+            answered={answered}
+            files={`/v1/attempts/${attempt}/files`}
+          />
           {filesOf(answered.responses).length === 0 ? null : <UnscannedFiles />}
           {filesOf(answered.responses).map(({ id, name: file = id }) => (
             <FileButton

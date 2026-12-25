@@ -25,12 +25,27 @@ The assessment platform SHALL return to a request with `invigilation:read`, for 
 - **WHEN** another client of the kernel suspends an attempt of an examination that an invigilator has just observed
 - **THEN** an observation shows the attempt suspended within 2 seconds, or as long after as the request takes
 
+### Requirement: Time left before a common end
+Where an examination states `ends_at`, an observation SHALL give no attempt, none of its timed units, and no count more time left than until then, whatever its test allows or was granted, and SHALL give an attempt without a time limit the time until then.
+
+#### Scenario: Started late before a common end
+- **WHEN** an examination's `ends_at` is 12:30, its test takes 100 minutes, and an invigilator observes at 11:40 the one attempt, started at 11:30
+- **THEN** the attempt has 50 minutes left, and not 90, and the most time left in an attempt is 50 minutes
+
+#### Scenario: Time granted before a common end
+- **WHEN** the invigilator grants that attempt 300 seconds at 11:40
+- **THEN** the attempt still has 50 minutes left
+
 ### Requirement: Observed entries found and counted
-An observation SHALL be read a page at a time, filterable by room, by the start of the candidate's name or reference, and by where an entry stands: `waiting` for admission, admitted with its open attempt `suspended` or `writing` it, admitted and `not_started`, or `absent`, `completed`, or `withdrawn`. The assessment platform SHALL count the entries that stand each way, with the most time left in an attempt in progress and the timed units active in the open attempts.
+An observation SHALL be read a page at a time, filterable by room, by the start of the candidate's name or reference, and by where an entry stands: `waiting` for admission, admitted with its open attempt `suspended` or `writing` it, admitted and `not_started`, or `absent`, `refused`, `completed`, or `withdrawn`. The assessment platform SHALL count the entries that stand each way, with the most time left in an attempt in progress and the timed units active in the open attempts.
 
 #### Scenario: Those who stand one way
 - **WHEN** an invigilator observes the entries that stand `suspended` of an examination in which 28 attempts are in progress, 1 is suspended in the kernel, and 1 entry waits
 - **THEN** the suspended one alone is returned, and the counts are 1 waiting, 1 suspended, and 28 writing
+
+#### Scenario: Admitted and not started
+- **WHEN** 1 entry of an examination waits, 1 is admitted whose candidate has not pressed Start, and no attempt is open
+- **THEN** the counts are 1 waiting, 1 not started, and 0 writing
 
 #### Scenario: Candidate found by reference
 - **WHEN** an invigilator observes the entries whose candidate's name or reference starts with `2027-0043` in an examination of the references `2027-0042`, `2027-0043`, and `2027-0044`
@@ -129,7 +144,7 @@ The assessment platform SHALL refuse, with 409 and the code `timed_unit_ended`, 
 - **THEN** the assessment platform refuses with 409 and the code `timed_unit_ended`
 
 ### Requirement: Terminating an attempt
-A request with `invigilation:write` SHALL terminate the open attempt of an entry, which completes it with the responses saved so far. Termination is the measure for misconduct: its attempt has no report (`specs/platform/score-reports` "No report of a terminated attempt") and no rank (`specs/platform/ranks` "No rank of a terminated attempt"). A candidate taken ill is moved instead (`specs/platform/entries` "Moving an entry whose attempt is open").
+A request with `invigilation:write` SHALL terminate the open attempt of an entry, which completes it with the responses saved so far. Termination is the measure for misconduct: its attempt has no report (`specs/platform/score-reports`) and no rank (`specs/platform/ranks`), and its entry makes no further one (`specs/platform/admission` "No attempt after a termination"). A candidate taken ill is moved instead (`specs/platform/entries` "Moving an entry whose attempt is open").
 
 #### Scenario: Candidate removed from the room
 - **WHEN** an invigilator terminates, for a second telephone, an attempt in which 12 of 20 items have a saved response
@@ -198,11 +213,19 @@ The assessment platform SHALL refuse with 409 and the code `examination_closed` 
 - **THEN** the incident is recorded
 
 ### Requirement: Report of an examination
-From an examination's close, the assessment platform SHALL return to a request with `invigilation:read` its report: the attendance list; the releases of its start code, the suspensions, resumptions, grants of time, terminations, incidents, withdrawals, and reinstatements, in the order of their times, each with its actor; and the signatures of "Signing the report". It SHALL refuse the report of an examination not closed with 409 and the code `examination_not_closed`.
+From an examination's close, the assessment platform SHALL return to a request with `invigilation:read` its report: the attendance list; the releases of its start code, the refusals, suspensions, resumptions, grants of time, terminations, incidents, withdrawals, and reinstatements, in the order of their times, each with its actor; and the signatures of "Signing the report". It SHALL refuse the report of an examination not closed with 409 and the code `examination_not_closed`.
 
 #### Scenario: Examination of 40 candidates
 - **WHEN** an examination of 40 entries closes, 37 having completed an attempt, 2 absent, and 1 moved to the make-up examination, with 1 incident and 300 seconds granted to each of the 37 attempts at once
 - **THEN** its report lists the 40 entries with those states, the make-up examination beside the one moved, the incident, and the grant to each of the 37 attempts, each with its time and actor
+
+#### Scenario: Candidate refused at the door
+- **WHEN** an invigilator refuses at 08:10 a candidate without an identity card, who does not come back, and the examination closes
+- **THEN** its report lists the entry as `refused`, and the refusal at 08:10 with the invigilator as its actor
+
+#### Scenario: Candidate refused and then admitted
+- **WHEN** an invigilator refuses a candidate at 08:10 and admits them at 08:20, and they complete their attempt
+- **THEN** the report lists the entry once, as `completed`, and the refusal at 08:10
 
 #### Scenario: Attempt the assessment platform suspended
 - **WHEN** the assessment platform suspended an attempt for a request from outside Safe Exam Browser, and the examination is closed
@@ -211,6 +234,13 @@ From an examination's close, the assessment platform SHALL return to a request w
 #### Scenario: Report before the close
 - **WHEN** an invigilator reads the report of a published examination
 - **THEN** the assessment platform refuses with 409 and the code `examination_not_closed`
+
+### Requirement: Report of a room
+From when the hours of a room are over (`specs/platform/admission` "Hours of a room") and none of its entries waits or is admitted, the assessment platform SHALL return the report of that room: its entries, and the happenings of "Report of an examination" that concern one of them. It SHALL refuse one asked for earlier with 409 and the code `room_not_finished`, and one of a room without an entry with 404.
+
+#### Scenario: Session that is over while another writes
+- **WHEN** the hours of "Bandung 1" end at 08:30, its last candidate completes their attempt at 10:04, and the hours of "Bandung 2" begin at 13:00
+- **THEN** from 10:04 the report of "Bandung 1" lists its entries and what happened to them alone, and that of "Bandung 2" is refused with 409 and the code `room_not_finished`
 
 ### Requirement: Breaks in the record and the report
 The record of an entry and the report of an examination SHALL list each break with the times it started and ended, and what ended it: the candidate, the limit, or a staff member or platform credential by name. The record SHALL give the item the break started at. A break SHALL be no incident.
@@ -234,7 +264,7 @@ The attendance list of a report SHALL give, for each entry, its number, its room
 - **THEN** each entry is given by its number and room, with no name or reference
 
 ### Requirement: Signing the report
-A staff session with `invigilation:write` SHALL sign the report of a closed examination, recording the staff member, the time, and the SHA-256 digest of the report as it stood, without its signatures; a staff member SHALL sign again only once the report has changed since their last signature, which stays. No operation SHALL remove a signature, and a signature by a platform credential SHALL be refused with 403 and the code `staff_member_required`.
+A staff session with `invigilation:write` SHALL sign the report of a closed examination or of a room, recording the staff member, the time, and the SHA-256 digest of that report as it stood, without its signatures; a staff member SHALL sign one again only once it has changed since their last signature of it, which stays. No operation SHALL remove a signature, and a signature by a platform credential SHALL be refused with 403 and the code `staff_member_required`.
 
 #### Scenario: Report signed by the invigilator and the coordinator
 - **WHEN** the invigilator and the coordinator of an examination sign its report at 10:05 and 10:07
@@ -248,12 +278,20 @@ A staff session with `invigilation:write` SHALL sign the report of a closed exam
 - **WHEN** an incident is recorded the day after the invigilator signed, and the invigilator signs again
 - **THEN** the report holds both signatures of the invigilator, the first as made on a report that has changed since, and the second as holding what was signed
 
+#### Scenario: Room signed while another writes
+- **WHEN** the invigilator of "Bandung 1" signs the report of that room at 10:10, an incident is recorded in "Bandung 2" at 14:00, and the examination closes
+- **THEN** the report of the examination gives that signature as one of "Bandung 1" that holds what was signed
+
+#### Scenario: Incident in a room already signed
+- **WHEN** the reports of "Bandung 1" and "Bandung 2" are signed, and an incident is then recorded of an entry in "Bandung 1"
+- **THEN** the signature of "Bandung 1" is given as made on a report that has changed since, and that of "Bandung 2" as holding what was signed
+
 #### Scenario: Signature by a platform credential
 - **WHEN** a platform credential with `invigilation:write` signs the report
 - **THEN** the assessment platform refuses with 403 and the code `staff_member_required`, and the report holds no new signature
 
 ### Requirement: Signatures of the report
-The report SHALL give each signature with the display name its staff member had as they signed, its time, and whether the report still holds what was signed. The name SHALL stay with the signature when the staff member's own is changed or removed, and SHALL go with the examination.
+The report SHALL give each signature with the display name its staff member had as they signed, its time, and whether what was signed still stands; the report of an examination SHALL give those of its rooms too, each with its room. The name SHALL stay with the signature when the staff member's own is changed or removed, and SHALL go with the examination.
 
 #### Scenario: Signer who left
 - **WHEN** an administrator removes the name of a staff member who signed the report of an examination, and later deletes the examination

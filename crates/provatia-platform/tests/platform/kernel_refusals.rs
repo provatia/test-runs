@@ -60,7 +60,7 @@ async fn refusing(kept: Arc<Mutex<Kept>>) -> LocalServer {
         Json(json!({
             "title": "Mars", "qti_identifier": "mars", "root": ROOT, "path": "mars.xml",
             "outcomes": [score], "interactions": [], "context_variables": [], "adaptive_sections": [],
-            "features": [], "vendor_extensions": [], "misfit_rules": [], "items": [],
+            "features": [], "vendor_extensions": [], "misfit_rules": [], "plays_sound": false, "items": [],
         }))
     };
     let read_as = Arc::clone(&kept);

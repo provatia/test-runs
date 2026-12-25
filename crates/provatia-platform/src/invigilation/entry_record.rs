@@ -253,7 +253,7 @@ pub(crate) async fn get(
         .map(|attempt| attempt.id)
         .collect();
     let asked = interventions::list(&mut transaction, entry).await?;
-    let withdrawn = withdrawals::list(&mut transaction, examination, Some(entry)).await?;
+    let withdrawn = withdrawals::list(&mut transaction, &[entry]).await?;
     let moved = moves::list_of_entry(&mut transaction, entry).await?;
     let client = if attempts.is_empty() {
         None

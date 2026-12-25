@@ -2,12 +2,11 @@
 //! by selection and ordering rules, or by a CAT engine.
 
 use crate::diagnostics::Location;
-use crate::element::read::{Attributes, Children, Read, Reporter};
-use crate::element::write::{WriteXml, Writer, WrittenAttributes};
-use crate::element::{ChildField, ElementType, NamedElement, element};
+use crate::element::read::{Children, Read, Reporter};
+use crate::element::write::{WriteXml, Writer};
+use crate::element::{ChildField, element};
 use crate::extension::ExtensionElement;
 use crate::simple_types::{ExtensionAttribute, Identifier, Lexical};
-use crate::xml::{Element, QTI};
 
 /// How the members of a section are chosen and arranged for each test
 /// session.
@@ -74,36 +73,7 @@ pub struct Selection {
     pub location: Location,
 }
 
-impl NamedElement for Selection {
-    const NAME: &'static str = "qti-selection";
-}
-
-impl ElementType for Selection {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let select = attributes.required(reporter, "select");
-        let with_replacement = attributes.optional(reporter, "with-replacement");
-        let extensions = attributes.finish_with_namespaced_extensions(reporter, QTI);
-        let mut children = Children::new(reporter, element);
-        let content = ChildField::read_from(reporter, &mut children);
-        children.finish(reporter);
-        Ok(Self {
-            select: select?,
-            with_replacement: with_replacement?,
-            extensions,
-            content: content?,
-            location: Location::of(element),
-        })
-    }
-
-    fn write_as(&self, writer: &mut Writer, name: &str) {
-        let attributes = WrittenAttributes::new()
-            .with("select", &self.select)
-            .with_optional("with-replacement", self.with_replacement.as_ref())
-            .with_extensions(&self.extensions);
-        writer.children(name, attributes, &[&self.content]);
-    }
-}
+element!(Selection at location = "qti-selection" [select, with_replacement, ..extensions != QTI] { content });
 
 /// A `qti-ordering`: how the members a section selects are arranged.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -120,33 +90,7 @@ pub struct Ordering {
     pub location: Location,
 }
 
-impl NamedElement for Ordering {
-    const NAME: &'static str = "qti-ordering";
-}
-
-impl ElementType for Ordering {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let shuffle = attributes.optional(reporter, "shuffle");
-        let extensions = attributes.finish_with_namespaced_extensions(reporter, QTI);
-        let mut children = Children::new(reporter, element);
-        let content = ChildField::read_from(reporter, &mut children);
-        children.finish(reporter);
-        Ok(Self {
-            shuffle: shuffle?,
-            extensions,
-            content: content?,
-            location: Location::of(element),
-        })
-    }
-
-    fn write_as(&self, writer: &mut Writer, name: &str) {
-        let attributes = WrittenAttributes::new()
-            .with_optional("shuffle", self.shuffle.as_ref())
-            .with_extensions(&self.extensions);
-        writer.children(name, attributes, &[&self.content]);
-    }
-}
+element!(Ordering at location = "qti-ordering" [shuffle, ..extensions != QTI] { content });
 
 /// A `qti-adaptive-selection`: the CAT engine that chooses a section's
 /// items through the API of CAT 1.0, and the documents given to it.

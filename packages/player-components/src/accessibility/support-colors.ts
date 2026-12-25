@@ -16,20 +16,22 @@ export function colorOf(text: string | null | undefined): string | undefined {
 /**
  * The colours the candidate's document gives the text and its background, each
  * where a support turned on gives it: those of `invert-display-polarity` over
- * those of `text-appearance`.
+ * those of `text-appearance`, which it exchanges where it gives none itself.
  */
 export function supportColors(supports: ActiveSupports): {
   readonly foreground: string | undefined;
   readonly background: string | undefined;
 } {
-  const polarity = elementOf(supports, "invert-display-polarity");
   const appearance = elementOf(supports, "text-appearance");
-  return {
-    foreground:
-      colorOf(polarity?.getAttribute("foreground")) ??
-      colorOf(childText(appearance, "font-color")),
-    background:
-      colorOf(polarity?.getAttribute("background")) ??
-      colorOf(childText(appearance, "background-color")),
-  };
+  const text = colorOf(childText(appearance, "font-color"));
+  const ground = colorOf(childText(appearance, "background-color"));
+  if (!supports.names.has("invert-display-polarity")) {
+    return { foreground: text, background: ground };
+  }
+  const polarity = elementOf(supports, "invert-display-polarity");
+  const foreground = colorOf(polarity?.getAttribute("foreground"));
+  const background = colorOf(polarity?.getAttribute("background"));
+  return foreground === undefined && background === undefined
+    ? { foreground: ground, background: text }
+    : { foreground: foreground ?? text, background: background ?? ground };
 }

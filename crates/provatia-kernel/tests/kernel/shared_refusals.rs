@@ -13,6 +13,8 @@ use crate::support::endpoints::EveryEndpoint;
 use crate::support::operations::Kind;
 
 /// kernel/access#Suspended tenant
+/// kernel/access#Asset URL of a suspended tenant
+/// kernel/access#Candidate of a suspended tenant
 #[tokio::test]
 async fn every_endpoint_that_takes_a_tenants_secret_refuses_a_suspended_tenant() {
     let installation = Installation::new().await;

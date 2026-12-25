@@ -37,6 +37,10 @@ const POOL_SIZE: u32 = 3;
 /// that nothing can use.
 const REMOVAL_TIMEOUT: Duration = Duration::from_mins(10);
 
+/// Takes the use of its schema from every role that is not given it, as
+/// whoever hardens a database does.
+const HARDENED: &str = "REVOKE ALL ON SCHEMA public FROM PUBLIC";
+
 /// An empty database created for one test, and dropped when this is
 /// dropped.
 #[derive(Debug)]
@@ -95,6 +99,7 @@ impl TestDatabase {
         let name = TestRun::of(&server).new_name();
         let mut url = Url::parse(&server).unwrap_or_else(|_| panic!("{SERVER} is a URL"));
         url.set_path(&name);
+        let as_superuser = url.to_string();
         // Dropped from here on, whichever statement below fails.
         let mut database = Self {
             server,
@@ -130,6 +135,9 @@ impl TestDatabase {
                 .await
                 .unwrap_or_else(|error| panic!("the test database {name} is not created: {error}"));
         }
+        execute_on_server(&as_superuser, HARDENED.to_owned(), TOTAL_TIMEOUT)
+            .await
+            .unwrap_or_else(|error| panic!("the test database {name} is not hardened: {error}"));
         database.url = url.into();
         if let Ok(shift) = std::env::var(CLOCK_SHIFT)
             && !shift.is_empty()

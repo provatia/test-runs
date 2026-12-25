@@ -23,11 +23,12 @@ interface OpenQuestion extends ItemQuestions {
  * The page that comes before the end of the test, or of a test part that
  * another follows: the questions that are unanswered or flagged, each with a
  * control that opens it, or that more follow in a part that has no list of
- * them; what the end changes; the control that ends; and the
- * way back to the question that was on screen. It is the confirmation that
- * WCAG 2.2 success criterion 3.3.4 asks of a page that submits a test.
- * In a part navigated in linear mode it also comes before the next question
- * where the one on screen is not answered.
+ * them; what the end changes; the control that ends; and the way back to the
+ * question that was on screen. It is the confirmation that WCAG 2.2 success
+ * criterion 3.3.4 asks of a page that submits a test. In a part navigated in
+ * linear mode it also comes before the next question where the one on screen is
+ * not answered.
+ *
  * Where the end waits for every answer and a question listed is not answered,
  * it offers no control that ends, and says that the end comes once each is
  * answered, or with the time.

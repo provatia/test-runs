@@ -4,11 +4,13 @@
 
 use provatia_platform::staff::totp::{self, DIGITS};
 use provatia_service_testing::http_client;
-use reqwest::header::WWW_AUTHENTICATE;
-use reqwest::{StatusCode, Url};
+use reqwest::header::{COOKIE, SET_COOKIE, WWW_AUTHENTICATE};
+use reqwest::{Method, StatusCode, Url};
 use serde_json::{Value, json};
 
-use crate::instance::{Instance, PASSWORD, PUBLIC_URL, SendChecked, code_now, disclosed};
+use crate::instance::{
+    Instance, PASSWORD, PUBLIC_URL, SendChecked, code_now, disclosed, session_of,
+};
 use crate::support::{
     KERNEL, audit_trail, create_administrator, enrolled_administrator, invitation,
     reset_by_command, staff_member_id, stored_hash,
@@ -231,6 +233,76 @@ async fn an_enrollment_confirmed_by_a_code_completes_and_discloses_the_secret_on
         StatusCode::UNAUTHORIZED,
         "the link is used up"
     );
+}
+
+/// platform/sign-in#First screen after the set-up
+/// platform/sign-in#Enrolment confirmed a second time
+#[tokio::test]
+async fn an_enrollment_signs_its_staff_member_in_once() {
+    let instance = Instance::start(KERNEL).await;
+    let secret = invitation(&instance, "ani@example.org").await;
+    instance.set_password(&secret, PASSWORD).await;
+    let enrollment: Value = instance.start_enrollment(&secret).await.json();
+    assert_eq!(enrollment["organization_name"], "Northfield");
+    assert_eq!(enrollment["roles"], json!(["administrator"]));
+    let code = code_now(&disclosed(&enrollment));
+
+    let confirmed = instance.confirm_enrollment(&secret, &code).await;
+    let again = instance.confirm_enrollment(&secret, &code).await;
+
+    let me = instance.read("/v1/me", &session_of(&confirmed)).await;
+    assert_eq!(me["email_address"], "ani@example.org");
+    let actions: Vec<String> = audit_trail(&instance)
+        .await
+        .into_iter()
+        .map(|(_, action, _)| action)
+        .collect();
+    assert_eq!(
+        actions[actions.len() - 2..],
+        ["staff.enroll", "staff.sign_in"]
+    );
+    assert_eq!(again.status(), StatusCode::UNAUTHORIZED);
+    assert!(!again.headers().contains_key(SET_COOKIE));
+}
+
+/// platform/sign-in#Colleague set up on the same computer
+#[tokio::test]
+async fn an_enrollment_ends_the_session_its_browser_held() {
+    let instance = Instance::start(KERNEL).await;
+    let rina = enrolled_administrator(&instance, "rina@example.org").await;
+    let former = instance.signed_in(&rina).await;
+    let secret = invitation(&instance, "ani@example.org").await;
+    instance.set_password(&secret, PASSWORD).await;
+    let totp_secret = disclosed(&instance.start_enrollment(&secret).await.json());
+
+    let confirm = async |code: &str| {
+        instance
+            .request(Method::POST, "/v1/sign-in-link/enrollment/confirmation")
+            .bearer_auth(&secret)
+            .header(COOKIE, format!("__Host-provatia-staff-session={former}"))
+            .json(&json!({ "code": code }))
+            .send_checked()
+            .await
+    };
+    let refused = confirm("no code").await;
+    assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(
+        instance.get("/v1/me", &former).await.status(),
+        StatusCode::OK
+    );
+
+    let confirmed = confirm(&code_now(&totp_secret)).await;
+    assert_eq!(confirmed.status(), StatusCode::NO_CONTENT);
+    assert_eq!(
+        instance.get("/v1/me", &former).await.status(),
+        StatusCode::UNAUTHORIZED
+    );
+    let signed_out = audit_trail(&instance)
+        .await
+        .iter()
+        .filter(|(_, action, _)| action == "staff.sign_out")
+        .count();
+    assert_eq!(signed_out, 1);
 }
 
 /// platform/sign-in#Code of the enrolment used again

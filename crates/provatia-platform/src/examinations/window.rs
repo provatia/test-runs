@@ -48,6 +48,19 @@ impl Window {
         }
     }
 
+    /// The window from `opens_at` to `closes_at`, with the same end.
+    pub(super) const fn with_hours(
+        self,
+        opens_at: OffsetDateTime,
+        closes_at: OffsetDateTime,
+    ) -> Self {
+        Self {
+            opens_at,
+            closes_at,
+            ..self
+        }
+    }
+
     /// When an access code is first accepted.
     pub(crate) const fn opens_at(self) -> OffsetDateTime {
         self.opens_at

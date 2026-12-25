@@ -6,7 +6,7 @@
  * which would do the same twice, and waits its turn in a list, where it is of
  * another row. A change is made on what the screen read, and is refused when
  * someone changed it since, which the screen then reads again
- * (`specs/platform/staff-interface/actions` "An act is on what was shown").
+ * (`specs/platform/staff-interface/actions` "A colleague's change first").
  */
 import type { Answer, RequestOptions } from "@provatia/platform-client";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -92,8 +92,8 @@ export interface Operation {
   ) => Promise<CarriedOut<Blob> | undefined>;
   /**
    * Refuses the fields of the JSON pointers `fields` as the API would, for
-   * a value the screen cannot send, such as a date left half entered; with
-   * no field, forgets the last refusal.
+   * a value the screen cannot send, such as a context variable without a
+   * name; with no field, forgets the last refusal.
    */
   readonly refuse: (...fields: readonly string[]) => void;
   /** Refuses a file the screen found that the browser no longer reads. */

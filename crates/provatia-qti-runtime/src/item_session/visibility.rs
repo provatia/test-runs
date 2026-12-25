@@ -145,11 +145,17 @@ fn choices(body: &ItemBody) -> BTreeMap<Identifier, BTreeSet<Identifier>> {
     choices
 }
 
-/// The visibilities of the parts around each interaction of an item, which
-/// decide whether the candidate can operate it, by each response variable
-/// it binds, found once, when the item's content is built.
+/// What a variable shows or hides of an item, found once, when the item's
+/// content is built.
 #[derive(Debug, Clone, Default)]
-pub(crate) struct Visibilities(BTreeMap<Identifier, Vec<Visibility>>);
+pub(crate) struct Visibilities {
+    /// The visibilities of the parts around each interaction, which decide
+    /// whether the candidate can operate it, by each response variable it
+    /// binds.
+    around: BTreeMap<Identifier, Vec<Visibility>>,
+    /// Whether the body holds a part that a variable shows or hides.
+    any: bool,
+}
 
 impl Visibilities {
     /// The visibilities of the interactions of `item`.
@@ -162,10 +168,11 @@ impl Visibilities {
             let Some(visibility) = Visibility::of(part) else {
                 return;
             };
+            visibilities.any = true;
             part.visit_content(&mut |inner| {
                 for response in bound(inner) {
                     visibilities
-                        .0
+                        .around
                         .entry(response.clone())
                         .or_default()
                         .push(visibility.clone());
@@ -173,6 +180,11 @@ impl Visibilities {
             });
         });
         visibilities
+    }
+
+    /// Whether a variable shows or hides a part of the item.
+    pub(crate) fn any(&self) -> bool {
+        self.any
     }
 
     /// Whether the candidate can operate the interaction bound to
@@ -183,7 +195,7 @@ impl Visibilities {
         response: &Identifier,
         value: impl Fn(&Identifier) -> Option<Cow<'v, VariableValue>> + Copy,
     ) -> bool {
-        self.0
+        self.around
             .get(response)
             .into_iter()
             .flatten()

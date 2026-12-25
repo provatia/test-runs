@@ -299,13 +299,6 @@ function styleOf(
   return style;
 }
 
-/** A word the keyboard chooses: its region, by index, and its passage. */
-interface Word {
-  readonly region: number;
-  readonly start: number;
-  readonly end: number;
-}
-
 /** A passage of a region, by index, from `start` to `end`. */
 interface Passage {
   readonly region: number;
@@ -315,7 +308,7 @@ interface Passage {
 
 /** The words the keyboard chooses among, and those chosen, by index. */
 interface Choosing {
-  readonly words: readonly Word[];
+  readonly words: readonly Passage[];
   anchor: number;
   focus: number;
   readonly layout: HTMLElement;
@@ -378,14 +371,19 @@ export class Highlights {
   /**
    * Follows the presses of the page, until `signal` is aborted, as when
    * the item renderer leaves it: the text selected as the pointer goes
-   * down, and a key, after which what is selected then counts. The next
-   * press, once it is whole, takes away a status that is shown.
+   * down, which outside the open note closes it, and a key, after which what
+   * is selected then counts. The next press, once it is whole, takes away a
+   * status that is shown.
    */
   listen(signal: AbortSignal): void {
     document.addEventListener(
       "pointerdown",
-      () => {
+      (event) => {
         this.#pressed = this.#selected();
+        const panel = this.#panel();
+        if (panel !== null && !event.composedPath().includes(panel)) {
+          this.#close(false);
+        }
       },
       { capture: true, signal },
     );
@@ -479,31 +477,29 @@ export class Highlights {
     }
   }
 
-  /** Closes the open note when the candidate points outside it. */
-  readonly #onPointer = (event: PointerEvent): void => {
-    if (!event.composedPath().some((target) => target === this.#panel())) {
-      this.#close(false);
-    }
-  };
-
-  /** The passage the candidate selected in a region shown, if any. */
+  /**
+   * The passage the candidate selected in a region shown, if any: that of the
+   * region their selection starts in, or, where it starts above them, ends in.
+   */
   #selected(): Passage | undefined {
     const roots = this.#view?.regions.map(({ root }) => root) ?? [];
     const range = selectedRange(roots);
-    const region = roots.findIndex(
-      (root) => range !== undefined && root.contains(range.start[0]),
-    );
+    if (range === undefined) {
+      return undefined;
+    }
+    const regionOf = ([node]: readonly [Node, number]) =>
+      roots.findIndex((root) => root.contains(node));
+    const [first, last] = [regionOf(range.start), regionOf(range.end)];
+    const region = first === -1 ? last : first;
     const root = roots[region];
-    if (range === undefined || root === undefined) {
+    if (root === undefined) {
       return undefined;
     }
     const text = regionText(root);
     return {
       region,
-      start: offsetIn(text, ...range.start),
-      end: root.contains(range.end[0])
-        ? offsetIn(text, ...range.end)
-        : text.text.length,
+      start: first === region ? offsetIn(text, ...range.start) : 0,
+      end: last === region ? offsetIn(text, ...range.end) : text.text.length,
     };
   }
 
@@ -512,7 +508,7 @@ export class Highlights {
     return this.#shown.querySelector('[part="highlight"]');
   }
 
-  /** The highlights of the region at `index` shown, in the order of the text. */
+  /** The highlights shown of the region at `index`, in the order of the text. */
   #highlightsOf(index: number): Highlight[] {
     const shown = this.#view?.regions[index];
     if (shown === undefined) {
@@ -525,8 +521,8 @@ export class Highlights {
 
   /**
    * Asks the host to highlight what `passage` holds that no highlight
-   * does, and says what was highlighted, or that the attempt holds as many
-   * highlights as it may.
+   * does, and says what was highlighted, or that there is nothing, as in a
+   * control, or that the attempt holds as many highlights as it may.
    */
   #highlightPassage(passage: Passage): void {
     const view = this.#view;
@@ -544,11 +540,12 @@ export class Highlights {
           text.slice(highlight.start, highlight.end) === highlight.text,
       ),
     );
+    const { words } = view;
     const [first] = added;
     if (first === undefined) {
+      this.#show(words.nothing);
       return;
     }
-    const { words } = view;
     if (view.highlights.length + added.length > MAX_HIGHLIGHTS) {
       this.#show(words.full(MAX_HIGHLIGHTS));
       return;
@@ -611,7 +608,7 @@ export class Highlights {
     });
     const range = document.createRange();
     let firstInSight: number | undefined;
-    const words: Word[] = [];
+    const words: Passage[] = [];
     view.regions.forEach(({ root }, region) => {
       const { runs } = regionText(root);
       for (const { start: from, text } of unbrokenTexts(runs)) {
@@ -761,11 +758,11 @@ export class Highlights {
           : inRegion.at(-1);
     const [first, second] = [anchor ?? focus, focus].sort(
       (one, other) => one.start - other.start,
-    ) as [Word, Word];
+    ) as [Passage, Passage];
     return { region: focus.region, start: first.start, end: second.end };
   }
 
-  /** Draws the words chosen, says them, and has the last one moved to in sight. */
+  /** Draws the words chosen, says them, and has the last moved to in sight. */
   #chosen(): void {
     const choosing = this.#choosing;
     const passage = this.#chosenPassage();
@@ -807,7 +804,6 @@ export class Highlights {
   /** Opens the note of the highlight `id`. */
   #openNote(id: HighlightId): void {
     this.#open = id;
-    document.addEventListener("pointerdown", this.#onPointer);
     this.#draw();
     const panel = this.#panel();
     panel?.scrollIntoView({ block: "nearest" });
@@ -825,7 +821,6 @@ export class Highlights {
   #close(isReturning: boolean): void {
     const id = this.#open;
     this.#open = undefined;
-    document.removeEventListener("pointerdown", this.#onPointer);
     this.#draw();
     if (isReturning && id !== undefined) {
       moveFocus(() => this.#control(id)?.focus());
@@ -992,7 +987,7 @@ export class Highlights {
           role="status"
           lang=${language}
         >
-          ${this.#status}
+          <bdi>${this.#status}</bdi>
         </p>
         <p
           id="highlight-keys"
@@ -1001,7 +996,7 @@ export class Highlights {
           ?hidden=${this.#choosing === undefined}
           lang=${language}
         >
-          ${words.keys}
+          <bdi>${words.keys}</bdi>
         </p>
         ${
           open === undefined
@@ -1019,7 +1014,7 @@ export class Highlights {
                   }
                 }}
               >
-                <p id="highlight-title">${words.named(open.text)}</p>
+                <p id="highlight-title"><bdi>${words.named(open.text)}</bdi></p>
                 ${
                   hasNotes
                     ? html`<div class="provatia-field">
@@ -1046,12 +1041,14 @@ export class Highlights {
                           id="highlight-device"
                           class="provatia-field-description"
                         >
-                          ${words.onDevice}
+                          <bdi>${words.onDevice}</bdi>
                         </p>
                         <p id="highlight-full" role="status">
                           ${
                             open.note.length >= MAX_NOTE_LENGTH
-                              ? words.noteFull(MAX_NOTE_LENGTH)
+                              ? html`<bdi
+                                  >${words.noteFull(MAX_NOTE_LENGTH)}</bdi
+                                >`
                               : nothing
                           }
                         </p>

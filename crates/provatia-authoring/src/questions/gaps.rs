@@ -39,7 +39,7 @@ pub const MAX_DASHES: u32 = 20;
 
 /// The elements that hold blocks and words, but no gap of a bank itself: it
 /// stands there in a `span`.
-const NO_GAP_IN: [&str; 14] = [
+const GAPS_IN_SPANS: [&str; 14] = [
     "article",
     "aside",
     "caption",
@@ -361,7 +361,7 @@ impl Gaps {
 /// `element` with a `span` around each gap that it cannot hold itself, if
 /// it holds one.
 fn with_gaps_in_spans(element: &Element) -> Option<Element> {
-    changed_where_no_gap_is(element, |child| {
+    changed_where_gaps_are_in_spans(element, |child| {
         (child.name == GAP).then(|| Element::new("span").child(child.clone()))
     })
 }
@@ -369,7 +369,7 @@ fn with_gaps_in_spans(element: &Element) -> Option<Element> {
 /// `element` without the `span` around each gap that it cannot hold itself,
 /// if it holds one.
 fn without_spans_of_gaps(element: &Element) -> Option<Element> {
-    changed_where_no_gap_is(element, |child| match child.content.as_slice() {
+    changed_where_gaps_are_in_spans(element, |child| match child.content.as_slice() {
         [Node::Element(gap)]
             if child.name == "span" && child.attributes.is_empty() && gap.name == GAP =>
         {
@@ -379,20 +379,20 @@ fn without_spans_of_gaps(element: &Element) -> Option<Element> {
     })
 }
 
-/// `element`, if it can hold no gap, with each child replaced by what
-/// `change` gives for it, and those below likewise; `None` where it can.
-fn changed_where_no_gap_is(
+/// `element`, if a gap stands in a `span` there, with each child replaced by
+/// what `change` gives for it, and those below likewise; `None` otherwise.
+fn changed_where_gaps_are_in_spans(
     element: &Element,
     change: impl Fn(&Element) -> Option<Element> + Copy,
 ) -> Option<Element> {
-    if !NO_GAP_IN.contains(&element.name.as_str()) {
+    if !GAPS_IN_SPANS.contains(&element.name.as_str()) {
         return None;
     }
     let content = element.content.iter().map(|node| match node {
         Node::Element(child) => Node::Element(change(child).unwrap_or_else(|| child.clone())),
         Node::Text(_) => node.clone(),
     });
-    let below = |child: &Element| changed_where_no_gap_is(child, change);
+    let below = |child: &Element| changed_where_gaps_are_in_spans(child, change);
     Some(Element {
         content: replaced(content.collect(), &mut |child| below(child)),
         ..element.clone()

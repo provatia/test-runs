@@ -10,6 +10,7 @@ import type {
   CandidateResult,
   CandidatesRead,
   Choice,
+  EndedEntryToken,
   RankOfEntry,
 } from "@provatia/platform-client";
 
@@ -17,7 +18,11 @@ import type {
 export type EntryRefusal =
   | {
       readonly reason:
-        "unknownCode" | "withdrawn" | "noAttemptLeft" | "unavailable";
+        | "unknownCode"
+        | "withdrawn"
+        | "noAttemptLeft"
+        | "terminated"
+        | "unavailable";
     }
   /** The entry token, not a code: 12 hours have passed since its issue. */
   | { readonly reason: "expired" }
@@ -28,8 +33,10 @@ export type EntryRefusal =
     }
   | {
       readonly reason: "notOpen";
-      /** When the examination opens, an RFC 3339 time. */
+      /** When the candidate may enter, an RFC 3339 time. */
       readonly opensAt: string;
+      /** The room they sit in, where they have one. */
+      readonly room: string | undefined;
     }
   | {
       /** The entry was moved to another examination, which has its own code. */
@@ -119,8 +126,10 @@ export interface EndView {
    * kernel has answered for the last of them.
    */
   readonly allSaved: boolean;
-  /** What the candidate reads once the result is released, if it is known. */
-  readonly candidatesRead: CandidatesRead | undefined;
+  /** The entry, or how its token ended, as last read, if it was. */
+  readonly entry: CandidateEntry | EndedEntryToken | undefined;
+  /** When the attempt ended, where the page showed it. */
+  readonly endedAt?: string;
   /**
    * Where the result is released as the attempt is completed: the result,
    * once it is read, or `"awaited"` until then.
@@ -130,8 +139,6 @@ export interface EndView {
   readonly choice?: CandidateResult;
   /** What the candidate chose. */
   readonly chosen?: Choice;
-  /** Whether the examination is taken in Safe Exam Browser. */
-  readonly inSafeExamBrowser?: boolean;
 }
 
 /** The result page. */

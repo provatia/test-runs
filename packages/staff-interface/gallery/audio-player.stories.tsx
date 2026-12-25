@@ -30,7 +30,7 @@ const META: Meta<typeof AudioPlayer> = {
     forwardLabel: "Forward 10 seconds",
     placeText: (reached, length) => `${reached} of ${length}`,
     unplayableText:
-      "This browser cannot play this recording. Save it, and play it in another browser.",
+      "This browser cannot play this recording. Play it in another browser.",
   },
 };
 

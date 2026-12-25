@@ -149,7 +149,7 @@ function ItemCorrection({
   const marked = markedOutcomes(given);
   return (
     <>
-      <ItemShown answered={answered} />
+      <ItemShown answered={answered} files={`/v1/attempts/${attempt}/files`} />
       <section className="staff-section">
         {marked.length === 1 ? (
           <p className="staff-said">

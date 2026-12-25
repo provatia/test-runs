@@ -2,6 +2,7 @@ import {
   allThroughShadowRoots,
   whenShown,
 } from "@provatia/browser-testing/shadow-roots";
+import { startAttemptOf } from "@provatia/kernel-testing/management";
 import { pnpDocument } from "@provatia/kernel-testing/pnp-document";
 import { PLANETS } from "@provatia/kernel-testing/test-packages";
 import type { ProvatiaItem } from "@provatia/player-components";
@@ -10,7 +11,7 @@ import { userEvent } from "vitest/browser";
 
 import "../../src/index.ts";
 import type { ProvatiaPlayer } from "../../src/index.ts";
-import { openPlayer } from "./placed-player.ts";
+import { endTest, openPlayer, placePlayer } from "./placed-player.ts";
 
 /**
  * A player of an attempt whose candidate's PNP document holds `supports`, or
@@ -83,6 +84,51 @@ test("a support turned off again leaves the item and the player around it as the
   await expect.poll(look).toEqual(before);
 });
 
+/** Presses the toggle of `support` in `element`, once it is shown. */
+async function press(element: ProvatiaPlayer, support: string): Promise<void> {
+  await expect.poll(() => Object.keys(toggles(element))).toContain(support);
+  const toggle = [
+    ...(element.shadowRoot?.querySelectorAll("provatia-support-toggle") ?? []),
+  ].find((shown) => shown.support === support);
+  toggle?.shadowRoot?.querySelector("button")?.click();
+}
+
+/**
+ * player/accessibility#Supports over a reload
+ * player/accessibility#Supports of an attempt that ended
+ */
+test("the supports a candidate turned on and off stay so on the device until the attempt ends", async () => {
+  const { attempt, candidateSessionToken } = await startAttemptOf(PLANETS, {
+    pnpDocument: pnpDocument(
+      "<high-contrast/><line-reader/><activate-at-initialization-set><high-contrast/></activate-at-initialization-set><activate-as-option-set><line-reader/></activate-as-option-set>",
+    ),
+  });
+  const key = `provatia-supports:${attempt}`;
+  const first = placePlayer(candidateSessionToken);
+  await press(first, "high-contrast");
+  await press(first, "line-reader");
+  const changed = { "high-contrast": false, "line-reader": true };
+  await expect.poll(() => toggles(first)).toEqual(changed);
+  first.remove();
+
+  const second = placePlayer(candidateSessionToken);
+  await whenShown(second, "[data-choice-identifier]");
+  expect(toggles(second)).toEqual(changed);
+  expect([
+    ...(second.shadowRoot?.querySelector("provatia-item")?.supports.names ??
+      []),
+  ]).toEqual(["line-reader"]);
+  expect(second.hasAttribute("data-provatia-variant")).toBe(false);
+  expect(localStorage.getItem(key)).not.toBeNull();
+  await endTest(second);
+  await expect.poll(() => localStorage.getItem(key)).toBeNull();
+  await press(second, "line-reader");
+  await expect
+    .poll(() => toggles(second))
+    .toEqual({ "high-contrast": false, "line-reader": false });
+  expect(localStorage.getItem(key)).toBeNull();
+});
+
 /** player/accessibility#Prohibited support */
 /** player/accessibility#Spell checking prohibited */
 test.for([
@@ -102,13 +148,17 @@ test.for([
   },
 );
 
+/** player/accessibility#Support assigned in no support set */
 /** player/accessibility#Support not mentioned */
-test("a support the PNP document holds and names in no support set is neither on nor offered, and no other is", async () => {
-  const { element, item } = await firstItemShown(
-    '<magnification><all-content zoom-amount="2"/></magnification>',
-  );
-  expect([...item.supports.names]).toEqual([]);
-  expect(toggles(element)).toEqual({});
+test("the choices of the first item are masked for a candidate whose PNP document holds answer masking and no support set, who may turn that support off, and no other is offered", async () => {
+  const { element } = await firstItemShown("<answer-masking/>");
+  const masked = () =>
+    allThroughShadowRoots(element.shadowRoot ?? element, "[data-reveal]")
+      .length;
+  expect(masked()).toBeGreaterThan(1);
+  expect(toggles(element)).toEqual({ "answer-masking": true });
+  await userEvent.click(await whenShown(element, '[part="toggle"]'));
+  await expect.poll(masked).toBe(0);
 });
 
 /** player/accessibility#Spoken through the screen reader */
@@ -167,6 +217,25 @@ function tokensOfVariant(variant: string): string[] {
     );
   return [...(rule?.style ?? [])].filter((name) => name.startsWith("--"));
 }
+
+/** player/accessibility#High-contrast theme */
+test("the first question is in the high-contrast variant from the first frame that shows it", async () => {
+  const element = await openPlayer(PLANETS, {
+    pnpDocument: pnpDocument(
+      "<high-contrast/><activate-at-initialization-set><high-contrast/></activate-at-initialization-set>",
+    ),
+  });
+  const choices = () =>
+    allThroughShadowRoots(
+      element.shadowRoot ?? element,
+      "[data-choice-identifier]",
+    );
+  expect(choices()).toEqual([]);
+  while (choices().length === 0) {
+    await new Promise(requestAnimationFrame);
+  }
+  expect(element.getAttribute("data-provatia-variant")).toBe("high-contrast");
+});
 
 /** player/accessibility#High-contrast theme */
 test("a player whose PNP document activates high contrast renders every component with the high-contrast variant's token values", async () => {

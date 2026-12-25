@@ -130,3 +130,32 @@ fn an_element_of_another_namespace_after_the_companion_materials_is_kept() {
         )
     );
 }
+
+/// qti/content-inspection#Calculator and two documents
+#[test]
+fn the_companion_materials_of_an_item_are_listed_by_kind_with_what_they_are_called() {
+    let nameless = "<qti-digital-material><qti-file-href>maps/moons.png</qti-file-href></qti-digital-material>";
+    let item = COMPANION.replace(
+        "<qti-physical-material>",
+        &format!("{nameless}<qti-physical-material>"),
+    );
+    let item = AssessmentItem::read(&item).expect("the item reads");
+    let materials = item.companion_materials_info.expect("its materials");
+    let listed: Vec<(&str, Option<&str>)> = materials
+        .materials()
+        .map(|(kind, name)| (kind.token(), name))
+        .collect();
+    assert_eq!(
+        listed,
+        [
+            ("calculator", Some("A scientific calculator")),
+            ("rule", Some("A ruler in centimetres")),
+            ("rule", Some("A ruler in inches")),
+            ("protractor", Some("A protractor in degrees")),
+            ("protractor", Some("A protractor in radians")),
+            ("digital_material", Some("A map of Mars")),
+            ("digital_material", None),
+            ("physical_material", Some("A globe of Mars")),
+        ]
+    );
+}

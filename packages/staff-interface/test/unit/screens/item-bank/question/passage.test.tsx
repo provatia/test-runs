@@ -66,6 +66,26 @@ test("a passage half written is there after the browser was killed, and is saved
   await expect.poll(() => window.location.pathname).toBe("/item-bank/itm_1");
 });
 
+/** platform/questions#Imported item without a language */
+test("an imported passage without a language is saved in that of a new one", async () => {
+  let sent: unknown;
+  const passage = { title: "The rivers of Mars", text: "<p>Mars is dry.</p>" };
+  answerRequests((path, body) => {
+    if (path === "/v1/passages/stm_1/versions") {
+      sent = JSON.parse(body ?? "");
+      return Response.json({ id: "stm_1", version: 2 }, { status: 201 });
+    }
+    return path === "/v1/passages/stm_1"
+      ? { id: "stm_1", version: 1, root: "root_1", path: "p", passage }
+      : { data: [] };
+  });
+  const { host } = await open("/item-bank/stm_1/revision");
+  await expect.poll(() => host.querySelector("[role=textbox]")).not.toBeNull();
+  press(buttonOf(host, ENGLISH.saveChange));
+  await expect.poll(() => sent).toBeDefined();
+  expect(sent).toEqual({ ...passage, language: "en", version: 1 });
+});
+
 test("a picture of a question about a passage is stored in the root of the passage, where the question is", async () => {
   let storedAt = "";
   answerRequests((path) => {

@@ -2,19 +2,17 @@
  * The parts of the screen check of the assessment platform's interfaces
  * that a Playwright test of a screen runs on its page: the variants of the
  * default theme the screen is shown in, the axe-core rules of WCAG 2.2
- * level AA, the horizontal scrolling of the page, the controls that lie over
- * each other, the strings it shows,
- * and the requests it makes, each to an endpoint of the published API
- * description.
+ * level AA, the strings it shows, and the requests it makes, each to an
+ * endpoint of the published API description.
  */
 import { readFileSync } from "node:fs";
-import { AxeBuilder } from "@axe-core/playwright";
 import { expect, type Locator, type Page } from "@playwright/test";
+import { layoutFailures } from "@provatia/browser-testing/layout";
 import {
   type AcceptedIncomplete,
-  WCAG_TAGS,
   type WcagFinding,
   wcagFindings,
+  wcagResults,
 } from "@provatia/browser-testing/wcag";
 import { kernelUrl } from "@provatia/kernel-testing/environment";
 import { type Variant, VARIANTS } from "@provatia/tokens";
@@ -185,95 +183,13 @@ export async function wcagFailures(
   const failures: Partial<Record<Variant, WcagFinding[]>> = {};
   for (const variant of VARIANTS) {
     await showVariant(page, variant);
-    const found = wcagFindings(
-      await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze(),
-      accepted,
-    );
+    const found = wcagFindings(await wcagResults(page), accepted);
     if (found.length > 0) {
       failures[variant] = found;
     }
   }
   await showVariant(page, "light");
   return failures;
-}
-
-/**
- * Whether the page scrolls horizontally in its viewport, with its text as it
- * is or enlarged to 200%.
- */
-export async function scrollsHorizontally(page: Page): Promise<boolean> {
-  return page.evaluate(() => {
-    const root = document.documentElement;
-    const scrolls = () => root.scrollWidth > root.clientWidth;
-    const { fontSize } = root.style;
-    const asItIs = scrolls();
-    root.style.fontSize = "200%";
-    const enlarged = scrolls();
-    root.style.fontSize = fontSize;
-    return asItIs || enlarged;
-  });
-}
-
-/**
- * The pairs of controls of `page` of which one lies over a part of the other,
- * by their names, so that a press meant for one reaches the other. What is
- * opened over the page, or stays in place as it scrolls, is compared with
- * what stands in it alone.
- */
-export async function overlappingControls(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
-    /** The pixels by which edges that touch may differ in rounding. */
-    const ROUNDING = 1;
-    const layerOf = (element: Element): Element | undefined => {
-      for (
-        let each: Element | null = element;
-        each !== null;
-        each = each.parentElement
-      ) {
-        if (
-          each.matches("dialog, [popover]") ||
-          ["fixed", "sticky"].includes(getComputedStyle(each).position)
-        ) {
-          return each;
-        }
-      }
-      return undefined;
-    };
-    const controls = Array.from(
-      document.querySelectorAll<HTMLElement>(
-        "a[href], button, input, select, summary, textarea, [contenteditable='true']",
-      ),
-    )
-      .filter((element) => element.checkVisibility())
-      .map((element) => ({
-        element,
-        layer: layerOf(element),
-        // A link of two lines has a rectangle for each.
-        boxes: Array.from(element.getClientRects()),
-        name:
-          element.ariaLabel ??
-          (element.textContent.trim() || element.outerHTML.slice(0, 80)),
-      }));
-    return controls.flatMap((one, index) =>
-      controls
-        .slice(index + 1)
-        .filter(
-          (other) =>
-            one.layer === other.layer &&
-            !one.element.contains(other.element) &&
-            one.boxes.some((a) =>
-              other.boxes.some(
-                (b) =>
-                  Math.min(a.right, b.right) - Math.max(a.left, b.left) >
-                    ROUNDING &&
-                  Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) >
-                    ROUNDING,
-              ),
-            ),
-        )
-        .map((other) => `${one.name} / ${other.name}`),
-    );
-  });
 }
 
 /**
@@ -474,9 +390,8 @@ async function skippedHeadings(page: Page): Promise<string[]> {
  * The parts of the screen check that hold of whatever `page` shows: only
  * strings of `strings` and, of the test's data, `data`; headings that skip
  * no level; no failure of an axe-core rule of WCAG 2.2 level AA in any
- * variant, given the undecided results the test accepts, `accepted`; and,
- * 320 CSS pixels wide too, no control over another and no horizontal
- * scrolling.
+ * variant, given the undecided results the test accepts, `accepted`; and no
+ * failure of its layout, 320 CSS pixels wide too.
  */
 export async function checkScreen(
   page: Page,
@@ -487,11 +402,10 @@ export async function checkScreen(
   expect(await stringsOutsideLocale(page, strings, data)).toEqual([]);
   expect(await skippedHeadings(page)).toEqual([]);
   expect(await wcagFailures(page, accepted)).toEqual({});
-  expect(await overlappingControls(page)).toEqual([]);
+  expect(await layoutFailures(page)).toEqual([]);
   const viewport = page.viewportSize();
   await page.setViewportSize({ width: 320, height: 640 });
-  expect(await scrollsHorizontally(page)).toBe(false);
-  expect(await overlappingControls(page)).toEqual([]);
+  expect(await layoutFailures(page)).toEqual([]);
   if (viewport !== null) {
     await page.setViewportSize(viewport);
   }

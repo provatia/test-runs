@@ -2,11 +2,13 @@
 //! changes the session, which a rejected input leaves as it was.
 
 use std::collections::BTreeMap;
+use std::time::Duration;
 
 use provatia_qti::{Identifier, VariableValue};
 
 use super::instance::ItemInstance;
 use super::navigation::Destination;
+use super::timing::Unit;
 use super::{ItemKey, Move, Phase, Plan, TestContent, TestInputError, TestSession};
 use crate::item_session::{ItemContent, ItemInputError, ItemSession, ItemState};
 use crate::time::Timestamp;
@@ -32,9 +34,16 @@ impl TestSession {
     pub fn begin(&mut self, content: &TestContent, at: Timestamp) -> Result<(), TestInputError> {
         self.timed(content, at, |session| {
             session.accept(content)?;
+            let mut is_first = false;
             session.apply_to_item(content, session.position, |session, item| {
+                is_first = session.state() == ItemState::Initial;
                 session.begin(item, at)
             })?;
+            if is_first {
+                let limits = session.limits(content, &Unit::Item(session.position));
+                let minimum = limits.and_then(|limits| limits.minimum);
+                session.item_begun = minimum.map_or(Duration::ZERO, |_| session.test_duration);
+            }
             session.start();
             Ok(())
         })
@@ -299,7 +308,8 @@ impl TestSession {
     /// given before, and reruns outcome processing once, in which an outcome
     /// of the test keeps its score: those of a closed item during the test
     /// or after it has ended, and those of the test, NULL included, once it
-    /// has ended. The items the session presents stay as they are.
+    /// has ended. The items the session presents stay as they are: a test
+    /// part that a pre-condition skipped before the score stays skipped.
     ///
     /// # Errors
     ///
@@ -384,7 +394,8 @@ impl TestSession {
 
     /// Re-evaluates the closed item of `key` against `version`, another
     /// version of its item, as [`ItemSession::reevaluate`] does, during the
-    /// test or after it has ended, and reruns outcome processing; the items
+    /// test or after it has ended, and reruns outcome processing, which reads
+    /// what the version declares, such as its correct responses; the items
     /// the session presents stay as they are. From then on the session runs,
     /// and restores, with content that carries the version
     /// ([`TestContent::with_item_version`]).
@@ -392,9 +403,10 @@ impl TestSession {
     /// # Errors
     ///
     /// Rejects the input for an item the session does not present, as the
-    /// item session rejects it, with content that does not carry the
-    /// version an item was re-evaluated against before, and unless every
-    /// item session was restored.
+    /// item session rejects it, against a version that the content does not
+    /// take, with content that does not carry the version an item was
+    /// re-evaluated against before, and unless every item session was
+    /// restored.
     pub fn reevaluate(
         &mut self,
         content: &TestContent,
@@ -407,11 +419,14 @@ impl TestSession {
             let index = session
                 .position_of(key)
                 .ok_or_else(|| TestInputError::UnknownItem(key.clone()))?;
+            let versioned = content
+                .with_item_version(&key.reference, version.clone())
+                .map_err(TestInputError::ItemVersion)?;
             session.apply_to_item(content, index, |item_session, item| {
                 let delivered = content.delivered_item(&key.reference).unwrap_or(item);
                 item_session.reevaluate(item, delivered, version)
             })?;
-            session.process_outcomes(content);
+            session.process_outcomes(&versioned);
             Ok(())
         })
     }

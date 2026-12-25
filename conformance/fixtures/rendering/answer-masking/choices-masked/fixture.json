@@ -1,5 +1,5 @@
 {
-  "title": "Answer masking hides each choice of a choice interaction until the candidate reveals it, and a revealed choice can be selected",
+  "title": "Answer masking assigned in no support set hides each choice of a choice interaction until the candidate reveals it, and a revealed choice can be selected",
   "features": ["A-8", "Q-2"],
   "sources": [
     {
@@ -11,8 +11,14 @@
       "document": "AccessForAll PNP 3.0 information model",
       "section": "4.1.27 \"answer-masking\" Attribute Description",
       "quote": "Various types of content masking are possible to limit the amount of content rendered when an item is first presented."
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "5.2.9.4 Answer Masking",
+      "quote": "For candidates who are assigned the answer-masking support, the answer-masking tool MUST be turned on by default for the candidate as they begin their testing session"
     }
   ],
+  "interpretations": ["INT-023"],
   "scenarios": ["player/accessibility#Answer masking"],
   "subject": {
     "item": "item.xml",
@@ -53,6 +59,14 @@
       },
       {
         "text": "Earth"
+      },
+      {
+        "role": "radio",
+        "name": "Venus"
+      },
+      {
+        "role": "radio",
+        "name": "Earth"
       }
     ]
   }

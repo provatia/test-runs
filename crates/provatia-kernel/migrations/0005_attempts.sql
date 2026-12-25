@@ -159,7 +159,7 @@ CREATE TABLE attempt_plans (
     item_id      uuid    NOT NULL,
     item_version integer NOT NULL,
     -- The item's instance part of the runtime's serialised test session: its
-    -- place in the test and its seed, which no change alters.
+    -- seed, which no change alters.
     instance     jsonb   NOT NULL,
     PRIMARY KEY (tenant_id, attempt_id, plan_index),
     FOREIGN KEY (tenant_id, attempt_id) REFERENCES attempts (tenant_id, attempt_id)
@@ -215,14 +215,16 @@ CREATE TABLE attempt_deadlines (
     -- claims it after, as when the first stopped.
     claimed_until timestamptz,
     -- How many times in a row its processing has failed: the kernel holds
-    -- the row back, through `claimed_until`, for 1 second after the first
-    -- failure and twice the previous wait after each further one, up to 16
-    -- seconds.
+    -- the row back, through `claimed_until`, for longer each time.
     processing_failures integer NOT NULL DEFAULT 0 CHECK (processing_failures >= 0),
     PRIMARY KEY (tenant_id, attempt_id)
 );
 
 CREATE INDEX attempt_deadlines_due ON attempt_deadlines (due_at);
+-- A claim takes the row it may claim longest, of those that failed or of
+-- those that did not.
+CREATE INDEX attempt_deadlines_claims
+    ON attempt_deadlines ((processing_failures > 0), greatest(due_at, claimed_until));
 
 -- A candidate session token, kept only as its SHA-256 digest.
 CREATE TABLE candidate_session_tokens (

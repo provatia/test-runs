@@ -1,44 +1,36 @@
 //! Grants: the signed values that give a candidate's browser access to the
-//! assets of a delivery for a validity window.
+//! assets of a delivery for the hour they are issued in and the next.
 //!
-//! A grant is written `<tenant>.<delivery>.<window>.<signature>`. The window
-//! is the number of whole window lengths since the Unix epoch, and the
-//! signature is the HMAC-SHA256, in hexadecimal, of the rest under the
-//! tenant's asset key. Every candidate of a delivery receives the same grant
-//! within a window, so a content delivery network serves their repeated
-//! requests.
-
-use std::time::Duration;
+//! A grant is written `<tenant>.<delivery>.<hour>.<signature>`. The hour is
+//! the number of whole hours since the Unix epoch, and the signature is the
+//! HMAC-SHA256, in hexadecimal, of the rest under the tenant's asset key.
+//! Every candidate of a delivery receives the same grant within an hour, so
+//! a content delivery network serves their repeated requests.
 
 use hmac::{Hmac, KeyInit, Mac};
 use sha2::Sha256;
-use time::{OffsetDateTime, PrimitiveDateTime};
+use time::{Duration, OffsetDateTime};
 
 use crate::id::{DeliveryId, TenantId};
 
-/// A grant of access to a delivery's assets during one window.
+/// A grant of access to a delivery's assets, issued in one hour.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Grant {
     /// The tenant the delivery belongs to.
     pub(crate) tenant: TenantId,
     /// The delivery whose assets it grants.
     pub(crate) delivery: DeliveryId,
-    window: u64,
+    hour: i64,
 }
 
 impl Grant {
-    /// The grant of `delivery`'s assets for the window that holds `now`.
+    /// The grant of `delivery`'s assets issued at `now`.
     #[must_use]
-    pub fn current(
-        tenant: TenantId,
-        delivery: DeliveryId,
-        length: Duration,
-        now: OffsetDateTime,
-    ) -> Self {
+    pub fn current(tenant: TenantId, delivery: DeliveryId, now: OffsetDateTime) -> Self {
         Self {
             tenant,
             delivery,
-            window: window_at(length, now),
+            hour: hour_at(now),
         }
     }
 
@@ -57,7 +49,7 @@ impl Grant {
     #[must_use]
     pub(crate) fn parse(text: &str) -> Option<Unverified> {
         let mut parts = text.split('.');
-        let (Some(tenant), Some(delivery), Some(window), Some(signature), None) = (
+        let (Some(tenant), Some(delivery), Some(hour), Some(signature), None) = (
             parts.next(),
             parts.next(),
             parts.next(),
@@ -70,47 +62,31 @@ impl Grant {
             grant: Self {
                 tenant: tenant.parse().ok()?,
                 delivery: delivery.parse().ok()?,
-                window: window.parse().ok()?,
+                hour: hour.parse().ok()?,
             },
             signature: base16ct::lower::decode_vec(signature).ok()?,
         })
     }
 
-    /// Whether the grant is valid at `now`: during its own window and the
-    /// next, so that a URL handed out late in a window keeps working, and
-    /// during the window before its own, so that instances whose clocks
-    /// straddle a window boundary accept each other's grants.
+    /// Whether the grant is valid at `now`: during its own hour and the
+    /// next, so that a URL handed out late in an hour keeps working, and
+    /// during the hour before its own, so that instances whose clocks
+    /// straddle the end of an hour accept each other's grants.
     #[must_use]
-    pub(crate) fn is_valid_at(&self, length: Duration, now: OffsetDateTime) -> bool {
-        let current = window_at(length, now);
-        current.saturating_add(1) >= self.window && current <= self.window.saturating_add(1)
+    pub(crate) fn is_valid_at(&self, now: OffsetDateTime) -> bool {
+        hour_at(now).abs_diff(self.hour) <= 1
     }
 
     /// How many whole seconds after `now` the grant stays valid: until the
-    /// end of the window after its own, and none once that has passed.
+    /// end of the hour after its own, and none once that has passed.
     #[must_use]
-    pub(crate) fn seconds_valid_at(&self, length: Duration, now: OffsetDateTime) -> u64 {
-        // A negative count, after the grant expired, is no time at all.
-        u64::try_from((self.expires_at(length) - now).whole_seconds()).unwrap_or(0)
-    }
-
-    /// When the grant stops being valid: the end of the window after its
-    /// own.
-    fn expires_at(&self, length: Duration) -> OffsetDateTime {
-        let seconds = self
-            .window
-            .saturating_add(2)
-            .saturating_mul(length.as_secs());
-        // A grant beyond the latest representable time, which only a forged
-        // window reaches, saturates to that time.
-        i64::try_from(seconds)
-            .ok()
-            .and_then(|seconds| OffsetDateTime::from_unix_timestamp(seconds).ok())
-            .unwrap_or_else(|| PrimitiveDateTime::MAX.assume_utc())
+    pub(crate) fn seconds_valid_at(&self, now: OffsetDateTime) -> u64 {
+        let end = OffsetDateTime::UNIX_EPOCH + Duration::hours(self.hour + 2);
+        u64::try_from((end - now).whole_seconds()).unwrap_or(0)
     }
 
     fn unsigned(&self) -> String {
-        format!("{}.{}.{}", self.tenant, self.delivery, self.window)
+        format!("{}.{}.{}", self.tenant, self.delivery, self.hour)
     }
 }
 
@@ -139,30 +115,30 @@ fn mac(key: &[u8], unsigned: &str) -> Hmac<Sha256> {
     mac
 }
 
-/// The window that holds `now`.
-fn window_at(length: Duration, now: OffsetDateTime) -> u64 {
-    u64::try_from(now.unix_timestamp()).unwrap_or(0) / length.as_secs().max(1)
+/// The whole hours from the Unix epoch to `now`.
+fn hour_at(now: OffsetDateTime) -> i64 {
+    (now - OffsetDateTime::UNIX_EPOCH).whole_hours()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    const HOUR: Duration = Duration::from_secs(3600);
+    const HOUR: i64 = 60 * 60;
     const KEY: [u8; 32] = [7; 32];
 
     fn at(seconds: i64) -> OffsetDateTime {
         OffsetDateTime::from_unix_timestamp(seconds).expect("a representable time")
     }
 
+    /// A grant issued `seconds` after the Unix epoch.
+    fn issued_at(seconds: i64) -> Grant {
+        Grant::current(TenantId::generate(), DeliveryId::generate(), at(seconds))
+    }
+
     #[test]
     fn a_signed_grant_verifies_under_its_key_only() {
-        let grant = Grant::current(
-            TenantId::generate(),
-            DeliveryId::generate(),
-            HOUR,
-            at(10 * 3600 + 5),
-        );
+        let grant = issued_at(10 * HOUR + 5);
         let written = grant.sign(&KEY);
         let signed = Grant::parse(&written).expect("a signed grant parses");
         assert_eq!(signed.clone().verify(&KEY), Some(grant));
@@ -183,51 +159,34 @@ mod tests {
         );
     }
 
+    /// kernel/candidate-session#URL used in the next hour
     #[test]
-    fn a_window_beyond_representable_times_expires_at_the_latest_time() {
-        let grant = Grant {
-            tenant: TenantId::generate(),
-            delivery: DeliveryId::generate(),
-            window: u64::MAX,
-        };
-        assert_eq!(grant.expires_at(HOUR), PrimitiveDateTime::MAX.assume_utc());
+    fn a_grant_is_valid_from_the_hour_before_its_own_to_the_end_of_the_next() {
+        let grant = issued_at(11 * HOUR - 10 * 60);
+        for (now, seconds) in [
+            (9 * HOUR, 3 * HOUR),
+            (11 * HOUR - 10 * 60, HOUR + 10 * 60),
+            (11 * HOUR + 50 * 60, 10 * 60),
+            (12 * HOUR - 1, 1),
+        ] {
+            assert!(grant.is_valid_at(at(now)), "{now}");
+            assert_eq!(
+                i64::try_from(grant.seconds_valid_at(at(now))),
+                Ok(seconds),
+                "{now}"
+            );
+        }
+        for now in [9 * HOUR - 1, 12 * HOUR] {
+            assert!(!grant.is_valid_at(at(now)), "{now}");
+        }
+        assert_eq!(grant.seconds_valid_at(at(12 * HOUR + 5)), 0);
     }
 
     #[test]
-    fn a_grant_is_valid_from_the_window_before_its_own_to_the_end_of_the_next() {
-        let grant = Grant::current(
-            TenantId::generate(),
-            DeliveryId::generate(),
-            HOUR,
-            at(10 * 3600),
-        );
-        assert!(
-            grant.is_valid_at(HOUR, at(9 * 3600)),
-            "the window before, for clocks that differ"
-        );
-        assert!(grant.is_valid_at(HOUR, at(10 * 3600 + 1)));
-        assert!(grant.is_valid_at(HOUR, at(12 * 3600 - 1)));
-        assert!(!grant.is_valid_at(HOUR, at(12 * 3600)));
-        assert!(!grant.is_valid_at(HOUR, at(8 * 3600)));
-        assert_eq!(grant.expires_at(HOUR), at(12 * 3600));
-        assert_eq!(grant.seconds_valid_at(HOUR, at(10 * 3600)), 7200);
-        assert_eq!(grant.seconds_valid_at(HOUR, at(12 * 3600 - 1)), 1);
-        assert_eq!(grant.seconds_valid_at(HOUR, at(12 * 3600 + 5)), 0);
-    }
-
-    /// kernel/candidate-session#URL used in the next window
-    #[test]
-    fn a_url_issued_late_in_its_window_is_valid_late_in_the_next() {
-        let issued = at(11 * 3600 - 10 * 60);
-        let grant = Grant::current(TenantId::generate(), DeliveryId::generate(), HOUR, issued);
-        assert!(grant.is_valid_at(HOUR, at(11 * 3600 + 50 * 60)));
-    }
-
-    #[test]
-    fn every_candidate_of_a_delivery_receives_the_same_grant_within_a_window() {
+    fn every_candidate_of_a_delivery_receives_the_same_grant_within_an_hour() {
         let (tenant, delivery) = (TenantId::generate(), DeliveryId::generate());
-        let early = Grant::current(tenant, delivery, HOUR, at(10 * 3600 + 1)).sign(&KEY);
-        let late = Grant::current(tenant, delivery, HOUR, at(11 * 3600 - 1)).sign(&KEY);
-        assert_eq!(early, late);
+        let [first, last] = [10 * HOUR, 11 * HOUR - 1]
+            .map(|seconds| Grant::current(tenant, delivery, at(seconds)).sign(&KEY));
+        assert_eq!(first, last);
     }
 }

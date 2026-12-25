@@ -171,7 +171,7 @@
             }
           },
           "503": {
-            "description": "The kernel instance cannot tell whether the tenant is suspended, did not record within 15 minutes what the request stored, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -206,7 +206,7 @@
           "assets"
         ],
         "summary": "Load an asset of a delivery",
-        "description": "Serves an asset of a delivery's content to a candidate's browser, without credentials. The URL comes from the candidate view of an item; it is valid for the validity window it was issued in and the next, and the response may be cached until then. Every response permits any origin to read it. A `Range` of one byte range is served as RFC 9110 section 14 states, so that media can be seeked; a `Range` of several ranges, of another unit, or sent with `If-Range` is answered with the whole asset.",
+        "description": "Serves an asset of a delivery's content to a candidate's browser, without credentials. The URL comes from the candidate view of an item; it is valid for the hour it was issued in and the next, and the response may be cached until then. Every response permits any origin to read it. A `Range` of one byte range is served as RFC 9110 section 14 states, so that media can be seeked; a `Range` of several ranges, of another unit, or sent with `If-Range` is answered with the whole asset.",
         "operationId": "get_asset",
         "parameters": [
           {
@@ -378,7 +378,7 @@
             }
           },
           "503": {
-            "description": "The instance has not read the suspended tenants for too long to tell whether the grant's tenant is one, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -497,7 +497,7 @@
             }
           },
           "503": {
-            "description": "The kernel instance cannot tell whether the tenant is suspended, did not record within 15 minutes what the request stored, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -673,7 +673,7 @@
             }
           },
           "503": {
-            "description": "The kernel instance cannot tell whether the tenant is suspended, did not record within 15 minutes what the request stored, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -845,7 +845,7 @@
             }
           },
           "503": {
-            "description": "The kernel instance cannot tell whether the tenant is suspended, did not record within 15 minutes what the request stored, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -962,7 +962,7 @@
             }
           },
           "503": {
-            "description": "The kernel instance cannot tell whether the tenant is suspended, did not record within 15 minutes what the request stored, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -1098,7 +1098,7 @@
             }
           },
           "503": {
-            "description": "The kernel instance cannot tell whether the tenant is suspended, did not record within 15 minutes what the request stored, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -1257,7 +1257,7 @@
             }
           },
           "503": {
-            "description": "The kernel instance cannot tell whether the tenant is suspended, did not record within 15 minutes what the request stored, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -1391,7 +1391,7 @@
             }
           },
           "503": {
-            "description": "The kernel instance cannot tell whether the tenant is suspended, did not record within 15 minutes what the request stored, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -1574,7 +1574,7 @@
             }
           },
           "503": {
-            "description": "The kernel instance cannot tell whether the tenant is suspended, did not record within 15 minutes what the request stored, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -1801,7 +1801,7 @@
             }
           },
           "503": {
-            "description": "The kernel instance cannot tell whether the tenant is suspended, did not record within 15 minutes what the request stored, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -1984,7 +1984,7 @@
             }
           },
           "503": {
-            "description": "The kernel instance cannot tell whether the tenant is suspended, did not record within 15 minutes what the request stored, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -2167,7 +2167,7 @@
             }
           },
           "503": {
-            "description": "The kernel instance cannot tell whether the tenant is suspended, did not record within 15 minutes what the request stored, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -2350,7 +2350,7 @@
             }
           },
           "503": {
-            "description": "The kernel instance cannot tell whether the tenant is suspended, did not record within 15 minutes what the request stored, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -2524,7 +2524,7 @@
             }
           },
           "503": {
-            "description": "The kernel instance cannot tell whether the tenant is suspended, did not record within 15 minutes what the request stored, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -2648,7 +2648,7 @@
             }
           },
           "503": {
-            "description": "The kernel instance cannot tell whether the tenant is suspended, did not record within 15 minutes what the request stored, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -2802,7 +2802,7 @@
             }
           },
           "503": {
-            "description": "The kernel instance cannot tell whether the tenant is suspended, did not record within 15 minutes what the request stored, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -2939,7 +2939,7 @@
             }
           },
           "503": {
-            "description": "The kernel instance cannot tell whether the tenant is suspended, did not record within 15 minutes what the request stored, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -3114,7 +3114,7 @@
             }
           },
           "503": {
-            "description": "The kernel instance cannot tell whether the tenant is suspended, did not record within 15 minutes what the request stored, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -3269,7 +3269,7 @@
             }
           },
           "503": {
-            "description": "The kernel instance cannot tell whether the tenant is suspended, did not record within 15 minutes what the request stored, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -3445,7 +3445,7 @@
             }
           },
           "503": {
-            "description": "The kernel instance cannot tell whether the tenant is suspended, did not record within 15 minutes what the request stored, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -3478,7 +3478,7 @@
           "candidate"
         ],
         "summary": "Review the completed attempt",
-        "description": "What the candidate may see of the completed attempt: the test feedback with access `atEnd` the test's outcomes make visible, and the items the review policy that holds for the attempt, as it is now, its own or else its delivery's, and each item's session control allow. Under `responses`, an item whose effective `allow-review` is true is shown with the candidate's responses; under `responses_and_solutions`, also its correct responses and outcomes where `show-solution` is true, and its feedback where `show-feedback` is true or the item is adaptive.",
+        "description": "What the candidate may see of the completed attempt: whether its result awaits a score, the test feedback with access `atEnd` the test's outcomes make visible, and the items the review policy that holds for the attempt, as it is now, its own or else its delivery's, and each item's session control allow. Under `responses`, an item whose effective `allow-review` is true is shown with the candidate's responses; under `responses_and_solutions`, also its correct responses and outcomes where `show-solution` is true, and its feedback where `show-feedback` is true or the item is adaptive.",
         "operationId": "get_attempt_review",
         "parameters": [
           {
@@ -3579,7 +3579,7 @@
             }
           },
           "503": {
-            "description": "The kernel instance cannot tell whether the tenant is suspended, did not record within 15 minutes what the request stored, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -3746,7 +3746,7 @@
             }
           },
           "503": {
-            "description": "The kernel instance cannot tell whether the tenant is suspended, did not record within 15 minutes what the request stored, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -3905,7 +3905,7 @@
             }
           },
           "503": {
-            "description": "The kernel instance cannot tell whether the tenant is suspended, did not record within 15 minutes what the request stored, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -4087,7 +4087,7 @@
             }
           },
           "503": {
-            "description": "The kernel instance cannot tell whether the tenant is suspended, did not record within 15 minutes what the request stored, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -4242,7 +4242,7 @@
             }
           },
           "503": {
-            "description": "The kernel instance cannot tell whether the tenant is suspended, did not record within 15 minutes what the request stored, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -4427,7 +4427,7 @@
             }
           },
           "503": {
-            "description": "The kernel instance cannot tell whether the tenant is suspended, did not record within 15 minutes what the request stored, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -4584,7 +4584,7 @@
             }
           },
           "503": {
-            "description": "The kernel instance cannot tell whether the tenant is suspended, did not record within 15 minutes what the request stored, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -4679,7 +4679,7 @@
             }
           },
           "503": {
-            "description": "The kernel instance cannot tell whether the tenant is suspended, did not record within 15 minutes what the request stored, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -4892,7 +4892,7 @@
             }
           },
           "503": {
-            "description": "The kernel instance cannot tell whether the tenant is suspended, did not record within 15 minutes what the request stored, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -5248,7 +5248,7 @@
             }
           },
           "503": {
-            "description": "The kernel instance cannot tell whether the tenant is suspended, did not record within 15 minutes what the request stored, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -5375,7 +5375,7 @@
             }
           },
           "503": {
-            "description": "The kernel instance cannot tell whether the tenant is suspended, did not record within 15 minutes what the request stored, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -5587,7 +5587,7 @@
             }
           },
           "503": {
-            "description": "The kernel instance cannot tell whether the tenant is suspended, did not record within 15 minutes what the request stored, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -5744,7 +5744,7 @@
             }
           },
           "503": {
-            "description": "The kernel instance cannot tell whether the tenant is suspended, did not record within 15 minutes what the request stored, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -6104,7 +6104,7 @@
             }
           },
           "503": {
-            "description": "The kernel instance cannot tell whether the tenant is suspended, did not record within 15 minutes what the request stored, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -6241,7 +6241,7 @@
             }
           },
           "503": {
-            "description": "The kernel instance cannot tell whether the tenant is suspended, did not record within 15 minutes what the request stored, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -6336,7 +6336,7 @@
             }
           },
           "503": {
-            "description": "The kernel instance cannot tell whether the tenant is suspended, did not record within 15 minutes what the request stored, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -6490,7 +6490,7 @@
             }
           },
           "503": {
-            "description": "The kernel instance cannot tell whether the tenant is suspended, did not record within 15 minutes what the request stored, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -6523,7 +6523,7 @@
           "deliveries"
         ],
         "summary": "Create a delivery",
-        "description": "Makes a test version available to candidates. The delivery is open, and takes the title of the test version and the review policy `none` unless the request gives others. With `end_waits_for_answers`, a candidate's end waits until every question is answered; with `answers_final_when_chosen`, the first option chosen in a question of one choice is the final answer; with `time_warning_minutes`, its candidates are warned that many minutes before the end of a time limit, 5 unless it states another; with `exposure_limit_percent`, each attempt draws first the items that fewer than that share of its attempts drew; and with `break_seconds`, the breaks a candidate takes may take that long together. With `part_schedule`, no attempt enters a test part before it opens, each part closes for an attempt at its time, later by the attempt's additional time and the time it was suspended or granted in the part, and no attempt starts once the last has closed. With `safe_exam_browser`, each candidate request of its open attempts carries the hashes of its keys, and one that does not is refused and suspends the attempt. With `ends_at`, the kernel closes it at that time and completes every attempt of it then open. For a test with adaptive sections, the request gives the credentials of each CAT engine they reference, and each section is created on its engine, its item pool verified, before the delivery is. A schedule that does not name each test part of the test once, in its order, is refused.",
+        "description": "Makes a test version available to candidates. The delivery is open, and takes the title of the test version and the review policy `none` unless the request gives others. With `end_waits_for_answers`, a candidate's end waits until every question is answered; with `answers_final_when_chosen`, the first option chosen in a question of one choice is the final answer; with `time_warning_minutes`, its candidates are warned that many minutes before the end of a time limit, 5 unless it states another; and with `break_seconds`, the breaks a candidate takes may take that long together. With `part_schedule`, no attempt enters a test part before it opens, each part closes for an attempt at its time, later by the attempt's additional time and the time it was suspended or granted in the part, and no attempt starts once the last has closed. With `safe_exam_browser`, each candidate request of its open attempts carries the hashes of its keys, and one that does not is refused and suspends the attempt. With `ends_at`, the kernel closes it at that time and completes every attempt of it then open. For a test with adaptive sections, the request gives the credentials of each CAT engine they reference, and each section is created on its engine, its item pool verified, before the delivery is. A schedule that does not name each test part of the test once, in its order, is refused.",
         "operationId": "create_delivery",
         "parameters": [
           {
@@ -6796,7 +6796,7 @@
             }
           },
           "503": {
-            "description": "The kernel instance cannot tell whether the tenant is suspended, did not record within 15 minutes what the request stored, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -6923,7 +6923,7 @@
             }
           },
           "503": {
-            "description": "The kernel instance cannot tell whether the tenant is suspended, did not record within 15 minutes what the request stored, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -7145,7 +7145,7 @@
             }
           },
           "503": {
-            "description": "The kernel instance cannot tell whether the tenant is suspended, did not record within 15 minutes what the request stored, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -7322,7 +7322,7 @@
             }
           },
           "503": {
-            "description": "The kernel instance cannot tell whether the tenant is suspended, did not record within 15 minutes what the request stored, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -7523,7 +7523,7 @@
             }
           },
           "503": {
-            "description": "The kernel instance cannot tell whether the tenant is suspended, did not record within 15 minutes what the request stored, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -7668,7 +7668,7 @@
             }
           },
           "503": {
-            "description": "The kernel instance cannot tell whether the tenant is suspended, did not record within 15 minutes what the request stored, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -7703,7 +7703,7 @@
           "deliveries"
         ],
         "summary": "Rescore a delivery",
-        "description": "Replaces the version of one of the delivery's items with another version of it, which the kernel accepts when its response variables have the identifiers, cardinalities, and base types of the version the delivery delivers, and its externally scored outcomes the identifiers, cardinalities, base types, and `external-scored` values of that version's, which binds a portable custom interaction to each response that version binds one to, and which refers only to stimuli the delivery's test version pins. In the background, the recorded responses to the item in every completed attempt are re-evaluated against the replacement and outcome processing runs again; each attempt whose outcomes change gains a result revision, `rescored`, and one whose stored state cannot be re-evaluated is skipped. The delivery lists the replacement, and reports the rescoring's progress until it ends, which the event `delivery.rescored` records.",
+        "description": "Replaces the version of one of the delivery's items with another version of it, which the kernel accepts when it declares the response variables and the externally scored outcomes of the version the delivery delivers, and no others, at least that version's other outcome variables, each with the same cardinality and base type, and every other variable that the test reads of it, when it binds a portable custom interaction to each response that version binds one to, and when it refers only to stimuli the delivery's test version pins. In the background, the recorded responses to the item in every completed attempt are re-evaluated against the replacement and outcome processing runs again; each attempt whose outcomes change gains a result revision, `rescored`, and one whose stored state cannot be re-evaluated is skipped. The delivery lists the replacement, and reports the rescoring's progress until it ends, which the event `delivery.rescored` records.",
         "operationId": "rescore_delivery",
         "parameters": [
           {
@@ -7823,7 +7823,7 @@
             }
           },
           "422": {
-            "description": "A member of the body or the idempotency key is invalid: the item is not one the delivery's test pins, it has no such version, that version is the one the delivery delivers, or it declares its response variables or externally scored outcomes otherwise, binds no portable custom interaction to a response the delivered version binds one to, or refers to a stimulus the test version does not pin: `invalid_request`, `idempotency_key_reused`; or the version uses a feature the kernel does not deliver: `content_not_deliverable`",
+            "description": "A member of the body or the idempotency key is invalid: the item is not one the delivery's test pins, it has no such version, that version is the one the delivery delivers, or it declares its response variables or externally scored outcomes otherwise, lacks another outcome variable of the delivered version or declares it otherwise, lacks a variable that the test reads of it, binds no portable custom interaction to a response the delivered version binds one to, or refers to a stimulus the test version does not pin: `invalid_request`, `idempotency_key_reused`; or the version uses a feature the kernel does not deliver: `content_not_deliverable`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7843,7 +7843,7 @@
             }
           },
           "503": {
-            "description": "The kernel instance cannot tell whether the tenant is suspended, did not record within 15 minutes what the request stored, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -8038,7 +8038,7 @@
             }
           },
           "503": {
-            "description": "The kernel instance cannot tell whether the tenant is suspended, did not record within 15 minutes what the request stored, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -8194,7 +8194,7 @@
             }
           },
           "503": {
-            "description": "The kernel instance cannot tell whether the tenant is suspended, did not record within 15 minutes what the request stored, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -8363,7 +8363,7 @@
             }
           },
           "503": {
-            "description": "The kernel instance cannot tell whether the tenant is suspended, did not record within 15 minutes what the request stored, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -8655,7 +8655,7 @@
             }
           },
           "503": {
-            "description": "The kernel instance cannot tell whether the tenant is suspended, did not record within 15 minutes what the request stored, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -8982,7 +8982,7 @@
             }
           },
           "503": {
-            "description": "The kernel instance cannot tell whether the tenant is suspended, did not record within 15 minutes what the request stored, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -9142,7 +9142,7 @@
             }
           },
           "503": {
-            "description": "The kernel instance cannot tell whether the tenant is suspended, did not record within 15 minutes what the request stored, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -9678,7 +9678,7 @@
           "operator"
         ],
         "summary": "Issue an API credential",
-        "description": "Issues the tenant an API credential with the scopes given, which authenticates until it is revoked or reaches its expiry time. A second one that starts attempts is refused unless the body says that two are wanted, since whoever holds it starts attempts in every delivery of the tenant, those of the other client included. Only this response holds its secret. The credential is committed before the idempotency key, so a request answered with `internal_error` may have issued a credential whose secret no response held, which the tenant's list of credentials shows.",
+        "description": "Issues the tenant an API credential with the scopes given, which authenticates until it is revoked or reaches its expiry time. A second one that starts attempts is refused unless the body says that two are wanted, since whoever holds it starts attempts in every delivery of the tenant, those of the other client included. Only this response holds its secret. The credential is committed before the idempotency key, so a request answered with `internal_error` or `temporarily_unavailable` may have issued a credential whose secret no response held, which the tenant's list of credentials shows.",
         "operationId": "issue_credential",
         "parameters": [
           {
@@ -10235,7 +10235,7 @@
           "operator"
         ],
         "summary": "Suspend a tenant",
-        "description": "Suspends the tenant: within 5 seconds every kernel instance refuses every request made with its API credentials or candidate session tokens. Its data is kept.",
+        "description": "Suspends the tenant: from this answer on, every kernel instance refuses every request made with its API credentials, candidate session tokens, or asset URLs. Its data is kept.",
         "operationId": "suspend_tenant",
         "parameters": [
           {
@@ -10609,7 +10609,7 @@
             }
           },
           "503": {
-            "description": "The kernel instance cannot tell whether the tenant is suspended, did not record within 15 minutes what the request stored, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not record within 15 minutes what the request stored, or the database or the object store did not answer in time; the request may be repeated: `temporarily_unavailable`",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -10899,6 +10899,7 @@
           {
             "type": "object",
             "required": [
+              "result_status",
               "review_policy",
               "test_feedback",
               "items",
@@ -10942,6 +10943,10 @@
                   "minimum": 0
                 },
                 "description": "The numbers of the questions of the items whose effective\n`allow-review` is false, which the review leaves out whether the\nattempt presented them or not: none under the review policy `none`."
+              },
+              "result_status": {
+                "$ref": "#/components/schemas/ResultStatus",
+                "description": "The `status` of the attempt's result: while it awaits a score, what\nthe review shows may change."
               },
               "review_policy": {
                 "$ref": "#/components/schemas/ReviewPolicy",
@@ -11316,7 +11321,7 @@
               },
               "supports": {
                 "$ref": "#/components/schemas/Supports",
-                "description": "The supports the PNP document names in its support sets."
+                "description": "The supports the PNP document names."
               }
             }
           }
@@ -11547,6 +11552,33 @@
           "temporarily_unavailable"
         ]
       },
+      "CompanionMaterialDescription": {
+        "type": "object",
+        "description": "A material that an item declares for its candidates.",
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/CompanionMaterialKind",
+            "description": "Its kind."
+          },
+          "title": {
+            "type": "string",
+            "description": "What its author calls it: the label of a file, and the description of\nanything else; absent where there is none."
+          }
+        }
+      },
+      "CompanionMaterialKind": {
+        "type": "string",
+        "enum": [
+          "calculator",
+          "rule",
+          "protractor",
+          "digital_material",
+          "physical_material"
+        ]
+      },
       "ContentDescription": {
         "type": "object",
         "description": "What a content version declares and uses, read without executing it.",
@@ -11556,9 +11588,12 @@
           "title",
           "root",
           "path",
+          "unmatched_keys",
+          "companion_materials",
           "outcomes",
           "interactions",
           "context_variables",
+          "plays_sound",
           "adaptive_sections",
           "features",
           "vendor_extensions",
@@ -11572,6 +11607,13 @@
               "$ref": "#/components/schemas/AdaptiveSectionDescription"
             },
             "description": "The sections whose items a CAT engine chooses, in document order,\nthose of the section documents a test version pins or a section\ndocument's references name included; empty for an item or a\nstimulus."
+          },
+          "companion_materials": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CompanionMaterialDescription"
+            },
+            "description": "Each companion material an item declares, by kind."
           },
           "context_variables": {
             "type": "array",
@@ -11601,6 +11643,10 @@
             },
             "description": "The QTI identifier of each item a test version pins, those of the\nsection documents it pins included, in order, each once; empty for\nanother kind of content."
           },
+          "key_fault": {
+            "$ref": "#/components/schemas/KeyFault",
+            "description": "What is wrong with the key of an item; absent where nothing is."
+          },
           "kind": {
             "$ref": "#/components/schemas/ContentKind",
             "description": "The kind of content."
@@ -11622,6 +11668,10 @@
           "path": {
             "type": "string",
             "description": "The version's path within the root."
+          },
+          "plays_sound": {
+            "type": "boolean",
+            "description": "Whether its content plays a sound: an `audio`, a `video`, or an\n`object` whose media type is of either. That of a test counts the\nitems, the section documents, and the shared stimuli its version\npins, and that of a section document the items and section documents\nits references name; an item leaves its shared stimuli to theirs. What\na portable custom interaction plays does not count, since its document\ndoes not say."
           },
           "qti_identifier": {
             "type": "string",
@@ -11649,6 +11699,13 @@
           "title": {
             "type": "string",
             "description": "The title the version declares."
+          },
+          "unmatched_keys": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnmatchedKeyDescription"
+            },
+            "description": "Each response variable of an item whose key no candidate can give, in\ndocument order."
           },
           "vendor_extensions": {
             "type": "array",
@@ -11682,9 +11739,21 @@
                 "type": "object",
                 "description": "An item.",
                 "required": [
+                  "companion_materials",
                   "kind"
                 ],
                 "properties": {
+                  "companion_materials": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/CompanionMaterialKind"
+                    },
+                    "description": "The kinds of companion material the version declares, each once."
+                  },
+                  "key_fault": {
+                    "$ref": "#/components/schemas/KeyFault",
+                    "description": "What is wrong with the key of the version; absent where nothing\nis."
+                  },
                   "kind": {
                     "type": "string",
                     "enum": [
@@ -11939,13 +12008,6 @@
             "format": "date-time",
             "description": "When the kernel closes the delivery and completes every attempt of\nit then open, an RFC 3339 time in the future; no end when omitted."
           },
-          "exposure_limit_percent": {
-            "type": "integer",
-            "format": "int32",
-            "description": "The share of its attempts, in per cent from 1 to 99, that may draw\nan item while enough others remain; no limit when omitted.",
-            "maximum": 99,
-            "minimum": 1
-          },
           "part_schedule": {
             "type": "array",
             "items": {
@@ -12111,13 +12173,6 @@
             "type": "string",
             "format": "date-time",
             "description": "When the kernel closes it and completes every attempt of it then\nopen, by its own clock, if it has an end."
-          },
-          "exposure_limit_percent": {
-            "type": "integer",
-            "format": "int32",
-            "description": "The share of its attempts, in per cent, that may draw an item while\nenough others remain, if it has an exposure limit.",
-            "maximum": 99,
-            "minimum": 1
           },
           "id": {
             "$ref": "#/components/schemas/DeliveryId",
@@ -12373,8 +12428,6 @@
         "type": "string",
         "description": "What an event records.",
         "enum": [
-          "content.versioned",
-          "content.deleted",
           "delivery.created",
           "delivery.updated",
           "delivery.closed",
@@ -13049,7 +13102,7 @@
               "asset_urls_valid_seconds": {
                 "type": "integer",
                 "format": "int64",
-                "description": "How many seconds after this response the asset URLs in the markup,\nthe stimuli, the rubric blocks, the module URLs of the portable\ncustom interactions, and the test feedback remain valid:\nmore than one validity window. The player retrieves the item again\nbefore they expire.",
+                "description": "How many seconds after this response the asset URLs in the markup,\nthe stimuli, the rubric blocks, the module URLs of the portable\ncustom interactions, and the test feedback remain valid: one hour to\ntwo. The player retrieves the item again before they expire.",
                 "minimum": 0
               },
               "catalog_cards": {
@@ -13157,6 +13210,14 @@
           }
         ],
         "description": "The current item of an attempt, as a candidate sees it."
+      },
+      "KeyFault": {
+        "type": "string",
+        "description": "What is wrong with the key of an item.",
+        "enum": [
+          "scores_nobody",
+          "unmatched_key"
+        ]
       },
       "LeftOut": {
         "type": "object",
@@ -13828,13 +13889,6 @@
                   "type": "string",
                   "format": "date-time",
                   "description": "When the kernel closes it and completes every attempt of it then\nopen, by its own clock, if it has an end."
-                },
-                "exposure_limit_percent": {
-                  "type": "integer",
-                  "format": "int32",
-                  "description": "The share of its attempts, in per cent, that may draw an item while\nenough others remain, if it has an exposure limit.",
-                  "maximum": 99,
-                  "minimum": 1
                 },
                 "id": {
                   "$ref": "#/components/schemas/DeliveryId",
@@ -14735,10 +14789,6 @@
         "type": "string",
         "description": "The type of the resource an event concerns.",
         "enum": [
-          "item",
-          "test",
-          "section",
-          "stimulus",
           "delivery",
           "attempt",
           "result",
@@ -14927,7 +14977,7 @@
           },
           "outcomes": {
             "type": "object",
-            "description": "Where `correct_responses` is given: the item's outcomes, by outcome\nidentifier, in the JSON binding of QTI values. The correct responses\nand the outcomes are those of the version that scored the item, which\na rescoring may have put in the place of the version delivered.",
+            "description": "Where `correct_responses` is given: the item's outcomes, by outcome\nidentifier, in the JSON binding of QTI values, without those that\nawait an external score. The correct responses and the outcomes are\nthose of the version that scored the item, which a rescoring may have\nput in the place of the version delivered.",
             "additionalProperties": {
               "$ref": "#/components/schemas/QtiValue"
             },
@@ -15552,7 +15602,7 @@
       },
       "Supports": {
         "type": "object",
-        "description": "The supports an attempt's PNP document names in its support sets, each\nby the name of its element, or for an element of another namespace by\n`ext:` and its local name, as a card names a custom support.",
+        "description": "The supports an attempt's PNP document names, each by the name of its\nelement, or for an element of another namespace by `ext:` and its local\nname, as a card names a custom support, in the order of the document.",
         "required": [
           "active",
           "offered",
@@ -15564,21 +15614,21 @@
             "items": {
               "type": "string"
             },
-            "description": "The supports the `activate-at-initialization-set` names, active when\nthe attempt starts, less those prohibited."
+            "description": "The supports active when the attempt starts: those the\n`activate-at-initialization-set` names, and those the document\nassigns and names in no support set."
           },
           "offered": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "The supports the `activate-as-option-set` names, which the candidate\nmay turn on, less those prohibited."
+            "description": "The supports the `activate-as-option-set` names, which the candidate\nmay turn on."
           },
           "prohibited": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "The supports the `prohibit-set` names."
+            "description": "The supports the `prohibit-set` names, which neither of the others\nholds."
           }
         }
       },
@@ -15847,6 +15897,53 @@
           "delivery_ended",
           "attempt_completed"
         ]
+      },
+      "UnmatchedKeyDescription": {
+        "type": "object",
+        "description": "A response variable whose key no candidate can give.",
+        "required": [
+          "variable",
+          "values",
+          "options",
+          "line",
+          "column"
+        ],
+        "properties": {
+          "column": {
+            "type": "integer",
+            "description": "The column its declaration begins at, counted from 1.",
+            "minimum": 0
+          },
+          "line": {
+            "type": "integer",
+            "description": "The line its declaration begins on, counted from 1.",
+            "minimum": 0
+          },
+          "most": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many values a candidate can give at most, where only the whole\ncorrect response scores, and it holds more; absent otherwise.",
+            "minimum": 0
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The identifiers of the options, in document order."
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The values of its correct response, or of its mapping where that gives\npoints, that no candidate can give, in alphabetical order: an\nidentifier that is no option, or a pair that the interaction does not\nmake, such as `T1 G3`."
+          },
+          "variable": {
+            "type": "string",
+            "description": "The response variable."
+          }
+        }
       },
       "UpdateContent": {
         "type": "object",

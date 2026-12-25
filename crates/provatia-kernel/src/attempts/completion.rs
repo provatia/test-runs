@@ -14,10 +14,10 @@ use super::following::{AttemptStatus, PositionChange};
 use super::rejections::{Input, input_rejected};
 use super::session::{AttemptSession, ItemWrite, Restore};
 use super::trail::{Action, TrailKind};
-use super::{AttemptState, rescoring, result};
+use super::{AttemptState, rescoring, result, stages};
 use crate::api::problem::{ApiError, CandidateSessionTokenProblems, Code, Problem};
 use crate::attempts::authentication::Candidate;
-use crate::cat_engines::sections;
+use crate::cat_engines::{calls, sections};
 use crate::content::cache::ContentCache;
 use crate::database::Transaction;
 use crate::events::{self, EventActor, EventType, NewEvent, Resource};
@@ -189,6 +189,11 @@ pub(super) async fn complete(
     )
     .await?;
     if attempt.record.content.has_adaptive_sections() {
+        // A session restored as ended does not tell which stage it awaited,
+        // nor which engine sessions it had.
+        let completed = [attempt.record.id];
+        calls::delete_stage_calls(transaction, &completed).await?;
+        stages::end_sessions(transaction, attempt.record.tenant, &completed, None).await?;
         sections::end_if_finished(transaction, attempt.record.tenant, attempt.record.delivery)
             .await?;
     }

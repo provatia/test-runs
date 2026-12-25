@@ -1,6 +1,6 @@
 {
   "title": "The field of a text entry interaction with a width class is wide enough for the characters the class names",
-  "features": ["Q-20", "I-19"],
+  "features": ["I-17", "I-19", "Q-20"],
   "sources": [
     {
       "document": "QTI 3 Conformance Certification Guide",

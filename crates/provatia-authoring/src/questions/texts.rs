@@ -3,18 +3,19 @@
 //! kept as it was sent.
 
 use std::fmt;
-use std::slice;
 use std::str::FromStr;
 
+use provatia_qti::composed;
 use provatia_qti::content::FlowStatic;
 use serde::{Serialize, Serializer};
 use thiserror::Error;
 use utoipa::ToSchema;
 
-use super::tree::{Element, Node, Obstacle, replaced};
+use super::catalogs;
+use super::tree::{Element, Node, Obstacle, every, replaced};
 
 /// The characters of a title taken from a text at most.
-const MAX_TITLE_CHARACTERS: usize = 100;
+const MAX_MADE_TITLE_CHARACTERS: usize = 100;
 
 /// The elements that stand on lines of their own.
 const BLOCKS: [&str; 26] = [
@@ -71,6 +72,13 @@ pub enum TextError {
     /// A sound or a video stands inside another element.
     #[error("must hold each audio and video by itself, in no other element")]
     NestedMedia,
+    /// A sound or a video names no file, or a video holds what a question
+    /// states beside it, such as a track.
+    #[error("must name the file of each {0} in its src, and hold nothing in it")]
+    Media(String),
+    /// An element other than a `span` names help.
+    #[error("must name help in the data-catalog-idref of a span, not of a {0}")]
+    Help(String),
     /// An option holds more than one line.
     #[error("must be one line, without {0}")]
     NotOneLine(String),
@@ -84,7 +92,13 @@ impl TextError {
     /// document holds such markup.
     pub(super) fn obstacle(self, holder: &str) -> Obstacle {
         match self {
-            Self::Element(name) | Self::NotOneLine(name) => Obstacle::Element(name),
+            Self::Element(name) | Self::NotOneLine(name) | Self::Media(name) => {
+                Obstacle::Element(name)
+            }
+            Self::Help(element) => Obstacle::Attribute {
+                element,
+                name: catalogs::REFERENCE.to_owned(),
+            },
             Self::Empty => Obstacle::Missing(format!("the text of {holder}")),
             Self::LooseWords | Self::Markup(_) | Self::Picture(_) | Self::NestedMedia => {
                 Obstacle::Text(holder.to_owned())
@@ -133,39 +147,19 @@ impl Text {
         markup_of(nodes).parse()
     }
 
-    /// The file that each sound of the text names in its `src`, if it does.
-    pub fn sounds(&self) -> impl Iterator<Item = Option<&str>> {
+    /// The file of each `audio`, or `video`, of the text, as `media` says.
+    pub(crate) fn played(&self, media: &str) -> impl Iterator<Item = &str> {
         let elements = self.0.iter().filter_map(Node::element);
         elements
-            .filter(|element| element.name == "audio")
-            .map(|audio| audio.attribute("src"))
-    }
-
-    /// The file that each video of the text names in its `src`, if it does and
-    /// holds nothing, such as a track, of its own.
-    pub fn videos(&self) -> impl Iterator<Item = Option<&str>> {
-        let elements = self.0.iter().filter_map(Node::element);
-        elements
-            .filter(|element| element.name == "video")
-            .map(|video| {
-                let file = video.attribute("src")?;
-                video
-                    .content
-                    .iter()
-                    .all(Node::is_white_space)
-                    .then_some(file)
-            })
+            .filter(move |element| element.name == media)
+            .filter_map(|element| element.attribute("src"))
     }
 
     /// Whether it holds a file: a picture, a sound, a video, or another object.
     #[must_use]
     pub fn has_files(&self) -> bool {
-        let mut elements = self.0.iter().filter_map(Node::element);
-        elements.any(|element| {
-            ["audio", "img", "object", "picture", "video"]
-                .iter()
-                .any(|name| element.find(name).is_some())
-        })
+        let files = ["audio", "img", "object", "picture", "video"];
+        every(&self.0).any(|element| files.contains(&element.name.as_str()))
     }
 
     /// Its nodes: blocks, and after them the words in none, if any.
@@ -192,13 +186,10 @@ impl Text {
     /// with an `id` marks.
     #[must_use]
     pub fn plays_after_a_mark(&self) -> bool {
-        let marks = |node: &Node| {
-            let mut marks = Vec::new();
-            collect_marks(slice::from_ref(node), None, false, &mut marks);
-            !marks.is_empty()
-        };
-        let after = self.0.iter().skip_while(|node| !marks(node));
-        after.filter_map(Node::element).any(plays)
+        let is_mark =
+            |element: &Element| element.name == "span" && element.attribute("id").is_some();
+        let mut after = every(&self.0).skip_while(|element| !is_mark(element));
+        after.any(is_media)
     }
 
     /// The nodes with the words that stand in no block in a paragraph.
@@ -233,7 +224,7 @@ impl Text {
             self.0.iter().rposition(asks).unwrap_or(0)
         };
         let (before, question) = self.0.split_at(start);
-        if question.iter().filter_map(Node::element).any(plays) {
+        if question.iter().filter_map(Node::element).any(is_media) {
             (&self.0, &[])
         } else {
             (before, question)
@@ -249,12 +240,12 @@ impl Text {
         collect_words(&self.0, &mut words);
         let mut title = String::new();
         for word in words.split_whitespace() {
-            let room = MAX_TITLE_CHARACTERS.saturating_sub(title.chars().count());
+            let room = MAX_MADE_TITLE_CHARACTERS.saturating_sub(title.chars().count());
             let separated = usize::from(!title.is_empty());
             if word.chars().count() + separated > room {
                 if title.is_empty() {
                     // One word, or a text in a script without spaces.
-                    title = word.chars().take(MAX_TITLE_CHARACTERS).collect();
+                    title = word.chars().take(MAX_MADE_TITLE_CHARACTERS).collect();
                 }
                 break;
             }
@@ -273,6 +264,13 @@ impl Text {
 }
 
 impl Line {
+    /// What a candidate reads of it, the same of two that read the same.
+    pub(crate) fn as_read(&self) -> String {
+        let markup = markup_of(&self.0);
+        let words: Vec<_> = markup.split_whitespace().collect();
+        composed(&words.join(" ")).into_owned()
+    }
+
     /// The line that `nodes` of a document make.
     ///
     /// # Errors
@@ -314,12 +312,15 @@ impl FromStr for Text {
         let loose = text.loose_words();
         // A formula may stand between blocks as one of them does.
         let is_formula = |node: &Node| node.element().is_some_and(|element| element.name == "math");
-        let nested = |node: &Node| {
-            node.element()
-                .is_some_and(|element| element.elements().any(plays))
-        };
-        if text.0.iter().any(nested) {
-            return Err(TextError::NestedMedia);
+        for element in text.0.iter().filter_map(Node::element) {
+            if every(&element.content).any(is_media) {
+                return Err(TextError::NestedMedia);
+            }
+            let is_empty = element.content.iter().all(Node::is_white_space);
+            let is_played = element.attribute("src").is_some();
+            if is_media(element) && !(is_played && (is_empty || element.name == "audio")) {
+                return Err(TextError::Media(element.name.clone()));
+            }
         }
         if !text.0[..loose]
             .iter()
@@ -341,8 +342,9 @@ impl FromStr for Line {
 
     fn from_str(markup: &str) -> Result<Self, TextError> {
         let mut nodes = read(markup)?;
-        if let Some(name) = nodes.iter().find_map(break_of_line) {
-            return Err(TextError::NotOneLine(name.to_owned()));
+        let is_break = |name: &str| name == "br" || BLOCKS.contains(&name);
+        if let Some(element) = every(&nodes).find(|element| is_break(&element.name)) {
+            return Err(TextError::NotOneLine(element.name.clone()));
         }
         trim(&mut nodes);
         nodes.retain(|node| !matches!(node, Node::Text(text) if text.is_empty()));
@@ -357,15 +359,18 @@ impl FromStr for Line {
 fn read(markup: &str) -> Result<Vec<Node>, TextError> {
     let described = Element::parse_content(markup)
         .map_err(|error| TextError::Markup(first_diagnostic(&error)))?;
-    if let Some(name) = described.iter().find_map(foreign) {
-        return Err(TextError::Element(name.to_owned()));
+    for element in every(&described) {
+        // One of QTI itself, or a document included.
+        if element.name.starts_with("qti-") || element.name == "include" {
+            return Err(TextError::Element(element.name.clone()));
+        }
+        if element.name != "span" && element.attribute(catalogs::REFERENCE).is_some() {
+            return Err(TextError::Help(element.name.clone()));
+        }
     }
-    let mut pictures = 0;
-    if let Some(picture) = described
-        .iter()
-        .find_map(|node| undescribed(node, &mut pictures))
-    {
-        return Err(TextError::Picture(picture));
+    let mut pictures = every(&described).filter(|element| element.name == "img");
+    if let Some(index) = pictures.position(|picture| picture.attribute("alt").is_none()) {
+        return Err(TextError::Picture(index + 1));
     }
     let content = FlowStatic::read_all(markup)
         .map_err(|error| TextError::Markup(first_diagnostic(&error)))?;
@@ -464,42 +469,9 @@ fn is_block(node: &Node) -> bool {
         .is_some_and(|element| BLOCKS.contains(&element.name.as_str()))
 }
 
-/// Whether `element` is or holds a sound or a video.
-fn plays(element: &Element) -> bool {
-    element.find("audio").is_some() || element.find("video").is_some()
-}
-
-/// The name of the first element of `node` that no text of a question
-/// holds: one of QTI itself, or a document included.
-fn foreign(node: &Node) -> Option<&str> {
-    let element = node.element()?;
-    if element.name.starts_with("qti-") || element.name == "include" {
-        return Some(&element.name);
-    }
-    element.content.iter().find_map(foreign)
-}
-
-/// The name of the first element of `node` that takes more than one line.
-fn break_of_line(node: &Node) -> Option<&str> {
-    let element = node.element()?;
-    if element.name == "br" || BLOCKS.contains(&element.name.as_str()) {
-        return Some(&element.name);
-    }
-    element.content.iter().find_map(break_of_line)
-}
-
-/// The number of the first picture of `node` that has no description, the
-/// `pictures` before it counted.
-fn undescribed(node: &Node, pictures: &mut usize) -> Option<usize> {
-    let element = node.element()?;
-    if element.name == "img" {
-        *pictures += 1;
-        return element.attribute("alt").is_none().then_some(*pictures);
-    }
-    element
-        .content
-        .iter()
-        .find_map(|node| undescribed(node, pictures))
+/// Whether `element` is a sound or a video.
+fn is_media(element: &Element) -> bool {
+    matches!(element.name.as_str(), "audio" | "video")
 }
 
 /// Leaves out the white space between the elements of each element of

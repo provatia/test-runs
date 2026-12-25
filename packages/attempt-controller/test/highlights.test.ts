@@ -7,7 +7,6 @@ import {
   forgetHighlights,
   type HeldHighlight,
   type HighlightId,
-  HIGHLIGHTS_DATABASE_NAME,
   MAX_HIGHLIGHTS,
   memoryStore,
   StoreUnansweredError,
@@ -24,7 +23,6 @@ const TWO_MOONS = [PASSAGE, 9, 18, "two moons"] as const;
 /** The highlights of the device, as they are stored. */
 function heldOnDevice(): Promise<unknown[]> {
   return storedSaves({
-    database: HIGHLIGHTS_DATABASE_NAME,
     store: "highlights",
   });
 }
@@ -224,7 +222,6 @@ describe.runIf(inject("environment") === "browser")("IndexedDB", () => {
     first.close();
     const other = "att_06hzp1s9q4d4m8qz7v3d5r8tvx" as AttemptId;
     await storedSaves({
-      database: HIGHLIGHTS_DATABASE_NAME,
       store: "highlights",
       put: [record(other)],
     });
@@ -272,8 +269,7 @@ describe.runIf(inject("environment") === "browser")("IndexedDB", () => {
     const silent = vi
       .spyOn(IDBDatabase.prototype, "transaction")
       .mockReturnValue({
-        objectStore: () => ({ put: () => undefined }),
-        commit: () => undefined,
+        objectStore: () => ({ put: () => ({}) }),
       } as unknown as IDBTransaction);
     try {
       const { id } = highlighting.highlight(...TWO_MOONS);
@@ -299,7 +295,6 @@ describe.runIf(inject("environment") === "browser")("IndexedDB", () => {
     first.close();
     const shown = record(attempt);
     await storedSaves({
-      database: HIGHLIGHTS_DATABASE_NAME,
       store: "highlights",
       put: [
         shown,

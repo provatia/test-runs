@@ -38,6 +38,13 @@ For a completed attempt, the kernel SHALL return to the candidate the visible te
 - **WHEN** a candidate requests a review in a delivery whose review policy is `responses`
 - **THEN** the kernel returns each item with the candidate's response and no correct response or score
 
+### Requirement: Review while a score is awaited
+Whatever the review policy, a review SHALL state the status of the attempt's result (`specs/kernel/results` "Result status"). It SHALL leave out an item's outcome that awaits a score from outside the kernel, whose value until then is no score.
+
+#### Scenario: Review before an essay is scored
+- **WHEN** a candidate ends an attempt at an essay that a person scores, in a delivery whose review policy is `responses_and_solutions` and whose test declares `show-solution="true"`, and reviews it before and after the essay is given 4 points
+- **THEN** the first review says that the result awaits a score and gives the essay none, and the second says that the result is final and gives the essay 4 points
+
 ### Requirement: Items left out of a review
 In a review the kernel SHALL give each item its number, and that of its last question where it stands for several (`specs/kernel/candidate-session` "Number of a question"), and SHALL name by their numbers the questions of each item it leaves out: those whose session control does not allow their review, and of the others those the candidate could have opened and did not. It SHALL say nothing of an item that a pre-condition or a branch rule passed over, nor of one that stands for no question.
 

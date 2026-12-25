@@ -1,8 +1,4 @@
 import { expect, type Page } from "@playwright/test";
-import {
-  DEFAULT_DATABASE_NAME,
-  HIGHLIGHTS_DATABASE_NAME,
-} from "@provatia/attempt-controller";
 import { endTest } from "@provatia/player-testing/end-test";
 import { storedSaves } from "@provatia/player-testing/indexed-db";
 
@@ -104,10 +100,7 @@ test("a candidate readmitted on a second computer goes on there, and the first s
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
   const highlights = () =>
-    page.evaluate(storedSaves, {
-      database: HIGHLIGHTS_DATABASE_NAME,
-      store: "highlights" as const,
-    });
+    page.evaluate(storedSaves, { store: "highlights" as const });
   await expect.poll(highlights).toHaveLength(1);
 
   const computer = await browser.newContext(
@@ -135,7 +128,7 @@ test("a candidate readmitted on a second computer goes on there, and the first s
         (await indexedDB.databases()).map(({ name }) => name),
       ),
     )
-    .not.toContain(DEFAULT_DATABASE_NAME);
+    .not.toContain("provatia-saves");
   await expect(itemOf(second)).toBeVisible();
   // The tab keeps no token of the attempt.
   await page.reload();

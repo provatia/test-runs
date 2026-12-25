@@ -9,7 +9,7 @@ use provatia_platform::database::organization_transaction;
 use provatia_platform::id::OrganizationId;
 use provatia_platform::staff::totp::{self, DIGITS};
 use provatia_platform::staff::{self, ChangeError, StaffMemberChange};
-use reqwest::header::WWW_AUTHENTICATE;
+use reqwest::header::{SET_COOKIE, WWW_AUTHENTICATE};
 use reqwest::{StatusCode, Url};
 use serde_json::{Value, json};
 
@@ -643,6 +643,31 @@ async fn a_deactivated_staff_member_is_signed_out_refused_as_a_wrong_password_an
         "staff.activate".to_owned(),
         ani
     )));
+}
+
+/// platform/sign-in#Set-up before the activation
+#[tokio::test]
+async fn a_deactivated_staff_member_who_enrolls_signs_in_once_activated() {
+    let (instance, session) = signed_in(&[Role::Administrator]).await;
+    let ani = deactivated(&instance, &session).await;
+    let reset: Value = act(&instance, &session, &ani, "reset").await.json();
+    let secret = link_secret(&reset["reset_link"], "reset");
+    instance.set_password(&secret, PASSWORD).await;
+    let totp_secret = disclosed(&instance.start_enrollment(&secret).await.json());
+
+    let confirmed = instance
+        .confirm_enrollment(&secret, &code_now(&totp_secret))
+        .await;
+
+    assert_eq!(confirmed.status(), StatusCode::NO_CONTENT);
+    let cookies: Vec<_> = confirmed.headers().get_all(SET_COOKIE).iter().collect();
+    assert_eq!(cookies.len(), 1, "a device cookie alone: {cookies:?}");
+    act(&instance, &session, &ani, "activation").await;
+    move_codes_back(&instance, "ani@example.org").await;
+    let signed_in = instance
+        .sign_in("ani@example.org", PASSWORD, &code_now(&totp_secret))
+        .await;
+    assert_eq!(signed_in.status(), StatusCode::NO_CONTENT);
 }
 
 /// platform/staff#Name of an invigilator at work

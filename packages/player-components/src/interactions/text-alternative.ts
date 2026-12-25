@@ -18,3 +18,14 @@ export function textAlternativeOf(element: Element): string {
   walk(element);
   return parts.join("").replaceAll(/\s+/g, " ").trim();
 }
+
+/**
+ * The name of `choice` where only text can give it: its `object-label`, its
+ * text alternative, or, where it has neither, its identifier.
+ */
+export function choiceName(choice: Element): string {
+  return (
+    choice.getAttribute("object-label") ??
+    (textAlternativeOf(choice) || (choice.getAttribute("identifier") ?? ""))
+  );
+}

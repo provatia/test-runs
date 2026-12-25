@@ -173,6 +173,39 @@ test("uniform font sizing shows the prompt of an interaction at the size of the 
   expect(sizes()).toEqual(["24px", "24px"]);
 });
 
+/** player/accessibility#Letter and line spacing */
+test("a line height multiplies that of a prompt, and of Arabic, beside that of the running text", async () => {
+  const [interaction, declaration] = CHOICE;
+  const item = placeItem(
+    itemMarkup(
+      `<p>Planets</p><p xml:lang="ar">كواكب</p>${interaction.replace("<qti-simple", "<qti-prompt>Which is red?</qti-prompt><qti-simple")}`,
+      declaration,
+    ),
+  );
+  const lineHeights = () =>
+    [
+      ...bodyRoot(item).querySelectorAll("p"),
+      bodyRoot(item)
+        .querySelector("provatia-choice-interaction")
+        ?.shadowRoot?.querySelector('[part="prompt"]'),
+    ].map((shown) => {
+      const style = shown && getComputedStyle(shown);
+      return parseFloat(style?.lineHeight ?? "");
+    });
+  await item.updateComplete;
+  const byDefault = lineHeights();
+  item.supports = turnedOn(
+    ["text-appearance"],
+    "<text-appearance><line-height>1.5</line-height></text-appearance>",
+  );
+  await item.updateComplete;
+  expect(
+    lineHeights().map((height, index) =>
+      (height / (byDefault[index] ?? NaN)).toFixed(2),
+    ),
+  ).toEqual(["1.50", "1.50", "1.50"]);
+});
+
 /** player/accessibility#Inverted polarity with colours */
 test("the colours of inverted polarity reach the components inside the item renderer", async () => {
   const item = placeItem(itemMarkup(...CHOICE));
@@ -211,10 +244,22 @@ test("a colour other than # and three or six hexadecimal digits is left out, and
   expect(lineReader()).toBe(themeLineReader);
   item.supports = turnedOn(
     ["invert-display-polarity"],
-    '<invert-display-polarity foreground="#FFFF0" background="#000080"/>',
+    '<invert-display-polarity foreground="#FFFF0" background="#CCCCFF"/>',
   );
   await item.updateComplete;
   expect(choiceStyle(item).color).toBe(color);
+  expect(choiceStyle(item).backgroundColor).toBe("rgb(204, 204, 255)");
+});
+
+/** player/accessibility#Colours of the text appearance inverted */
+test("inverted polarity without colours of its own exchanges those of the text appearance", async () => {
+  const item = placeItem(itemMarkup(...CHOICE));
+  item.supports = turnedOn(
+    ["text-appearance", "invert-display-polarity"],
+    "<text-appearance><font-color>#000080</font-color><background-color>#FFFFCC</background-color></text-appearance><invert-display-polarity/>",
+  );
+  await item.updateComplete;
+  expect(choiceStyle(item).color).toBe("rgb(255, 255, 204)");
   expect(choiceStyle(item).backgroundColor).toBe("rgb(0, 0, 128)");
 });
 

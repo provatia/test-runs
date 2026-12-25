@@ -62,7 +62,7 @@ use provatia_api::QtiValue;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
 #[serde(rename_all = "snake_case")]
 #[sqlx(type_name = "text", rename_all = "snake_case")]
-enum ResultStatus {
+pub(super) enum ResultStatus {
     /// An item or the test awaits the score of an outcome declared
     /// `external-scored`, or its processing stopped before its end.
     PendingExternalScoring,

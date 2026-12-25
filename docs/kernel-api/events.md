@@ -32,8 +32,6 @@ A position is opaque, and reveals nothing of other tenants ([Event positions](..
 
 | Type | Recorded when | Actor | `state` |
 |---|---|---|---|
-| `content.versioned` | An item, a test, a section, or a stimulus gains a version, created or imported | The credential | `version` |
-| `content.deleted` | An item, a test, a section, or a stimulus is deleted, with every version | The credential | None |
 | `delivery.created` | A delivery is created | The credential | `test`, `test_version`, `state` |
 | `delivery.updated` | A delivery's title, review policy, end, schedule, or keys of Safe Exam Browser change | The credential | `title`, `review_policy`, `ends_at` when the delivery has an end, and `part_schedule` when it has one |
 | `delivery.closed` | A delivery is closed, on request or at its end | The credential, or the kernel at the delivery's end | `state` |

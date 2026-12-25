@@ -138,11 +138,12 @@ export const INDONESIAN: typeof ENGLISH = {
   typed: "Peserta mengetik",
   typedNumber: "Angka",
   typedText: "Satu atau beberapa kata",
-  typedNumberDescription: "2,5 dan 2.5 dianggap angka yang sama.",
+  typedNumberDescription:
+    "2,5 dan 2.5 dianggap angka yang sama, begitu juga 1384,5 dan 1.384,5.",
   countsAs: (value, thousands) =>
     `Dihitung sebagai ${String(value).replace(".", ",")}. Untuk ${String(thousands)}, tulis angkanya saja.`,
   typedTextDescription:
-    "Huruf besar dan kecil dianggap sama. Tambahkan setiap ejaan yang Anda terima.",
+    "Huruf besar dan kecil dianggap sama, begitu juga bentuk apostrof. Tambahkan setiap ejaan yang Anda terima.",
   accepted: (number) =>
     number === 1 ? "Jawaban benar" : `Jawaban benar ${String(number)}`,
   addAccepted: "Terima jawaban lain",
@@ -341,6 +342,8 @@ export const INDONESIAN: typeof ENGLISH = {
     marked: "isi pilihan yang ditandai benar",
     rights: "pilihan mana saja yang benar",
     optionPoints: "poin sebuah pilihan",
+    twin: "perbedaan antara dua baris yang sama bunyinya",
+    twinWord: "satu kata sebagai ganti dua kata yang sama bunyinya",
     columns: "sedikitnya dua pilihan untuk pernyataan",
     statements: "sebuah pernyataan",
     statement: "yang tepat untuk sebuah pernyataan",
@@ -386,6 +389,8 @@ export const INDONESIAN: typeof ENGLISH = {
     marked: "Tulis pilihan ini, atau tandai yang lain.",
     rights: "Tandai semua pilihan yang benar.",
     optionPoints: "Isi 0 sampai 1000, paling banyak 2 angka desimal.",
+    twin: "Tulis teks lain, atau kosongkan.",
+    twinWord: "Satu kata boleh benar di beberapa tempat. Kosongkan yang ini.",
     columns: "Tulis sedikitnya dua pilihan.",
     statements: "Tulis sebuah pernyataan.",
     statement: "Pilih yang tepat untuk pernyataan ini.",

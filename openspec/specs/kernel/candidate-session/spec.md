@@ -18,15 +18,15 @@ During an attempt, the kernel SHALL return to a candidate the `candidate` view o
 - **THEN** the returned content contains the values computed for this attempt and not the template processing rules
 
 ### Requirement: Item view format
-The kernel SHALL return an item to a candidate as a JSON document whose members are those every response to a candidate carries ("Following the attempt"), the identifiers of the attempt and the item reference, the item's markup as QTI XML, the shared stimuli it references, the rubric blocks that apply at its position, the item session's revision, the recorded responses, the available moves, the asset URL validity of "Asset URL lifetime", and the further members of "Further item view members".
+The kernel SHALL return an item to a candidate as a JSON document with the members every response to a candidate carries ("Following the attempt"), the identifiers of the attempt and the item reference, the item's markup as QTI XML, its shared stimuli, the rubric blocks that apply at its position, their outcomes printed, the item session's revision, the recorded responses, the available moves, the asset URL validity of "Asset URL lifetime", and the further members of "Further item view members".
 
 #### Scenario: Retrieving an item
 - **WHEN** a candidate retrieves the current item
 - **THEN** the response is JSON containing the markup, the revision, the responses recorded so far, the available moves, and how many seconds the asset URLs remain valid
 
 #### Scenario: Item with a shared stimulus in a section with a rubric
-- **WHEN** a candidate retrieves an item that references a stimulus, in a section with a rubric block for candidates
-- **THEN** the response carries the stimulus and the rubric block
+- **WHEN** a candidate retrieves an item that references a stimulus, in a section with a rubric block for candidates that prints an outcome of the test
+- **THEN** the response carries the stimulus and the rubric block, in which the outcome is printed
 
 #### Scenario: Rubric blocks of a section document
 - **WHEN** a candidate retrieves an item held in a section document that a test's section references, the test's section and the section document each having a rubric block for candidates, the latter showing an image by a path relative to the section document
@@ -156,10 +156,10 @@ The candidate view SHALL refer to each asset by an expiring URL that a browser c
 - **THEN** the image is served
 
 ### Requirement: Cacheable assets
-Responses to candidate asset requests SHALL be cacheable by a content delivery network while their URL is valid, and an asset's URL SHALL be the same for every candidate of a delivery within a validity window of 1 hour, unless the operator configures another length.
+Responses to candidate asset requests SHALL be cacheable by a content delivery network while their URL is valid, and an asset's URL SHALL be the same in every item view of a delivery given within the same hour.
 
 #### Scenario: Repeated image request through a content delivery network
-- **WHEN** two candidates of one delivery request the same image through a content delivery network within one validity window
+- **WHEN** two candidates of one delivery request the same image through a content delivery network within the same hour
 - **THEN** the second request is served by the network and reaches no kernel instance
 
 ### Requirement: Byte ranges of assets
@@ -174,23 +174,19 @@ The kernel SHALL serve the byte range a candidate asset request asks for with a 
 - **THEN** the kernel answers 416 (Range Not Satisfiable) with `Content-Range: bytes */1000`
 
 ### Requirement: Asset URL lifetime
-The kernel SHALL accept an asset URL during the validity window it was issued in and the next one, SHALL state in each item view the seconds left until the end of that next window as the time its asset URLs remain valid, and SHALL refuse to start with a validity window shorter than 10 minutes, which `specs/player/attempt-controller` "Asset URLs renewed before expiry" needs to retry a retrieval.
+The kernel SHALL accept an asset URL during the hour it was issued in and the next one, and SHALL state in each item view the seconds left until the end of that next hour as the time its asset URLs remain valid.
 
-#### Scenario: URL used in the next window
-- **WHEN** an asset URL issued 10 minutes before the end of its 1-hour window is requested 50 minutes into the next window
+#### Scenario: URL used in the next hour
+- **WHEN** an asset URL issued at 10:50 is requested at 11:50
 - **THEN** the asset is served
 
-#### Scenario: URL after the next window
-- **WHEN** an asset URL is requested after the end of the window that follows the one it was issued in
+#### Scenario: URL after the next hour
+- **WHEN** an asset URL issued at 10:50 is requested at 12:00
 - **THEN** the kernel refuses the request
 
 #### Scenario: Expired asset URL
 - **WHEN** a candidate retrieves an item again after its asset URLs have expired
 - **THEN** the new item view carries asset URLs that are served
-
-#### Scenario: Validity window too short
-- **WHEN** the operator configures a validity window of 599 seconds
-- **THEN** the kernel refuses to start and names the setting
 
 ### Requirement: Navigation follows the test
 The kernel SHALL allow a candidate to move between items only as the test's navigation mode, item session control, time limits, pre-conditions, and branch rules permit, and SHALL report at every position which moves are available.

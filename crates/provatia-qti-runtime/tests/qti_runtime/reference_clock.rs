@@ -4,19 +4,17 @@
 //! suspensions, stages, and grants leaves both with the same position, the
 //! same time left in every unit, and the same next end.
 
-use std::collections::BTreeMap;
 use std::time::Duration;
 
 use proptest::prelude::*;
 use provatia_qti::Identifier;
 use provatia_qti::pnp::{AdditionalTime, TimeMultiplier};
 use provatia_qti_runtime::{
-    Context, Move, PartWindow, Restored, StageOutcomes, TestContent, TestSession, TestSetup,
-    TestState,
+    Move, PartWindow, Restored, StageOutcomes, TestContent, TestSession, TestSetup, TestState,
 };
 
 use crate::support::{
-    adaptive_subtests, at, item_ref, key, points, section, standing, stored_session, subtests,
+    adaptive_section, at, constant, item_ref, key, points, rule, section, standing, stored_session,
     test_part,
 };
 
@@ -97,18 +95,45 @@ fn left(
 }
 
 /// The parts of a schedule, with the places a candidate comes to in each in
-/// turn.
-type Parts = [(&'static str, &'static [&'static str]); 2];
+/// turn: none in one that its pre-condition skips.
+type Parts = Vec<(&'static str, &'static [&'static str])>;
 
-/// The parts of [`subtests`], with the items of each.
-const PARTS: Parts = [("math", &["I1", "I2"]), ("english", &["I3"])];
+/// The places of `math`, a section of two items, or an adaptive section whose
+/// engine gives a stage of each and then one of none: before each, the
+/// candidate waits at `A1`.
+const MATH: [&[&str]; 2] = [&["I1", "I2"], &["A1", "I1", "A1", "I2", "A1"]];
 
-/// The parts of [`adaptive_subtests`], whose engine gives a stage of each
-/// item and then one of none: before each, the candidate waits at `A1`.
-const ADAPTIVE_PARTS: Parts = [
-    ("math", &["A1", "I1", "A1", "I2", "A1"]),
-    ("english", &["I3"]),
-];
+/// The test of the parts `math`, adaptive when `is_adaptive`, `science`, when
+/// `has_skipped`, whose pre-condition is false, and `english`; and the places
+/// of each.
+fn scheduled_parts(is_adaptive: bool, has_skipped: bool) -> (TestContent, Parts) {
+    let linear = ["linear", "individual"];
+    let held = item_ref("I1", "") + &item_ref("I2", "");
+    let math = if is_adaptive {
+        adaptive_section("A1", "", &held)
+    } else {
+        section("S1", &held)
+    };
+    let never = rule("qti-pre-condition", "", &constant("boolean", "false"));
+    let written: [(_, String, Option<&[&str]>); 3] = [
+        ("math", math, Some(MATH[usize::from(is_adaptive)])),
+        (
+            "science",
+            never + &section("S3", &item_ref("I4", "")),
+            has_skipped.then_some(&[]),
+        ),
+        ("english", section("S2", &item_ref("I3", "")), Some(&["I3"])),
+    ];
+    let mut content = Vec::new();
+    let mut parts = Vec::new();
+    for (part, held, places) in written {
+        if let Some(places) = places {
+            content.push(test_part(part, linear, &held));
+            parts.push((part, places));
+        }
+    }
+    (points(&content), parts)
+}
 
 /// Where the clock of a schedule has a candidate.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -131,15 +156,15 @@ enum Place {
 #[derive(Debug, Clone)]
 struct ScheduleClock {
     parts: Parts,
-    windows: [(i64, i64); 2],
-    added: [i64; 2],
+    windows: Vec<(i64, i64)>,
+    added: Vec<i64>,
     now: i64,
     suspended: bool,
     place: Place,
 }
 
 impl ScheduleClock {
-    fn started(parts: Parts, windows: [(i64, i64); 2], added: [i64; 2], now: i64) -> Self {
+    fn started(parts: Parts, windows: Vec<(i64, i64)>, added: Vec<i64>, now: i64) -> Self {
         let mut clock = Self {
             parts,
             windows,
@@ -148,27 +173,24 @@ impl ScheduleClock {
             suspended: false,
             place: Place::Ended,
         };
+        let started = clock.windows.iter().position(|&(_, closes)| now < closes);
+        clock.come_to(started.unwrap_or(clock.windows.len()));
         // "Attempt started after a test part opened": no time is added.
-        let part = windows.iter().position(|&(_, closes)| now < closes);
-        if let Some(part) = part {
-            clock.place = if now < windows[part].0 {
-                Place::Awaiting(part)
-            } else {
-                Place::In {
-                    part,
-                    item: 0,
-                    closes: windows[part].1 + added[part],
-                }
-            };
+        if let Place::In { part, closes, .. } = &mut clock.place
+            && Some(*part) == started
+        {
+            *closes = clock.windows[*part].1 + clock.added[*part];
         }
         clock
     }
 
-    /// The candidate comes to `part`: they wait until it opens, or have the
-    /// whole of its time where something held them past its opening.
+    /// The candidate comes to `part`: they pass one whose pre-condition skips
+    /// it, wait until another opens, and have the whole of its time where
+    /// something held them past its opening.
     fn come_to(&mut self, part: usize) {
         self.place = match self.windows.get(part) {
             None => Place::Ended,
+            Some(_) if self.parts[part].1.is_empty() => return self.come_to(part + 1),
             Some(&(opens, _)) if self.now < opens => Place::Awaiting(part),
             Some(&(opens, closes)) => Place::In {
                 part,
@@ -259,27 +281,32 @@ impl ScheduleClock {
 }
 
 proptest! {
+    /// kernel/candidate-session#Part ended before the next opens
     /// kernel/candidate-session#Suspended across the close
     /// kernel/candidate-session#Next part after additional time
     #[test]
     fn a_schedule_runs_as_a_clock_of_single_seconds_runs_it(
-        (opens, length, gap, second_length) in (0i64..10, 1i64..15, 0i64..6, 1i64..15),
+        spans in prop::array::uniform3((0i64..8, 1i64..15)),
         start in 0i64..2_000,
         additional in prop::sample::select(vec![None, Some(1.25), Some(1.5), Some(2.0)]),
         named in prop::option::of(0i64..900),
-        is_adaptive in any::<bool>(),
+        (is_adaptive, has_skipped) in any::<(bool, bool)>(),
         acts in acts(&["math", "english"]),
     ) {
-        let (content, parts) = if is_adaptive {
-            (adaptive_subtests(), ADAPTIVE_PARTS)
-        } else {
-            (subtests(), PARTS)
-        };
-        let minutes = [opens, opens + length, opens + length + gap,
-            opens + length + gap + second_length].map(|minutes| minutes * 60);
-        let windows = [(minutes[0], minutes[1]), (minutes[2], minutes[3])];
+        let (content, parts) = scheduled_parts(is_adaptive, has_skipped);
+        // Each part opens some minutes after the one before it closes.
+        let mut closed = 0;
+        let windows: Vec<(i64, i64)> = parts
+            .iter()
+            .zip(spans)
+            .map(|(_, (gap, length))| {
+                let opens = closed + gap * 60;
+                closed = opens + length * 60;
+                (opens, closed)
+            })
+            .collect();
         // No attempt starts once the last part has closed.
-        let start = start % windows[1].1;
+        let start = start % closed;
         // The multiples are whole quarters, so a share of whole minutes is
         // whole seconds.
         let share = |(opens, closes): (i64, i64)| match additional {
@@ -288,28 +315,36 @@ proptest! {
             Some(_) => closes - opens,
             None => 0,
         };
-        let added = [named.unwrap_or_else(|| share(windows[0])), share(windows[1])];
-        let mut clock = ScheduleClock::started(parts, windows, added, start);
-        let window = |(opens, closes): (i64, i64)| PartWindow {
-            opens: at(opens * 1_000),
-            closes: at(closes * 1_000),
-        };
-        let mut session = TestSession::with_setup(&content, at(start * 1_000), TestSetup {
-            seed: 5,
-            context: Context::default(),
-            additional_time: additional.map(|factor| AdditionalTime::Multiplier(
-                TimeMultiplier::new(factor).expect("a multiplier"),
-            )),
+        let mut added: Vec<i64> = windows.iter().map(|window| share(*window)).collect();
+        added[0] = named.unwrap_or(added[0]);
+        let mut clock = ScheduleClock::started(parts.clone(), windows.clone(), added, start);
+        let part_schedule = parts
+            .iter()
+            .zip(&windows)
+            .map(|((part, _), (opens, closes))| {
+                let window = PartWindow {
+                    opens: at(opens * 1_000),
+                    closes: at(closes * 1_000),
+                };
+                (Identifier::from_static(part), window)
+            })
+            .collect();
+        let setup = TestSetup {
+            additional_time: additional.map(|factor| {
+                AdditionalTime::Multiplier(TimeMultiplier::new(factor).expect("a multiplier"))
+            }),
             unit_additional_time: named
-                .map(|seconds| (Identifier::from_static("math"), Duration::from_secs(seconds.unsigned_abs())))
+                .map(|seconds| {
+                    let added = Duration::from_secs(seconds.unsigned_abs());
+                    (Identifier::from_static("math"), added)
+                })
                 .into_iter()
                 .collect(),
-            exposure: None,
-            part_schedule: BTreeMap::from([
-                (Identifier::from_static("math"), window(windows[0])),
-                (Identifier::from_static("english"), window(windows[1])),
-            ]),
-        }).expect("the setup gives no context");
+            part_schedule,
+            ..TestSetup::new(5)
+        };
+        let mut session = TestSession::with_setup(&content, at(start * 1_000), setup)
+            .expect("the setup gives no context");
 
         // A last wait past every close ends both.
         for (wait, act) in acts.into_iter().chain([(1, Act::Resume), (30_000, Act::Resume)]) {

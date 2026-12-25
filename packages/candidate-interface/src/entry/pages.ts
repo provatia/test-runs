@@ -15,12 +15,23 @@ import { CODE_SYMBOLS, grouped, symbolsOf } from "../page/symbols.ts";
 import type { EntryRefusal, ViewOf } from "./views.ts";
 
 /** `instant` in the time zone of the browser, as `language` writes it. */
-export function shownTime(instant: string, language: Language): string {
-  return new Intl.DateTimeFormat(language, {
-    dateStyle: "medium",
+export function shownTime(
+  instant: string,
+  language: Language,
+  hasDate = true,
+): string {
+  return new Date(instant).toLocaleString(language, {
+    dateStyle: hasDate ? "medium" : undefined,
     timeStyle: "short",
     hourCycle: "h23",
-  }).format(new Date(instant));
+  });
+}
+
+/** `instant` as {@link shownTime} writes it, and today without its date. */
+export function shownSoon(instant: string, language: Language): string {
+  const isToday =
+    new Date(instant).toDateString() === new Date().toDateString();
+  return shownTime(instant, language, !isToday);
 }
 
 /** What the page says of `refusal`, in the strings of `locale`. */
@@ -32,7 +43,7 @@ function refusalText(
     case "incomplete":
       return entry.incomplete(refusal.missing);
     case "notOpen":
-      return entry.notOpen(shownTime(refusal.opensAt, language));
+      return entry.notOpen(shownSoon(refusal.opensAt, language), refusal.room);
     case "moved":
       return html`${entry.moved(shownTime(refusal.opensAt, language))}
         <span lang="">${refusal.title}</span>`;

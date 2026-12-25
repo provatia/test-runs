@@ -5,13 +5,14 @@
 import { expect, type Page, test } from "@playwright/test";
 import { startAttemptOf } from "@provatia/kernel-testing/management";
 import { PLANETS } from "@provatia/kernel-testing/test-packages";
+import { INDONESIAN } from "@provatia/player-components/locales";
 import { openHostPage } from "@provatia/player-testing/host-page";
 
 /** The chunk that holds the code of the list. */
 const LIST_CHUNK = /\/bundle\/assets\/question-list-[\w-]+\.js$/;
 
-const LOADING = "Daftar soal sedang dimuat.";
-const UNLOADED = "Daftar soal tidak termuat. Periksa koneksi, lalu tekan lagi.";
+/** What the candidate is told of the list in the language of the page. */
+const { loading: LOADING, unloaded: UNLOADED } = INDONESIAN.strings.progress;
 
 /** Opens an attempt on `page`, and gives what the tests press and read. */
 async function opened(page: Page) {

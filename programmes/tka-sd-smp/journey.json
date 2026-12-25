@@ -1,69 +1,8 @@
 {
   "screens": [
-    {
-      "screen": "Login",
-      "statements": [
-        {
-          "statement": "The candidate receives a login card before the first test, and logs in to the application with its username and password.",
-          "cites": [
-            {
-              "document": "K56",
-              "at": "Bab II E angka 8",
-              "quote": "Mendapatkan kartu login sebelum memulai tes pada hari pertama pelaksanaan TKA dan AN."
-            },
-            {
-              "document": "SIM",
-              "at": "login page",
-              "quote": "Silakan login dengan menggunakan username dan password yang anda miliki"
-            }
-          ],
-          "demands": [],
-          "note": "An access code stands for the username and password in a simulation."
-        }
-      ]
-    },
-    {
-      "screen": "Konfirmasi data peserta",
-      "statements": [
-        {
-          "statement": "The candidate types their name and date of birth, as their identity papers give them, and the token the invigilator announces.",
-          "cites": [
-            {
-              "document": "K56",
-              "at": "Bab XII A angka 7 huruf i",
-              "quote": "mengisi kolom nama peserta dan tanggal lahir yang sesuai dengan data identitas diri setelah masuk ke dalam aplikasi asesmen"
-            },
-            {
-              "document": "SIM",
-              "at": "konfirmasi_data page",
-              "quote": "Ketikkan token di sini"
-            }
-          ],
-          "demands": [
-            "identity-confirmed-before-start",
-            "identity-typed-at-start",
-            "start-code"
-          ],
-          "note": "A simulation shows the candidate their details in place of asking them to type them."
-        }
-      ]
-    },
-    {
-      "screen": "Konfirmasi tes",
-      "statements": [
-        {
-          "statement": "The candidate sees the test's name and the time it allows, and the test starts when they press Mulai.",
-          "cites": [
-            {
-              "document": "SIM",
-              "at": "konfirmasi_tes page",
-              "quote": "Alokasi Waktu Tes"
-            }
-          ],
-          "demands": ["identity-confirmed-before-start"]
-        }
-      ]
-    },
+    { "$ref": "../tka/journey.json#/screens/0" },
+    { "$ref": "../tka/journey.json#/screens/1" },
+    { "$ref": "../tka/journey.json#/screens/2" },
     {
       "screen": "Latihan",
       "statements": [
@@ -110,6 +49,7 @@
           ],
           "demands": ["kinds-of-question"]
         },
+        { "$ref": "../tka/journey.json#/screens/4/statements/2" },
         {
           "statement": "Each subject is given in parallel forms, which the districts write to the assessment framework the ministry sets.",
           "cites": [
@@ -139,6 +79,14 @@
         }
       ]
     },
+    { "$ref": "../tka/journey.json#/screens/6" },
+    {
+      "screen": "Berita acara and TKA susulan",
+      "statements": [
+        { "$ref": "../tka/journey.json#/screens/7/statements/0" },
+        { "$ref": "../tka/journey.json#/screens/7/statements/1" }
+      ]
+    },
     {
       "screen": "Hasil",
       "statements": [
@@ -161,6 +109,7 @@
             "scaled-score-from-a-table"
           ]
         },
+        { "$ref": "../tka/journey.json#/screens/8/statements/1" },
         {
           "statement": "Each score is reported with a category: Baik, Memadai, or Kurang, and Istimewa from 95.00.",
           "cites": [

@@ -28,6 +28,13 @@ The address of a screen that a staff member's roles do not give SHALL answer tha
 - **WHEN** an author, an invigilator, a coordinator, a marker, and a staff member holding only the results role each open the address of every screen
 - **THEN** each address shows its screen or says that no page of theirs has it, the assessment platform refuses none of their requests for a missing scope, and no link of a screen leads to one that is not theirs
 
+### Requirement: Way back
+The browser's back and forward buttons SHALL lead through the screens a staff member opened, one at each press, however often a link to the screen shown was pressed.
+
+#### Scenario: Area pressed twice
+- **WHEN** an administrator goes from the item bank to the candidates, presses the area of the candidates twice more, and goes back once
+- **THEN** the item bank is shown
+
 ### Requirement: Uses only the assessment platform's API
 The staff interface SHALL make every request to the endpoints of the assessment platform's published API description, and to the kernel only as the player does during a preview and when it shows a response to mark.
 
@@ -53,15 +60,33 @@ When a sign-in is not accepted, the staff interface SHALL say that the values we
 - **WHEN** a staff member enters a wrong password
 - **THEN** the sign-in screen shows that message, keeps the email address entered, and does not say which value was wrong
 
+### Requirement: Set-up of a sign-in
+The page of a sign-in link SHALL ask for a password, and then for the code of an authenticator app beside the name of the organisation, the staff member's roles, and the address at which they sign in from then on. The code that completes the enrolment SHALL lead to their first screen without another sign-in.
+
+#### Scenario: First administrator of a tutoring centre
+- **WHEN** the first administrator of "Bimbel Cendekia" opens their invitation at `ujian.example`, sets a password, and enters the code their app shows
+- **THEN** the page has named "Bimbel Cendekia", `ujian.example`, and their role, and the interface shows the examinations
+
+### Requirement: Key for the app of the same phone
+On a device used by touch, which cannot scan its own screen, the page of a sign-in link SHALL lead first to the authenticator app with the key, then offer to copy the key, and SHALL show the QR code to scan with another device on request. On any other it SHALL show the QR code and the key at once.
+
+#### Scenario: Invitation opened on a phone
+- **WHEN** a staff member opens their invitation on a phone and sets a password
+- **THEN** the page leads to their authenticator app with the key, offers to copy it, and shows the QR code once they ask to scan it with another device
+
+#### Scenario: Browser that copies nothing
+- **WHEN** they press to copy the key in the browser of a messaging app, which refuses
+- **THEN** the page says so, and where the key stands to be typed
+
 ### Requirement: Enrolment that is confirmed twice
-When a sign-in link is refused for a code sent again after one that got no answer, the staff interface SHALL say that the sign-in is ready, since the link ended with the enrolment that code confirmed.
+When a sign-in link is refused for a code sent again after one that got no answer, the staff interface SHALL go on as if that answer had come, since the link ended with the enrolment that code confirmed, and SHALL ask for a sign-in where the staff session was lost with the answer.
 
 #### Scenario: Enrolment whose answer is lost
-- **WHEN** a staff member enters the code of their authenticator, the enrolment completes, its answer is lost, and they confirm the code again
-- **THEN** the screen says that the sign-in is ready, and leads to it
+- **WHEN** a staff member enters the code of their authenticator, the enrolment completes, its answer is lost, and they send the code again
+- **THEN** the interface asks them to sign in, and does not say that their link cannot be used
 
 ### Requirement: Ended staff session
-When a request is refused because the staff session has ended, the staff interface SHALL ask the staff member to sign in again and SHALL then return them to the screen they were on, with what they had entered.
+When a request is refused because the staff session has ended, the staff interface SHALL ask the staff member to sign in again and SHALL then return them to the screen they were on, with what they had entered. When a staff member signs out, or another signs in, in one tab of a browser, every other tab SHALL do the same at once, and SHALL show its screen as it was when its own staff member returns to it, signed in again in any tab.
 
 #### Scenario: Session ended while marking
 - **WHEN** a marker's staff session ends while a taken response is open, and the marker signs in again within its reservation
@@ -70,6 +95,18 @@ When a request is refused because the staff session has ended, the staff interfa
 #### Scenario: Connection lost while signing in again
 - **WHEN** a staff member whose staff session ended in the middle of a form signs in again, and the connection is lost before the interface has read who signed in
 - **THEN** the interface offers to try again, and then shows the form as it was
+
+#### Scenario: Signed out in another tab
+- **WHEN** an author signs out in one tab while a new passage is half written in another
+- **THEN** the other tab asks them to sign in again and shows nothing of the passage, and the browser asks before that tab is closed
+
+#### Scenario: Signed in again in another tab
+- **WHEN** that author signs in again in the first tab, and returns to the other
+- **THEN** the other tab shows the passage as it was
+
+#### Scenario: Colleague signed in, in another tab
+- **WHEN** a colleague signs in, in one tab, while another tab shows an author's screen
+- **THEN** the other tab shows neither the author's screen nor the colleague's, and asks the author to sign in again
 
 ### Requirement: Content of the page is restricted
 The pages of the staff interface SHALL be served with a content security policy that allows scripts and styles from the assessment platform's origin and, for the player of a preview and of a response to mark, only what `specs/player/portable-custom-interactions` "Host page policy" names for the organisation's kernel, and that forbids every other site from framing them.

@@ -15,7 +15,6 @@ use provatia_qti::{AssessmentItem, Identifier, TestFeedbackAccess};
 use provatia_qti_runtime::{Feedback, ItemKey, ItemState as RuntimeItemState};
 use serde::Serialize;
 use serde_json::Value;
-use time::OffsetDateTime;
 use utoipa::ToSchema;
 
 use super::accommodations::{self, Supports};
@@ -51,7 +50,7 @@ pub(crate) struct CandidateSession {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     pnp_document: Option<String>,
-    /// The supports the PNP document names in its support sets.
+    /// The supports the PNP document names.
     supports: Supports,
 }
 
@@ -188,9 +187,8 @@ pub(crate) struct ItemView {
     test_feedback: Vec<String>,
     /// How many seconds after this response the asset URLs in the markup,
     /// the stimuli, the rubric blocks, the module URLs of the portable
-    /// custom interactions, and the test feedback remain valid:
-    /// more than one validity window. The player retrieves the item again
-    /// before they expire.
+    /// custom interactions, and the test feedback remain valid: one hour to
+    /// two. The player retrieves the item again before they expire.
     asset_urls_valid_seconds: u64,
 }
 
@@ -431,8 +429,13 @@ pub(super) async fn current_view(
         &mut catalogs,
     )
     .await?;
-    let rubric_blocks =
-        presentation::rubric_blocks(&test, &key.reference, grant.signed(), &mut catalogs);
+    let rubric_blocks = presentation::rubric_blocks(
+        &attempt.session,
+        &test,
+        &key.reference,
+        grant.signed(),
+        &mut catalogs,
+    );
     let test_feedback = visible_test_feedback(attempt, &grant, &mut catalogs);
     let revision = attempt.revision(index).unwrap_or(0);
     attempt
@@ -499,7 +502,7 @@ pub(super) async fn current_view(
         end_waits_for_answers: attempt.record.end_waits_for_answers,
         comment: session.comment().map(str::to_owned),
         test_feedback,
-        asset_urls_valid_seconds: grant.seconds_valid(asset_urls, now),
+        asset_urls_valid_seconds: grant.valid_seconds,
     })
 }
 
@@ -624,45 +627,36 @@ pub(super) fn submission_mode<P: Following>(
         .ok_or_else(|| ApiError::internal("a presented item has no test part", []))
 }
 
-/// The grant of access to the assets of an attempt's delivery for the
-/// current validity window, which the asset URLs of a response to the
-/// candidate carry.
+/// The grant of access to the assets of an attempt's delivery that the asset
+/// URLs of a response carry.
 pub(super) struct AssetGrant {
-    grant: Grant,
     /// The grant as asset URLs carry it, signed with the tenant's key.
     signed: String,
+    /// How many seconds after the request its asset URLs remain valid.
+    pub(super) valid_seconds: u64,
 }
 
 impl AssetGrant {
-    /// The grant of `attempt`'s delivery for the validity window of the
-    /// request.
+    /// The grant of `attempt`'s delivery, issued at the time of the request.
     pub(super) async fn current(
         transaction: &mut Transaction,
         asset_urls: &AssetUrls,
         attempt: &AttemptSession<impl Following>,
     ) -> Result<Self, ApiError> {
         let key = asset_urls
-            .keys
             .key(attempt.record.tenant, tenancy::load_asset_key(transaction))
             .await?;
-        let grant = Grant::current(
-            attempt.record.tenant,
-            attempt.record.delivery,
-            asset_urls.window,
-            attempt.record.now,
-        );
-        let signed = grant.sign(&key);
-        Ok(Self { grant, signed })
+        let now = attempt.record.now;
+        let grant = Grant::current(attempt.record.tenant, attempt.record.delivery, now);
+        Ok(Self {
+            signed: grant.sign(&key),
+            valid_seconds: grant.seconds_valid_at(now),
+        })
     }
 
     /// The grant as asset URLs carry it.
     pub(super) fn signed(&self) -> &str {
         &self.signed
-    }
-
-    /// How many seconds after `now` the grant's asset URLs remain valid.
-    pub(super) fn seconds_valid(&self, asset_urls: &AssetUrls, now: OffsetDateTime) -> u64 {
-        self.grant.seconds_valid_at(asset_urls.window, now)
     }
 }
 

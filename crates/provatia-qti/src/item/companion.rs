@@ -1,12 +1,12 @@
 //! Companion materials: the calculators, rules, protractors, and other
 //! materials a candidate may use with an item.
 
-use crate::element::{ChildField, ElementType, NamedChildren, element, elements};
 use std::fmt;
 
 use crate::element::read::{self, Attributes, Children, Read, Reporter};
 use crate::element::unsafe_markup::Url;
-use crate::element::write::{WriteXml, Writer, WrittenAttributes};
+use crate::element::write::{Writer, WrittenAttributes};
+use crate::element::{ElementType, NamedChildren, element, elements};
 use crate::extension::ExtensionElement;
 use crate::simple_types::{Decimal, FromText, Lexical, MimeType, qti_enumeration};
 use crate::xml::Element;
@@ -97,6 +97,56 @@ element!(CompanionMaterialsInfo = "qti-companion-materials-info" [] {
     physical_materials = "qti-physical-material", extensions
 });
 
+impl CompanionMaterialsInfo {
+    /// Each companion material, by kind, with what its author calls it: the
+    /// label of a digital material, if it has one, and the description of
+    /// any other.
+    pub fn materials(&self) -> impl Iterator<Item = (CompanionMaterialKind, Option<&str>)> {
+        let calculators = self.calculators.iter().map(|calculator| {
+            let description = calculator.description.as_str();
+            (CompanionMaterialKind::Calculator, Some(description))
+        });
+        let rules = self
+            .rules
+            .iter()
+            .map(|rule| (CompanionMaterialKind::Rule, Some(rule.description.as_str())));
+        let protractors = self.protractors.iter().map(|protractor| {
+            let description = protractor.description.as_str();
+            (CompanionMaterialKind::Protractor, Some(description))
+        });
+        let digital = self.digital_materials.iter().map(|file| {
+            let label = file.label.as_deref();
+            (CompanionMaterialKind::DigitalMaterial, label)
+        });
+        let physical = self.physical_materials.iter().map(|description| {
+            let description = description.as_str();
+            (CompanionMaterialKind::PhysicalMaterial, Some(description))
+        });
+        calculators
+            .chain(rules)
+            .chain(protractors)
+            .chain(digital)
+            .chain(physical)
+            .map(|(kind, name)| (kind, name.map(str::trim).filter(|name| !name.is_empty())))
+    }
+}
+
+crate::enumeration! {
+    /// A kind of companion material.
+    pub CompanionMaterialKind {
+        /// A `qti-calculator`.
+        Calculator = "calculator",
+        /// A `qti-rule`.
+        Rule = "rule",
+        /// A `qti-protractor`.
+        Protractor = "protractor",
+        /// A `qti-digital-material`: a file, such as a table to read.
+        DigitalMaterial = "digital_material",
+        /// A `qti-physical-material`, such as a globe.
+        PhysicalMaterial = "physical_material",
+    }
+}
+
 /// A `qti-calculator`: a calculator the candidate may use.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Calculator {
@@ -138,40 +188,21 @@ elements!(RuleSystem, "a qti-rule-system-si or a qti-rule-system-us" {
     Us = "qti-rule-system-us"
 });
 
-/// The scale of a rule: its length and its divisions.
+/// The scale of a rule: its length, and the lengths between its divisions.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Scale<U> {
     /// Its `qti-minimum-length`, in the unit of its major divisions.
     pub minimum_length: Lexical<i64>,
-    /// The distances between its divisions.
-    pub increments: Increments<U>,
+    /// Between its minor divisions.
+    pub minor: Option<Measure<U>>,
+    /// Between its major divisions.
+    pub major: Measure<U>,
 }
 
-impl<U: FromText + fmt::Display> ElementType for Scale<U> {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        Attributes::new(element).finish(reporter);
-        let mut children = Children::new(reporter, element);
-        let minimum_length = children.required(reporter, "qti-minimum-length", read::simple_value);
-        let increments = ChildField::read_from(reporter, &mut children);
-        children.finish(reporter);
-        Ok(Self {
-            minimum_length: minimum_length?,
-            increments: increments?,
-        })
-    }
-
-    fn write_as(&self, writer: &mut Writer, name: &str) {
-        writer.elements(name, WrittenAttributes::new(), |writer| {
-            let minimum_length = self.minimum_length.text();
-            writer.text_element(
-                "qti-minimum-length",
-                WrittenAttributes::new(),
-                minimum_length,
-            );
-            self.increments.write(writer);
-        });
-    }
-}
+element!(Scale<U> [] {
+    minimum_length = "qti-minimum-length", minor = "qti-minor-increment",
+    major = "qti-major-increment"
+});
 
 /// A `qti-protractor`: a protractor the candidate may use.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -198,8 +229,7 @@ elements!(ProtractorIncrements, "a qti-increment-si or a qti-increment-us" {
     Us = "qti-increment-us"
 });
 
-/// The divisions of a rule or a protractor: the length or the angle
-/// between two of them.
+/// The divisions of a protractor: the angles between them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Increments<U> {
     /// Between its minor divisions.
@@ -208,39 +238,7 @@ pub struct Increments<U> {
     pub major: Measure<U>,
 }
 
-impl<U: FromText + fmt::Display> ElementType for Increments<U> {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        Attributes::new(element).finish(reporter);
-        let mut children = Children::new(reporter, element);
-        let increments = ChildField::read_from(reporter, &mut children);
-        children.finish(reporter);
-        increments
-    }
-
-    fn write_as(&self, writer: &mut Writer, name: &str) {
-        writer.children(name, WrittenAttributes::new(), &[self]);
-    }
-}
-
-/// The divisions as the `qti-minor-increment` and the `qti-major-increment`
-/// of the element that holds them.
-impl<U: FromText + fmt::Display> ChildField for Increments<U> {
-    fn read_from(reporter: &mut Reporter, children: &mut Children<'_>) -> Read<Self> {
-        let minor = NamedChildren::read_named(reporter, children, "qti-minor-increment");
-        let major = NamedChildren::read_named(reporter, children, "qti-major-increment");
-        Ok(Self {
-            minor: minor?,
-            major: major?,
-        })
-    }
-}
-
-impl<U: FromText + fmt::Display> WriteXml for Increments<U> {
-    fn write(&self, writer: &mut Writer) {
-        self.minor.write_named(writer, "qti-minor-increment");
-        self.major.write_named(writer, "qti-major-increment");
-    }
-}
+element!(Increments<U> [] { minor = "qti-minor-increment", major = "qti-major-increment" });
 
 /// A length or an angle: a decimal number and its unit.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -328,5 +326,6 @@ macro_rules! text_element {
     };
 }
 
+text_element!(Lexical<i64>);
 text_element!(String);
 text_element!(CalculatorType);

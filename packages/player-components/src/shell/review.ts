@@ -16,15 +16,18 @@ import { LaterElement } from "./later-element.js";
  * candidate's responses and the inline and modal feedback the kernel shows
  * with them, and, where the kernel returns solutions, the item again with
  * its correct responses, the item's `SCORE`, and, last, the feedback blocks
- * the kernel shows, under the heading of its explanation. A question the candidate did not open, or
- * that the review may not show, is named as such. Under a review policy that
- * lets the candidate review no item, it shows the test feedback alone. A portable custom interaction is constructed with the
- * status `review` and the state it last reported, and beside the correct
- * responses with the status `solution`, bound to its correct response.
- * Each item and the test feedback are shown with the supports turned on
- * for the candidate and the catalog cards the kernel returns with them,
- * as during the attempt. What shows the review loads with the first one
- * shown, and its `updateComplete` settles once the review is shown.
+ * the kernel shows, under the heading of its explanation. A question the
+ * candidate did not open, or that the review may not show, is named as such.
+ * Under a review policy that lets the candidate review no item, it shows the
+ * test feedback alone.
+ *
+ * A portable custom interaction is constructed with the status `review` and
+ * the state it last reported, and beside the correct responses with the status
+ * `solution`, bound to its correct response. Each item and the test feedback
+ * are shown with the supports turned on for the candidate and the catalog cards
+ * the kernel returns with them, as during the attempt. What shows the review
+ * loads with the first one shown, and its `updateComplete` settles once the
+ * review is shown.
  *
  * @example
  * ```ts
@@ -145,9 +148,13 @@ export class ProvatiaReview extends LaterElement {
           this.#content = content;
           this.requestUpdate();
         },
-        // Until it loads, nothing is shown; the next update asks again.
+        // Nothing is shown until it loads: the next update asks for it again,
+        // which is no later than the network's return.
         () => {
           this.#loading = undefined;
+          window.addEventListener("online", () => this.requestUpdate(), {
+            once: true,
+          });
         },
       );
     }

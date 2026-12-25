@@ -45,6 +45,9 @@ const MAX_BODY_BYTES: usize = 2 * 1024 * 1024;
 /// The deepest nesting of a JSON body's arrays and objects
 /// (`specs/services/api-conventions` "JSON nesting").
 const MAX_NESTING: usize = 32;
+/// The most values of a JSON body, those of its arrays and objects included
+/// (`specs/services/api-conventions` "JSON nesting").
+const MAX_VALUES: usize = 30_000;
 /// The most results on a page (`specs/services/api-conventions` "Page
 /// size").
 const MAX_LIMIT: usize = 100;
@@ -53,10 +56,10 @@ const MAX_LIMIT: usize = 100;
 pub(crate) const ROOT_ITEM_QTI_IDENTIFIER: &str = "moons-of-mars";
 
 /// An operation of the description.
-struct Operation {
-    method: Method,
+pub(crate) struct Operation {
+    pub(crate) method: Method,
     /// Its path template, such as `/v1/content/{content}`.
-    path: String,
+    pub(crate) path: String,
     /// The prefixes that each of its path parameters that is an identifier
     /// may have, by the parameter's name, read from its schema's pattern.
     identifiers: BTreeMap<String, Vec<String>>,
@@ -281,7 +284,7 @@ impl Setup {
 }
 
 /// Each operation of `description`, by its `operationId`.
-fn operations(description: &Value) -> BTreeMap<String, Operation> {
+pub(crate) fn operations(description: &Value) -> BTreeMap<String, Operation> {
     let mut operations = BTreeMap::new();
     for (path, item) in description["paths"]
         .as_object()
@@ -706,26 +709,21 @@ async fn check_body_limits(setup: &Setup, endpoint: &Endpoint<'_>, body: Body, m
     if body == Body::Document {
         return;
     }
-    let nested = format!(
-        "{}{}",
-        "[".repeat(MAX_NESTING + 1),
-        "]".repeat(MAX_NESTING + 1)
-    );
-    let response = setup
-        .api
-        .send(
-            setup
-                .request(endpoint.operation, &endpoint.path, endpoint.secret)
-                .header("content-type", media_type)
-                .body(nested),
-        )
-        .await;
-    assert_problem(
-        &response,
-        StatusCode::BAD_REQUEST,
-        "malformed_request",
-        endpoint.name,
-    );
+    let nested = "[".repeat(MAX_NESTING + 1) + &"]".repeat(MAX_NESTING + 1);
+    // The list itself is one of the values.
+    let many = format!("[{}0]", "0,".repeat(MAX_VALUES - 1));
+    for body in [nested, many] {
+        let request = setup
+            .request(endpoint.operation, &endpoint.path, endpoint.secret)
+            .header("content-type", media_type)
+            .body(body);
+        assert_problem(
+            &setup.api.send(request).await,
+            StatusCode::BAD_REQUEST,
+            "malformed_request",
+            endpoint.name,
+        );
+    }
 }
 
 /// Null characters: a query parameter whose value holds U+0000 is refused,

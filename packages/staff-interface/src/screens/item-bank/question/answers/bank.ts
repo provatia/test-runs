@@ -1,13 +1,14 @@
 /** Words that candidates put in gaps, or on the places of a picture. */
 import { isBlank } from "../words.ts";
 import {
+  asRead,
   type DraftBank,
   type DraftColumn,
   type Fault,
   inOrder,
+  lineFaults,
   lineOf,
   type Place,
-  undescribed,
   withDrawn,
   withTimes,
   written,
@@ -49,7 +50,7 @@ export function withText(
   if (isBlank(text)) {
     return { word: undefined, bank };
   }
-  const same = bank.words.find((word) => word.text.trim() === text.trim());
+  const same = bank.words.find((word) => asRead(word.text) === asRead(text));
   if (same !== undefined) {
     return { word: same.id, bank };
   }
@@ -76,7 +77,7 @@ export function bankFaults(bank: DraftBank, place: Place): readonly Fault[] {
     ...(written(bank.words).length < 2
       ? [{ kind: "bank", at: place("bank") } as const]
       : []),
-    ...undescribed(bank.words, "word", place),
+    ...lineFaults(bank.words, "word", place, "twinWord"),
   ];
 }
 

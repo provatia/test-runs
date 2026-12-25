@@ -44,7 +44,7 @@ When a template constraint is false, the library SHALL set the template variable
 - **THEN** the rule setting `A` runs 100 times, after which `A` is 3 and template processing continues with the rule after the constraint
 
 ### Requirement: Context variables
-The library SHALL make available to expressions the built-in `QTI_CONTEXT` record, with its `testIdentifier`, `candidateIdentifier`, and `environmentIdentifier` fields, and any declared context variables, with the values the caller supplies.
+The library SHALL make available to expressions the built-in `QTI_CONTEXT` record, with its `testIdentifier`, `candidateIdentifier`, and `environmentIdentifier` fields, and any declared context variables, with the values the caller supplies, or else the defaults that the version of the item declares.
 
 #### Scenario: Expression reading the candidate identifier
 - **WHEN** response processing reads `QTI_CONTEXT.candidateIdentifier`
@@ -96,7 +96,7 @@ When the effective item session control has `validate-responses` enabled, the li
 - **THEN** the attempt at the item ends and response processing runs
 
 ### Requirement: Minimums while choices are hidden
-When `validate-responses` is enabled, a minimum of choices above the number of choices the session shows SHALL require every choice shown, and a minimum of associations SHALL NOT apply while the session hides a choice of the interaction, as entry INT-085 of the interpretation record reads both.
+When `validate-responses` is enabled, a minimum of choices above the number of choices the session shows SHALL require every choice shown, and neither a minimum of associations, nor the `match-min` of a choice, nor a required gap SHALL apply while the session hides a choice of the interaction, whose other choices may not allow the pairs, as entry INT-085 of the interpretation record reads them.
 
 #### Scenario: Minimum choices above the choices shown
 - **WHEN** an attempt at an item with `min-choices="3"`, whose template variables hide one of its three choices, is ended with both choices shown selected and `validate-responses` enabled
@@ -106,12 +106,20 @@ When `validate-responses` is enabled, a minimum of choices above the number of c
 - **WHEN** an attempt at a gap match item with `min-associations="2"`, whose template variables hide one of its two gaps, is ended with the gap shown filled and `validate-responses` enabled
 - **THEN** the attempt at the item ends and response processing runs
 
+#### Scenario: Required gap whose text is hidden
+- **WHEN** an attempt at a gap match item with a required gap, whose template variables hide the one text that fits it, is ended with the gap empty and `validate-responses` enabled
+- **THEN** the attempt at the item ends and response processing runs
+
 ### Requirement: File responses
-For an interaction bound to a response variable of base type `file`, the library SHALL hold the response as a reference to a stored file with its name and media type, and SHALL reject a file whose media type the interaction does not accept.
+For an interaction bound to a response variable of base type `file`, the library SHALL hold the response as a reference to a stored file with its name and media type, and SHALL reject a file whose media type the interaction does not accept, `image/*` among those it names standing for each image and `*/*` for any file (INT-136).
 
 #### Scenario: Upload restricted to PDF
 - **WHEN** a file of media type `image/png` is submitted to an upload interaction that accepts only `application/pdf`
 - **THEN** the library rejects the response
+
+#### Scenario: Upload of any type
+- **WHEN** a file of media type `image/png` is submitted to an upload interaction whose `type` is `*/*`
+- **THEN** the library accepts the response
 
 ### Requirement: Media play counts
 For a media interaction, the library SHALL record the number of plays as the response value and SHALL enforce `max-plays`, of which "a value of 0 (the default) indicates that there is no limit" (QTI 3.0.1 information model, section 5.92.3).
@@ -236,8 +244,15 @@ The library SHALL compare strings, and match a string against a pattern, after U
 - **WHEN** the correct response is `Huế`, and the candidate's keyboard gives the last letter as `ê` and a combining acute accent
 - **THEN** `match_correct` sets `SCORE` to 1, as `qti-string-match`, `qti-map-response`, and `qti-pattern-match` take the response for the one composed
 
+### Requirement: Strings compared without regard to case
+Where case does not count, the library SHALL take two strings for one that are a canonical caseless match of The Unicode Standard, as entry INT-134 of the interpretation record gives it.
+
+#### Scenario: Answer in capital letters
+- **WHEN** `qti-string-match`, told that case does not count, compares the response `STRASSE` with `Straße`
+- **THEN** it is true, as they are one string to `qti-substring` and `qti-map-response`
+
 ### Requirement: Adaptive items
-For an item declared adaptive, the library SHALL run response processing at the end of every attempt at the item, SHALL carry outcome values from one attempt at the item to the next, and SHALL close the session when response processing sets `completionStatus` to `completed`.
+For an item declared adaptive, the library SHALL run response processing at the end of every attempt at the item, SHALL carry outcome values from one attempt at the item to the next, and SHALL close the session when response processing sets `completionStatus` to `completed`. An attempt at any other item SHALL start from the defaults of its outcomes and from `completionStatus` `unknown`, as QTI 3.0.1 resets them (information model, section 2.2.2.3).
 
 #### Scenario: Hint after a wrong answer
 - **WHEN** a candidate answers an adaptive item incorrectly and response processing sets an outcome that reveals a hint
@@ -260,6 +275,13 @@ When an attempt at the item ends in any way but through an end-attempt interacti
 #### Scenario: Attempt closed by its test after a hint
 - **WHEN** a candidate asks for a hint through an end-attempt interaction declared with `count-attempt="false"`, then responds, and the test ends before they submit
 - **THEN** response processing runs with that interaction's variable false
+
+### Requirement: Responses kept after an attempt that does not count
+An attempt that does not count submits nothing, as entry INT-028 of the interpretation record reads: when the item is left for good after one, or closed by the end of its test or of a time limit, the library SHALL process its responses as those of an attempt in progress.
+
+#### Scenario: Answer kept after a hint
+- **WHEN** a candidate answers right, then asks for a hint through an end-attempt interaction declared with `count-attempt="false"`, and the test ends before they submit
+- **THEN** response processing runs with that interaction's variable false and scores the answer
 
 ### Requirement: Presented content
 The library SHALL produce the item as presented in a session's current state: choices in their shuffled order; printed variables, template blocks, and template inlines resolved against the session's variables; only the feedback blocks, inline feedback, and modal feedback the outcome values make visible; and nothing that the `candidate` view omits. It SHALL print U+FFFD for each character of a value that XML does not admit, as the results report does, so that the item stays well-formed XML.
@@ -302,7 +324,7 @@ Feedback and template content that is hidden SHALL be in no item as presented, w
 - **THEN** the item as presented, with feedback or without, holds nothing of it
 
 ### Requirement: Responses that name a presented choice
-The runtime SHALL accept a response that names a choice the item as presented holds, and refuse one that names a choice it does not hold (interpretation INT-087).
+The library SHALL accept a response that names a choice the item as presented holds, and reject one that names a choice it does not hold (interpretation INT-087).
 
 #### Scenario: A choice presented since its list requires one is accepted
 - **WHEN** every choice of a choice interaction is hidden by its template variable, and the candidate responds with one of them
@@ -331,7 +353,7 @@ Asked to withhold feedback, the library SHALL present the item as at the start o
 - **THEN** the presented content holds neither the feedback block nor `incorrect`, and prints the value `FEEDBACK` starts with
 
 ### Requirement: Externally scored outcomes
-Response processing SHALL NOT set an outcome variable declared with `external-scored`, and the library SHALL report the item session as awaiting an external score of the declared kind, `human` or `externalMachine`, until a value is supplied.
+Response processing SHALL NOT set an outcome variable declared with `external-scored`, and the library SHALL report the item session as awaiting an external score of the declared kind, `human` or `externalMachine`, until a value is supplied. With each value supplied, the library SHALL run the response processing of an item that is not adaptive again on the last attempt, where a rule that reads the outcome reads the value, as entry INT-044 of the interpretation record reads.
 
 #### Scenario: Essay awaiting a human score
 - **WHEN** an extended text item whose `SCORE` outcome is declared `external-scored="human"` is submitted
@@ -341,12 +363,20 @@ Response processing SHALL NOT set an outcome variable declared with `external-sc
 - **WHEN** an external value is supplied for an outcome declared `external-scored="human"`
 - **THEN** the outcome holds the value and the session is no longer awaiting an external score
 
+#### Scenario: Marks added to the score of a choice
+- **WHEN** external values of 3 and 1 are supplied for two outcomes that response processing adds to the 1 point of a choice answered right, and the session is then re-evaluated against a version that corrects the item's text
+- **THEN** the item's `SCORE` is 1 before them, 5 after them, and 5 after the re-evaluation
+
 ### Requirement: Re-evaluation against another version
-The library SHALL re-evaluate the recorded responses of a closed item session against another version of the item whose response variables have the same identifiers, cardinalities, and base types, producing the outcomes that version's response processing yields and keeping the values of externally scored outcomes, and SHALL reject a version whose response variables differ.
+The library SHALL re-evaluate the recorded responses of a closed item session against another version of the item whose response variables have the same identifiers, cardinalities, and base types, producing the outcomes that version's response processing yields and keeping the values of externally scored outcomes, which the rules of a version that is not adaptive read, and SHALL reject a version whose response variables differ.
 
 #### Scenario: Corrected answer key
 - **WHEN** a session whose response was `B` is re-evaluated against a version whose correct response is `B` instead of `A`
 - **THEN** the outcomes are those of a correct response
+
+#### Scenario: Corrected default of a context variable
+- **WHEN** a session whose caller supplied 3 for `PENS` and nothing for `PRICE` is re-evaluated against a version that corrects the default of `PRICE` from 5 to 4 and that of `PENS` from 1 to 2
+- **THEN** the version's rules read 3 pens and the price 4
 
 #### Scenario: Different response variable
 - **WHEN** re-evaluation is requested against a version that declares a response variable of a different base type
@@ -356,34 +386,57 @@ The library SHALL re-evaluate the recorded responses of a closed item session ag
 - **WHEN** a session holding an external score of 4 is re-evaluated against another version
 - **THEN** the externally scored outcome is still 4
 
+### Requirement: What the rules of another version read of the attempt
+The rules of a version SHALL read the `duration` and draw the random numbers that the last attempt was scored with, so that the version that scored a session changes none of its outcomes.
+
+#### Scenario: Version that scored the session
+- **WHEN** a session whose rules read `completionStatus` and `duration` and draw a number, closed some seconds after its second attempt ended, is re-evaluated against the version that scored it
+- **THEN** every variable holds the value it had
+
 ### Requirement: Re-evaluation with the values the candidate received
-The library SHALL score a re-evaluated answer by the template values the candidate received. A template variable that the version sets from random draws alone SHALL hold the value drawn for the session, however the version draws, and the version's rules SHALL compute the others from it.
+The library SHALL score a re-evaluated answer by the template values the candidate received. A template variable that the version sets from random draws alone SHALL hold the value drawn for the session, however the version draws, and the version's rules SHALL compute the others from it. A value drawn, and one the caller supplied for a context variable, SHALL hold too after a re-evaluation against a version that does not declare its variable, or declares it otherwise.
 
 #### Scenario: Version that draws otherwise
 - **WHEN** the right sum of two printed numbers, drawn from 1 to 9, is re-evaluated against a version that draws them from 1 to 12, or draws another number before them
 - **THEN** the session holds the two numbers the candidate was shown, and the outcomes are those of a correct response
+
+#### Scenario: Version after one that renames a draw
+- **WHEN** a session whose item prints the double of a number it draws is re-evaluated against a version that gives the number another name, and then against one that has the first name again and draws from a wider range
+- **THEN** the session holds the number drawn for it, and the version scores it
+
+#### Scenario: Context value supplied and declared otherwise
+- **WHEN** a session whose caller supplied `airport` for `SHOP` is re-evaluated against a version that declares `SHOP` as an integer, and then against one that declares it as a string
+- **THEN** `SHOP` is `airport`
 
 #### Scenario: Version that corrects what was not shown
 - **WHEN** a session is re-evaluated against a version that computes otherwise a number that only its feedback prints
 - **THEN** the session holds the number the version computes
 
 ### Requirement: Re-evaluation keeps what the candidate was shown
-The library SHALL reject a version whose template values would have shown the candidate the item otherwise, in a text, a formula, an object parameter, a value given to a portable custom interaction, a template block or inline, a choice, or a default response. Feedback, and content hidden from the candidate, SHALL NOT count as shown. A re-evaluated session SHALL keep the order its choices were presented in.
+The library SHALL reject a version whose template or context values would have shown the candidate the item otherwise, in a text, a formula, an object parameter, a value given to a portable custom interaction, a template block or inline, a choice, or a default response. Feedback, and content hidden from the candidate, SHALL NOT count as shown. A re-evaluated session SHALL keep the order its choices were presented in.
 
 #### Scenario: Version that shows other values
 - **WHEN** re-evaluation is requested against a version that computes a printed number otherwise
 - **THEN** the library rejects the request and the session is unchanged
+
+#### Scenario: Version that sets no default response
+- **WHEN** a session, for whose text field a template rule set no value as the default, is re-evaluated against a version without the rule
+- **THEN** the version scores it
 
 #### Scenario: Version with another choice
 - **WHEN** a session whose choices were shuffled is re-evaluated against a version with one more choice
 - **THEN** the session presents the item delivered with its choices in the order the candidate saw
 
 ### Requirement: Re-evaluation of several adaptive attempts
-The library SHALL reject the re-evaluation of an item session of more than one attempt against an adaptive version of the item, since the outcomes of an adaptive item build on each attempt and the session keeps the responses of the last alone.
+The library SHALL reject the re-evaluation of an item session of more than one attempt, one that `numAttempts` does not count included, against an adaptive version of the item, since the outcomes of an adaptive item build on each attempt and the session keeps the responses of the last alone.
 
 #### Scenario: Adaptive item of several attempts
 - **WHEN** a session of an adaptive item that scores half a point less for each wrong attempt, answered wrong and then right, is re-evaluated
 - **THEN** the library rejects the request and the session is unchanged
+
+#### Scenario: Adaptive item with a hint taken
+- **WHEN** a session of an adaptive item, whose candidate asked for a hint through an end-attempt interaction declared with `count-attempt="false"` and then answered, is re-evaluated
+- **THEN** the library rejects the request, though `numAttempts` is 1
 
 ### Requirement: Solution state
 The library SHALL produce, for a closed item session, the item in the solution state: the candidate's responses replaced by the correct responses of that session, or NULL where none is declared.
@@ -412,7 +465,7 @@ The library SHALL convert QTI variable values to and from the JSON representatio
 - **THEN** it is rejected, as INT-005 records
 
 ### Requirement: Restoring against the item
-The library SHALL restore an item session, saved as `specs/qti/test-processing` "Saved and restored sessions" states, only with its item, and SHALL reject a saved item session that names a variable the item does not declare, lacks a value of a variable the item declares, or holds a value of another cardinality or base type than the variable's declaration.
+The library SHALL restore an item session, saved as `specs/qti/test-processing` "Saved and restored sessions" states, only with its item, and SHALL reject a saved item session that names a variable the item does not declare, lacks a value of a response, outcome, or template variable the item declares, or holds a value of another cardinality or base type than the variable's declaration.
 
 #### Scenario: Saved variable the item does not declare
 - **WHEN** an item session saved with the outcome `HINT` is restored with an item that declares no `HINT`

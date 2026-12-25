@@ -6,7 +6,9 @@ use provatia_qti::{AssessmentItem, AssessmentTest, Feature};
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 
-use crate::support::documents::{item, item_ref, section, section_ref, stimulus, test};
+use crate::support::documents::{
+    MATERIALS, item, item_ref, keyed_item, section, section_ref, stimulus, test,
+};
 use crate::support::{Tenant, TenantClient};
 
 /// The feature identifiers `features` lists, as the API writes them.
@@ -67,9 +69,12 @@ async fn the_planets_tests_description_lists_its_outcomes_with_their_ranges() {
             "outcomes": [{ "identifier": "SCORE", "cardinality": "single", "base_type": "float", "maximum": 3.0 }],
             "interactions": ["qti-choice-interaction"],
             "context_variables": [],
+            "plays_sound": false,
             "adaptive_sections": [],
             "features": tokens(features),
             "vendor_extensions": [], "misfit_rules": [],
+            "unmatched_keys": [],
+            "companion_materials": [],
             "items": ["largest-planet", "morning-star", "red-planet"],
             "structure": {
                 "time_limits": {},
@@ -314,6 +319,45 @@ async fn a_test_versions_description_lists_the_items_it_pins_and_their_interacti
     );
 }
 
+/// kernel/content-repository#Recording in a shared stimulus
+#[tokio::test]
+async fn a_test_plays_the_sounds_of_the_stimuli_it_pins() {
+    let tenant = Tenant::new(&["content:read", "content:write"]).await;
+    let client = &tenant.client;
+    let root = client.create_root().await;
+    let stimulus = |identifier: &str, body: &str| {
+        format!(
+            r#"<qti-assessment-stimulus xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="{identifier}" title="Station"><qti-stimulus-body>{body}</qti-stimulus-body></qti-assessment-stimulus>"#
+        )
+    };
+    let presenting = |identifier: &str, stimulus: &str| {
+        text_entry_item(identifier).replace(
+            "  <qti-item-body",
+            &format!(
+                r#"  <qti-assessment-stimulus-ref identifier="S" href="../stimuli/{stimulus}.xml"/>
+  <qti-item-body"#
+            ),
+        )
+    };
+    let documents = [
+        (
+            "stimuli/heard.xml",
+            stimulus("heard", r#"<audio src="heard.mp3"/>"#),
+        ),
+        ("stimuli/read.xml", stimulus("read", "<p>Platform 2</p>")),
+        ("items/q1.xml", presenting("q1", "heard")),
+        ("items/q2.xml", presenting("q2", "read")),
+        ("heard.xml", test("heard", &item_ref("I1", "items/q1.xml"))),
+        ("read.xml", test("read", &item_ref("I1", "items/q2.xml"))),
+    ];
+    let created = client.create_each(&root, documents).await;
+    let mut plays = Vec::new();
+    for id in &created {
+        plays.push(description_of(client, id).await["plays_sound"].clone());
+    }
+    assert_eq!(plays, [true, false, false, false, true, false]);
+}
+
 #[tokio::test]
 async fn a_description_lists_the_features_and_vendor_extensions_of_its_document() {
     let tenant = Tenant::new(&["content:read", "content:write"]).await;
@@ -366,5 +410,104 @@ async fn a_description_lists_the_features_and_vendor_extensions_of_its_document(
             &json!([]),
             &json!([])
         )
+    );
+}
+
+/// kernel/content-repository#Client reads a key that names no option
+/// kernel/content-repository#Client reads a wrong key on which some score
+/// kernel/content-repository#Client reads a key of more options than may be chosen
+/// kernel/content-repository#Client reads a question's companion materials
+#[tokio::test]
+async fn an_items_description_says_what_will_not_work_in_it() {
+    let tenant = Tenant::new(&["content:read", "content:write"]).await;
+    let client = &tenant.client;
+    let root = client.create_root().await;
+    let created = client
+        .create_content(
+            &root,
+            "items/phobos.xml",
+            &keyed_item("phobos", "C", MATERIALS),
+            None,
+        )
+        .await
+        .created_id();
+    let description = description_of(client, &created).await;
+    assert_eq!(description["key_fault"], "scores_nobody");
+    assert_eq!(
+        description["unmatched_keys"],
+        json!([{
+            "variable": "RESPONSE",
+            "values": ["C"],
+            "options": ["A", "B"],
+            "line": 2,
+            "column": 3,
+        }])
+    );
+    assert_eq!(
+        description["companion_materials"],
+        json!([
+            { "kind": "calculator", "title": "A scientific calculator" },
+            { "kind": "digital_material", "title": "Orbital periods" },
+            { "kind": "digital_material" },
+        ])
+    );
+
+    let sound = client
+        .create_content(
+            &root,
+            "items/deimos.xml",
+            &keyed_item("deimos", "A", ""),
+            None,
+        )
+        .await
+        .created_id();
+    let description = description_of(client, &sound).await;
+    assert_eq!(description.get("key_fault"), None);
+    assert_eq!(description["unmatched_keys"], json!([]));
+    assert_eq!(description["companion_materials"], json!([]));
+
+    let correct = "<qti-correct-response><qti-value>A</qti-value></qti-correct-response>";
+    let mapping = r#"<qti-mapping><qti-map-entry map-key="A" mapped-value="1"/><qti-map-entry map-key="E" mapped-value="1"/></qti-mapping>"#;
+    let mapped = keyed_item("mimas", "A", "")
+        .replace(correct, mapping)
+        .replace("match_correct", "map_response");
+    let mapped = client
+        .create_content(&root, "items/mimas.xml", &mapped, None)
+        .await
+        .created_id();
+    let description = description_of(client, &mapped).await;
+    assert_eq!(description["key_fault"], "unmatched_key");
+    assert_eq!(description["unmatched_keys"][0]["values"], json!(["E"]));
+
+    let all = keyed_item(
+        "rhea",
+        "A</qti-value><qti-value>B</qti-value><qti-value>C",
+        "",
+    )
+    .replace(
+        r#"cardinality="single" base-type="identifier""#,
+        r#"cardinality="multiple" base-type="identifier""#,
+    )
+    .replace(r#"max-choices="1""#, r#"max-choices="2""#)
+    .replace(
+        "</qti-choice-interaction>",
+        r#"<qti-simple-choice identifier="C">Rhea</qti-simple-choice></qti-choice-interaction>"#,
+    );
+    let all = client
+        .create_content(&root, "items/rhea.xml", &all, None)
+        .await
+        .created_id();
+    let description = description_of(client, &all).await;
+    assert_eq!(description["key_fault"], "scores_nobody");
+    assert_eq!(
+        description["unmatched_keys"],
+        json!([{
+            "variable": "RESPONSE",
+            "values": [],
+            "most": 2,
+            "options": ["A", "B", "C"],
+            "line": 2,
+            "column": 3,
+        }])
     );
 }

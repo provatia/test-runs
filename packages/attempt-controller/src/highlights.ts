@@ -28,10 +28,13 @@ export async function forgetHighlights(): Promise<void> {
   await (await import("./highlight-holding.js")).forget();
 }
 
-/** The most highlights an attempt holds. */
+/**
+ * The most highlights an attempt holds. Chosen: with a full note each, they
+ * take about 2 MB of the device.
+ */
 export const MAX_HIGHLIGHTS = 500;
 
-/** The most characters a note holds. */
+/** The most characters a note holds. Chosen with {@link MAX_HIGHLIGHTS}. */
 export const MAX_NOTE_LENGTH = 2000;
 
 /**

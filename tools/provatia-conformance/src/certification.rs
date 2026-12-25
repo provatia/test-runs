@@ -172,8 +172,9 @@ const FEATURES: [(&str, Requirement); 150] = [
     ("P-13", Elective),
 ];
 
-/// What the guide requires of a feature.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// What the guide requires of a feature, the features of the Basic level
+/// first and those of neither level last.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Requirement {
     /// Section 3.1 requires it at the Basic level, and so at the Advanced
     /// level, which includes the Basic.
@@ -232,6 +233,17 @@ impl fmt::Display for Identifier {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(FEATURES[self.0].0)
     }
+}
+
+/// The level at which a fixture carrying `features` counts, as
+/// interpretation INT-058 reads the guide: the lowest that requires each of
+/// them, and none when neither level requires one or when it carries none.
+pub(crate) fn level_of(features: &[Identifier]) -> Option<Requirement> {
+    features
+        .iter()
+        .map(|feature| feature.requirement())
+        .max()
+        .filter(|requirement| *requirement <= Advanced)
 }
 
 #[cfg(test)]

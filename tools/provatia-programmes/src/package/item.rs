@@ -6,7 +6,7 @@ use sha2::{Digest, Sha256};
 use super::cohort_scores::{DIFFICULTY, DISCRIMINATION};
 use super::media::recording_path;
 use super::question::{
-    Mapping, Question, Response, build_sentence, choice, complete_text, complete_words, correction,
+    Mapping, Question, Response, build_sentence, choice, complete_text, complete_words,
     extended_text, headings, matching, multiple_choice, named, spoken_answer, table, text_entry,
     translated_directions, wrong_part,
 };
@@ -71,7 +71,6 @@ pub(super) fn item(
         Interaction::BuildSentence => build_sentence(identifier, number, kind)?,
         Interaction::WrongPart => wrong_part(number, index),
         Interaction::SpokenAnswer => spoken_answer(&name, kind),
-        Interaction::Correction => correction(number, index, scoring),
         Interaction::Instructions => return Ok(instructions(identifier)),
         Interaction::DropDowns => drop_downs(identifier, number, kind, scoring)?,
         Interaction::WordBank => word_bank(identifier, number, kind, scoring)?,

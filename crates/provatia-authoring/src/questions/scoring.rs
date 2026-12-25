@@ -8,7 +8,7 @@ use provatia_qti::StandardTemplate;
 
 use super::points::{Points, Total};
 use super::texts::Text;
-use super::tree::{Element, Node};
+use super::tree::{Element, Node, every};
 use super::{EXPLANATION, FEEDBACK, RESPONSE, SCORE};
 
 /// The template that gives 1 point for the right response and 0 for
@@ -336,11 +336,11 @@ pub(super) fn rules_of<'a>(processing: &'a Element, identifier: &str) -> Option<
 
 /// Whether `rules` read the variable `identifier`.
 fn reads(rules: &Element, identifier: &str) -> bool {
-    let is_read = matches!(
-        rules.name.as_str(),
-        "qti-variable" | "qti-correct" | "qti-map-response"
-    ) && rules.attribute("identifier") == Some(identifier);
-    is_read || rules.elements().any(|child| reads(child, identifier))
+    let readers = ["qti-variable", "qti-correct", "qti-map-response"];
+    every(&rules.content).any(|element| {
+        readers.contains(&element.name.as_str())
+            && element.attribute("identifier") == Some(identifier)
+    })
 }
 
 /// The points that `rules` give the right response without a mapping, if
@@ -380,27 +380,11 @@ fn score_of(branch: &Element) -> Option<String> {
 
 /// The patterns in `rules` that the response `identifier` may match.
 pub(super) fn patterns(rules: Option<&Element>, identifier: &str) -> Vec<String> {
-    let mut found = Vec::new();
-    collect_patterns(rules, identifier, &mut found);
-    found
-}
-
-/// Adds the patterns in `rules` for the response `identifier` to `found`.
-fn collect_patterns<'a>(
-    rules: impl IntoIterator<Item = &'a Element>,
-    identifier: &str,
-    found: &mut Vec<String>,
-) {
-    for rule in rules {
-        if rule.name == "qti-pattern-match" && reads(rule, identifier) {
-            found.extend(rule.attribute("pattern").map(ToOwned::to_owned));
-        }
-        collect_patterns(
-            &mut rule.elements() as &mut dyn Iterator<Item = &Element>,
-            identifier,
-            found,
-        );
-    }
+    let tests = rules.into_iter().flat_map(|rules| every(&rules.content));
+    tests
+        .filter(|test| test.name == "qti-pattern-match" && reads(test, identifier))
+        .filter_map(|test| test.attribute("pattern").map(ToOwned::to_owned))
+        .collect()
 }
 
 /// What a mapping of a response gives.
@@ -427,6 +411,11 @@ impl<'a> Mapped<'a> {
             entries: entries.collect(),
             cost: cost.unwrap_or(Points::ZERO),
         })
+    }
+
+    /// The points of a right value, which are the most that one is given.
+    pub(super) fn points(&self) -> Option<Points> {
+        self.entries.iter().map(|(_, points)| *points).max()
     }
 }
 

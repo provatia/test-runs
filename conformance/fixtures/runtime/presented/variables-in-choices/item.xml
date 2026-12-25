@@ -17,8 +17,8 @@
       <p>A full box holds <qti-gap identifier="G"/>.</p>
     </qti-gap-match-interaction>
     <p>An empty box holds <qti-inline-choice-interaction response-identifier="INLINE">
-      <qti-inline-choice id="inline-choice" identifier="A"><qti-printed-variable identifier="APPLES"/> apples</qti-inline-choice>
-      <qti-inline-choice identifier="B">no apples</qti-inline-choice>
+      <qti-inline-choice id="inline-choice" identifier="C"><qti-printed-variable identifier="APPLES"/> apples</qti-inline-choice>
+      <qti-inline-choice identifier="D">no apples</qti-inline-choice>
     </qti-inline-choice-interaction>.</p>
   </qti-item-body>
 </qti-assessment-item>

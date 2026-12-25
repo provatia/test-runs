@@ -3,11 +3,13 @@ import { css, html, nothing, type PropertyValues } from "lit";
 import { ref } from "lit/directives/ref.js";
 
 import { INPUT_WIDTH_CHARACTERS } from "../content/shared-css.js";
-import { exposeAria, FIELD_STATES } from "./aria.js";
+import { exposeAria } from "./aria.js";
+import { FIELD_STATES } from "./field-interaction.js";
 import {
   INLINE_INTERACTION_STYLES,
-  INTERACTION_STYLES,
-} from "./interaction-element.js";
+  placeMessages,
+} from "./inline-interaction.js";
+import { INTERACTION_STYLES } from "./interaction-element.js";
 import { charactersIn, TextInteraction } from "./text-interaction.js";
 import { VERTICAL_WRITING_STYLES } from "./vertical-writing-styles.js";
 import { numberedClass } from "./vocabulary.js";
@@ -70,13 +72,13 @@ const DASH_STYLES = css`
  * The text entry interaction: a field in the running text, sized for the
  * characters of the interaction's class `qti-input-width-<n>` of the QTI 3
  * shared vocabulary, or else for its `expected-length`, into which the
- * candidate types the response, as they type it: the keyboard of a phone,
- * which starts a field with a capital, does not here. A number typed for a numeric response is
- * read in the number base `base` declares; the text typed is also
- * reported for the response `string-identifier` names. The field carries
- * the ARIA attributes the interaction declares, each ID reference as the
- * element it names, but its role, and the locale's `answer.label` as its
- * name when they give none. With the `data-length-hint` `dashes`
+ * candidate types the response, as they type it: the keyboard of a phone, which
+ * starts a field with a capital, does not here. A number typed for a numeric
+ * response is read in the number base `base` declares; the text typed is also
+ * reported for the response `string-identifier` names. The field carries the
+ * ARIA attributes the interaction declares, each ID reference as the element it
+ * names, but its role, and the locale's `answer.label` as its name when they
+ * give none. With the `data-length-hint` `dashes`
  * (`conformance/interpretations.md` INT-123), the field shows a dash for each
  * character of an `expected-length` of 1 to 20 that is not typed yet, in the
  * place of its `placeholder-text`, or that length in words where the dashes
@@ -164,6 +166,7 @@ class ProvatiaTextEntryInteraction extends TextInteraction {
       this.#resizes.observe(part);
     }
     this.#lookForRoom();
+    placeMessages(this);
   }
 
   protected override render() {

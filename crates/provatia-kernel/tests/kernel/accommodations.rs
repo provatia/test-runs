@@ -383,13 +383,14 @@ async fn a_start_repeating_a_key_with_another_pnp_document_or_seconds_is_refused
 #[tokio::test]
 async fn additional_testing_time_adjusts_every_maximum_time_unless_prohibited() {
     let prohibited = "\n  <prohibit-set><additional-testing-time/></prohibit-set>";
+    let offered = "\n  <activate-as-option-set><additional-testing-time/></activate-as-option-set>";
     let declared = [
         (
             additional_time("<fixed-minutes>15</fixed-minutes>", ""),
             Some((2_700.0, 1_500.0)),
         ),
         (
-            additional_time("<time-multiplier>1.5</time-multiplier>", ""),
+            additional_time("<time-multiplier>1.5</time-multiplier>", offered),
             Some((2_700.0, 900.0)),
         ),
         (additional_time("<unlimited/>", ""), None),
@@ -545,7 +546,7 @@ async fn a_support_offered_as_an_option_is_listed_as_offered_with_its_parameters
 
 /// kernel/accommodations#Prohibited support
 ///
-/// The test of interpretation INT-065 of the conformance suite.
+/// The test of interpretation INT-023 of the conformance suite.
 #[tokio::test]
 async fn a_prohibited_support_is_listed_as_prohibited_alone_and_selects_no_card() {
     let document = pnp_document(

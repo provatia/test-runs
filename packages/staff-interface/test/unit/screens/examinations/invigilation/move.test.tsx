@@ -2,33 +2,111 @@ import { expect, onTestFinished, test, vi } from "vitest";
 
 import { ENGLISH as EXAMINATIONS } from "../../../../../src/locales/examinations/english.ts";
 import { MoveEntryScreen } from "../../../../../src/screens/examinations/invigilation/move.tsx";
-import { answerRequests, drawn, showScreen } from "../../../../support.tsx";
+import { shownMoment } from "../../../../../src/time/shown.ts";
+import { Toasts } from "../../../../../src/toast.tsx";
+import {
+  answerRequests,
+  buttonOf,
+  drawn,
+  press,
+  showScreen,
+} from "../../../../support.tsx";
+import { absentEntry, choose, COORDINATOR, DRAFT, listed } from "../support.ts";
+
+const WORDS = EXAMINATIONS.moves;
+
+/** Shows the move of Ani out of the examination `exm_1`. */
+function showMove(): HTMLElement {
+  return showScreen(
+    <Toasts>
+      <MoveEntryScreen id="exm_1" entry="ent_Ani" me={COORDINATOR} />
+    </Toasts>,
+  ).host;
+}
 
 /** platform/staff-interface/examinations#Make-up examination of the same title */
 test("the examinations a candidate may be moved to are told apart by when they open", async () => {
   answerRequests((path) =>
     path.includes("/entries/")
-      ? { id: "ent_1", name: "Ani", candidate_record: "cnd_1", room: null }
-      : {
-          data: path.includes("draft")
-            ? ["11", "18"].map((day) => ({
-                id: `exm_${day}`,
-                title: "Mars",
-                opens_at: `2027-01-${day}T02:00:00Z`,
-              }))
-            : [],
-        },
+      ? absentEntry("Ani")
+      : path.includes("state=")
+        ? {
+            data: path.includes("draft")
+              ? [11, 18].map((day) =>
+                  listed("Mars", day, {
+                    id: `exm_${String(day)}`,
+                    state: "draft",
+                  }),
+                )
+              : [],
+          }
+        : DRAFT,
   );
-  const { host } = showScreen(<MoveEntryScreen id="exm_1" entry="ent_1" />);
+  const host = showMove();
   const options = () =>
     [...host.querySelectorAll("option")].slice(1).map(({ text }) => text);
   await expect.poll(options).toHaveLength(2);
   expect(options()[0]).toMatch(/^Mars, 11 Jan 2027/);
   expect(options()[1]).toMatch(/^Mars, 18 Jan 2027/);
+  expect(options()[1]).toContain(EXAMINATIONS.examinations.isDraft);
+});
+
+/** platform/staff-interface/examinations#Code of a moved candidate */
+test("a candidate is moved to the room chosen, and their new code is shown to be handed over", async () => {
+  const at = (hour: number) => new Date(2027, 0, 20, hour).toISOString();
+  const makeUp = listed("Make-up", 20, { closes_at: at(17) });
+  const bodies: unknown[] = [];
+  answerRequests((path, body) => {
+    if (body !== undefined) {
+      bodies.push(JSON.parse(body));
+      return {
+        withdrawn: absentEntry("Ani", { state: "withdrawn" }),
+        added: {
+          ...absentEntry("Ani", { id: "ent_new", room: "Lab 3" }),
+          entry_number: 7,
+          access_code: "AAAABBBBCCCC",
+        },
+      };
+    }
+    return path.includes("/entries/")
+      ? absentEntry("Ani")
+      : path.includes("state=")
+        ? { data: path.includes("published") ? [makeUp] : [] }
+        : path.endsWith(makeUp.id)
+          ? {
+              ...DRAFT,
+              ...makeUp,
+              rooms: ["Lab 2", "Lab 3"].map((name) => ({ name, entries: 1 })),
+              room_hours: [
+                { room: "Lab 3", opens_at: at(13), closes_at: at(14) },
+              ],
+            }
+          : DRAFT;
+  });
+  const host = showMove();
+  await expect.poll(() => host.querySelectorAll("option")).toHaveLength(2);
+  choose(host, WORDS.to, makeUp.id);
+  await expect.poll(() => host.querySelectorAll("select")).toHaveLength(2);
+  press(buttonOf(host, WORDS.move("Ani")));
+  await expect.poll(() => host.textContent).toContain(WORDS.rules["/room"]);
+  expect(bodies).toEqual([]);
+
+  choose(host, WORDS.room, "Lab 3");
+  press(buttonOf(host, WORDS.move("Ani")));
+
+  await expect
+    .poll(() => host.querySelector("h1")?.textContent)
+    .toBe(WORDS.moved("Ani", "Make-up"));
+  expect(bodies).toMatchObject([{ examination: makeUp.id, room: "Lab 3" }]);
+  expect(host.textContent).toContain(`${shownMoment(at(13), "en")}, Lab 3`);
+  expect(host.querySelector(".staff-new-code")?.textContent).toBe(
+    "AAAA BBBB CCCC",
+  );
+  expect(host.textContent).toContain(WORDS.formerCode);
+  expect(host.querySelectorAll(".staff-slips li")).toHaveLength(1);
 });
 
 test("a move says that there is no other examination once every one is read", async () => {
-  const words = EXAMINATIONS.moves;
   const held = Promise.withResolvers<Response>();
   const fetching = vi.spyOn(window, "fetch").mockImplementation((input) => {
     const url = input instanceof Request ? input.url : String(input);
@@ -38,15 +116,17 @@ test("a move says that there is no other examination once every one is read", as
           Response.json(
             url.includes("state=draft")
               ? { data: [] }
-              : { id: "ent_1", name: "Ani", candidate_record: "cnd_1" },
+              : url.includes("/entries/")
+                ? absentEntry("Ani")
+                : DRAFT,
           ),
         );
   });
   onTestFinished(() => fetching.mockRestore());
-  const { host } = showScreen(<MoveEntryScreen id="exm_1" entry="ent_1" />);
+  const host = showMove();
   await expect.poll(() => host.querySelector("form") === null).toBe(false);
   await drawn();
-  expect(host.textContent).not.toContain(words.noneToMoveTo);
+  expect(host.textContent).not.toContain(WORDS.noneToMoveTo);
   held.resolve(Response.json({ data: [] }));
-  await expect.poll(() => host.textContent).toContain(words.noneToMoveTo);
+  await expect.poll(() => host.textContent).toContain(WORDS.noneToMoveTo);
 });

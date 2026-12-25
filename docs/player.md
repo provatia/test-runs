@@ -60,8 +60,9 @@ stateDiagram-v2
 | When | The answer |
 |---|---|
 | The connection drops, the kernel does not answer or fails, or a proxy asks for later with 408 or 429 | Stays held, and is sent again after 1 to 30 seconds under the same identifier, so that it counts once. A `Retry-After`, which every 503 of the kernel carries, is waited for first, up to 60 seconds, and after a 429 or a 503 the candidate is told that the test is busy for a moment; a proxy on another origin than the page's names it in `Access-Control-Expose-Headers` |
+| The candidate changes it before it is saved | Is sent in its newest version; the one before goes only where that is refused |
 | The page reloads or closes, or the browser dies | Is sent as the attempt opens on the same device; text typed in the last 5 seconds before a crash is lost |
-| Two pages of one device show the attempt | Is held in one store, and sent by the page it was given in. Those still held when both are closed are sent in the order given |
+| Two pages of one device show the attempt | Is held in one store, and sent by the page it was given in. Of those still held when both are closed, the one given last is sent |
 | Another device answers the same item meanwhile | Wins if it arrives last: the kernel cannot tell which the candidate gave last |
 | The candidate types on after Next, until the kernel answers, or until the attempt has ended | Is sent for the question left. Where that question or the attempt has closed, the kernel refuses it, and the player says which question and why |
 | The candidate presses Next, or ends, without a connection | Is sent first, also one given while they wait. Then the question opens, or the attempt ends, with no second press |
@@ -73,7 +74,9 @@ stateDiagram-v2
 | The operator [suspends the tenant](kernel-api/operator.md#suspending-and-reinstating-a-tenant) | Stays held, and is sent within a minute of the reinstatement; the time goes on, and the candidate is told that the service is suspended and whom to ask |
 | The candidate takes a break | Is saved before the break starts; what is typed or recorded as it starts is held, and sent once the question is back |
 | The device cannot store it, or takes over 5 seconds to | Is sent from memory, and the page told through `provatia-player-failed` |
-| A proxy takes no body of its size | Stays held and unsent, and the candidate is asked to give it again before going on, which would leave it unsaved |
+| A proxy takes no body of its size | Stays held and unsent. The candidate is told of which question it is, and asked to give it again before going on, which would leave it unsaved; the end opens the first such question |
+| A file is given again while the first is being sent | Takes its place at once: the first is sent no more |
+| The time of a question ends while its file is being sent | Is sent no more, since the kernel would refuse it. The next question is shown at once, and the candidate is told where the file is not recorded |
 
 What the candidate reads of it is one of these, and "Saved" only once the kernel has every answer:
 
@@ -122,13 +125,13 @@ The kernel decides every one of them, and the player follows with a request that
 | A time is rounded up | `00:00` then shows only once the time has run out |
 | In a linear part, the next question takes the place of one whose time ends, and the notices say once that its time is up | WCAG 2.2, 2.2.1 Timing Adjustable: the time of a question is the examination's own, as EPS-TOPIK's is, so "extending it would invalidate the activity" (Essential Exception), and the additional time staff give an entry lengthens it for who needs it, as "a third party can control the time limits for the user (for example, granting double time on a test)" (Understanding Success Criterion 2.2.1) |
 | For 500 milliseconds after a time that ran out changes the question, a press on the new one does nothing | A tap just after "Go on without an answer" went with its question otherwise chooses an option of the next, as measured on EPS-TOPIK's Listening; two presses that far apart are one double click by the [default of Windows](https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-setdoubleclicktime) |
-| For 500 milliseconds after the player moves the focus by itself to what a second press would undo, remove, or answer with, as to the next pair once one is undone or to a masked choice once revealed, Enter and the space bar do nothing there | The second of two presses would otherwise undo that pair too, or choose what nobody has read. Any other key ends it. A control that moves a choice up, and a highlight just made, whose note the next Enter opens, take each press |
+| For 500 milliseconds after the player moves the focus by itself to what a second press would undo, remove, or answer with, as to the next pair once one is undone or to a masked choice once revealed, Enter, the space bar, and a tap at the same place do nothing there, nor does the second click of a double click; nor do they after a press that plays, pauses, or rewinds media, clears an answer, or submits an item | The second of two presses would otherwise undo that pair too, choose what nobody has read, or use up a play. The browser counts the clicks of a mouse by the time the person has set, while WebKit on iOS counts every tap as a first one. Any other key ends it. A control that moves a choice up, and a highlight just made, whose note the next Enter opens, take each press |
 | A lost connection is told after 3 seconds, and so is a move that is not answered yet | Most are back before the candidate could do anything |
 | A page shown again asks the kernel for the time left | The clock of a phone may stand still while it sleeps |
+| A hidden page keeps its waiting request, one a minute | A suspension, the end of a break, and that of the attempt stand there as the candidate comes back |
 | Code of a question that did not load is told in its place, with "Try again" | The question would otherwise be missing without a word |
 | Code loaded later that has several files runs once links have brought them all, and a page that builds the player itself does the same or shows such a question in Safari only once it loads anew | WebKit, measured in 27.2, asks again for a module whose `import()` failed, but keeps the failure of one that it imports |
-| A list of questions asked for before its code is there says at its control that it loads, or that it did not, asks again every 5 seconds, and opens once it is there; where no answer comes for 30 seconds, it says to reload the page, unless an answer would be lost with it | Its code loads after the first question, and a browser that is online may still reach nothing; it asks for no code again while a request for it is open |
-| The page before the end whose code did not load is asked for again every 5 seconds, and the candidate is told after 30 seconds to reload the page, unless an answer would be lost with it | The candidate could not finish otherwise; a browser asks for no code again while a request for it is open |
+| The code of the list of questions and of the page before the end loads after the first question. Until it is there, it is asked for again every 5 seconds, as are words that did not load, and the control of the list says that it loads, or that it did not. After 30 seconds without an answer the candidate is told to reload the page, unless an answer would be lost with it | The candidate could not finish otherwise. A browser that is online may still reach nothing, and it asks for no code again while a request for it is open |
 | Flags are kept on the device alone | In the kernel they would tell whoever reads an attempt where the candidate hesitated |
 | An item that stands for several questions, as its `data-questions` states ([interpretation INT-124](../conformance/interpretations.md#int-124-how-many-questions-an-item-stands-for)), shows the numbers of its first and last wherever a question's number stands, and is counted as its questions: "11 to 20 of 40", "13 answered, 27 not". The list holds it once, "11 to 20", with how many are answered while some are and some are not, and one flag | A candidate of a paper of 40 questions reads "Questions 11 to 20" above ten gaps, and plans their time by 40, and one who controls by voice says what the list shows (WCAG 2.2, 2.5.3). Which gap is which question the item does not state |
 | An item that stands for no question is named by its title wherever a question's number stands, and is counted nowhere | A page of instructions between two parts would otherwise be a question that nobody can answer, and the 60 questions a candidate was told of would be 62 |
@@ -229,7 +232,7 @@ Each region is a slot, whose content an element of yours replaces, and a part of
 </provatia-player>
 ```
 
-`toolbar`, `saves`, and `timers` stand in one bar, the tools first; on a screen narrower than 48 rem the tools follow under it. The bar stays at the top of the screen, and `notices` and `navigation` at its foot, where it is at least 30 rem high.
+`toolbar`, `saves`, and `timers` stand in one bar, the tools first; on a screen narrower than 48 rem the tools follow under it. The bar stays at the top of the screen, and `notices` and `navigation` at its foot, as long as they leave the question at least half of it. Where they do not, as with large text on a phone, `notices` and `navigation` stand after the question, and on a screen less than 30 rem high the bar scrolls with it too.
 
 Your element acts on the attempt by dispatching the event the built-in one does, such as `new NavigateEvent({ move: "next" })`.
 
@@ -255,19 +258,28 @@ The player is made of these and no others. `packages/player/test/kernel/host-she
 | Element | Dispatches |
 |---|---|
 | `<provatia-player>` | [Its events](../packages/player/README.md#exports) |
-| `<provatia-item>` | `provatia-response-changed`, `provatia-response-delayed` as typing begins, `provatia-response-kept` where the change it told of does not come, `provatia-media-played`, `provatia-submit-item`, `provatia-highlight-text`, `provatia-change-highlight`, `provatia-rendering-failed` |
+| `<provatia-item>` | `provatia-response-changed`, without a `value` where a portable custom interaction gives its state alone, `provatia-response-delayed` as typing begins, `provatia-response-kept` where the change it told of does not come, `provatia-media-played`, `provatia-submit-item`, `provatia-retrieve-file` for the bytes of a drawing recorded before, `provatia-highlight-text`, `provatia-change-highlight`, `provatia-rendering-failed` |
 | `<provatia-navigation>` | `provatia-navigate`, `provatia-check-answers` for the page before the end |
 | `<provatia-progress>` | The same, and `provatia-flag-item` |
 | `<provatia-answer-check>` | `provatia-navigate`, `provatia-end-test` |
 | `<provatia-comment>` | `provatia-save-comment` |
-| `<provatia-support-toggle>`, which `@provatia/player-components/support-toggle` defines and the player loads with the first attempt whose candidate has a support to turn on and off | `provatia-toggle-support` |
+| `<provatia-support-toggle>`, which `@provatia/player-components/supports` defines and the player loads with the first attempt whose candidate has a support | `provatia-toggle-support` |
 | `<provatia-break-control>` and `<provatia-break>`, which `@provatia/player-components/breaks` defines and the player loads with the first attempt that grants breaks | `provatia-take-break`, `provatia-return-from-break` |
-| `<provatia-modal-feedback>`, `<provatia-test-feedback>`, `<provatia-review>` | `provatia-rendering-failed` |
+| `<provatia-modal-feedback>`, `<provatia-test-feedback>` | `provatia-rendering-failed` |
+| `<provatia-review>` | The same, and `provatia-retrieve-file` |
 | `<provatia-notices>`, `<provatia-timers>`, `<provatia-toolbar>`, `<provatia-save-indicator>`, `<provatia-volume-control>`, `<provatia-media-start>`, and `<provatia-part-schedule>`, which `@provatia/player-components/part-schedule` defines and the player loads with the first attempt that has a test part not yet open or closed before its start | Nothing |
 
 Inside the item renderer, each interaction has a component: `<provatia-associate-interaction>`, `<provatia-choice-interaction>`, `<provatia-drawing-interaction>`, `<provatia-end-attempt-interaction>`, `<provatia-extended-text-interaction>`, `<provatia-gap-match-interaction>`, `<provatia-graphic-associate-interaction>`, `<provatia-graphic-gap-match-interaction>`, `<provatia-graphic-order-interaction>`, `<provatia-hotspot-interaction>`, `<provatia-hottext-interaction>`, `<provatia-inline-choice-interaction>`, `<provatia-match-interaction>`, `<provatia-media-interaction>`, `<provatia-order-interaction>`, `<provatia-portable-custom-interaction>`, `<provatia-position-object-interaction>`, `<provatia-recording-interaction>`, `<provatia-select-point-interaction>`, `<provatia-slider-interaction>`, `<provatia-text-entry-interaction>`, and `<provatia-upload-interaction>`.
 
 A page that uses `<provatia-item>` alone gives it the snapshot's `highlights`, calls its `highlight()` from a control of its own, and awaits its `readResponses()` before it leaves an item, so that text just typed is reported, and calls its `loadAgain()` once the connection is back, for images and code that did not load.
+
+The kernel gives a file of a response by its identifier. A page that shows an answer in `<provatia-item>` or `<provatia-review>` without `<provatia-player>` answers `provatia-retrieve-file` with the file, or a drawing says that it cannot be shown:
+
+```ts
+item.addEventListener("provatia-retrieve-file", (event) => {
+  event.bytes = controller.file(event.file);
+});
+```
 
 ### Language
 
@@ -293,7 +305,7 @@ A `Locale` of your own adds a language or other words. A string that holds a val
 
 ## Supports
 
-The kernel returns the candidate's PNP document with the attempt ([Accommodations](kernel-api/accommodations.md)). What it activates is on from the start, what it offers has a toggle in the toolbar, and what it prohibits has neither.
+The kernel returns the candidate's PNP document with the attempt ([Accommodations](kernel-api/accommodations.md)). What it activates, or assigns and names in no support set, is on from the start, what it offers has a toggle in the toolbar, and what it prohibits has neither. What the candidate turns on and off stays so on the device over a reload, until the attempt ends.
 
 | Support | Applied as |
 |---|---|
@@ -396,14 +408,21 @@ Where QTI leaves the presentation open:
 |---|---|---|
 | Every one that drags | Can be answered by pressing one thing and then another, or by the arrow keys | WCAG 2.2, 2.5.7 Dragging Movements |
 | Select point, position object, drawing | Shows below the image what its keys do, from when the keyboard reaches it until the pointer presses it | Nothing else on the page says that the arrow keys move a cursor; were it gone as the focus leaves, a button below would move from under the pointer that presses it |
-| Every one with a maximum | Refuses one more with the author's message, and keeps the others in the order of focus | A control that vanishes or goes dead tells a screen reader nothing |
+| Every one that takes one choice, point, or pair at most | Has the next replace it, whatever the cardinality of its response (INT-130) | Whoever changes their mind presses the other answer |
+| Choice, hottext, hotspot, and match where they are answered by radio buttons, slider, order of every choice, drawing, and upload | Has a control beneath it, "Clear my answer", once it has an answer and unless a minimum asks for one, whose place is kept while it does not show | Where a wrong answer takes a mark and none takes nothing, whoever has chosen may think better of it; a press meant for what stands beneath must not land elsewhere |
+| Match, order, drawing, and upload, once cleared | The same control, "Bring my answer back", restores the answer until the next one. The kernel deletes a file as it is cleared, so that the page sends it again, while it still holds it | A slip would cost as many presses as the table has statements, the whole drawing, or the file; a private file chosen by mistake is gone at once |
+| Every one with a higher maximum | Refuses one more with the author's message, and keeps the others in the order of focus | A control that vanishes or goes dead tells a screen reader nothing |
 | Slider | Names its two ends, and each step where `step-label` asks for it and the labels have room at 320 CSS pixels; says over the range that there is no answer, until one is chosen | QTI 3.0.1, 5.134.4, takes `step-label` for a request |
 | Any | Counts the default an author gave a response as no answer until the candidate chooses it | They may not have seen that it was set |
+| Any whose question has closed | Shows the answer the kernel holds, and refuses another while it keeps the focus | The kernel would refuse it, and a control that goes dead tells a screen reader nothing |
+| Any whose item's `time-dependent` is true | Has a sentence above its question, while it takes an answer, that the time spent on it counts towards the score | QTI 3 Best Practices and Implementation Guide, 4.3 |
 | Portable custom | Is left at the second press of Next where it answers nothing | Its script may have failed, and the candidate could not go on |
 | Choice | Describes a checkbox by its place, "1 of 4" | WAI-ARIA 1.2 gives a checkbox no `aria-posinset` |
 | Choice of one option, where the item view's `answer_final_once_chosen` is true | Says at the question that the first answer confirmed is final, gives an option chosen only once the candidate confirms it with the control below the options that names it, and then shows it chosen, every other option unavailable, and says that the answer is final where the focus moves from the control, while a recording beside the options still plays; it offers the confirmation only while the attempt takes answers, and the confirmation loads with the first such item | WCAG 2.2, 3.3.4 Error Prevention (Legal, Financial, Data): a response that cannot be changed is confirmed first, where EPS-TOPIK locks it at the touch |
 | Order | Has no answer until a choice is first moved | The order shown first is the author's, as QTI 3.0.1, 2.4.1.2, notes |
-| Match | Is a row of controls for each choice of the first set | A table would scroll sideways on a narrow screen |
+| Match | Is a row for each choice of the first set: radio buttons where it takes one match, and a control for each match where it takes several | A table would scroll sideways on a narrow screen |
+| Match whose rows compete, as where a choice of the second set takes one match | Refuses a choice that another row holds, and names that row; a second press on a match takes it back, and the arrow keys move the focus alone | Taken from a row that may be out of sight, an answer would be lost unseen; an arrow key that matched would be refused each choice in use on its way |
+| Gap match and graphic gap match | Give back the choice placed last where a gap that holds several is pressed, and tell a screen reader which | The gap itself says only what it holds then |
 | Inline choice | Has a first option that stands for no choice | A list always shows an option, and the candidate may take theirs back |
 | Extended text | Records the format `xhtml` as paragraphs and line breaks, and white space alone as no answer | QTI 3.0.1, 8.42 |
 | Extended text | Counts, as `qti-counter-up` and `qti-counter-down` ask, each character the candidate sees, spaces included and line breaks not; and words, what stands between spaces and line breaks, where `qti-counter-up` has `data-counter-unit="words"` | The shared vocabulary, 1.2.3.2, counts the text of `xhtml` alone, so that a paragraph's break is no character; IELTS and TOEFL iBT count words, and another player shows the same count in characters (INT-098) |
@@ -415,10 +434,10 @@ Where QTI leaves the presentation open:
 | Every graphic one | Draws nothing over an image that did not load, reports it, and asks for it again once the connection is back | A point would be recorded against a picture nobody saw |
 | Media | Counts a play once it is heard or seen, and starts by itself only where the candidate can pause it | A play left early would go uncounted; WCAG 2.2, 1.4.2 and 2.2.2 |
 | Media | Shows none of the browser's controls | They would let a candidate seek past a play limit |
-| Audio or video of content | Has the browser's controls only where content gives it `controls`; with `autoplay` and without them, it plays once, and where it does not start, as where the browser refuses it or it does not load, a Play control starts it (INT-105) | A recording that serves several questions, which a stimulus holds without a media interaction, is heard once where content asks for that |
-| Every audio and video | Has a control of its volume beside its controls, from 0 to 100% in steps of 10%, and starts at the volume set last, there, at the browser's own controls, or in the device check of the start page | A recording of a test of listening is heard at one volume throughout, and the browser's own control has neither those steps nor a name with its value |
+| Audio or video of content | Has the browser's controls where content gives it `controls`, or no `autoplay`; with `autoplay` alone it plays once, and wherever it stands still before its end, as where the browser refuses to start it, it does not load, or a call stops it, a Play control plays it on (INT-105) | A recording that serves several questions, which a stimulus holds without a media interaction, is heard once where content asks for that |
+| The same, as the candidate returns to it | Goes on from where it stopped in a stimulus or a rubric block, and plays once more in a question's own body | What is to be heard once in all, also after a reload, belongs in a media interaction with `max-plays`, whose plays the kernel counts |
+| Every audio and video | Has a control of its volume beside its controls, from 0 to 100% in steps of 10%, which shows 0% while content mutes it, and starts at the volume set last, there, at the browser's own controls, or in the device check of the start page | A recording of a test of listening is heard at one volume throughout, and the browser's own control has neither those steps nor a name with its value |
 | Every audio and video, where the browser leaves the volume to the buttons of the device, as an iPhone does | Has no control of its volume | It would move and change nothing |
-| Drawing | Brings back what was cleared, until the candidate draws anew | One slip would otherwise lose all of it |
 | Drawing | Is recorded in the format of its canvas, or in PNG where the browser does not write that format | INT-035 |
 | Text bound to a number | Says that a text which is no number is not saved, such as one with a decimal comma | The kernel would record no answer. A question of the staff interface that accepts a number with decimals binds the text itself, and takes a point or a comma |
 | End attempt | Submits nothing in a part submitted at once | Its responses are processed when the part ends |
@@ -447,7 +466,7 @@ An author's stylesheet, id, or ARIA reference therefore works across an item's c
 | A stylesheet's `title` | Nothing | HTML would make the sheet one of a set of alternatives |
 | Text whose `xml:lang` is `ja`, `ko`, or `ar` | In the font family the tokens name for that language, from the fonts the system installs; its `lang` and `dir` kept on the element | Kanji take their Japanese forms; a screen reader reads the text in a voice of its language; and right-to-left text is isolated from the text around it, so that the words before it keep their order |
 | `ruby` | Its annotations over its base, and, to assistive technology alone, their text in brackets after the base | A candidate with a screen reader is given the reading a sighted one reads (WCAG 2.2, 1.3.1 Info and Relationships), once: Chromium exposes an annotation as a description, which VoiceOver does not read with the text. An item that tests the reading of a kanji gives it no furigana |
-| A shared stimulus that the next item references at the same place | Stays as it is, its recording playing | A recording of IELTS Listening plays across the questions that follow it; the stimulus is shown anew where the language or the PNP document changed |
+| A shared stimulus that the next item references too | Stays as it is, its recording playing, and comes back as it was left where a later item references it again | A recording of IELTS Listening plays across the questions that follow it; the stimulus is shown anew where the language or the PNP document changed |
 
 ### Shared vocabulary
 
@@ -520,7 +539,11 @@ stateDiagram-v2
   asking --> preparing: granted
   preparing --> recording: preparation ends
   preparing --> refused: microphone unplugged
+  preparing --> empty: the recorder does not start
   recording --> recorded: response time ends, the item is left,<br/>the test ends, a break is confirmed, or the microphone is unplugged
+  recording --> empty: ends by itself with nothing recorded
+  recording --> asking: stopped with nothing recorded
+  empty --> asking: Ask again
   [*] --> recorded: the response holds a recording
   [*] --> impossible: the page cannot delegate the microphone
 ```
@@ -531,7 +554,7 @@ stateDiagram-v2
 | What is heard first | Where a media interaction of the item starts by itself, the preparation starts once it has played to its end, with the plays that `loop` adds up to `max-plays`; or once it has stood still for 20 seconds, as where it does not load or is paused, so that no candidate waits for ever. The time limits run on meanwhile |
 | The times | Multiplied by the `time-multiplier` of the PNP document's additional testing time; additional minutes leave them as stated |
 | What is said | Each phase once, as it starts, through a status; the time left shows in a timer, which a screen reader reads when asked |
-| The recording | AAC in MP4 where the browser records it, otherwise Opus in WebM, at 32 kbit/s; in memory alone while it is made, so that a reload loses it, after which the interaction says so and starts again; once it has ended, held on the device as any answer until the kernel has it |
+| The recording | AAC in MP4 where the browser records it, otherwise Opus in WebM, at 32 kbit/s; in memory alone while it is made, so that a reload loses it, after which the interaction says so and starts again; once it has ended, held on the device as any answer until the kernel has it. One that holds nothing, as where its recorder was stopped within its first 0.1 seconds, is no answer |
 | Leaving the item, or ending the test | Stops the recording and gives what was recorded before the kernel is asked, which takes none for a closed item; left before it records, or during a break then, the preparation starts again |
 
 [`content/moons/`](../content/moons/) is a package with such an interaction, which a test of `@provatia/player` answers against a kernel:
@@ -582,6 +605,7 @@ stateDiagram-v2
 | The colour of a PNP document's line reader marks no light text | In the dark variant, also that of a candidate's own light text on dark, the theme's band marks the line |
 | The label a class of the shared vocabulary draws before a choice, such as `B.`, is a CSS counter, which Chromium leaves out of the name of the choice's control while it keeps the suffix, so the label is kept from assistive technology | A screen reader names a choice by its content alone, though the list of questions names the label chosen in words |
 | MathML Core has no `menclose`, so that browsers draw its content alone | Mathematics struck out or boxed is given as an image |
+| The `format` of a text entry, such as `#,##0.#`, is not applied: the implementation guide lets a system show a typed number by it and still record what was typed | A candidate sees 12345678 as typed, and not as 12,345,678. No answer and no score differs |
 | The stylesheets of a feedback, template, or rubric block in an item's body are not applied, though the information model has each format its block alone: a shadow root would cut the block off from the item's stylesheets and interactions, and `@scope` comes with Firefox 146 and Safari 26.4, later than the [browsers served](#embedding) | Its rules belong in the item's stylesheet |
 | A portable custom interaction's state over 65,536 bytes | The answer is saved without it, and the state before is kept |
 | Its answer over 1 MiB, or of another form than a QTI value | Is not saved, and the candidate and the page are told |

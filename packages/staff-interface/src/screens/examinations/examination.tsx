@@ -3,9 +3,10 @@
  * next, the way to everything else of it, and, seldom used, its close, its
  * deletion, and who changed it.
  */
-import type { ExaminationInFull } from "@provatia/platform-client";
+import type { Entry, ExaminationInFull } from "@provatia/platform-client";
 import type { ReactNode } from "react";
 
+import type { Page as PageOf } from "../../api/api.ts";
 import { useLoaded } from "../../api/loading.ts";
 import { useOperation } from "../../api/operation.ts";
 import { RefusalNotice } from "../../api/refusal.tsx";
@@ -19,11 +20,13 @@ import { Page, UnreadPage } from "../../navigation/page.tsx";
 import { ActionLink, Link, useNavigate } from "../../navigation/routing.tsx";
 import { shownDate, shownWindow } from "../../time/shown.ts";
 import { useToast } from "../../toast.tsx";
+import { nameOf } from "./invigilation/observation.ts";
 import { Publication } from "./publication.tsx";
-import { changesWhole, type Reach } from "./reach.ts";
-import { RoomStaff } from "./room-staff.tsx";
+import { changesWhole, coversWhole, type Reach } from "./reach.ts";
+import { hoursOf, reportOf } from "./rooms/rooms.ts";
 import { SharedNotice } from "./shared-items.tsx";
 import {
+  awaitsCodes,
   FOLLOWED_AFTER_MILLISECONDS,
   needsNobody,
   shownOpening,
@@ -85,6 +88,13 @@ function NextStep({
         ? step(words.codesReady(entries), "/access-codes", words.shareCodes)
         : null;
     case "running":
+      if (writes && awaitsCodes(examination)) {
+        return step(
+          words.codesUnused(entries),
+          "/access-codes",
+          words.shareCodes,
+        );
+      }
       return needsNobody(examination)
         ? scopes.includes("results:read")
           ? step(words.enterAlone, "/results", words.results)
@@ -125,6 +135,46 @@ function NextStep({
   }
 }
 
+/** The most of the absent who are named. */
+const NAMED = 10;
+
+/** Who was absent from `examination`, and the way to enter them in another. */
+function Absent({
+  examination,
+  me,
+}: {
+  readonly examination: ExaminationInFull;
+  readonly me: Reach;
+}): ReactNode {
+  const words = examinationsStrings.useStrings().absences;
+  const list = new Intl.ListFormat(useLanguage());
+  const { id, entries_absent: count } = examination;
+  const reads = me.scopes.includes("candidates:read");
+  const { value } = useLoaded<PageOf<Entry>>(
+    reads
+      ? `/v1/examinations/${id}/entries?state=absent&limit=${String(NAMED)}`
+      : undefined,
+  );
+  const names = value?.data.map(nameOf) ?? [];
+  return (
+    <div className="staff-step">
+      <p className="staff-said">{words.count(count)}</p>
+      {names.length === 0 ? null : (
+        <p>
+          {list.format(
+            names.length < count
+              ? [...names, words.others(count - names.length)]
+              : names,
+          )}
+        </p>
+      )}
+      {reads && me.scopes.includes("examinations:write") ? (
+        <ActionLink to={`/examinations/${id}/absent`}>{words.enter}</ActionLink>
+      ) : null}
+    </div>
+  );
+}
+
 /** Something else of an examination, and where it is. */
 interface Place {
   readonly to: string;
@@ -159,7 +209,7 @@ function More({
   const ending = useOperation();
   const navigate = useNavigate();
   const say = useToast();
-  const { id, state, title } = examination;
+  const { id, state, title, score_reports_issued: reports = 0 } = examination;
   const { scopes } = me;
   const close = async () => {
     const closed = await ending.send("POST", `/v1/examinations/${id}/close`);
@@ -200,7 +250,10 @@ function More({
               title: words.deleteTitle(title),
               consequences:
                 state === "closed"
-                  ? words.deleteClosedConsequences
+                  ? [
+                      words.deleteClosedConsequences,
+                      ...(reports === 0 ? [] : [words.deleteReports(reports)]),
+                    ].join(" ")
                   : words.deleteDraftConsequences,
             }}
             onConfirm={remove}
@@ -213,10 +266,7 @@ function More({
   );
 }
 
-/**
- * The screen of the examination `id` for `me`; an administrator sees the
- * staff of its rooms too.
- */
+/** The screen of the examination `id` for `me`. */
 export function ExaminationScreen({
   id,
   me,
@@ -246,6 +296,9 @@ export function ExaminationScreen({
     closes_at: closes,
     deletes_at: deletesAt,
     entries,
+    entries_absent: absent,
+    responses_to_mark: toMark = 0,
+    cohort_scores: scores = [],
   } = value;
   const stage = stageOf(value);
   const path = `/examinations/${id}`;
@@ -257,34 +310,45 @@ export function ExaminationScreen({
     ...(scopes.includes("candidates:read")
       ? [{ to: "/candidates", title: strings.areas.candidates, value: entries }]
       : []),
+    ...(changes && state !== "closed"
+      ? [
+          {
+            to: "/rooms",
+            title: areaStrings.rooms.title,
+            ...(value.rooms.length === 0 ? {} : { value: value.rooms.length }),
+          },
+        ]
+      : []),
     ...(writes && isHeld
       ? [{ to: "/access-codes", title: words.accessCodes }]
       : []),
     ...(scopes.includes("invigilation:read") && isHeld
       ? [{ to: "/invigilation", title: areaStrings.invigilation.title }]
       : []),
-    ...(scopes.includes("invigilation:read") && state === "closed"
-      ? [{ to: "/report", title: areaStrings.report.title }]
-      : []),
-    ...(scopes.includes("marks:write") && isHeld
-      ? [
-          {
-            to: "/marking",
-            title: areaStrings.marking.title,
-            ...(value.responses_to_mark === undefined ||
-            value.responses_to_mark === 0
-              ? {}
-              : { value: value.responses_to_mark }),
-          },
-        ]
-      : []),
+    ...(!scopes.includes("invigilation:read") || !isHeld
+      ? []
+      : !coversWhole(me, value)
+        ? value.rooms
+            .filter(
+              ({ name }) =>
+                state === "closed" ||
+                Date.parse(hoursOf(value, name).closes_at) <= Date.now(),
+            )
+            .map(({ name }) => ({
+              to: reportOf(name),
+              title: areaStrings.report.heading(name),
+            }))
+        : state === "closed"
+          ? [{ to: reportOf(), title: areaStrings.report.title }]
+          : []),
+    ...(toMark === 0
+      ? []
+      : [{ to: "/marking", title: areaStrings.marking.title, value: toMark }]),
     ...(scopes.includes("results:read") && isHeld
       ? [{ to: "/results", title: areaStrings.results.title }]
       : []),
-    // Who may state cohort scores finds them before the first is stated.
-    ...(((value.cohort_scores ?? []).length > 0 &&
-      scopes.includes("results:read")) ||
-    (changes && scopes.includes("content:read"))
+    // The settings lead whoever may state them to the first.
+    ...(scores.length > 0 && scopes.includes("results:read")
       ? [{ to: "/cohort-scores", title: words.cohortScores }]
       : []),
     ...(changes ? [{ to: "/settings", title: words.settings }] : []),
@@ -346,6 +410,9 @@ export function ExaminationScreen({
           }}
         />
       </div>
+      {state === "closed" && absent > 0 ? (
+        <Absent examination={value} me={me} />
+      ) : null}
       <Rows<Place>
         label={words.everything}
         rows={places}
@@ -358,9 +425,6 @@ export function ExaminationScreen({
           />
         )}
       </Rows>
-      {me.roles.includes("administrator") && state !== "closed" ? (
-        <RoomStaff examination={value} />
-      ) : null}
     </Page>
   );
 }

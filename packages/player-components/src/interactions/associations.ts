@@ -1,15 +1,18 @@
 import type { QtiValue } from "@provatia/kernel-client";
 
 import { responseOf, valuesOf } from "../content/response-values.js";
+import type { InteractionElement, Refusal } from "./interaction-element.js";
+import { choiceName } from "./text-alternative.js";
 
-/**
- * A choice that takes part in associations, as its QTI element declares
- * it: its identifier, the most associations it takes part in, 0 for no
- * limit, and the identifiers it may be associated with, when it names any.
- */
+/** A choice that takes part in associations, as its QTI element declares it. */
 export interface Associable {
+  readonly element: Element;
   readonly identifier: string;
+  /** What a message calls it. */
+  readonly name: string;
+  /** The most associations it takes part in, 0 for no limit. */
   readonly matchMax: number;
+  /** The identifiers it may be associated with, where it names any. */
   readonly matchGroup: readonly string[] | undefined;
 }
 
@@ -18,197 +21,190 @@ type Pair = readonly [string, string];
 
 /** What an interaction allows of its associations. */
 interface AssociationRules {
-  /** The most associations, 0 for no limit. */
-  readonly maxAssociations: number;
-  /**
-   * Whether the order of a pair counts: a directed pair, from a source to
-   * a target, against an undirected one.
-   */
-  readonly isDirected: boolean;
-  /** The cardinality of the response the pairs are recorded in. */
+  /** The base type and the cardinality of the response that holds them. */
+  readonly type: "pair" | "directedPair";
   readonly cardinality: "single" | "multiple";
+  /** The most associations, 0 for no limit. */
+  readonly most: number;
 }
 
-/** The base type of a pair the rules `rules` make. */
-function baseTypeOf(rules: AssociationRules): "pair" | "directedPair" {
-  return rules.isDirected ? "directedPair" : "pair";
-}
-
-/** `element`, a choice, as an associable choice. */
-export function associable(element: Element): Associable {
-  const group = element.getAttribute("match-group");
+/** `element`, a choice that messages call `name`, as an associable choice. */
+export function associable(
+  element: Element,
+  name: string = choiceName(element),
+): Associable {
   return {
+    element,
     identifier: element.getAttribute("identifier") ?? "",
+    name,
     matchMax: Number(element.getAttribute("match-max") ?? "0"),
-    matchGroup: group === null ? undefined : group.trim().split(/\s+/),
+    matchGroup: element.getAttribute("match-group")?.trim().split(/\s+/),
   };
 }
 
+/** Whether the match group of `choice`, if it has one, names `other` (INT-030). */
+function admits(choice: Associable, other: Associable): boolean {
+  return choice.matchGroup?.includes(other.identifier) ?? true;
+}
+
 /**
- * The associations an interaction's response holds, under the rules of
- * the interaction, which the associate, the match, the gap match, and
- * their graphic forms share. Each question about a pair or a choice is
- * answered from sets built once, so a component that asks it for each of
- * its choices does work linear in their number.
+ * The associations an interaction's response holds, under the rules of the
+ * interaction, which the associate, the match, the gap match, and their
+ * graphic forms share. The next association takes the place of the one before
+ * it where the interaction takes one in all, and where `yielding`, one of its
+ * two choices, takes part in one at most. Each question is answered from what
+ * is counted once, so that asking it of every choice stays linear in their
+ * number.
  */
 export class Associations {
   /** The pairs, in the order they were made. */
   readonly pairs: readonly Pair[];
   readonly #rules: AssociationRules;
-  /** The key of each pair, as {@link Associations.#keyOf} writes it. */
-  readonly #keys: ReadonlySet<string>;
-  /** How many pairs each identifier takes part in. */
-  readonly #counts: ReadonlyMap<string, number>;
+  /** The choices of the interaction, whose names the messages tell. */
+  readonly #choices: readonly Associable[];
+  /** The identifiers that each identifier is associated with, in order. */
+  readonly #partners: ReadonlyMap<string, ReadonlySet<string>>;
 
-  private constructor(pairs: readonly Pair[], rules: AssociationRules) {
+  private constructor(
+    pairs: readonly Pair[],
+    rules: AssociationRules,
+    choices: readonly Associable[],
+  ) {
     this.pairs = pairs;
     this.#rules = rules;
-    this.#keys = new Set(
-      pairs.map(([first, second]) => this.#keyOf(first, second)),
-    );
-    const counts = new Map<string, number>();
-    for (const identifier of pairs.flat()) {
-      counts.set(identifier, (counts.get(identifier) ?? 0) + 1);
+    this.#choices = choices;
+    const partners = new Map<string, Set<string>>();
+    const add = (one: string, other: string) => {
+      partners.set(one, (partners.get(one) ?? new Set()).add(other));
+    };
+    for (const [first, second] of pairs) {
+      add(first, second);
+      add(second, first);
     }
-    this.#counts = counts;
+    this.#partners = partners;
   }
 
   /**
-   * The associations `response` holds for `interaction`, bound to a
-   * response of `cardinality`, whose pairs are directed where `isDirected`.
-   * The interaction allows one association when the response holds a
-   * single pair, and otherwise its `max-associations`, 0 for no limit,
-   * whose default the QTI 3.0.1 XSD gives as 1.
+   * The associations the response of `host` holds, each a value of the base
+   * type `type`, among `choices`. The interaction allows one association when
+   * the response holds a single pair, and otherwise its `max-associations`, 0
+   * for no limit, whose default the QTI 3.0.1 XSD gives as 1.
    */
   static of(
-    response: QtiValue | undefined,
-    interaction: Element,
-    cardinality: string | undefined,
-    isDirected: boolean,
+    { declaration, interaction, response }: InteractionElement,
+    type: "pair" | "directedPair",
+    choices: readonly Associable[],
   ): Associations {
-    const rules: AssociationRules = {
-      maxAssociations:
-        cardinality === "single"
-          ? 1
-          : Number(interaction.getAttribute("max-associations") ?? "1"),
-      isDirected,
-      cardinality: cardinality === "single" ? "single" : "multiple",
-    };
-    const pairs = valuesOf(response, baseTypeOf(rules)).map((pair) => {
+    const cardinality =
+      declaration?.cardinality === "single" ? "single" : "multiple";
+    const most =
+      cardinality === "single"
+        ? 1
+        : Number(interaction.getAttribute("max-associations") ?? "1");
+    const pairs = valuesOf(response, type).map((pair) => {
       const [first, second] = pair as [unknown, unknown];
       return [String(first), String(second)] as const;
     });
-    return new Associations(pairs, rules);
+    return new Associations(pairs, { type, cardinality, most }, choices);
   }
 
-  /** Whether as many pairs are made as the interaction allows. */
-  get isFull(): boolean {
-    const { maxAssociations } = this.#rules;
-    return maxAssociations > 0 && this.pairs.length >= maxAssociations;
+  /** The most associations the interaction takes, 0 for no limit. */
+  get most(): number {
+    return this.#rules.most;
   }
 
-  /** Whether the pair of `first` and `second` is made. */
-  has(first: string, second: string): boolean {
-    return this.#keys.has(this.#keyOf(first, second));
-  }
-
-  /** The pairs that `identifier`, a choice or a target, takes part in. */
-  of(identifier: string): Pair[] {
-    return this.pairs.filter((pair) => pair.includes(identifier));
-  }
-
-  /**
-   * Whether `choice` may take part in a further pair: the interaction and
-   * the choice take part in fewer associations than they may.
-   */
-  mayTakePart(choice: Associable): boolean {
+  /** Whether `first` and `second` are associated. */
+  has(first: Associable, second: Associable): boolean {
     return (
-      !this.isFull &&
-      (choice.matchMax === 0 ||
-        (this.#counts.get(choice.identifier) ?? 0) < choice.matchMax)
+      this.#partners.get(first.identifier)?.has(second.identifier) ?? false
     );
   }
 
   /**
-   * Whether `first` and `second` may be associated: they differ, each may
-   * take part in a further pair, the pair is not made already, and each
-   * choice that names a match group names the other (INT-030).
+   * What the candidate is told where `first`, or `first` with `second`,
+   * cannot be in the next association: that a match group forbids it, that
+   * one of the two is matched already, and with what, or that the interaction
+   * takes no more.
    */
-  mayAssociate(first: Associable, second: Associable): boolean {
-    return (
-      first.identifier !== second.identifier &&
-      this.mayTakePart(first) &&
-      this.mayTakePart(second) &&
-      !this.has(first.identifier, second.identifier) &&
-      (first.matchGroup?.includes(second.identifier) ?? true) &&
-      (second.matchGroup?.includes(first.identifier) ?? true)
+  refusalOf(
+    first: Associable,
+    second?: Associable,
+    yielding?: Associable,
+  ): Refusal | undefined {
+    if (second !== undefined) {
+      if (!admits(first, second) || !admits(second, first)) {
+        return ({ strings }) => strings.association.unpairable;
+      }
+      if (this.has(first, second)) {
+        return this.#matchedAlready(first);
+      }
+    }
+    const yields = yielding?.matchMax === 1 && this.isUsedUp(yielding);
+    const usedUp = [first, second].find(
+      (choice) =>
+        choice !== undefined &&
+        this.isUsedUp(choice) &&
+        !(yields && choice === yielding),
     );
+    if (usedUp !== undefined) {
+      return this.#matchedAlready(usedUp);
+    }
+    const isFull = this.most > 1 && this.pairs.length >= this.most;
+    return isFull && !yields ? "max_associations" : undefined;
   }
 
   /**
-   * The associations once the pair of `first` and `second` is made, where
-   * the rules allow it, or `undefined`. Where `isFilling`, `second` is a
-   * target that `first` fills, and a target that takes one choice at most
-   * has the choice it holds replaced.
+   * Whether `choice` takes part in as many associations as it may, and none of
+   * them makes way for the next.
    */
+  isUsedUp({ identifier, matchMax }: Associable): boolean {
+    return (
+      this.most !== 1 &&
+      matchMax > 0 &&
+      (this.#partners.get(identifier)?.size ?? 0) >= matchMax
+    );
+  }
+
+  /** The associations with that of `first` and `second` made last. */
   with(
     first: Associable,
     second: Associable,
-    isFilling = false,
-  ): Associations | undefined {
-    const others =
-      isFilling && second.matchMax === 1
-        ? this.without(second.identifier)
-        : this;
-    return others.mayAssociate(first, second)
-      ? new Associations(
-          [...others.pairs, [first.identifier, second.identifier]],
-          this.#rules,
-        )
-      : undefined;
-  }
-
-  /** The associations without the pairs `identifier` takes part in. */
-  without(identifier: string): Associations {
-    return new Associations(
-      this.pairs.filter((pair) => !pair.includes(identifier)),
-      this.#rules,
+    yielding?: Associable,
+  ): Associations {
+    const { pairs } = this.without(
+      (pair) =>
+        this.most === 1 ||
+        (yielding?.matchMax === 1 && pair.includes(yielding.identifier)),
     );
+    return this.#of([...pairs, [first.identifier, second.identifier]]);
   }
 
-  /** The associations without the pair at `index`. */
-  withoutPair(index: number): Associations {
-    return new Associations(
-      this.pairs.filter((_, other) => other !== index),
-      this.#rules,
-    );
+  /** The associations but those that `isUndone` tells, by pair and place. */
+  without(isUndone: (pair: Pair, index: number) => boolean): Associations {
+    return this.#of(this.pairs.filter((pair, index) => !isUndone(pair, index)));
   }
 
-  /** The associations without the pair of `first` and `second`. */
-  withoutPairOf(first: string, second: string): Associations {
-    const key = this.#keyOf(first, second);
-    return new Associations(
-      this.pairs.filter(([one, other]) => this.#keyOf(one, other) !== key),
-      this.#rules,
-    );
-  }
-
-  /** The response that holds the pairs. */
+  /** The response that holds the associations. */
   response(): QtiValue {
-    return responseOf(
-      this.pairs,
-      baseTypeOf(this.#rules),
-      this.#rules.cardinality,
-    );
+    return responseOf(this.pairs, this.#rules.type, this.#rules.cardinality);
   }
 
-  /**
-   * A key naming the pair of `first` and `second`, the same whatever the
-   * order of an undirected pair. A QTI identifier holds no space.
-   */
-  #keyOf(first: string, second: string): string {
-    return this.#rules.isDirected || first < second
-      ? `${first} ${second}`
-      : `${second} ${first}`;
+  #of(pairs: readonly Pair[]): Associations {
+    return new Associations(pairs, this.#rules, this.#choices);
+  }
+
+  /** Says which choices `choice` is matched with. */
+  #matchedAlready({ identifier, name }: Associable): Refusal {
+    return ({ language, strings }) => {
+      const partners = this.#partners.get(identifier);
+      return strings.association.matched(
+        name,
+        new Intl.ListFormat(language).format(
+          this.#choices
+            .filter((choice) => partners?.has(choice.identifier))
+            .map((choice) => `“${choice.name}”`),
+        ),
+      );
+    };
   }
 }

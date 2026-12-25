@@ -17,7 +17,6 @@
       "additionalProperties": false,
       "properties": {
         "document": {
-          "description": "The name of a document in the Public sources table of conformance/README.md.",
           "type": "string",
           "minLength": 1
         },
@@ -32,7 +31,6 @@
       }
     },
     "value": {
-      "description": "A QTI value in the JSON binding of Appendix C of the QTI 3 Best Practices and Implementation Guide.",
       "oneOf": [
         {
           "type": "object",
@@ -232,11 +230,9 @@
       }
     },
     "float": {
-      "description": "A number, or the string of a float that is not finite (interpretation INT-002)",
       "anyOf": [{ "type": "number" }, { "enum": ["INF", "-INF", "NaN"] }]
     },
     "duration": {
-      "description": "A duration, or the string of one that is not finite (interpretation INT-002)",
       "type": "string",
       "pattern": "^(-?P.+|-?INF|NaN)$"
     },
@@ -284,7 +280,6 @@
       }
     },
     "features": {
-      "description": "Feature identifiers of the QTI 3 Conformance Certification Guide that the fixture exercises.",
       "type": "array",
       "items": {
         "type": "string",
@@ -293,7 +288,6 @@
       "uniqueItems": true
     },
     "sources": {
-      "description": "The public passages the fixture is derived from.",
       "type": "array",
       "minItems": 1,
       "items": {
@@ -301,7 +295,6 @@
       }
     },
     "interpretations": {
-      "description": "Entries of conformance/interpretations.md whose reading the fixture depends on.",
       "type": "array",
       "items": {
         "type": "string",
@@ -310,7 +303,6 @@
       "uniqueItems": true
     },
     "scenarios": {
-      "description": "Spec scenarios the fixture verifies, as <spec path>#<scenario title>.",
       "type": "array",
       "items": {
         "type": "string",

@@ -162,6 +162,13 @@ An entry SHALL hold the room of 1 to 100 characters that a request with `examina
 - **WHEN** a request gives an entry a room of 101 characters
 - **THEN** the assessment platform refuses with 422, naming `room`
 
+### Requirement: Another room for everyone of one
+Until the close, a request with `examinations:write` SHALL give every entry of a room another, but one that has an attempt or whose start is under way, and SHALL be answered with how many it gave it to and how many stay. An access code SHALL stay good, and the hours of the other room SHALL be the entry's.
+
+#### Scenario: Session cancelled
+- **WHEN** an administrator gives everyone of "Bandung 2", 2 of whose 176 entries have an attempt, the room "Bandung 1"
+- **THEN** the answer is that 174 changed and 2 stay, and the access code of one of the 174 is accepted in the hours of "Bandung 1"
+
 ### Requirement: Deleting an entry of a draft
 The assessment platform SHALL delete an entry of a draft on request, after which the candidate record can be entered again, and SHALL refuse to delete an entry of a published or a closed examination.
 
@@ -247,6 +254,13 @@ A request with `examinations:write` SHALL move an entry to another examination o
 #### Scenario: Candidate moved to the make-up examination
 - **WHEN** an invigilator moves the entry of a candidate whose computer failed for 50 minutes of a 90-minute examination, and whose attempt was completed, to the make-up examination of the next Friday, with the reason "Power cut in Lab 2, 09:10 to 10:00"
 - **THEN** the first entry is withdrawn with its attempt, which is neither released, ranked, nor reported, the make-up examination has an entry of the candidate that has made no attempt and has an access code, and both records hold the move with that reason
+
+### Requirement: Room of a moved candidate
+A move SHALL enter the candidate in the room of the other examination that the request names, or in none, as adding an entry does, so that whoever invigilates that room finds them (`specs/platform/assignments` "Room given within the assignments").
+
+#### Scenario: Candidate moved to a room
+- **WHEN** an invigilator assigned to "Lab 2" alone of the make-up examination moves a candidate to it naming the room "Lab 3", and then naming "Lab 2"
+- **THEN** the assessment platform refuses the first with 403 and the code `not_assigned`, moving nobody, and enters the candidate in "Lab 2" for the second, whose answer holds the new access code
 
 ### Requirement: Moving an entry whose attempt is open
 A move of an entry whose attempt is open SHALL complete that attempt with the responses saved so far, and the entry's record and the report of its examination (`specs/platform/invigilation`) SHALL hold the move and no termination, so that a candidate taken ill goes to the make-up examination without the measure for misconduct ("Terminating an attempt").

@@ -1,6 +1,6 @@
 //! The numbers an operator's attributes give.
 
-use provatia_qti::{Identifier, IntOrIdentifier, NumberOrVariable, Single, VariableValue};
+use provatia_qti::{Identifier, NumberOrVariable, Single, VariableValue};
 
 use super::{Number, Scope, Variables};
 use crate::unsupported::ItemSupportError;
@@ -46,12 +46,12 @@ impl<T: Copy> Parameter<T> {
 impl Parameter<i64> {
     /// The count `written`, its variable resolved against `scope`.
     pub(super) fn of_count(
-        written: &IntOrIdentifier,
+        written: &NumberOrVariable<i32>,
         scope: &impl Scope,
     ) -> Result<Self, ItemSupportError> {
         Ok(match written {
-            IntOrIdentifier::Int(number) => Parameter::Number(i64::from(*number.value())),
-            IntOrIdentifier::Identifier(identifier) => {
+            NumberOrVariable::Number(number) => Parameter::Number(i64::from(*number.value())),
+            NumberOrVariable::Variable(identifier) => {
                 Parameter::Variable(scope.variable(identifier)?.clone())
             }
         })

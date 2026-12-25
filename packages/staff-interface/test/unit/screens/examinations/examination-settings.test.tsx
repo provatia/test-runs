@@ -36,6 +36,7 @@ const SIMAK: Test = {
     { identifier: "english", title: "Bahasa Inggris", sections: [] },
   ],
   declares_context_variables: false,
+  device_check: "none",
 };
 
 /**
@@ -170,6 +171,63 @@ test("a new examination takes nothing while it is created and its group is enter
   expect(title.closest("[inert]")).toBeNull();
 });
 
+/** platform/staff-interface/examinations#Room left out by an earlier end */
+test("a time that leaves out one of a room is refused at its field, with the room's name", async () => {
+  answerRequests((path, body) =>
+    path.startsWith("/v1/tests/tst_1")
+      ? SIMAK
+      : body === undefined
+        ? {
+            ...DRAFT,
+            id: "exm_rooms",
+            room_hours: [
+              {
+                room: "Bandung 2",
+                opens_at: "2027-01-11T09:00:00Z",
+                closes_at: "2027-01-11T09:30:00Z",
+              },
+            ],
+          }
+        : Response.json(
+            {
+              type: "about:blank",
+              title: "",
+              status: 422,
+              code: "invalid_request",
+              detail: "",
+              errors: [
+                {
+                  field: "/room_hours/0/closes_at",
+                  detail: "must not be after the examination's closes_at",
+                },
+              ],
+            },
+            {
+              status: 422,
+              headers: { "Content-Type": "application/problem+json" },
+            },
+          ),
+  );
+  const { host } = showScreen(
+    <ChangeExamination id="exm_rooms" scopes={["examinations:write"]} />,
+  );
+  await expect.poll(() => host.querySelector("form") === null).toBe(false);
+  const { title, submit } = formOf(host);
+  await userEvent.fill(title, "Mars, shorter");
+  press(submit);
+
+  await expect
+    .poll(() =>
+      [...host.querySelectorAll("fieldset")].flatMap((field) =>
+        field.textContent.includes(WORDS.roomOutside("Bandung 2"))
+          ? [field.querySelector("legend")?.textContent]
+          : [],
+      ),
+    )
+    .toEqual([WORDS.closesAt]);
+  expect(host.textContent).not.toContain("must not be after");
+});
+
 /** platform/staff-interface/actions#Settings changed by two people */
 test("the time a colleague gave meanwhile is shown once the settings are refused for it", async () => {
   let isChanged = false;
@@ -295,7 +353,7 @@ test("settings changed again after a lost answer are said to be changed meanwhil
 /** platform/staff-interface/actions#Examination created, and the answer lost */
 test("an examination whose creation was not answered is changed, and not created twice, though its change is not answered either", async () => {
   const sent: (readonly [string, string, string | null | undefined])[] = [];
-  answerRequests((path, body, key) => {
+  answerRequests((path, body, headers) => {
     if (body === undefined) {
       return path.startsWith("/v1/tests/tst_2")
         ? { ...SIMAK, id: "tst_2" }
@@ -306,7 +364,7 @@ test("an examination whose creation was not answered is changed, and not created
             )
           : { data: [] };
     }
-    sent.push([path, body, key]);
+    sent.push([path, body, headers.get("idempotency-key")]);
     return sent.length % 2 === 1
       ? Promise.reject(new TypeError("Failed to fetch"))
       : { ...DRAFT, id: "exm_new", title: "SIMAK UI" };
@@ -940,14 +998,13 @@ test("before its publication, a draft names each setting that then stays, and wh
         end_waits_for_answers: true,
         answers_final_when_chosen: true,
         time_warning_minutes: 10,
-        exposure_limit_percent: 30,
         linking_items: ["q-1", "q-2"],
         marking: { markers: 2, tolerance: 1, resolution: "mean" },
       }}
     />,
   );
   // The title of the test is absent where the kernel did not answer with it.
-  expect(lines()).toHaveLength(16);
+  expect(lines()).toHaveLength(15);
 });
 
 /** platform/staff-interface/examinations#Make-up examination after a wrong setting */

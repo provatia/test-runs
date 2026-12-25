@@ -7,7 +7,7 @@ Defines how a candidate comes to take an examination: entry by access code, wait
 ## Requirements
 
 ### Requirement: Entry states
-An entry SHALL be in exactly one of the states `absent`, `waiting`, `admitted`, `completed`, or `withdrawn`, and SHALL change state only as shown. An `admitted` entry has an open attempt, or none until its candidate starts one ("Starting the attempt"). A waiting entry whose open attempt is completed while it waits SHALL become `completed`, which ends the entry token it waited with.
+An entry SHALL be in exactly one of the states `absent`, `waiting`, `admitted`, `refused`, `completed`, or `withdrawn`, and SHALL change state only as shown. An `admitted` entry has an open attempt, or none until its candidate starts one ("Starting the attempt"). A waiting entry whose open attempt is completed while it waits SHALL become `completed`, which ends the entry token it waited with.
 
 ```mermaid
 stateDiagram-v2
@@ -15,7 +15,8 @@ stateDiagram-v2
   absent --> waiting: access code accepted
   absent --> admitted: access code accepted, in an examination that admits automatically
   waiting --> admitted: admitted
-  waiting --> absent: refused, with no attempt made
+  waiting --> refused: refused, with no attempt made
+  refused --> waiting: access code accepted
   admitted --> waiting: access code accepted in another browser
   admitted --> admitted: access code accepted in another browser, in an examination that admits automatically
   waiting --> admitted: refused, with an attempt open
@@ -27,6 +28,7 @@ stateDiagram-v2
   completed --> admitted: access code accepted, with attempts left, in an examination that admits automatically
   waiting --> completed: refused, with every attempt completed
   absent --> withdrawn: withdrawn
+  refused --> withdrawn: withdrawn
   admitted --> withdrawn: withdrawn, with no attempt open
   completed --> withdrawn: withdrawn
   withdrawn --> absent: reinstated, with no attempt made
@@ -39,14 +41,18 @@ stateDiagram-v2
 
 #### Scenario: Refused before any attempt
 - **WHEN** an invigilator refuses a waiting entry that has made no attempt
-- **THEN** the entry is `absent`
+- **THEN** the entry is `refused`
+
+#### Scenario: Admitted after a refusal
+- **WHEN** the candidate of a `refused` entry returns with their identity card, enters the access code again, and is admitted
+- **THEN** the entry is `admitted`, and its record holds the refusal and the admission
 
 #### Scenario: Admitted and never started
 - **WHEN** an entry admitted at 11:50 has made no attempt when admission ends at 12:00:00
 - **THEN** by 12:01:00 the entry is `absent`, and its entry token starts no attempt
 
 ### Requirement: Entry by access code
-The assessment platform SHALL accept an access code when its entry is not withdrawn, its examination is published, and either the entry has an open attempt, or the time is from `opens_at` to `closes_at` and the entry has made fewer attempts than the attempt limit. It SHALL then make the entry `waiting`, or `admitted` as "Automatic admission" states, and return an entry token, and SHALL end the entry token with which the entry was already waiting, or admitted with no open attempt, if any.
+The assessment platform SHALL accept an access code when its entry is not withdrawn, its examination is published, and either it has an open attempt, or it may make another ("Further attempts") and the time is from its `opens_at` to its `closes_at` ("Hours of a room"). It SHALL then make the entry `waiting`, or `admitted` as "Automatic admission" states, and return an entry token, and SHALL end the entry token with which the entry was already waiting, or admitted with no open attempt, if any.
 
 #### Scenario: Code accepted
 - **WHEN** a candidate enters the access code of an `absent` entry at 08:01 in an examination open from 08:00 to 12:00
@@ -75,8 +81,54 @@ An accepted access code, and an entry token, SHALL read of the entry its state, 
 - **WHEN** a candidate enters the access code of an entry of the organisation "Northfield Examinations Board"
 - **THEN** the answer names "Northfield Examinations Board" as the organisation of the entry
 
+### Requirement: Hours of a room
+An examination MAY state, until its close, an `opens_at` and a `closes_at` for rooms, each room once and within its own two. The `opens_at` and `closes_at` of an entry SHALL be those of its room, or else the examination's: its access code is accepted from the one, and after the other it starts no attempt and, within 60 seconds, neither waits nor is admitted, as `specs/platform/examinations` "End of admission" has it for every entry.
+
+#### Scenario: Room that opens later
+- **WHEN** candidates of the rooms "Lab 2", whose hours are 13:00 to 13:30, and "Lab 3", which has none of its own, enter their access codes at 08:05, in an examination from 08:00 to 17:00
+- **THEN** the first is refused with `examination_not_open`, 13:00, and "Lab 2", and the second waits
+
+#### Scenario: End of a room's hours
+- **WHEN** the hours of "Lab 2" end at 13:30 while one of its entries waits, one is admitted and has not started, and one takes its attempt, and an entry of "Lab 3" waits
+- **THEN** by 13:31 the first is `refused` and the second `absent`, the third takes its attempt until its own time is over, the fourth waits, and the examination admits it
+
+#### Scenario: End of a room's hours beside another close
+- **WHEN** the hours of "Lab 2" end at 13:30 while one of its entries waits and the assessment platform is closing another examination of the organisation
+- **THEN** by 13:31 the entry is `refused`
+
+#### Scenario: Hours moved
+- **WHEN** staff change the hours of "Lab 2" in a published examination from 13:00 to 15:00, and at 13:05 an access code of the room is entered, and a candidate admitted at 13:00 presses Start
+- **THEN** both are refused with `examination_not_open`, 15:00, and "Lab 2"
+
+#### Scenario: Hours outside the examination's
+- **WHEN** a request gives a room hours until 17:30 in an examination whose `closes_at` is 17:00, or changes that `closes_at` to 13:00 where a room has hours until 13:30
+- **THEN** the assessment platform refuses with 422, naming `/room_hours/0/closes_at`
+
+#### Scenario: Second room after an attempt
+- **WHEN** an entry that made the 1 attempt its examination allows in "Lab 2" is given the room "Lab 3", whose hours are later, and its access code is entered within them
+- **THEN** it is refused with `attempt_limit_reached`
+
+### Requirement: What an attempt allows
+The entry SHALL also read, for its candidate, its room, until when it may start an attempt, when every attempt ends, the times of its test parts, how many attempts it has made and may make, and which of them a rank counts; and, where the kernel describes the test within 1 second, the maximum time with the candidate's additional time, and the number of questions where every attempt has as many.
+
+#### Scenario: Time of a candidate with additional time
+- **WHEN** a candidate whose entry adds 1,500 seconds to a test of 50 minutes and 2 questions enters the access code
+- **THEN** the answer reads 4,500 seconds and 2 questions
+
+#### Scenario: Questions that attempts are given as many of
+- **WHEN** a test shuffles one section of 11 questions, and draws one of two items of a question each in another
+- **THEN** its entries read 12 questions
+
+#### Scenario: Questions that attempts differ in
+- **WHEN** a test draws one of an item of 10 questions and an item of one, or passes over an item by a precondition
+- **THEN** its entries read no number of questions
+
+#### Scenario: Kernel that does not describe the test
+- **WHEN** a candidate enters an access code while the kernel does not answer
+- **THEN** the entry waits, and reads until when it may start, and neither a time nor a number of questions
+
 ### Requirement: Refused access codes
-The assessment platform SHALL refuse an access code with the code `unknown_access_code` when no entry of an examination published or closed has it, `examination_not_open` with the opening time before the window, and `attempt_limit_reached` when, from `opens_at` to `closes_at`, the entry has no open attempt, has made as many attempts as the limit allows, and has neither a result to read nor a result to keep or cancel (`specs/platform/results-release`). A refused access code SHALL change nothing.
+The assessment platform SHALL refuse an access code with the code `unknown_access_code` when no entry of an examination published or closed has it, `examination_not_open` with the entry's `opens_at` and room before it, and `attempt_limit_reached` when, until its `closes_at`, the entry has no open attempt, has made as many attempts as the limit allows, and has neither a result to read nor a result to keep or cancel (`specs/platform/results-release`). A refused access code SHALL change nothing.
 
 #### Scenario: Before the opening
 - **WHEN** a candidate enters a valid access code at 07:40 for an examination that opens at 08:00
@@ -91,7 +143,7 @@ The assessment platform SHALL refuse an access code with the code `unknown_acces
 - **THEN** the assessment platform refuses with `unknown_access_code`
 
 ### Requirement: Access code after the close
-An access code entered after the examination is closed, or after its `closes_at` for an entry with no open attempt, SHALL leave the entry's state as it is and SHALL return an entry token with which the candidate reads what `specs/platform/results-release` "What a candidate reads" allows.
+An access code entered after the examination is closed, or after the entry's `closes_at` while it has no open attempt, SHALL leave the entry's state as it is and SHALL return an entry token with which the candidate reads what `specs/platform/results-release` "What a candidate reads" allows.
 
 #### Scenario: Candidate arrives late
 - **WHEN** a candidate whose entry is `absent` enters the access code at 12:05 for an examination whose `closes_at` was 12:00
@@ -139,7 +191,7 @@ An examination SHALL state who admits its entries, `admitted_by`: `invigilator`,
 - **THEN** the examination is returned with `admitted_by` `invigilator`
 
 ### Requirement: Admission
-A request with `admission:write` SHALL admit a waiting entry, making it `admitted`. The assessment platform SHALL start no attempt at an admission: the candidate starts it ("Starting the attempt"), and an entry whose attempt is open goes on with that attempt. It SHALL refuse to admit an entry that is not waiting and, after `closes_at`, one that has no open attempt.
+A request with `admission:write` SHALL admit a waiting entry, making it `admitted`. The assessment platform SHALL start no attempt at an admission: the candidate starts it ("Starting the attempt"), and an entry whose attempt is open goes on with that attempt. It SHALL refuse to admit an entry that is not waiting and, after its `closes_at`, one that has no open attempt.
 
 #### Scenario: First admission
 - **WHEN** an invigilator admits a waiting entry that has made no attempt
@@ -232,11 +284,26 @@ An access code accepted for an entry whose attempt is open SHALL make the entry 
 - **THEN** the assessment platform refuses the request as unauthenticated
 
 ### Requirement: Further attempts
-An entry whose attempts are all completed and number fewer than the attempt limit SHALL be admitted again as "Entry by access code" and "Admission" state, and SHALL start a new attempt as "Starting the attempt" states; each start of a new attempt SHALL add 1 to the attempts the entry has made.
+An entry whose attempts are all completed, number fewer than the attempt limit, and did not last end by a request that terminated one (`specs/platform/invigilation` "Terminating an attempt") SHALL be admitted again as "Entry by access code" and "Admission" state, and SHALL start a new attempt as "Starting the attempt" states; each start of a new attempt SHALL add 1 to the attempts the entry has made.
 
 #### Scenario: Second attempt of two
 - **WHEN** an entry with 1 completed attempt, in an examination with an attempt limit of 2, enters the access code, is admitted, and its candidate presses Start
 - **THEN** a second attempt starts and the entry has made 2 attempts
+
+### Requirement: No attempt after a termination
+From an entry's `opens_at` to its `closes_at`, the assessment platform SHALL refuse with 409 and the code `attempt_terminated`, whoever admits, its access code when a request terminated its last attempt, unless its candidate has a result to read or to choose. Whoever was terminated by mistake is moved to another examination, which gives an attempt anew (`specs/platform/entries` "Moving an entry to another examination").
+
+#### Scenario: Code entered again after a termination
+- **WHEN** an invigilator terminates the first attempt of an entry, for a second telephone, in an examination with an attempt limit of 2, and the candidate enters the access code again
+- **THEN** the assessment platform refuses with `attempt_terminated`, and the entry is `completed` with 1 attempt
+
+#### Scenario: Code entered again under automatic admission
+- **WHEN** the same happens in an examination that admits automatically
+- **THEN** the assessment platform refuses with `attempt_terminated`, and no attempt starts
+
+#### Scenario: Terminated by mistake
+- **WHEN** an invigilator moves that entry to the make-up examination, and the candidate enters the access code of the entry added there
+- **THEN** the entry added is `waiting`
 
 ### Requirement: Completion
 When an attempt of an entry is completed, the assessment platform SHALL make the entry `completed` and SHALL have the kernel revoke the attempt's candidate session tokens, within 10 seconds of the kernel recording the completion, whether or not it has recorded the attempt's start by then.
@@ -282,6 +349,13 @@ An examination SHALL state as `device_check` what its candidates check before St
 - **WHEN** an administrator creates an examination with `device_check` `sound_and_microphone`
 - **THEN** the examination is returned with that check
 
+### Requirement: Device check that fits a test
+Each test that is listed or read by who creates an examination (`specs/platform/access` "Tests named without their content") SHALL say which device check fits it: `sound_and_microphone` where a question of it records a spoken answer, `sound` where it plays a sound (`specs/kernel/content-repository` "Sounds in a test's description") and records none, and `none` otherwise.
+
+#### Scenario: Checks that fit four tests
+- **WHEN** an invigilator lists a test with a spoken question and a recording, one with a spoken question alone, one that plays a recording, and one of texts
+- **THEN** they say `sound_and_microphone`, `sound_and_microphone`, `sound`, and `none`
+
 ### Requirement: Starting the attempt
 An entry token of an `admitted` entry with no open attempt SHALL start an attempt: the assessment platform SHALL have the kernel start one for the entry's candidate identifier in the examination's delivery, with the PNP document and the context that `specs/platform/attempt-settings` "Supports offered to every candidate" and "Context of the attempts" state, SHALL count it for the entry, and SHALL answer with the kernel's address, the attempt's identifier, and a candidate session token.
 
@@ -301,7 +375,7 @@ A start of an entry whose attempt is open, or that arrives while another start o
 - **THEN** both are answered with the same attempt, and the entry has made 1 attempt
 
 ### Requirement: Start refused
-The assessment platform SHALL refuse a start after `closes_at`, or once a close of the examination is asked for, with 409 and the code `admission_closed`, a start of an entry that is not `admitted` with 409 and the code `entry_not_admitted`, and a start from a suspension of the whole examination (`specs/platform/invigilation` "Suspending and resuming an examination") until its resumption with 409 and the code `examination_suspended`, and a start refused as it arrives SHALL start no attempt.
+The assessment platform SHALL refuse with 409, and start no attempt for, a start before its entry's `opens_at`, with the code `examination_not_open`; one after its `closes_at`, or once its examination's close is asked for, with `admission_closed`; one of an entry that is not `admitted`, with `entry_not_admitted`; and one from a suspension of the examination (`specs/platform/invigilation` "Suspending and resuming an examination") until its resumption, with `examination_suspended`.
 
 #### Scenario: Start after the end of admission
 - **WHEN** a candidate admitted at 11:59 presses Start at 12:00:30, in an examination whose `closes_at` is 12:00:00
@@ -375,7 +449,7 @@ The assessment platform SHALL refuse the access code of a withdrawn entry that w
 - **THEN** the assessment platform refuses with `entry_withdrawn`, and gives neither the result, the reason, nor who withdrew the entry
 
 ### Requirement: Code of a moved entry
-The assessment platform SHALL refuse the access code of an entry moved to another examination (`specs/platform/entries` "Moving an entry to another examination") with the code `entry_moved`, that examination's title and `opens_at`, and not its access code, changing nothing.
+The assessment platform SHALL refuse the access code of an entry moved to another examination (`specs/platform/entries` "Moving an entry to another examination") with the code `entry_moved`, that examination's title, the entry's `opens_at` there, and not its access code, changing nothing.
 
 #### Scenario: Code of a moved entry
 - **WHEN** a candidate enters the access code of an entry moved to the make-up examination "TKA susulan", which opens at 2027-04-02T00:30:00Z

@@ -11,11 +11,13 @@ use crate::support::{Api, Installation, ObservedKernel};
 /// services/api-conventions#Identifier of the wrong type
 /// services/api-conventions#Oversized JSON body
 /// services/api-conventions#JSON body nested too deep
+/// services/api-conventions#JSON body of very many values
 /// services/api-conventions#Null character in a query
 /// services/api-conventions#Null character in a JSON body
 /// services/api-conventions#Iterating to the end
 /// services/api-conventions#Resource created during iteration
 /// services/api-conventions#Limit too large
+/// services/api-conventions#Same condition on two endpoints
 /// services/api-conventions#Limit omitted
 /// kernel/operations#Fresh installation
 ///

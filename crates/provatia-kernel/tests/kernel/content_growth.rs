@@ -212,9 +212,10 @@ async fn copy_item(tenant: &Tenant, count: i32) {
              jsonb_build_object('content_id', gen_random_uuid(), 'qti_identifier', 'copy-' || number)) AS copy
          WHERE copied.qti_identifier = 'q1'",
         "INSERT INTO content_versions
-             (tenant_id, content_id, version, root_id, path, title, document, external_scored, imported)
+             (tenant_id, content_id, version, root_id, path, title, document, external_scored,
+              companion_materials, imported)
          SELECT object.tenant_id, object.content_id, 1, version.root_id,
-                'copies/' || object.qti_identifier, object.title, version.document, '{}', false
+                'copies/' || object.qti_identifier, object.title, version.document, '{}', '{}', false
          FROM content_objects AS object CROSS JOIN content_versions AS version
          WHERE object.qti_identifier LIKE 'copy-%' AND version.path = 'q1.xml' AND $1 > 0",
     ] {

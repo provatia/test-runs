@@ -1,11 +1,10 @@
 {
-  "title": "The time a session waits for a stage of an adaptive section is excluded from the section's time",
-  "features": ["S-2"],
+  "title": "The time a session waits for a stage of an adaptive section, the first or a later one, is excluded from the time of the test, of its part, and of the section",
   "sources": [
     {
       "document": "QTI 3.0.1 information model",
-      "section": "5.3 AdaptiveSelection Class Description",
-      "quote": "This information is required when a CAT engine is to be used to determine which items are to be supplied next."
+      "section": "2.8.5 Time Limits",
+      "quote": "In other words, the time includes time spent in states where no item is being interacted with, such as dedicated navigation screens."
     },
     {
       "document": "QTI 3.0.1 information model",
@@ -25,6 +24,8 @@
       "test": {
         "state": "awaitingStage",
         "remaining": {
+          "adaptive-section-waiting-excluded": 1200,
+          "P1": 900,
           "S1": 600
         }
       }
@@ -42,6 +43,8 @@
         "test": {
           "state": "initial",
           "remaining": {
+            "adaptive-section-waiting-excluded": 1200,
+            "P1": 900,
             "S1": 600
           }
         }
@@ -55,7 +58,59 @@
       "expect": {
         "test": {
           "remaining": {
+            "adaptive-section-waiting-excluded": 1140,
+            "P1": 840,
             "S1": 540
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:03:30Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "state": "awaitingStage",
+          "remaining": {
+            "adaptive-section-waiting-excluded": 1110,
+            "P1": 810,
+            "S1": 510
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:05:30Z",
+      "input": {
+        "type": "stage",
+        "section": "S1",
+        "items": ["q2"]
+      },
+      "expect": {
+        "test": {
+          "state": "interacting",
+          "remaining": {
+            "adaptive-section-waiting-excluded": 1110,
+            "P1": 810,
+            "S1": 510
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:05:40Z",
+      "input": {
+        "type": "begin"
+      },
+      "expect": {
+        "test": {
+          "remaining": {
+            "adaptive-section-waiting-excluded": 1100,
+            "P1": 800,
+            "S1": 500
           }
         }
       }

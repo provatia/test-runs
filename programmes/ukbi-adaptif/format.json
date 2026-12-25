@@ -10,46 +10,56 @@
     "UM": {
       "title": "Materi Uji UKBI",
       "address": "https://ukbi.kemendikdasmen.go.id/halaman/materi-uji-ukbi",
-      "read": "2026-12-22"
+      "read": "2026-12-25"
     },
     "UP": {
       "title": "Paket Uji UKBI",
       "address": "https://ukbi.kemendikdasmen.go.id/halaman/paket-uji-ukbi",
-      "read": "2026-12-22"
+      "read": "2026-12-25"
     },
     "US": {
       "title": "Predikat UKBI",
       "address": "https://ukbi.kemendikdasmen.go.id/halaman/predikat",
-      "read": "2026-12-22"
+      "read": "2026-12-25"
     },
     "UI": {
       "title": "Informasi UKBI",
       "address": "https://ukbi.kemendikdasmen.go.id/halaman/informasi",
-      "read": "2026-12-22"
+      "read": "2026-12-25"
     },
     "UH": {
       "title": "UKBI Adaptif, the home page and its Alur Pelaksanaan",
       "address": "https://ukbi.kemendikdasmen.go.id/",
-      "read": "2026-12-22"
+      "read": "2026-12-25"
     },
     "USP": {
       "title": "Siaran Pers 012/sipres/A6/I/2021, Kemendikbud Luncurkan Uji Kemahiran Bahasa Indonesia Adaptif Merdeka",
       "address": "https://badanbahasa.kemendikdasmen.go.id/resource/doc/files/edit_Siaran_Pers_012_-_Kemendikbud_Luncurkan_Uji_Kemahiran_Bahasa_Indonesia_Adaptif_Merdeka_1.pdf",
-      "read": "2026-12-22"
+      "read": "2026-12-25"
     },
     "MSAT": {
       "title": "UKBI MSAT: Tes Kemahiran Berbahasa Lintas Performa Penutur, by the coordinator of UKBI at Badan Bahasa, 23 January 2022",
       "address": "https://badanbahasa.kemendikdasmen.go.id/artikel-detail/872/ukbi-msat:-tes-kemahiran-berbahasa-lintas-performa-penutur",
-      "read": "2026-12-22"
+      "read": "2026-12-25"
+    },
+    "PU23": {
+      "title": "Panduan Uji Kemahiran Berbahasa Indonesia Adaptif (UKBI Adaptif) bagi Peserta, 2023",
+      "address": "https://badanbahasa.kemendikdasmen.go.id/resource/doc/Panduan_UKBI_Adaptif_(Bagi_Peserta)_2023.pdf",
+      "read": "2026-12-25"
+    },
+    "JS23": {
+      "title": "Petunjuk Teknis Simulasi Uji Kemahiran Berbahasa Indonesia (UKBI) Adaptif bagi Lembaga dan Peserta, 2023",
+      "address": "https://balaibahasasumsel.kemendikdasmen.go.id/wp-content/uploads/2023/10/3.-Juknis-Simulasi-UKBI.pdf",
+      "read": "2026-12-25"
     },
     "JT23": {
       "title": "Petunjuk Teknis Uji Coba Soal Uji Kemahiran Berbahasa Indonesia (UKBI) 2023",
       "address": "https://balaibahasasumsel.kemendikdasmen.go.id/wp-content/uploads/2023/10/4.-Petunjuk-teknis-uji-coba-soal-UKBI-2023.pdf",
-      "read": "2026-12-22"
+      "read": "2026-12-25"
     }
   },
   "edition": {
-    "edition": "UKBI Adaptif as Badan Bahasa's pages state it on 22 December 2026",
+    "edition": "UKBI Adaptif as Badan Bahasa's pages state it on 25 December 2026",
     "cites": [
       {
         "document": "UM",
@@ -64,19 +74,8 @@
     "rule": "sum",
     "of": ["UKBI"],
     "maximum": 800,
-    "cites": [
-      {
-        "document": "US",
-        "at": "introduction",
-        "quote": "tujuh peringkat (I-VII)"
-      },
-      {
-        "document": "US",
-        "at": "1",
-        "quote": "Istimewa (Skor 725-800)"
-      }
-    ],
-    "demands": ["overall-from-part-scores"]
+    "placeholder": "Badan Bahasa reports one score, whatever the package, and does not publish how Menulis and Berbicara enter that of Paket 2 and 3. The reference simulation gives each candidate the score of the sections of Paket 1.",
+    "demands": []
   },
   "reported": [
     {
@@ -155,6 +154,11 @@
           "quote": "Istimewa (Skor 725-800)"
         },
         {
+          "document": "MSAT",
+          "at": "paragraph on the modules",
+          "quote": "jumlah soal yang sesuai dengan estimasi kemampuan yang dipotret oleh sistem MSAT"
+        },
+        {
           "document": "USP",
           "at": "p. 2",
           "quote": "analisis butir berdasarkan IRT (item respons theory)"
@@ -206,22 +210,14 @@
           }
         ],
         "demands": ["scaled-score-from-a-table"],
-        "note": "Badan Bahasa estimates the score by item response theory, which the cohort score of the reference simulation estimates beside the points of Paket 1 converted by a table."
+        "note": "Badan Bahasa does not say how the answers become a score. The reference simulation converts the points of Paket 1 by a table, and estimates an ability beside them as its cohort score."
       },
       "conversion": {
-        "table": [
-          [95, 725],
-          [80, 641],
-          [65, 578],
-          [50, 482],
-          [35, 405],
-          [20, 326],
-          [0, 251]
-        ],
-        "placeholder": "Badan Bahasa publishes the scale of 251 to 800 and its seven predikat, and no table from points to it.",
+        "roundTo": 1,
+        "placeholder": "Badan Bahasa publishes the scale of 251 to 800 and the bounds of its seven predikat, and no table from points to it; the reference simulation places the points on a straight line.",
         "demands": ["scaled-score-from-a-table"]
       },
-      "placeholder": "Badan Bahasa scores by item response theory and publishes neither the points of a question nor the parameters of its items.",
+      "placeholder": "Badan Bahasa analyses its items by item response theory, and publishes neither the points of a question nor the parameters of its items.",
       "demands": ["part-score"],
       "note": "The score of the sections of Paket 1, which a candidate reads at the end: of the 105 questions of a candidate who meets every testlet."
     },
@@ -284,14 +280,20 @@
           "title": "Mendengarkan, testlet sintas",
           "questions": {
             "count": 10,
-            "placeholder": "Badan Bahasa gives Mendengarkan 40 questions at the most and no number to a testlet; the reference simulation divides them among the four.",
+            "placeholder": "PU23 gives Mendengarkan up to eight testlets, of five questions each; the reference simulation gives each of the four domains two of them.",
             "demands": []
           },
           "questionKinds": [
             {
               "interaction": "choice",
               "choices": 4,
-              "placeholder": "Badan Bahasa states four options for Merespons Kaidah alone.",
+              "cites": [
+                {
+                  "document": "PU23",
+                  "at": "pp. 14 and 16",
+                  "quote": "Setiap soal dijawab dengan memilih satu di antara empat alternatif jawaban, yaitu A, B, C, atau D."
+                }
+              ],
               "demands": ["kinds-of-question"]
             }
           ],
@@ -314,12 +316,12 @@
             "correct": 1,
             "incorrect": 0,
             "unanswered": 0,
-            "placeholder": "Badan Bahasa scores by item response theory and publishes neither the points of a question nor the parameters of its items.",
+            "placeholder": "Badan Bahasa analyses its items by item response theory, and publishes neither the points of a question nor the parameters of its items.",
             "demands": []
           },
           "maximum": {
             "points": 10,
-            "placeholder": "Badan Bahasa scores by item response theory and publishes neither the points of a question nor the parameters of its items.",
+            "placeholder": "Badan Bahasa analyses its items by item response theory, and publishes neither the points of a question nor the parameters of its items.",
             "demands": ["part-score"]
           }
         }
@@ -327,184 +329,67 @@
       "routing": {
         "atLeast": 6,
         "upper": "dengar-sosial",
-        "placeholder": "Badan Bahasa publishes neither the order of the testlets, nor the questions of each, nor the rule that leads from one to the next. The reference simulation takes them in the order MSAT names them, and goes on to the next testlet of a section once a candidate has 6 in 10 of its points so far, to the next section otherwise.",
+        "placeholder": "PU23 begins a section at the second of eight levels, leads from a testlet to one of the level below, of its own, or of the level above, has at most three testlets to a level (pp. 3 and 4), and does not say which answers lead where. The reference simulation leads a candidate with 6 in 10 of a section's points so far to its next testlet, in the order MSAT names the domains, and any other to the next section.",
         "demands": ["multistage-adaptive"]
       }
     },
     {
       "identifier": "dengar-sosial",
       "title": "Mendengarkan, testlet sosial",
-      "timeLimit": {
-        "seconds": 450,
-        "placeholder": "Badan Bahasa gives Mendengarkan 30 minutes and no time to a testlet; the reference simulation gives each a quarter of them.",
-        "demands": ["time-limit-of-a-part"]
-      },
+      "timeLimit": { "$ref": "#/parts/0/timeLimit" },
       "sections": [
         {
           "identifier": "DENGAR_SOSIAL",
           "title": "Mendengarkan, testlet sosial",
-          "questions": {
-            "count": 10,
-            "placeholder": "Badan Bahasa gives Mendengarkan 40 questions at the most and no number to a testlet; the reference simulation divides them among the four.",
-            "demands": []
-          },
-          "questionKinds": [
-            {
-              "interaction": "choice",
-              "choices": 4,
-              "placeholder": "Badan Bahasa states four options for Merespons Kaidah alone.",
-              "demands": ["kinds-of-question"]
-            }
-          ],
-          "sharing": [
-            {
-              "questions": [5, 5],
-              "shares": "recording",
-              "cites": [
-                {
-                  "document": "UM",
-                  "at": "1",
-                  "quote": "Setiap dialog dan monolog terdiri atas 5 butir soal."
-                }
-              ],
-              "demands": [],
-              "note": "A dialogue and a monologue to a testlet."
-            }
-          ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "placeholder": "Badan Bahasa scores by item response theory and publishes neither the points of a question nor the parameters of its items.",
-            "demands": []
-          },
-          "maximum": {
-            "points": 10,
-            "placeholder": "Badan Bahasa scores by item response theory and publishes neither the points of a question nor the parameters of its items.",
-            "demands": ["part-score"]
-          }
+          "questions": { "$ref": "#/parts/0/sections/0/questions" },
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "sharing": { "$ref": "#/parts/0/sections/0/sharing" },
+          "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/0/sections/0/maximum" }
         }
       ],
       "routing": {
         "atLeast": 12,
         "upper": "dengar-vokasional",
-        "placeholder": "Badan Bahasa publishes neither the order of the testlets, nor the questions of each, nor the rule that leads from one to the next. The reference simulation takes them in the order MSAT names them, and goes on to the next testlet of a section once a candidate has 6 in 10 of its points so far, to the next section otherwise.",
+        "placeholder": "PU23 begins a section at the second of eight levels, leads from a testlet to one of the level below, of its own, or of the level above, has at most three testlets to a level (pp. 3 and 4), and does not say which answers lead where. The reference simulation leads a candidate with 6 in 10 of a section's points so far to its next testlet, in the order MSAT names the domains, and any other to the next section.",
         "demands": ["multistage-adaptive"]
       }
     },
     {
       "identifier": "dengar-vokasional",
       "title": "Mendengarkan, testlet vokasional",
-      "timeLimit": {
-        "seconds": 450,
-        "placeholder": "Badan Bahasa gives Mendengarkan 30 minutes and no time to a testlet; the reference simulation gives each a quarter of them.",
-        "demands": ["time-limit-of-a-part"]
-      },
+      "timeLimit": { "$ref": "#/parts/0/timeLimit" },
       "sections": [
         {
           "identifier": "DENGAR_VOKASIONAL",
           "title": "Mendengarkan, testlet vokasional",
-          "questions": {
-            "count": 10,
-            "placeholder": "Badan Bahasa gives Mendengarkan 40 questions at the most and no number to a testlet; the reference simulation divides them among the four.",
-            "demands": []
-          },
-          "questionKinds": [
-            {
-              "interaction": "choice",
-              "choices": 4,
-              "placeholder": "Badan Bahasa states four options for Merespons Kaidah alone.",
-              "demands": ["kinds-of-question"]
-            }
-          ],
-          "sharing": [
-            {
-              "questions": [5, 5],
-              "shares": "recording",
-              "cites": [
-                {
-                  "document": "UM",
-                  "at": "1",
-                  "quote": "Setiap dialog dan monolog terdiri atas 5 butir soal."
-                }
-              ],
-              "demands": [],
-              "note": "A dialogue and a monologue to a testlet."
-            }
-          ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "placeholder": "Badan Bahasa scores by item response theory and publishes neither the points of a question nor the parameters of its items.",
-            "demands": []
-          },
-          "maximum": {
-            "points": 10,
-            "placeholder": "Badan Bahasa scores by item response theory and publishes neither the points of a question nor the parameters of its items.",
-            "demands": ["part-score"]
-          }
+          "questions": { "$ref": "#/parts/0/sections/0/questions" },
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "sharing": { "$ref": "#/parts/0/sections/0/sharing" },
+          "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/0/sections/0/maximum" }
         }
       ],
       "routing": {
         "atLeast": 18,
         "upper": "dengar-akademik",
-        "placeholder": "Badan Bahasa publishes neither the order of the testlets, nor the questions of each, nor the rule that leads from one to the next. The reference simulation takes them in the order MSAT names them, and goes on to the next testlet of a section once a candidate has 6 in 10 of its points so far, to the next section otherwise.",
+        "placeholder": "PU23 begins a section at the second of eight levels, leads from a testlet to one of the level below, of its own, or of the level above, has at most three testlets to a level (pp. 3 and 4), and does not say which answers lead where. The reference simulation leads a candidate with 6 in 10 of a section's points so far to its next testlet, in the order MSAT names the domains, and any other to the next section.",
         "demands": ["multistage-adaptive"]
       }
     },
     {
       "identifier": "dengar-akademik",
       "title": "Mendengarkan, testlet akademik",
-      "timeLimit": {
-        "seconds": 450,
-        "placeholder": "Badan Bahasa gives Mendengarkan 30 minutes and no time to a testlet; the reference simulation gives each a quarter of them.",
-        "demands": ["time-limit-of-a-part"]
-      },
+      "timeLimit": { "$ref": "#/parts/0/timeLimit" },
       "sections": [
         {
           "identifier": "DENGAR_AKADEMIK",
           "title": "Mendengarkan, testlet akademik",
-          "questions": {
-            "count": 10,
-            "placeholder": "Badan Bahasa gives Mendengarkan 40 questions at the most and no number to a testlet; the reference simulation divides them among the four.",
-            "demands": []
-          },
-          "questionKinds": [
-            {
-              "interaction": "choice",
-              "choices": 4,
-              "placeholder": "Badan Bahasa states four options for Merespons Kaidah alone.",
-              "demands": ["kinds-of-question"]
-            }
-          ],
-          "sharing": [
-            {
-              "questions": [5, 5],
-              "shares": "recording",
-              "cites": [
-                {
-                  "document": "UM",
-                  "at": "1",
-                  "quote": "Setiap dialog dan monolog terdiri atas 5 butir soal."
-                }
-              ],
-              "demands": [],
-              "note": "A dialogue and a monologue to a testlet."
-            }
-          ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "placeholder": "Badan Bahasa scores by item response theory and publishes neither the points of a question nor the parameters of its items.",
-            "demands": []
-          },
-          "maximum": {
-            "points": 10,
-            "placeholder": "Badan Bahasa scores by item response theory and publishes neither the points of a question nor the parameters of its items.",
-            "demands": ["part-score"]
-          }
+          "questions": { "$ref": "#/parts/0/sections/0/questions" },
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "sharing": { "$ref": "#/parts/0/sections/0/sharing" },
+          "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/0/sections/0/maximum" }
         }
       ]
     },
@@ -513,7 +398,7 @@
       "title": "Merespons Kaidah, testlet sintas",
       "timeLimit": {
         "seconds": 300,
-        "placeholder": "Badan Bahasa gives Merespons Kaidah 20 minutes and no time to a testlet; the reference simulation gives each a quarter of them.",
+        "placeholder": "UM gives Merespons Kaidah 20 minutes, where PU23 had 25, and neither gives a time to a testlet; the reference simulation gives each a quarter of the 20.",
         "demands": ["time-limit-of-a-part"]
       },
       "sections": [
@@ -522,12 +407,13 @@
           "title": "Merespons Kaidah, testlet sintas",
           "questions": {
             "count": 7,
-            "placeholder": "Badan Bahasa gives Merespons Kaidah 25 questions at the most and no number to a testlet; the reference simulation divides them among the four.",
+            "placeholder": "UM gives Merespons Kaidah 25 questions, where PU23 had up to 32 in five testlets; the reference simulation divides the 25 among the four domains.",
             "demands": []
           },
           "questionKinds": [
             {
-              "interaction": "correction",
+              "interaction": "choice",
+              "choices": 4,
               "cites": [
                 {
                   "document": "UM",
@@ -538,21 +424,20 @@
                   "document": "JT23",
                   "at": "p. 8, huruf G",
                   "quote": "Peuji memilih bagian yang salah di antara kedua pilihan bagian bergaris bawah"
+                },
+                {
+                  "document": "PU23",
+                  "at": "p. 15, and the screenshot of p. 25",
+                  "quote": "Hanya ada satu pilihan jawaban yang benar."
                 }
               ],
               "demands": ["kinds-of-question"]
             }
           ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "placeholder": "Badan Bahasa scores by item response theory and publishes neither the points of a question nor the parameters of its items.",
-            "demands": []
-          },
+          "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
           "maximum": {
             "points": 7,
-            "placeholder": "Badan Bahasa scores by item response theory and publishes neither the points of a question nor the parameters of its items.",
+            "placeholder": "Badan Bahasa analyses its items by item response theory, and publishes neither the points of a question nor the parameters of its items.",
             "demands": ["part-score"]
           }
         }
@@ -560,55 +445,28 @@
       "routing": {
         "atLeast": 5,
         "upper": "kaidah-sosial",
-        "placeholder": "Badan Bahasa publishes neither the order of the testlets, nor the questions of each, nor the rule that leads from one to the next. The reference simulation takes them in the order MSAT names them, and goes on to the next testlet of a section once a candidate has 6 in 10 of its points so far, to the next section otherwise.",
+        "placeholder": "PU23 begins a section at the second of eight levels, leads from a testlet to one of the level below, of its own, or of the level above, has at most three testlets to a level (pp. 3 and 4), and does not say which answers lead where. The reference simulation leads a candidate with 6 in 10 of a section's points so far to its next testlet, in the order MSAT names the domains, and any other to the next section.",
         "demands": ["multistage-adaptive"]
       }
     },
     {
       "identifier": "kaidah-sosial",
       "title": "Merespons Kaidah, testlet sosial",
-      "timeLimit": {
-        "seconds": 300,
-        "placeholder": "Badan Bahasa gives Merespons Kaidah 20 minutes and no time to a testlet; the reference simulation gives each a quarter of them.",
-        "demands": ["time-limit-of-a-part"]
-      },
+      "timeLimit": { "$ref": "#/parts/4/timeLimit" },
       "sections": [
         {
           "identifier": "KAIDAH_SOSIAL",
           "title": "Merespons Kaidah, testlet sosial",
           "questions": {
             "count": 6,
-            "placeholder": "Badan Bahasa gives Merespons Kaidah 25 questions at the most and no number to a testlet; the reference simulation divides them among the four.",
+            "placeholder": "UM gives Merespons Kaidah 25 questions, where PU23 had up to 32 in five testlets; the reference simulation divides the 25 among the four domains.",
             "demands": []
           },
-          "questionKinds": [
-            {
-              "interaction": "correction",
-              "cites": [
-                {
-                  "document": "UM",
-                  "at": "2",
-                  "quote": "Peuji menentukan bagian yang salah terlebih dahulu dan memilih jawaban yang benar dari empat opsi yang diberikan."
-                },
-                {
-                  "document": "JT23",
-                  "at": "p. 8, huruf G",
-                  "quote": "Peuji memilih bagian yang salah di antara kedua pilihan bagian bergaris bawah"
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            }
-          ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "placeholder": "Badan Bahasa scores by item response theory and publishes neither the points of a question nor the parameters of its items.",
-            "demands": []
-          },
+          "questionKinds": { "$ref": "#/parts/4/sections/0/questionKinds" },
+          "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
           "maximum": {
             "points": 6,
-            "placeholder": "Badan Bahasa scores by item response theory and publishes neither the points of a question nor the parameters of its items.",
+            "placeholder": "Badan Bahasa analyses its items by item response theory, and publishes neither the points of a question nor the parameters of its items.",
             "demands": ["part-score"]
           }
         }
@@ -616,113 +474,43 @@
       "routing": {
         "atLeast": 8,
         "upper": "kaidah-vokasional",
-        "placeholder": "Badan Bahasa publishes neither the order of the testlets, nor the questions of each, nor the rule that leads from one to the next. The reference simulation takes them in the order MSAT names them, and goes on to the next testlet of a section once a candidate has 6 in 10 of its points so far, to the next section otherwise.",
+        "placeholder": "PU23 begins a section at the second of eight levels, leads from a testlet to one of the level below, of its own, or of the level above, has at most three testlets to a level (pp. 3 and 4), and does not say which answers lead where. The reference simulation leads a candidate with 6 in 10 of a section's points so far to its next testlet, in the order MSAT names the domains, and any other to the next section.",
         "demands": ["multistage-adaptive"]
       }
     },
     {
       "identifier": "kaidah-vokasional",
       "title": "Merespons Kaidah, testlet vokasional",
-      "timeLimit": {
-        "seconds": 300,
-        "placeholder": "Badan Bahasa gives Merespons Kaidah 20 minutes and no time to a testlet; the reference simulation gives each a quarter of them.",
-        "demands": ["time-limit-of-a-part"]
-      },
+      "timeLimit": { "$ref": "#/parts/4/timeLimit" },
       "sections": [
         {
           "identifier": "KAIDAH_VOKASIONAL",
           "title": "Merespons Kaidah, testlet vokasional",
-          "questions": {
-            "count": 6,
-            "placeholder": "Badan Bahasa gives Merespons Kaidah 25 questions at the most and no number to a testlet; the reference simulation divides them among the four.",
-            "demands": []
-          },
-          "questionKinds": [
-            {
-              "interaction": "correction",
-              "cites": [
-                {
-                  "document": "UM",
-                  "at": "2",
-                  "quote": "Peuji menentukan bagian yang salah terlebih dahulu dan memilih jawaban yang benar dari empat opsi yang diberikan."
-                },
-                {
-                  "document": "JT23",
-                  "at": "p. 8, huruf G",
-                  "quote": "Peuji memilih bagian yang salah di antara kedua pilihan bagian bergaris bawah"
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            }
-          ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "placeholder": "Badan Bahasa scores by item response theory and publishes neither the points of a question nor the parameters of its items.",
-            "demands": []
-          },
-          "maximum": {
-            "points": 6,
-            "placeholder": "Badan Bahasa scores by item response theory and publishes neither the points of a question nor the parameters of its items.",
-            "demands": ["part-score"]
-          }
+          "questions": { "$ref": "#/parts/5/sections/0/questions" },
+          "questionKinds": { "$ref": "#/parts/4/sections/0/questionKinds" },
+          "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/5/sections/0/maximum" }
         }
       ],
       "routing": {
         "atLeast": 12,
         "upper": "kaidah-akademik",
-        "placeholder": "Badan Bahasa publishes neither the order of the testlets, nor the questions of each, nor the rule that leads from one to the next. The reference simulation takes them in the order MSAT names them, and goes on to the next testlet of a section once a candidate has 6 in 10 of its points so far, to the next section otherwise.",
+        "placeholder": "PU23 begins a section at the second of eight levels, leads from a testlet to one of the level below, of its own, or of the level above, has at most three testlets to a level (pp. 3 and 4), and does not say which answers lead where. The reference simulation leads a candidate with 6 in 10 of a section's points so far to its next testlet, in the order MSAT names the domains, and any other to the next section.",
         "demands": ["multistage-adaptive"]
       }
     },
     {
       "identifier": "kaidah-akademik",
       "title": "Merespons Kaidah, testlet akademik",
-      "timeLimit": {
-        "seconds": 300,
-        "placeholder": "Badan Bahasa gives Merespons Kaidah 20 minutes and no time to a testlet; the reference simulation gives each a quarter of them.",
-        "demands": ["time-limit-of-a-part"]
-      },
+      "timeLimit": { "$ref": "#/parts/4/timeLimit" },
       "sections": [
         {
           "identifier": "KAIDAH_AKADEMIK",
           "title": "Merespons Kaidah, testlet akademik",
-          "questions": {
-            "count": 6,
-            "placeholder": "Badan Bahasa gives Merespons Kaidah 25 questions at the most and no number to a testlet; the reference simulation divides them among the four.",
-            "demands": []
-          },
-          "questionKinds": [
-            {
-              "interaction": "correction",
-              "cites": [
-                {
-                  "document": "UM",
-                  "at": "2",
-                  "quote": "Peuji menentukan bagian yang salah terlebih dahulu dan memilih jawaban yang benar dari empat opsi yang diberikan."
-                },
-                {
-                  "document": "JT23",
-                  "at": "p. 8, huruf G",
-                  "quote": "Peuji memilih bagian yang salah di antara kedua pilihan bagian bergaris bawah"
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            }
-          ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "placeholder": "Badan Bahasa scores by item response theory and publishes neither the points of a question nor the parameters of its items.",
-            "demands": []
-          },
-          "maximum": {
-            "points": 6,
-            "placeholder": "Badan Bahasa scores by item response theory and publishes neither the points of a question nor the parameters of its items.",
-            "demands": ["part-score"]
-          }
+          "questions": { "$ref": "#/parts/5/sections/0/questions" },
+          "questionKinds": { "$ref": "#/parts/4/sections/0/questionKinds" },
+          "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/5/sections/0/maximum" }
         }
       ]
     },
@@ -740,17 +528,10 @@
           "title": "Membaca, testlet sintas",
           "questions": {
             "count": 10,
-            "placeholder": "Badan Bahasa gives Membaca 40 questions at the most and no number to a testlet; the reference simulation divides them among the four.",
+            "placeholder": "PU23 gives Membaca up to eight testlets, of five questions each; the reference simulation gives each of the four domains two of them.",
             "demands": []
           },
-          "questionKinds": [
-            {
-              "interaction": "choice",
-              "choices": 4,
-              "placeholder": "Badan Bahasa states four options for Merespons Kaidah alone.",
-              "demands": ["kinds-of-question"]
-            }
-          ],
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
           "sharing": [
             {
               "questions": [5, 5],
@@ -767,204 +548,74 @@
               "note": "The length of a text is the reference simulation's own."
             }
           ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "placeholder": "Badan Bahasa scores by item response theory and publishes neither the points of a question nor the parameters of its items.",
-            "demands": []
-          },
-          "maximum": {
-            "points": 10,
-            "placeholder": "Badan Bahasa scores by item response theory and publishes neither the points of a question nor the parameters of its items.",
-            "demands": ["part-score"]
-          }
+          "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/0/sections/0/maximum" }
         }
       ],
       "routing": {
         "atLeast": 6,
         "upper": "membaca-sosial",
-        "placeholder": "Badan Bahasa publishes neither the order of the testlets, nor the questions of each, nor the rule that leads from one to the next. The reference simulation takes them in the order MSAT names them, and goes on to the next testlet of a section once a candidate has 6 in 10 of its points so far, to the next section otherwise.",
+        "placeholder": "PU23 begins a section at the second of eight levels, leads from a testlet to one of the level below, of its own, or of the level above, has at most three testlets to a level (pp. 3 and 4), and does not say which answers lead where. The reference simulation leads a candidate with 6 in 10 of a section's points so far to its next testlet, in the order MSAT names the domains, and any other to the next section.",
         "demands": ["multistage-adaptive"]
       }
     },
     {
       "identifier": "membaca-sosial",
       "title": "Membaca, testlet sosial",
-      "timeLimit": {
-        "seconds": 675,
-        "placeholder": "Badan Bahasa gives Membaca 45 minutes and no time to a testlet; the reference simulation gives each a quarter of them.",
-        "demands": ["time-limit-of-a-part"]
-      },
+      "timeLimit": { "$ref": "#/parts/8/timeLimit" },
       "sections": [
         {
           "identifier": "MEMBACA_SOSIAL",
           "title": "Membaca, testlet sosial",
-          "questions": {
-            "count": 10,
-            "placeholder": "Badan Bahasa gives Membaca 40 questions at the most and no number to a testlet; the reference simulation divides them among the four.",
-            "demands": []
-          },
-          "questionKinds": [
-            {
-              "interaction": "choice",
-              "choices": 4,
-              "placeholder": "Badan Bahasa states four options for Merespons Kaidah alone.",
-              "demands": ["kinds-of-question"]
-            }
-          ],
-          "sharing": [
-            {
-              "questions": [5, 5],
-              "shares": "passage",
-              "length": 250,
-              "cites": [
-                {
-                  "document": "UM",
-                  "at": "3",
-                  "quote": "Setiap wacana memiliki 5 butir soal."
-                }
-              ],
-              "demands": [],
-              "note": "The length of a text is the reference simulation's own."
-            }
-          ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "placeholder": "Badan Bahasa scores by item response theory and publishes neither the points of a question nor the parameters of its items.",
-            "demands": []
-          },
-          "maximum": {
-            "points": 10,
-            "placeholder": "Badan Bahasa scores by item response theory and publishes neither the points of a question nor the parameters of its items.",
-            "demands": ["part-score"]
-          }
+          "questions": { "$ref": "#/parts/8/sections/0/questions" },
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "sharing": { "$ref": "#/parts/8/sections/0/sharing" },
+          "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/0/sections/0/maximum" }
         }
       ],
       "routing": {
         "atLeast": 12,
         "upper": "membaca-vokasional",
-        "placeholder": "Badan Bahasa publishes neither the order of the testlets, nor the questions of each, nor the rule that leads from one to the next. The reference simulation takes them in the order MSAT names them, and goes on to the next testlet of a section once a candidate has 6 in 10 of its points so far, to the next section otherwise.",
+        "placeholder": "PU23 begins a section at the second of eight levels, leads from a testlet to one of the level below, of its own, or of the level above, has at most three testlets to a level (pp. 3 and 4), and does not say which answers lead where. The reference simulation leads a candidate with 6 in 10 of a section's points so far to its next testlet, in the order MSAT names the domains, and any other to the next section.",
         "demands": ["multistage-adaptive"]
       }
     },
     {
       "identifier": "membaca-vokasional",
       "title": "Membaca, testlet vokasional",
-      "timeLimit": {
-        "seconds": 675,
-        "placeholder": "Badan Bahasa gives Membaca 45 minutes and no time to a testlet; the reference simulation gives each a quarter of them.",
-        "demands": ["time-limit-of-a-part"]
-      },
+      "timeLimit": { "$ref": "#/parts/8/timeLimit" },
       "sections": [
         {
           "identifier": "MEMBACA_VOKASIONAL",
           "title": "Membaca, testlet vokasional",
-          "questions": {
-            "count": 10,
-            "placeholder": "Badan Bahasa gives Membaca 40 questions at the most and no number to a testlet; the reference simulation divides them among the four.",
-            "demands": []
-          },
-          "questionKinds": [
-            {
-              "interaction": "choice",
-              "choices": 4,
-              "placeholder": "Badan Bahasa states four options for Merespons Kaidah alone.",
-              "demands": ["kinds-of-question"]
-            }
-          ],
-          "sharing": [
-            {
-              "questions": [5, 5],
-              "shares": "passage",
-              "length": 250,
-              "cites": [
-                {
-                  "document": "UM",
-                  "at": "3",
-                  "quote": "Setiap wacana memiliki 5 butir soal."
-                }
-              ],
-              "demands": [],
-              "note": "The length of a text is the reference simulation's own."
-            }
-          ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "placeholder": "Badan Bahasa scores by item response theory and publishes neither the points of a question nor the parameters of its items.",
-            "demands": []
-          },
-          "maximum": {
-            "points": 10,
-            "placeholder": "Badan Bahasa scores by item response theory and publishes neither the points of a question nor the parameters of its items.",
-            "demands": ["part-score"]
-          }
+          "questions": { "$ref": "#/parts/8/sections/0/questions" },
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "sharing": { "$ref": "#/parts/8/sections/0/sharing" },
+          "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/0/sections/0/maximum" }
         }
       ],
       "routing": {
         "atLeast": 18,
         "upper": "membaca-akademik",
-        "placeholder": "Badan Bahasa publishes neither the order of the testlets, nor the questions of each, nor the rule that leads from one to the next. The reference simulation takes them in the order MSAT names them, and goes on to the next testlet of a section once a candidate has 6 in 10 of its points so far, to the next section otherwise.",
+        "placeholder": "PU23 begins a section at the second of eight levels, leads from a testlet to one of the level below, of its own, or of the level above, has at most three testlets to a level (pp. 3 and 4), and does not say which answers lead where. The reference simulation leads a candidate with 6 in 10 of a section's points so far to its next testlet, in the order MSAT names the domains, and any other to the next section.",
         "demands": ["multistage-adaptive"]
       }
     },
     {
       "identifier": "membaca-akademik",
       "title": "Membaca, testlet akademik",
-      "timeLimit": {
-        "seconds": 675,
-        "placeholder": "Badan Bahasa gives Membaca 45 minutes and no time to a testlet; the reference simulation gives each a quarter of them.",
-        "demands": ["time-limit-of-a-part"]
-      },
+      "timeLimit": { "$ref": "#/parts/8/timeLimit" },
       "sections": [
         {
           "identifier": "MEMBACA_AKADEMIK",
           "title": "Membaca, testlet akademik",
-          "questions": {
-            "count": 10,
-            "placeholder": "Badan Bahasa gives Membaca 40 questions at the most and no number to a testlet; the reference simulation divides them among the four.",
-            "demands": []
-          },
-          "questionKinds": [
-            {
-              "interaction": "choice",
-              "choices": 4,
-              "placeholder": "Badan Bahasa states four options for Merespons Kaidah alone.",
-              "demands": ["kinds-of-question"]
-            }
-          ],
-          "sharing": [
-            {
-              "questions": [5, 5],
-              "shares": "passage",
-              "length": 250,
-              "cites": [
-                {
-                  "document": "UM",
-                  "at": "3",
-                  "quote": "Setiap wacana memiliki 5 butir soal."
-                }
-              ],
-              "demands": [],
-              "note": "The length of a text is the reference simulation's own."
-            }
-          ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "placeholder": "Badan Bahasa scores by item response theory and publishes neither the points of a question nor the parameters of its items.",
-            "demands": []
-          },
-          "maximum": {
-            "points": 10,
-            "placeholder": "Badan Bahasa scores by item response theory and publishes neither the points of a question nor the parameters of its items.",
-            "demands": ["part-score"]
-          }
+          "questions": { "$ref": "#/parts/8/sections/0/questions" },
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "sharing": { "$ref": "#/parts/8/sections/0/sharing" },
+          "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
+          "maximum": { "$ref": "#/parts/0/sections/0/maximum" }
         }
       ]
     },
@@ -1031,7 +682,8 @@
                   "quote": "Soal berupa tugas untuk membuat tulisan sesuai dengan yang diberikan pada kalimat pemantik yang disertai gambar/infografik."
                 }
               ],
-              "demands": ["kinds-of-question"]
+              "demands": ["kinds-of-question"],
+              "note": "Badan Bahasa asks for at least 100 words, and does not say whether the screen counts them; the reference simulation does."
             }
           ],
           "scoring": {
@@ -1043,17 +695,7 @@
         {
           "identifier": "MENULIS_2",
           "title": "Menulis, soal kedua",
-          "questions": {
-            "count": 1,
-            "cites": [
-              {
-                "document": "UM",
-                "at": "4",
-                "quote": "Jumlah soal 2 butir"
-              }
-            ],
-            "demands": []
-          },
+          "questions": { "$ref": "#/parts/12/sections/0/questions" },
           "timeLimit": {
             "seconds": 1200,
             "cites": [
@@ -1078,14 +720,11 @@
                   "quote": "Soal berupa tugas untuk membuat tulisan"
                 }
               ],
-              "demands": ["kinds-of-question"]
+              "demands": ["kinds-of-question"],
+              "note": "Badan Bahasa asks for at least 150 words, and does not say whether the screen counts them; the reference simulation does."
             }
           ],
-          "scoring": {
-            "markedOutOf": 10,
-            "placeholder": "Badan Bahasa publishes no scale on which writing and speaking are rated.",
-            "demands": ["marker-scored-response"]
-          }
+          "scoring": { "$ref": "#/parts/12/sections/0/scoring" }
         }
       ]
     },
@@ -1157,26 +796,12 @@
               "demands": ["kinds-of-question", "preparation-then-response"]
             }
           ],
-          "scoring": {
-            "markedOutOf": 10,
-            "placeholder": "Badan Bahasa publishes no scale on which writing and speaking are rated.",
-            "demands": ["marker-scored-response"]
-          }
+          "scoring": { "$ref": "#/parts/12/sections/0/scoring" }
         },
         {
           "identifier": "BERBICARA_2",
           "title": "Berbicara, soal kedua",
-          "questions": {
-            "count": 1,
-            "cites": [
-              {
-                "document": "UM",
-                "at": "5",
-                "quote": "Jumlah soal 2 butir"
-              }
-            ],
-            "demands": []
-          },
+          "questions": { "$ref": "#/parts/13/sections/0/questions" },
           "questionKinds": [
             {
               "interaction": "spokenAnswer",
@@ -1194,11 +819,7 @@
               "demands": ["kinds-of-question", "preparation-then-response"]
             }
           ],
-          "scoring": {
-            "markedOutOf": 10,
-            "placeholder": "Badan Bahasa publishes no scale on which writing and speaking are rated.",
-            "demands": ["marker-scored-response"]
-          }
+          "scoring": { "$ref": "#/parts/12/sections/0/scoring" }
         }
       ]
     }

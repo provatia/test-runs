@@ -41,10 +41,9 @@ export const INDONESIAN: typeof ENGLISH = {
     nobodyEntered: "Belum ada pesertanya.",
     codesReady: (count) =>
       `${shown(count)} peserta bisa masuk begitu dibuka, masing-masing dengan kodenya.`,
+    codesUnused: (count) =>
+      `${shown(count)} peserta bisa masuk, masing-masing dengan kodenya. Belum ada yang masuk.`,
     nobodyWaits: "Tidak ada yang menunggu.",
-    roomStaff: "Pengawas tiap ruang",
-    roomWithoutStaff: "Belum ada yang ditugaskan.",
-    assignStaff: "Tugaskan orang",
     enterAlone:
       "Peserta masuk cukup dengan kodenya. Tidak perlu ada yang menerima.",
     peopleWait: (count) => `${shown(count)} orang menunggu`,
@@ -84,10 +83,14 @@ export const INDONESIAN: typeof ENGLISH = {
     lastDay: "Sampai akhir tanggal",
     consequence: (time) =>
       `Peserta bisa mulai sampai ${time}. Yang sudah mulai mengerjakan sampai waktunya sendiri habis.`,
+    hoursPassed:
+      "Waktu ini sudah lewat, jadi tidak ada yang bisa mulai. Pilih waktu lain.",
     moreSettings: "Pengaturan lain",
     submitCreate: "Buat ujian",
-    notEntered: (group) =>
-      `Ujiannya sudah dibuat, tetapi ${group} belum masuk. Tambahkan di sini.`,
+    notEntered: (groups) =>
+      `Ujiannya sudah dibuat, tetapi ${groups} belum masuk. Tambahkan pesertanya di sini.`,
+    notEnteredOfOtherRooms: (groups) =>
+      `Ujiannya sudah dibuat, tetapi ${groups} belum masuk, karena sebagian pesertanya ada di ruang yang tidak ditugaskan kepada Anda. Minta administrator memasukkannya.`,
     offers: "Tesnya",
     changePurpose: {
       published: "Tes dan cara menilainya tetap seperti saat diterbitkan.",
@@ -170,12 +173,6 @@ export const INDONESIAN: typeof ENGLISH = {
     warningMinutesFixed: (minutes) =>
       `Peserta diingatkan saat waktu tersisa ${String(minutes)} menit.`,
     forms: "Soal yang diberikan kepada tiap peserta",
-    exposureLimit: "Paling banyak peserta yang melihat satu soal, dalam persen",
-    exposureLimitDescription:
-      "Dari 1 sampai 99. Bila tes mengundi soalnya, setiap peserta lebih dulu diberi soal yang dilihat lebih sedikit peserta. Kosongkan untuk tanpa batas.",
-    exposureUnlimitedFixed: "Soal diundi tanpa batas.",
-    exposureLimitFixed: (percent) =>
-      `Satu soal diundi untuk paling banyak ${String(percent)}% peserta selama soal lain masih ada.`,
     linkingItems: "Soal yang sengaja dipakai bersama",
     linkingItemsDescription:
       "Pengenal soal yang sengaja dipakai juga oleh ujian lain, misalnya untuk menautkan skornya, dipisah spasi. Soal ini tidak dihitung di antara soal yang sama.",
@@ -191,6 +188,8 @@ export const INDONESIAN: typeof ENGLISH = {
       "Peserta yang terlambat mulai di bagian yang sedang dibuka, dan bagian yang sudah ditutup dihitung tidak dijawab. Jeda dan tambahan waktu memundurkan penutupannya. Waktunya dapat diubah sampai peserta pertama mulai.",
     partOpensAt: "Dibuka",
     partClosesAt: "Ditutup",
+    roomOutside: (room) =>
+      `Jam ruang ${room} di luar waktu ini. Ubah dulu jamnya di halaman ruang itu.`,
     scheduleRules: {
       testPart:
         "Tes ini tidak punya bagian ini. Matikan lalu nyalakan lagi waktunya untuk memakai bagian-bagian tesnya.",
@@ -362,6 +361,7 @@ export const INDONESIAN: typeof ENGLISH = {
     enteredCount: (count) => `${shown(count)} peserta`,
     entryStates: {
       absent: "belum datang",
+      refused: "ditolak",
       waiting: "menunggu",
       admitted: "sudah diterima",
       completed: "selesai",
@@ -431,6 +431,16 @@ export const INDONESIAN: typeof ENGLISH = {
       "Kode yang sekarang tidak berlaku lagi. Berikan yang baru.",
     codeReplaced: (name) => `${name} punya kode baru.`,
     entryNumbered: (number) => `Nomor ujian ${String(number)}`,
+    newCode: "Kode barunya",
+    newCodes: "Kode baru",
+    printSlips: (count) => `Cetak ${shown(count)} kartu`,
+    codesOncePublished: "Kodenya ada setelah ujian itu diterbitkan.",
+    codesWithOthers: "Kodenya ada bersama kode lain di ujian itu.",
+    codeWithOthers: (names) =>
+      `Kode ${names} ada bersama kode lain di ujian itu.`,
+    alreadyThere: (count) => `${shown(count)} peserta sudah terdaftar di sana.`,
+    openExamination: (title) => `Buka ${title}`,
+    testNamed: (title) => `Tes: ${title}`,
     close: "Tutup ujian",
     closeTitle: (title) => `Tutup ${title}?`,
     closeConsequences:
@@ -444,6 +454,8 @@ export const INDONESIAN: typeof ENGLISH = {
       "Rancangan ini hilang selamanya. Pesertanya tetap terdaftar.",
     deleteClosedConsequences:
       "Ini hilang selamanya, beserta semua jawaban, nilai, dan hasil. Unduh dulu hasilnya bila Anda perlukan.",
+    deleteReports: (count) =>
+      `${shown(count)} laporan skornya ikut hilang: siapa pun yang memeriksa nomornya tidak menemukannya lagi.`,
     room: "Ruang",
     inRoom: (room) => `ruang ${room}`,
     roomOf: (name) => `Ruang ${name}`,
@@ -454,8 +466,47 @@ export const INDONESIAN: typeof ENGLISH = {
     roomSaved: (name) => `Ruang ${name} disimpan.`,
     roomOfAdded: "Ruang peserta yang ditambahkan",
     slipRoom: (room) => `Ruang ${room}`,
+    slipTimes: (from, to) => `Datang ${from}, mulai paling lambat ${to}`,
     photoPrintedFrom: (moment) => `Foto dicetak mulai ${moment}.`,
     otherRoomsPrinted: "Kartu login ruang lain dicetak oleh staf ruang itu.",
+  },
+  rooms: {
+    title: "Ruang",
+    sameTest: "Semua ruang mendapat tes yang sama.",
+    add: "Tambah ruang",
+    none: "Belum ada peserta yang punya ruang. Ruang yang ditambahkan di sini bisa punya jam dan pengawas sendiri.",
+    count: (rooms, candidates) =>
+      `${shown(rooms)} ruang, ${shown(candidates)} peserta`,
+    mayStart: "Bisa mulai",
+    candidates: (count) => `${shown(count)} peserta`,
+    watchedBy: (names) => `diawasi ${names}`,
+    unwatched: "belum ada pengawas",
+    withoutRoom: (count) => `${shown(count)} peserta belum punya ruang`,
+    name: "Nama ruang",
+    nameRule:
+      "Ketik nama 1 sampai 100 karakter yang tidak diawali tanda dan belum dipakai ruang lain.",
+    opens: "Dibuka",
+    closes: "Tidak ada yang mulai setelah",
+    hoursRule: (window) =>
+      `Pilih waktu di dalam waktu ujiannya, ${window}, yang kedua setelah yang pertama.`,
+    finishes: (length, end) =>
+      `Tesnya ${length}, jadi yang terakhir selesai pukul ${end}.`,
+    asExamination: "Kosongkan keduanya bila jamnya sama dengan ujiannya.",
+    staff: "Pengawas",
+    watchEverywhere: (names) => `${names}: ditugaskan ke seluruh ujian.`,
+    printedBefore: (time) => `Kartu yang sudah dicetak masih menulis ${time}.`,
+    printedElsewhere: (room) =>
+      `Kartu yang datang dari ${room} masih menulis ruang itu.`,
+    printAgain: (count) => `Cetak lagi ${shown(count)} kartu`,
+    unused: "Ruang ini batal dipakai?",
+    moveTo: "Pindahkan pesertanya ke",
+    move: (count) => `Pindahkan ${shown(count)} peserta`,
+    moveTitle: (count, room) => `Pindahkan ${shown(count)} peserta ke ${room}?`,
+    moveConsequences: (room, count) =>
+      `${room} sekarang berisi ${shown(count)} peserta. Kode akses mereka tetap berlaku, dan yang sudah mulai tetap di sini. Untuk memisahkan mereka lagi, peserta dipindah satu per satu.`,
+    moved: (count, left, room) =>
+      `${count === 0 ? "Tidak ada lagi yang perlu dipindahkan." : `${shown(count)} peserta dipindahkan.`}${left === 0 ? "" : ` ${shown(left)} tetap di ${room} karena sudah mulai.`}`,
+    startWindow: (window) => `Peserta di sini bisa mulai: ${window}`,
   },
   marking: {
     title: "Penilaian",
@@ -469,6 +520,7 @@ export const INDONESIAN: typeof ENGLISH = {
     left: (count) => `Tinggal ${shown(count)}.`,
     toDecide: (count) =>
       `${shown(count)} perlu diputuskan di antara dua nilai.`,
+    awaitingOthers: (count) => `${shown(count)} menunggu penilai lain.`,
     marked: (count) => `${shown(count)} sudah dinilai.`,
     allMarked: (count) => `Semua ${shown(count)} sudah dinilai.`,
     notReserved:
@@ -516,6 +568,29 @@ export const INDONESIAN: typeof ENGLISH = {
     turnKeysOff: "Matikan cara ini",
     turnKeysOn: "Nilai dengan papan ketik",
   },
+  absences: {
+    title: "Masukkan yang tidak hadir ke ujian lain",
+    count: (count) => `${shown(count)} tidak hadir`,
+    others: (count) => `${shown(count)} lainnya`,
+    enter: "Masukkan ke ujian lain",
+    nobody:
+      "Tidak ada yang tidak hadir. Peserta tercatat tidak hadir jika ujian sudah ditutup dan kodenya belum pernah dimasukkan.",
+    who: "Siapa saja",
+    chosenOf: (count, all) =>
+      `${shown(count)} dari ${shown(all)} peserta yang tidak hadir`,
+    whichExamination: "Ke ujian mana?",
+    noOther: "Tidak ada ujian lain yang sedang atau akan dibuka.",
+    create: "Buat ujian susulan baru",
+    whichRoom: (title) => `Di ruang mana ${title}?`,
+    rooms: "Ruang",
+    anotherExamination: "Pilih ujian lain",
+    enterCount: (count) => `Masukkan ${shown(count)} peserta`,
+    entered: (count, name, title) =>
+      count === 0
+        ? `Tidak ada yang ditambahkan ke ${title}`
+        : `${count === 1 ? name : `${shown(count)} peserta`} masuk ke ${title}`,
+    stayAbsent: (title) => `Di ${title}, tetap tercatat tidak hadir.`,
+  },
   moves: {
     title: "Pindahkan",
     candidate: "Peserta",
@@ -528,15 +603,42 @@ export const INDONESIAN: typeof ENGLISH = {
     reason: "Alasan",
     reasonDescription:
       "Disimpan bersama kedua peserta, misalnya: Sakit, 09.20.",
+    headingOfSeveral: (room) =>
+      room === undefined
+        ? "Pindahkan peserta ke ujian lain"
+        : `Pindahkan peserta ${room} ke ujian lain`,
+    purposeOfSeveral:
+      "Percobaan setiap orang di sini berakhir dengan jawaban yang tersimpan sejauh ini, dan tidak bisa dilanjutkan. Di ujian lain mereka mulai dari awal, masing-masing dengan kode baru. Ini tidak bisa dibatalkan.",
+    who: "Yang dipindahkan",
+    chosenOf: (count, all) => `${shown(count)} dari ${shown(all)} peserta`,
+    chooseAll: (count) => `Pilih semua ${shown(count)} orang`,
+    nobodyToMove: "Tidak ada yang tesnya sedang terbuka.",
+    toAdmitFirst: (count) =>
+      `${shown(count)} peserta yang tesnya sedang terbuka menunggu diterima. Terima dulu untuk memindahkannya.`,
     move: (name) => `Pindahkan ${name}`,
-    moved: (name) => `${name} sudah dipindahkan.`,
+    moveCount: (count, to) =>
+      `Pindahkan ${shown(count)} peserta${to === undefined ? "" : ` ke ${to}`}`,
+    movedOf: (done, count) => `${shown(done)} dari ${shown(count)} dipindahkan`,
+    movedCount: (count, title) =>
+      count === 0
+        ? "Tidak ada yang dipindahkan"
+        : `${shown(count)} peserta dipindahkan ke ${title}`,
+    notMoved: (count) => `${shown(count)} peserta tidak dipindahkan:`,
+    hasEnded: "Sudah mengakhiri tesnya sebelum itu, dan hasilnya tetap ada.",
+    moved: (name, title) => `${name} dipindahkan ke ${title}`,
+    formerCode: "Kode yang lama tidak berlaku lagi.",
+    formerCodes: "Kode-kode yang lama tidak berlaku lagi.",
+    room: "Ruang",
+    chooseRoom: "Pilih ruangnya",
     toAnother: "Pindahkan ke ujian lain",
+    severalToAnother: "Pindahkan mereka ke ujian lain",
     insteadOfEnding:
       "Peserta yang tidak bisa melanjutkan karena sebab lain, misalnya sakit:",
     moveInstead: "pindahkan ke ujian susulan",
     rules: {
       "/examination":
         "Pilih ujian yang belum ditutup dan belum memuat peserta ini.",
+      "/room": "Pilih ruang tempat peserta duduk.",
       "/reason": "Isi alasan 1 sampai 500 karakter.",
     },
   },
@@ -547,7 +649,7 @@ export const INDONESIAN: typeof ENGLISH = {
       title: "Keluarkan peserta",
       heading: (name) => `Keluarkan ${name}`,
       follows: [
-        "Kodenya tidak lagi menampilkan hasilnya. Ia membaca bahwa ia dikeluarkan, dan diminta menanyakan alasannya kepada pemberi kode.",
+        "Kodenya tidak lagi menampilkan hasilnya. Ia membaca bahwa ia tidak lagi terdaftar, dan diminta menanyakan alasannya kepada pemberi kode.",
         "Laporan skornya, bila ada, dinyatakan ditarik bagi siapa pun yang memeriksanya.",
         "Ia kehilangan peringkatnya, dan yang di bawahnya naik.",
         "Skor kohort tetap seperti sekarang sampai Anda minta dihitung ulang.",
@@ -576,7 +678,12 @@ export const INDONESIAN: typeof ENGLISH = {
     examination: "Ujian",
     heading: (title) => `Berita acara ${title}`,
     print: "Cetak",
-    attendance: "Daftar hadir",
+    finishedAt: (time) => `Yang terakhir selesai pukul ${time}.`,
+    missing: (count, all) =>
+      count === 0
+        ? `Semua ${shown(all)} peserta ikut`
+        : `${shown(count)} dari ${shown(all)} tidak ikut`,
+    attendance: (count) => `Daftar hadir, ${shown(count)} orang`,
     numberColumn: "No.",
     number: (number) => `No. ${String(number)}`,
     name: "Nama",
@@ -586,6 +693,7 @@ export const INDONESIAN: typeof ENGLISH = {
     completed: "Selesai",
     states: {
       absent: "Tidak hadir",
+      refused: "Ditolak",
       waiting: "Menunggu",
       admitted: "Diterima",
       completed: "Selesai",
@@ -597,6 +705,8 @@ export const INDONESIAN: typeof ENGLISH = {
     happened: (kind, who, what) =>
       ({
         "start_code.released": "Token dirilis.",
+        "entry.refused": `${who} ditolak.`,
+        "entry.unstarted": `${who} belum mulai sampai batas waktu mulai.`,
         "attempt.suspended": `${who} dijeda.`,
         "attempt.resumed": `${who} melanjutkan.`,
         "attempt.time_granted": `${who} diberi ${what}.`,
@@ -616,7 +726,9 @@ export const INDONESIAN: typeof ENGLISH = {
     unsigned: "Belum ada yang menandatangani.",
     notClosed:
       "Berita acara dibuat setelah ujian ditutup. Tutup ujian di halamannya.",
-    signed: (name, time) => `${name}, ${time}.`,
+    ofRoomAlone: "Untuk ruang ini saja. Ruang lain ditandatangani pengawasnya.",
+    signed: (name, time, room) =>
+      `${name}, ${time}${room === undefined ? "" : `, untuk ruang ${room}`}.`,
     holds: "Sesuai dengan yang ditandatangani.",
     changedSince: "Berita acara sudah berubah sejak itu.",
     sign: "Tandatangani berita acara",
@@ -644,12 +756,20 @@ export const INDONESIAN: typeof ENGLISH = {
     lookAtEach: "Periksa satu per satu",
     waitingToStart: "Menunggu mulai",
     allIsWell: "Semua berjalan baik",
+    nobodyYours: "Belum ada peserta untuk Anda di sini",
+    askForRoom:
+      "Anda melihat peserta di ruang yang ditugaskan kepada Anda. Minta administrator menugaskan Anda ke ruangnya.",
     allFinished: "Semua sudah selesai",
     mayClose: "Ujian sudah bisa ditutup.",
+    roomIsOver:
+      "Tidak ada lagi yang mulai di ruang ini. Berita acaranya bisa ditandatangani.",
     allPaused: (count) => `Semua ${shown(count)} orang dijeda`,
     writingCount: (count, all) =>
       `${shown(count)} dari ${shown(all)} mengerjakan.`,
     longest: (time) => `Yang terakhir punya sisa ${time}.`,
+    commonEnd: (end) =>
+      `Semua berhenti pukul ${end}, juga yang dijeda atau diberi tambahan waktu.`,
+    changeEnd: "Ubah waktu berhentinya",
     notOpen: {
       draft: "Belum terbit, jadi belum ada yang bisa datang.",
       closed: "Ujian ini sudah selesai.",
@@ -681,10 +801,12 @@ export const INDONESIAN: typeof ENGLISH = {
       onBreak: (count) => `Istirahat ${shown(count)}`,
       notStarted: (count) => `Belum mulai ${shown(count)}`,
       absent: (count) => `Belum datang ${shown(count)}`,
+      refused: (count) => `Ditolak ${shown(count)}`,
       completed: (count) => `Selesai ${shown(count)}`,
     },
     standings: {
       absent: "Belum datang",
+      refused: "Ditolak",
       waiting: "Menunggu",
       notStarted: "Diterima, belum mulai",
       admitted: "Mengerjakan",
@@ -712,7 +834,7 @@ export const INDONESIAN: typeof ENGLISH = {
     end: "Akhiri ujiannya",
     endTitle: (name) => `Akhiri ujian ${name}?`,
     endConsequences:
-      "Penghentian adalah sanksi pelanggaran: jawabannya sejauh ini tersimpan, tanpa laporan skor dan tanpa peringkat.",
+      "Penghentian adalah sanksi pelanggaran: jawabannya sejauh ini tersimpan, tanpa laporan skor dan tanpa peringkat, dan kodenya tidak memberi kesempatan lagi.",
     moreTime: "Tambah waktu",
     moreTimeFor: (name) => `Tambahan waktu untuk ${name}`,
     giveMinutes: (minutes) => `Beri ${minutes}`,
@@ -820,6 +942,8 @@ export const INDONESIAN: typeof ENGLISH = {
     chooseWhom: "Pilih hasil siapa yang dirilis.",
     choose: (name) => `Pilih ${name}`,
     export: "Unduh sebagai CSV",
+    exportStandardised:
+      "Skor terstandar di dalamnya hanya membandingkan peserta ujian ini.",
     exportDocuments: (count) => `Unduh ${shown(count)} hasil sebagai QTI`,
     documentsPurpose:
       "Untuk sistem lain. Isinya jawaban setiap peserta, tanpa nama.",
@@ -910,7 +1034,7 @@ export const INDONESIAN: typeof ENGLISH = {
     rescore: "Hitung ulang dengan soal yang diperbaiki",
     cohort: {
       explanation:
-        "Skor kohort dihitung dari percobaan setiap peserta setelah ujian ditutup dan semua jawaban dinilai, lalu ditulis ke sebuah luaran tes. Hasil menunggunya sebelum dapat dirilis.",
+        "Skor kohort dihitung dari percobaan setiap peserta setelah ujian ditutup dan semua jawaban dinilai, lalu ditulis ke sebuah luaran tes. Skor terstandar hanya membandingkan peserta ujian ini. Hasil menunggunya sebelum dapat dirilis.",
       scores: "Skor",
       none: "Ujian ini tidak menyatakan skor kohort.",
       standardised: "Terstandar",

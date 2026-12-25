@@ -44,6 +44,9 @@ BEGIN
 END
 $$;
 
+-- Every role may use the schema by default, but not in a hardened database.
+GRANT USAGE ON SCHEMA public TO provatia_lti_registration, provatia_lti_directory;
+
 -- The registration named by the current transaction, or NULL when none is.
 -- A policy calls it in a subquery, so that it is computed once for a
 -- statement and not looked up in the statistics as a constant.

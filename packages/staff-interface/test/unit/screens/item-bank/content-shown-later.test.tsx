@@ -22,6 +22,7 @@ test("a question's page stays, with its heading and what is done with it, while 
           question_kinds: [],
           outcomes: [],
           vendor_extensions: [],
+          companion_materials: [],
           misfit_rules: [],
         }
       : path.startsWith("/v1/questions/")

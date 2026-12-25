@@ -193,9 +193,7 @@ export async function shownScores(page: Page): Promise<string[]> {
  */
 export async function resultLaterRun(runs: Runs, page: Page): Promise<void> {
   await runs.run("result comes later", () =>
-    expect(
-      page.getByText("To see your result once it is released"),
-    ).toBeVisible(),
+    expect(page.getByText("here once released")).toBeVisible(),
   );
 }
 

@@ -3,7 +3,6 @@
 
 use std::ops::Deref;
 use std::sync::Arc;
-use std::time::Duration;
 
 use reqwest::{Method, RequestBuilder, StatusCode, Url};
 use serde_json::{Value, json};
@@ -72,11 +71,6 @@ impl CandidateAttempt {
     /// Starts an attempt of a delivery of the planets test, for [`CANDIDATE`].
     pub(crate) async fn start() -> Self {
         Self::start_with(Tenant::new(&SCOPES).await).await
-    }
-
-    /// [`Self::start`], with asset URLs valid for windows of `window`.
-    pub(crate) async fn start_with_asset_url_window(window: Duration) -> Self {
-        Self::start_with(Tenant::with_asset_url_window(&SCOPES, window).await).await
     }
 
     /// [`Self::start`], with every statement of the kernel logged.
@@ -533,6 +527,21 @@ impl<S: Clone + Deref<Target: Starter>> CandidateAttempt<S> {
         self.post(
             &format!("/v1/attempts/{}/items/{item}/submission", self.id),
             &json!({ "save": save, "revision": revision }),
+        )
+        .await
+    }
+
+    /// Submits `item` based on `revision` through its end-attempt interaction
+    /// bound to `interaction`.
+    pub(crate) async fn submit_through(
+        &self,
+        item: &str,
+        revision: i64,
+        interaction: &str,
+    ) -> Checked {
+        self.post(
+            &format!("/v1/attempts/{}/items/{item}/submission", self.id),
+            &json!({ "save": unused_save(), "revision": revision, "interaction": interaction }),
         )
         .await
     }

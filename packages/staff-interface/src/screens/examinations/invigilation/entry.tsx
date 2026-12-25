@@ -29,7 +29,9 @@ import {
   shownRemaining,
 } from "../../../time/shown.ts";
 import { useToast } from "../../../toast.tsx";
+import type { Reach } from "../reach.ts";
 import { Behind } from "./behind.tsx";
+import { CommonEnd } from "./common-end.tsx";
 import { EntryRecordSection } from "./entry-record.tsx";
 import { TimeChoice, timedUnits } from "./give-time.tsx";
 import { IncidentForm } from "./incident-form.tsx";
@@ -37,7 +39,6 @@ import {
   isOnBreak,
   nameOf,
   referenceOf,
-  secondsLeft,
   standingName,
   useObservedEntry,
 } from "./observation.ts";
@@ -47,7 +48,7 @@ function Standing({ entry }: { readonly entry: ObservedEntry }): ReactNode {
   const words = examinationsStrings.useStrings().invigilation;
   const language = useLanguage();
   const { attempt, state, waiting_began_at: since } = entry;
-  const left = secondsLeft(entry);
+  const left = attempt?.seconds_left;
   const waited = since === undefined ? 0 : minutesSince(since);
   const taken = isOnBreak(entry) ? attempt?.break : undefined;
   const standing =
@@ -256,19 +257,17 @@ function Services({
   );
 }
 
-/**
- * The screen of the entry `entry` of the examination `id`, for a staff
- * member whose scopes are `scopes`.
- */
+/** The screen of the entry `entry` of the examination `id`, for `me`. */
 export function InvigilatedEntry({
   id,
   entry: entryId,
-  scopes,
+  me,
 }: {
   readonly id: string;
   readonly entry: string;
-  readonly scopes: readonly Scope[];
+  readonly me: Reach;
 }): ReactNode {
+  const { scopes } = me;
   const areaStrings = examinationsStrings.useStrings();
   const examination = useLoaded<ExaminationInFull>(`/v1/examinations/${id}`);
   const observation = useObservedEntry(id, entryId);
@@ -307,6 +306,11 @@ export function InvigilatedEntry({
             )}
           </p>
           <Standing entry={entry} />
+          {examination.value === undefined ||
+          state !== "published" ||
+          entry.attempt === undefined ? null : (
+            <CommonEnd examination={examination.value} me={me} />
+          )}
         </>
       }
       actions={

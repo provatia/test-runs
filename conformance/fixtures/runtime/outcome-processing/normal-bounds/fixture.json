@@ -173,12 +173,12 @@
             },
             "MIN_OTHER": {
               "base": {
-                "float": 0.0
+                "float": -0.5
               }
             },
             "MIN_S3": {
               "base": {
-                "float": 0.5
+                "float": 0.25
               }
             },
             "SCORES_S1": {
@@ -194,11 +194,6 @@
             "SCORES_OTHER": {
               "base": {
                 "float": 1.0
-              }
-            },
-            "SCORES_FLOAT": {
-              "base": {
-                "float": 2.0
               }
             },
             "I1_WEIGHTED": {

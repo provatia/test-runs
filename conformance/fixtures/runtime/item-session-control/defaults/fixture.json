@@ -1,0 +1,174 @@
+{
+  "title": "Where nothing declares item session control, an item takes one attempt, with a response that breaks a constraint or none, and no comment, and is then presented without its feedback or solution",
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.19 ItemSessionControl Class Description",
+      "quote": "The defaults for an qti-Item-session-control are used only in the absence of any applicable constraint."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.19.1 \"max-attempts\" Characteristic Description",
+      "quote": "If it is unspecified it is treated as 1 for non-adaptive items."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.19.2 \"show-feedback\" Characteristic Description",
+      "quote": "If it is 'false' then feedback is not shown. This includes both Modal Feedback and Integrated Feedback even if the candidate has access to the review state. The default is 'false'."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.19.3 \"allow-review\" Characteristic Description",
+      "quote": "The default is 'true'."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.19.4 \"show-solution\" Characteristic Description",
+      "quote": "This constraint controls whether or not the system may provide the candidate with a way of entering the solution state. The default is 'false'."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.19.5 \"allow-comment\" Characteristic Description",
+      "quote": "Default = \"false\"."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.19.6 \"allow-skipping\" Characteristic Description",
+      "quote": "Default = \"true\"."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.19.7 \"validate-responses\" Characteristic Description",
+      "quote": "Default = \"false\"."
+    }
+  ],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "comment",
+        "text": "The third is a moon of Saturn."
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "items": {
+            "I1": {
+              "comment": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "identifier": ["Phobos"]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "I1": {
+              "state": "closed",
+              "variables": {
+                "FEEDBACK": {
+                  "base": {
+                    "identifier": "answered"
+                  }
+                }
+              },
+              "presented": {
+                "prompt": {
+                  "element": "qti-prompt"
+                }
+              },
+              "feedback": [],
+              "solutionAvailable": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": {
+        "type": "begin"
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "items": {
+            "I1": {
+              "variables": {
+                "numAttempts": {
+                  "base": {
+                    "integer": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:35Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:40Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "I2": {
+              "state": "closed",
+              "variables": {
+                "RESPONSE": {
+                  "list": null
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

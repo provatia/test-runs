@@ -11,6 +11,20 @@ import {
 /** The most accepted answers that the platform takes of what is typed. */
 export const MAX_ACCEPTED = 20;
 
+/** A number whose thousands are parted by another mark than its decimals. */
+const PARTED = /^-?\d{1,3}(?:(?:[.\s]\d{3})+,|(?:[,\s]\d{3})+\.)\d+$/;
+
+/**
+ * The right number that `text` holds, written as a candidate may type it, or
+ * `text` itself when it holds none.
+ */
+function acceptedNumber(text: string): number | string {
+  const typed = text.trim();
+  return enteredDecimal(
+    PARTED.test(typed) ? typed.replaceAll(/[.,\s](?=.*[.,])/g, "") : typed,
+  );
+}
+
 /** A number with three decimals, which some write thousands as. */
 const MAYBE_THOUSANDS = /^-?[1-9]\d{0,2}[.,]\d{3}$/;
 
@@ -39,7 +53,7 @@ export function acceptedFaults(
   return answer === "text"
     ? []
     : accepted.flatMap((each, index) =>
-        each.trim() === "" || typeof enteredDecimal(each) === "number"
+        each.trim() === "" || typeof acceptedNumber(each) === "number"
           ? []
           : [{ kind: "number", at: place(`accepted-${String(index)}`) }],
       );
@@ -56,9 +70,22 @@ export function acceptedMembers({
       .map((each) => each.trim())
       .filter((each) => each !== "")
       .map((each) =>
-        answer === "number" ? enteredDecimal(each).toString() : each,
+        answer === "number" ? acceptedNumber(each).toString() : each,
       ),
   };
+}
+
+/**
+ * `accepted` without each text that is one before it with its apostrophes in
+ * the other form, straight or curly, which the platform accepts by itself.
+ */
+export function acceptedOnce(accepted: readonly string[]): readonly string[] {
+  const straight = accepted.map((text) =>
+    text.replaceAll(/[\u2018\u2019]/g, "'"),
+  );
+  return accepted.filter(
+    (_, index) => straight.indexOf(straight[index] ?? "") === index,
+  );
 }
 
 /** The members of the typed answer to `asked`, which is whole. */
@@ -72,5 +99,9 @@ export function typedOf({
   accepted,
   wrong_costs: costs,
 }: Stated<"typed">): Partial<Asked> {
-  return { answer, accepted, wrongCosts: costs?.toString() ?? "" };
+  return {
+    answer,
+    accepted: acceptedOnce(accepted),
+    wrongCosts: costs?.toString() ?? "",
+  };
 }

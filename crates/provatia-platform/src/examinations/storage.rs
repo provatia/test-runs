@@ -19,18 +19,18 @@ use crate::id::{ExaminationId, OrganizationId, TestId};
 use crate::queue::{self, Kind};
 use crate::safe_exam_browser::configuration::Configuration;
 
-/// The columns of an [`Examination`]. A list reads its linking items and
-/// context values as empty: the context values of one examination may hold
-/// 64 KiB of JSON, of which 100 took 643 MB to read, and its linking items
-/// 1,000 identifiers.
+/// The columns of an [`Examination`]. A list reads its linking items, the
+/// hours of its rooms, and its context values as empty: the context values of
+/// one examination may hold 64 KiB of JSON, of which 100 took 643 MB to read,
+/// and the others 1,000 identifiers and 1,000 rooms.
 macro_rules! examination_columns {
     () => {
-        examination_columns!("to_jsonb(linking_items)", "context_values")
+        examination_columns!("to_jsonb(linking_items)", "room_hours", "context_values")
     };
     (listed) => {
-        examination_columns!("'[]'::jsonb", "'{}'")
+        examination_columns!("'[]'::jsonb", "'[]'::jsonb", "'{}'")
     };
-    ($linking_items:literal, $context_values:literal) => {
+    ($linking_items:literal, $room_hours:literal, $context_values:literal) => {
         concat!(
             "examination_id, state, delivery_id, end_changes, rescored, suspended,
              safe_exam_browser_config_key, created_at, ",
@@ -38,6 +38,8 @@ macro_rules! examination_columns {
             ", ",
             $linking_items,
             " AS linking_items, ",
+            $room_hours,
+            " AS room_hours, ",
             $context_values,
             " AS context_values"
         )
@@ -49,7 +51,7 @@ macro_rules! setting_columns {
     () => {
         concat!(
             bounded_setting_columns!(),
-            ", linking_items, context_values"
+            ", linking_items, room_hours, context_values"
         )
     };
 }
@@ -60,10 +62,10 @@ macro_rules! bounded_setting_columns {
     () => {
         "title, test_id, test_version, opens_at, closes_at, ends_at, attempt_limit, markers,
          tolerance, resolution, candidates_read, admission, device_check, end_waits_for_answers,
-         answers_final_when_chosen, exposure_limit_percent, break_minutes, start_code_minutes,
-         part_schedule, time_warning_minutes, offered_supports, results_released,
-         solutions_shown, candidates_may_cancel, cohort_scores, rank, score_board,
-         score_reports, marker_comments_shown, safe_exam_browser, browser_exam_keys"
+         answers_final_when_chosen, break_minutes, start_code_minutes, part_schedule,
+         time_warning_minutes, offered_supports, results_released, solutions_shown,
+         candidates_may_cancel, cohort_scores, rank, score_board, score_reports,
+         marker_comments_shown, safe_exam_browser, browser_exam_keys"
     };
 }
 
@@ -304,7 +306,13 @@ pub(super) async fn load_closes_after(
     time: OffsetDateTime,
 ) -> Result<Option<OffsetDateTime>, sqlx::Error> {
     sqlx::query_scalar(
-        "SELECT min(closes_at) FROM examinations WHERE state = 'published' AND closes_at > $1",
+        "SELECT min(ends_at)
+         FROM (SELECT closes_at AS ends_at FROM examinations WHERE state = 'published'
+               UNION ALL
+               SELECT (hours->>'closes_at')::timestamptz
+               FROM examinations, jsonb_array_elements(room_hours) AS hours
+               WHERE state = 'published') AS admission
+         WHERE ends_at > $1",
     )
     .bind(time)
     .fetch_one(transaction)
@@ -319,6 +327,24 @@ pub(crate) async fn list_closing_by(
 ) -> Result<Vec<ExaminationId>, sqlx::Error> {
     sqlx::query_scalar(
         "SELECT examination_id FROM examinations WHERE state = 'published' AND closes_at <= $1",
+    )
+    .bind(time)
+    .fetch_all(transaction)
+    .await
+}
+
+/// The published examinations of the organisation `transaction` acts for
+/// whose admission, or that of one of whose rooms, ended at or before `time`.
+pub(super) async fn list_ending_by(
+    transaction: &mut PgConnection,
+    time: OffsetDateTime,
+) -> Result<Vec<ExaminationId>, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT examination_id FROM examinations
+         WHERE state = 'published'
+           AND (closes_at <= $1
+                OR EXISTS (SELECT FROM jsonb_array_elements(room_hours) AS hours
+                           WHERE (hours->>'closes_at')::timestamptz <= $1))",
     )
     .bind(time)
     .fetch_all(transaction)
@@ -664,12 +690,15 @@ pub async fn delete(
     Ok(deleted.rows_affected() == 1)
 }
 
-/// Queues the end of the admission of `published`, an examination of the
-/// organisation `transaction` acts for, once its `closes_at` has passed.
+/// Queues the first end of the admission of `published`, an examination of the
+/// organisation `transaction` acts for: that of a room, or its `closes_at`.
 async fn queue_end_of_admission(
     transaction: &mut PgConnection,
     published: &Examination,
 ) -> Result<(), sqlx::Error> {
-    let ends_at = published.settings.window.closes_at() + ADMISSION_AT_WORK;
-    queue::insert(transaction, Kind::Closes, ends_at).await
+    let settings = &published.settings;
+    let ends_at = (settings.room_hours.iter())
+        .map(|hours| hours.closes_at)
+        .fold(settings.window.closes_at(), OffsetDateTime::min);
+    queue::insert(transaction, Kind::Closes, ends_at + ADMISSION_AT_WORK).await
 }

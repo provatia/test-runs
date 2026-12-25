@@ -14,7 +14,7 @@ use uuid::Uuid;
 
 use super::interventions;
 use crate::database::in_background;
-use crate::id::{EntryId, ExaminationId, OrganizationId};
+use crate::id::{EntryId, OrganizationId};
 use crate::kernel::{Tenant, TenantError};
 use crate::records::Actor;
 
@@ -178,20 +178,18 @@ pub(crate) async fn insert(
     Ok(())
 }
 
-/// The breaks taken in `examination`, of the organisation `transaction`
-/// acts for, in no order.
+/// The breaks that the candidates of `entries` took, of the organisation
+/// `transaction` acts for, in no order.
 pub(crate) async fn list(
     transaction: &mut PgConnection,
-    examination: ExaminationId,
+    entries: &[EntryId],
 ) -> Result<Vec<EntryBreak>, sqlx::Error> {
     sqlx::query_as(
-        "SELECT taken.entry_id, taken.attempt_id, taken.started_at, taken.ended_at,
-                taken.ended_by AS actor, taken.ended_by_id AS actor_id
-         FROM entry_breaks AS taken
-         JOIN entries AS entry USING (organization_id, entry_id)
-         WHERE entry.examination_id = $1",
+        "SELECT entry_id, attempt_id, started_at, ended_at, ended_by AS actor,
+                ended_by_id AS actor_id
+         FROM entry_breaks WHERE entry_id = ANY($1)",
     )
-    .bind(examination)
+    .bind(entries)
     .fetch_all(transaction)
     .await
 }

@@ -39,8 +39,8 @@ export function onceSent<Value>(
  * and again once what is read is the same. Once changed, it stays as entered,
  * and so does the tag of what it was entered over, which a change sends, until
  * the change is refused as `isStale`, after a colleague's: then it is entered
- * over what is read next (`specs/platform/staff-interface/actions` "An act is
- * on what was shown"). Gives the value, what sets it, and that tag.
+ * over what is read next (`specs/platform/staff-interface/actions` "A
+ * colleague's change first"). Gives the value, what sets it, and that tag.
  */
 export function useEntered<Value>(
   held: Value,

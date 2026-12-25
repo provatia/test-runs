@@ -350,16 +350,15 @@ pub(crate) async fn list_with_pnp_document(
 }
 
 /// The candidate record `record`, of the organisation `transaction` acts
-/// for, with the languages its PNP document asks an interface to use, in
-/// the order written; none without a document.
+/// for, with its PNP document, if it has one.
 ///
 /// # Errors
 ///
 /// Returns the database's error, or a stored document that does not read.
-pub(crate) async fn load_with_interface_languages(
+pub(crate) async fn load_with_document(
     transaction: &mut PgConnection,
     record: CandidateRecordId,
-) -> Result<Option<(CandidateRecord, Vec<String>)>, sqlx::Error> {
+) -> Result<Option<(CandidateRecord, Option<PnpDocument>)>, sqlx::Error> {
     #[derive(sqlx::FromRow)]
     struct WithDocument {
         #[sqlx(flatten)]
@@ -374,22 +373,15 @@ pub(crate) async fn load_with_interface_languages(
     .bind(record)
     .fetch_optional(transaction)
     .await?;
-    let Some(WithDocument {
-        record,
-        pnp_document,
-    }) = held
-    else {
-        return Ok(None);
-    };
-    let languages = match pnp_document {
-        Some(document) => PnpDocument::read(&document)
-            .map_err(|error| sqlx::Error::Decode(Box::new(error)))?
-            .interface_languages()
-            .map(str::to_owned)
-            .collect(),
-        None => Vec::new(),
-    };
-    Ok(Some((record, languages)))
+    held.map(|held| {
+        let document = held
+            .pnp_document
+            .map(|document| PnpDocument::read(&document))
+            .transpose()
+            .map_err(|error| sqlx::Error::Decode(Box::new(error)))?;
+        Ok((held.record, document))
+    })
+    .transpose()
 }
 
 /// Gives the candidate record `record`, of the organisation `transaction`

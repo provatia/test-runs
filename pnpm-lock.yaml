@@ -183,9 +183,6 @@ settings:
 
 catalogs:
   default:
-    '@axe-core/playwright':
-      specifier: 4.14.1
-      version: 4.14.1
     '@guidepup/guidepup':
       specifier: 0.41.0
       version: 0.41.0
@@ -326,9 +323,6 @@ importers:
       '@playwright/test':
         specifier: 'catalog:'
         version: 1.65.2
-      '@provatia/attempt-controller':
-        specifier: workspace:*
-        version: link:../attempt-controller
       '@provatia/browser-testing':
         specifier: workspace:*
         version: link:../../tools/browser-testing
@@ -587,9 +581,6 @@ importers:
 
   tools/browser-testing:
     devDependencies:
-      '@axe-core/playwright':
-        specifier: 'catalog:'
-        version: 4.14.1(playwright-core@1.65.2)
       '@playwright/test':
         specifier: 'catalog:'
         version: 1.65.2
@@ -648,9 +639,6 @@ importers:
 
   tools/platform-testing:
     devDependencies:
-      '@axe-core/playwright':
-        specifier: 'catalog:'
-        version: 4.14.1(playwright-core@1.65.2)
       '@playwright/test':
         specifier: 'catalog:'
         version: 1.65.2
@@ -683,12 +671,6 @@ importers:
         version: 5.1.2(playwright@1.65.2)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(yaml@2.9.1))(vitest@5.1.2)
 
 packages:
-
-  '@axe-core/playwright@4.14.1':
-    resolution: {integrity: sha512-cSN1ijrWLnlOof22sPN4RtWGSoPpt7GzOVyOKomyhnPsy1fPNoRdBiJAUziuCRs8KoK50kKufiMUFt7itAuwOg==}
-    engines: {node: '>=22.12.0'}
-    peerDependencies:
-      playwright-core: '>= 1.0.0'
 
   '@babel/code-frame@7.29.17':
     resolution: {integrity: sha512-IdlVpcDeoDATtN2cfmnVk0A4XJKhu7SlpGuSaiOFdko09YC1MD07WokWUSEdw5R2o4o8VObX2LzViQW6VXnzkA==}
@@ -3337,11 +3319,6 @@ packages:
     resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
 
 snapshots:
-
-  '@axe-core/playwright@4.14.1(playwright-core@1.65.2)':
-    dependencies:
-      axe-core: 4.14.1
-      playwright-core: 1.65.2
 
   '@babel/code-frame@7.29.17':
     dependencies:

@@ -33,8 +33,8 @@ Its build is the bundle of `index.html`. What the package exports are its Englis
 | `src/screens/candidates/` | The candidate records, their import, the record of one with its photo, and the groups |
 | `src/screens/settings/` | The staff members, their import, and their assignments, the platform credentials, the audit trail, how long closed examinations are kept, and the photos of candidates |
 | `src/components/` | The [components](#the-components) the screens are built of, and their styles, `components.css` |
-| `src/api/` | What a screen reads from the API, once or again and again, `loading.ts`; a list of it, a page at a time or whole, `lists.ts`; what the screen shown still waits for, `reads.tsx`; a request a staff member starts, under an idempotency key, `operation.ts`; and its refusal, in the words of the locale, at the field the API names, `refusal.tsx` |
-| `src/forms/` | The form of a request, `form.tsx`; what was entered and not sent, which waits for the staff member who left its screen, `drafts.tsx`; the button of what is asked about first, `confirmed-button.tsx`; the buttons that add to a list, which say when it is full, `add-buttons.tsx`; the page of an import of comma-separated values, `csv-import.tsx`; and the fields that several screens have, such as those of the access needs, `access-needs/` |
+| `src/api/` | What a screen reads from the API, once or again and again, `loading.ts`; a list of it, a page at a time or whole, `lists.ts`; what the screen shown still waits for, `reads.tsx`; a request a staff member starts, under an idempotency key, `operation.ts`; its refusal, in the words of the locale, at the field the API names, `refusal.tsx`; and whose staff session the tabs of a browser share, `staff-session.ts` |
+| `src/forms/` | The form of a request, `form.tsx`; what was entered and not sent, which waits for the staff member who left its screen, `drafts.tsx`, and where it is kept, `draft-store.tsx`; the button of what is asked about first, `confirmed-button.tsx`; the buttons that add to a list, which say when it is full, `add-buttons.tsx`; the page of an import of comma-separated values, `csv-import.tsx`; and the fields that several screens have, such as those of the access needs, `access-needs/` |
 | `src/lists/` | The rows of a list, `listing.tsx`; those chosen, `choices.tsx`; the searches; an examination to choose, `examination-choice.ts`; and a list whose rows are acted on at once, which leaves out a press meant for what stood there a moment before, `steady.tsx` |
 | `src/locales/` | The strings, English and Indonesian, whose names the English ones give, and `localization.tsx`, which gives a screen those of the language shown; those that only some screens show stand in a directory of their own, one for each area, such as `examinations/`, and for what several share, such as `access-needs/`, are read through `part-strings.ts`, and load with those screens |
 | `src/item/` | An item as a candidate had it, with an answer to it, and a recording, which the examinations and the item bank show |
@@ -54,7 +54,7 @@ flowchart LR
   page -- "GET /v1/me: 200" --> shell
 ```
 
-The interface and the API share an origin: the staff session's cookie is a `__Host-` cookie of that origin, and the platform accepts a changing request only from the origin of its `PROVATIA_PLATFORM_PUBLIC_URL` ([Requests from another origin](../../docs/platform-api/conventions.md#requests-from-another-origin)). The platform serves the build at the root of its public URL ([Pages](../../docs/platform.md#pages)), and Vite's development server sends `/v1` to the platform for the same reason. A screen sends its requests through `src/api/api.ts`, which a lint rule holds it to, so that a refusal for an ended staff session shows the sign-in screen over the screens, which stay as they were, hidden by React's `Activity`, until the same staff member is back.
+The interface and the API share an origin: the staff session's cookie is a `__Host-` cookie of that origin, and the platform accepts a changing request only from the origin of its `PROVATIA_PLATFORM_PUBLIC_URL` ([Requests from another origin](../../docs/platform-api/conventions.md#requests-from-another-origin)). The platform serves the build at the root of its public URL ([Pages](../../docs/platform.md#pages)), and Vite's development server sends `/v1` to the platform for the same reason. A screen sends its requests through `src/api/api.ts`, which a lint rule holds it to, so that a refusal for an ended staff session shows the sign-in screen over the screens, which stay as they were, hidden by React's `Activity`, until the same staff member is back. The tabs of a browser share the session, so each follows what is done in another.
 
 The interface moves between screens with the History API, in `src/navigation/routing.tsx`, and takes no router library. `src/navigation/paths.ts` lists the path of every screen, and the `index.tsx` of each area gives the screen of each of its paths and the scopes that show it; the types hold the two to each other, so that a path without a screen, and a screen without a path, do not compile. The page first loads the sign-in screen, the shell, and the strings of one language. Each area, the preview and a taken response with the player, the screen of a sign-in link, and the QR code are parts that a dynamic `import()` loads when they are first shown, an area with the strings and the layout that no other area has.
 
@@ -91,7 +91,7 @@ Where a secret passes through the browser:
 | An access code in a slip's QR code | In the fragment of the entry page's address; the browser's list of visited pages keeps it, so on a device candidates share the code is typed |
 | A platform credential's secret, an invitation or reset link that is issued | In the memory of the screen that asked for it, until it is left |
 | The credentials of a CAT engine for a preview or a publication | In the memory of the screen |
-| A draft of what takes long to enter: new or pasted content of the item bank, or a mark and its comment | In local storage under the staff member's identifier, until sent, thrown away, or another staff member signs in (`src/forms/drafts.tsx`) |
+| A draft of what takes long to enter: new or pasted content of the item bank, or a mark and its comment | In local storage, until it is sent or thrown away, the staff member signs out, or another signs in (`src/forms/draft-store.tsx`) |
 
 No marking screen names the candidate, since the API gives a marker nothing that does: a file is saved under the response's identifier and its place.
 
@@ -110,10 +110,11 @@ pnpm --filter @provatia/staff-interface serve-gallery
 | `TextField` | A text field, of one line or, with `lines`, several |
 | `TextEditor` | A text of a question, with its markup, of `src/screens/item-bank/question/text/` |
 | `Checkbox`, `CheckboxGroup`, `RadioGroup`, `Select` | Each choice of a group has a description of what it means, and a radio group starts with none chosen |
-| `DateTimeField` | A day, a month, a year, an hour, and a minute, entered in the browser's time zone or the one it is given, and given back as an instant in UTC, or as `null` while the parts name none |
+| `DateTimeField` | A day, a month, a year, an hour, and a minute, entered in the browser's time zone or the one it is given, and given back as an instant in UTC; or, with `isDateAlone`, a day, a month, and a year, given back as a date. What names none is given back as it was entered |
 | `FileField` | A button that opens the browser's file chooser, with the name of the file chosen |
 | `CopyField` | A value to hand on, shown whole, with a button that copies it and says whether it did |
-| `Dialog` | A modal `dialog`, which asks for the confirmation of the action it names |
+| `Choice` | A check box or a radio button apart from its group, as beside each option of a question |
+| `Modal`, `Dialog` | A modal `dialog`, and the one that asks for the confirmation of the action it names |
 | `Rows`, `Row` | A list of things, each with what is to be known of it and what is done with it, which stands under the rest on a phone, and with a figure before them, such as a portrait. One that opens something has a small arrow after its title |
 | `Portrait` | A person's photo of three by four, in a frame that keeps its place while it loads and says in words where there is none |
 | `AudioPlayer` | A recording, with buttons that play it, pause it, and move within it by 10 seconds, and its length |

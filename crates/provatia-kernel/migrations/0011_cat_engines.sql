@@ -100,8 +100,7 @@ CREATE TABLE cat_engine_calls (
     first_failed_at timestamptz,
     -- How many times in a row its processing has failed short of an answer
     -- to record: the kernel holds the row back, through `claimed_until`,
-    -- for 1 second after the first failure and twice the previous wait
-    -- after each further one, up to 16 seconds.
+    -- for longer each time.
     processing_failures integer NOT NULL DEFAULT 0 CHECK (processing_failures >= 0),
     PRIMARY KEY (tenant_id, call_id),
     CHECK ((operation IN ('create_session', 'submit_results'))
@@ -113,8 +112,10 @@ CREATE TABLE cat_engine_calls (
 -- An attempt awaits a stage from at most one call.
 CREATE UNIQUE INDEX cat_engine_calls_attempt ON cat_engine_calls (tenant_id, attempt_id)
     WHERE attempt_id IS NOT NULL;
--- A claim finds the engines with calls, and the earliest call of each.
-CREATE INDEX cat_engine_calls_due ON cat_engine_calls (engine, due_at);
+-- A claim finds the engines with calls, and of each the call it may claim
+-- longest, of those that failed or of those that did not.
+CREATE INDEX cat_engine_calls_claims
+    ON cat_engine_calls (engine, (processing_failures > 0), greatest(due_at, claimed_until));
 
 ALTER TABLE delivery_cat_engines ENABLE ROW LEVEL SECURITY;
 ALTER TABLE delivery_cat_engines FORCE ROW LEVEL SECURITY;

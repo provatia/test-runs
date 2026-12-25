@@ -56,6 +56,10 @@ BEGIN
 END
 $$;
 
+-- Every role may use the schema by default, but not in a hardened database.
+GRANT USAGE ON SCHEMA public
+    TO provatia_platform_organization, provatia_platform_directory, provatia_platform_metrics;
+
 -- The organisation named by the current transaction, or NULL when none is.
 -- A policy calls it in a subquery: planning computes the value of a bare
 -- call and looks it up in the statistics, where an organisation that is new

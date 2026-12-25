@@ -791,3 +791,35 @@ async fn the_result_of_an_attempt_says_nothing_of_a_break() {
         untaken.2
     );
 }
+
+/// Staff end an attempt whose stored position is none of its test's, so that
+/// it cannot continue, also once a break of its candidate has reached its
+/// limit, and the limit is then no longer due.
+#[tokio::test]
+async fn an_attempt_that_cannot_continue_is_terminated_after_the_limit_of_its_break() {
+    let tenant = Tenant::new(&EVERY_SCOPE).await;
+    let attempt = granted_by(&tenant.client, &json!({ "break_seconds": 600 })).await;
+    attempt.view().await;
+    accepted(&attempt.take_break("break-1").await);
+    let database = tenant.database();
+    sqlx::query(
+        "UPDATE attempts SET test_session = jsonb_set(test_session, '{state,position}', '9')",
+    )
+    .execute(&database)
+    .await
+    .expect("the position is changed");
+    pass(&tenant, &attempt.id, Duration::from_secs(700)).await;
+    let terminated = accepted(&intervene(&tenant.client, &attempt.id, "termination", None).await);
+    assert_eq!(terminated["state"], "completed");
+    let due = poll(
+        async || {
+            sqlx::query_scalar::<_, i64>("SELECT count(*) FROM attempt_deadlines")
+                .fetch_one(&database)
+                .await
+                .expect("the deadlines are counted")
+        },
+        |due| *due == 0,
+    )
+    .await;
+    assert_eq!(due, 0);
+}

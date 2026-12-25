@@ -417,75 +417,14 @@ mod tests {
         }
         let mut presented = item.clone();
         present(&mut presented, &drawn);
-        let mut shown = BTreeMap::new();
-        presented
-            .item_body
-            .as_ref()
-            .expect("the item has a body")
-            .visit(|part| match part {
-                BodyPart::ChoiceInteraction(interaction) => {
-                    shown.insert(
-                        interaction.response_identifier.clone(),
-                        interaction
-                            .choices
-                            .iter()
-                            .map(|choice| choice.choice.identifier.clone())
-                            .collect::<Vec<_>>(),
-                    );
-                }
-                BodyPart::MatchInteraction(interaction) => {
-                    shown.insert(
-                        interaction.response_identifier.clone(),
-                        interaction
-                            .match_sets
-                            .iter()
-                            .flat_map(|set| &set.choices)
-                            .map(|choice| choice.choice.identifier.clone())
-                            .collect(),
-                    );
-                }
-                BodyPart::OrderInteraction(interaction) => {
-                    shown.insert(
-                        interaction.response_identifier.clone(),
-                        interaction
-                            .choices
-                            .iter()
-                            .map(|choice| choice.choice.identifier.clone())
-                            .collect(),
-                    );
-                }
-                BodyPart::AssociateInteraction(interaction) => {
-                    shown.insert(
-                        interaction.response_identifier.clone(),
-                        interaction
-                            .choices
-                            .iter()
-                            .map(|choice| choice.choice.identifier.clone())
-                            .collect(),
-                    );
-                }
-                BodyPart::InlineChoiceInteraction(interaction) => {
-                    shown.insert(
-                        interaction.response_identifier.clone(),
-                        interaction
-                            .choices
-                            .iter()
-                            .map(|choice| choice.choice.identifier.clone())
-                            .collect(),
-                    );
-                }
-                BodyPart::GapMatchInteraction(interaction) => {
-                    shown.insert(
-                        interaction.response_identifier.clone(),
-                        interaction
-                            .choices
-                            .iter()
-                            .map(|choice| choice.choice().identifier.clone())
-                            .collect(),
-                    );
-                }
-                _ => {}
-            });
+        let shown: BTreeMap<_, _> = super::shufflables(&presented)
+            .into_iter()
+            .map(|shown| {
+                let choices: Vec<_> = shown.groups.concat();
+                let order: Vec<_> = choices.into_iter().map(|(choice, _)| choice).collect();
+                (shown.response, order)
+            })
+            .collect();
         assert_eq!(shown, drawn);
         assert_eq!(shown.len(), 6, "each interaction that shuffles is drawn");
     }

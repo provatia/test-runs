@@ -28,10 +28,7 @@ test.each([
   expect(found({ paths: { [route]: {} } })).toEqual([]);
 });
 
-/**
- * services/api-conventions#Member holding a time
- * services/api-conventions#Member holding a time
- */
+/** services/api-conventions#Member holding a time */
 test("a member that holds a time ends in _at", () => {
   const time = { format: "date-time" };
   const properties = {
@@ -96,6 +93,8 @@ test("a 201 names in Location what a GET reads", () => {
     "/v1/groups": { post: { responses: { "201": { headers } } } },
     "/v1/groups/{group}": { get: {} },
     "/v1/sign-in": { post: { responses: { "201": {} } } },
+    "/v1/invitations": { post: { responses: { "201": {} } } },
+    "/v1/invitations/{invitation}": { delete: {} },
   });
   expect(found({ paths: paths({ Location: {} }) })).toEqual([]);
   expect(found({ paths: paths({}) })).toEqual([

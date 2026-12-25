@@ -841,6 +841,8 @@ async fn an_invigilator_lists_the_tests_with_their_outcomes_and_parts_and_no_ite
     let mut assembly = algebra(&[json!([{ "item": items[0] }])]);
     assembly["scores_shown"] = json!({ "total_label": "Total" });
     let test = assembled(&instance, &session, &assembly).await;
+    assembly["title"] = json!("Algebra 2");
+    let newer = assembled(&instance, &session, &assembly).await;
     let organization: Uuid = sqlx::query_scalar("SELECT organization_id FROM organizations")
         .fetch_one(&instance.database.pool)
         .await
@@ -853,8 +855,10 @@ async fn an_invigilator_lists_the_tests_with_their_outcomes_and_parts_and_no_ite
         )
         .await;
     let listed = instance.read("/v1/tests?title=ALGEBRA", &invigilator).await;
-    let only = &listed["data"][0];
-    assert_eq!(listed["data"].as_array().map(Vec::len), Some(1), "{listed}");
+    let listed = listed["data"].as_array().expect("the tests");
+    let ids: Vec<&Value> = listed.iter().map(|each| &each["id"]).collect();
+    assert_eq!(ids, [&newer["id"], &test["id"]]);
+    let only = &listed[1];
     let members: Vec<&String> = only.as_object().expect("a test").keys().collect();
     assert_eq!(
         members,

@@ -298,11 +298,12 @@ impl AttemptSession {
         let ended = record
             .ends_at
             .filter(|ends_at| *ends_at <= now && record.state != AttemptState::Completed);
-        let (restore, now) = match ended {
-            Some(ends_at) => (Restore::All, ends_at),
+        let (restore, now) = match (ended, restore) {
+            (Some(ends_at), _) => (Restore::Ending, ends_at),
+            (None, Restore::Ending) => (restore, now),
             // Ending a timed unit reads every item.
-            None if record.due_at.is_some_and(|due| due <= now) => (Restore::All, now),
-            None => (restore, now),
+            (None, _) if record.due_at.is_some_and(|due| due <= now) => (Restore::All, now),
+            (None, _) => (restore, now),
         };
         let limit = record
             .breaks
@@ -310,6 +311,8 @@ impl AttemptSession {
             .filter(|limit| *limit < now || (*limit == now && ended.is_none()));
         let (restored, elapsed) =
             RestoredItems::for_change(transaction, &stored, restore, now).await?;
+        // A session restored as ended has no break left to end.
+        let limit = limit.filter(|_| restored.session.state() != TestState::Closed);
         let stages = Stages {
             awaited: restored.session.stage_request(&stored.content),
             running: restored.session.running_adaptive_sections(),
@@ -352,9 +355,7 @@ impl AttemptSession {
     async fn end_with_delivery(&mut self, transaction: &mut Transaction) -> Result<(), ApiError> {
         let presented = self.presented();
         self.record.change = PositionChange::DeliveryEnded;
-        self.session
-            .terminate(&self.record.content, timestamp(self.record.now))
-            .map_err(|error| ApiError::unusable_stored("attempt", &log::chain(&error)))?;
+        self.terminate()?;
         self.append_to_trail(
             transaction,
             Action::of(
@@ -462,6 +463,19 @@ impl AttemptSession {
             .keys()
             .map(|index| self.was_presented(*index))
             .collect()
+    }
+
+    /// Ends the test session of the open attempt with the responses recorded
+    /// so far, unless it was restored as ended ([`Restore::Ending`]).
+    pub(super) fn terminate(&mut self) -> Result<(), ApiError> {
+        if self.session.state() == TestState::Closed {
+            return Ok(());
+        }
+        self.session
+            .terminate(&self.record.content, timestamp(self.record.now))
+            .map_err(|rejection| {
+                interventions::rejected("an open attempt cannot be terminated", &rejection)
+            })
     }
 
     /// Suspends the attempt, in progress.

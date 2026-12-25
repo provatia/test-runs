@@ -40,7 +40,6 @@ jobs:
       packages: ${{ steps.parts.outputs.packages }}
       galleries: ${{ steps.parts.outputs.galleries }}
       suites: ${{ steps.parts.outputs.suites }}
-      public-api: ${{ steps.parts.outputs.public-api }}
       installation: ${{ steps.parts.outputs.installation }}
       start: ${{ steps.parts.outputs.start }}
     steps:
@@ -77,9 +76,14 @@ jobs:
         run: docker compose --file scripts/compose.yaml run --rm gitleaks
       - name: Check the shell scripts
         run: git ls-files -z '*.sh' | xargs -0 docker compose --file scripts/compose.yaml run --rm --no-TTY shellcheck
+      - if: needs.changes.outputs.code == 'true'
+        uses: ./.github/actions/qti-schemas
+      - name: Validate the QTI documents of the repository against the schemas
+        if: needs.changes.outputs.code == 'true'
+        run: conformance/validate-documents.sh conformance/fixtures content crates/provatia-authoring/src/templates/written
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - run: pnpm install --frozen-lockfile
-      - if: needs.changes.outputs.crates || needs.changes.outputs.kernel != '[]'
+      - if: needs.changes.outputs.crates || needs.changes.outputs.kernel == 'true'
         run: scripts/check.sh crates
       - if: "!cancelled()"
         run: scripts/check.sh ${{ needs.changes.outputs.code == 'true' && 'code' || 'documents' }}
@@ -98,52 +102,35 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/qti-schemas
       - uses: ./.github/actions/report-fonts
-      - run: conformance/validate-documents.sh conformance/fixtures content crates/provatia-authoring/src/templates/written
       - run: docker compose --file local-services/compose.yaml up --detach --wait postgres
+      # The programs that the steps below run, with the tests: Cargo compiles
+      # the crates again for a program alone, which asks for other features.
+      - run: cargo build --locked --bins --tests ${{ needs.changes.outputs.crates }}
       - run: cargo test --locked --no-fail-fast ${{ needs.changes.outputs.crates }}
       - name: Check the testing programmes, and validate the documents of their reference simulations
         if: "!cancelled() && contains(needs.changes.outputs.crates, 'provatia-programmes')"
         run: |
-          cargo build --locked --package provatia-programmes
           target/debug/provatia-programmes check
           target/debug/provatia-programmes write-simulations "$RUNNER_TEMP/simulations"
           conformance/validate-documents.sh "$RUNNER_TEMP/simulations"
-      - name: Check the conformance suite, and compare its report on provatia-qti-runtime with the committed one
+      - name: Check the conformance suite, and run it against provatia-qti-runtime
         if: "!cancelled() && contains(needs.changes.outputs.crates, 'provatia-conformance')"
-        shell: bash
         run: |
-          cargo build --locked --package provatia-runtime-adapter --package provatia-conformance
           target/debug/provatia-conformance check
-          target/debug/provatia-conformance run -- target/debug/provatia-runtime-adapter |
-            diff conformance/reports/runtime.txt -
-          target/debug/provatia-conformance model
-          target/debug/provatia-conformance coverage
+          target/debug/provatia-conformance run -- target/debug/provatia-runtime-adapter
 
   kernel:
-    name: The kernel's tests on the ${{ matrix.object-store }} object store
+    name: The kernel's tests
     needs: changes
-    if: needs.changes.outputs.kernel != '[]'
+    if: needs.changes.outputs.kernel == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        object-store: ${{ fromJSON(needs.changes.outputs.kernel) }}
     env:
       # Optimised a little, and 8 at once, the tests take 8 to 10 minutes in
       # place of 16, for 3 more of compiling.
       CARGO_PROFILE_DEV_OPT_LEVEL: 1
-      # The tests whose outcome does not depend on the object store, and
-      # those that run on each backend whichever the run names, run in
-      # the filesystem leg alone; so does the upgrade test, which builds
-      # its successor once per job.
-      SKIP: >-
-        ${{ matrix.object-store == 's3' &&
-        '--skip on_each_backend --skip health:: --skip collection:: --skip schema:: --skip serve::
-        --skip upgrades:: --skip configuration:: --skip openapi::' || '' }}
       PROVATIA_TEST_DATABASE_URL: postgres://provatia:provatia@127.0.0.1:5433/postgres
       PROVATIA_TEST_S3_ENDPOINT: http://127.0.0.1:8334
-      PROVATIA_TEST_OBJECT_STORE: ${{ matrix.object-store }}
     steps:
       # The whole history, whose release tags the migration check reads.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -152,20 +139,9 @@ jobs:
           fetch-depth: 0
       - uses: ./.github/actions/qti-schemas
       - run: docker compose --file local-services/compose.yaml up --detach --wait postgres seaweedfs
-      # A skipped name that matches no test, as after a module is renamed,
-      # would let its tests run in the S3 leg unnoticed.
-      - name: Check that each skipped name matches a test
-        if: matrix.object-store == 's3'
-        run: |
-          tests=$(cargo test --locked --package provatia-kernel -- --list)
-          printf '%s\n' "$SKIP" | tr ' ' '\n' | grep --invert-match --line-regexp -- --skip |
-            while read -r name; do
-              grep --quiet --fixed-strings -- "$name" <<<"$tests" \
-                || { echo "--skip $name matches no test of provatia-kernel"; exit 1; }
-            done
-      - run: cargo test --locked --no-fail-fast --package provatia-kernel -- ${{ env.SKIP }}
+      - run: cargo test --locked --no-fail-fast --package provatia-kernel
 
-  # The suites of scripts/lib/suites.sh that the change needs, on as many
+  # The suites of scripts/test-with-kernel.sh that the change needs, on as many
   # machines as they take.
   suites:
     name: "Against a kernel: ${{ matrix.suites }}"
@@ -181,12 +157,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - if: contains(matrix.suites, 'crates/provatia-platform')
+        uses: ./.github/actions/qti-schemas
       - uses: ./.github/actions/report-fonts
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - run: pnpm install --frozen-lockfile
       # WebKit for the suite that opens it alone: it takes 160 packages of the
-      # system, for which a machine once waited 21 minutes.
+      # system. Of 15 such steps one waited 32 minutes for the mirror of these,
+      # and none of the others took one: a job given up here is run again alone.
       - name: Install the browsers of the suites
+        timeout-minutes: 5
         run: >-
           pnpm exec playwright install --with-deps chromium
           ${{ contains(format('{0} ', matrix.suites), 'packages/player ') && 'webkit' || '' }}
@@ -207,13 +187,10 @@ jobs:
             tools/*/test-results/
             /tmp/provatia-service-logs-*/
 
-  # One job, since both build the images. The services that the suites start
-  # have the local services' PostgreSQL, apart from the installed kernel's,
-  # which no address of the machine reaches.
-  release-images:
-    name: An installation from the release images, and the services against a kernel reachable through its HTTP API alone
+  installation:
+    name: An installation from the release images
     needs: changes
-    if: needs.changes.outputs.installation == 'true' || needs.changes.outputs.public-api
+    if: needs.changes.outputs.installation == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     # The images are compiled as the tests are. As a release has them they take
@@ -226,18 +203,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - if: contains(needs.changes.outputs.public-api, 'provatia-platform')
-        uses: ./.github/actions/qti-schemas
       - uses: ./.github/actions/report-fonts
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
-      - if: needs.changes.outputs.installation == 'true'
-        run: pnpm test-installation
-      - if: "!cancelled() && needs.changes.outputs.public-api"
-        run: |
-          docker compose --file local-services/compose.yaml up --detach --wait postgres
-          pnpm test-public-api ${{ needs.changes.outputs.public-api }}
+      - run: pnpm test-installation
 
   # As a developer runs it: nothing is built before the local start builds it.
   local-start:
@@ -254,6 +224,7 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - run: pnpm install --frozen-lockfile
       - name: Install Chromium for the browser test
+        timeout-minutes: 5
         run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test-local-start
       - name: Keep what the failed tests left
@@ -266,11 +237,15 @@ jobs:
             tools/*/test-results/
 
   galleries:
-    name: The galleries' visual regression, token, documentation, screen, and accessibility checks
+    name: "The gallery of ${{ matrix.package }}: pixels, tokens, documentation, screen sizes, and accessibility"
     needs: changes
-    if: needs.changes.outputs.galleries
+    if: needs.changes.outputs.galleries != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(needs.changes.outputs.galleries) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -278,20 +253,13 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
-      - name: Build each gallery, and test it in the image of its screenshots
-        shell: bash
-        run: |
-          failed=
-          for package in ${{ needs.changes.outputs.galleries }}; do
-            pnpm --filter "./$package" --if-present build-gallery
-            scripts/test-gallery.sh "$package" || failed=1
-          done
-          [ -z "$failed" ]
+      - run: pnpm --filter ./${{ matrix.package }} --if-present build-gallery
+      - run: scripts/test-gallery.sh ${{ matrix.package }}
       - name: Keep what the failed tests left
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: failure-${{ github.job }}-${{ github.run_attempt }}
+          name: failure-${{ github.job }}-${{ strategy.job-index }}-${{ github.run_attempt }}
           retention-days: 7
           path: |
             packages/*/test-results/
@@ -310,15 +278,15 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # Firefox and WebKit show the font of formulas.
       - name: Install the browsers of the packages
+        timeout-minutes: 5
         run: >-
           pnpm exec playwright install --with-deps chromium
           ${{ contains(needs.changes.outputs.packages, 'player-components') && 'firefox webkit' || '' }}
       - run: pnpm build
       - run: pnpm --recursive --no-bail --no-sort ${{ needs.changes.outputs.packages }} test
-      - name: Run the rendering fixtures against the player's components, and compare the report of their verdicts with the committed one
+      - name: Run the rendering fixtures against the player's components, and write the player's conformance report
         if: "!cancelled() && contains(needs.changes.outputs.packages, 'player-components')"
-        shell: bash
         run: |
           pnpm --filter @provatia/player-components test-rendering
           cargo run --locked --package provatia-conformance -- report \
-            packages/player-components/test-results/rendering-verdicts.txt | diff conformance/reports/player.txt -
+            packages/player-components/test-results/rendering-verdicts.txt

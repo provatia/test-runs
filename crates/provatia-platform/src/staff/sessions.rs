@@ -1,11 +1,12 @@
 //! Staff sessions: started by a sign-in of an active staff member with an
-//! email address, its password, and a one-time password, ended 1 hour after
+//! email address, its password, and a one-time password, or by the code that
+//! completes their enrolment through a sign-in link, ended 1 hour after
 //! their last request, counted to the minute, 12 hours after they started, at
-//! sign-out, at a sign-in from the browser that holds them, when their staff
+//! sign-out, when another starts in the browser that holds them, when their staff
 //! member ends them from another, at their staff member's reset or
 //! deactivation, or, but for the one that makes it, at a change of the
 //! password. A change of who signs in needs the password and a one-time
-//! password within [`CONFIRMATION_VALIDITY`]: those of the sign-in, or of a
+//! password within [`CONFIRMATION_VALIDITY`]: those of its start, or of a
 //! confirmation since, which gives the staff session another secret, so that
 //! a cookie stolen before it is confirmed with is worth nothing after. A sign-in that is not accepted fails alike
 //! whatever was wrong, and no sooner than [`REFUSAL_TIME`], so that neither
@@ -231,6 +232,23 @@ async fn start(
     let device_cookie =
         device_cookies::insert(&mut transaction, member.organization, member.staff_member).await?;
     record(&mut transaction, member, "staff.sign_in").await?;
+    let session = insert(&mut transaction, member, user_agent).await?;
+    transaction.commit().await?;
+    Ok(Started {
+        session,
+        device_cookie,
+    })
+}
+
+/// Stores a staff session of `member`, who has proved who they are and is
+/// active, and whose organisation `transaction` acts for, in a browser that
+/// says `user_agent` of itself, and returns its secret. Its sign-in is
+/// recorded by the caller.
+pub(crate) async fn insert(
+    transaction: &mut PgConnection,
+    member: SignedIn,
+    user_agent: Option<&str>,
+) -> Result<String, sqlx::Error> {
     let secret = new_secret(member.organization);
     sqlx::query(
         "INSERT INTO staff_sessions
@@ -248,12 +266,8 @@ async fn start(
     .execute(&mut *transaction)
     .await?;
     let ends_at = OffsetDateTime::now_utc() + IDLE_TIMEOUT;
-    queue::insert(&mut transaction, Kind::ExpiredRecords, ends_at).await?;
-    transaction.commit().await?;
-    Ok(Started {
-        session: secret,
-        device_cookie,
-    })
+    queue::insert(transaction, Kind::ExpiredRecords, ends_at).await?;
+    Ok(secret)
 }
 
 /// Checks `credentials`, at the time step `step`, against the password and

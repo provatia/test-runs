@@ -43,7 +43,7 @@ async fn a_completed_attempt_has_a_final_result_and_its_event() {
             .read_events(&EventQuery {
                 after: position.as_ref(),
                 types: &[EventType::ResultFinalized],
-                wait: EventWait::from_seconds(5).expect("a wait"),
+                wait: EventWait::MAX,
             })
             .await
             .expect("a read of the log");

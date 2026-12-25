@@ -8,6 +8,7 @@ import { once } from "node:events";
 import {
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -15,7 +16,14 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { type Finding, read, report, ROOT, trackedPaths } from "./workspace.ts";
+import {
+  type Finding,
+  placeOf,
+  report,
+  type RepositoryFile,
+  repositoryFiles,
+  ROOT,
+} from "./workspace.ts";
 
 /** An output block: its language, `json` or another, and its text. */
 interface Shown {
@@ -30,32 +38,21 @@ export interface Step {
   readonly shown?: Shown;
 }
 
-function order(path: string): number {
-  return path.endsWith("/README.md") ? 0 : 1;
-}
-
 /**
- * The steps of the guide in `directory`: those of its README first, then
- * those of the other pages by name. An output block follows its shell block
- * with nothing but blank lines between them.
+ * The steps of a page. An output block follows its shell block with nothing
+ * but blank lines between them.
  */
-export function stepsOf(directory: string): Step[] {
-  const pages = trackedPaths()
-    .filter((path) => path.startsWith(`${directory}/`) && path.endsWith(".md"))
-    .sort((a, b) => order(a) - order(b) || a.localeCompare(b));
-  return pages.flatMap((path) => {
-    const text = read(path);
-    return Array.from(
-      text.matchAll(/^```sh\n([^]*?)^```\n(?:\n*^```(\w+)\n([^]*?)^```$)?/gm),
-      ({ index, 1: commands = "", 2: language, 3: shown = "" }) => ({
-        place: `${path}:${String(text.slice(0, index).split("\n").length)}`,
-        commands,
-        ...(language === undefined || language === "sh"
-          ? {}
-          : { shown: { language, text: shown } }),
-      }),
-    );
-  });
+export function stepsOf(page: RepositoryFile): Step[] {
+  return Array.from(
+    page.text.matchAll(
+      /^```sh\n([^]*?)^```\n(?:\n*^```(?!sh$)(\w+)\n([^]*?)^```$)?/gm,
+    ),
+    ({ index, 1: commands = "", 2: language, 3: shown = "" }) => ({
+      place: placeOf(page, index),
+      commands,
+      ...(language === undefined ? {} : { shown: { language, text: shown } }),
+    }),
+  );
 }
 
 /**
@@ -80,6 +77,8 @@ const ANY_NUMBER = new Set([
   "seconds",
   "asset_urls_valid_seconds",
 ]);
+
+const NUMBER = /^\d+(\.\d+)?$/;
 
 /** What a run makes anew, and the word that stands for it. */
 const MADE_ANEW: readonly (readonly [RegExp, string])[] = [
@@ -110,39 +109,30 @@ function sameText(shown: string, printed: string): boolean {
   return new RegExp(`^${pattern}$`).test(general(printed));
 }
 
+function isObject(value: unknown): value is object {
+  return typeof value === "object" && value !== null;
+}
+
 function matches(shown: unknown, printed: unknown, key = ""): boolean {
-  if (ANY_NUMBER.has(key) && !Number.isNaN(Number(shown))) {
-    return printed !== "" && !Number.isNaN(Number(printed));
+  if (ANY_NUMBER.has(key) && NUMBER.test(String(shown))) {
+    return NUMBER.test(String(printed));
   }
   if (typeof shown === "string") {
     return typeof printed === "string" && sameText(shown, printed);
   }
-  if (Array.isArray(shown)) {
-    return (
-      Array.isArray(printed) &&
-      shown.length === printed.length &&
-      shown.every((value, index) => matches(value, printed[index]))
-    );
+  if (!isObject(shown) || !isObject(printed)) {
+    return shown === printed;
   }
-  if (typeof shown === "object" && shown !== null) {
-    if (typeof printed !== "object" || printed === null) {
-      return false;
-    }
-    const names = Object.keys(shown);
-    return (
-      names.length === Object.keys(printed).length &&
-      names.every(
-        (name) =>
-          name in printed &&
-          matches(
-            (shown as Record<string, unknown>)[name],
-            (printed as Record<string, unknown>)[name],
-            name,
-          ),
-      )
-    );
-  }
-  return shown === printed;
+  const values = new Map(Object.entries(printed));
+  const expected = Object.entries(shown);
+  return (
+    Array.isArray(shown) === Array.isArray(printed) &&
+    expected.length === values.size &&
+    expected.every(
+      ([name, value]) =>
+        values.has(name) && matches(value, values.get(name), name),
+    )
+  );
 }
 
 /** The JSON values of `text`, one after another, in an array. */
@@ -162,10 +152,9 @@ function valuesOf(text: string): unknown {
 
 /** The cells of a CSV line without quoted commas, by the header's names. */
 function cellsOf(header: readonly string[], line: string): unknown {
-  const cells = line.split(",");
-  return cells.length === header.length
-    ? Object.fromEntries(cells.map((cell, index) => [header[index], cell]))
-    : line;
+  return Object.fromEntries(
+    line.split(",").map((cell, index) => [header[index] ?? index, cell]),
+  );
 }
 
 function outputsMatch({ language, text }: Shown, printed: string): boolean {
@@ -215,12 +204,13 @@ export function differenceOf(step: Step, printed: string): Finding[] {
 const GUIDE_MILLISECONDS = 600_000;
 
 /**
- * Runs every shell block of the guide in `directory`, under the
+ * Runs every shell block of the guide in `directory`, page by page in the
+ * order of their paths, which puts its README first, under the
  * repository's root, in one shell with `environment` beside this
  * process's, and the files its pages write as `/tmp/provatia-*` in a
  * directory of the run, so that runs at once keep them apart. Reports each
- * block that prints other than the output its page shows after it, and
- * fails when a command fails or the run exceeds its bound. The run is
+ * block that prints other than the output its page shows after it, and the
+ * one in which a command fails or the run exceeds its bound. The run is
  * spawned, so that a service this process started goes on passing its log
  * records through it.
  */
@@ -228,7 +218,8 @@ export async function runGuide(
   directory: string,
   environment: Readonly<Record<string, string>>,
 ): Promise<void> {
-  const steps = stepsOf(directory);
+  const pages = repositoryFiles(new RegExp(`^${directory}/.*\\.md$`));
+  const steps = pages.flatMap(stepsOf);
   const files = mkdtempSync(join(tmpdir(), "provatia-guide-"));
   try {
     const outputs = join(files, "outputs");
@@ -246,12 +237,17 @@ export async function runGuide(
       NodeJS.Signals | null,
     ];
     if (status !== 0) {
-      process.exitCode = 1;
-      console.error(
-        signal === null
-          ? `a command of the guide ${directory} failed`
-          : `the guide ${directory} did not run within ${String(GUIDE_MILLISECONDS / 1000)} s`,
-      );
+      // Each block that began has its output.
+      const last = steps[readdirSync(outputs).length - 1];
+      report([
+        {
+          place: last?.place ?? directory,
+          message:
+            signal === null
+              ? "a command fails"
+              : `still runs ${String(GUIDE_MILLISECONDS / 1000)} s after the guide began`,
+        },
+      ]);
       return;
     }
     report(

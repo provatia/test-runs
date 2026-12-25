@@ -4,7 +4,6 @@
  * asks, on an examination of a reference simulation.
  */
 import { type Browser, expect, type Page } from "@playwright/test";
-import { endTest } from "@provatia/player-testing/end-test";
 import { ENGLISH as WORDS } from "@provatia/staff-interface/strings";
 import { ENGLISH as CANDIDATES } from "@provatia/staff-interface/strings/candidates";
 import { ENGLISH as EXAMINATIONS } from "@provatia/staff-interface/strings/examinations";
@@ -15,10 +14,8 @@ import { enterCode, expectPage } from "../../steps/candidate.ts";
 import {
   ADMINISTRATOR,
   answer,
-  endPart,
   newPage,
   option,
-  place,
   publishExamination,
   TIME_ZONE,
 } from "../../steps/simulation.ts";
@@ -121,7 +118,9 @@ const CHECKS = {
       .first()
       .click();
     const attendance = page
-      .getByRole("region", { name: EXAMINATIONS.report.attendance })
+      .getByRole("region", {
+        name: EXAMINATIONS.report.attendance(entries.length),
+      })
       .getByRole("row");
     // One row heads the columns.
     await expect(attendance).toHaveCount(entries.length + 1);
@@ -381,8 +380,9 @@ export async function roomStaffRuns(
     [{ name: "Eko Prasetyo", reference: `${mark}-2` }],
     group,
   );
+  const makeUpTitle = `${test}, ${mark}, make-up`;
   const makeUp = await createExamination(administrator, {
-    title: `${test}, ${mark}, make-up`,
+    title: makeUpTitle,
     test,
     group,
     timeZone: TIME_ZONE,
@@ -435,7 +435,9 @@ export async function roomStaffRuns(
       .getByRole("button", { name: EXAMINATIONS.moves.move(dewi.name) })
       .click();
     await expect(
-      administrator.getByText(EXAMINATIONS.moves.moved(dewi.name)),
+      administrator.getByRole("heading", {
+        name: EXAMINATIONS.moves.moved(dewi.name, makeUpTitle),
+      }),
     ).toBeVisible();
     const moved = (await entriesOf(administrator, makeUp)).filter(
       ({ reference }) => reference === dewi.reference,
@@ -448,87 +450,6 @@ export async function roomStaffRuns(
       `/v1/examinations/${id}/entries/${entry?.id ?? ""}/record`,
     );
     expect(await record.text()).toContain("Taken ill, 09:20");
-  });
-}
-
-/** The questions that each candidate of `exposureLimitRun` opens. */
-const OPENED = 10;
-
-/**
- * The run "no question in common": an examination of the reference
- * simulation `programme`, whose test is `test`, lets at most 40 per cent of
- * its candidates see a question while others remain; two candidates each
- * open 10 questions of its second part, whose section `section` holds two
- * versions of each, and no question is in the results of both. Drawn
- * without the limit, they would differ so once in 1,024 runs.
- */
-export async function exposureLimitRun(
-  runs: Runs,
-  browser: Browser,
-  {
-    programme,
-    test,
-    section,
-  }: {
-    readonly programme: string;
-    readonly test: string;
-    readonly section: string;
-  },
-): Promise<void> {
-  const mark = crypto.randomUUID().slice(0, 8);
-  const candidates = [
-    { name: "Dewi Lestari", reference: `${mark}-1` },
-    { name: "Eko Prasetyo", reference: `${mark}-2` },
-  ];
-  const { administrator, id, codeOf } = await publishExamination(browser, {
-    programme,
-    test,
-    candidates,
-    mark,
-    exposureLimit: 40,
-  });
-  for (const candidate of candidates) {
-    const page = await newPage(browser);
-    await enterCode(page, codeOf(candidate));
-    await page.getByRole("button", { name: "Start" }).click();
-    const next = page.locator('provatia-navigation [part="next"]');
-    const moves = [
-      () => endPart(page),
-      ...Array.from({ length: OPENED - 1 }, () => () => next.click()),
-      () => endPart(page),
-    ];
-    for (const move of moves) {
-      const before = (await place(page).getAttribute("aria-label")) ?? "";
-      await move();
-      await expect(place(page)).not.toHaveAttribute("aria-label", before);
-    }
-    await endTest(page);
-    await expectPage(page, "Done. All your answers are saved.");
-  }
-  await runs.run("no question in common", async () => {
-    const listed = await administrator.request.get(
-      `/v1/examinations/${id}/results`,
-    );
-    const { data } = (await listed.json()) as {
-      readonly data: readonly {
-        readonly attempts: readonly { readonly attempt: string }[];
-      }[];
-    };
-    const seen = await Promise.all(
-      data.map(async ({ attempts }) => {
-        const result = await administrator.request.get(
-          `/v1/attempts/${attempts[0]?.attempt ?? ""}/result`,
-        );
-        const { items } = (await result.json()) as {
-          readonly items: readonly { readonly key: string }[];
-        };
-        return items
-          .map(({ key }) => key)
-          .filter((key) => key.startsWith(`${section}-`));
-      }),
-    );
-    expect(seen.map((keys) => keys.length)).toEqual([OPENED, OPENED]);
-    expect(new Set(seen.flat()).size).toBe(2 * OPENED);
   });
 }
 

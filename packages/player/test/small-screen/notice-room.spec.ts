@@ -1,5 +1,5 @@
 /** The room that the notices leave to the controls of a small screen. */
-import { expect, type Locator, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { startAttemptOf } from "@provatia/kernel-testing/management";
 import { PLANETS } from "@provatia/kernel-testing/test-packages";
 import { checkAnswers } from "@provatia/player-testing/end-test";
@@ -19,6 +19,23 @@ async function boxOf(element: Locator): Promise<Box> {
     const { top, bottom } = shown.getBoundingClientRect();
     return { top, bottom };
   });
+}
+
+/**
+ * Chooses `choice` without the focus or a key, so that nothing scrolls: an
+ * answer that cannot be sent is what tells the player of a lost connection.
+ */
+async function answerUnseen(choice: Locator): Promise<void> {
+  await choice.evaluate((input: HTMLInputElement) => {
+    input.click();
+  });
+}
+
+/** Has frames come late, as on a slow device, some after the next key. */
+function delayFrames(): void {
+  const frame = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = (callback) =>
+    frame((time) => setTimeout(callback, 100, time));
 }
 
 /** player/shell#Notice on the page before the end */
@@ -62,6 +79,9 @@ for (const [scrolled, style] of [
   test(`a control of a question longer than the screen that takes the focus lies under neither the notice, the moves, nor the save state, where ${scrolled} scrolls`, async ({
     page,
   }) => {
+    await page.addInitScript(delayFrames);
+    // High enough for both bars to stay in place with the notice.
+    await page.setViewportSize({ width: 320, height: 800 });
     const { candidateSessionToken } = await startAttemptOf(PLANETS);
     await openHostPage(page, candidateSessionToken);
     const choices = page.locator("input[data-choice-identifier]");
@@ -77,6 +97,7 @@ for (const [scrolled, style] of [
 
     const top = page.locator("provatia-player .top");
     const bottom = page.locator("provatia-player .bottom");
+    await expect(bottom).toHaveCSS("position", "sticky");
     await choices.first().focus();
     for (const [key, name] of [
       ["ArrowDown", "ChoiceB"],
@@ -90,7 +111,8 @@ for (const [scrolled, style] of [
         // On the screen, so that the browser scrolls nothing, under a bar.
         await choice.evaluate((input, edge) => {
           const box = input.getBoundingClientRect();
-          const by = edge === "top" ? box.top - 10 : box.bottom - 550;
+          const by =
+            edge === "top" ? box.top - 10 : box.bottom - innerHeight + 10;
           const { body, documentElement } = document;
           const scroller =
             getComputedStyle(body).overflowY === "auto"
@@ -119,6 +141,136 @@ for (const [scrolled, style] of [
     }
   });
 }
+
+/** player/shell#Question read with the keyboard */
+test("a question longer than the screen goes on with each Page Down while a choice has the focus, and stays there as a notice comes and goes", async ({
+  page,
+  context,
+}) => {
+  await page.addInitScript(delayFrames);
+  const { candidateSessionToken } = await startAttemptOf(PLANETS);
+  await openHostPage(page, candidateSessionToken);
+  const choice = page.locator("input[data-choice-identifier]").first();
+  await choice.waitFor();
+  await page.addStyleTag({
+    content: "provatia-player::part(item) { padding-block-end: 3000px; }",
+  });
+  await choice.focus();
+  await page.keyboard.press("ArrowDown");
+  const scrolled = () => page.evaluate(() => window.scrollY);
+  for (const least of [400, 900]) {
+    await page.keyboard.press("PageDown");
+    await expect.poll(scrolled).toBeGreaterThan(least);
+  }
+  // A browser may scroll smoothly.
+  let reading = -1;
+  await expect(async () => {
+    const before = reading;
+    reading = await scrolled();
+    expect(reading).toBe(before);
+  }).toPass();
+
+  const notice = page.locator("[data-notice]");
+  await context.setOffline(true);
+  await answerUnseen(choice);
+  await expect(notice).toBeVisible();
+  expect(await scrolled()).toBe(reading);
+  await context.setOffline(false);
+  await expect(notice).toHaveCount(0, { timeout: 20_000 });
+  expect(await scrolled()).toBe(reading);
+});
+
+/** Opens a question longer than the screen, with the page's text at 200%. */
+async function openWithLargeText(page: Page): Promise<void> {
+  const { candidateSessionToken } = await startAttemptOf(PLANETS);
+  await openHostPage(page, candidateSessionToken);
+  await page.locator("input[data-choice-identifier]").first().waitFor();
+  await page.addStyleTag({
+    content:
+      "html { font-size: 200%; } body { margin: 0; } provatia-player::part(item) { padding-block-end: 3000px; }",
+  });
+}
+
+/** player/shell#Large text on a phone */
+test("with text at 200%, the notices stand after the question once they would leave it less than half of the screen, and what the candidate reads does not move", async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await openWithLargeText(page);
+  await page.evaluate(() => {
+    window.scrollTo(0, 600);
+  });
+  const choice = page.locator("input[data-choice-identifier]").first();
+  const read = await boxOf(choice);
+  const moved = await choice.evaluateHandle((shown) => {
+    const places = new Set<number>();
+    const look = () => {
+      places.add(shown.getBoundingClientRect().top);
+      requestAnimationFrame(look);
+    };
+    look();
+    return places;
+  });
+
+  const notice = page.locator("[data-notice]");
+  await context.setOffline(true);
+  await answerUnseen(choice);
+  await expect(notice).toBeVisible();
+  const above = await boxOf(page.locator("provatia-player .top"));
+  const below = await boxOf(page.locator("provatia-player .bottom"));
+  expect(above.top).toBe(0);
+  expect(Math.min(below.top, 640) - above.bottom).toBeGreaterThanOrEqual(320);
+  await context.setOffline(false);
+  await expect(notice).toHaveCount(0, { timeout: 20_000 });
+  expect(await moved.evaluate((places) => [...places])).toEqual([read.top]);
+
+  await page.evaluate(() => {
+    window.scrollTo(0, document.documentElement.scrollHeight);
+  });
+  await expect(page.locator('[part="next"]')).toBeInViewport({ ratio: 1 });
+});
+
+/** player/shell#Room at its limit */
+test("the lower bar leaves its place once on a screen one pixel lower than twice the bars, and takes it again on one as high", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 1600 });
+  await openWithLargeText(page);
+  const together = await page
+    .locator("provatia-player")
+    .locator(".top, .bottom")
+    .evaluateAll((bars: HTMLElement[]) =>
+      bars.reduce((sum, bar) => sum + bar.offsetHeight, 0),
+    );
+  // Higher than a phone on its side, where no bar stays in place.
+  expect(2 * together).toBeGreaterThan(480);
+  const places = await page
+    .locator("provatia-player .bottom")
+    .evaluateHandle((bar) => {
+      const seen = [getComputedStyle(bar).position];
+      const look = () => {
+        const { position } = getComputedStyle(bar);
+        if (position !== seen.at(-1)) {
+          seen.push(position);
+        }
+        requestAnimationFrame(look);
+      };
+      look();
+      return seen;
+    });
+  for (const [height, seen] of [
+    [2 * together, ["sticky"]],
+    [2 * together - 1, ["sticky", "static"]],
+    [2 * together, ["sticky", "static", "sticky"]],
+  ] as const) {
+    await page.setViewportSize({ width: 320, height });
+    await expect.poll(() => places.evaluate((now) => [...now])).toEqual(seen);
+    // Time for a second change, which there is none of.
+    await page.waitForTimeout(200);
+    expect(await places.evaluate((now) => [...now])).toEqual(seen);
+  }
+});
 
 test("what is typed at the end of an essay longer than the screen stays in sight", async ({
   page,

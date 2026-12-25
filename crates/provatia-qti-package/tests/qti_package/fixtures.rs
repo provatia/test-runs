@@ -1,6 +1,8 @@
 use std::collections::BTreeMap;
 
-use provatia_qti::{AssessmentSection, Identifier, SectionMember, TestPartSection};
+use provatia_qti::{
+    AssessmentSection, ExtensionElement, ExtensionNode, Identifier, SectionMember, TestPartSection,
+};
 use provatia_qti_package::{
     AssetReference, Limits, ModuleLocation, ModuleLocations, Package, PackagePath, PackagedFile,
     QtiMetadata, Resource, ResourceIdentifier, ResourceType,
@@ -25,6 +27,12 @@ fn yielded(package: &Package) -> Value {
         "schema": package.manifest().metadata.schema.token(),
         "documents": documents,
     });
+    let metadata = &package.manifest().metadata;
+    add_kept(
+        &mut expect,
+        metadata.lom.as_ref(),
+        metadata.curriculum_standards.as_ref(),
+    );
     let external_metadata: Vec<Value> = package
         .external_metadata()
         .iter()
@@ -156,14 +164,41 @@ fn document(package: &Package, resource: &Resource) -> Option<Value> {
             .map(|(module, locations)| (module.as_str().to_owned(), module_locations(locations)));
         document["modules"] = Value::Object(modules.collect());
     }
-    let qti = resource
-        .metadata
-        .as_ref()
-        .and_then(|metadata| metadata.qti.as_ref());
-    if let Some(qti) = qti {
-        document["qtiMetadata"] = qti_metadata(qti);
+    if let Some(metadata) = &resource.metadata {
+        if let Some(qti) = &metadata.qti {
+            document["qtiMetadata"] = qti_metadata(qti);
+        }
+        add_kept(
+            &mut document,
+            metadata.lom.as_ref(),
+            metadata.curriculum_standards.as_ref(),
+        );
     }
     Some(document)
+}
+
+/// Adds to `expect` the text of the metadata that the library keeps as
+/// written, where there is any.
+fn add_kept(
+    expect: &mut Value,
+    lom: Option<&ExtensionElement>,
+    curriculum_standards: Option<&ExtensionElement>,
+) {
+    for (member, element) in [("lom", lom), ("curriculumStandards", curriculum_standards)] {
+        if let Some(element) = element {
+            let text = text(element);
+            expect[member] = json!(text.split_whitespace().collect::<Vec<_>>().join(" "));
+        }
+    }
+}
+
+/// The text of `element` and of all it holds.
+fn text(element: &ExtensionElement) -> String {
+    let text = |node: &ExtensionNode| match node {
+        ExtensionNode::Element(element) => text(element),
+        ExtensionNode::Text(text) => text.clone(),
+    };
+    element.content.iter().map(text).collect()
 }
 
 /// Adds the `href` of each item and section reference of `section`, and of

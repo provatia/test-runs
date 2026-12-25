@@ -169,12 +169,12 @@ async fn a_refused_entry_is_reported_to_the_request_that_waits_and_enters_again(
     let (reported, refused) = tokio::join!(waiting, refusing);
 
     assert_eq!(refused.status(), StatusCode::OK);
-    assert_eq!(refused.json::<Value>()["state"], "absent");
+    assert_eq!(refused.json::<Value>()["state"], "refused");
     assert_eq!(reported.status(), StatusCode::OK);
     assert_eq!(reported.json::<Value>(), told_refused());
     assert_eq!(
         room.recorded("entry.refuse", "entry.refused").await,
-        (1, vec!["absent".to_owned()])
+        (1, vec!["refused".to_owned()])
     );
     let again = room.waits().await;
     assert_eq!(
@@ -291,6 +291,62 @@ async fn a_refused_entry_returns_to_the_state_its_attempts_give_it() {
         let refused = room.act("refusal").await;
 
         assert_eq!(refused.json::<Value>()["state"], state);
+    }
+}
+
+/// platform/admission#Admitted after a refusal
+/// platform/invigilation#Candidate refused at the door
+/// platform/invigilation#Candidate refused and then admitted
+#[tokio::test]
+async fn the_report_and_the_record_tell_a_refusal_and_whether_the_candidate_came_back() {
+    for (comes_back, state) in [(false, "refused"), (true, "completed")] {
+        let room = Room::new().await;
+        room.waits().await;
+        assert_eq!(room.act("refusal").await.status(), StatusCode::OK);
+        if comes_back {
+            room.waits().await;
+            let admitted = room.act("admission").await;
+            assert_eq!(admitted.json::<Value>()["state"], "admitted");
+            let record = room
+                .instance
+                .read(&room.path("record"), &room.session)
+                .await;
+            let recorded: Vec<&Value> = record["happenings"]
+                .as_array()
+                .expect("the happenings")
+                .iter()
+                .map(|happening| &happening["type"])
+                .collect();
+            assert_eq!(
+                recorded,
+                [
+                    "entry.waiting",
+                    "entry.refused",
+                    "entry.waiting",
+                    "entry.admitted"
+                ]
+            );
+            room.admitted(true).await;
+        }
+        sqlx::query("UPDATE examinations SET state = 'closed', closed_at = now()")
+            .execute(&room.instance.database.pool)
+            .await
+            .expect("the examination closed");
+
+        let path = format!("/v1/examinations/{}/report", room.examination);
+        let report = room.instance.read(&path, &room.session).await;
+
+        assert_eq!(report["attendance"].as_array().map(Vec::len), Some(1));
+        assert_eq!(report["attendance"][0]["state"], state);
+        assert_eq!(report["happenings"].as_array().map(Vec::len), Some(1));
+        let refusal = &report["happenings"][0];
+        assert_eq!(refusal["type"], "entry.refused");
+        assert_eq!(refusal["entry"], room.entry.to_string());
+        assert!(
+            refusal["actor"]
+                .as_str()
+                .is_some_and(|actor| actor.starts_with("stf_"))
+        );
     }
 }
 

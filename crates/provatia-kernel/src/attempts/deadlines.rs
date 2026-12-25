@@ -16,7 +16,7 @@ use super::session::{AttemptSession, Restore};
 use crate::content::cache::ContentCache;
 use crate::database::{Database, Transaction, tenant_transaction};
 use crate::id::{AttemptId, TenantId};
-use crate::queue::{Lease, ProcessingFailure, Queue};
+use crate::queue::{Lease, ProcessingFailure, Queue, QueueTable};
 
 /// The deadline queue of a database, whose attempts are restored with the
 /// content of a cache.
@@ -24,20 +24,10 @@ use crate::queue::{Lease, ProcessingFailure, Queue};
 pub(crate) struct Deadlines(pub(crate) Arc<ContentCache>);
 
 impl Queue for Deadlines {
-    const NAME: &'static str = "attempt_deadlines";
-
-    const CLAIM: &'static str =
-        "SELECT tenant_id, attempt_id, claimed_until FROM provatia_claim_deadline(now(), $1)";
-
-    const RELEASE: &'static str = "UPDATE attempt_deadlines SET claimed_until = NULL
-                                   WHERE attempt_id = $1 AND claimed_until = $2";
-
-    const FAIL: &'static str = "UPDATE attempt_deadlines
-                                SET processing_failures = processing_failures + 1,
-                                    claimed_until = now()
-                                        + least($3 * power(2, least(processing_failures, 30)), $4)
-                                WHERE attempt_id = $1 AND claimed_until = $2
-                                RETURNING processing_failures";
+    const TABLE: QueueTable = QueueTable {
+        name: "attempt_deadlines",
+        id: "attempt_id",
+    };
 
     /// Applies the time limits of the claimed attempt that have elapsed, in
     /// a transaction of its tenant, which restoring the attempt does, and
@@ -71,8 +61,8 @@ impl Queue for Deadlines {
             // The problem was logged, with its cause, when it was made.
             Err(_) => return Err(ProcessingFailure::Attempt),
         };
-        // The earliest deadline is claimed first, so one left due would be
-        // claimed again at once, for ever, before every other.
+        // Left due, it would be claimed again at once, for ever, before every
+        // deadline that passed after it.
         if let Some(deadline) = deadline.filter(|deadline| *deadline <= now) {
             log::error(
                 "a deadline is still due once its time limits are applied",
@@ -86,22 +76,23 @@ impl Queue for Deadlines {
         // A deadline that was due though no time limit had elapsed, as the
         // one a delivery's end gives an attempt being completed, is still
         // claimed; one rewritten since the claim is not, and stays.
-        let left = match deadline {
-            Some(deadline) => sqlx::query(
-                "UPDATE attempt_deadlines
-                 SET due_at = $3, claimed_until = NULL, processing_failures = 0
-                 WHERE attempt_id = $1 AND claimed_until = $2",
-            )
-            .bind(attempt)
-            .bind(lease.held())
-            .bind(deadline),
-            None => sqlx::query(
-                "DELETE FROM attempt_deadlines WHERE attempt_id = $1 AND claimed_until = $2",
-            )
-            .bind(attempt)
-            .bind(lease.held()),
-        };
-        left.execute(&mut *transaction).await?;
+        match deadline {
+            Some(deadline) => {
+                sqlx::query(
+                    "UPDATE attempt_deadlines
+                     SET due_at = $3, claimed_until = NULL, processing_failures = 0
+                     WHERE attempt_id = $1 AND claimed_until = $2",
+                )
+                .bind(attempt)
+                .bind(lease.held())
+                .bind(deadline)
+                .execute(&mut *transaction)
+                .await?;
+            }
+            None => {
+                lease.delete(&mut transaction).await?;
+            }
+        }
         transaction.commit().await?;
         Ok(())
     }

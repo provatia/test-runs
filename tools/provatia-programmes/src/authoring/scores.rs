@@ -106,6 +106,8 @@ impl Outcomes {
                 values.insert(identifier.to_owned(), score);
             }
         }
+        // The totals of the forms of the test, of which a candidate chose one.
+        let mut of_forms = Vec::new();
         let rules = named(document, "qti-outcome-processing").flat_map(Element::elements);
         for rule in rules {
             let identifier = attribute(rule, "identifier");
@@ -113,6 +115,14 @@ impl Outcomes {
             let value = match rule.name.local.as_str() {
                 "qti-outcome-condition" if uses(rule, CHOSEN) => {
                     outcomes.chosen.push(raw(rule));
+                    let cases = rule.elements();
+                    for set in cases.flat_map(|case| named(case, "qti-set-outcome-value")) {
+                        let given = set.elements().next().ok_or("a rule computes nothing")?;
+                        if given.name.local != "qti-null" {
+                            let of = attribute(set, "identifier").to_owned();
+                            of_forms.push((of, value(given, &values, items)?));
+                        }
+                    }
                     continue;
                 }
                 // Adds the points of one answer to a score, unless a trait
@@ -151,17 +161,17 @@ impl Outcomes {
             values.insert(identifier.to_owned(), value);
         }
         for (identifier, declaration) in declared {
-            let Some(value) = values.remove(identifier) else {
-                if attribute(declaration, "base-type") == "boolean" {
-                    continue;
-                }
+            let of_forms = of_forms.iter().filter(|(of, _)| of == identifier);
+            let mut given: Vec<Value> = of_forms.map(|(_, value)| value.clone()).collect();
+            given.extend(values.remove(identifier));
+            if given.is_empty() && attribute(declaration, "base-type") != "boolean" {
                 return Err(format!("the outcome {identifier} is set by no rule").into());
-            };
+            }
             let is_read = attribute(declaration, "view") == "candidate";
-            outcomes.scores.push(Score {
+            outcomes.scores.extend(given.into_iter().map(|value| Score {
                 value,
                 label: is_read.then(|| attribute(declaration, "interpretation").to_owned()),
-            });
+            }));
         }
         Ok(outcomes)
     }

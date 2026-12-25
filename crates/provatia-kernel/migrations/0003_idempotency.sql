@@ -25,8 +25,10 @@ CREATE POLICY tenant_isolation ON idempotency_keys
     USING (tenant_id = (SELECT provatia_current_tenant()))
     WITH CHECK (tenant_id = (SELECT provatia_current_tenant()));
 
--- The number of a version is known only once the key is claimed.
-GRANT SELECT, INSERT, UPDATE (version), DELETE ON idempotency_keys TO provatia_tenant;
+-- A request claims an expired key anew, and the number of a version is known
+-- only once the key is claimed.
+GRANT SELECT, INSERT, UPDATE (request_hash, resource_id, version, created_at), DELETE
+    ON idempotency_keys TO provatia_tenant;
 
 -- The operator's keys, apart from every tenant's. Only the database named
 -- main uses it.
@@ -39,4 +41,5 @@ CREATE TABLE operator_idempotency_keys (
 
 CREATE INDEX operator_idempotency_keys_created_at ON operator_idempotency_keys (created_at);
 
-GRANT SELECT, INSERT, DELETE ON operator_idempotency_keys TO provatia_directory;
+GRANT SELECT, INSERT, UPDATE (request_hash, resource_id, created_at), DELETE
+    ON operator_idempotency_keys TO provatia_directory;

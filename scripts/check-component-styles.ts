@@ -25,8 +25,8 @@ import {
   placeOf,
   read,
   report,
-  type TrackedFile,
-  trackedFiles,
+  type RepositoryFile,
+  repositoryFiles,
   without,
 } from "./lib/workspace.ts";
 
@@ -47,6 +47,12 @@ const RINGS =
   /^packages\/(?:tokens\/src\/parts\/(?:focus|frame)\.css|player-components\/src\/highlights\/highlights\.ts)$/;
 
 /**
+ * The component whose frame is as high as the page's viewport, by which the
+ * content in it is to size itself, and which no token gives.
+ */
+const VIEWPORT_FRAME = "/portable-custom-interaction.ts";
+
+/**
  * What a value may not hold once its tokens are taken out. `currentColor` is
  * none of it: it is the token that gives the text its colour.
  */
@@ -58,7 +64,7 @@ const STYLE_ELSEWHERE =
   /\bstyle=|\.style\b|\bunsafeCSS\b|setAttribute\(\s*"style"/g;
 
 /** The stylesheets `file` holds: the file, or its `css` templates. */
-function stylesheets({ path, text }: TrackedFile): string {
+function stylesheets({ path, text }: RepositoryFile): string {
   if (path.endsWith(".css")) {
     return text;
   }
@@ -74,10 +80,6 @@ function stylesheets({ path, text }: TrackedFile): string {
   return found;
 }
 
-/** The packages whose controls wear the parts. */
-const INTERFACES =
-  /^packages\/(?:player|player-components|staff-interface|candidate-interface)\/src\//;
-
 /** An element that a part draws, with its attributes. */
 const DRAWN =
   /<(button|select|input|textarea|dialog|table)\b(?:=>|[^<>]|<(?![a-z/]))*/g;
@@ -90,10 +92,7 @@ const PARTLESS: readonly (readonly [RegExp, string])[] = [
 ];
 
 /** The controls, dialogs, and tables of `file` that wear no part. */
-export function partFindings({ path, text }: TrackedFile): Finding[] {
-  if (!INTERFACES.test(path)) {
-    return [];
-  }
+export function partFindings({ path, text }: RepositoryFile): Finding[] {
   // The examples of the comments are a host's own.
   const code = without(COMMENT, text);
   return [
@@ -115,7 +114,7 @@ export function partFindings({ path, text }: TrackedFile): Finding[] {
 
 /** The styles of `file` that no token of `tokens` gives. */
 export function styleFindings(
-  file: TrackedFile,
+  file: RepositoryFile,
   tokens: ReadonlySet<string>,
 ): Finding[] {
   const css = without(COMMENT, stylesheets(file));
@@ -124,9 +123,11 @@ export function styleFindings(
   );
   return [
     ...declarations.flatMap(({ index, 1: property = "", 2: value = "" }) => {
-      const rest = value.replace(TOKEN, (reference, name: string) =>
-        tokens.has(name) ? "" : reference,
-      );
+      const rest = value
+        .replace(TOKEN, (reference, name: string) =>
+          tokens.has(name) ? "" : reference,
+        )
+        .replace(file.path.endsWith(VIEWPORT_FRAME) ? "100vh" : "", "");
       const literal =
         LITERAL.exec(rest)?.[0] ??
         (/^(?:font|font-size|line-height)$/.exec(property) &&
@@ -157,7 +158,7 @@ if (import.meta.main) {
     ),
   );
   report(
-    trackedFiles(
+    repositoryFiles(
       /^(?:packages\/[^/]+|crates\/provatia-lti-tool)\/src\/.+\.(?:css|tsx?)$/,
     )
       .filter(({ path }) => !DOCUMENT_STYLES.test(path))

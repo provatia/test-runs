@@ -335,8 +335,8 @@ struct IssuedCredential {
                    or reaches its expiry time. A second one that starts attempts is refused unless the body says that \
                    two are wanted, since whoever holds it starts attempts in every delivery of the tenant, those of \
                    the other client included. Only this response holds its secret. The credential is committed before \
-                   the idempotency key, so a request answered with `internal_error` may have issued a credential whose \
-                   secret no response held, which the tenant's list of credentials shows.",
+                   the idempotency key, so a request answered with `internal_error` or `temporarily_unavailable` may \
+                   have issued a credential whose secret no response held, which the tenant's list of credentials shows.",
     params(
         ("tenant" = TenantId, Path, description = "The tenant"),
         ("Idempotency-Key" = Option<String>, Header, nullable = false, description = "Makes a repeated request issue nothing; see the API conventions"),

@@ -23,6 +23,9 @@ use crate::marking;
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, ToSchema)]
 #[schema(as = AwaitedOfStaff)]
 pub(crate) struct Awaited {
+    /// Whether an access code of it was accepted, for an entry that is not
+    /// withdrawn: until then its codes are to be handed out.
+    codes_used: bool,
     /// The entries that wait for admission.
     #[schema(minimum = 0)]
     entries_waiting: i64,
@@ -50,6 +53,7 @@ pub(crate) async fn count(
     held: &[Scope],
     examinations: &[ExaminationId],
 ) -> Result<impl Fn(ExaminationId) -> Awaited + use<>, sqlx::Error> {
+    let used = entries::list_used(transaction, examinations).await?;
     let entries = entries::count_awaiting(transaction, examinations).await?;
     let (marks, reads) = (
         held.contains(&Scope::MarksWrite),
@@ -71,6 +75,7 @@ pub(crate) async fn count(
             .get(&examination)
             .and_then(|standing| standing.last.as_ref()?.refused.as_ref());
         Awaited {
+            codes_used: used.contains(&examination),
             entries_waiting: counted.waiting,
             responses_to_mark: marks.then(|| responses.get(&examination).copied().unwrap_or(0)),
             entries_unreleased: reads.then_some(counted.unreleased),

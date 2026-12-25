@@ -1,6 +1,5 @@
 {
-  "title": "An external score supplied for an item of an ended session whose test SCORE sums the item scores is included in the test SCORE, and the items presented are unchanged",
-  "features": ["T-9", "T-1", "I-2"],
+  "title": "External scores supplied into an ended session, for an item and then for an outcome of the test, are included in the test SCORE that sums them, and the items presented are unchanged",
   "sources": [
     {
       "document": "QTI 3.0.1 information model",
@@ -18,7 +17,11 @@
       "quote": "Only variables with single cardinality are considered, all NULL values are ignored."
     }
   ],
-  "scenarios": ["qti/test-processing#External score after the test"],
+  "interpretations": ["INT-096"],
+  "scenarios": [
+    "qti/test-processing#External score after the test",
+    "qti/test-processing#Rules read the external score"
+  ],
   "subject": {
     "test": "test.xml"
   },
@@ -160,6 +163,35 @@
                 }
               },
               "awaitingExternalScore": []
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T11:10:00Z",
+      "input": {
+        "type": "externalScore",
+        "outcome": "ORAL",
+        "value": {
+          "base": {
+            "float": 5
+          }
+        }
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "ORAL": {
+              "base": {
+                "float": 5
+              }
+            },
+            "SCORE": {
+              "base": {
+                "float": 8
+              }
             }
           }
         }

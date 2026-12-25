@@ -9,7 +9,7 @@ use std::num::NonZeroU32;
 
 use provatia_qti::Identifier;
 
-use super::{Exposure, ItemKey, TestContent, TestInputError, TestSession};
+use super::{ItemKey, TestContent, TestInputError, TestSession};
 use crate::random::Random;
 use crate::time::Timestamp;
 
@@ -222,9 +222,8 @@ pub(crate) struct ItemMember {
 #[derive(Debug, Clone)]
 pub(crate) struct SectionMember {
     pub(crate) placement: Placement,
-    /// Whether its members are shuffled with those of the section that
-    /// holds it, as one block when this is false: an invisible section with
-    /// `keep-together="false"` mixes them.
+    /// Whether the section that holds it orders it as one block, and not its
+    /// members among its own.
     pub(crate) kept_together: bool,
     /// How many of its members a session selects, and whether a member may
     /// be selected more than once; `None` selects each once.
@@ -266,13 +265,11 @@ pub(crate) struct Selection {
 /// each numbered when `numbered` holds for its reference, as the item
 /// references of a section that selects with replacement are: the n-th
 /// instance of its reference has the number n. Every random choice is drawn
-/// from `random`, and each selection without replacement within `exposure`,
-/// if any.
+/// from `random`.
 pub(crate) fn assemble(
     parts: &[PartPlan],
     numbered: impl Fn(&Identifier) -> bool,
     random: &Random,
-    exposure: Option<&Exposure>,
 ) -> Assembled {
     let mut counts: BTreeMap<Identifier, u32> = BTreeMap::new();
     let mut assembled = Assembled {
@@ -292,7 +289,7 @@ pub(crate) fn assemble(
                     position: assembled.items.len(),
                 });
             }
-            let references = blocks_of(member, random, exposure)
+            let references = blocks_of(member, random)
                 .into_iter()
                 .flat_map(|block| block.references);
             for reference in references {
@@ -350,7 +347,7 @@ struct Block {
 /// The blocks `member` stands for once its section's rules are applied: one
 /// for an item or a section kept together, or those of a section that mixes
 /// its members with those of the section that holds it.
-fn blocks_of(member: &Member, random: &Random, exposure: Option<&Exposure>) -> Vec<Block> {
+fn blocks_of(member: &Member, random: &Random) -> Vec<Block> {
     match member {
         // A CAT engine gives the items of an adaptive section.
         Member::Section(SectionMember {
@@ -361,7 +358,7 @@ fn blocks_of(member: &Member, random: &Random, exposure: Option<&Exposure>) -> V
             fixed: item.placement.fixed,
         }],
         Member::Section(section) => {
-            let blocks = section_blocks(section, random, exposure);
+            let blocks = section_blocks(section, random);
             if section.kept_together {
                 vec![Block {
                     references: blocks
@@ -379,14 +376,10 @@ fn blocks_of(member: &Member, random: &Random, exposure: Option<&Exposure>) -> V
 
 /// The blocks of `section`'s members its selection selects, in the order its
 /// ordering arranges them.
-fn section_blocks(
-    section: &SectionMember,
-    random: &Random,
-    exposure: Option<&Exposure>,
-) -> Vec<Block> {
-    let mut blocks: Vec<Block> = selected(section, random, exposure)
+fn section_blocks(section: &SectionMember, random: &Random) -> Vec<Block> {
+    let mut blocks: Vec<Block> = selected(section, random)
         .into_iter()
-        .flat_map(|member| blocks_of(member, random, exposure))
+        .flat_map(|member| blocks_of(member, random))
         .collect();
     if section.shuffled {
         random.shuffle_unfixed(&mut blocks, |block| block.fixed);
@@ -397,14 +390,8 @@ fn section_blocks(
 /// The members of `section` its selection selects, in document order: each
 /// required member, and as many others as the selection's count leaves,
 /// drawn once each, or, with replacement, drawn from every member each
-/// time. Without a selection, every member is selected once. Without
-/// replacement and within `exposure`, the others are drawn first among the
-/// members within its limit and then among those fewest sessions drew.
-fn selected<'s>(
-    section: &'s SectionMember,
-    random: &Random,
-    exposure: Option<&Exposure>,
-) -> Vec<&'s Member> {
+/// time. Without a selection, every member is selected once.
+fn selected<'s>(section: &'s SectionMember, random: &Random) -> Vec<&'s Member> {
     let members = &section.members;
     let Some(selection) = section.selection else {
         return members.iter().collect();
@@ -428,17 +415,6 @@ fn selected<'s>(
         }
     } else {
         random.shuffle_unfixed(&mut others, |_| false);
-        if let Some(exposure) = exposure {
-            // A stable sort keeps the shuffled order among the members within
-            // the limit, and among those drawn as often as each other.
-            let within = exposure.sessions_allowed();
-            others.sort_by_key(|index| {
-                let drawn = members
-                    .get(*index)
-                    .map_or(0, |member| drawn(member, exposure));
-                if drawn < within { 0 } else { drawn }
-            });
-        }
         chosen.extend(others.into_iter().take(left));
     }
     chosen.sort_unstable();
@@ -446,20 +422,6 @@ fn selected<'s>(
         .into_iter()
         .filter_map(|index| members.get(index))
         .collect()
-}
-
-/// How many earlier sessions drew `member`: those that drew its item, or,
-/// for a section, its item drawn most.
-fn drawn(member: &Member, exposure: &Exposure) -> u64 {
-    match member {
-        Member::Item(item) => exposure.drawn.get(&item.reference).copied().unwrap_or(0),
-        Member::Section(section) => section
-            .members
-            .iter()
-            .map(|member| drawn(member, exposure))
-            .max()
-            .unwrap_or(0),
-    }
 }
 
 /// The position of each key of `keys`.
@@ -508,7 +470,7 @@ mod tests {
             identifier: Identifier::from_static("P"),
             members: vec![Member::Section(section.clone())],
         }];
-        assemble(&parts, |_| false, &Random::new(seed), None)
+        assemble(&parts, |_| false, &Random::new(seed))
             .items
             .into_iter()
             .map(|key| key.to_string())

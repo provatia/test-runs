@@ -1,8 +1,8 @@
-//! What there is to mark: the examinations that have responses to mark,
-//! and, for one of them, each item's responses, each counted by where it
-//! stands (`specs/platform/marking` "Examinations to mark" and "Marking
-//! progress"). A marker reads neither an examination's entries nor its
-//! window.
+//! What there is to mark for the marker who asks: the examinations that have
+//! responses they can mark, and, for one of them, each item's responses, each
+//! counted by where it stands for them (`specs/platform/marking`
+//! "Examinations to mark" and "Marking progress"). A marker reads neither an
+//! examination's entries nor its window.
 
 use std::collections::BTreeMap;
 
@@ -24,18 +24,24 @@ use crate::examinations::{self, ExaminationQuery};
 use crate::id::ExaminationId;
 use crate::state::ApiState;
 
-/// Responses to mark, counted by where they stand.
+/// Responses to mark, each counted once, by where it stands for the one who
+/// asks.
 #[derive(Debug, Default, Serialize, ToSchema)]
 struct ResponseCounts {
     /// Those no marker has marked.
     #[schema(minimum = 0)]
     awaiting_first_mark: i64,
-    /// Those one of two markers has marked.
+    /// Those one of two markers has marked, another than the one who asks.
     #[schema(minimum = 0)]
     awaiting_second_mark: i64,
-    /// Those whose two marks await an adjudicator.
+    /// Those whose two marks, neither of the one who asks, await an
+    /// adjudicator.
     #[schema(minimum = 0)]
     awaiting_adjudication: i64,
+    /// Those the one who asks has marked, which await the mark or the
+    /// adjudication of another.
+    #[schema(minimum = 0)]
+    awaiting_others: i64,
     /// Those whose scores are final.
     #[schema(minimum = 0)]
     settled: i64,
@@ -45,6 +51,7 @@ impl ResponseCounts {
     /// Adds the responses `counted` counts.
     const fn add(&mut self, counted: &CountedResponses) {
         let count = match counted.state {
+            _ if counted.awaits_another => &mut self.awaiting_others,
             ResponseState::AwaitingFirst => &mut self.awaiting_first_mark,
             ResponseState::AwaitingSecond => &mut self.awaiting_second_mark,
             ResponseState::AwaitingAdjudication => &mut self.awaiting_adjudication,
@@ -54,7 +61,7 @@ impl ResponseCounts {
     }
 }
 
-/// An examination that has a response awaiting a mark.
+/// An examination that has a response the one who asks can mark.
 #[derive(Debug, Serialize, ToSchema)]
 pub(crate) struct ExaminationToMark {
     /// Its identifier.
@@ -109,9 +116,10 @@ fn grouped<K: Ord>(
     operation_id = "list_examinations_to_mark",
     tag = "marking",
     summary = "List the examinations to mark",
-    description = "Each examination that has a response awaiting a mark, oldest first, a page at a time, with its \
-                   title and every response of it counted by where it stands, and nothing of its entries or its \
-                   window.",
+    description = "Each examination that has a response the marker who asks can mark or adjudicate, oldest first, a \
+                   page at a time, with its title and every response of it counted by where it stands, and nothing \
+                   of its entries or its window. A marker marks a response once, so those they have marked await \
+                   another.",
     params(PageQuery),
     responses(
         (status = 200, description = "A page of the examinations to mark", body = Page<ExaminationToMark>),
@@ -133,9 +141,10 @@ pub(crate) async fn examinations_to_mark(
         Scope::MarksWrite,
     )
     .await?;
-    let to_mark = super::list_examinations_to_mark(&mut transaction, Some(page)).await?;
+    let marker = authenticated.staff_actor();
+    let to_mark = super::list_examinations_to_mark(&mut transaction, marker, page).await?;
     let to_mark = page.page(to_mark, |examination| examination.uuid().as_u128());
-    let counted = super::list_counts(&mut transaction, &to_mark.data).await?;
+    let counted = super::list_counts(&mut transaction, marker, &to_mark.data).await?;
     let examinations = examinations::list(
         &mut transaction,
         &ExaminationQuery {
@@ -174,7 +183,7 @@ pub(crate) async fn examinations_to_mark(
     summary = "Read the progress of an examination's marking",
     description = "Each item of the examination that has responses to mark, by its key in the test, with its \
                    number there, when the order of the test is the same for everyone, its title, and its \
-                   responses counted by where they stand.",
+                   responses counted by where they stand for the marker who asks.",
     params(("examination" = ExaminationId, Path, description = "The examination")),
     responses(
         (status = 200, description = "The progress of the examination's marking", body = MarkingProgress),
@@ -195,7 +204,8 @@ pub(crate) async fn marking_progress(
     )
     .await?;
     let examination = found(&mut transaction, examination).await?;
-    let counted = super::list_counts(&mut transaction, &[examination.id]).await?;
+    let marker = authenticated.staff_actor();
+    let counted = super::list_counts(&mut transaction, marker, &[examination.id]).await?;
     transaction.commit().await?;
     Ok(Json(MarkingProgress {
         title: examination.settings.title.into(),

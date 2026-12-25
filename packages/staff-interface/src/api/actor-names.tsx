@@ -19,6 +19,7 @@ import {
   useState,
 } from "react";
 
+import { isNamed } from "../language/named.ts";
 import type { Strings } from "../locales/locale.ts";
 import { useStrings } from "../locales/localization.tsx";
 import { readEvery } from "./api.ts";
@@ -159,8 +160,8 @@ export function ActorName({
   const { actors } = useStrings();
   return (
     names.get(actor) ??
-    (Object.hasOwn(actors, actor) ? (
-      actors[actor as keyof typeof actors]
+    (isNamed(actors, actor) ? (
+      actors[actor]
     ) : actor.startsWith(STAFF_MEMBER) ? (
       actors.colleague
     ) : (

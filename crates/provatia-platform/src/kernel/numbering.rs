@@ -28,9 +28,13 @@ const EXPECTED_NUMBERINGS: usize = 512;
 /// An organisation, a test of its tenant, and the number of a version.
 type Key = (OrganizationId, String, u32);
 
-/// The numbers of the items of a version of a test, by their keys.
+/// The numbers of the items of a version of a test, by their keys, and how
+/// many questions an attempt at it has, where each has as many.
 #[derive(Debug, Default)]
-pub(crate) struct Numbering(HashMap<String, u32>);
+pub(crate) struct Numbering {
+    numbers: HashMap<String, u32>,
+    questions: Option<u32>,
+}
 
 impl Numbering {
     /// The numbering of the test that `document` holds: the number of the
@@ -44,6 +48,7 @@ impl Numbering {
         let Ok(test) = AssessmentTest::read(document) else {
             return Self::default();
         };
+        let count = question_count(&test, questions);
         let mut keys = Vec::new();
         let is_fixed = test.test_parts.iter().all(|part| {
             // QTI ignores the rules within a part navigated in nonlinear mode.
@@ -55,7 +60,10 @@ impl Numbering {
                 })
         });
         if !is_fixed {
-            return Self::default();
+            return Self {
+                numbers: HashMap::new(),
+                questions: count,
+            };
         }
         let mut next = 1;
         let numbered = keys.into_iter().filter_map(|key| {
@@ -66,12 +74,20 @@ impl Numbering {
                 .unwrap_or(1);
             (next > number).then_some((key, number))
         });
-        Self(numbered.collect())
+        Self {
+            numbers: numbered.collect(),
+            questions: count,
+        }
+    }
+
+    /// How many questions an attempt at the test has, where each has as many.
+    pub(crate) fn questions(&self) -> Option<u32> {
+        self.questions
     }
 
     /// The number of the item `key`, if it has one.
     pub(crate) fn get(&self, key: &str) -> Option<u32> {
-        self.0.get(key).copied()
+        self.numbers.get(key).copied()
     }
 }
 
@@ -110,6 +126,63 @@ fn add_fixed(section: &AssessmentSection, is_linear: bool, keys: &mut Vec<String
         })
 }
 
+/// How many questions an attempt at `test` has, `questions` giving those of
+/// an item as in [`Numbering::of`]; `None` where attempts may differ in it: a
+/// rule may pass over an item, a CAT engine chooses them, a section draws
+/// among members of different sizes, or a section is in a document of its own.
+fn question_count(test: &AssessmentTest, questions: &BTreeMap<QtiIdentifier, u32>) -> Option<u32> {
+    test.test_parts
+        .iter()
+        .map(|part| {
+            let is_linear = part.navigation_mode == NavigationMode::Linear;
+            if may_pass_over(&part.controls) {
+                return None;
+            }
+            part.sections
+                .iter()
+                .map(|section| match section {
+                    TestPartSection::Section(section) => count_in(section, is_linear, questions),
+                    TestPartSection::SectionRef(_) => None,
+                })
+                .sum::<Option<u32>>()
+        })
+        .sum()
+}
+
+/// As [`question_count`], of `section` in a part that is navigated in linear
+/// mode where `is_linear`.
+fn count_in(
+    section: &AssessmentSection,
+    is_linear: bool,
+    questions: &BTreeMap<QtiIdentifier, u32>,
+) -> Option<u32> {
+    if is_linear && may_pass_over(&section.controls) {
+        return None;
+    }
+    let mut members = section.members.iter().map(|member| match member {
+        SectionMember::ItemRef(item) if is_linear && may_pass_over(&item.controls) => None,
+        SectionMember::ItemRef(item) => {
+            let key = QtiIdentifier::from(item.identifier.as_str().to_owned());
+            Some(questions.get(&key).copied().unwrap_or(1))
+        }
+        SectionMember::Section(section) => count_in(section, is_linear, questions),
+        SectionMember::SectionRef(_) | SectionMember::Include(_) => None,
+    });
+    match &section.assembly {
+        SectionAssembly::Adaptive(_) => None,
+        SectionAssembly::Rules { selection, .. } => match selection {
+            None => members.sum(),
+            Some(selection) => {
+                let first = members.next()??;
+                let drawn = u32::try_from(*selection.select.value()).ok()?;
+                members
+                    .all(|other| other == Some(first))
+                    .then(|| first.saturating_mul(drawn))
+            }
+        },
+    }
+}
+
 /// The numberings an instance keeps, since a version never changes, the
 /// least used making way for another.
 #[derive(Debug)]
@@ -139,6 +212,17 @@ impl Numberings {
         };
         self.0.get_or_insert_async(&key, Box::pin(read)).await
     }
+
+    /// The numbering of the version `version` of `test`, of the tenant of
+    /// `organization`, when it is kept.
+    pub(crate) fn kept_of_test(
+        &self,
+        organization: OrganizationId,
+        (test, version): (&TestId, u32),
+    ) -> Option<Arc<Numbering>> {
+        self.0
+            .get(&(organization, test.as_str().to_owned(), version))
+    }
 }
 
 impl Default for Numberings {
@@ -154,7 +238,7 @@ struct Bytes;
 impl Weighter<Key, Arc<Numbering>> for Bytes {
     fn weight(&self, (_, id, _): &Key, numbering: &Arc<Numbering>) -> u64 {
         let keys: usize = numbering
-            .0
+            .numbers
             .keys()
             .map(|key| size_of::<(String, u32)>() + key.len())
             .sum();
@@ -210,6 +294,29 @@ mod tests {
             [Some(1), Some(2), Some(3), Some(4)]
         );
         assert_eq!(numbered(&test("")).get("NONE"), None);
+    }
+
+    /// platform/admission#Questions that attempts are given as many of
+    /// platform/admission#Questions that attempts differ in
+    #[test]
+    fn a_test_has_a_number_of_questions_where_every_attempt_has_as_many() {
+        let several = |key: &str| BTreeMap::from([(QtiIdentifier::from(key.to_owned()), 10)]);
+        let count = |rules: &str, of: &str| Numbering::of(&test(rules), &several(of)).questions();
+
+        assert_eq!(count("", "MOONS"), Some(13));
+        assert_eq!(
+            count(r#"<qti-ordering shuffle="true"/>"#, "MOONS"),
+            Some(13)
+        );
+        assert_eq!(count(r#"<qti-selection select="1"/>"#, "DUST"), Some(12));
+        assert_eq!(count(r#"<qti-selection select="1"/>"#, "MOONS"), None);
+        assert_eq!(
+            count(
+                r#"<qti-pre-condition><qti-base-value base-type="boolean">true</qti-base-value></qti-pre-condition>"#,
+                "MOONS"
+            ),
+            None
+        );
     }
 
     /// platform/marking#Essay after an item of several questions

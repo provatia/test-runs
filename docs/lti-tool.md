@@ -34,9 +34,12 @@ The tool takes resource link launches and deep linking requests of LTI 1.3, and 
 
 ## Learning platforms
 
+Once the installation [has the tool](installing.md#the-lti-tool), its operator registers each learning platform:
+
 ```sh
-installation run --rm --no-deps --no-TTY lti-tool platform register --issuer https://platform.example \
-  --client-id provatia-tool --deployment-id deployment-1 --key-set-url https://platform.example/jwks \
+installation/installation.sh compose run --rm --no-deps --no-TTY lti-tool platform register \
+  --issuer https://platform.example --client-id provatia-tool --deployment-id deployment-1 \
+  --key-set-url https://platform.example/jwks \
   --authorization-url https://platform.example/authorize --token-url https://platform.example/token < credential.txt
 ```
 
@@ -67,12 +70,12 @@ Every other command names a registration by `--issuer`, and by `--client-id` whe
 The tool shows teachers every test and open delivery of its tenant, and starts an attempt for each learner they send, with no access code and no invigilator. So the tests of courses stand in a tenant of their own, beside the one that holds the examinations. The operator creates it, with a credential for the tool and one to store tests with:
 
 ```sh
-courses=$(installation run --rm --no-deps kernel tenant create --name "Example School, courses")
-installation run --rm --no-deps kernel credential issue --tenant "$courses" --scope content:read \
-  --scope deliveries:read --scope deliveries:write --scope attempts:read --scope attempts:write \
-  --scope events:read --scope results:read > credential.txt
-installation run --rm --no-deps kernel credential issue --tenant "$courses" --scope content:read \
-  --scope content:write --scope deliveries:read --scope deliveries:write > courses.txt
+courses=$(installation/installation.sh compose run --rm --no-deps kernel tenant create --name "Example School, courses")
+installation/installation.sh compose run --rm --no-deps kernel credential issue --tenant "$courses" \
+  --scope content:read --scope deliveries:read --scope deliveries:write --scope attempts:read \
+  --scope attempts:write --scope events:read --scope results:read > credential.txt
+installation/installation.sh compose run --rm --no-deps kernel credential issue --tenant "$courses" \
+  --scope content:read --scope content:write --scope deliveries:read --scope deliveries:write > courses.txt
 ```
 
 Then, for each test that courses are to have:

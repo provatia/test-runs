@@ -25,9 +25,6 @@ CREATE TABLE deliveries (
     -- are warned.
     time_warning_minutes integer   NOT NULL
                        CHECK (time_warning_minutes BETWEEN 1 AND 60),
-    -- The share of its attempts, in per cent, that may draw an item while
-    -- enough others remain; NULL for a delivery that draws without a limit.
-    exposure_limit_percent integer CHECK (exposure_limit_percent BETWEEN 1 AND 99),
     -- How many seconds the breaks of one attempt may take together; NULL for
     -- a delivery whose breaks only the attempt's end limits.
     break_seconds      integer     CHECK (break_seconds BETWEEN 0 AND 86400),
@@ -83,19 +80,6 @@ CREATE TABLE delivery_replacements (
 -- Deleting an item finds the rescorings that name its versions.
 CREATE INDEX delivery_replacements_item ON delivery_replacements (tenant_id, item_id, item_version);
 
--- How many attempts of a delivery with an exposure limit have started, and
--- how many of them drew the item of each item reference, an object of
--- counts by reference. A start locks the row FOR UPDATE, so that attempts
--- started at once are drawn one after another.
-CREATE TABLE delivery_exposures (
-    tenant_id   uuid    NOT NULL,
-    delivery_id uuid    NOT NULL,
-    attempts    integer NOT NULL DEFAULT 0 CHECK (attempts >= 0),
-    drawn       jsonb   NOT NULL DEFAULT '{}',
-    PRIMARY KEY (tenant_id, delivery_id),
-    FOREIGN KEY (tenant_id, delivery_id) REFERENCES deliveries (tenant_id, delivery_id)
-);
-
 -- The queue of deliveries' ends: a row for each delivery whose end the
 -- kernel has not applied, which a worker of any instance claims once it has
 -- passed, for the time of its lease, and processes in a transaction of the
@@ -110,13 +94,17 @@ CREATE TABLE delivery_ends (
     -- claims it after, as when the first stopped.
     claimed_until timestamptz,
     -- How many times in a row its processing has failed: the kernel holds
-    -- the row back, through `claimed_until`, as it holds back a deadline.
+    -- the row back, through `claimed_until`, for longer each time.
     processing_failures integer NOT NULL DEFAULT 0 CHECK (processing_failures >= 0),
     PRIMARY KEY (tenant_id, delivery_id),
     FOREIGN KEY (tenant_id, delivery_id) REFERENCES deliveries (tenant_id, delivery_id)
 );
 
 CREATE INDEX delivery_ends_due ON delivery_ends (due_at);
+-- A claim takes the row it may claim longest, of those that failed or of
+-- those that did not.
+CREATE INDEX delivery_ends_claims
+    ON delivery_ends ((processing_failures > 0), greatest(due_at, claimed_until));
 
 -- The delivery list finds the deliveries in one state, or of one test, in
 -- order of identifier; deleting a test finds the deliveries of its versions.
@@ -139,12 +127,6 @@ CREATE POLICY tenant_isolation ON delivery_ends
     USING (tenant_id = (SELECT provatia_current_tenant()))
     WITH CHECK (tenant_id = (SELECT provatia_current_tenant()));
 
-ALTER TABLE delivery_exposures ENABLE ROW LEVEL SECURITY;
-ALTER TABLE delivery_exposures FORCE ROW LEVEL SECURITY;
-CREATE POLICY tenant_isolation ON delivery_exposures
-    USING (tenant_id = (SELECT provatia_current_tenant()))
-    WITH CHECK (tenant_id = (SELECT provatia_current_tenant()));
-
 ALTER TABLE delivery_replacements ENABLE ROW LEVEL SECURITY;
 ALTER TABLE delivery_replacements FORCE ROW LEVEL SECURITY;
 CREATE POLICY tenant_isolation ON delivery_replacements
@@ -156,7 +138,7 @@ CREATE POLICY tenant_isolation ON delivery_replacements
 -- column permits. A replacement never changes, and is deleted with its
 -- delivery.
 GRANT SELECT, INSERT, DELETE ON deliveries, delivery_replacements TO provatia_tenant;
-GRANT SELECT, INSERT, UPDATE, DELETE ON delivery_ends, delivery_exposures TO provatia_tenant;
+GRANT SELECT, INSERT, UPDATE, DELETE ON delivery_ends TO provatia_tenant;
 GRANT UPDATE (title, review_policy, state, ends_at, part_schedule, removal, latest_rescoring,
               rescoring_job, attempts_rescored, attempts_skipped, attempts_remaining,
               rescoring_visited, safe_exam_browser_config_key,

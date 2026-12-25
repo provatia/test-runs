@@ -31,6 +31,14 @@ test("with the keyboard alone, a marker plays a recording, pauses it, and moves 
     .toBeCloseTo(Math.max(0, paused - 10), 1);
 });
 
+test("a recording that the browser cannot play is said to be so, to a screen reader as well, in place of its controls", async () => {
+  const { host, buttons } = player("data:audio/mp4;base64,AAAA");
+  await expect
+    .poll(() => host.querySelector('[role="alert"]')?.textContent)
+    .toBe("This browser cannot play this recording.");
+  expect(buttons()).toEqual([]);
+});
+
 test("a player given another recording while one plays offers to play it", async () => {
   const { audio, place, buttons, replace } = player(RECORDINGS.safari);
   await expect.poll(place).toBe("0:00 of 0:45");

@@ -1,4 +1,5 @@
-import type { ResponseId } from "@provatia/kernel-client";
+import { focusedElement } from "@provatia/browser-testing/shadow-roots";
+import type { QtiValue, ResponseId } from "@provatia/kernel-client";
 import { expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
 
@@ -28,6 +29,70 @@ function messagesOf(component: HTMLElement): string[] {
     (message) => message.textContent,
   );
 }
+
+/** player/rendering#Answer that came too late */
+test.each<{
+  readonly tag:
+    | "provatia-associate-interaction"
+    | "provatia-order-interaction"
+    | "provatia-select-point-interaction";
+  readonly interaction: string;
+  readonly baseType: string;
+  readonly cardinality: string;
+  readonly response: QtiValue;
+  readonly gone: string;
+  readonly next: string;
+}>([
+  {
+    tag: "provatia-associate-interaction",
+    interaction:
+      '<qti-associate-interaction response-identifier="RESPONSE"><qti-simple-associable-choice identifier="A" match-max="1">Mars</qti-simple-associable-choice><qti-simple-associable-choice identifier="B" match-max="1">Phobos</qti-simple-associable-choice></qti-associate-interaction>',
+    baseType: "pair",
+    cardinality: "multiple",
+    response: { list: { pair: [["A", "B"]] } },
+    gone: "#remove-0",
+    next: "button",
+  },
+  {
+    tag: "provatia-order-interaction",
+    interaction:
+      '<qti-order-interaction response-identifier="RESPONSE" min-choices="1" max-choices="2"><qti-simple-choice identifier="A">Mars</qti-simple-choice><qti-simple-choice identifier="B">Venus</qti-simple-choice></qti-order-interaction>',
+    baseType: "identifier",
+    cardinality: "ordered",
+    response: { list: { identifier: ["B"] } },
+    gone: "#remove-1",
+    next: "#add-0",
+  },
+  {
+    tag: "provatia-select-point-interaction",
+    interaction:
+      '<qti-select-point-interaction response-identifier="RESPONSE" max-choices="2"><img src="/orbits.svg" alt="Two planets" width="400" height="200"/></qti-select-point-interaction>',
+    baseType: "point",
+    cardinality: "multiple",
+    response: { list: { point: [[10, 10]] } },
+    gone: "#remove-0",
+    next: '[tabindex="0"]',
+  },
+])(
+  "as a $tag closes without the answer that came too late, the focus goes from a control of that answer to the first control",
+  async ({ tag, interaction, baseType, cardinality, response, gone, next }) => {
+    const { item, component } = await placeInteraction(
+      itemMarkup(
+        interaction,
+        `<qti-response-declaration identifier="RESPONSE" cardinality="${cardinality}" base-type="${baseType}"/>`,
+      ),
+      tag,
+      { responses: { [RESPONSE]: response } },
+    );
+    partOf(component, gone, "control of the answer").focus();
+    item.responses = {};
+    item.readOnly = true;
+    await expect
+      .poll(focusedElement)
+      .toBe(partOf(component, next, "first control"));
+    expect(component.shadowRoot?.querySelector(gone)).toBeNull();
+  },
+);
 
 /**
  * player/shell#Author's message for a broken constraint

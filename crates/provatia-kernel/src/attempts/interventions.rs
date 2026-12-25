@@ -355,18 +355,13 @@ pub(crate) async fn terminate(
     let intervention = Intervention {
         operation: "terminate attempt",
         request: Vec::new(),
-        restore: Restore::All,
+        restore: Restore::Ending,
     };
     intervention
         .apply((&credential, &cache), idempotency_key, id, |attempt| {
             attempt.require_open()?;
             attempt.record.change = PositionChange::Terminated;
-            attempt
-                .session
-                .terminate(&attempt.record.content, timestamp(attempt.record.now))
-                .map_err(|rejection| {
-                    rejected("an open attempt cannot be terminated", &rejection)
-                })?;
+            attempt.terminate()?;
             Ok(Effect::Terminated)
         })
         .await

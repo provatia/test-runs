@@ -18,27 +18,17 @@ use crate::cat_engines::sections;
 use crate::database::{Database, Transaction, tenant_transaction};
 use crate::events::{self, EventActor, EventType, NewEvent, Resource};
 use crate::id::{DeliveryId, TenantId};
-use crate::queue::{Lease, ProcessingFailure, Queue};
+use crate::queue::{Lease, ProcessingFailure, Queue, QueueTable};
 
 /// The queue of the ends of a database's deliveries.
 #[derive(Debug)]
 pub(crate) struct DeliveryEnds;
 
 impl Queue for DeliveryEnds {
-    const NAME: &'static str = "delivery_ends";
-
-    const CLAIM: &'static str =
-        "SELECT tenant_id, delivery_id, claimed_until FROM provatia_claim_delivery_end(now(), $1)";
-
-    const RELEASE: &'static str = "UPDATE delivery_ends SET claimed_until = NULL
-                                   WHERE delivery_id = $1 AND claimed_until = $2";
-
-    const FAIL: &'static str = "UPDATE delivery_ends
-                                SET processing_failures = processing_failures + 1,
-                                    claimed_until = now()
-                                        + least($3 * power(2, least(processing_failures, 30)), $4)
-                                WHERE delivery_id = $1 AND claimed_until = $2
-                                RETURNING processing_failures";
+    const TABLE: QueueTable = QueueTable {
+        name: "delivery_ends",
+        id: "delivery_id",
+    };
 
     /// Applies the end of the claimed delivery, in a transaction of its
     /// tenant, which deletes the row; an end a client moved later since the

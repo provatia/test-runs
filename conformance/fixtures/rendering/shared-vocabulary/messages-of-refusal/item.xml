@@ -44,25 +44,25 @@
     </qti-hotspot-interaction>
     <qti-hottext-interaction response-identifier="HOTTEXT" min-choices="2" max-choices="0" data-min-selections-message="Select two words">
       <qti-prompt>Select the moons.</qti-prompt>
-      <p>Mars has the moons <qti-hottext identifier="Phobos">Phobos</qti-hottext> and <qti-hottext identifier="Deimos">Deimos</qti-hottext>.</p>
+      <p>Mars has the moons <qti-hottext identifier="HottextPhobos">Phobos</qti-hottext> and <qti-hottext identifier="HottextDeimos">Deimos</qti-hottext>.</p>
     </qti-hottext-interaction>
-    <p>The red planet is <qti-inline-choice-interaction response-identifier="INLINE" min-choices="1" data-min-selections-message="Choose a planet"><qti-inline-choice identifier="Mars">Mars</qti-inline-choice><qti-inline-choice identifier="Venus">Venus</qti-inline-choice></qti-inline-choice-interaction>.</p>
+    <p>The red planet is <qti-inline-choice-interaction response-identifier="INLINE" min-choices="1" data-min-selections-message="Choose a planet"><qti-inline-choice identifier="InlineMars">Mars</qti-inline-choice><qti-inline-choice identifier="Venus">Venus</qti-inline-choice></qti-inline-choice-interaction>.</p>
     <qti-match-interaction response-identifier="MATCH" min-associations="2" max-associations="2" data-min-selections-message="Make two matches">
       <qti-prompt>Match each moon with its planet.</qti-prompt>
       <qti-simple-match-set>
-        <qti-simple-associable-choice identifier="Phobos" match-max="1">Phobos</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="MatchPhobos" match-max="1">Phobos</qti-simple-associable-choice>
         <qti-simple-associable-choice identifier="Io" match-max="1">Io</qti-simple-associable-choice>
       </qti-simple-match-set>
       <qti-simple-match-set>
-        <qti-simple-associable-choice identifier="Mars" match-max="1">Mars</qti-simple-associable-choice>
-        <qti-simple-associable-choice identifier="Jupiter" match-max="1">Jupiter</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="MatchMars" match-max="1">Mars</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="MatchJupiter" match-max="1">Jupiter</qti-simple-associable-choice>
       </qti-simple-match-set>
     </qti-match-interaction>
     <qti-order-interaction response-identifier="ORDER" min-choices="2" max-choices="2" data-min-selections-message="Order two planets">
       <qti-prompt>Order the two planets nearest the Sun.</qti-prompt>
-      <qti-simple-choice identifier="Mercury">Mercury</qti-simple-choice>
-      <qti-simple-choice identifier="Venus">Venus</qti-simple-choice>
-      <qti-simple-choice identifier="Earth">Earth</qti-simple-choice>
+      <qti-simple-choice identifier="OrderMercury">Mercury</qti-simple-choice>
+      <qti-simple-choice identifier="OrderVenus">Venus</qti-simple-choice>
+      <qti-simple-choice identifier="OrderEarth">Earth</qti-simple-choice>
     </qti-order-interaction>
     <p>A day on Mars lasts <qti-text-entry-interaction response-identifier="TEXT" pattern-mask="[0-9]{2}" data-patternmask-message="Write a number of two digits"/> hours.</p>
   </qti-item-body>

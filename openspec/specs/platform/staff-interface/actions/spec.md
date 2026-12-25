@@ -7,7 +7,7 @@ Defines how the staff interface takes what a staff member presses and enters: wh
 ## Requirements
 
 ### Requirement: What is said is so
-The staff interface SHALL say that something was done only once the assessment platform has answered that it was, and SHALL give a reason only where the answer gives it. Each press of a row's control SHALL be carried out or be seen not to be, also while an earlier one awaits its answer. An answer that comes once the staff member has gone to another screen SHALL leave them there.
+The staff interface SHALL say that something was done only once the assessment platform has answered that it was, and SHALL give a reason only where the answer gives it. What it says of a link or a secret, such as that it is copied, SHALL hold of the one it shows. Each press of a row's control SHALL be carried out or be seen not to be, also while an earlier one awaits its answer. An answer that comes once the staff member has gone to another screen SHALL leave them there.
 
 #### Scenario: Refused once let in
 - **WHEN** an invigilator refuses a candidate who was admitted since the screen was read, by a colleague or in another tab
@@ -16,6 +16,10 @@ The staff interface SHALL say that something was done only once the assessment p
 #### Scenario: Connection lost after a mark
 - **WHEN** a marker's mark is recorded, and the request for the next response gets no answer
 - **THEN** the interface says that the mark is recorded, and does not say that nothing more is to be marked
+
+#### Scenario: Another link in the place of one copied
+- **WHEN** an administrator copies the reset link of a staff member, and then resets their sign-in again
+- **THEN** the interface shows the second link, and does not say that it is copied
 
 #### Scenario: Answer that comes late
 - **WHEN** a staff member creates a group, the answer takes long, and they go to the candidates meanwhile
@@ -32,6 +36,10 @@ What a staff member entered and has not sent of a test, of an examination or its
 - **WHEN** a marker leaves a response with a comment half written, by the browser's back button, and returns to it
 - **THEN** the mark and the comment are there, in view
 
+#### Scenario: Time half entered
+- **WHEN** an invigilator enters the day 31 alone as the time of an incident, leaves the screen, returns to it, and records the incident
+- **THEN** the 31 is where it was entered, and the incident is refused beside the time
+
 #### Scenario: Signing out with something half entered
 - **WHEN** an administrator who has chosen the test of a new examination, and not created it, chooses to sign out
 - **THEN** the interface says that something is not saved, and signs out only once that is confirmed
@@ -47,6 +55,10 @@ What a staff member entered and has not sent of a new question, a new passage, a
 - **WHEN** a marker closes the browser with a comment half written, and another marker signs in there
 - **THEN** the interface shows them nothing of it, and the browser holds it no longer
 
+#### Scenario: Typed on after signing out in another tab
+- **WHEN** a marker signs out in one tab, and what another tab sends of a comment is refused after that
+- **THEN** the browser holds nothing of the comment
+
 #### Scenario: Question half written
 - **WHEN** an author's browser is killed while the third option of a new question is being typed, and they choose to write a question again in it
 - **THEN** the text, the options, the pictures, and the right one marked are there, with a way to begin anew
@@ -61,6 +73,10 @@ What is entered in one tab SHALL NOT be written over or deleted by another. The 
 #### Scenario: Two tabs with a new question each
 - **WHEN** an author writes a new question in one tab and another in a second, and saves the first
 - **THEN** the second question is still in its tab, and the browser asks before that tab is closed
+
+#### Scenario: Question begun in a tab that was open before
+- **WHEN** two tabs show an empty new question, and an author writes one in the first and then one in the second
+- **THEN** the browser keeps the first, and asks before the second tab is closed
 
 ### Requirement: What is saved is what was entered
 While a question, a passage, a question set, a test, pasted questions, the settings or cohort scores of an examination, a mark, a correction, or a score for a CAT engine are being saved, their fields SHALL take no entry, and what was entered SHALL be there again where the saving is refused. The interface SHALL NOT save or preview a question or a passage while a file chosen for it is still being stored.
@@ -165,6 +181,10 @@ When the API refuses a request, the staff interface SHALL keep what the staff me
 - **WHEN** an invigilator assigned to one room enters a group that holds a candidate of another, on the screen of an examination's candidates or as the examination is created
 - **THEN** the interface says that nobody of the group is entered, since some of its candidates are in rooms the invigilator is not assigned to, and to ask an administrator to enter it
 
+#### Scenario: Candidate already in the other examination
+- **WHEN** an invigilator who reads the interface in Indonesian moves a candidate to an examination that holds them already, or one whom a colleague has moved
+- **THEN** the interface says which of the two it is, in Indonesian, and moves nobody
+
 #### Scenario: Refused package
 - **WHEN** an author imports a package the kernel refuses with 3 diagnostics
 - **THEN** the interface lists the 3 diagnostics, each with its file, line, and column
@@ -182,6 +202,10 @@ Before it terminates an attempt, closes an examination, releases results, erases
 #### Scenario: Releasing results
 - **WHEN** an administrator chooses to release the results of an examination with 29 final results and 1 awaiting marking
 - **THEN** the interface states that 29 results will be released, that 1 will not, and that they cannot be taken back, and releases only when the administrator confirms
+
+#### Scenario: Deleting an examination with score reports
+- **WHEN** an administrator chooses to delete a closed examination of whose results 28 are issued as score reports
+- **THEN** the interface says that whoever checks one of the 28 by its number no longer finds it, and deletes the examination only when the administrator confirms
 
 #### Scenario: Removing the name of someone who left
 - **WHEN** an administrator chooses to remove the name and the address of the deactivated staff member "Budi Santoso"
@@ -277,3 +301,10 @@ Where a second press could do what has no way back, or answer what nobody has re
 #### Scenario: Control reached by the Tab key
 - **WHEN** a staff member presses the Tab key as a dialog opens, and Enter at once
 - **THEN** the control that the Tab key reached is pressed
+
+### Requirement: The second click of a double click
+Where the staff interface has itself moved the focus, as to a dialog or back from one, it SHALL leave out the next click if the browser counts it as the second of a double click, and a tap within 0.5 seconds of the first at the same place. What has come to stand under the pointer is not what the staff member pressed.
+
+#### Scenario: Dialog closed by a double click
+- **WHEN** a staff member double-clicks the answer of a dialog that lies over a control of the page
+- **THEN** the dialog is answered once and closed, and the control beneath it is not pressed

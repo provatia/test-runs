@@ -1,5 +1,5 @@
 {
-  "title": "In a linear test part a move to the next item is accepted after an item whose session lasted its minimum time, and rejected after one submitted before it",
+  "title": "In a linear test part a move to the next item is accepted once the candidate has been at the item for its minimum time, also after a submission before it",
   "features": ["I-16"],
   "sources": [
     {
@@ -22,7 +22,10 @@
     }
   ],
   "interpretations": ["INT-036", "INT-040"],
-  "scenarios": ["qti/test-processing#Minimum time not reached"],
+  "scenarios": [
+    "qti/test-processing#Item submitted before its minimum time",
+    "qti/test-processing#Minimum time not reached"
+  ],
   "subject": {
     "test": "test.xml"
   },
@@ -129,7 +132,7 @@
       }
     },
     {
-      "at": "2026-01-05T09:02:30Z",
+      "at": "2026-01-05T09:02:19Z",
       "input": {
         "type": "navigate",
         "target": "next"
@@ -140,6 +143,21 @@
           "position": {
             "testPart": "P1",
             "item": "I2"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:02:20Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "I3"
           }
         }
       }

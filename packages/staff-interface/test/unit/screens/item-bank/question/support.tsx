@@ -78,7 +78,7 @@ export async function open(path = "/item-bank/questions/new") {
   navigate(path);
   const { host, show } = showScreen(
     <main>
-      <Parts failed="failed">
+      <Parts>
         <Toasts>
           <Shown />
         </Toasts>
@@ -228,6 +228,7 @@ export function contentPage(
         ? {
             title: "Red planet",
             vendor_extensions: [],
+            companion_materials: [],
             misfit_rules: [],
             question_kinds: ["choice"],
             outcomes: [],

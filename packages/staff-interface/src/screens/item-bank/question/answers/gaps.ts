@@ -6,18 +6,18 @@ import {
   type DraftGaps,
   type Fault,
   inOrder,
+  lineFaults,
   lineOf,
   type Place,
   pointsForOf,
   type Stated,
-  undescribed,
   withDrawn,
   withOption,
   written,
 } from "./asked.ts";
 import { bankFaults, bankMember, bankOf, isInBank, withText } from "./bank.ts";
 import { drawnName } from "./names.ts";
-import { acceptedFaults, acceptedMembers } from "./typed.ts";
+import { acceptedFaults, acceptedMembers, acceptedOnce } from "./typed.ts";
 
 /** The characters for which a gap shows dashes, at most. */
 const MAX_DASHES = 20;
@@ -173,7 +173,7 @@ export function gapFaults(
                 } as const,
               ]
             : []),
-        ...undescribed(choices, "choice", at),
+        ...lineFaults(choices, "choice", at),
       ];
     }
     case "from_bank":
@@ -282,7 +282,7 @@ export function gapsOf(question: Stated<"gaps">): Partial<Asked> {
         const [first = ""] = accepted;
         gaps = add(gaps, id, markupOf(first), {
           answer,
-          accepted,
+          accepted: acceptedOnce(accepted),
           ...(gaps.hasDashes && width !== undefined
             ? { dashes: { count: width, for: first } }
             : { width }),

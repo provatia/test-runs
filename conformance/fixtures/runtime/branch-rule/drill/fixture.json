@@ -1,0 +1,126 @@
+{
+  "title": "A section that selects one item reference four times, with a branch rule that exits it, repeats the item until the candidate answers it correctly, and is left with the rest unseen",
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.8.3.2 Branching",
+      "quote": "In most cases, repetition can be achieved by using a section that selects with-replacement up to a suitable upper bound of repitition in combination with a pre-condition or branch-rule that terminates the section early when (or if) a certain outcome has been achieved."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.23 BranchRule Class Description",
+      "quote": "If the expression evaluates to 'true' the test jumps forward to the item, section or part referred to by the target identifier."
+    }
+  ],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "I1[2]"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "C"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:15Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "I1[3]"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:02:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:02:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:02:15Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "I2"
+          }
+        }
+      }
+    }
+  ]
+}

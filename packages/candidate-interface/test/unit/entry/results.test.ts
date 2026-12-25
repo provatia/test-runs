@@ -73,6 +73,7 @@ test("the access code of an entry whose result awaits its choice offers the resu
   expect(held.views.at(-1)).toEqual({
     ...OFFERED,
     end: undefined,
+    endedAt: undefined,
     allSaved: false,
   });
 
@@ -87,6 +88,7 @@ test("the access code of an entry whose result awaits its choice offers the resu
   expect(held.views.at(-1)).toEqual({
     ...ENDED,
     end: undefined,
+    endedAt: undefined,
     allSaved: false,
     chosen: "cancelled",
   });

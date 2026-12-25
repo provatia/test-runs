@@ -4,14 +4,12 @@
 use axum::extract::Path;
 use axum::extract::rejection::PathRejection;
 use axum::http::StatusCode;
-use serde_json::json;
 
 use super::{not_found, pins, versions};
 use crate::api::problem::{ApiCredentialProblems, ApiError, Code, Problem};
 use crate::database::locks::{self, LockMode};
 use crate::database::tenant_transaction;
 use crate::deliveries;
-use crate::events::{self, EventType, NewEvent, Resource};
 use crate::id::{ContentId, ContentKind, DeliveryId, TestId};
 use crate::tenancy::authentication::Credential;
 use crate::tenancy::scope::Scope;
@@ -89,18 +87,6 @@ pub(crate) async fn delete(
         pins::delete_by_test(&mut transaction, TestId::from(id.uuid)).await?;
     }
     versions::delete(&mut transaction, credential.tenant, id.uuid).await?;
-    events::insert(
-        &mut transaction,
-        credential.tenant,
-        NewEvent {
-            kind: EventType::ContentDeleted,
-            actor: credential.actor(),
-            resource: Resource::Content(id),
-            state: json!({}),
-            preview: false,
-        },
-    )
-    .await?;
     transaction.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }

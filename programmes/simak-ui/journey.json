@@ -4,44 +4,65 @@
       "screen": "Before the test",
       "statements": [
         {
-          "statement": "An applicant who has registered and paid takes a test of their device and a simulation of the test before it.",
-          "cites": [
-            {
-              "document": "S2",
-              "at": "first paragraph",
-              "quote": "Peserta yang telah menyelesaikan pendaftaran dan pembayaran wajib mengikuti uji perangkat dan simulasi ujian."
-            },
-            {
-              "document": "S3",
-              "at": "Simulasi Ujian, Catatan Penting",
-              "quote": "Setelah uji perangkat, hindari perubahan besar pada perangkat"
-            }
-          ],
-          "demands": ["device-check-before-start"],
-          "note": "The page of Gelombang 3 asks for the simulation alone, and still speaks of what follows the test of the device."
-        },
-        {
-          "statement": "The candidate opens Safe Exam Browser with the configuration file of the test, downloaded from their dashboard before the day.",
+          "statement": "The candidate downloads Safe Exam Browser and the configuration file of the test from their dashboard before the day, and opens the browser with that file.",
           "cites": [
             {
               "document": "S3",
-              "at": "Panduan Ujian",
+              "at": "4. Ujian, Mekanisme",
               "quote": "Buka file konfigurasi SEB yang digunakan untuk simulasi dan ujian yang telah diunduh di dashboard pendaftaran masing-masing"
             }
           ],
           "demands": ["seb-config-at-start", "seb-config-key"]
         },
         {
+          "statement": "In it they test their camera and the sharing of their screen before the day, and take a simulation of the test.",
+          "cites": [
+            {
+              "document": "GUIDE",
+              "at": "steps of the test of the device",
+              "quote": "Klik Aktifkan Webcam dan screen capture"
+            },
+            {
+              "document": "S3",
+              "at": "first paragraph",
+              "quote": "Peserta yang telah menyelesaikan pendaftaran dan pembayaran wajib mengikuti simulasi ujian."
+            }
+          ],
+          "demands": ["video-proctoring-in-provatia"]
+        },
+        {
+          "statement": "In the hour before the test the candidate logs in with the number of their entry and a password, and their identity is validated.",
+          "cites": [
+            {
+              "document": "GUIDE",
+              "at": "last step",
+              "quote": "Masukkan username dan password dengan username adalah nomor ujian dan password merupakan nomor NIK masing-masing"
+            },
+            {
+              "document": "S3",
+              "at": "Jadwal Ujian SIMAK UI Pascasarjana Gelombang 3",
+              "quote": "07:30 – 08:30 WIB Login Validasi Peserta"
+            },
+            {
+              "document": "RUN",
+              "at": "fourth paragraph",
+              "quote": "diawali dengan sesi login dan validasi identitas peserta"
+            }
+          ],
+          "demands": ["identity-check-before-start"],
+          "note": "An access code stands for the number and the password."
+        },
+        {
           "statement": "The candidate sits the test at home, in Safe Exam Browser joined to a proctoring service, which watches the screen and the candidate by camera and stores the video.",
           "cites": [
             {
               "document": "RUN",
-              "at": "second paragraph",
+              "at": "third paragraph",
               "quote": "menggunakan aplikasi Safe Exam Browser (SEB) versi terbaru yang terintegrasi dengan sistem proctoring (pengawasan digital berbasis kamera dan AI)"
             },
             {
               "document": "KAK",
-              "at": "ruang lingkup",
+              "at": "p. 2, Bab 2 angka 6",
               "quote": "Penyimpanan data video dalam hal keperluan validasi hasil ujian"
             }
           ],
@@ -61,8 +82,13 @@
           "cites": [
             {
               "document": "SEBCK",
-              "at": "Config Key",
+              "at": "Checking the Config Key which SEB clients send with HTTP requests",
               "quote": "Compare the resulting hash string with the one received in the custom header in each HTTP request"
+            },
+            {
+              "document": "SEBCK",
+              "at": "Developer Documentation Config Key",
+              "quote": "it's also possible to query the Config Key and the Browser Exam Key using the new SEB JavaScript API"
             }
           ],
           "demands": ["seb-config-key"]
@@ -83,7 +109,7 @@
           "cites": [
             {
               "document": "SEBCK",
-              "at": "Config Key",
+              "at": "Checking the Config Key which SEB clients send with HTTP requests",
               "quote": "If the exam was already running, then save all results entered until now, stop the exam and inform the user."
             }
           ],
@@ -100,7 +126,7 @@
             {
               "document": "SEBI",
               "at": "section 5",
-              "quote": "Don't display any links inside an exam"
+              "quote": "make sure that there are no links inside an exam which would allow to navigate to other sections of the LMS or even other websites"
             }
           ],
           "demands": ["seb-quit", "no-links-out-of-attempt"]
@@ -158,12 +184,12 @@
       "screen": "Results",
       "statements": [
         {
-          "statement": "The result is read later through the applicant's account.",
+          "statement": "The result is announced a month after the test, and the applicant reads it in their account.",
           "cites": [
             {
-              "document": "S2",
-              "at": "note to the table",
-              "quote": "Penilaian terkait SIMAK dapat dilihat di enrollment.ui.ac.id"
+              "document": "RESULT",
+              "at": "first paragraph",
+              "quote": "telah diumumkan dan dapat dilihat melalui dashboard masing-masing pendaftar"
             }
           ],
           "demands": ["results-released-later"]

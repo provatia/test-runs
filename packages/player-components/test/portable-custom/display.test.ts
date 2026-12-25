@@ -48,6 +48,12 @@ test("answer masking leaves a portable custom interaction shown, with nothing to
   expect(component.shadowRoot.querySelector("[data-reveal]")).toBeNull();
 });
 
+/** The height at which `item` shows its portable custom interaction. */
+function shownHeight(item: HTMLElement): number {
+  const { host } = frameOf(item).getRootNode() as ShadowRoot;
+  return host.getBoundingClientRect().height;
+}
+
 /** player/portable-custom-interactions#Magnified interaction */
 test("magnification of all content by 2 shows a portable custom interaction at twice its size", async () => {
   const item = placePortableItem(
@@ -59,9 +65,7 @@ test("magnification of all content by 2 shows a portable custom interaction at t
     '<magnification><all-content zoom-amount="2"/></magnification>',
   );
   await item.updateComplete;
-  await expect
-    .poll(() => frameOf(item).getBoundingClientRect().height)
-    .toBe(240);
+  await expect.poll(() => shownHeight(item)).toBe(240);
 });
 
 /** player/portable-custom-interactions#Theme and text appearance inside the frame */
@@ -166,11 +170,57 @@ test("an interaction whose content is 480 CSS pixels high is shown 480 CSS pixel
     portableInteraction("api", { properties: { height: "480" } }),
   );
   await item.updateComplete;
-  await expect
-    .poll(() => frameOf(item).getBoundingClientRect().height)
-    .toBe(480);
+  await expect.poll(() => shownHeight(item)).toBe(480);
   expect(await commands.frameScrollBarWidth()).toBe(0);
 });
+
+/**
+ * player/portable-custom-interactions#Content sized by the viewport
+ *
+ * The last grows once the frame has taken its height.
+ */
+test.each([
+  ["80vh", "0", "80vh"],
+  ["100vh", "16px", "calc(100vh + 32px)"],
+  ["1200px", "0", "1200px"],
+  ["1200px", "0", "1300px", "1300px"],
+])(
+  "content %s high with a padding of %s is shown %s high, and stays so",
+  async (height, padding, shown, later = height) => {
+    const path = `${ASSETS_PATH}modules/sized.js`;
+    onTestFinished(() => commands.withdrawText(path));
+    await commands.serveText(
+      path,
+      `define(["qtiCustomInteractionContext"], function (context) {
+  context.register({
+    typeIdentifier: "urn:fdc:provatia.com:2026:pci:api",
+    getInstance: function (dom, configuration) {
+      dom.style.minHeight = "${height}";
+      dom.style.padding = "${padding}";
+      setTimeout(function () { dom.style.minHeight = "${later}"; }, 300);
+      configuration.onready({});
+    },
+  });
+});`,
+    );
+    const probe = document.createElement("div");
+    probe.style.height = shown;
+    document.body.append(probe);
+    const expected = Math.ceil(probe.getBoundingClientRect().height);
+    // Chromium draws no frame that it would have beneath the viewport.
+    probe.remove();
+    const item = placePortableItem(
+      itemMarkup("api"),
+      portableInteraction("api", {
+        modules: { api: { primary: moduleUrl(path) } },
+      }),
+    );
+    await expect.poll(() => shownHeight(item)).toBe(expected);
+    // Reports that brought about each other would come at each frame.
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(shownHeight(item)).toBe(expected);
+  },
+);
 
 test("an interaction whose markup changes is constructed again with the new markup and the state it last reported", async () => {
   const identifier = "RESPONSE" as ResponseId;

@@ -99,7 +99,7 @@ export function MarkForm({
   onRecorded,
 }: {
   readonly taken: TakenResponse;
-  readonly onRecorded: (mark: string, isSettled: boolean) => void;
+  readonly onRecorded: (mark: string) => void;
 }): ReactNode {
   const areaStrings = examinationsStrings.useStrings();
   const words = areaStrings.marking;
@@ -154,7 +154,7 @@ export function MarkForm({
     );
     if (recorded !== undefined) {
       setIsRecorded(true);
-      onRecorded(given, recorded.value.settled);
+      onRecorded(given);
     }
     return recorded !== undefined;
   };

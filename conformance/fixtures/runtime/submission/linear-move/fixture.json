@@ -1,6 +1,5 @@
 {
   "title": "In a linear test part with individual submission, moving on from an item submits it, so outcome processing and the item's branch rule read its score",
-  "features": ["T-4", "T-9"],
   "sources": [
     {
       "document": "QTI 3.0.1 information model",

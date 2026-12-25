@@ -1,11 +1,12 @@
 import { pressEnterAt } from "@provatia/browser-testing/keys";
 import { activate, MODALITIES } from "@provatia/player-testing/modalities";
-import { expect, test } from "vitest";
+import { expect, onTestFinished, test } from "vitest";
 import { userEvent } from "vitest/browser";
 
 import { itemMarkup } from "../../../samples/items.ts";
 import { ENGLISH } from "../../../src/locales/index.ts";
 import { partOf, placeInteraction, type Placement } from "../../placed-item.ts";
+import { resizeViewport } from "../../viewport.ts";
 
 /** An associate interaction of planets and moons, of `maxAssociations`. */
 function bodies(maxAssociations: number): string {
@@ -108,27 +109,71 @@ test("a pair outside a match group is refused with the locale's message, the fir
   await component.updateComplete;
   expect(choice("Mars").getAttribute("aria-pressed")).toBe("false");
   expect(component.querySelector('[slot="messages"] span')?.textContent).toBe(
-    ENGLISH.strings.association.usedUp,
+    "“Mars” is already matched with “Phobos”.",
   );
 });
 
 test("once max-associations pairs are made, a choice pressed is refused with the message the interaction declares for the maximum", async () => {
   const { component, choice, reported } = await placeChoices(
-    bodies(1).replace(
-      "<qti-associate-interaction ",
-      '<qti-associate-interaction data-max-selections-message="Make one pair only" ',
-    ),
+    bodies(2)
+      .replaceAll('match-max="1"', 'match-max="2"')
+      .replace(
+        "<qti-associate-interaction ",
+        '<qti-associate-interaction data-max-selections-message="Make two pairs only" ',
+      ),
   );
-  await userEvent.click(choice("Mars"));
-  await userEvent.click(choice("Phobos"));
+  for (const planet of ["Mars", "Jupiter"]) {
+    await userEvent.click(choice(planet));
+    await userEvent.click(choice("Phobos"));
+  }
   await userEvent.click(choice("Io"), { force: true });
   await component.updateComplete;
   expect(choice("Io").getAttribute("aria-pressed")).toBe("false");
   expect(reported.get("RESPONSE")).toEqual({
-    list: { pair: [["Mars", "Phobos"]] },
+    list: {
+      pair: [
+        ["Mars", "Phobos"],
+        ["Jupiter", "Phobos"],
+      ],
+    },
   });
   expect(component.querySelector('[slot="messages"]')?.textContent).toBe(
-    "Make one pair only",
+    "Make two pairs only",
+  );
+});
+
+/** player/rendering#One pair replaced */
+test("where the interaction takes one pair in all, the next replaces it once its second choice is pressed", async () => {
+  const { choice, reported } = await placeChoices(bodies(1));
+  await userEvent.click(choice("Mars"));
+  await userEvent.click(choice("Phobos"));
+  await userEvent.click(choice("Phobos"));
+  expect(reported.get("RESPONSE")).toEqual({
+    list: { pair: [["Mars", "Phobos"]] },
+  });
+  await userEvent.click(choice("Io"));
+  expect(reported.get("RESPONSE")).toEqual({
+    list: { pair: [["Phobos", "Io"]] },
+  });
+});
+
+test("a pair made already is refused by the names of its choices", async () => {
+  const { component, choice, reported } = await placeChoices(
+    bodies(0).replaceAll('match-max="1"', 'match-max="2"'),
+  );
+  for (const [first, second] of [
+    ["Io", "Jupiter"],
+    ["Jupiter", "Io"],
+  ] as const) {
+    await userEvent.click(choice(first));
+    await userEvent.click(choice(second));
+  }
+  await component.updateComplete;
+  expect(reported.get("RESPONSE")).toEqual({
+    list: { pair: [["Io", "Jupiter"]] },
+  });
+  expect(component.querySelector('[slot="messages"]')?.textContent).toBe(
+    "“Io” is already matched with “Jupiter”.",
   );
 });
 
@@ -152,6 +197,84 @@ test("undoing a pair moves the focus to the control that takes its place, and th
   await userEvent.click(remove(0));
   await component.updateComplete;
   expect(component.shadowRoot?.activeElement).toBe(choice("Mars"));
+});
+
+/** player/design-system#Word wider than the screen */
+test("with its text at twice its size on a screen 320 pixels wide, a pair breaks a word that is wider", async () => {
+  await resizeViewport(320, 640);
+  const root = document.documentElement;
+  root.style.fontSize = "200%";
+  onTestFinished(() => {
+    root.style.fontSize = "";
+  });
+  const responses = { RESPONSE: { list: { pair: [["Mars", "Phobos"]] } } };
+  await placeChoices(
+    bodies(2).replace(">Mars<", ">mempertanggungjawabkannya<"),
+    { responses },
+  );
+  expect(root.scrollWidth).toBe(root.clientWidth);
+});
+
+/**
+ * Clicks `element` as a tap at `x`, `y` does on iOS, where WebKit counts each
+ * as a first one.
+ */
+function tapOnce(
+  element: HTMLElement,
+  { x, y }: DOMRect = element.getBoundingClientRect(),
+): void {
+  element.dispatchEvent(
+    new PointerEvent("click", {
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+      clientX: x,
+      clientY: y,
+      detail: 1,
+      pointerType: "touch",
+    }),
+  );
+}
+
+/** player/accessibility#Pair undone by a double click */
+test.each([
+  ["a double click", (control: HTMLElement) => userEvent.dblClick(control)],
+  [
+    "two taps",
+    async (control: HTMLElement) => {
+      const place = control.getBoundingClientRect();
+      tapOnce(control, place);
+      await new Promise(requestAnimationFrame);
+      tapOnce(control, place);
+    },
+  ],
+])(
+  "%s on the control of a pair undoes that pair, and not the one that takes its place",
+  async (_, pressTwice) => {
+    const pairs = [
+      ["Mars", "Phobos"],
+      ["Io", "Jupiter"],
+    ];
+    const responses = { RESPONSE: { list: { pair: pairs } } };
+    const { component, reported } = await placeChoices(bodies(2), {
+      responses,
+    });
+    await pressTwice(partOf(component, "#remove-0", "control of the pair"));
+    await component.updateComplete;
+    expect(reported.get("RESPONSE")).toEqual({ list: { pair: [pairs[1]] } });
+  },
+);
+
+/** player/accessibility#Two taps at two places */
+test("a tap elsewhere right after one that undid a pair is taken", async () => {
+  const responses = { RESPONSE: { list: { pair: [["Mars", "Phobos"]] } } };
+  const { component } = await placeChoices(bodies(2), { responses });
+  tapOnce(partOf(component, "#remove-0", "control of the pair"));
+  await component.updateComplete;
+  const choice = partOf(component, "[data-choice-identifier]", "first choice");
+  tapOnce(choice);
+  await component.updateComplete;
+  expect(choice.getAttribute("aria-pressed")).toBe("true");
 });
 
 /** player/accessibility#Pair undone by a key pressed twice */

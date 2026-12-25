@@ -51,6 +51,12 @@ pub(in crate::attempts) enum Restore<'a> {
     Resumed,
     /// Every item, for a change that reads them all.
     All,
+    /// Every item, for an end of the attempt that its candidate has no part
+    /// in: by staff, or with its delivery. A session the runtime cannot
+    /// restore for its walk is restored as ended
+    /// ([`TestSession::restore_ended`]), which such an end takes and every
+    /// other change refuses.
+    Ending,
 }
 
 impl Restore<'_> {
@@ -60,7 +66,7 @@ impl Restore<'_> {
     fn indexes(self, keys: &[ItemKey], current: Option<usize>) -> Option<Vec<usize>> {
         let of = |key: &ItemKey| keys.iter().position(|planned| planned == key);
         let indexes = match self {
-            Restore::All => return None,
+            Restore::All | Restore::Ending => return None,
             Restore::Current | Restore::Resumed => vec![current],
             Restore::Moved(Move::To(key)) | Restore::Submitted(key) => vec![current, of(key)],
             Restore::Moved(Move::Next) => {
@@ -140,7 +146,9 @@ impl StoredAttempt {
     /// change commits in a transaction of its own: a request that the
     /// attempt's new state refuses rolls back only what it did, and the
     /// attempt stays as the kernel left it. With nothing due, the
-    /// transaction that found so is the request's.
+    /// transaction that found so is the request's. Nothing elapses in an
+    /// attempt whose session cannot be restored, so that a request that ends
+    /// it, or reads its record alone, goes on.
     pub(super) async fn begin(
         opening: impl Into<Opening<'_>>,
         cache: &Arc<ContentCache>,
@@ -152,7 +160,7 @@ impl StoredAttempt {
         if !stored.is_due() {
             return Ok((transaction, stored));
         }
-        AttemptSession::lock(&mut transaction, cache, tenant, id, Restore::All).await?;
+        AttemptSession::lock(&mut transaction, cache, tenant, id, Restore::Ending).await?;
         transaction.commit().await?;
         let mut transaction = tenant_transaction(database, tenant).await?;
         let stored = Self::read(&mut transaction, cache, (tenant, id), lock).await?;
@@ -290,7 +298,8 @@ impl RestoredItems<WholePlan> {
     /// The session of the attempt `stored`, restored with the items `restore`
     /// names, and with every other, each row read once, where the runtime
     /// finds that the change needs them all or a maximum time has elapsed by
-    /// `now`, which the second member says.
+    /// `now`, which the second member says, and never of a session restored
+    /// as ended.
     pub(super) async fn for_change(
         transaction: &mut Transaction,
         stored: &StoredAttempt,
@@ -305,13 +314,17 @@ impl RestoredItems<WholePlan> {
         };
         let mut items = StoredItems::of(&stored.record.test_session);
         let keys = match restore {
-            Restore::All => Vec::new(),
+            Restore::All | Restore::Ending => Vec::new(),
             _ => plan::keys(transaction, id).await?,
         };
         let Some(indexes) = restore.indexes(&keys, stored.position()?) else {
             items.read(transaction, id, content, Rows::Every).await?;
-            let session =
-                items.session(|saved| TestSession::restore(content, saved, Restored::All))?;
+            let mut session =
+                items.session(|saved| TestSession::restore(content, saved, Restored::All));
+            if session.is_err() && matches!(restore, Restore::Ending) {
+                session = items.session(|saved| TestSession::restore_ended(content, saved));
+            }
+            let session = session?;
             let elapsed = elapsed(&session);
             return Ok((items.with(session), elapsed));
         };
@@ -328,7 +341,7 @@ impl RestoredItems<WholePlan> {
                 Restore::Moved(to) => session.items_needed(content, to),
                 Restore::Submitted(key) => session.items_needed_to_submit(content, key),
                 Restore::Resumed => session.items_needed_to_resume(),
-                Restore::Current | Restore::Granted(_) | Restore::All => {
+                Restore::Current | Restore::Granted(_) | Restore::All | Restore::Ending => {
                     ItemsNeeded::Positions(Vec::new())
                 }
             } == ItemsNeeded::Every;

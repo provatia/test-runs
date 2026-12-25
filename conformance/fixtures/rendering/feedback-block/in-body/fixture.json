@@ -1,6 +1,5 @@
 {
   "title": "A feedback block, in the item as presented after response processing, is shown as a block where the item body places it",
-  "features": ["Q-2"],
   "sources": [
     {
       "document": "QTI 3.0.1 information model",

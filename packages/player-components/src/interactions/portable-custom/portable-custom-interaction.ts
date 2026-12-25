@@ -5,13 +5,16 @@ import { css, html, nothing, type PropertyValues } from "lit";
 import { activeMembers } from "../../accessibility/active-members.js";
 import { contentStylesheets } from "../../content/content-stylesheets.js";
 import type { RenderContext } from "../../content/registry.js";
-import type { Cardinality } from "../../content/response-declaration.js";
-import { isSame } from "../../content/response-values.js";
+import { isSame, responseOf } from "../../content/response-values.js";
 import {
   InteractionConstructionError,
   UnreadableResponseError,
 } from "../../errors.js";
-import { RenderingFailedEvent, SubmitItemEvent } from "../../events.js";
+import {
+  RenderingFailedEvent,
+  ResponseChangedEvent,
+  SubmitItemEvent,
+} from "../../events.js";
 import { DelayedReport } from "../delayed-report.js";
 import {
   INTERACTION_STYLES,
@@ -27,8 +30,6 @@ import {
   type Writing,
 } from "./frame-document.js";
 import {
-  type Completed,
-  type Configuration,
   type Construct,
   type Current,
   type FrameMessage,
@@ -69,7 +70,7 @@ const THEME_MEDIA = [
 type Question = "validate" | "read" | "complete";
 
 /** An answer of the frame to a question. */
-type Answer = Validity | Current | Completed;
+type Answer = Validity | Current;
 
 /** What the item view gives a portable custom interaction. */
 type PortableInteraction = ItemView["portable_custom_interactions"][number];
@@ -81,27 +82,13 @@ interface Frame {
 }
 
 /** What the frame of an interaction is built from besides its element. */
-interface FrameSource {
+interface FrameSource extends Pick<
+  Construct,
+  "markup" | "configuration" | "state"
+> {
   readonly portable: PortableInteraction | undefined;
   readonly base: URL;
   readonly writing: Writing;
-  readonly markup: string;
-  readonly configuration: Configuration;
-  readonly state: string | undefined;
-}
-
-/** The NULL value of a response of `cardinality`, or of a single one. */
-function nullOf(cardinality: Cardinality | undefined): QtiValue {
-  switch (cardinality) {
-    case "multiple":
-    case "ordered":
-      return { list: null };
-    case "record":
-      return { record: null };
-    case "single":
-    case undefined:
-      return { base: null };
-  }
 }
 
 /**
@@ -150,29 +137,27 @@ function interactionMarkup(
 }
 
 /**
- * The frame of the interaction `interaction` from `source`: RequireJS
- * loads each module from its primary location, and from its fallback when
- * that fails or sends nothing for the seconds the item view gives it, and
- * looks up any other module below the root of the interaction's first
- * module. The modules loaded first are the one the interaction's `module`
- * names, and otherwise every module it declares. Each module URL the item
- * view gives ends in `.js`, which the kernel appends to a location of a
- * package that names none, so a path RequireJS is given leaves it out, as
- * RequireJS appends it again.
- * Throws an `InteractionConstructionError` when the item view gives the
- * interaction no module, or a module's URL is not an asset URL of the
- * delivery.
+ * The frame of the interaction `interaction` from `source`: RequireJS loads
+ * each module from its primary location, and from its fallback when that fails
+ * or sends nothing for the seconds the item view gives it, and looks up any
+ * other module below the root of the interaction's first module. The modules
+ * loaded first are the one the interaction's `module` names, and otherwise
+ * every module it declares. Each module URL the item view gives ends in `.js`,
+ * which the kernel appends to a location of a package that names none, so a
+ * path RequireJS is given leaves it out, as RequireJS appends it again. Throws
+ * an `InteractionConstructionError` when the item view gives the interaction no
+ * module, or a module's URL is not an asset URL of the delivery.
  */
 function frameOf(interaction: Element, source: FrameSource): Frame {
-  const { configuration } = source;
-  const modules = Object.entries(source.portable?.modules ?? {}).map(
+  const { portable, base, writing, ...given } = source;
+  const modules = Object.entries(portable?.modules ?? {}).map(
     ([name, { primary, fallback }]) =>
       [
         name,
         [primary, fallback]
           .filter((location) => location !== undefined)
           .map(({ url, wait_seconds }) => ({
-            url: new URL(url, source.base),
+            url: new URL(url, base),
             waitSeconds: wait_seconds,
           })),
       ] as const,
@@ -181,7 +166,7 @@ function frameOf(interaction: Element, source: FrameSource): Frame {
   const [first] = locations.map(({ url }) => url);
   if (first === undefined) {
     throw new InteractionConstructionError(
-      `the interaction bound to ${configuration.responseIdentifier} is given no module`,
+      `the interaction bound to ${given.configuration.responseIdentifier} is given no module`,
     );
   }
   const { prefix, root } = assetLocation(first);
@@ -194,8 +179,9 @@ function frameOf(interaction: Element, source: FrameSource): Frame {
   }
   const main = interaction.getAttribute("module");
   return {
-    document: frameDocument(prefix, source.base, source.writing),
+    document: frameDocument(prefix, base, writing),
     construct: {
+      ...given,
       type: "construct",
       baseUrl: root,
       paths: Object.fromEntries(
@@ -211,12 +197,9 @@ function frameOf(interaction: Element, source: FrameSource): Frame {
       typeIdentifier:
         interaction.getAttribute("custom-interaction-type-identifier") ?? "",
       classes: interaction.getAttribute("class") ?? "",
-      markup: source.markup,
-      stylesheets: contentStylesheets([interaction], source.base).links.map(
+      stylesheets: contentStylesheets([interaction], base).links.map(
         ({ outerHTML }) => outerHTML,
       ),
-      configuration,
-      state: source.state,
     },
   };
 }
@@ -238,15 +221,15 @@ function watchTheme(element: Element, changed: () => void): () => void {
       variants.observe(at, { attributeFilter: ["data-provatia-variant"] });
     }
   }
-  const media = THEME_MEDIA.map((query) => matchMedia(query));
-  for (const list of media) {
-    list.addEventListener("change", changed);
+  const watching = new AbortController();
+  for (const query of THEME_MEDIA) {
+    matchMedia(query).addEventListener("change", changed, {
+      signal: watching.signal,
+    });
   }
   return () => {
     variants.disconnect();
-    for (const list of media) {
-      list.removeEventListener("change", changed);
-    }
+    watching.abort();
   };
 }
 
@@ -261,28 +244,27 @@ function watchTheme(element: Element, changed: () => void): () => void {
  * frame exchange messages through a port of their own.
  *
  * The interaction is constructed through the bridge
- * `qtiCustomInteractionContext`, in an element holding its markup, with
- * what section 3.7.12.7.1 of the QTI 3 Best Practices and Implementation
- * Guide lists: its properties, the values of the variables it binds and of
- * its response, or NULL before one is recorded, its response's
- * identifier, the item's status, and the state it last reported. Each
- * `qti-interaction-changed` it sends, once for a pause as typing gives one
- * for each key, and its call of ondone, is reported
- * as a `ResponseChangedEvent` with what its `getResponse` returns, NULL
- * while it returns nothing, and its state, but for one that cannot be read, of
- * which the candidate and the host are told; ondone then asks the host to
- * submit the item, as an end-attempt interaction does, unless the
- * interaction is being removed. The state onready gives, and the response
+ * `qtiCustomInteractionContext`, in an element holding its markup, with what
+ * section 3.7.12.7.1 of the QTI 3 Best Practices and Implementation Guide
+ * lists: its properties, the values of the variables it binds and of its
+ * response, or NULL before one is recorded, its response's identifier, the
+ * item's status, and the state it last reported. Each `qti-interaction-changed`
+ * it sends, once for a pause as typing gives one for each key, and its call of
+ * ondone, is reported as a `ResponseChangedEvent` with what its `getResponse`
+ * returns, NULL while it returns nothing, and its state, but for one that
+ * cannot be read, of which the candidate and the host are told; ondone then
+ * asks the host to submit the item, as an end-attempt interaction does, unless
+ * the interaction is being removed. The state onready gives, and the response
  * and state read before the item is left or the interaction removed, are
  * reported where they differ from those last reported; while the item is
- * read-only, or its status is other than `interacting`, nothing is
- * reported or submitted. A change of the item's status is passed to its
- * `setRenderingProperties`, and a component moved in the page constructs
- * the interaction again. The frame is given the values of the theme's
- * tokens again whenever the supports, the variant named around the
- * component, or a media feature the variants follow change. An interaction
- * given another response or state than its own, as one that another page has
- * recorded since, is constructed again with it.
+ * read-only, or its status is other than `interacting`, nothing is reported or
+ * submitted. A change of the item's status is passed to its
+ * `setRenderingProperties`, and a component moved in the page constructs the
+ * interaction again. The frame is given the values of the theme's tokens again
+ * whenever the supports, the variant named around the component, or a media
+ * feature the variants follow change. An interaction given another response or
+ * state than its own, as one that another page has recorded since, is
+ * constructed again with it.
  */
 class ProvatiaPortableCustomInteraction
   extends InteractionElement
@@ -301,9 +283,23 @@ class ProvatiaPortableCustomInteraction
       :host {
         display: block;
       }
-      iframe {
+      /* The height of the viewport is to the content that of the page, as it
+         would be without a frame: the frame is as high, or as high as its
+         content where that is higher, and is cut off where the content
+         ends. An empty graphic as high as the content holds its place. */
+      .frame {
+        position: relative;
+        overflow: clip;
+      }
+      svg {
         display: block;
+      }
+      iframe {
+        position: absolute;
+        inset: 0;
         width: 100%;
+        height: 100vh;
+        min-height: 100%;
         border: 0;
       }
       [role="alert"] {
@@ -325,15 +321,13 @@ class ProvatiaPortableCustomInteraction
    */
   constructed: Promise<void>;
 
-  /** Settles {@link constructed}. */
+  /** Settles {@link constructed}, until that has rejected. */
   #construction:
     | {
         readonly resolve: () => void;
         readonly reject: (reason: unknown) => void;
       }
     | undefined;
-  /** Whether {@link constructed} has rejected. */
-  #hasFailed = false;
   /** The interaction's frame, once the component has its data. */
   #frame: Frame | undefined;
   /** The response and the state the interaction has. */
@@ -344,8 +338,6 @@ class ProvatiaPortableCustomInteraction
   #isReady = false;
   /** Tells the candidate that the interaction does not start. */
   #starting: ReturnType<typeof setTimeout> | undefined;
-  /** Whether the candidate is told so. */
-  #isSilent = false;
   /** Whether the last question whether the response is valid got no answer. */
   #isUnchecked = false;
   /** The change last told of, until it is reported. */
@@ -365,12 +357,12 @@ class ProvatiaPortableCustomInteraction
   /** What `complete` returns, once it is first called. */
   #completion: Promise<void> | undefined;
   /**
-   * The message shown since the interaction last reported its response
-   * invalid, with the language of the locale where the locale gave it, or
-   * none where the content's message inherits the content's.
+   * What the candidate is told is wrong, that the interaction has not started
+   * or what is wrong with the response last reported, with the language of the
+   * locale where the locale gave it, or none where the content's message
+   * inherits the content's.
    */
-  #invalidMessage:
-    { readonly text: string; readonly lang?: string } | undefined;
+  #alert: { readonly text: string; readonly lang?: string } | undefined;
   /** The height the interaction's content reports, in CSS pixels, once it does. */
   #height: number | undefined;
   /** Stops watching the theme around the component, while it is connected. */
@@ -389,8 +381,7 @@ class ProvatiaPortableCustomInteraction
    * {@link constructed}.
    */
   construct(): Promise<void> {
-    if (this.#hasFailed) {
-      this.#hasFailed = false;
+    if (this.#construction === undefined) {
       this.constructed = this.#awaitConstruction();
       // Moved in the page, if only to its own place, it is constructed again.
       this.replaceWith(this);
@@ -399,17 +390,16 @@ class ProvatiaPortableCustomInteraction
   }
 
   /**
-   * Asks the interaction whether its response is valid, through the
-   * bridge's `checkValidity`, and shows the message of its
-   * `getCustomValidityMessage`, which asks the interaction's
-   * `getCustomValidity`, or the locale's for an invalid response
-   * when that is empty, when it is not. An interaction not constructed
-   * cannot tell its response invalid; one whose frame does not answer
-   * within `ANSWER_WAIT_MILLISECONDS` is taken as invalid, with the
-   * locale's message that it did not answer, so that its item is not
-   * submitted with a response the interaction might refuse; but not a second
-   * time in a row, as one that no longer runs would hold the candidate at its
-   * item for good.
+   * Asks the interaction whether its response is valid, through the bridge's
+   * `checkValidity`, and shows the message of its `getCustomValidityMessage`,
+   * which asks the interaction's `getCustomValidity`, or the locale's for an
+   * invalid response when that is empty, when it is not. An interaction not
+   * constructed cannot tell its response invalid; one whose frame does not
+   * answer within `ANSWER_WAIT_MILLISECONDS` is taken as invalid, with the
+   * locale's message that it did not answer, so that its item is not submitted
+   * with a response the interaction might refuse; but not a second time in a
+   * row, as one that no longer runs would hold the candidate at its item for
+   * good.
    */
   async reportValidity(): Promise<boolean> {
     if (!this.#isReady) {
@@ -421,16 +411,16 @@ class ProvatiaPortableCustomInteraction
         return true;
       }
       this.#isUnchecked = true;
-      this.#tellInvalid(this.locale.strings.portableCustom.unanswered);
+      this.#warn(this.locale.strings.portableCustom.unanswered);
       return false;
     }
     this.#isUnchecked = false;
     const { valid, message } = answer;
     if (valid || message !== "") {
-      this.#invalidMessage = valid ? undefined : { text: message };
+      this.#alert = valid ? undefined : { text: message };
       this.requestUpdate();
     } else {
-      this.#tellInvalid(this.locale.strings.portableCustom.invalid);
+      this.#warn(this.locale.strings.portableCustom.invalid);
     }
     return valid;
   }
@@ -443,10 +433,7 @@ class ProvatiaPortableCustomInteraction
    */
   async readResponse(): Promise<void> {
     this.#delayed.flush();
-    const answer = await this.#ask("read");
-    if (answer?.type === "current") {
-      this.#reportRead(answer);
-    }
+    await this.#read("read");
   }
 
   /**
@@ -456,10 +443,7 @@ class ProvatiaPortableCustomInteraction
    */
   complete(): Promise<void> {
     this.#delayed.flush();
-    this.#completion ??= this.#ask("complete").then((answer) => {
-      if (answer?.type === "completed") {
-        this.#reportRead(answer);
-      }
+    this.#completion ??= this.#read("complete").then(() => {
       // A change it told of as it completed came before its answer.
       this.#delayed.flush();
     });
@@ -489,9 +473,7 @@ class ProvatiaPortableCustomInteraction
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has("interaction") || changed.has("context")) {
-      this.replaceChildren(...this.promptContent());
-    }
+    super.willUpdate(changed);
     if (this.#frame === undefined) {
       this.#own = [this.response, this.state];
       this.#told = JSON.stringify(this.#renderingProperties);
@@ -508,7 +490,7 @@ class ProvatiaPortableCustomInteraction
             properties: this.portable?.properties ?? {},
             templateVariables: this.portable?.template_variables ?? {},
             contextVariables: this.portable?.context_variables ?? {},
-            boundTo: this.response ?? nullOf(this.declaration?.cardinality),
+            boundTo: this.response ?? this.#none,
             responseIdentifier: this.responseIdentifier,
             status: this.status,
           },
@@ -554,11 +536,11 @@ class ProvatiaPortableCustomInteraction
   #tellRenderingProperties(): void {
     const properties = this.#renderingProperties;
     const told = JSON.stringify(properties);
-    if (this.#port === undefined || !this.#isReady || told === this.#told) {
+    if (!this.#isReady || told === this.#told) {
       return;
     }
     this.#told = told;
-    this.#port.postMessage({
+    this.#port?.postMessage({
       type: "render",
       properties,
     } satisfies PlayerMessage);
@@ -609,8 +591,7 @@ class ProvatiaPortableCustomInteraction
       READY_WAIT_MILLISECONDS,
     );
     this.#starting = setTimeout(() => {
-      this.#isSilent = true;
-      this.requestUpdate();
+      this.#warn(this.locale.strings.portableCustom.silent);
       this.dispatchEvent(
         new RenderingFailedEvent(
           new InteractionConstructionError(
@@ -624,7 +605,7 @@ class ProvatiaPortableCustomInteraction
   /** Waits no more for the interaction to say that it is ready. */
   #stopWaiting(): void {
     clearTimeout(this.#starting);
-    this.#isSilent = false;
+    this.#alert = undefined;
     this.requestUpdate();
   }
 
@@ -636,9 +617,9 @@ class ProvatiaPortableCustomInteraction
 
   /** Tells those who wait for the interaction that it is not constructed. */
   #fail(error: unknown): void {
-    this.#hasFailed = true;
     this.#stopWaiting();
     this.#construction?.reject(error);
+    this.#construction = undefined;
   }
 
   /**
@@ -646,25 +627,22 @@ class ProvatiaPortableCustomInteraction
    * resolves with its answer, or with `undefined` when it gives none
    * within `ANSWER_WAIT_MILLISECONDS`; a later answer is dropped.
    */
-  #ask(question: Question): Promise<Answer | undefined> {
-    const port = this.#port;
-    if (port === undefined || !this.#isReady) {
-      return Promise.resolve(undefined);
+  async #ask(question: Question): Promise<Answer | undefined> {
+    if (!this.#isReady) {
+      return undefined;
     }
     const request = this.#nextRequest;
     this.#nextRequest += 1;
-    return new Promise((resolve) => {
-      const timer = setTimeout(() => {
-        this.#answers.delete(request);
-        resolve(undefined);
-      }, ANSWER_WAIT_MILLISECONDS);
-      this.#answers.set(request, (answer) => {
-        clearTimeout(timer);
-        this.#answers.delete(request);
-        resolve(answer);
-      });
-      port.postMessage({ type: question, request } satisfies PlayerMessage);
+    const answer = await new Promise<Answer | undefined>((resolve) => {
+      this.#answers.set(request, resolve);
+      setTimeout(resolve, ANSWER_WAIT_MILLISECONDS);
+      this.#port?.postMessage({
+        type: question,
+        request,
+      } satisfies PlayerMessage);
     });
+    this.#answers.delete(request);
+    return answer;
   }
 
   /**
@@ -684,10 +662,18 @@ class ProvatiaPortableCustomInteraction
     return (
       [
         ...this.interaction.ownerDocument.getElementsByTagName(
-          "qti-portable-custom-interaction",
+          this.interaction.localName,
         ),
       ].indexOf(this.interaction) + 1
     );
+  }
+
+  /** The response that holds no value. */
+  get #none(): QtiValue {
+    const cardinality = this.declaration?.cardinality ?? "single";
+    return cardinality === "record"
+      ? { record: null }
+      : responseOf([], "identifier", cardinality);
   }
 
   /**
@@ -695,35 +681,45 @@ class ProvatiaPortableCustomInteraction
    * interaction's response, and hides the message of an invalid one.
    */
   #report(response: QtiValue | undefined, state: string | undefined): void {
-    const value = response ?? nullOf(this.declaration?.cardinality);
+    const value = response ?? this.#none;
     if (state !== undefined) {
       this.state = state;
     }
     this.#own = [value, this.state];
-    this.#invalidMessage = undefined;
+    this.#alert = undefined;
     this.report(value, state);
   }
 
   /**
    * Reports `response` and `state` as `#report` does where the interaction
-   * takes responses and either differs from the one last reported or given,
-   * the response compared in its JSON and an undefined state counting as none
-   * given.
+   * takes responses and the response differs from the one last reported or
+   * given; and `state` alone where only that differs, since the response may be
+   * a default of the content, which the candidate never gave.
    */
   #reportChange(response: QtiValue | undefined, state: string | undefined) {
-    const value = response ?? nullOf(this.declaration?.cardinality);
-    const last = this.response ?? nullOf(this.declaration?.cardinality);
-    if (
-      this.#takesResponses &&
-      (JSON.stringify(value) !== JSON.stringify(last) ||
-        (state !== undefined && state !== this.state))
-    ) {
+    if (!this.#takesResponses) {
+      return;
+    }
+    if (!isSame(response ?? this.#none, this.response ?? this.#none)) {
       this.#report(response, state);
+    } else if (state !== undefined && state !== this.state) {
+      this.state = state;
+      this.#own = [this.response, state];
+      this.dispatchEvent(
+        new ResponseChangedEvent(this.responseIdentifier, undefined, state),
+      );
     }
   }
 
-  /** Reports what `answer` gives, where it changed or cannot be read. */
-  #reportRead(answer: Answer & { readonly type: "current" | "completed" }) {
+  /**
+   * Asks `question` for the response and the state, and reports them where
+   * they changed or cannot be read.
+   */
+  async #read(question: "read" | "complete"): Promise<void> {
+    const answer = await this.#ask(question);
+    if (answer?.type !== "current") {
+      return;
+    }
     if (answer.isUnreadable) {
       this.#refuseUnreadable();
     } else {
@@ -731,9 +727,9 @@ class ProvatiaPortableCustomInteraction
     }
   }
 
-  /** Shows `text`, a string of the locale, as what is wrong with the response. */
-  #tellInvalid(text: string): void {
-    this.#invalidMessage = { text, lang: this.locale.language };
+  /** Shows `text`, a string of the locale, as what is wrong. */
+  #warn(text: string): void {
+    this.#alert = { text, lang: this.locale.language };
     this.requestUpdate();
   }
 
@@ -746,7 +742,7 @@ class ProvatiaPortableCustomInteraction
       return;
     }
     this.#delayed.flush();
-    this.#tellInvalid(this.locale.strings.portableCustom.unreadable);
+    this.#warn(this.locale.strings.portableCustom.unreadable);
     this.dispatchEvent(
       new RenderingFailedEvent(
         new UnreadableResponseError(
@@ -781,23 +777,18 @@ class ProvatiaPortableCustomInteraction
       case "done":
         if (message.isUnreadable) {
           this.#refuseUnreadable();
-          break;
-        }
-        if (!this.#takesResponses) {
-          // A change told of before still waits for its report.
-          break;
-        }
-        this.#delayed.cancel();
-        this.#report(message.response, message.state);
-        // An interaction being removed is no longer the item's to submit:
-        // the host has moved on from it.
-        if (this.#completion === undefined) {
-          this.dispatchEvent(new SubmitItemEvent());
+        } else if (this.#takesResponses) {
+          this.#delayed.cancel();
+          this.#report(message.response, message.state);
+          // An interaction being removed is no longer the item's to submit:
+          // the host has moved on from it.
+          if (this.#completion === undefined) {
+            this.dispatchEvent(new SubmitItemEvent());
+          }
         }
         break;
       case "validity":
       case "current":
-      case "completed":
         this.#answers.get(message.request)?.(message);
         break;
       case "size":
@@ -834,32 +825,27 @@ class ProvatiaPortableCustomInteraction
     ${
       frame === undefined
         ? nothing
-        : html`<iframe
-            sandbox="allow-scripts"
-            title=${this.locale.strings.portableCustom.frame(this.#place)}
-            lang=${this.locale.language}
-            height=${this.#height ?? nothing}
-            srcdoc=${frame.document}
-            @load=${(event: Event) => {
-              this.#connect(
-                event.currentTarget as HTMLIFrameElement,
-                frame.construct,
-              );
-            }}
-          ></iframe>`
+        : html`<div class="frame">
+            <svg width="0" height=${this.#height ?? nothing}></svg>
+            <iframe
+              sandbox="allow-scripts"
+              title=${this.locale.strings.portableCustom.frame(this.#place)}
+              lang=${this.locale.language}
+              srcdoc=${frame.document}
+              @load=${(event: Event) => {
+                this.#connect(
+                  event.currentTarget as HTMLIFrameElement,
+                  frame.construct,
+                );
+              }}
+            ></iframe>
+          </div>`
     }
     ${
-      this.#isSilent
-        ? html`<p role="alert" lang=${this.locale.language}>
-            ${this.locale.strings.portableCustom.silent}
-          </p>`
-        : nothing
-    }
-    ${
-      this.#invalidMessage === undefined
+      this.#alert === undefined
         ? nothing
-        : html`<p role="alert" lang=${this.#invalidMessage.lang ?? nothing}>
-            ${this.#invalidMessage.text}
+        : html`<p role="alert" lang=${this.#alert.lang ?? nothing}>
+            ${this.#alert.text}
           </p>`
     }
     ${this.messagesTemplate()}`;

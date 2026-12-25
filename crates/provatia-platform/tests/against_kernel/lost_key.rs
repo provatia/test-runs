@@ -131,7 +131,7 @@ async fn an_installation_whose_key_is_lost_admits_a_candidate_under_another() {
     .await;
 
     let url = served.url();
-    let session = signed_in_with(url, &link, &database).await;
+    let session = signed_in_with(url, &link).await;
     let ask = async |method: Method, path: &str| {
         http_client()
             .request(method, url.join(path).expect("a path"))
@@ -173,37 +173,21 @@ async fn an_installation_whose_key_is_lost_admits_a_candidate_under_another() {
 }
 
 /// The staff session of the administrator rina@example.org, who sets a
-/// password and enrols with the reset link `link` of the platform at
-/// `url`, on `database`, and signs in.
-async fn signed_in_with(url: &Url, link: &str, database: &PlatformDatabase) -> String {
+/// password and enrols with the reset link `link` of the platform at `url`.
+async fn signed_in_with(url: &Url, link: &str) -> String {
     let (_, reset) = link.split_once('#').expect("a reset link");
     let password = json!({ "password": PASSWORD });
     post(url, "/v1/sign-in-link/password", Some(reset), &password).await;
     let enrollment = post(url, "/v1/sign-in-link/enrollment", Some(reset), &json!({})).await;
-    let totp_secret = disclosed(&enrollment);
-    let confirmation = json!({ "code": code_now(&totp_secret) });
-    post(
-        url,
-        "/v1/sign-in-link/enrollment/confirmation",
-        Some(reset),
-        &confirmation,
-    )
-    .await;
-    // The sign-in may then use the code that confirmed the enrolment, as 5
-    // minutes passing would, which no test may wait for.
-    sqlx::query("UPDATE staff_members SET totp_last_step = totp_last_step - 10")
-        .execute(&database.pool)
-        .await
-        .expect("the enrolment moved back");
-    let signed_in = http_client()
-        .post(url.join("/v1/sign-in").expect("a path"))
-        .json(&json!({
-            "email_address": "rina@example.org",
-            "password": PASSWORD,
-            "code": code_now(&totp_secret),
-        }))
+    let confirmed = http_client()
+        .post(
+            url.join("/v1/sign-in-link/enrollment/confirmation")
+                .expect("a path"),
+        )
+        .bearer_auth(reset)
+        .json(&json!({ "code": code_now(&disclosed(&enrollment)) }))
         .send_checked()
         .await;
-    assert_eq!(signed_in.status(), StatusCode::NO_CONTENT);
-    session_of(&signed_in)
+    assert_eq!(confirmed.status(), StatusCode::NO_CONTENT);
+    session_of(&confirmed)
 }

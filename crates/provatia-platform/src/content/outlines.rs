@@ -1,8 +1,9 @@
 //! The outline of a test version: its test-level outcome declarations, its
-//! test parts and sections, and whether it declares context variables, by
-//! which a staff member who reads no content sets up an examination
-//! (`specs/platform/access` "Tests named without their content" and "Whether
-//! a test declares context variables"). A version never changes, so its
+//! test parts and sections, whether it declares context variables, and the
+//! device check that fits it, by which a staff member who reads no content
+//! sets up an examination (`specs/platform/access` "Tests named without
+//! their content" and "Whether a test declares context variables", and
+//! `specs/platform/admission` "Device check that fits a test"). A version never changes, so its
 //! outline is asked of the kernel once, the first time a list of tests shows
 //! it, and kept: a list then asks the kernel for its page of tests alone,
 //! however many tests it shows. The module owns the table `test_outlines`.
@@ -10,6 +11,7 @@
 use std::collections::BTreeMap;
 
 use futures_util::{StreamExt, TryStreamExt, stream};
+use provatia_authoring::QuestionKind;
 use provatia_kernel_client::{
     BaseType, Cardinality, Client, ContentDescription, ContextVariableDescription, RequestError,
     ResourceId, TestId,
@@ -19,6 +21,7 @@ use sqlx::PgConnection;
 use sqlx::types::Json;
 use utoipa::ToSchema;
 
+use crate::examinations::DeviceCheck;
 use crate::examinations::held::QTI_CONTEXT;
 use crate::id::OrganizationId;
 use crate::kernel::REQUESTS_AT_ONCE;
@@ -27,6 +30,8 @@ use crate::kernel::REQUESTS_AT_ONCE;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
 #[schema(as = TestOutline)]
 pub(crate) struct Outline {
+    /// The title of the version.
+    pub(crate) title: String,
     /// The outcome variables the test declares at test level, in order.
     pub(crate) outcomes: Vec<DeclaredOutcome>,
     /// Its test parts, in order.
@@ -36,6 +41,12 @@ pub(crate) struct Outline {
     /// boolean, or identifier, or several identifiers. `QTI_CONTEXT` does
     /// not count.
     pub(crate) declares_context_variables: bool,
+    /// The device check that fits the test, which an examination of it
+    /// states as any other: `sound_and_microphone` where a question of it
+    /// records a spoken answer, `sound` where it plays a sound and records
+    /// none, and `none` otherwise. What a portable custom interaction plays
+    /// does not count, since its document does not say.
+    pub(crate) device_check: DeviceCheck,
 }
 
 /// An outcome variable a test declares.
@@ -118,10 +129,23 @@ impl Outline {
             })
             .collect();
         Self {
+            title: described.title.clone(),
             outcomes,
             parts,
             declares_context_variables: declares_context_variables(described),
+            device_check: fitting_device_check(described),
         }
+    }
+}
+
+/// The device check that fits the test `described` describes.
+fn fitting_device_check(described: &ContentDescription) -> DeviceCheck {
+    if QuestionKind::of_content(&described.interactions).contains(&QuestionKind::Spoken) {
+        DeviceCheck::SoundAndMicrophone
+    } else if described.plays_sound {
+        DeviceCheck::Sound
+    } else {
+        DeviceCheck::None
     }
 }
 
@@ -162,10 +186,7 @@ pub(crate) async fn list(
     transaction: &mut PgConnection,
     versions: &[TestVersion],
 ) -> Result<BTreeMap<TestVersion, Outline>, sqlx::Error> {
-    let (tests, numbers): (Vec<&str>, Vec<i32>) = versions
-        .iter()
-        .map(|(test, version)| (test.as_str(), i32::try_from(*version).unwrap_or(i32::MAX)))
-        .unzip();
+    let (tests, numbers) = parameters(versions);
     let rows: Vec<(String, i32, Json<Outline>)> = sqlx::query_as(
         "SELECT test_id, version, outline FROM test_outlines
          WHERE (test_id, version) IN (SELECT * FROM unnest($1::text[], $2::integer[]))",
@@ -176,11 +197,43 @@ pub(crate) async fn list(
     .await?;
     Ok(rows
         .into_iter()
-        .map(|(test, version, Json(outline))| {
-            let version = u32::try_from(version).expect("a version is positive");
-            ((TestId::from(test), version), outline)
-        })
+        .map(|(test, version, Json(outline))| (stored(test, version), outline))
         .collect())
+}
+
+/// The titles of `versions`, as [`list`] finds their outlines, of which it
+/// reads nothing else.
+pub(crate) async fn list_titles(
+    transaction: &mut PgConnection,
+    versions: &[TestVersion],
+) -> Result<BTreeMap<TestVersion, String>, sqlx::Error> {
+    let (tests, numbers) = parameters(versions);
+    let rows: Vec<(String, i32, String)> = sqlx::query_as(
+        "SELECT test_id, version, outline ->> 'title' FROM test_outlines
+         WHERE (test_id, version) IN (SELECT * FROM unnest($1::text[], $2::integer[]))",
+    )
+    .bind(&tests)
+    .bind(&numbers)
+    .fetch_all(transaction)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|(test, version, title)| (stored(test, version), title))
+        .collect())
+}
+
+/// The tests and the numbers of `versions`, as a statement takes them.
+fn parameters(versions: &[TestVersion]) -> (Vec<&str>, Vec<i32>) {
+    versions
+        .iter()
+        .map(|(test, version)| (test.as_str(), i32::try_from(*version).unwrap_or(i32::MAX)))
+        .unzip()
+}
+
+/// The version `version` of `test`, as a row holds them.
+fn stored(test: String, version: i32) -> TestVersion {
+    let version = u32::try_from(version).expect("a version is positive");
+    (TestId::from(test), version)
 }
 
 /// Asks the kernel, with `client`, for the outline of each of `versions`:
@@ -298,10 +351,11 @@ mod tests {
                 "time_limits": {},
                 "sections": sections,
             }] },
-            "interactions": [], "context_variables": [], "adaptive_sections": [], "features": [], "items": [], "vendor_extensions": [], "misfit_rules": [],
+            "interactions": [], "context_variables": [], "adaptive_sections": [], "features": [], "items": [], "vendor_extensions": [], "misfit_rules": [], "plays_sound": false,
         }))
         .expect("a description");
         let outline = Outline::of(&described);
+        assert_eq!(outline.title, "SKD CPNS");
         assert!(!outline.declares_context_variables);
         let written = serde_json::to_value(&outline).expect("an outline is written");
         assert_eq!(
@@ -331,6 +385,28 @@ mod tests {
         );
     }
 
+    /// platform/admission#Checks that fit four tests
+    #[test]
+    fn a_test_asks_for_the_microphone_where_it_records_and_for_sound_where_it_plays() {
+        const SPOKEN: &str = "qti-portable-custom-interaction:urn:provatia:interaction:recording";
+        for (interaction, plays_sound, fitting) in [
+            (SPOKEN, true, DeviceCheck::SoundAndMicrophone),
+            (SPOKEN, false, DeviceCheck::SoundAndMicrophone),
+            ("qti-media-interaction", true, DeviceCheck::Sound),
+            ("qti-choice-interaction", false, DeviceCheck::None),
+        ] {
+            let described = json!({
+                "title": "Planets", "qti_identifier": "planets", "root": "rot_1",
+                "path": "test.xml", "outcomes": [], "interactions": [interaction],
+                "context_variables": [], "adaptive_sections": [], "features": [],
+                "items": [], "vendor_extensions": [], "misfit_rules": [],
+                "plays_sound": plays_sound,
+            });
+            let outline = Outline::of(&serde_json::from_value(described).expect("a description"));
+            assert_eq!(outline.device_check, fitting, "{interaction} {plays_sound}");
+        }
+    }
+
     /// platform/access#Context variable without a field
     #[test]
     fn a_context_variable_counts_where_staff_have_a_field_for_its_value() {
@@ -339,7 +415,7 @@ mod tests {
                 "title": "Planets", "qti_identifier": "planets", "root": "rot_1",
                 "path": "test.xml", "outcomes": [], "interactions": [],
                 "context_variables": variables, "adaptive_sections": [], "features": [],
-                "items": [], "vendor_extensions": [], "misfit_rules": [],
+                "items": [], "vendor_extensions": [], "misfit_rules": [], "plays_sound": false,
             });
             Outline::of(&serde_json::from_value(described).expect("a description"))
                 .declares_context_variables

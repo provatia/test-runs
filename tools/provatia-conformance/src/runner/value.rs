@@ -202,16 +202,6 @@ pub(super) fn identifiers(value: &Value) -> Option<Vec<String>> {
         .collect()
 }
 
-pub(super) fn strings(value: &Value) -> Vec<String> {
-    value.as_array().map_or_default(|items| {
-        items
-            .iter()
-            .filter_map(Value::as_str)
-            .map(str::to_owned)
-            .collect()
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

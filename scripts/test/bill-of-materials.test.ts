@@ -10,17 +10,24 @@ test("a bill of materials names each crate once, and no path", () => {
     "memchr v2.8.3|Unlicense/MIT",
     "",
   ].join("\n");
-  expect(billOfMaterials("provatia-a", "0.0.0", tree)).toMatchObject({
-    components: [
+  expect(billOfMaterials("provatia-a", "0.0.0", tree)).toHaveProperty(
+    "components",
+    [
       {
+        type: "library",
         name: "memchr",
         version: "2.8.3",
         purl: "pkg:cargo/memchr@2.8.3",
         licenses: [{ expression: "Unlicense OR MIT" }],
       },
-      { name: "provatia-b", licenses: [{ expression: "Apache-2.0" }] },
+      {
+        type: "library",
+        name: "provatia-b",
+        version: "0.0.0",
+        licenses: [{ expression: "Apache-2.0" }],
+      },
     ],
-  });
+  );
   expect(
     JSON.stringify(billOfMaterials("provatia-a", "0.0.0", tree)),
   ).not.toContain("/home");

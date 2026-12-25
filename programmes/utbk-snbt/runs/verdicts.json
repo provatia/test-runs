@@ -37,7 +37,15 @@
   },
   "results-released-later": {
     "verdict": "met",
-    "runs": ["browser: result after release"]
+    "runs": ["browser: result comes later", "browser: result after release"]
+  },
+  "screen-reader-operation": {
+    "verdict": "met",
+    "runs": ["browser: named for a screen reader"]
+  },
+  "slip-with-photo": {
+    "verdict": "met",
+    "runs": ["browser: slip with photo and room"]
   },
   "standard-score-across-candidates": {
     "verdict": "met",

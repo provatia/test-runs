@@ -1,7 +1,7 @@
-import { BUTTON } from "@provatia/tokens/parts/button";
 import { FIELD } from "@provatia/tokens/parts/field";
 import { SELECT } from "@provatia/tokens/parts/select";
-import { css, html, nothing, type PropertyValues } from "lit";
+import { ignoreSecondPress } from "@provatia/tokens/presses";
+import { css, html, nothing } from "lit";
 
 import { playMedia } from "../content/play-media.js";
 import { responseOf, valuesOf } from "../content/response-values.js";
@@ -42,26 +42,24 @@ function isLanguageTag(text: string): boolean {
 }
 
 /**
- * The media interaction: an audio or a video the candidate plays, whose
- * plays the response counts. A play counts once the media plays, and not
- * while it is still to load, of which a failure is told; so a play left
- * unfinished, as when the candidate leaves the item, counts all the same;
- * the component offers no control that seeks, and a play paused goes on
- * from where it stopped, without counting again. Once `max-plays` plays
- * are counted, no control starts another. Each play counted is shown in
- * the response and reported with a `MediaPlayedEvent` rather than a
- * `ResponseChangedEvent`, since the kernel counts the plays itself, and
- * the count the host then gives the response stands. The media starts on
- * its own where `autostart` is true, the interaction offers the candidate
- * a control that pauses it, and the browser allows it; without that
- * control it waits for the candidate to play it, as WCAG 2.2 success
- * criteria 1.4.2 and 2.2.2 ask of audio and of moving content that start
- * automatically, from a control that starts it, whose play is the one
- * `autostart` asked for. Where the browser refuses to start it, the
- * control that plays it does. It plays again on its own after each play where `loop`
- * is true, while plays remain. The `autoplay` and `loop` of the media
- * element itself are not followed. The plays counted are shown beside the
- * controls.
+ * The media interaction: an audio or a video the candidate plays, whose plays
+ * the response counts. A play counts once the media plays, and not while it is
+ * still to load, of which a failure is told; so a play left unfinished, as when
+ * the candidate leaves the item, counts all the same; the component offers no
+ * control that seeks, and a play paused goes on from where it stopped, without
+ * counting again. Once `max-plays` plays are counted, no control starts
+ * another. Each play counted is shown in the response and reported with a
+ * `MediaPlayedEvent` rather than a `ResponseChangedEvent`, since the kernel
+ * counts the plays itself, and the count the host then gives the response
+ * stands. The media starts on its own where `autostart` is true, the
+ * interaction offers the candidate a control that pauses it, and the browser
+ * allows it; without that control it waits for the candidate to play it, as
+ * WCAG 2.2 success criteria 1.4.2 and 2.2.2 ask of audio and of moving content
+ * that start automatically, from a control that starts it, whose play is the
+ * one `autostart` asked for. Where the browser refuses to start it, the control
+ * that plays it does. It plays again on its own after each play where `loop` is
+ * true, while plays remain. The `autoplay` and `loop` of the media element
+ * itself are not followed. The plays counted are shown beside the controls.
  *
  * The controls are those `data-qti-media-player-controls` of the QTI 3
  * shared vocabulary names, as {@link mediaPlayerVocabulary} reads them: a
@@ -78,7 +76,6 @@ function isLanguageTag(text: string): boolean {
 class ProvatiaMediaInteraction extends InteractionElement {
   static override styles = [
     INTERACTION_STYLES,
-    BUTTON,
     FIELD,
     SELECT,
     css`
@@ -118,11 +115,6 @@ class ProvatiaMediaInteraction extends InteractionElement {
   #isDelaying = false;
   /** Whether the media did not load as it was to play. */
   #isUnloaded = false;
-  /**
-   * Whether the media played as the component left the page, which paused it,
-   * as at a break, and has not gone on since.
-   */
-  #isInterrupted = false;
   /** Whether the candidate turned the video's descriptions on. */
   #isDescribing = false;
 
@@ -149,9 +141,9 @@ class ProvatiaMediaInteraction extends InteractionElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    if (this.#isInterrupted && !this.#vocabulary.controls.has("play")) {
-      // No control lets the play go on, which waits for the asset URLs that
-      // the update of the item now under way may renew.
+    if (this.#isPlayStarted && !this.#vocabulary.controls.has("play")) {
+      // The play that a break stopped goes on by itself, once the update of
+      // the item now under way has renewed the asset URLs.
       this.#timer = setTimeout(() => {
         void this.#play();
       });
@@ -163,29 +155,25 @@ class ProvatiaMediaInteraction extends InteractionElement {
     this.#cancelTimer();
   }
 
-  protected override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has("interaction") || changed.has("context")) {
-      const source = [...this.interaction.children].find((child) =>
-        MEDIA.has(child.localName),
-      );
-      const media = slotted(
-        "div",
-        "media",
-        (source === undefined
-          ? undefined
-          : this.context.renderElement(source)) ??
-          document.createDocumentFragment(),
-      );
-      this.#media = media.querySelector("audio, video") ?? undefined;
-      this.#prepare(this.#media);
-      const volume = media.querySelector("provatia-volume-control");
-      volume?.setAttribute("slot", "volume");
-      this.replaceChildren(
-        ...this.promptContent(),
-        media,
-        ...(volume === null ? [] : [volume]),
-      );
-    }
+  protected override renderContent(): void {
+    const source = [...this.interaction.children].find((child) =>
+      MEDIA.has(child.localName),
+    );
+    const media = slotted(
+      "div",
+      "media",
+      (source === undefined ? undefined : this.context.renderElement(source)) ??
+        document.createDocumentFragment(),
+    );
+    this.#media = media.querySelector("audio, video") ?? undefined;
+    this.#prepare(this.#media);
+    const volume = media.querySelector("provatia-volume-control");
+    volume?.setAttribute("slot", "volume");
+    this.replaceChildren(
+      ...this.promptContent(),
+      media,
+      ...(volume === null ? [] : [volume]),
+    );
   }
 
   /** The player the interaction's shared vocabulary asks for. */
@@ -222,7 +210,6 @@ class ProvatiaMediaInteraction extends InteractionElement {
     // for, which may wait for the network in vain.
     media.addEventListener("playing", () => {
       this.#isUnloaded = false;
-      this.#isInterrupted = false;
       if (!this.#mayResume) {
         // The attempt was suspended while the media loaded.
         media.pause();
@@ -248,10 +235,7 @@ class ProvatiaMediaInteraction extends InteractionElement {
       },
       { capture: true },
     );
-    media.addEventListener("pause", () => {
-      this.#isInterrupted ||= !this.isConnected && !media.ended;
-      this.requestUpdate();
-    });
+    media.addEventListener("pause", () => this.requestUpdate());
     // Media loaded anew stops without a `pause` event.
     media.addEventListener("emptied", () => this.requestUpdate());
     media.addEventListener("ended", () => {
@@ -314,11 +298,10 @@ class ProvatiaMediaInteraction extends InteractionElement {
   }
 
   /**
-   * Plays the media, going on with the play started or starting another
-   * that may start. A browser may
-   * refuse a play no candidate started, as `autostart` asks, and ends one that
-   * a pause follows at once; the candidate then starts it with the control, so
-   * both are let go.
+   * Plays the media, going on with the play started or starting another that
+   * may start. A browser may refuse a play no candidate started, as `autostart`
+   * asks, and ends one that a pause follows at once; the candidate then starts
+   * it with the control, so both are let go.
    */
   async #play(): Promise<void> {
     const media = this.#media;
@@ -397,6 +380,8 @@ class ProvatiaMediaInteraction extends InteractionElement {
     media.currentTime = 0;
     this.#isPlayStarted = false;
     this.#playAfterDelay();
+    // It would begin a play more.
+    ignoreSecondPress();
   }
 
   /** The text tracks of the media of `kinds`, if it is a video. */
@@ -458,20 +443,17 @@ class ProvatiaMediaInteraction extends InteractionElement {
     const strings = this.locale.strings.media;
     const { controls } = this.#vocabulary;
     const isPlaying = this.#media !== undefined && !this.#media.paused;
-    const mayToggle = isPlaying
-      ? mayPause(this.#vocabulary, this.#pauses)
-      : this.#mayResume && !this.#isDelaying;
     const maxPlays = this.#maxPlays;
-    // The play autostart asks for, which the candidate starts where no
-    // control that pauses it is offered; once begun, it starts no other.
-    const startsOnce =
-      booleanAttribute(this.interaction, "autostart") && !controls.has("play");
-    // It goes on after a break by the same control, where the browser refuses
-    // to have it do so by itself.
-    const mayStart =
-      !this.#isDelaying &&
-      (this.#isInterrupted ||
-        (this.#plays === 0 && !this.#isPlayStarted && this.#mayPlay));
+    const pauses = controls.has("play");
+    // Without a control that pauses it, the candidate starts the play that
+    // `autostart` asks for: no other, but that one again where it stopped, as
+    // where the device paused it.
+    const mayPress = isPlaying
+      ? pauses && mayPause(this.#vocabulary, this.#pauses)
+      : !this.#isDelaying &&
+        (pauses
+          ? this.#mayResume
+          : this.#isPlayStarted || (this.#plays === 0 && this.#mayPlay));
     const captions = controls.has("captions")
       ? this.#tracksOf(CAPTION_KINDS)
       : [];
@@ -484,14 +466,14 @@ class ProvatiaMediaInteraction extends InteractionElement {
       <slot name="media"></slot>
       <div class="controls" lang=${this.locale.language}>
         ${
-          controls.has("play")
+          pauses || booleanAttribute(this.interaction, "autostart")
             ? html`<button
                 class="provatia-button"
                 data-play
-                aria-disabled=${mayToggle ? nothing : "true"}
+                aria-disabled=${mayPress ? nothing : "true"}
                 aria-describedby=${this.hasPrompt ? "prompt" : nothing}
                 @click=${() => {
-                  if (!mayToggle) {
+                  if (!mayPress) {
                     return;
                   }
                   if (isPlaying) {
@@ -499,26 +481,11 @@ class ProvatiaMediaInteraction extends InteractionElement {
                   } else {
                     this.#playAfterDelay();
                   }
+                  // It would undo the first.
+                  ignoreSecondPress();
                 }}
               >
-                ${isPlaying ? strings.pause : strings.play}
-              </button>`
-            : nothing
-        }
-        ${
-          startsOnce
-            ? html`<button
-                class="provatia-button"
-                data-start
-                aria-disabled=${mayStart ? nothing : "true"}
-                aria-describedby=${this.hasPrompt ? "prompt" : nothing}
-                @click=${() => {
-                  if (mayStart) {
-                    this.#playAfterDelay();
-                  }
-                }}
-              >
-                ${strings.play}
+                ${pauses && isPlaying ? strings.pause : strings.play}
               </button>`
             : nothing
         }

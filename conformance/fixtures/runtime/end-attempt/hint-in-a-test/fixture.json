@@ -1,5 +1,5 @@
 {
-  "title": "In a test, an attempt ended through an end-attempt interaction that does not count attempts is processed, and the test with it, and leaves the item open to a further one; and the attempt that the end of the test closes is processed with the variable false and the outcomes at their defaults again",
+  "title": "In a test, an attempt ended through an end-attempt interaction that does not count attempts is processed, and the test with it, and leaves the item open to a further one; and the end of the test processes the item with the variable false and the outcomes at their defaults again, whether the answer came after the hint or before it",
   "features": ["Q-4"],
   "sources": [
     {
@@ -18,10 +18,11 @@
       "quote": "For a Non-adaptive Item the values of the outcome variables are reset to their default values (or NULL if no default is given) before each invocation of response processing."
     }
   ],
-  "interpretations": ["INT-046", "INT-104"],
+  "interpretations": ["INT-028", "INT-046", "INT-104"],
   "scenarios": [
     "qti/item-processing#Hint without using an attempt",
-    "qti/item-processing#Attempt closed by its test after a hint"
+    "qti/item-processing#Attempt closed by its test after a hint",
+    "qti/item-processing#Answer kept after a hint"
   ],
   "subject": { "test": "test.xml" },
   "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
@@ -55,12 +56,49 @@
     },
     {
       "at": "2026-01-05T09:00:20Z",
+      "input": { "type": "navigate", "target": "next" }
+    },
+    { "at": "2026-01-05T09:00:25Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "string": "Mars" } } }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:35Z",
+      "input": { "type": "submit", "endAttemptInteraction": "HINT" },
+      "expect": {
+        "test": {
+          "items": {
+            "I2": {
+              "state": "interacting",
+              "variables": {
+                "HINT": { "base": { "boolean": true } },
+                "ADVICE": { "base": { "identifier": "Rust" } }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:40Z",
       "input": { "type": "endTest" },
       "expect": {
         "test": {
-          "variables": { "SCORE": { "base": { "float": 1 } } },
+          "variables": { "SCORE": { "base": { "float": 2 } } },
           "items": {
             "I1": {
+              "state": "closed",
+              "variables": {
+                "HINT": { "base": { "boolean": false } },
+                "numAttempts": { "base": { "integer": 1 } },
+                "ADVICE": { "base": null }
+              }
+            },
+            "I2": {
               "state": "closed",
               "variables": {
                 "HINT": { "base": { "boolean": false } },

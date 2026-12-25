@@ -156,12 +156,13 @@ export const ENGLISH = {
   typed: "Candidates type",
   typedNumber: "A number",
   typedText: "A word or a few",
-  typedNumberDescription: "2.5 and 2,5 count as the same number.",
+  typedNumberDescription:
+    "2.5 and 2,5 count as the same number, as do 1384.5 and 1,384.5.",
   /** Beneath a number that may be meant as thousands, such as 1,500. */
   countsAs: (value: number, thousands: number) =>
     `Counts as ${String(value)}. For ${String(thousands)}, write the digits alone.`,
   typedTextDescription:
-    "Capitals make no difference. Add every spelling you accept.",
+    "Capitals and the form of an apostrophe make no difference. Add every spelling you accept.",
   accepted: (number: number) =>
     number === 1 ? "Right answer" : `Right answer ${String(number)}`,
   addAccepted: "Accept another",
@@ -364,6 +365,8 @@ export const ENGLISH = {
     marked: "what the option marked right says",
     rights: "which options are right",
     optionPoints: "the points of an option",
+    twin: "a difference between two lines that read the same",
+    twinWord: "one word in place of two that read the same",
     columns: "at least two choices for the statements",
     statements: "a statement",
     statement: "what is right of a statement",
@@ -409,6 +412,8 @@ export const ENGLISH = {
     marked: "Write this option, or mark another one.",
     rights: "Mark every right option.",
     optionPoints: "Enter 0 to 1000, with 2 decimals at most.",
+    twin: "Write another text, or nothing.",
+    twinWord: "One word can be right in several places. Leave this one empty.",
     columns: "Write at least two choices.",
     statements: "Write a statement.",
     statement: "Choose what is right of it.",

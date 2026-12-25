@@ -153,7 +153,7 @@ export function SettingsFields(props: SettingsFieldsProps): ReactNode {
         offered={examination?.offered_needs ?? []}
         {...(state === "closed" ? {} : { parts: offered.test?.parts ?? [] })}
       />
-      <FormsFields {...fields} isFixed={isFixed} listsLinking={readsContent} />
+      {readsContent ? <FormsFields {...fields} isFixed={isFixed} /> : null}
       {state === "closed" ? null : (
         <SettingsContext
           {...fields}

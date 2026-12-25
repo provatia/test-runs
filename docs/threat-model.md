@@ -94,13 +94,13 @@ One tenant reads, changes, or learns of another tenant's data, or a credential a
 | The use of a tenant tells whoever holds the operator credential more than two numbers, the attempts that started in a month and the bytes stored, such as who its candidates are | `specs/kernel/access` "Use of a tenant" |
 | A suspended tenant keeps acting through its API credentials | `specs/kernel/access` "Tenant suspension" |
 | A suspended tenant's candidates keep acting through their candidate session tokens | `specs/kernel/access` "Tenant suspension" |
-| An instance that missed the notification of a suspension keeps serving the tenant | `specs/kernel/access` "Tenant suspension" |
-| An instance that cannot read the tenant directory keeps serving a tenant suspended meanwhile | `specs/kernel/access` "Suspensions unread" |
+| A suspension that failed half-way is shown as done while the tenant's requests are accepted | `specs/kernel/access` "Suspension that fails half-way" |
 | A tenant erasing a candidate erases another tenant's candidate of the same identifier | `specs/kernel/access` "Tenant isolation" |
 | A transaction of the LTI tool that does not name a registration reads a learning platform's data, the subject claims of its learners included | `specs/lti/registrations` "Registration isolation" |
 | A table of the LTI tool lacks the row-level security that shows each registration its rows alone | `specs/lti/registrations` "Registration isolation" |
 | The role of the LTI tool that finds a registration by its issuer, before a launch is validated, reads the registration's API credential | `specs/lti/registrations` "Transactions before a registration is known" |
 | A copy of the LTI tool's database, as from a backup, gives a tenant's API credential or a private signing key | `specs/services/secrets` "Secrets a service reads back" |
+| Another account of the machine that holds an installation reads its passwords and keys, or a backup | `specs/services/operations` "Installation by one command" and "Backup by one command" |
 | Who can write the LTI tool's database, without its key, makes a registration act with the API credential of another tenant | `specs/services/secrets` "Key of the secrets" |
 | The key of a copy of the LTI tool's database, once known, opens the secrets for ever | `specs/services/secrets` "Replacement of the key" |
 | A client counts, from the gaps between the event positions it reads, the events of the other tenants on its database, which share the sequence a position is a number of | `specs/kernel/events` "Positions reveal no other tenant's activity" |
@@ -202,6 +202,7 @@ Someone other than a staff member signs in as them or acts with their staff sess
 | A one-time password is replayed to change the password | `specs/platform/sign-in` "Changing a password" |
 | A script of a page, or another site, reads or receives the staff session cookie | `specs/platform/sign-in` "Staff session cookie" |
 | A stolen staff session cookie is used after the staff member has stopped working | `specs/platform/sign-in` "Staff sessions" |
+| A sign-in link that was used, or the code that completed its enrolment, gives whoever comes upon it a staff session | `specs/platform/sign-in` "Staff session from an enrolment" |
 | A staff session left open on a shared computer stays usable once the next staff member has signed in there | `specs/platform/sign-in` "Staff sessions" |
 | A stolen staff session cookie stays usable once the staff member changes their password | `specs/platform/sign-in` "Changing a password" |
 | Whoever sits down at an administrator's unlocked screen makes a colleague an administrator, or takes over their address | `specs/platform/sign-in` "Confirming who one is" |
@@ -224,6 +225,8 @@ Someone other than a staff member signs in as them or acts with their staff sess
 | A link, a password, a code, a secret, or a device cookie of a staff member is kept in a log record, a record, an event, or another answer than the one that discloses it | `specs/platform/sign-in` "Secrets of staff members" |
 
 Not ruled out: a staff member who types a password and a code into another's page gives both away. The code is accepted once and for at most 60 seconds, so the page's owner signs in at once or not at all; a passkey, which a browser gives to its own site alone, would rule it out, and the [proposal](../openspec/changes/archive/2026-12-25-provatia/proposal.md) leaves passkeys out.
+
+Nor is it ruled out that whoever comes upon an invitation or a reset link before the staff member it is for uses it, and is signed in as them. The staff member, whose link is then refused, asks for a reset, which ends what the other set up.
 
 ## Admission
 

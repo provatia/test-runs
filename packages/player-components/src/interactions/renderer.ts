@@ -12,20 +12,20 @@ import type { RenderContext, Renderer } from "../content/registry.js";
 import type { ResponseDeclaration } from "../content/response-declaration.js";
 
 /**
- * What the item renderer gives the component of an interaction, a built-in
- * one or one a host registers in its place. The component carries the
- * attribute `data-response-identifier` and the interaction's `id` and ARIA
- * attributes, which override the role and name it gives itself, shows
- * `response`, and reports each response the candidate gives with a
- * `ResponseChangedEvent` for `responseIdentifier`. While `readOnly` is
- * true, as in a review, the component takes no input and reports none but
- * what it told of before by a `ResponseDelayedEvent`: its controls keep the focus and refuse a press, a drag, a
- * key's action, and a change, a text field by its `readonly` attribute and
- * any other control by its own handlers, and tell assistive technology so
- * by `aria-readonly` where their role supports it. Content it renders as
- * its own children, as the built-in components do and show through slots
- * of their shadow roots, takes the stylesheets of the item; content
- * rendered in a shadow root takes only that root's.
+ * What the item renderer gives the component of an interaction, a built-in one
+ * or one a host registers in its place. The component carries the attribute
+ * `data-response-identifier` and the interaction's `id` and ARIA attributes,
+ * which override the role and name it gives itself, shows `response`, and
+ * reports each response the candidate gives with a `ResponseChangedEvent` for
+ * `responseIdentifier`. While `readOnly` is true, as in a review, the component
+ * takes no input and reports none but what it told of before by a
+ * `ResponseDelayedEvent`: its controls keep the focus and refuse a press, a
+ * drag, a key's action, and a change, a text field by its `readonly` attribute
+ * and any other control by its own handlers, and tell assistive technology so
+ * by `aria-readonly` where their role supports it. Content it renders as its
+ * own children, as the built-in components do and show through slots of their
+ * shadow roots, takes the stylesheets of the item; content rendered in a shadow
+ * root takes only that root's.
  *
  * @example
  * ```ts

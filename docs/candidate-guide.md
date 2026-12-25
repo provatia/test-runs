@@ -48,7 +48,8 @@ A reload keeps your place. A new tab or a new browser asks for the code again.
 2. Wait. Your time has not begun. When the invigilator lets you in, the page changes by itself: "You may start, …."
 3. Where the page asks for a **Start code**, type the one your invigilator announces in the room.
 4. Where it asks, [check your device](#device-check).
-5. Press **Start**. Your time begins now.
+5. Read what the page says of your attempt: your time, the number of questions, until when you may start, and, where it does, when everyone stops.
+6. Press **Start**. Your time begins now, unless the page says that the parts follow the clock.
 
 Where the examination lets you in with your code alone, you go straight to step 3, and tell whoever gave you the code when something is wrong.
 
@@ -98,7 +99,7 @@ If your computer fails, go to another one and enter your code there. Your invigi
 
 1. After the last question, press **Review**. The page lists the questions not answered or flagged. **Open** goes to one; **Back to the questions** returns.
 2. Press **End the examination**. Once you end, you cannot change your answers.
-3. "Done. All your answers are saved." Close the page, or read your result if it is shown.
+3. "Done. All your answers are saved." The page shows your result, or says when and how you learn it, and whether you have an attempt left. Then close it.
 
 Where you cannot go back, **End the examination** follows the last question. Where the examination waits for every answer, it offers no end until each is answered, and ends by itself when the time is up.
 
@@ -144,10 +145,11 @@ For anyone shown a score report, such as a school or an employer.
 |---|---|
 | "The code has 12 letters and digits. … are missing." | Type the rest of the code |
 | "This code is not known. Check it, or ask whoever gave you the code." | Check each letter and digit against the slip |
-| "This examination opens on …. Enter the code again then." | Come back at that time |
+| "Your turn is from …. Enter the code again then." | Come back at that time |
 | "This code is no longer used, as you were moved to another examination. … It opens on …:" | Ask whoever gave you the code for the new one, and enter it once the examination named there opens |
-| "You were withdrawn from this examination. If you do not know why, ask whoever gave you the code." | Ask them. If you are let back in, the same code works again, and shows your result as before |
+| "You are no longer registered for this examination. If you do not know why, ask whoever gave you the code." | Ask them. If you are let back in, the same code works again, and shows your result as before |
 | "You have already taken this examination, and your answers are saved." | Nothing: you are done. The same code shows your result once released |
+| "Your examination was ended for you, and your answers are saved. You have no other attempt." | Ask whoever gave you the code why. If it was a mistake, they give you another examination, with a new code |
 | "This examination is taken in Safe Exam Browser." | Press **Open Safe Exam Browser**, and enter your code there |
 | "It is more than 12 hours since your code was entered here. Enter it again to go on." | Enter the code again. An examination you left goes on where you were, while its time runs |
 | **You were not let in** | Ask whoever gave you the code. **Enter a code again** tries once more |

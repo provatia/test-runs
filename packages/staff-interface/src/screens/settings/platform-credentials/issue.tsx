@@ -57,15 +57,10 @@ function IssueForm({
   const renewNames = useRenewActorNames();
   const [name, setName] = useState("");
   const [scopes, setScopes] = useState<readonly Scope[]>([]);
-  const [expiresAt, setExpiresAt] = useState<string | null>();
+  const [expiresAt, setExpiresAt] = useState("");
   const { rules, scopeDescriptions } = areaStrings.platformCredentials;
 
   const issue = async () => {
-    if (expiresAt === null) {
-      // A time half entered would leave a credential that never expires.
-      issuing.refuse("/expires_at");
-      return;
-    }
     const issued = await issuing.send<IssuedCredential>(
       "POST",
       "/v1/platform-credentials",
@@ -73,7 +68,7 @@ function IssueForm({
         body: {
           name,
           scopes,
-          ...(expiresAt === undefined ? {} : { expires_at: expiresAt }),
+          ...(expiresAt === "" ? {} : { expires_at: expiresAt }),
         },
         act: areaStrings.platformCredentials.issueTitle(name),
       },
@@ -111,6 +106,7 @@ function IssueForm({
         label={areaStrings.platformCredentials.expiresAt}
         partLabels={strings.time.parts}
         description={areaStrings.platformCredentials.expiresAtDescription}
+        value={expiresAt}
         onChange={setExpiresAt}
         {...errorAt(issuing.refusal, rules, "/expires_at")}
       />

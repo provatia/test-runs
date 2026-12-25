@@ -65,7 +65,7 @@ test("the keys stay off in this browser once they are turned off", async () => {
   expect(shown("p").textContent).toBe("off");
   await userEvent.keyboard("4");
   expect(onPress).not.toHaveBeenCalled();
-  expect(localStorage.length).toBe(1);
+  expect(localStorage.getItem("provatia-keys-off")).not.toBeNull();
 });
 
 test("a key acts as soon as the screen shows it", async () => {

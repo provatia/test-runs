@@ -31,12 +31,12 @@
     {
       "type": "associate",
       "interaction": "ASSOCIATE",
-      "pair": ["Sun", "Inner"]
+      "pair": ["Sun", "AssociateInner"]
     },
     {
       "type": "associate",
       "interaction": "GAPS",
-      "pair": ["Earth", "Inner"]
+      "pair": ["Earth", "GapsInner"]
     }
   ],
   "expect": {
@@ -53,12 +53,12 @@
       },
       "ASSOCIATE": {
         "base": {
-          "pair": ["Sun", "Inner"]
+          "pair": ["Sun", "AssociateInner"]
         }
       },
       "GAPS": {
         "list": {
-          "directedPair": [["Earth", "Inner"]]
+          "directedPair": [["Earth", "GapsInner"]]
         }
       }
     }

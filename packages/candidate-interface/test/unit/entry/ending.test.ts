@@ -19,8 +19,8 @@ import {
   RESULTS,
   settle,
   tab,
-  TAKING,
   taking,
+  TAKING,
   useFlowTimers,
 } from "./support.ts";
 
@@ -42,7 +42,8 @@ test("each way an attempt ends has its page, with what the player says of the an
         page: "end",
         end,
         allSaved,
-        candidatesRead: "score",
+        entry: TAKING,
+        endedAt: expect.any(String) as string,
       });
       expect(held.token()).toBeUndefined();
     }

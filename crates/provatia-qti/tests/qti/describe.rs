@@ -585,6 +585,7 @@ fn a_section_document_and_a_shared_stimulus_are_described() {
             outcomes: Vec::new(),
             interactions: choice.interactions.clone(),
             context_variables: Vec::new(),
+            plays_sound: false,
         }
     );
     let stimulus = AssessmentStimulus::read(
@@ -602,8 +603,92 @@ fn a_section_document_and_a_shared_stimulus_are_described() {
             outcomes: Vec::new(),
             interactions: Vec::new(),
             context_variables: Vec::new(),
+            plays_sound: false,
         }
     );
+}
+
+/// qti/content-inspection#Recording in one item of a test
+/// qti/content-inspection#Spoken directions of a section document
+/// qti/content-inspection#Pictures alone
+#[test]
+fn a_test_plays_the_sounds_of_its_items_and_its_sections() {
+    let picture = item(
+        "picture",
+        "string",
+        r#"<p><img src="mars.png" alt="Mars"/><object data="mars.svg" type="image/svg+xml">Mars</object><qti-text-entry-interaction response-identifier="RESPONSE"/></p>"#,
+    );
+    let sounds = [
+        r#"<audio src="mars.mp3"/>"#,
+        r#"<video src="mars.mp4"/>"#,
+        r#"<object data="mars.mp3" type="audio/mpeg">Mars</object>"#,
+        r#"<object data="mars.mp4" type="video/mp4">Mars</object>"#,
+    ];
+    let planets = r#"<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="planets" title="Planets">
+  <qti-test-part identifier="P" navigation-mode="nonlinear" submission-mode="individual">
+    <qti-assessment-section identifier="S" title="S" visible="true">
+      <qti-assessment-item-ref identifier="I1" href="picture.xml"/>
+      <qti-assessment-item-ref identifier="I2" href="other.xml"/>
+      <qti-assessment-section-ref identifier="R" href="section.xml"/>
+    </qti-assessment-section>
+  </qti-test-part>
+</qti-assessment-test>"#;
+    let test = AssessmentTest::read(planets).expect("the test reads");
+    let section = |directions: &str| {
+        AssessmentSection::read(&format!(
+            r#"<qti-assessment-section xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="R" title="R" visible="true">
+  <qti-rubric-block view="candidate" use="instructions"><qti-content-body>{directions}</qti-content-body></qti-rubric-block>
+</qti-assessment-section>"#
+        ))
+        .expect("the section reads")
+    };
+    let quiet = section("<p>Listen.</p>");
+    let plays = |other: &Description, section: &AssessmentSection| {
+        let items = |_: Option<&str>, href: &str| {
+            Some(if href == "picture.xml" {
+                &picture
+            } else {
+                other
+            })
+        };
+        let described = test.describe(items, |_, _| Some(("section.xml", section)));
+        described.plays_sound
+    };
+    assert!(!picture.plays_sound);
+    assert!(!plays(&picture, &quiet));
+    for sound in sounds {
+        let other = item(
+            "other",
+            "string",
+            &format!(
+                r#"<div>{sound}</div><p><qti-text-entry-interaction response-identifier="RESPONSE"/></p>"#
+            ),
+        );
+        assert!(other.plays_sound, "{sound}");
+        assert!(plays(&other, &quiet), "{sound}");
+        let spoken = section(&format!("<div>{sound}</div>"));
+        assert!(plays(&picture, &spoken), "{sound}");
+        let itself = spoken.describe(|_, _| None, |_, _| None);
+        assert!(itself.plays_sound, "{sound}");
+    }
+    let spoken = r#"<qti-content-body><div><audio src="mars.mp3"/></div></qti-content-body>"#;
+    let directions = format!(
+        r#"<qti-rubric-block view="candidate" use="instructions">{spoken}</qti-rubric-block>"#
+    );
+    let feedback = format!(
+        r#"<qti-test-feedback access="atEnd" outcome-identifier="DONE" identifier="F" show-hide="show">{spoken}</qti-test-feedback>"#
+    );
+    for (before, spoken) in [
+        ("<qti-test-part", &directions),
+        ("<qti-assessment-section ", &directions),
+        ("</qti-test-part>", &feedback),
+        ("</qti-assessment-test>", &feedback),
+    ] {
+        let document = planets.replacen(before, &format!("{spoken}{before}"), 1);
+        let test = AssessmentTest::read(&document).expect("the test reads");
+        let itself = test.describe(|_, _| None, |_, _| None);
+        assert!(itself.plays_sound, "before {before}");
+    }
 }
 
 /// A description follows the section documents one after the other, however

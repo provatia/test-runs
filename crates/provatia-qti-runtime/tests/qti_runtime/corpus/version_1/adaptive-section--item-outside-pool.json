@@ -40,9 +40,6 @@
           "0": {
             "instance": {
               "state": {
-                "sections": [
-                  "S1"
-                ],
                 "seed": 6791897765849424158
               },
               "version": 1

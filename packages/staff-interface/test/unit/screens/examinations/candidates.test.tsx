@@ -251,7 +251,7 @@ test.for([
     "for its candidates of other rooms",
     "tst_1",
     groupOfOtherRooms,
-    WORDS.groupOfOtherRooms,
+    WORDS.notEnteredOfOtherRooms(YEAR_12.name),
   ],
   [
     "since the platform is out of reach",
@@ -279,8 +279,7 @@ test.for([
       </Toasts>,
     );
     press(await shownButton(host, WORDS.whom));
-    press(await shownButton(host, YEAR_12.name));
-    await drawn();
+    await userEvent.click(page.getByRole("checkbox", { name: YEAR_12.name }));
     press(buttonOf(host, WORDS.submitCreate));
     await expect.poll(() => host.textContent).toContain(said);
     expect(window.location.pathname).toBe("/examinations/exm_1");

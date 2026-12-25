@@ -288,7 +288,8 @@ export const ENDED = {
   page: "end",
   end: "ended",
   allSaved: true,
-  candidatesRead: "score",
+  entry: expect.anything() as unknown,
+  endedAt: expect.any(String) as string,
 } as const;
 
 /** An entry of an examination that releases results as attempts end. */

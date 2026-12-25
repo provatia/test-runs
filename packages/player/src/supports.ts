@@ -1,50 +1,83 @@
 import type { Snapshot } from "@provatia/attempt-controller";
 import {
   type ActiveSupports,
-  type AppliedSupport,
-  initialSupports,
-  NO_SUPPORTS,
-  supportedColors,
-  supportedVariant,
-  toggledSupports,
+  type Locale,
+  type ToggledSupport,
   ToggleSupportEvent,
-  VariantOverride,
 } from "@provatia/player-components";
-import type { LitElement, ReactiveController } from "lit";
+import {
+  supportedVariant,
+  surroundingColors,
+  toggledSupports,
+  VariantOverride,
+} from "@provatia/player-components/supports";
+import { html, type LitElement, type ReactiveController } from "lit";
+
+import type { KeptWithAttempt } from "./kept.js";
 
 /**
  * The supports that change the player around the question too, and so act
  * where none is shown, as on the page before the end.
  */
-export const PLAYER_SUPPORTS: ReadonlySet<AppliedSupport> = new Set([
+const AROUND_THE_QUESTION: ReadonlySet<ToggledSupport> = new Set([
   "text-appearance",
   "high-contrast",
   "invert-display-polarity",
 ] as const);
 
 /**
- * The supports of the candidate whose attempt a player shows: those turned on,
- * those the candidate turns on and off, and the variant of the theme and the
- * colours they ask of the player around the item.
+ * What a candidate makes of the supports of their attempt: which of them are
+ * on, as the device keeps it with the attempt, and the variant of the theme and
+ * the colours that those ask of the player around the item.
  */
 export class CandidateSupports implements ReactiveController {
   readonly #player: LitElement;
+  /** The supports the candidate turns on and off, each with a toggle. */
+  readonly #toggled: readonly ToggledSupport[];
   /** The variant of the theme the supports name on the player. */
   readonly #variant: VariantOverride;
-  #active: ActiveSupports = NO_SUPPORTS;
-  #toggled: readonly AppliedSupport[] = [];
-  /** The supports whose colours the player has, or is to have. */
-  #colored: ActiveSupports = NO_SUPPORTS;
+  readonly #root: ShadowRoot;
   /** The stylesheets of the player itself. */
-  #ownSheets: readonly CSSStyleSheet[] | undefined;
+  readonly #ownSheets: readonly CSSStyleSheet[];
+  readonly #closing = new AbortController();
+  #active: ActiveSupports;
+  /** The supports whose colours the player has. */
+  #colored: ActiveSupports | undefined;
 
-  constructor(player: LitElement) {
+  /**
+   * The supports of an attempt that `player` shows: `given`, those of `supports`
+   * that its document turns on, but for what the candidate changed, as `kept`
+   * holds it.
+   */
+  constructor(
+    player: LitElement,
+    supports: Snapshot["supports"],
+    given: ActiveSupports,
+    kept: KeptWithAttempt,
+  ) {
     this.#player = player;
+    this.#toggled = toggledSupports(supports, given.document);
     this.#variant = new VariantOverride(player);
+    this.#root = player.renderRoot as ShadowRoot;
+    // The list of the root itself would take in what is adopted later.
+    this.#ownSheets = [...this.#root.adoptedStyleSheets];
+    this.#active = given;
+    this.#turn(kept.read("supports"));
     player.addController(this);
-    player.addEventListener(ToggleSupportEvent.type, (event) => {
-      this.#toggle(event);
-    });
+    player.addEventListener(
+      ToggleSupportEvent.type,
+      (event) => {
+        const on = this.#toggled.filter((support) =>
+          support === event.support
+            ? event.isOn
+            : this.#active.names.has(support),
+        );
+        kept.write("supports", on);
+        this.#turn(on);
+        player.requestUpdate();
+      },
+      { signal: this.#closing.signal },
+    );
   }
 
   /** The supports turned on, with their parameters. */
@@ -52,21 +85,30 @@ export class CandidateSupports implements ReactiveController {
     return this.#active;
   }
 
-  /** The supports the candidate turns on and off, each with a toggle. */
-  get toggled(): readonly AppliedSupport[] {
-    return this.#toggled;
+  /**
+   * The toggles of the supports, in the words of `locale`: of those that
+   * change the player around the question alone where `isQuestionShown` is
+   * false.
+   */
+  toggles(locale: Locale, isQuestionShown: boolean) {
+    return this.#toggled
+      .filter((support) => isQuestionShown || AROUND_THE_QUESTION.has(support))
+      .map(
+        (support) =>
+          html`<provatia-support-toggle
+            .support=${support}
+            .isOn=${this.#active.names.has(support)}
+            .locale=${locale}
+          ></provatia-support-toggle>`,
+      );
   }
 
-  /** Takes up the supports of the attempt `snapshot` shows. */
-  open({ supports, pnpDocument }: Snapshot): void {
-    this.#active = initialSupports(supports, pnpDocument);
-    this.#toggled = toggledSupports(supports, this.#active.document);
-  }
-
-  /** Turns every support off, as the attempt is closed. */
+  /** Leaves the player as it was, as the attempt is closed. */
   close(): void {
-    this.#active = NO_SUPPORTS;
-    this.#toggled = [];
+    this.#closing.abort();
+    this.#player.removeController(this);
+    this.#variant.apply(undefined);
+    this.#root.adoptedStyleSheets = [...this.#ownSheets];
   }
 
   /**
@@ -78,39 +120,22 @@ export class CandidateSupports implements ReactiveController {
     this.#variant.apply(supportedVariant(this.#active));
     if (this.#colored !== this.#active) {
       this.#colored = this.#active;
-      // A module that does not load is reported by the item renderer, which
-      // asks for the same one, and asked for again at the next update.
-      this.#color(this.#active).catch(() => {
-        this.#colored = NO_SUPPORTS;
-      });
+      this.#root.adoptedStyleSheets = [
+        ...this.#ownSheets,
+        surroundingColors(this.#active),
+      ];
     }
   }
 
-  #toggle({ support, isOn }: ToggleSupportEvent): void {
-    if (!this.#toggled.includes(support)) {
+  /** Has `on` alone of the candidate's supports turned on, if it is given. */
+  #turn(on: readonly string[] | undefined): void {
+    if (on === undefined) {
       return;
     }
     const names = new Set(this.#active.names);
-    if (isOn) {
-      names.add(support);
-    } else {
-      names.delete(support);
+    for (const support of this.#toggled) {
+      names[on.includes(support) ? "add" : "delete"](support);
     }
     this.#active = { ...this.#active, names };
-    this.#player.requestUpdate();
-  }
-
-  /** Takes the colours `supports` ask for, unless others are asked for since. */
-  async #color(supports: ActiveSupports): Promise<void> {
-    const colors = await supportedColors(supports);
-    if (this.#colored === supports) {
-      const root = this.#player.renderRoot as ShadowRoot;
-      // The list of the root itself would take in what is adopted later.
-      this.#ownSheets ??= [...root.adoptedStyleSheets];
-      root.adoptedStyleSheets = [
-        ...this.#ownSheets,
-        ...(colors === undefined ? [] : [colors]),
-      ];
-    }
   }
 }

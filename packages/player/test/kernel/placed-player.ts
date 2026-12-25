@@ -19,7 +19,7 @@ import {
 import type { TestPackage } from "@provatia/kernel-testing/test-packages";
 import { expect, inject, onTestFinished, vi } from "vitest";
 
-import type { ProvatiaPlayer } from "../../src/index.ts";
+import { PlayerFailedEvent, type ProvatiaPlayer } from "../../src/index.ts";
 
 /** A request the page sent. */
 export interface SentRequest {
@@ -101,6 +101,21 @@ export function textOf(
 }
 
 /**
+ * Waits until the recording interaction of `element`, which records for 45
+ * seconds, has done so for one. A recorder stopped as it starts hands nothing
+ * over.
+ */
+export async function recordASecond(element: HTMLElement): Promise<void> {
+  const interaction = await whenShown(
+    element,
+    "provatia-recording-interaction",
+  );
+  await expect
+    .poll(() => textOf(interaction, '[role="timer"]'))
+    .toMatch(/^Recording left 0:4[0-4]$/);
+}
+
+/**
  * Asks for the page that comes before the end in `element`, as a candidate
  * does from the list of questions, or where there is none from the
  * navigation.
@@ -136,6 +151,15 @@ export async function checkAnswers(element: HTMLElement): Promise<HTMLElement> {
 export async function endTest(element: HTMLElement): Promise<void> {
   const page = await checkAnswers(element);
   (await whenShown(page, '[part="end-test"]')).click();
+}
+
+/** The errors of which `element` tells its host from now on. */
+export function failuresOf(element: HTMLElement): readonly Error[] {
+  const failures: Error[] = [];
+  element.addEventListener(PlayerFailedEvent.type, ({ error }) => {
+    failures.push(error);
+  });
+  return failures;
 }
 
 /** The notices `element` shows. */

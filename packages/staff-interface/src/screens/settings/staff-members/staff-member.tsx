@@ -49,6 +49,7 @@ import { useToast } from "../../../toast.tsx";
 import { ShownOnce } from "../shown-once.tsx";
 import { signInState } from "./list.tsx";
 import { RolesField } from "./roles-field.tsx";
+import { roomsOf } from "../../examinations/rooms/rooms.ts";
 
 /** A staff member whose name and email address are not removed. */
 type NamedMember = StaffMember & {
@@ -286,7 +287,8 @@ function RoomField({
   if (value === undefined && refusal === undefined) {
     return null;
   }
-  const rooms = value?.rooms ?? [];
+  const rooms =
+    value === undefined ? [] : roomsOf(value, []).map(({ name }) => name);
   const error = errorMessage === undefined ? {} : { errorMessage };
   if (rooms.length === 0) {
     return (

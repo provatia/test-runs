@@ -64,7 +64,7 @@ impl TestSession {
         self.accept(content)?;
         if !content.linear(&self.test_part) {
             if to == Move::Next
-                && let Some(slot) = self.stage_next(content)
+                && let Some(slot) = self.stage_next()
             {
                 self.require_all_restored(content)?;
                 return Ok(Destination::Stage(slot));
@@ -118,7 +118,7 @@ impl TestSession {
     #[must_use]
     pub fn items_needed(&self, content: &TestContent, to: &Move) -> ItemsNeeded {
         if !content.linear(&self.test_part) {
-            if *to == Move::Next && self.stage_next(content).is_some() {
+            if *to == Move::Next && self.stage_next().is_some() {
                 return ItemsNeeded::Every;
             }
             let mut positions = vec![self.position];
@@ -167,15 +167,9 @@ impl TestSession {
     /// nonlinear mode, where an adaptive section of the part that has not
     /// ended waits for a stage, which a move to the next item asks for
     /// (interpretation INT-059).
-    fn stage_next(&self, content: &TestContent) -> Option<usize> {
-        let next = self.position.checked_add(1)?;
-        self.adaptive
-            .iter()
-            .any(|adaptive| {
-                adaptive.position == next && adaptive.test_part == self.test_part && !adaptive.ended
-            })
-            .then_some(next)
-            .filter(|_| !content.linear(&self.test_part))
+    fn stage_next(&self) -> Option<usize> {
+        let next = self.position.saturating_add(1);
+        self.waiting_at(next, &self.test_part).map(|_| next)
     }
 
     /// The position the move `to` reaches in the current test part, which
@@ -259,7 +253,7 @@ impl TestSession {
             self.submit_left_item(content, at, left)?;
             self.start();
             self.end_late(content, at, left);
-            if self.phase == Phase::Closed || self.position != left {
+            if self.has_left_part() || self.position != left {
                 return Ok(());
             }
         }
@@ -278,13 +272,10 @@ impl TestSession {
     /// waits for one stands next.
     fn forward_needs_every_item(&self, content: &TestContent) -> bool {
         let next = self.position.saturating_add(1);
-        let waiting = self.adaptive.iter().any(|adaptive| {
-            adaptive.position == next && adaptive.test_part == self.test_part && !adaptive.ended
-        });
         (!content.simultaneous(&self.test_part) && !content.outcomes_wait())
             || content.has_conditions()
             || content.has_template_defaults()
-            || waiting
+            || self.waiting_at(next, &self.test_part).is_some()
             || !self.in_current_part(content, next)
     }
 
@@ -397,10 +388,7 @@ impl TestSession {
     /// current test part, outermost first: the adaptive section that waits
     /// there for a stage, or those of the item; none at the end of the part.
     fn sections_entered(&self, content: &TestContent, position: usize) -> Vec<Identifier> {
-        let waiting = self.adaptive.iter().find(|adaptive| {
-            adaptive.position == position && adaptive.test_part == self.test_part && !adaptive.ended
-        });
-        match waiting {
+        match self.waiting_at(position, &self.test_part) {
             Some(adaptive) => vec![adaptive.section.clone()],
             None if self.in_current_part(content, position) => self.sections_at(content, position),
             None => Vec::new(),
@@ -475,7 +463,8 @@ impl TestSession {
         let test_part = self.test_part.clone();
         self.close_items(content, at, |_, place| place.test_part == test_part);
         let after = self.part_end(content);
-        self.parts_ended.insert(self.test_part.clone());
+        self.parts_ended.insert(test_part.clone());
+        self.pass_adaptive_of(&test_part);
         self.process_outcomes(content);
         let from = match self.branch(content, &test_part, after) {
             // The part has ended, so a rule that exits it, or a section of
@@ -503,11 +492,7 @@ impl TestSession {
     ) -> Option<usize> {
         (from..=self.plan.len()).find(|position| {
             self.test_part_at(content, *position) == Some(test_part)
-                || self.adaptive.iter().any(|adaptive| {
-                    adaptive.position == *position
-                        && adaptive.test_part == *test_part
-                        && !adaptive.ended
-                })
+                || self.waiting_at(*position, test_part).is_some()
         })
     }
 
@@ -569,55 +554,9 @@ impl TestSession {
         // Outcome processing reads the items never attempted as closed.
         self.phase = Phase::Closed;
         self.clock = None;
+        self.closes_in = None;
         self.opening = None;
         self.process_outcomes(content);
-    }
-
-    /// Enters the first item from `from` on, in a test part whose
-    /// pre-conditions hold, whose sections and own pre-conditions allow it
-    /// where the part is navigated in linear mode, or the first adaptive
-    /// section of such a part that stands before it, to wait for its stage;
-    /// and returns whether it found one. A part all of whose items are
-    /// skipped is left with them.
-    pub(super) fn enter(&mut self, content: &TestContent, at: Timestamp, from: usize) -> bool {
-        let length = self.plan.len();
-        let mut evaluated = BTreeMap::new();
-        let mut position = from;
-        while position <= length {
-            let waiting: Vec<Identifier> = self
-                .adaptive
-                .iter()
-                .filter(|adaptive| {
-                    adaptive.position == position
-                        && !adaptive.ended
-                        && !self.parts_ended.contains(&adaptive.test_part)
-                })
-                .map(|adaptive| adaptive.test_part.clone())
-                .collect();
-            for test_part in waiting {
-                if self.holds_once(content, &test_part, &mut evaluated)
-                    && let Some(section) = self.adaptive_at(content, position, &test_part)
-                {
-                    self.await_stage(at, position, &test_part, section);
-                    return true;
-                }
-            }
-            let Some(test_part) = self.test_part_at(content, position).cloned() else {
-                position += 1;
-                continue;
-            };
-            if self.holds_once(content, &test_part, &mut evaluated)
-                && (!content.linear(&test_part)
-                    || self.allows(content, position, &[], &mut evaluated))
-            {
-                self.position = position;
-                self.test_part = test_part;
-                self.give_reached(content);
-                return true;
-            }
-            position += 1;
-        }
-        false
     }
 
     /// The positions whose template defaults are evaluated when the session
@@ -696,7 +635,7 @@ impl TestSession {
     /// Whether the pre-conditions of the test part or section `holder` hold.
     /// One move evaluates them once and keeps what it found in `evaluated`,
     /// for a condition that draws a random number may differ the next time.
-    fn holds_once(
+    pub(super) fn holds_once(
         &mut self,
         content: &TestContent,
         holder: &Identifier,
@@ -713,7 +652,7 @@ impl TestSession {
     /// Whether the item at `position` of a linear part may be presented
     /// after an item inside the sections `left`: the pre-conditions of each
     /// section it enters, outermost first, and its own hold.
-    fn allows(
+    pub(super) fn allows(
         &mut self,
         content: &TestContent,
         position: usize,

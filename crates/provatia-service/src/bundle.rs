@@ -215,8 +215,6 @@ mod tests {
 
     /// services/operations#First load of a bundle
     /// services/operations#Bundle loaded again
-    /// services/operations#First load of a bundle
-    /// services/operations#Bundle loaded again
     #[tokio::test]
     async fn a_file_is_sent_as_the_copy_the_browser_accepts() {
         let bundle = Bundle::create();
@@ -242,7 +240,6 @@ mod tests {
     /// A page open since an earlier release may ask for a chunk of it. The
     /// page in the chunk's place would be kept as the chunk for a year.
     ///
-    /// services/operations#File of an earlier release
     /// services/operations#File of an earlier release
     #[tokio::test]
     async fn a_missing_asset_is_not_found_and_not_kept() {

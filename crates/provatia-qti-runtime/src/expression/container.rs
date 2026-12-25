@@ -13,9 +13,9 @@ use super::{
 };
 use crate::unsupported::ItemSupportError;
 
-/// The number of rounds of `qti-repeat`, and of the values it builds, above
-/// which it is NULL, so that a number of repeats written in content bounds
-/// neither the memory nor the time its evaluation takes.
+/// The most rounds of `qti-repeat`, and the most values it builds: above
+/// either it is NULL, so that a number written in content cannot ask for more
+/// memory or time than these take.
 pub(crate) const MAX_REPEATED_VALUES: usize = 65_536;
 
 /// An operator on containers and records the runtime evaluates.

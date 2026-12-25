@@ -24,12 +24,12 @@ import {
   nameOf,
   OBSERVED_AFTER_MILLISECONDS,
   referenceOf,
-  secondsLeft,
   standingName,
 } from "./observation.ts";
 
 /** Where those stand who need nobody, as the strings name it. */
-type Standing = "writing" | "onBreak" | "notStarted" | "absent" | "completed";
+type Standing =
+  "writing" | "onBreak" | "notStarted" | "absent" | "refused" | "completed";
 
 /**
  * The standings, in the order a candidate goes through them, each as the
@@ -40,6 +40,7 @@ const STANDINGS: readonly (readonly [Standing, EntryStanding])[] = [
   ["onBreak", "on_break"],
   ["notStarted", "not_started"],
   ["absent", "absent"],
+  ["refused", "refused"],
   ["completed", "completed"],
 ];
 
@@ -86,12 +87,13 @@ export function Everyone({
     counts.writing +
     counts.not_started +
     counts.absent +
+    counts.refused +
     counts.completed +
     counts.withdrawn;
   const row = useCallback(
     (entry: ObservedEntry) => {
       const { attempt } = entry;
-      const left = secondsLeft(entry);
+      const left = attempt?.seconds_left;
       return (
         <Row
           title={
@@ -131,9 +133,12 @@ export function Everyone({
           <SearchField label={strings.findPerson} onSearch={setSought} />
           <div className="staff-actions">
             {STANDINGS.filter(
-              // Few examinations hold a candidate who may take a break.
+              // Few examinations hold a candidate who may take a break, or
+              // who was refused.
               ([, named]) =>
-                named !== "on_break" || counts.on_break > 0 || shown === named,
+                (named !== "on_break" && named !== "refused") ||
+                counts[named] > 0 ||
+                shown === named,
             ).map(([each, named]) => (
               <Button
                 key={each}

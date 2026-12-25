@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
 
-import { UnsentResponseError } from "../src/index.ts";
+import { type Snapshot, UnsentResponseError } from "../src/index.ts";
 import { pass } from "./clock.ts";
 import { storeForEnvironment } from "./environment.ts";
 import { firstSnapshot } from "./first-snapshot.ts";
@@ -15,6 +15,11 @@ import {
 } from "./scripted-kernel.ts";
 
 takeWholePauses();
+
+/** Whether `snapshot` has a response that is no longer sent. */
+function isUnsent({ unsentItems }: Snapshot): boolean {
+  return unsentItems.length > 0;
+}
 
 /** player/attempt-controller#Move whose answer is lost */
 test("a move whose answer is lost is sent again from the same item, and moves the candidate once", async () => {
@@ -224,7 +229,7 @@ test("a move, a submission, and the end of the attempt are refused while a respo
       controller,
       (snapshot) => snapshot.failure !== undefined,
     );
-    expect(controller.snapshot.hasUnsent).toBe(true);
+    expect(controller.snapshot.unsentItems).toEqual([FIRST_ITEM]);
     const sent = kernel.routes.length;
     await expect(controller.navigate({ move: "next" })).rejects.toBeInstanceOf(
       UnsentResponseError,
@@ -241,7 +246,7 @@ test("a move, a submission, and the end of the attempt are refused while a respo
     expect(controller.snapshot.item?.item).toBe(SECOND_ITEM);
     expect(kernel.uploads).toHaveLength(1);
     // Sent as the attempt opens again, the one refused before would replace it.
-    expect(controller.snapshot.hasUnsent).toBe(false);
+    expect(controller.snapshot.unsentItems).toEqual([]);
     expect(controller.snapshot.isHolding).toBe(false);
     expect((await store.list(controller.snapshot.attempt)).saves).toEqual([]);
     expect(kernel.movedFrom).toEqual([FIRST_ITEM]);
@@ -258,14 +263,14 @@ test("an attempt that ends while a response is no longer sent holds none, and ex
   try {
     kernel.proxy = { route: "files", status: 413 };
     controller.respond(FIRST_ITEM, REPORT, REPORTED_PDF);
-    await firstSnapshot(controller, (snapshot) => snapshot.hasUnsent);
+    await firstSnapshot(controller, isUnsent);
     expect(controller.snapshot.hasRefused).toBe(false);
     kernel.endElsewhere();
     const ended = await firstSnapshot(
       controller,
       (snapshot) => snapshot.state === "completed" && !snapshot.isHolding,
     );
-    expect(ended).toMatchObject({ hasUnsent: false, hasRefused: true });
+    expect(ended).toMatchObject({ unsentItems: [], hasRefused: true });
     // So does one given as the attempt ended.
     controller.respond(FIRST_ITEM, REPORT, REPORTED_PDF);
     expect(controller.snapshot.isHolding).toBe(true);
@@ -283,10 +288,10 @@ test("a response no longer sent to an item the candidate cannot open again does 
   try {
     kernel.proxy = { route: "files", status: 413 };
     controller.respond(FIRST_ITEM, REPORT, REPORTED_PDF);
-    await firstSnapshot(controller, (snapshot) => snapshot.hasUnsent);
+    await firstSnapshot(controller, isUnsent);
     kernel.closesItemsLeft = true;
     kernel.move(SECOND_ITEM, "time_limit_elapsed");
-    await firstSnapshot(controller, (snapshot) => !snapshot.hasUnsent);
+    await firstSnapshot(controller, (snapshot) => !isUnsent(snapshot));
     expect(controller.snapshot.hasRefused).toBe(true);
     await controller.end();
     expect(controller.snapshot.state).toBe("completed");
@@ -294,3 +299,42 @@ test("a response no longer sent to an item the candidate cannot open again does 
     controller.close();
   }
 });
+
+/** player/attempt-controller#Move past an item that closed on screen */
+test.each([
+  { given: "before the item closed", isLate: false },
+  { given: "after the item closed", isLate: true },
+])(
+  "a response no longer sent, given $given on screen, keeps the candidate neither from moving on nor from ending",
+  async ({ isLate }) => {
+    const kernel = new ScriptedKernel([RESPONSE, REPORT]);
+    const controller = await kernel.open(
+      storeForEnvironment(`proxy-closed-${String(isLate)}`),
+    );
+    const isClosed = () =>
+      firstSnapshot(controller, ({ item }) => item?.item_state === "closed");
+    try {
+      kernel.proxy = { route: "files", status: 413 };
+      if (isLate) {
+        kernel.closeItem();
+        await isClosed();
+      }
+      controller.respond(FIRST_ITEM, REPORT, REPORTED_PDF);
+      await expect.poll(() => kernel.proxiedAt).toHaveLength(1);
+      if (!isLate) {
+        kernel.closeItem();
+        await isClosed();
+      }
+      await controller.navigate({ move: "next" });
+      expect(controller.snapshot.item?.item).toBe(SECOND_ITEM);
+      expect(controller.snapshot).toMatchObject({
+        unsentItems: [],
+        hasRefused: true,
+      });
+      await controller.end();
+      expect(controller.snapshot.state).toBe("completed");
+    } finally {
+      controller.close();
+    }
+  },
+);

@@ -23,12 +23,14 @@ export const MIN_SIZES: MinSizes = { width: 320, target: 44 };
 
 /**
  * What in the page, and in every shadow root under it, breaks the screen
- * rules for `least`:
+ * rules for `least`, but for those of every page (`layoutFindings`):
  *
- * - the page scrolls horizontally, or an element scrolls its own content
- *   horizontally, its `overflow-x` being `auto` or `scroll`;
+ * - an element scrolls its own content horizontally, its `overflow-x` being
+ *   `auto` or `scroll`;
  * - a control's target measures less than `least.target` in either
- *   dimension.
+ *   dimension;
+ * - a text of the interface stands out of its order, as an English sentence
+ *   does without a `<bdi>` where the page is laid out right to left.
  *
  * A control is a native one, an element in the order of sequential focus
  * navigation, or an element with a role of WAI-ARIA 1.2, section 5.3.2,
@@ -74,13 +76,44 @@ export function screenFindings(least: MinSizes): string[] {
     ...roles.map((role) => `[role~="${role}"]`),
   ].join(", ");
   const found: string[] = [];
-  const { scrollWidth } = document.documentElement;
-  if (scrollWidth > window.innerWidth) {
-    found.push(`the page is ${scrollWidth} CSS pixels wide`);
-  }
+  /** Whether a character of `text` stands left of the one before it. */
+  const isOutOfOrder = (text: Text): boolean => {
+    const range = document.createRange();
+    const boxes = Array.from(
+      text.data.matchAll(/\S/gu),
+      ({ 0: character, index }) => {
+        range.setStart(text, index);
+        range.setEnd(text, index + character.length);
+        return range.getBoundingClientRect();
+      },
+    );
+    return boxes.some(({ left, top }, index) => {
+      const before = boxes[index - 1];
+      return (
+        before !== undefined &&
+        left < before.left &&
+        // Not on the next line.
+        top < before.top + before.height / 2
+      );
+    });
+  };
   const visit = (scope: ParentNode) => {
+    // The content of an item, whose direction is its author's, stands in the
+    // roots of plain elements.
+    const isContent =
+      scope instanceof ShadowRoot &&
+      !scope.host.localName.startsWith("provatia-");
     for (const element of scope.querySelectorAll("*")) {
       const style = getComputedStyle(element);
+      for (const text of isContent ? [] : element.childNodes) {
+        if (
+          text instanceof Text &&
+          !/[\p{Script=Arabic}\p{Script=Hebrew}]/u.test(text.data) &&
+          isOutOfOrder(text)
+        ) {
+          found.push(`"${text.data.trim()}" stands out of its order`);
+        }
+      }
       if (
         ["auto", "scroll"].includes(style.overflowX) &&
         element.scrollWidth > element.clientWidth

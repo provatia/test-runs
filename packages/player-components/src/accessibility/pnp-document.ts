@@ -63,16 +63,6 @@ export function childText(
  * Reads `text`, a PNP document as XML text; an attempt without a document,
  * whose `text` is `undefined`, has one that assigns nothing. The kernel
  * returns only a document it has read as valid.
- *
- * @example
- * ```ts
- * import { readPnpDocument } from "@provatia/player-components";
- *
- * const document = readPnpDocument(
- *   '<access-for-all-pnp xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imsafa3p0pnp_v1p0"><language-of-interface xml:lang="id"/></access-for-all-pnp>',
- * );
- * console.log(document.interfaceLanguages); // ["id"]
- * ```
  */
 export function readPnpDocument(text: string | undefined): PnpDocument {
   const children =

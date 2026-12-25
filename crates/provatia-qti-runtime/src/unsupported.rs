@@ -38,7 +38,7 @@ pub enum ItemSupportError {
     #[error("two interactions of the item bind {0}")]
     SharedBinding(Identifier),
     /// The template the response processing names, by its URI, which is
-    /// not a standard template and whose document was not given.
+    /// not standard, and whose document has not taken its place.
     #[error("this runtime does not run the response processing template {0}")]
     ResponseProcessingTemplate(String),
     /// A rule of the response processing, by the name of its element.
@@ -100,11 +100,6 @@ pub enum ItemSupportError {
     /// built in code may hold.
     #[error("this runtime does not resolve the coordinates {0}")]
     Coordinates(String),
-    /// The slider bound to this response variable has a step of 0, which
-    /// moves its control by no amount, which reading a document rejects
-    /// and a model built in code may hold.
-    #[error("this runtime does not run the slider bound to {0}, whose step is 0")]
-    SliderStep(Identifier),
     /// The drawing interaction bound to this response variable has a
     /// canvas whose format nothing names: no `object` or `source` states a
     /// type, and the file of its image is no image a browser shows, or is

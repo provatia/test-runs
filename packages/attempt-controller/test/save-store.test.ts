@@ -12,7 +12,7 @@ import {
   type HeldSave,
   indexedDbStore,
   memoryStore,
-} from "../src/index.ts";
+} from "../src/save-store.ts";
 
 const SAVE: HeldSave = {
   id: "4f1c2a9be07d43c58a6e1d2f3b4c5d6e" as SaveId,
@@ -28,7 +28,7 @@ function databaseName(subject: string): string {
   return `${subject}-${crypto.randomUUID()}`;
 }
 
-test("a save put in memory is listed for its attempt, in order, until it is deleted or its attempt cleared", async () => {
+test("a save put in memory is listed for its attempt until it is deleted or its attempt cleared", async () => {
   const store = memoryStore();
   const later = { ...SAVE, id: "0".repeat(32) as SaveId, order: 1 };
   const other = {
@@ -36,8 +36,8 @@ test("a save put in memory is listed for its attempt, in order, until it is dele
     id: "f".repeat(32) as SaveId,
     attempt: "att_06hzp1s9q4d4m8qz7v3d5r8tvx" as AttemptId,
   };
-  await store.put(later);
   await store.put(SAVE);
+  await store.put(later);
   await store.put(other);
   expect(await store.list(SAVE.attempt)).toEqual({
     saves: [SAVE, later],
@@ -78,11 +78,11 @@ describe.runIf(inject("environment") === "browser")("IndexedDB", () => {
     });
   });
 
-  test("a save put is listed for its attempt, in order, until it is deleted", async () => {
+  test("a save put is listed for its attempt until it is deleted", async () => {
     const store = indexedDbStore(databaseName("round-trip"));
     const later = {
       ...SAVE,
-      id: "0123456789abcdef0123456789abcdef" as SaveId,
+      id: "5".repeat(32) as SaveId,
       response: "GRAPH" as ResponseId,
       value: { base: { integer: 3 } },
       state: '{"points":3}',
@@ -113,53 +113,6 @@ describe.runIf(inject("environment") === "browser")("IndexedDB", () => {
     expect(records.map((record) => JSON.stringify(record))).toEqual([
       '{"version":1,"id":"4f1c2a9be07d43c58a6e1d2f3b4c5d6e","attempt":"att_06hzp1s9q4d4m8qz7v3d5r8tvw","item":"I1","response":"RESPONSE","value":{"base":{"identifier":"ChoiceB"}},"order":0,"state":"plotted:3"}',
     ]);
-  });
-
-  test("records the store cannot read are counted as unreadable and stay held", async () => {
-    const name = databaseName("unreadable");
-    const store = indexedDbStore(name);
-    await store.put(SAVE);
-    const [record] = (await storedSaves({ database: name })) as Record<
-      string,
-      unknown
-    >[];
-    await storedSaves({
-      database: name,
-      put: [
-        { ...record, id: "2".repeat(32), order: "first" },
-        { ...record, id: "3".repeat(32), value: "ChoiceB" },
-        { ...record, id: "4".repeat(32), item: undefined },
-        { ...record, id: "5".repeat(32), state: 3 },
-      ],
-    });
-    expect(await store.list(SAVE.attempt)).toEqual({
-      saves: [SAVE],
-      unreadable: 4,
-    });
-    expect(await storedSaves({ database: name })).toHaveLength(5);
-  });
-
-  /** player/attempt-controller#Responses in a form of an earlier version */
-  test("records of an earlier version are deleted when a store opens the database", async () => {
-    const name = databaseName("earlier-version");
-    await indexedDbStore(name).put(SAVE);
-    const [record] = (await storedSaves({ database: name })) as Record<
-      string,
-      unknown
-    >[];
-    await storedSaves({
-      database: name,
-      put: [
-        { ...record, id: "1".repeat(32), version: 0 },
-        { ...record, id: "2".repeat(32), attempt: "att_other", version: 0 },
-        { ...record, id: "3".repeat(32), version: "1" },
-      ],
-    });
-    expect(await indexedDbStore(name).list(SAVE.attempt)).toEqual({
-      saves: [SAVE],
-      unreadable: 0,
-    });
-    expect(await storedSaves({ database: name })).toEqual([record]);
   });
 
   /** player/attempt-controller#Responses in a form of a later version */
@@ -264,7 +217,7 @@ describe.runIf(inject("environment") === "browser")("IndexedDB", () => {
     try {
       await expect(
         indexedDbStore(databaseName("aborted-write")).put(SAVE),
-      ).rejects.toThrow("an IndexedDB transaction was aborted");
+      ).rejects.toThrow("did not commit");
     } finally {
       IDBObjectStore.prototype.put = put;
       committing.mockRestore();

@@ -1,7 +1,6 @@
 import { fileValue } from "@provatia/attempt-controller";
 import { MAX_FILE_BYTES, type QtiValue } from "@provatia/kernel-client";
-import { BUTTON } from "@provatia/tokens/parts/button";
-import { css, html, nothing, type PropertyValues } from "lit";
+import { css, html, nothing } from "lit";
 
 import { valuesOf } from "../content/response-values.js";
 import { ResponseDelayedEvent, ResponseKeptEvent } from "../events.js";
@@ -59,7 +58,6 @@ const REFUSALS: Readonly<
 class ProvatiaUploadInteraction extends InteractionElement {
   static override styles = [
     INTERACTION_STYLES,
-    BUTTON,
     css`
       :host {
         display: block;
@@ -96,24 +94,32 @@ class ProvatiaUploadInteraction extends InteractionElement {
     await this.#reading;
   }
 
-  protected override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has("interaction") || changed.has("context")) {
-      this.replaceChildren(...this.promptContent());
-    }
+  /**
+   * Records `value`, no file or the one that the control beneath restores, in
+   * place of a file still being read.
+   */
+  override respond(value: QtiValue): void {
+    this.#choices += 1;
+    this.#isReading = false;
+    this.#refusal = undefined;
+    super.respond(value);
   }
 
-  /** The media types the interaction accepts, none for any. */
+  /** The media types the interaction accepts, none for any (INT-136). */
   get #accepted(): string[] {
-    return (this.interaction.getAttribute("type") ?? "")
+    const types = (this.interaction.getAttribute("type") ?? "")
       .split(/\s+/)
       .filter((type) => type !== "");
+    return types.includes("*/*") ? [] : types;
   }
 
-  /** The name of the file chosen, if any. */
-  get #chosen(): string | undefined {
-    const [file] = valuesOf(this.response, "file");
-    const name = (file as { name?: unknown } | undefined)?.name;
-    return typeof name === "string" ? name : undefined;
+  /** The file chosen, if any, with its bytes where the page holds them. */
+  get #chosen(): { name?: string; data?: string } | undefined {
+    const [file] = valuesOf(this.response, "file") as {
+      name?: string;
+      data?: string;
+    }[];
+    return file;
   }
 
   /**
@@ -154,7 +160,7 @@ class ProvatiaUploadInteraction extends InteractionElement {
     if (value === undefined) {
       this.#refusal = "unreadable";
       // The answer told of is the one before, unless the kernel alone has it.
-      const [before] = valuesOf(this.response, "file") as { data?: string }[];
+      const before = this.#chosen;
       if (before !== undefined && before.data === undefined) {
         this.dispatchEvent(new ResponseKeptEvent());
         return;
@@ -166,7 +172,7 @@ class ProvatiaUploadInteraction extends InteractionElement {
 
   protected override render() {
     const strings = this.locale.strings.upload;
-    const chosen = this.#chosen;
+    const { name: chosen, data } = this.#chosen ?? {};
     const accepted = this.#accepted;
     return html` ${this.promptTemplate()}
       <input
@@ -218,6 +224,7 @@ class ProvatiaUploadInteraction extends InteractionElement {
               ${REFUSALS[this.#refusal](strings)}
             </p>`
       }
+      ${this.clearTemplate(() => (data === undefined ? undefined : this.response))}
       ${this.messagesTemplate()}`;
   }
 }

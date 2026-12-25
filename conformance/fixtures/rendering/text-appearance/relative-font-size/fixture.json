@@ -1,0 +1,30 @@
+{
+  "title": "Text appearance with the font size 1.6 shows item text at 1.6 times its default size",
+  "features": ["A-42a", "A-42b"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.5 QTI 3.0 Accessibility, A-42b Text-appearance, other",
+      "quote": "For candidates with text-appearance with any of the optional user preferences in their PNP, the delivery system presents the text content using the preferences supplied in the PNP."
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "5.2.9.7.4 font-size",
+      "quote": "To add a specific size preference, add the font size as a number, relative to the base font size"
+    }
+  ],
+  "interpretations": ["INT-103"],
+  "scenarios": ["player/accessibility#Size as a multiple of the default"],
+  "subject": {
+    "item": "item.xml",
+    "pnp": "pnp.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "text": "Saturn has the widest rings of any planet.",
+        "magnified": 1.6
+      }
+    ]
+  }
+}

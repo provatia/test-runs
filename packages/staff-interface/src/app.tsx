@@ -15,18 +15,22 @@ import {
   useState,
 } from "react";
 
-import { onSessionEnded } from "./api/api.ts";
+import { endSession, onSessionEnded, sendFor } from "./api/api.ts";
 import { Fetching } from "./api/reads.tsx";
 import { type Refusal, RefusalNotice } from "./api/refusal.tsx";
+import { isHolder } from "./api/staff-session.ts";
 import { Button } from "./components/index.ts";
+import { Drafts, keepDraftsOf } from "./forms/draft-store.tsx";
 import { loadLocale, shownLanguage } from "./language/language.ts";
 import type { Language, Locale } from "./locales/locale.ts";
 import { LocaleContext } from "./locales/localization.tsx";
 import { UNAVAILABLE } from "./locales/unavailable.ts";
-import { part, Parts, reloadPage, Unavailable } from "./navigation/parts.tsx";
+import { NotShown, part, Parts } from "./navigation/parts.tsx";
 import { usePath } from "./navigation/routing.tsx";
 import { preloadFirstScreen, Shell } from "./screens/shell.tsx";
 import { SignIn } from "./screens/sign-in.tsx";
+import { Toasts } from "./toast.tsx";
+import { listenTo } from "./window-events.ts";
 
 /** The paths of the screen of a sign-in link: an invitation's and a reset's. */
 const SIGN_IN_LINK_PATHS: readonly string[] = ["/invitation", "/reset"];
@@ -99,6 +103,8 @@ export function App(): ReactNode {
   const readSession = useCallback(async () => {
     const answer = await request<Me>("GET", "/v1/me");
     if (answer.ok) {
+      keepDraftsOf(answer.value.id);
+      sendFor(answer.value.id);
       // The first screen is shown with its code, as reading the session
       // went on until it came.
       await preloadFirstScreen(answer.value, window.location.pathname);
@@ -129,6 +135,28 @@ export function App(): ReactNode {
       }),
     [],
   );
+  // What was done in another tab holds in this one.
+  const isEnded = instead === "signIn";
+  useEffect(() => {
+    if (me === undefined) {
+      return undefined;
+    }
+    if (!isEnded) {
+      return listenTo(["storage", "focus"], () => {
+        if (!isHolder(me.id)) {
+          endSession();
+        }
+      });
+    }
+    return listenTo(["focus"], () => {
+      // request never rejects.
+      void request<Me>("GET", "/v1/me").then((answer) => {
+        if (answer.ok && answer.value.id === me.id) {
+          setSession({ me: answer.value });
+        }
+      });
+    });
+  }, [me, isEnded]);
 
   const { locale, hasFailed } = useLoadedLocale(language);
   const shown = hasFailed ? language : locale?.language;
@@ -138,30 +166,32 @@ export function App(): ReactNode {
     }
   }, [shown]);
 
-  const notLoaded = (
-    <main className="staff-narrow">
-      <Unavailable language={language} onRetry={reloadPage} />
-    </main>
-  );
   const retry = () => {
     // readSession shows the answer, and request never rejects.
     void readSession();
   };
-  if (hasFailed) {
-    return notLoaded;
-  }
+  const words = UNAVAILABLE[language];
+  const notLoaded = (
+    <main className="staff-narrow">
+      <NotShown why={words.unavailable} retry={words.retry} />
+    </main>
+  );
   if (locale === undefined || (isSignInLink && !isLinkLoaded)) {
-    return (
+    return hasFailed ? (
+      notLoaded
+    ) : (
       <main className="staff-narrow">
-        <Fetching isAwaited text={UNAVAILABLE[language].fetching} />
+        <Fetching isAwaited text={words.fetching} />
       </main>
     );
   }
   return (
     <LocaleContext value={locale}>
       {isSignInLink ? (
-        <Parts failed={notLoaded}>
-          <SignInLink />
+        <Parts around={(said) => <main className="staff-narrow">{said}</main>}>
+          <Toasts>
+            <SignInLink />
+          </Toasts>
         </Parts>
       ) : (
         <>
@@ -171,16 +201,23 @@ export function App(): ReactNode {
            * is given screens of their own.
            */}
           {me === undefined ? null : (
-            <Activity mode={instead === undefined ? "visible" : "hidden"}>
-              <Shell
-                key={me.id}
-                me={me}
-                onChanged={(changed) => setSession({ me: changed })}
-                onSignedOut={() => setSession({ instead: "signIn" })}
-              />
-            </Activity>
+            <Drafts key={me.id} owner={me.id}>
+              <Activity
+                mode={
+                  instead === undefined && !hasFailed ? "visible" : "hidden"
+                }
+              >
+                <Shell
+                  me={me}
+                  onChanged={(changed) => setSession({ me: changed })}
+                  onSignedOut={() => setSession({ instead: "signIn" })}
+                />
+              </Activity>
+            </Drafts>
           )}
-          {instead === "signIn" ? (
+          {hasFailed ? (
+            notLoaded
+          ) : instead === "signIn" ? (
             <SignIn
               {...(me === undefined ? {} : { endedFor: me.email_address })}
               onSignedIn={retry}

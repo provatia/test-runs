@@ -41,11 +41,13 @@ async function placeFinal(
   item.finalOnceChosen = true;
   item.status = status;
   item.answered = status === "closed";
-  const given: QtiValue[] = [];
+  const given: (QtiValue | undefined)[] = [];
   // The host records each response given, as the player does.
   item.addEventListener(ResponseChangedEvent.type, (event) => {
     given.push(event.value);
-    item.responses = { ...item.responses, [event.identifier]: event.value };
+    if (event.value !== undefined) {
+      item.responses = { ...item.responses, [event.identifier]: event.value };
+    }
     item.answered = true;
   });
   await expect
@@ -206,17 +208,37 @@ test("the default its author gave an open item is no final answer until the cand
   expect(given).toEqual([{ base: { identifier: "B" } }]);
 });
 
-/** player/rendering#Option not confirmed as the question closes */
+/**
+ * player/rendering#Option not confirmed as the question closes
+ * player/rendering#Confirmation that goes
+ */
 test("a question closed without an answer, as by its time, shows no option chosen, and does not say that an answer is final", async () => {
-  const { item, component, given, inputs, notice } = await placeFinal();
+  const { item, component, given, inputs, notice, confirmation } =
+    await placeFinal();
   inputs()[1]?.click();
   await item.updateComplete;
+  confirmation()?.focus();
   item.status = "closed";
   await item.updateComplete;
   await component.updateComplete;
   expect(notice()).toBeUndefined();
+  await expect.poll(() => document.activeElement).toBe(item);
   expect(inputs().map((input) => input.checked)).toEqual(Array(4).fill(false));
   expect(given).toEqual([]);
+});
+
+/** player/rendering#Focus on a control that goes */
+test("as the attempt is suspended, the confirmation leaves the focus to the words beside it", async () => {
+  const { item, inputs, confirmation } = await placeFinal();
+  inputs()[1]?.click();
+  await item.updateComplete;
+  confirmation()?.focus();
+  item.readOnly = true;
+  await item.updateComplete;
+  expect(confirmation()).toBeNull();
+  await expect
+    .poll(() => item.shadowRoot?.activeElement?.getAttribute("role"))
+    .toBe("status");
 });
 
 /** player/shell#Final answer after a reload */

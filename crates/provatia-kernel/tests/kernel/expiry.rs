@@ -55,9 +55,7 @@ async fn expired_idempotency_keys_and_candidate_session_tokens_are_deleted_and_o
     let other = attempt.start_for("candidate-in-time").await;
 
     let databases = installation.databases().await;
-    let expired = expiry::expire(&databases)
-        .await
-        .expect("what has expired is deleted");
+    let expired = expiry::expire(&databases).await;
     assert_eq!(
         expired,
         Expired {
@@ -139,9 +137,7 @@ async fn the_expired_records_of_a_database_are_deleted_while_another_fails() {
     let main = installation.pool(&DatabaseName::main());
     let held = lock_table(&main, "idempotency_keys").await;
     let databases = installation.databases().await;
-    let expired = expiry::expire(&databases)
-        .await
-        .expect("the deletion goes on past the database that fails");
+    let expired = expiry::expire(&databases).await;
     held.rollback().await.expect("the keys are released");
     assert_eq!(expired.idempotency_keys, 1);
     let mut left = Vec::new();
@@ -161,9 +157,7 @@ async fn an_instance_ahead_of_its_database_deletes_nothing_early() {
     let tenant = Tenant::with_clock_off(&SCOPES, "-13 hours").await;
     let attempt = CandidateAttempt::start_with(tenant).await;
     let databases = attempt.tenant.installation().databases().await;
-    let expired = expiry::expire(&databases)
-        .await
-        .expect("what has expired is deleted");
+    let expired = expiry::expire(&databases).await;
     assert_eq!(expired, Expired::default());
     attempt.view().await;
 }
@@ -188,9 +182,7 @@ async fn expired_records_are_deleted_while_the_operator_s_keys_cannot_be() {
     .expect("the key is stored");
     let held = lock_table(&database, "operator_idempotency_keys").await;
     let databases = installation.databases().await;
-    let expired = expiry::expire(&databases)
-        .await
-        .expect("the deletion goes on past the operator's keys");
+    let expired = expiry::expire(&databases).await;
     held.rollback().await.expect("the keys are released");
     assert_eq!(expired.idempotency_keys, 1);
 }
@@ -200,7 +192,7 @@ async fn expired_records_are_deleted_while_the_operator_s_keys_cannot_be() {
 async fn record_events(database: &PgPool, tenant: TenantId, count: i32, age: &str) {
     sqlx::query(
         "INSERT INTO events (tenant_id, type, occurred_at, actor, resource_type, resource_id, state, preview)
-         SELECT $1, 'content.deleted', now() - $3::interval, 'kernel', 'item', gen_random_uuid(), '{}', false
+         SELECT $1, 'delivery.removed', now() - $3::interval, 'kernel', 'delivery', gen_random_uuid(), '{}', false
          FROM generate_series(1, $2)",
     )
     .bind(tenant.uuid())
@@ -262,9 +254,7 @@ async fn events_are_deleted_after_90_days_in_order_and_the_later_ones_kept() {
     );
 
     let databases = installation.databases().await;
-    let expired = expiry::expire(&databases)
-        .await
-        .expect("what has expired is deleted");
+    let expired = expiry::expire(&databases).await;
 
     assert_eq!(expired.events, 1103);
     let sequences: Vec<(Uuid, i64)> =
@@ -313,9 +303,7 @@ async fn an_attempt_s_trail_and_result_are_never_deleted_for_their_age() {
     }
 
     let databases = attempt.tenant.installation().databases().await;
-    let expired = expiry::expire(&databases)
-        .await
-        .expect("what has expired is deleted");
+    let expired = expiry::expire(&databases).await;
 
     assert!(expired.events > 0, "the events are deleted");
     for (path, before) in paths.iter().zip(before) {

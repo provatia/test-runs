@@ -1,6 +1,5 @@
 {
   "title": "An adaptive section of a nonlinear test part asks for a stage when the candidate reaches its place and when the candidate moves on from the last item it presented, reports every item it presented with each request, and leaves those items open to the candidate once it ends",
-  "features": ["T-4"],
   "sources": [
     {
       "document": "CAT 1.0 implementation guide",

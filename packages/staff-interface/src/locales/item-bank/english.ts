@@ -67,8 +67,9 @@ export const ENGLISH = {
       other:
         "It cannot be changed here, because it has parts that would be lost.",
     },
-    works:
-      "It works in tests as it is. To correct it, change it in the program it came from and import it again.",
+    works: "It works in tests as it is.",
+    remedy:
+      "To correct it, change it in the program it came from and import it again.",
   },
   itemBank: {
     newQuestion: "New question",
@@ -114,6 +115,37 @@ export const ENGLISH = {
     importRules: { "/file": "Choose the package to import." },
     imported: (count: number) => `${shown(count)} imported.`,
     storedHeading: "What was in it",
+    toCheck: (count: number) => `${shown(count)} to check`,
+    rest: "The rest",
+    faults: {
+      scores_nobody: "Nobody can score on it",
+      unmatched_key: "Its key has an answer that nobody can give",
+      companion_materials: "Candidates do not get its materials",
+    },
+    wrongKeys: {
+      unknown: "Its key names an option it does not have",
+      unmade:
+        "Its key has a pair that cannot be made, and may be the wrong way round",
+      excess: "Its key has more answers than a candidate may give",
+    },
+    unknownOptions: (values: string, options: string, place: string) =>
+      `${values}, while the options are ${options} (${place}).`,
+    unmadePairs: (values: string, place: string) => `${values} (${place}).`,
+    mostAnswers: (most: number, place: string) =>
+      `${shown(most)} at most (${place}).`,
+    keyRemedy: "To correct it, change it and say which answer is right.",
+    excessRemedy:
+      "To correct it, change it: let more be chosen, or mark fewer as right.",
+    notGiven:
+      "Provatia does not show these to candidates. Hand them out in the room, or put them into the question:",
+    materials: {
+      calculator: "A calculator",
+      rule: "A ruler",
+      protractor: "A protractor",
+      digital_material: "A document",
+      physical_material: "An object",
+    },
+    materialNamed: (material: string, title: string) => `${material}, ${title}`,
     laterVersion: "This is an earlier version. The latest is",
     putInNewTest: "Put it in a new test",
     useInExamination: "Use it in an examination",

@@ -40,8 +40,8 @@ pub use content::interaction::InteractionKind;
 pub use content_inspection::{
     AdaptiveSection, AssetHref, AssetKind, CatalogCard, ContextVariable, Description, DocumentKind,
     Feature, MisfitRule, Outcome, PartStructure, SectionStructure, SectionsDescription,
-    TestStructure, TimeLimitsDescription, UsedInteraction, VendorExtension, VendorExtensionKind,
-    rewrite_file_references, visit_asset_references,
+    TestStructure, TimeLimitsDescription, UnmatchedKey, UsedInteraction, VendorExtension,
+    VendorExtensionKind, rewrite_file_references, visit_asset_references,
 };
 pub use diagnostics::{
     Diagnostic, DocumentError, Location, MAX_DIAGNOSTICS_REPORTED, MAX_QUOTED_BYTES, Position,
@@ -53,20 +53,20 @@ pub use extension::{
 };
 pub use item::{
     AssessmentItem, AssessmentStimulus, AssessmentStimulusRef, Calculator, CalculatorType,
-    CompanionMaterialsInfo, FileInfo, Increments, ItemBody, Measure, Protractor,
-    ProtractorIncrements, Rule, RuleSystem, Scale, SiAngle, SiLength, StimulusBody, UsAngle,
-    UsLength,
+    CompanionMaterialKind, CompanionMaterialsInfo, FileInfo, Increments, ItemBody, Measure,
+    Protractor, ProtractorIncrements, Rule, RuleSystem, Scale, SiAngle, SiLength, StimulusBody,
+    UsAngle, UsLength,
 };
 pub use modeled::{ModeledElement, modeled};
-pub use pattern::{CharacterClass, RegularExpression, RegularExpressionError};
+pub use pattern::{Automaton, RegularExpression, RegularExpressionError};
 pub use processing::{
     Branch, Condition, OutcomeProcessing, OutcomeRule, ResponseProcessing, ResponseRule, SetValue,
     StandardTemplate, TemplateProcessing, TemplateRule,
 };
 pub use simple_types::{
     Canonical, Coords, Decimal, ExtensionAttribute, ExtensionName, IdReferences, Identifier,
-    IdentifierError, Identifiers, IntOrIdentifier, Language, LanguageError, Lexical, MimeType,
-    MimeTypeError, NumberOrVariable, Shape, View, Views, parse_boolean, parse_double,
+    IdentifierError, Identifiers, Language, LanguageError, Lexical, MimeType, MimeTypeError,
+    NumberOrVariable, Shape, View, Views, parse_boolean, parse_double,
 };
 pub use stylesheet::Stylesheet;
 pub use test::{
@@ -78,11 +78,11 @@ pub use test::{
 };
 pub use validate::DeclaredVariables;
 pub use variable_value::{
-    File, MatchKey, Single, VariableValue, composed, initial_value, initial_values,
+    File, MatchKey, Single, VariableValue, case_folded, composed, initial_value, initial_values,
 };
 pub use variables::{
-    AreaMapEntry, AreaMapping, BaseType, BaseValue, Cardinality, ContextDeclaration,
-    CorrectResponse, DefaultValue, ExternalScored, InterpolationTable, InterpolationTableEntry,
-    LookupTable, MapEntry, Mapping, MappingAttributes, MatchTable, MatchTableEntry,
-    OutcomeDeclaration, Pair, Point, ResponseDeclaration, TemplateDeclaration, Value, ValueType,
+    AreaMapEntry, AreaMapping, BaseType, Cardinality, ContextDeclaration, CorrectResponse,
+    DefaultValue, ExternalScored, InterpolationTable, InterpolationTableEntry, LookupTable,
+    MapEntry, Mapping, MappingAttributes, MatchTable, MatchTableEntry, OutcomeDeclaration, Pair,
+    Point, ResponseDeclaration, TemplateDeclaration, Value, ValueType,
 };

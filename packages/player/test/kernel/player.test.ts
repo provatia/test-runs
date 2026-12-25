@@ -195,10 +195,11 @@ test("a move on in a linear part, which submits the item, is refused as its subm
     .toBe("Choose two answers");
 });
 
-/** player/shell#Going on past a response no longer sent */
-test("pressing Next while an intermediary has refused the save of a response keeps the item and tells the candidate to give it again", async () => {
+/** Has an intermediary refuse every save of a response while `isRefusing`. */
+function refuseSaves(isRefusing = () => true): void {
   interceptRequests(
-    ({ method, url }) => method === "POST" && url.endsWith("/responses"),
+    ({ method, url }) =>
+      isRefusing() && method === "POST" && url.endsWith("/responses"),
     () =>
       Promise.resolve(
         new Response("<html><body>413 Request Entity Too Large</body></html>", {
@@ -207,6 +208,44 @@ test("pressing Next while an intermediary has refused the save of a response kee
         }),
       ),
   );
+}
+
+/** player/shell#End while an earlier answer could not be sent */
+test("a candidate who ends the test while the answer to an earlier question could not be sent is brought to it, and ends the test once it is saved", async () => {
+  let isRefusing = true;
+  refuseSaves(() => isRefusing);
+  const { candidateSessionToken } = await startAttemptOf(PLANETS);
+  const element = placePlayer(candidateSessionToken);
+  await userEvent.click(
+    await whenShown(element, '[data-choice-identifier="ChoiceB"]'),
+  );
+  const unsent = [ENGLISH.strings.notices.unsent({ first: 1, last: 1 })];
+  await expect.poll(() => noticesOf(element)).toEqual(unsent);
+  const prompt = () => textOf(element, '[slot="prompt"]');
+  const first = prompt();
+  await moveTo(candidateSessionToken, "I2");
+  await expect.poll(prompt).not.toBe(first);
+  expect(noticesOf(element)).toEqual(unsent);
+
+  await endTest(element);
+  await expect.poll(prompt).toBe(first);
+  expect(noticesOf(element)).toEqual(unsent);
+  isRefusing = false;
+  await userEvent.click(
+    await whenShown(element, '[data-choice-identifier="ChoiceA"]'),
+  );
+  await expect.poll(() => noticesOf(element)).toEqual([]);
+  const completed = nextEvent<AttemptCompletedEvent>(
+    element,
+    AttemptCompletedEvent.type,
+  );
+  await endTest(element);
+  expect((await completed).allSaved).toBe(true);
+});
+
+/** player/shell#Going on past a response no longer sent */
+test("pressing Next while an intermediary has refused the save of a response keeps the item and tells the candidate to give it again", async () => {
+  refuseSaves();
   const requests = recordRequests();
   const element = await openPlayer(PLANETS);
   await userEvent.click(
@@ -215,7 +254,7 @@ test("pressing Next while an intermediary has refused the save of a response kee
   await userEvent.click(await whenShown(element, '[part="next"]'));
   await expect
     .poll(() => noticesOf(element))
-    .toEqual([ENGLISH.strings.notices.unsent]);
+    .toEqual([ENGLISH.strings.notices.unsent({ first: 1, last: 1 })]);
   expect(textOf(element, '[part="status"]')).toBe(ENGLISH.strings.save.unsaved);
   expect(textOf(element, '[slot="prompt"]')).toBe(
     "Which planet is known as the red planet?",

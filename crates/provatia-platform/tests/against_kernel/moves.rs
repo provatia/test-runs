@@ -14,7 +14,8 @@ use std::time::Duration;
 
 use crate::instance::{Answer, SendChecked, wait_for_locks};
 use crate::support::{
-    Published, end, examination_members, open_window, run_queue, taken_attempt, within,
+    Published, access_codes, end, examination_members, from_now, open_window, publish, run_queue,
+    taken_attempt, within,
 };
 
 /// The answer to moving the entry `entry` of `published` to `to` for
@@ -138,12 +139,33 @@ async fn a_candidate_taken_ill_is_moved_with_the_reason_and_the_attempt_complete
         .iter()
         .find(|(listed, _)| listed.to_string() == entry)
         .expect("the code");
+    let administrator = published
+        .staff_session("wati@example.org", &[Role::Administrator])
+        .await;
+    let opens_at = from_now(time::Duration::hours(1));
+    let hours = json!({
+        "room": "Lab 2",
+        "opens_at": opens_at,
+        "closes_at": from_now(time::Duration::hours(2)),
+    });
+    let there = format!("/v1/examinations/{make_up}");
+    let of_added = format!("{there}/entries/{added}");
+    for (path, change) in [
+        (&there, json!({ "room_hours": [hours] })),
+        (&of_added, json!({ "room": "Lab 2" })),
+    ] {
+        let given = published
+            .instance
+            .patch(path, &administrator, &change)
+            .await;
+        assert_eq!(given.status(), StatusCode::OK, "{}", given.text());
+    }
     let entered = published.instance.enter(&code).await;
     assert_eq!(entered.status(), StatusCode::CONFLICT, "{}", entered.text());
     let refused: Value = entered.json();
     assert_eq!(refused["code"], "entry_moved");
     assert_eq!(refused["examination_title"], "TKA susulan");
-    assert!(refused["opens_at"].is_string());
+    assert_eq!(refused["opens_at"], opens_at);
     assert!(!entered.text().contains(code.as_str()));
     let reinstated = published
         .act(&format!("entries/{entry}/reinstatement"))
@@ -435,6 +457,38 @@ async fn two_signatures_of_one_staff_member_at_once_leave_one() {
         .await
         .expect("the signatures");
     assert_eq!(signatures, 1);
+}
+
+/// platform/admission#Code entered again after a termination
+/// platform/admission#Terminated by mistake
+#[tokio::test]
+async fn whoever_was_terminated_makes_no_other_attempt_but_in_another_examination() {
+    let published = Published::with_two_attempts().await;
+    let (instance, session) = (&published.instance, &published.session);
+    let entry = published.entry();
+    published.started(entry).await;
+    let terminated = published.act(&format!("entries/{entry}/termination")).await;
+    assert_eq!(terminated.status(), StatusCode::OK, "{}", terminated.text());
+    published.completed(1).await;
+
+    let refused = instance.enter(&published.codes[0].1).await;
+
+    assert_eq!(refused.status(), StatusCode::CONFLICT, "{}", refused.text());
+    assert_eq!(refused.json::<Value>()["code"], "attempt_terminated");
+    let held = &published.entries().await[0];
+    assert_eq!(held["state"], "completed");
+    assert_eq!(held["attempt_count"], 1);
+    let make_up = make_up(&published).await;
+    let mistake = "The telephone was not theirs";
+    let moved = move_entry(&published, session, (&entry.to_string(), &make_up), mistake).await;
+    assert_eq!(moved.status(), StatusCode::OK, "{}", moved.text());
+    let shown = publish(instance, session, &make_up).await;
+    assert_eq!(shown.status(), StatusCode::OK, "{}", shown.text());
+    let (_, code) = &access_codes(instance, session, &make_up).await[0];
+    let entered = instance.enter(code).await;
+    assert_eq!(entered.status(), StatusCode::CREATED, "{}", entered.text());
+    let entered: Value = entered.json();
+    assert_eq!(entered["candidate_entry"]["state"], "waiting");
 }
 
 /// platform/entries#Entry waiting to be moved

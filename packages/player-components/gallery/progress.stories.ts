@@ -1,6 +1,7 @@
 import type { ItemKey } from "@provatia/kernel-client";
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 
+import { movesWith } from "../samples/attempts.ts";
 import { focusOnceUpdated, onceUpdated } from "./support.ts";
 
 /** What a story of the progress shows. */
@@ -60,20 +61,9 @@ function render(story: Arguments): HTMLElement {
   progress.position = (story.titled ? "I1" : "I7") as ItemKey;
   progress.busy = story.busy;
   const navigation = document.createElement("provatia-navigation");
-  navigation.moves = {
-    next: true,
-    previous: !story.linear,
-    items: progress.items as ItemKey[],
-    answered: [],
-    chosen_labels: {},
-    without_interaction: [],
-    closed_unanswered: [],
-    end_test_part: false,
-    end_test: true,
-    next_submits: false,
-    next_needs_response: false,
-    next_ends_test: false,
-  };
+  navigation.moves = movesWith(
+    story.linear ? { items: [] } : { previous: true },
+  );
   navigation.append(progress);
   navigation.dir = story.direction;
   const place = (shown: HTMLElement) =>

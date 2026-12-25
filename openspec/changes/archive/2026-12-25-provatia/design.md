@@ -26,7 +26,7 @@ Why Provatia is built as it is. `proposal.md` says what it is for; `specs/` says
 - An installation is a kernel, PostgreSQL, and an object store; the LTI tool and the assessment platform are optional.
 - An administrator of a new organisation writes a question and publishes an examination of it without leaving the path the screens offer, and nothing of an imported item is lost or changed unseen.
 - Each testing programme of `programmes/` is simulated: every demand its sheets name is `met`, or met with a stated exception, shown by a run, or `outside`, with its reason.
-- A real examination that its owner lets another deliver runs on Provatia: in a locked browser, with a check of who sits, forms within an exposure limit, and a report that others verify.
+- A real examination that its owner lets another deliver runs on Provatia: in a locked browser, with a check of who sits, forms drawn from a larger bank, and a report that others verify.
 - A further testing programme is added as its two sheets and the runs that judge its demands, and changes no code where these are met.
 - What a candidate meets stays one product: each screen, control, and word that meets a demand uses the design system, the glossary, and the places a candidate and a staff member already know.
 
@@ -99,6 +99,7 @@ A responsibility is in the kernel if it needs the kernel's transaction, its secr
 |---|---|
 | Admission: windows, attempt limits, eligibility | The client, by not starting the attempt: the assessment platform, or the LTI tool for a link |
 | Webhooks, notifications | A relay that follows an event log |
+| Events of content | The assessment platform's log, which names each version and who wrote it |
 | Candidate tools, physical accommodations | The host page through the player's tool interface; a person |
 | Statistics, search of texts | Clients of the results API and the event log |
 | Documents of Results Reporting | The assessment platform, from the results API |
@@ -162,7 +163,7 @@ The crates and packages of the assessment platform sit in the same Cargo and pnp
 
 The runtime executes and the player renders every construct of the QTI 3.0.1 assessment test, section, and item information model, but `qti-custom-interaction` and `qti-custom-operator`, whose behaviour QTI leaves to a vendor; those are modelled, stored, and exported, and `specs/kernel/deliveries` "Deliverable content" refuses to deliver them. An `xi:include` with an `xpointer` is rejected (`specs/qti/content-packages` "Unresolvable inclusions"): QTI admits it, and no public document says which XPointer schemes content uses.
 
-The coverage matrix of `specs/qti/conformance-suite` "Coverage matrix" lists every element and attribute of the XSD; CI fails on an entry with neither a fixture nor a recorded reason. QTI 3.0.1 content depends on three other specifications, implemented too: the portable custom interaction API, CAT 1.0, and the QTI 3 profile of AccessForAll PNP 3.0.
+`provatia-conformance check` fails on an element or attribute of the XSD that no document of a fixture holds, unless `conformance/coverage-exclusions.tsv` says why (`specs/qti/conformance-suite` "Every element and attribute covered"). QTI 3.0.1 content depends on three other specifications, implemented too: the portable custom interaction API, CAT 1.0, and the QTI 3 profile of AccessForAll PNP 3.0.
 
 *Alternative: the certification guide's Advanced level and chosen features.* Valid content would be refused at delivery, and the choice would follow whichever client was in view.
 
@@ -209,6 +210,20 @@ The runner compares the values an adapter reports with a fixture's as JSON, and 
 An installation runs PostgreSQL 17 or later and an object store, a directory or an S3-compatible service, of which the tests use SeaweedFS and no other was tried; a delivery whose content names one needs a CAT engine. There is no broker and no cache service: PostgreSQL holds the queues of work and the event logs beside the data, so a change commits together with its event and with the work it leaves, and `LISTEN` and `NOTIFY` wake the requests that wait for a change.
 
 *Alternative: a message broker for events and a cache for sessions.* Two more services, and a change and its event would not commit together.
+
+#### A script keeps an installation on one machine
+
+`installation/installation.sh` types what an operator would have to: it installs, creates an organisation, writes and restores a backup, upgrades, and adds the LTI tool. On the worst day a step left out is told by nothing, as the positions of the events that a restoration moves on. The passwords, the keys, and the certificate's place stand in one file, `/etc/provatia/installation.env`, which the script gives to Compose, and `compose` hands any other command to it. The guides say what each command does, in which order, and why, for an installation on several machines.
+
+- What is refused changes nothing. What fails is taken back as far as nothing is lost by it: an upgrade that fails returns to the images and the databases from before that step.
+- `new-customer` undoes its own steps when one is refused, and does not go on at the next run: it could not tell a tenant that it left half-made from one of the same name that serves a learning platform.
+- A restoration asks the kernel for tenants, and not the platform for organisations: an installation that serves learning platforms alone has none.
+- The script deletes no backup: when the newest is bad, the older ones are needed. The guide says how many to keep, and gives the line that removes the rest.
+- The LTI tool is a service behind a profile of Compose, which a line in the settings turns on. Its role and its database are made when it is added, or when a backup from before is restored, since `create-databases.sh` runs at the first start of PostgreSQL alone, and its password stays out of PostgreSQL's environment, where it would have Compose replace the running server. An overlay for the tool would be three files: it stands in those for the proxy and for the host's network too.
+
+*Alternative: an executable of our own.* It would need Docker's socket, a build, and a release before the first installation. A script is read before it is run, and continued by hand where it stops.
+
+*Alternative: Docker's secrets.* They are files in a container, and the services take their configuration from the environment alone.
 
 #### Row-level security keeps the data of each customer apart
 
@@ -283,8 +298,6 @@ An event is a row written in the transaction of the change it reports, in either
 | Holds a number when the reader looks at the locks | Stops at that number |
 | Has released it by then | Sees its events: PostgreSQL makes a commit visible before it releases the locks (PostgreSQL 17, `src/backend/access/transam/xact.c`, `CommitTransaction`) |
 
-An import records its events as its last statement, since what it stores after them would hold back every reader of the database.
-
 Each lock has a key of its own, so no writer waits for another, and a transaction that records no event holds nothing back, whatever else runs on the server (`specs/kernel/events` "Order of events recorded at once"). PostgreSQL warns that looking into `pg_locks` very often "could have some impact on database performance" (PostgreSQL 17, "pg_locks"); a read looks once, once more for each notification it waits for, and every 100 ms while an event is held back.
 
 A position is the event's number encrypted as one AES-256 block under a key of the tenant's, or of the organisation's, and written as an identifier without a prefix, since the plain numbers are shared by every tenant on the database and would count the others' events (`specs/kernel/events` "Positions reveal no other tenant's activity"). A position is a non-negative number of 64 bits, so a block not encrypted under the key, such as another tenant's position, decrypts to one with a probability of 2^-65, and is refused otherwise. The key is never rotated, since clients store positions.
@@ -321,9 +334,11 @@ Before the first release there is no installed base, so migrations and stored fo
 
 #### Tenants are placed on several databases when one is not enough
 
-Instances hold no state, so they are added until one database primary is the limit; then tenants are placed on several. Configuration lists the databases; `main` holds the tenant directory, and the operator names a tenant's database. API credentials and candidate session tokens begin with the tenant's identifier, so a request is routed before tenant data is read. Each instance caches where each tenant is placed, which never changes, and reads the suspended tenants again at least as often as `specs/kernel/access` "Suspensions unread" requires; one that cannot read them for that long refuses every tenant, so a database that stops answering makes an instance unavailable rather than let a suspended tenant act. A tenant that needs more than one primary is outside this design.
+Instances hold no state, so they are added until one database primary is the limit; then tenants are placed on several. Configuration lists the databases; `main` holds the tenant directory, and the operator names a tenant's database. API credentials and candidate session tokens begin with the tenant's identifier, so a request is routed before tenant data is read. Each instance caches where each tenant is placed, which never changes. A tenant's state stands beside its data, where the statement that verifies a request's secret reads it, so a suspension holds from its answer on, and the loss of `main` stops no tenant of another database that the instance has served before. A tenant that needs more than one primary is outside this design.
 
 *Alternative: a schema or a database per tenant.* Migrations and connection pools would grow with the tenants, where this adds a database when load requires it.
+
+*Alternative: the state in the tenant directory alone, cached by each instance.* A suspension would reach the instances seconds late, and one that cannot read `main` would have to refuse every tenant.
 
 #### A tenant has one client that starts attempts
 
@@ -361,7 +376,7 @@ No transaction spans a write to the object store. Each write takes a key of its 
 
 #### Assets are served under a signed prefix that keeps package paths
 
-A browser loads an asset from `/v1/assets/<grant>/<root>/<path>`, which the kernel streams from the object store. A grant is a signed value naming the tenant, the delivery, and a validity window. Every asset belongs to a root: an import creates one for its package, and a client names one for assets it uploads. The path is the asset's within its root, so a relative reference inside a stylesheet or a module resolves to its sibling. Every candidate of a delivery receives the same URL for an asset within a window, and the response is immutable until the URL expires, so a network in front of the kernel serves repeats; responses allow any origin, since the grant is the access control. `specs/kernel/candidate-session` "Asset URL lifetime" says how long a URL lives, and the attempt controller retrieves the item again before then (`specs/player/attempt-controller` "Asset URLs renewed before expiry"). Candidate files are not served here (`specs/kernel/candidate-session` "Candidate files are downloaded").
+A browser loads an asset from `/v1/assets/<grant>/<root>/<path>`, which the kernel streams from the object store. A grant is a signed value naming the tenant, the delivery, and the hour it was issued in. Every asset belongs to a root: an import creates one for its package, and a client names one for assets it uploads. The path is the asset's within its root, so a relative reference inside a stylesheet or a module resolves to its sibling. Every candidate of a delivery receives the same URL for an asset within an hour, and the response is immutable until the URL expires, so a network in front of the kernel serves repeats; responses allow any origin, since the grant is the access control. `specs/kernel/candidate-session` "Asset URL lifetime" says how long a URL lives, and the attempt controller retrieves the item again before then (`specs/player/attempt-controller` "Asset URLs renewed before expiry"). Candidate files are not served here (`specs/kernel/candidate-session` "Candidate files are downloaded").
 
 *Alternative: URLs signed by the object store, one per object.* The kernel would stream nothing; a relative reference between assets would not resolve, and the filesystem backend would need another mechanism.
 
@@ -388,9 +403,11 @@ A schedule may be changed after the publication, as the window may, but only unt
 
 *Alternative: an examination for each subtest.* It closes each subtest at its time, but costs a candidate an access code for each, and gives no result across them.
 
-#### Forms are drawn from one test, within a limit of exposure
+#### Forms are drawn from one test
 
-A test's selection draws different items for different candidates. A delivery may state an exposure limit: the kernel counts how many of its attempts drew each item, and draws each new attempt among the items that fewer than that share of the attempts drew, adding those drawn least where too few remain, the draw still repeatable from the seed and the counts (`specs/qti/test-processing` "Selection within an exposure limit"); attempts started at once are counted one after another, and `specs/platform/performance` "Admitting an examination room" bounds what that costs a room that starts together. An examination lists the items it shares with others on purpose, for linking, and staff are told, before they publish, of each examination that can present other items of the same identifiers, whatever its test.
+A test's selection draws different items for different candidates, each item as likely as any other, so what an author does for fewer candidates to see an item is to write more of them. An examination lists the items it shares with others on purpose, for linking, and staff are told, before they publish, of each examination that can present other items of the same identifiers, whatever its test.
+
+*Alternative: a limit of exposure, the share of a delivery's attempts that may draw one item.* Where each of 1,000 candidates draws 4 of 10 items, no limit can go below 40 per cent, and in 200 simulated deliveries the item drawn most reached 42.6 per cent on average without one. It would cost a count of every item, and each start would wait for the one before it. The one programme that speaks of exposure, IELTS, asks for a large bank and names no share, and a CAT engine controls the exposure of its items itself.
 
 *Alternative: forms written by hand.* A form per examination multiplies the work of writing items, and still exposes each form whole.
 
@@ -631,9 +648,11 @@ A move, a submission, and the end are sent again like a save until answered. A m
 
 #### What is typed is saved once for a pause
 
-A field that takes text gives it to the attempt controller once no key follows for 1 second, and every 5 seconds while keys follow, so an essay typed at 4 characters a second makes one request every 5 seconds where saving each key would make 20; 1,000 candidates typing at 3 keys a second would otherwise ask 3,000 saves a second of a kernel budgeted for 500 an instance (`specs/kernel/performance` "Kernel performance budget"). Both times are chosen; the second is the most a candidate types again after a fault of the device. The text is given at once before anything that could lose it (`specs/player/rendering` "What is typed is given before it can be lost"). The attempt controller holds and sends each response it is given, in order, so an interface of a host's own decides when it gives one.
+A field that takes text gives it to the attempt controller once no key follows for 1 second, and every 5 seconds while keys follow, so an essay typed at 4 characters a second makes one request every 5 seconds where saving each key would make 20; 1,000 candidates typing at 3 keys a second would otherwise ask 3,000 saves a second of a kernel budgeted for 500 an instance (`specs/kernel/performance` "Kernel performance budget"). Both times are chosen; the second is the most a candidate types again after a fault of the device. The text is given at once before anything that could lose it (`specs/player/rendering` "What is typed is given before it can be lost"). The attempt controller holds each response it is given, so an interface of a host's own decides when it gives one, and sends the newest version of an answer first: half an hour of typing without a connection leaves 360 versions on the device, 1.3 MB of a text that grows to 7 kB, of which the kernel keeps the last it takes, and the time may end while the others are on their way.
 
-*Alternative: the attempt controller delays sending and holds each key on the device.* The device would write the whole text at each key, and a save replaced before it is sent would break "Ordered delivery to the kernel" (`specs/player/attempt-controller`).
+*Alternative: the attempt controller delays sending and holds each key on the device.* The device would write the whole text at each key, and a choice, which needs no pause, would wait for one.
+
+*Alternative: hold the newest version alone.* Where the kernel refuses it, as for its length, the one before, which it would take, would be gone.
 
 #### What QTI's vocabulary lacks is a `data-` attribute that another player ignores
 
@@ -794,6 +813,10 @@ Both are append-only rows, written in the transaction of their change; a refused
 | Invitation and reset links | Once, for 72 and 24 hours | Chosen: a link issued on a Friday is used on the Monday |
 
 A sign-in that is not accepted is answered alike for every reason, hashes a password for an unknown address too, and comes no sooner than half a second after the request, so neither its words nor its time show who is a staff member. A change under a staff session is refused unless its `Origin` is the assessment platform's own, which holds where a browser ignores `SameSite`.
+
+The code that completes an enrolment signs in. The staff member has just set the password and given a code, which is all that a sign-in asks for, and each code is accepted once, so that a sign-in right after would refuse the one still shown and let them wait for the next. Whoever held the link could sign in before as well, with the password and the key they had set.
+
+*Alternative: ask for a sign-in after each enrolment.* A staff session would begin in one way alone; the first thing that a new organisation meets would be a refusal.
 
 *Alternative: sign-in through an institution's identity provider alone.* No password stored; an institution without one could not sign in.
 
@@ -986,6 +1009,18 @@ A question without options is an essay where words stand in the place of the let
 
 *Alternative: an operation for many questions.* It needs an answer for a part that succeeded, and saves requests that no one waits for.
 
+#### A question that will not work is imported, and its author is told
+
+QTI lets a key name an option that the question does not have, and lets an item declare a calculator or a document that its candidates may use. On the first nobody scores. The player leaves the materials of the second to the page that hosts it, and the candidate interface shows none, so that a question asks to read a table no candidate has. No result shows either. The kernel reads both from the document when it stores a version and keeps them beside it, so that the answer of an import says them of each item, and its repeat says the same.
+
+"Nobody can score" is said only where the document proves it: a standard template scores the item, and no option is worth a point, or the template asks for a correct response that the kernel refuses from a candidate, since it names no option, pairs two the wrong way round, or holds more answers than `max-choices` or `max-associations` allows. Any other wrong key is told as what it is, since a question of two gaps with one wrong key still gives points for the other. An entry of a mapping that takes points away for an option that is gone harms nobody, and is not told. Nor is a key of fewer answers than `min-choices`: a test decides whether that binds a candidate, by `validate-responses`. An item whose template asks for a correct response that it does not have at all is refused by the import ("Correct response of the match_correct template" of `specs/qti/content-model`).
+
+*Alternative: refuse the package.* QTI calls such a document valid, the package may come whole from elsewhere, and the rest of it is wanted.
+
+*Alternative: the platform asks for the description of each imported item.* It is a request for each of some hundreds, and again when the import is repeated.
+
+*Alternative for the materials: a calculator and a viewer of documents in the candidate interface.* None of the testing programmes Provatia simulates asks for either.
+
 #### Questions are found by words, by kind, by topic, and by use
 
 | Need, at hundreds of questions | Decision |
@@ -1173,6 +1208,12 @@ Automatic admission gives up one defence. Under an invigilator, a person who ent
 
 *Alternative: a client that admits each waiting entry with a platform credential.* No setting; every simulation would need a process beside it, and its candidates would wait for that process's next pass.
 
+#### A new examination starts with the device check that fits its test
+
+Of the twenty reference tests eleven play sounds, some of them once, and the check was `none` unless somebody found its setting: whoever forgot it let a candidate find a dead headset in the first recording. The kernel says of a test whether it plays a sound, since it alone reads every item and shared stimulus that the test pins; the assessment platform names the check that fits beside the title of the test; and the screen that creates an examination proposes it, for a person to change. A portable custom interaction may play what its document does not name, which is one reason why the check stays a setting.
+
+*Alternative: the API sets the check of an examination whose request names none.* Every client would gain it. The same request would create different examinations as a test changes, and creating one would wait for the kernel.
+
 #### A proctoring service is a client of the assessment platform
 
 The gate fits the 1EdTech Proctoring Services Specification 1.0 (https://www.imsglobal.org/spec/proctoring/v1p0), so an adapter of it is a client with `examinations:read`, `admission:write`, `invigilation:read`, and `invigilation:write`:
@@ -1210,6 +1251,14 @@ An administrator assigns each invigilator and coordinator to an examination or t
 
 *Alternative: an organisation for each school.* Each school's staff would read only its candidates, but one programme's examinations, items, and results would be split across hundreds of organisations.
 
+#### A session is a room with hours of its own
+
+An examination that several places hold, some of them twice a day, stays one: one delivery, cohort, rank, cut, score board, and release. What differs from place to place and from morning to afternoon belongs to the room: from when its candidates enter, after when none of them starts (`specs/platform/admission` "Hours of a room"), and who watches over it. A session is therefore a room by its name, such as "Bandung, session 1", and needs no term, table, or screen of its own. The hours are held with the examination, as the schedule of its test parts is, and lie within its window, so that its close, its results, and its solutions wait for the last room without knowing of any. Whoever may change the examination sets them: an invigilator pauses a room or gives it time, and moves no session. A room that is over has a report of its own (`specs/platform/invigilation` "Report of a room"), and a signature is of that room alone: its staff go home once they have signed, and what they signed must not change with what happens in a room they never saw.
+
+*Alternative: an examination for each session of each place.* Each would have its own window, report, and start code without anything new. But a rank and a score made comparable would then compare within one session alone, and a candidate who changes session would need another entry and another access code.
+
+*Alternative: a delivery for each session within one examination.* The kernel would hold the hours, but the cohort and the results would each have to be gathered over the deliveries.
+
 #### A start code announced in the room opens the examination
 
 An examination may state a start code, which a coordinator releases, the invigilator announces, and the candidate types beside Start, so that an access code alone does not start an attempt before the examination or outside the room (`specs/platform/admission` "Releasing a start code" and "Start with a start code"). The coordinator is a role of its own, the invigilator's scopes and `coordination:write`, because the owner of TKA separates who releases the code from who watches the room (BSKAP, Keputusan Kepala BSKAP Nomor 059/H/M/2025, pp. 39–40); the glossary keeps "proctor" for the person of a proctoring service.
@@ -1242,6 +1291,18 @@ Nothing the browser sends says that a candidate left it and came back: its hashe
 
 *Alternative: no way to quit before the end, and no password.* An invigilator could not free the computer of a candidate taken ill, and a session broken off would open again unlocked.
 
+#### The absent are entered in another examination, and stay absent from the first
+
+A candidate who never came gets an entry of their own in the make-up examination, with a new access code, as anybody entered in it does (`specs/platform/staff-interface/examinations` "Make-up examination for the absent"). The first examination keeps theirs, so its report still says who was absent. The staff interface alone puts the two together: the API lists the absent of one, and adds candidate records to the other.
+
+*Alternative: a move after the close, as of a candidate taken ill before it.* One request would do both, and withdraw the entry, after which nothing says who was absent.
+
+#### A room that cannot go on is moved by one press, and a request for each candidate
+
+After a power cut, a coordinator moves those of a room at once (`specs/platform/staff-interface/examinations` "Several candidates moved at once"). The staff interface sends the move of each in turn, as for one candidate: an answer lost on the way leaves one of them in doubt, whose request is sent again under its idempotency key, and the new codes of the others stand. Before each it reads how the entry stands, so that whoever has ended the test meanwhile keeps the result. The page says who is paused and not why, which the platform cannot know.
+
+*Alternative: a request that moves a list of entries.* The answer alone discloses the new codes, so losing it would lose those of the whole room, and one candidate refused would hold up the rest, or need an answer for each all the same.
+
 #### Closed examinations are deleted after a retention the organisation sets
 
 An administrator may give closed examinations a retention, after which they are deleted (`specs/platform/examinations` "Retention of closed examinations"). The deletions are work of the queue: each close and each change of the retention queue them, due when that of the first examination passes, so an organisation costs nothing until then, and a run reads only the examinations closed first. A close reads the retention under a shared lock of the organisation's row, so that of a close and a change at one moment the later sees the earlier. The retention is 30 days at least, a month in which a result is marked, released, and asked about, and ten years at most, beyond which a number is a slip. Seven days pass after every change, one that lengthens it included, so that whoever reads the name of the first examination on the screen can still take the retention away. The deletion goes the way of a request's, a stored row of what is asked of the kernel included, under a name of its own, `expiry`, because a deletion a request failed to make is dropped, and one the retention began is made as long as it still has passed.
@@ -1269,9 +1330,12 @@ stateDiagram-v2
 - A taken response is reserved for 30 minutes, a time chosen, so two markers never hold one, and an abandoned one returns to the queue.
 - Marks stay in the assessment platform until a response is settled; the kernel then receives one score per outcome, with the response's identifier as the scorer identifier, and its result stays `pending_external_scoring` meanwhile, which is true for every other client.
 - With two marks, the tolerance and the resolution of `specs/platform/marking` "Resolution of two marks" settle what they can; a mean an integer outcome cannot hold goes to adjudication, since the kernel refuses a value of another base type. Any marker who gave neither mark adjudicates.
+- What is left is counted for the marker who asks: a response they have marked awaits another. So the list of a marker with nothing to do is empty, and a program that marks until its list is empty ends.
 - Whether a candidate reads the comment of the mark that settled their response is the examination's choice, off at first, and may change at any time. The response keeps what its marker was told as they took it, and the mark keeps it after them, so a comment written before the choice never comes with a result, whatever the examination states later.
 
 *Alternative: every difference goes to adjudication.* On a scale of 0 to 10, marks a point apart would send much of an examination to a third marker.
+
+*Alternative: the counts of the organisation alone.* Whoever had given the first mark of every response would be told that all of them are left, and be refused the next.
 
 *Alternative: comments shown by the examination's choice alone.* It could then be made only before the first mark, and a shop that begins to offer comments would have to open another examination.
 

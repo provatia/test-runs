@@ -59,14 +59,16 @@ test("a time names its day unless it is today, and a window names a day it keeps
 
 test("a window that is printed has its weekday and its date, also when it is today", () => {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  expect(printedWindow(at(0, 8), at(0, 11), "en")).toEqual([
-    "Wed, 16 Dec 2026",
-    `08:00 – 11:00, ${zone}`,
-  ]);
-  expect(printedWindow(at(0, 8), at(1, 11), "en")).toEqual([
-    "Wed, 16 Dec 2026, 08:00 –",
-    `Thu, 17 Dec 2026, 11:00, ${zone}`,
-  ]);
+  expect(printedWindow(at(0, 8), at(0, 11), "en")).toEqual({
+    day: `Wed, 16 Dec 2026, ${zone}`,
+    from: "08:00",
+    to: "11:00",
+  });
+  expect(printedWindow(at(0, 8), at(1, 11), "en")).toEqual({
+    day: zone,
+    from: "Wed, 16 Dec 2026, 08:00",
+    to: "Thu, 17 Dec 2026, 11:00",
+  });
 });
 
 test("minutes are hours where they are whole or a half, and what is left is shown as a clock", () => {

@@ -5,7 +5,7 @@
  * app, where they are signed in, and signing out.
  */
 import type { Me } from "@provatia/platform-client";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useState, useSyncExternalStore } from "react";
 
 import { request } from "../api/api.ts";
 import { useLoaded } from "../api/loading.ts";
@@ -21,6 +21,7 @@ import type { Language } from "../locales/locale.ts";
 import { useStrings } from "../locales/localization.tsx";
 import { Page } from "../navigation/page.tsx";
 import { useToast } from "../toast.tsx";
+import { listenTo } from "../window-events.ts";
 import { OwnSessions } from "./own-sessions.tsx";
 
 /** The language chosen, or none, which follows the browser. */
@@ -156,6 +157,11 @@ function KeysField(): ReactNode {
   );
 }
 
+/** Calls `changed` when another tab has kept or deleted a draft. */
+function onDraftsChanged(changed: () => void): () => void {
+  return listenTo(["storage"], changed);
+}
+
 /**
  * The screen of the account of `me`, given back by `onChanged` changed, and
  * the end of the staff session, which `onSignedOut` is told of.
@@ -172,10 +178,12 @@ export function Account({
   const strings = useStrings();
   const leaving = useOperation();
   const drafts = useDrafts();
+  const losesNothing = useSyncExternalStore(onDraftsChanged, drafts.isEmpty);
   const words = strings.account;
   const signOut = async () => {
-    const ended = await leaving.send<undefined>("POST", "/v1/sign-out");
-    if (ended !== undefined) {
+    const answer = await leaving.answerTo<undefined>("POST", "/v1/sign-out");
+    // A staff session that had ended before is signed out as well.
+    if (answer?.ok === true || answer?.status === 401) {
       drafts.clear();
       onSignedOut();
     }
@@ -194,7 +202,7 @@ export function Account({
       actions={
         <ConfirmedButton
           label={words.signOut}
-          {...(drafts.isEmpty()
+          {...(losesNothing
             ? {}
             : {
                 confirmation: {

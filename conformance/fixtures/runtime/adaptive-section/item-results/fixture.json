@@ -1,11 +1,15 @@
 {
-  "title": "The item results a stage request reports hold the response, the built-in variables, and SCORE, with the views declared for it, of an item answered, and of an item skipped its place and the built-in variables, with no SCORE and the status initial",
-  "features": ["I-2"],
+  "title": "The item results a stage request reports hold the response, the built-in variables, and SCORE, with the views declared for it, of an item answered; of an item skipped, and of one whose maximum time passed without a response, they hold its place, the time that happened, and the built-in variables, with no SCORE and the status initial",
   "sources": [
     {
       "document": "CAT 1.0 implementation guide",
       "section": "4.3.1 Assessment Platform Result Reports",
       "quote": "Items which were presented to the candidate by the delivery engine, but where there was no candidate response because the candidate \"skipped\" the item or exhausted a time limit, should be represented in the AssessmentResult as an ItemResult with a positive sequenceIndex (representing the position of the item in the presentation sequence) but with no response variables and no SCORE outcome variable."
+    },
+    {
+      "document": "CAT 1.0 implementation guide",
+      "section": "4.3.1 Assessment Platform Result Reports",
+      "quote": "The datestamps of such ItemResults, which are required, should be the time when the candidate positively \"skipped\" the items, or when the time-limit was over-stepped."
     },
     {
       "document": "CAT 1.0 implementation guide",
@@ -18,10 +22,10 @@
       "quote": "The views (if any) declared for the outcome must be copied to the report to enable systems that render the report to hide information not relevant in a specific situation."
     }
   ],
+  "interpretations": ["INT-060"],
   "scenarios": [
     "qti/test-processing#Views of an outcome in the results of an item"
   ],
-  "interpretations": ["INT-060"],
   "subject": {
     "test": "test.xml"
   },
@@ -35,7 +39,7 @@
       "input": {
         "type": "stage",
         "section": "S1",
-        "items": ["q1", "q2"]
+        "items": ["q1", "q2", "q3"]
       }
     },
     {
@@ -84,6 +88,27 @@
       },
       "expect": {
         "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "q3"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:40Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:03:00Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
           "state": "awaitingStage",
           "stageRequest": {
             "section": "S1",
@@ -108,13 +133,23 @@
                 ],
                 "outcomeVariables": [
                   {
-                    "identifier": "numAttempts"
+                    "identifier": "numAttempts",
+                    "value": [
+                      {
+                        "value": "1"
+                      }
+                    ]
                   },
                   {
                     "identifier": "duration"
                   },
                   {
-                    "identifier": "completionStatus"
+                    "identifier": "completionStatus",
+                    "value": [
+                      {
+                        "value": "unknown"
+                      }
+                    ]
                   },
                   {
                     "identifier": "SCORE",
@@ -130,15 +165,53 @@
                 "sessionStatus": "initial",
                 "outcomeVariables": [
                   {
-                    "identifier": "numAttempts"
+                    "identifier": "numAttempts",
+                    "value": [
+                      {
+                        "value": "1"
+                      }
+                    ]
                   },
                   {
                     "identifier": "duration"
                   },
                   {
-                    "identifier": "completionStatus"
+                    "identifier": "completionStatus",
+                    "value": [
+                      {
+                        "value": "unknown"
+                      }
+                    ]
                   }
-                ]
+                ],
+                "datestamp": "2026-01-05T09:00:35Z"
+              },
+              {
+                "identifier": "q3",
+                "sequenceIndex": 3,
+                "sessionStatus": "initial",
+                "outcomeVariables": [
+                  {
+                    "identifier": "numAttempts",
+                    "value": [
+                      {
+                        "value": "1"
+                      }
+                    ]
+                  },
+                  {
+                    "identifier": "duration"
+                  },
+                  {
+                    "identifier": "completionStatus",
+                    "value": [
+                      {
+                        "value": "unknown"
+                      }
+                    ]
+                  }
+                ],
+                "datestamp": "2026-01-05T09:01:40Z"
               }
             ]
           }

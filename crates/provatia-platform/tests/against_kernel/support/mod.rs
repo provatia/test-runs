@@ -159,12 +159,17 @@ pub(crate) fn from_now(after: time::Duration) -> String {
 }
 
 /// Passes `time` on the assessment platform's clock, which no test may wait
-/// for: moves every time of its examinations, and of its queue, that much
-/// earlier, and none in the kernel.
+/// for: moves every time of its examinations and their rooms, and of its
+/// queue, that much earlier, and none in the kernel.
 pub(crate) async fn pass(instance: &Instance, time: time::Duration) {
     for statement in [
         "UPDATE examinations
-         SET opens_at = opens_at - $1, closes_at = closes_at - $1, ends_at = ends_at - $1",
+         SET opens_at = opens_at - $1, closes_at = closes_at - $1, ends_at = ends_at - $1,
+             room_hours = (
+                 SELECT COALESCE(jsonb_agg(hours || jsonb_build_object(
+                     'opens_at', (hours->>'opens_at')::timestamptz - $1,
+                     'closes_at', (hours->>'closes_at')::timestamptz - $1)), '[]')
+                 FROM jsonb_array_elements(room_hours) AS hours)",
         "UPDATE queued_work SET due_at = due_at - $1",
     ] {
         sqlx::query(statement)

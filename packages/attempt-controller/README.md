@@ -25,7 +25,7 @@ controller.close();
 
 ## Exports
 
-`AttemptController` and the `Snapshot` it exposes; an error class for each reason an operation rejects; `SaveStore`, with the stores `indexedDbStore` and `memoryStore`, and `forgetHeldResponses`, which removes every response the device holds, as a host does once the attempt continues in another browser; `fileValue`, which gives a file as a response; and the `Highlight` the candidate makes, with its bounds `MAX_HIGHLIGHTS` and `MAX_NOTE_LENGTH`, the database `HIGHLIGHTS_DATABASE_NAME` that holds them, the `Highlighting` that changes them, and `forgetHighlights`. [`src/index.ts`](src/index.ts) names them all, with the types of `@provatia/kernel-client` they use.
+`AttemptController` and the `Snapshot` it exposes; an error class for each reason an operation rejects; `SaveStore`, which a host without IndexedDB gives, as `memoryStore`, and `forgetHeldResponses`, which removes every response the device holds, as a host does once the attempt continues in another browser; `fileValue`, which gives a file as a response; and the `Highlight` the candidate makes, with its bounds `MAX_HIGHLIGHTS` and `MAX_NOTE_LENGTH`, the `Highlighting` that changes them, and `forgetHighlights`. [`src/index.ts`](src/index.ts) names them all, with the types of `@provatia/kernel-client` they use.
 
 ## How it works
 
@@ -52,7 +52,7 @@ The states an attempt goes through, each adopted from what the kernel reports, a
 | `controller.ts` | The operations, and the states an attempt goes through |
 | `snapshot.ts` | What an interface reads, and what each member means |
 | `item-on-screen.ts` | What a snapshot shows of an item just retrieved |
-| `save-queue.ts` | Each response from the moment it is given until the kernel acknowledges or refuses it |
+| `save-queue.ts` | The versions of each answer, from the moment one is given until the kernel acknowledges or refuses it, or takes a later one |
 | `save-store.ts` | Where they are held on the device: IndexedDB, memory, or a `SaveStore` of the host's |
 | `highlights.ts`, `highlight-holding.ts` | A highlight and its note; where they are held on the device, and the operations on them, which load at the first call of `highlights()` |
 | `repeated-requests.ts` | Which failures are sent again, and after which pause |
@@ -62,7 +62,7 @@ What an interface built on it allows for:
 
 - **A failure is not always the candidate's to act on.** A request without an answer, answered with 500 or above, or refused with `tenant_suspended`, is sent again, the opening, a move, and the end included: one without an answer shows as `isConnected` false, one answered with 429 or 503 as `isUnavailable` while it waits for its `Retry-After` and its pause, one refused because the operator has suspended the tenant as `isTenantSuspended`, and one answered otherwise with 500 or above only as the save still held. `reconnect()` sends at once what waits, and asks where the attempt stands, as when the browser says that the device is online or the page is shown again. `failure` holds what will not mend itself: a refused candidate session token, a store that fails, or a proxy that refuses an upload.
 - **A save a proxy refuses stays held and unsent** until the attempt is next opened, so that the saves after it go on. Until the candidate gives that response again, leaving its item rejects with an `UnsentResponseError`.
-- **Only the page may hold a response.** `hasUnstored` says that the device's store did not take one that the kernel has not saved, and `hasUnsent` that a proxy refused one: an interface says then that it is not saved. `hasRefused` says that the kernel lacks one, which the candidate may give again only while its item is open.
+- **Only the page may hold a response.** `hasUnstored` says that the device's store did not take one that the kernel has not saved, and `unsentItems` names the items with one that a proxy refused: an interface says then that it is not saved. `hasRefused` says that the kernel lacks one, which the candidate may give again only while its item is open.
 - **A response names its item**, since an interaction may report after the candidate has left it. The kernel decides whether the item still takes it, and a refusal is in `refusals`.
 - **The last response to arrive wins.** One held on a device that comes back online replaces one given on another device meanwhile: the kernel cannot tell which the candidate gave last.
 - **A play and a comment are not held on the device.** A comment given during a break waits in the page until the candidate returns. They are lost with the page when it closes before the kernel has acknowledged them.

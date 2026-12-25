@@ -8,8 +8,8 @@ import {
   type Finding,
   placeOf,
   report,
-  type TrackedFile,
-  trackedFiles,
+  type RepositoryFile,
+  repositoryFiles,
 } from "./lib/workspace.ts";
 
 /** A type that derives `Debug`, whose fields are the first group. */
@@ -21,7 +21,7 @@ const SECRET =
   /^ +(?:pub(?:\(.+?\))? )?((?:\w+_)?(?:secret|token|password)|nonce|jwt|pem|access_code|(?:invitation|reset)_link): (?:Option<)?(?:&(?:'\w+ )?)?(?:String|str|Vec<u8>|\[u8)/gm;
 
 /** The secrets of `file` that a derived `Debug` writes. */
-export function secretFindings(file: TrackedFile): Finding[] {
+export function secretFindings(file: RepositoryFile): Finding[] {
   return Array.from(file.text.matchAll(DEBUGGED)).flatMap(
     ({ index, 0: type, 1: fields = "" }) =>
       Array.from(fields.matchAll(SECRET), (field) => ({
@@ -32,5 +32,7 @@ export function secretFindings(file: TrackedFile): Finding[] {
 }
 
 if (import.meta.main) {
-  report(trackedFiles(/^crates\/[^/]+\/src\/.*\.rs$/).flatMap(secretFindings));
+  report(
+    repositoryFiles(/^crates\/[^/]+\/src\/.*\.rs$/).flatMap(secretFindings),
+  );
 }

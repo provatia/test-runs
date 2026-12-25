@@ -27,19 +27,8 @@ async fn a_created_delivery_is_listed_among_the_open_ones_and_created_once_for_i
         .await
         .expect("the test");
     let request = CreateDelivery {
-        test: &test.id,
-        test_version: test.version,
-        title: None,
         review_policy: ReviewPolicy::ResponsesAndSolutions,
-        ends_at: None,
-        end_waits_for_answers: false,
-        answers_final_when_chosen: false,
-        exposure_limit_percent: None,
-        break_seconds: None,
-        part_schedule: &[],
-        time_warning_minutes: None,
-        safe_exam_browser: None,
-        cat_engine_credentials: &[],
+        ..CreateDelivery::of(&test.id, test.version)
     };
     let key = candidate("delivery-key").to_string();
     let created = client
@@ -84,19 +73,8 @@ async fn a_delivery_created_and_changed_carries_the_end_given() {
         .replace_nanosecond(0)
         .expect("0 nanoseconds is a valid time");
     let request = CreateDelivery {
-        test: &test.id,
-        test_version: test.version,
-        title: None,
-        review_policy: ReviewPolicy::None,
         ends_at: Some(ends_at),
-        end_waits_for_answers: false,
-        answers_final_when_chosen: false,
-        exposure_limit_percent: None,
-        break_seconds: None,
-        part_schedule: &[],
-        time_warning_minutes: None,
-        safe_exam_browser: None,
-        cat_engine_credentials: &[],
+        ..CreateDelivery::of(&test.id, test.version)
     };
     let created = client
         .create_delivery(&request, &candidate("ending-key").to_string())
@@ -167,19 +145,8 @@ async fn a_delivery_carries_the_schedule_given_which_changes_until_an_attempt_st
     };
     let schedule = scheduled(now - Duration::MINUTE);
     let request = CreateDelivery {
-        test: &test.id,
-        test_version: test.version,
-        title: None,
-        review_policy: ReviewPolicy::None,
-        ends_at: None,
-        end_waits_for_answers: false,
-        answers_final_when_chosen: false,
-        exposure_limit_percent: None,
-        break_seconds: None,
         part_schedule: &schedule,
-        time_warning_minutes: None,
-        safe_exam_browser: None,
-        cat_engine_credentials: &[],
+        ..CreateDelivery::of(&test.id, test.version)
     };
     let created = client
         .create_delivery(&request, &candidate("schedule-key").to_string())

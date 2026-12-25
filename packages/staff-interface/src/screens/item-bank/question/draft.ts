@@ -146,13 +146,15 @@ function writtenOf(
   topic: string,
   empty: Draft,
 ): Draft | undefined {
+  // An imported item may lack one, which its author adds.
+  const { language = empty.language } = question;
   const answers =
     question.kind === "parts"
       ? partsOf(
           question,
           question.sounds ?? [],
           emptyAsked(
-            question.language,
+            language,
             empty.columns.map(({ text }) => text),
           ),
         )
@@ -167,7 +169,7 @@ function writtenOf(
   const isQuestionEach = questions > 1 && questions === rightAnswers(asked);
   return {
     ...asked,
-    language: question.language,
+    language,
     sounds: soundsOf(text, question.sounds ?? []),
     points: question.points?.toString() ?? empty.points,
     look: lookRead(answers.kind, question.look),

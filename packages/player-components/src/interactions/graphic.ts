@@ -1,12 +1,4 @@
-import {
-  css,
-  html,
-  svg,
-  type SVGTemplateResult,
-  type TemplateResult,
-} from "lit";
-
-import { isShortcut } from "./activation.js";
+import { css, svg, type SVGTemplateResult } from "lit";
 
 /**
  * What the graphic interactions share: the image they are drawn over, the
@@ -72,10 +64,6 @@ export const GRAPHIC_STYLES = css`
   }
   .overlay * {
     vector-effect: non-scaling-stroke;
-  }
-  #keys {
-    max-inline-size: var(--provatia-semantic-size-column);
-    margin-block: var(--provatia-semantic-space-gap-small) 0;
   }
   .halo {
     fill: transparent;
@@ -172,56 +160,6 @@ export function imageSize(
     return { width: (height * natural.width) / natural.height, height };
   }
   return natural;
-}
-
-/**
- * What the keys of an image do, `words` in `language`, which describes the
- * image: shown below it where `isShown`, so that it moves nothing the
- * candidate presses.
- */
-export function keysTemplate(
-  words: string,
-  language: string,
-  isShown: boolean,
-): TemplateResult {
-  return html`<p id="keys" lang=${language} ?hidden=${!isShown}>${words}</p>`;
-}
-
-/** The units of an image a press of an arrow key moves a cursor by. */
-const CURSOR_STEP = 1;
-
-/**
- * The units of an image a press of an arrow key with Shift moves a cursor
- * by, which is also the radius of the circle that draws the cursor.
- */
-export const CURSOR_LONG_STEP = 10;
-
-/**
- * Where the arrow key `event` moves a cursor at `point` over an image of
- * `size`: by {@link CURSOR_STEP} units, or {@link CURSOR_LONG_STEP} with
- * Shift, staying on the whole units within the image, the type of a QTI
- * point's coordinates; `undefined` for any other key, and for a shortcut.
- */
-export function movedCursor(
-  point: Point,
-  event: KeyboardEvent,
-  size: ImageSize,
-): Point | undefined {
-  const step = event.shiftKey ? CURSOR_LONG_STEP : CURSOR_STEP;
-  const move = {
-    ArrowLeft: [-step, 0],
-    ArrowRight: [step, 0],
-    ArrowUp: [0, -step],
-    ArrowDown: [0, step],
-  }[event.key];
-  if (move === undefined || isShortcut(event)) {
-    return undefined;
-  }
-  const [x = 0, y = 0] = move;
-  return {
-    x: Math.min(Math.max(point.x + x, 0), Math.floor(size.width)),
-    y: Math.min(Math.max(point.y + y, 0), Math.floor(size.height)),
-  };
 }
 
 /** A length of `coords`, a number or a percentage of `whole`. */

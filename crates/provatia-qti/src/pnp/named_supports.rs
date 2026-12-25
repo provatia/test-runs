@@ -1,95 +1,26 @@
-//! The supports a PNP document's support sets name, read as interpretations
-//! INT-023 and INT-025 of the conformance suite read the sets.
+//! The supports a PNP document names, and when a candidate has each
+//! (`specs/qti/content-inspection` "Supports of a PNP document").
 
 use std::collections::HashSet;
+use std::fmt;
 
-use super::{PnpDocument, PnpEntry, SetKind, SetMember, SupportName};
+use super::{PnpDocument, PnpEntry, SetKind, SetMember, SupportName, SupportSet};
 use crate::catalog::Support;
 
-/// The supports a PNP document's support sets name, each set's in the order
-/// written. A support the `prohibit-set` names is prohibited alone, though
-/// another set names it too, since the QTI 3 Best Practices and
-/// Implementation Guide, section 5.3.3, requires the prohibit set to be its
-/// only listing (interpretation INT-023 of the conformance suite). A support
-/// the document assigns and names in no set is in none of the three.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct NamedSupports<'a> {
-    /// The supports the `activate-at-initialization-set` names, active when
-    /// the test starts, those prohibited left out.
-    pub active: Vec<&'a SetMember>,
-    /// The supports the `activate-as-option-set` names, which the candidate
-    /// may turn on, those prohibited left out.
-    pub offered: Vec<&'a SetMember>,
-    /// The supports the `prohibit-set` names.
-    pub prohibited: Vec<&'a SetMember>,
-}
-
-impl NamedSupports<'_> {
-    /// Whether the `prohibit-set` names the support `name`.
-    #[must_use]
-    pub fn prohibits(&self, name: SupportName) -> bool {
-        self.prohibited
-            .iter()
-            .any(|member| matches!(member, SetMember::Support(prohibited) if *prohibited == name))
-    }
-
-    /// Whether the cards of a catalog that serve `support` are selected:
-    /// whether the support is active or offered. A support QTI defines is
-    /// named by the PNP support a card for it serves, and a custom support
-    /// `ext:name` by an extension element whose local name is `name`, in
-    /// any namespace (interpretation INT-025 of the conformance suite).
-    #[must_use]
-    pub fn selects(&self, support: &Support) -> bool {
-        self.active
-            .iter()
-            .chain(&self.offered)
-            .any(|member| serves(member, support))
-    }
-}
-
-impl PnpDocument {
-    /// The supports the document's support sets name.
-    #[must_use]
-    pub fn named_supports(&self) -> NamedSupports<'_> {
-        let named = |kind: SetKind| -> Vec<&SetMember> {
-            self.content
-                .iter()
-                .filter_map(|entry| match entry {
-                    PnpEntry::Set(set) if set.kind == kind => Some(&set.members),
-                    _ => None,
-                })
-                .flatten()
-                .collect()
-        };
-        let prohibited = named(SetKind::Prohibit);
-        let prohibited_supports: HashSet<NamedSupport<'_>> =
-            prohibited.iter().copied().map(NamedSupport::of).collect();
-        let allowed = |kind: SetKind| -> Vec<&SetMember> {
-            named(kind)
-                .into_iter()
-                .filter(|member| !prohibited_supports.contains(&NamedSupport::of(member)))
-                .collect()
-        };
-        NamedSupports {
-            active: allowed(SetKind::ActivateAtInitialization),
-            offered: allowed(SetKind::ActivateAsOption),
-            prohibited,
-        }
-    }
-}
-
-/// The support a member of a support set names: a support of the profile,
-/// or a custom support by the local name of its extension element, which
-/// names it in any namespace (interpretation INT-025 of the conformance
-/// suite).
-#[derive(PartialEq, Eq, Hash)]
-enum NamedSupport<'a> {
+/// A support as a PNP document names it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum NamedSupport<'a> {
+    /// A support of the profile.
     Defined(SupportName),
+    /// A custom support, by the local name of its extension element, which
+    /// names it in any namespace (interpretation INT-025 of the conformance
+    /// suite).
     Custom(&'a str),
 }
 
 impl<'a> NamedSupport<'a> {
-    fn of(member: &'a SetMember) -> Self {
+    /// The support the member of a support set `member` names.
+    pub(super) fn of(member: &'a SetMember) -> Self {
         match member {
             SetMember::Support(name) => Self::Defined(*name),
             SetMember::Extension(element) => Self::Custom(&element.name),
@@ -97,15 +28,119 @@ impl<'a> NamedSupport<'a> {
     }
 }
 
-/// Whether the member of a support set `member` names the support that the
-/// cards for `support` serve.
-fn serves(member: &SetMember, support: &Support) -> bool {
-    match (member, support) {
-        (SetMember::Support(name), Support::Defined(defined)) => *name == defined.pnp_support(),
-        (SetMember::Extension(element), Support::Extension(extension)) => {
-            element.name == extension.name()
+/// The name of the element, that of a custom support after `ext:`, as the
+/// `support` of a catalog card names one.
+impl fmt::Display for NamedSupport<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Defined(name) => f.write_str(name.token()),
+            Self::Custom(name) => write!(f, "ext:{name}"),
         }
-        (SetMember::Support(_), Support::Extension(_))
-        | (SetMember::Extension(_), Support::Defined(_)) => false,
     }
+}
+
+/// The supports a PNP document names, by when a candidate has them, each
+/// list in the order of the document and each support in it once
+/// (interpretation INT-023 of the conformance suite).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NamedSupports<'a> {
+    /// The supports active from the start: those the
+    /// `activate-at-initialization-set` names, and those the document
+    /// assigns and names in no support set.
+    pub active: Vec<NamedSupport<'a>>,
+    /// The supports the `activate-as-option-set` names, which the candidate
+    /// may turn on.
+    pub offered: Vec<NamedSupport<'a>>,
+    /// The supports the `prohibit-set` names, which neither of the others
+    /// holds.
+    pub prohibited: Vec<NamedSupport<'a>>,
+}
+
+impl NamedSupports<'_> {
+    /// Whether the `prohibit-set` names the support `name`.
+    #[must_use]
+    pub fn prohibits(&self, name: SupportName) -> bool {
+        self.prohibited.contains(&NamedSupport::Defined(name))
+    }
+
+    /// Whether the cards of a catalog that serve `support` are selected:
+    /// whether the support is active or offered.
+    #[must_use]
+    pub fn selects(&self, support: &Support) -> bool {
+        let named = match support {
+            Support::Defined(defined) => NamedSupport::Defined(defined.pnp_support()),
+            Support::Extension(extension) => NamedSupport::Custom(extension.name()),
+        };
+        self.active.contains(&named) || self.offered.contains(&named)
+    }
+}
+
+impl PnpDocument {
+    /// The supports the document names.
+    ///
+    /// ```
+    /// use provatia_qti::pnp::{NamedSupport, PnpDocument, SupportName};
+    ///
+    /// let pnp = PnpDocument::read(r#"
+    ///     <access-for-all-pnp xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imsafa3p0pnp_v1p0">
+    ///       <line-reader/>
+    ///       <spoken>
+    ///         <reading-type>computer-read-aloud</reading-type>
+    ///         <link-indication>none</link-indication>
+    ///         <typing-echo>none</typing-echo>
+    ///       </spoken>
+    ///       <activate-as-option-set><spoken/></activate-as-option-set>
+    ///     </access-for-all-pnp>"#)?;
+    /// let supports = pnp.named_supports();
+    /// assert_eq!(supports.active, [NamedSupport::Defined(SupportName::LineReader)]);
+    /// assert_eq!(supports.offered, [NamedSupport::Defined(SupportName::Spoken)]);
+    /// # Ok::<(), provatia_qti::DocumentError>(())
+    /// ```
+    #[must_use]
+    pub fn named_supports(&self) -> NamedSupports<'_> {
+        let set = |kind: SetKind| {
+            self.content.iter().flat_map(move |entry| match entry {
+                PnpEntry::Set(set) if set.kind == kind => members(set),
+                _ => Vec::new(),
+            })
+        };
+        let prohibited = each_once(set(SetKind::Prohibit), []);
+        let offered = each_once(set(SetKind::ActivateAsOption), prohibited.iter().copied());
+        let activated: HashSet<_> = set(SetKind::ActivateAtInitialization).collect();
+        let optional = offered
+            .iter()
+            .filter(|support| !activated.contains(support));
+        let active = each_once(
+            self.content.iter().flat_map(|entry| match entry {
+                PnpEntry::Support(support) => support
+                    .name()
+                    .map(NamedSupport::Defined)
+                    .into_iter()
+                    .collect(),
+                PnpEntry::Extension(element) => vec![NamedSupport::Custom(&element.name)],
+                PnpEntry::Set(set) if set.kind == SetKind::ActivateAtInitialization => members(set),
+                PnpEntry::Set(_) => Vec::new(),
+            }),
+            prohibited.iter().chain(optional).copied(),
+        );
+        NamedSupports {
+            active,
+            offered,
+            prohibited,
+        }
+    }
+}
+
+/// The supports `set` names.
+fn members(set: &SupportSet) -> Vec<NamedSupport<'_>> {
+    set.members.iter().map(NamedSupport::of).collect()
+}
+
+/// Each of `supports` once, in order, those of `others` left out.
+fn each_once<'a>(
+    supports: impl Iterator<Item = NamedSupport<'a>>,
+    others: impl IntoIterator<Item = NamedSupport<'a>>,
+) -> Vec<NamedSupport<'a>> {
+    let mut seen: HashSet<_> = others.into_iter().collect();
+    supports.filter(|support| seen.insert(*support)).collect()
 }

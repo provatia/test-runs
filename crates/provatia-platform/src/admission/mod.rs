@@ -6,6 +6,7 @@
 //! examinations, and candidate records that entering, admitting, and
 //! starting read.
 
+mod allowance;
 pub(crate) mod bearer;
 pub(crate) mod candidate;
 pub(crate) mod endpoints;
@@ -20,10 +21,12 @@ use thiserror::Error;
 use utoipa::ToSchema;
 
 use provatia_kernel_client::{Attempt, AttemptId, CandidateId, DeliveryId};
+use provatia_qti::pnp::PnpDocument;
 use serde_json::json;
 use sqlx::{PgConnection, PgPool};
 use time::OffsetDateTime;
 
+use self::allowance::{CandidatePart, TestOfEntry};
 use self::entry_tokens::{EntryToken, EntryTokenEnd, Standing};
 use crate::candidates;
 use crate::database::directory_transaction;
@@ -33,9 +36,10 @@ use crate::examinations::entries::{
 };
 use crate::examinations::kernel_requests::{self, Asked};
 use crate::examinations::supports::OfferedSupports;
+use crate::examinations::window::Window;
 use crate::examinations::{
     self, Admission, CandidatesRead, DeviceCheck, Examination, ExaminationState, ResultsReleased,
-    access_codes,
+    SolutionsShown, access_codes,
 };
 use crate::id::{EntryId, ExaminationId, OrganizationId};
 use crate::organizations;
@@ -98,12 +102,16 @@ pub(crate) enum EntryError {
     /// Its entry is withdrawn.
     #[error("the entry is withdrawn from the examination")]
     Withdrawn,
-    /// The examination opens at the time given.
+    /// The examination, or the entry's room of the name, opens at the time
+    /// given.
     #[error("the examination is not open")]
-    NotOpen(OffsetDateTime),
+    NotOpen(OffsetDateTime, Option<String>),
     /// The entry has made the attempts the examination allows.
     #[error("the entry has made as many attempts as the examination allows")]
     AttemptLimitReached,
+    /// Staff terminated the entry's last attempt.
+    #[error("staff terminated the last attempt of the entry, so it makes no other")]
+    Terminated,
     /// The entry was moved to the examination of the title, which opens at
     /// the time given.
     #[error("the entry was moved to another examination")]
@@ -116,16 +124,17 @@ pub(crate) enum EntryError {
 /// Accepts the access code of `entry`, of `organization`, which `transaction`
 /// acts for, at `now`, and issues an entry token. In a published examination,
 /// an entry whose attempt is open waits for admission at any time, and any
-/// other from `opens_at` to `closes_at` while it has attempts left; the entry
-/// token it waited with before ends, and so does the one it was admitted with
-/// when no attempt is open, which would start one. In an examination that
-/// admits automatically, the entry is admitted at once, and the entry token it
-/// was admitted with before ends. After the end of admission, before it for an
-/// entry whose results were released as its last attempt was completed, and
-/// while the result of its last attempt awaits its candidate's choice
-/// (`specs/platform/results-release` "Access code while the choice is open"),
-/// an entry with no open attempt stays as it is, and the entry token reads it,
-/// its released results, and the result to choose.
+/// other from `opens_at` to `closes_at` while it has attempts left and staff
+/// did not terminate its last (`specs/platform/admission` "No attempt after a
+/// termination"); the entry token it waited with before ends, and so does the
+/// one it was admitted with when no attempt is open, which would start one. In
+/// an examination that admits automatically, the entry is admitted at once,
+/// and the entry token it was admitted with before ends. After the end of
+/// admission, before it for an entry whose results were released as its last
+/// attempt was completed, and while the result of its last attempt awaits its
+/// candidate's choice (`specs/platform/results-release` "Access code while the
+/// choice is open"), an entry with no open attempt stays as it is, and the
+/// entry token reads it, its released results, and the result to choose.
 ///
 /// The examination is locked before the entry, as its close locks them, so
 /// that no entry comes to wait in an examination being closed.
@@ -160,20 +169,29 @@ pub(crate) async fn enter(
     if examination.state == ExaminationState::Draft {
         return Err(EntryError::Unknown);
     }
+    let last = if locked.open_attempt {
+        None
+    } else {
+        load_last_completed(transaction, &locked).await?
+    };
+    let terminated = last.as_ref().is_some_and(|last| last.terminated);
     // `specs/platform/results-release` "Result read before the close".
     let read_before_close = examination.settings.results_released == ResultsReleased::AtCompletion
         && results_readable(&locked, &examination)
         && !locked.open_attempt
-        && locked.attempts >= i64::from(examination.settings.attempt_limit);
-    let choosing = !locked.open_attempt
-        && result_choice(transaction, &locked, &examination).await? == Some(ResultChoice::Open);
+        && (terminated || locked.attempts >= i64::from(examination.settings.attempt_limit));
+    let choosing = result_choice(last.as_ref(), &examination) == Some(ResultChoice::Open);
+    let window = examination.settings.window_in(locked.room.as_deref());
     let waiting = examination.state == ExaminationState::Published
-        && (locked.open_attempt || now < examination.settings.window.closes_at())
+        && (locked.open_attempt || now < window.closes_at())
         && !read_before_close
         && !choosing;
     if waiting && !locked.open_attempt {
-        if now < examination.settings.window.opens_at() {
-            return Err(EntryError::NotOpen(examination.settings.window.opens_at()));
+        if now < window.opens_at() {
+            return Err(EntryError::NotOpen(window.opens_at(), locked.room));
+        }
+        if terminated {
+            return Err(EntryError::Terminated);
         }
         if locked.attempts >= i64::from(examination.settings.attempt_limit) {
             return Err(EntryError::AttemptLimitReached);
@@ -231,27 +249,34 @@ provatia_api::named_values! {
     }
 }
 
-/// Where the choice of the result of the last completed attempt of `entry`,
-/// of `examination`, stands, where the examination offers the choice and
-/// the entry has completed an attempt.
-async fn result_choice(
+/// Where the choice of the result of `last`, the last completed attempt of
+/// an entry of `examination`, stands, where the examination offers the choice.
+fn result_choice(
+    last: Option<&AdmittedAttempt>,
+    examination: &Examination,
+) -> Option<ResultChoice> {
+    last.filter(|_| examination.settings.candidates_may_cancel)
+        .map(|last| match last.chosen {
+            Some(Choice::Cancelled) => ResultChoice::Cancelled,
+            None if examination.choosing() => ResultChoice::Open,
+            // A result not chosen by the close is kept.
+            Some(Choice::Kept) | None => ResultChoice::Kept,
+        })
+}
+
+/// The last attempt that `entry` completed, if any.
+async fn load_last_completed(
     transaction: &mut PgConnection,
     entry: &Entry,
-    examination: &Examination,
-) -> Result<Option<ResultChoice>, sqlx::Error> {
-    if !examination.settings.candidates_may_cancel || entry.attempts == 0 {
+) -> Result<Option<AdmittedAttempt>, sqlx::Error> {
+    if entry.attempts == 0 {
         return Ok(None);
     }
     let attempts = entries::list_attempts_of_each(transaction, &[entry.id])
         .await?
         .remove(&entry.id)
         .unwrap_or_default();
-    Ok(last_completed(&attempts).map(|last| match last.chosen {
-        Some(Choice::Cancelled) => ResultChoice::Cancelled,
-        None if examination.choosing() => ResultChoice::Open,
-        // A result not chosen by the close is kept.
-        Some(Choice::Kept) | None => ResultChoice::Kept,
-    }))
+    Ok(last_completed(&attempts).cloned())
 }
 
 /// The last of `attempts`, in the order they started, that is completed.
@@ -260,7 +285,7 @@ pub(crate) fn last_completed(attempts: &[AdmittedAttempt]) -> Option<&AdmittedAt
 }
 
 /// What a candidate reads of their entry.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
 #[schema(as = CandidateEntry)]
 #[expect(
     clippy::struct_excessive_bools,
@@ -340,6 +365,75 @@ pub(crate) struct Followed {
     /// use, as its `language-of-interface` elements give them, in order;
     /// none without one.
     pub(crate) interface_languages: Vec<String>,
+    /// The room the candidate sits in, where staff named one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    pub(crate) room: Option<String>,
+    /// Until when the entry may start an attempt.
+    #[serde(with = "time::serde::rfc3339")]
+    pub(crate) closes_at: OffsetDateTime,
+    /// When the examination closes, for every entry: staff release results
+    /// after it, and solutions shown at the close are shown from it.
+    #[serde(with = "time::serde::rfc3339")]
+    pub(crate) examination_closes_at: OffsetDateTime,
+    /// When every attempt ends, whatever time it has left, where the
+    /// examination states it.
+    #[serde(
+        with = "time::serde::rfc3339::option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schema(required = false, nullable = false)]
+    pub(crate) ends_at: Option<OffsetDateTime>,
+    /// The test parts that open and close by the clock, in order; none where
+    /// the time of the test begins with its attempt.
+    pub(crate) part_schedule: Vec<CandidatePart>,
+    /// How many attempts the entry has made, an open one included.
+    #[schema(minimum = 0)]
+    pub(crate) attempts: i64,
+    /// How many attempts the entry may make.
+    #[schema(minimum = 1, maximum = 10)]
+    pub(crate) attempt_limit: i32,
+    /// Which of its attempts the rank counts, where the examination states
+    /// one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    pub(crate) ranked_attempt: Option<RankedAttempt>,
+    /// When its candidates read the solutions, where they read them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    pub(crate) solutions_shown: Option<SolutionsShown>,
+    /// The seconds an attempt may take, without breaks and with the
+    /// candidate's additional time; absent where nothing limits it, or the
+    /// kernel does not describe the test within 1 second.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false, minimum = 0)]
+    pub(crate) maximum_seconds: Option<u64>,
+    /// How many questions an attempt has; absent where attempts may differ
+    /// in it, as by a selection among sets of different sizes, a rule, or a
+    /// CAT engine, or the kernel does not describe the test within 1 second.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false, minimum = 0)]
+    pub(crate) questions: Option<u32>,
+    /// What the time and the questions are told from.
+    #[serde(skip)]
+    #[schema(ignore)]
+    test_of_entry: TestOfEntry,
+}
+
+provatia_api::named_values! {
+    /// Which of an entry's completed attempts a rank counts
+    /// (`specs/platform/ranks` "Rank").
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub(crate) enum RankedAttempt(
+        "a value of the attempt that a rank counts",
+        "Which of an entry's completed attempts a rank counts: the first, where solutions are shown as a result \
+         is released, or the last."
+    ) {
+        /// The first.
+        First = "first",
+        /// The last.
+        Last = "last",
+    }
 }
 
 /// All that an entry token reads once it has ended, until it expires: how,
@@ -371,11 +465,11 @@ pub(crate) struct EndedEntryToken {
 }
 
 /// What an entry token reads.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
 #[serde(untagged)]
 pub(crate) enum FollowedEntry {
     /// The entry, until the entry token ends.
-    Entry(Followed),
+    Entry(Box<Followed>),
     /// How the entry token ended.
     Ended(EndedEntryToken),
 }
@@ -407,10 +501,9 @@ pub(crate) async fn read_of(
 ) -> Result<Option<FollowedEntry>, sqlx::Error> {
     let Some(ended) = token.standing.end() else {
         let followed = followed_of(transaction, token, entry, examination, now).await?;
-        return Ok(followed.map(FollowedEntry::Entry));
+        return Ok(followed.map(|followed| FollowedEntry::Entry(Box::new(followed))));
     };
-    let record =
-        candidates::load_with_interface_languages(transaction, entry.candidate_record).await?;
+    let record = candidates::load_with_document(transaction, entry.candidate_record).await?;
     let organization_name = organizations::load_name(transaction).await?;
     let attempt_end = match ended {
         // The close completes an entry that waits before its attempt.
@@ -420,22 +513,31 @@ pub(crate) async fn read_of(
         EntryTokenEnd::Completed => entries::load_last_end(transaction, entry.id).await?,
         EntryTokenEnd::Refused | EntryTokenEnd::Replaced => None,
     };
-    Ok(record.map(|(_, interface_languages)| {
+    Ok(record.map(|(_, document)| {
         FollowedEntry::Ended(EndedEntryToken {
             ended,
             attempt_end,
-            admission_closed: admission_closed(&examination, now),
+            admission_closed: admission_closed(&examination, entry, now),
             candidates_read: examination.settings.candidates_read,
             safe_exam_browser: examination.settings.safe_exam_browser,
             organization_name,
-            interface_languages,
+            interface_languages: interface_languages(document.as_ref()),
         })
     }))
 }
 
-/// Whether `examination` admits no entry to a new attempt at `now`.
-fn admission_closed(examination: &Examination, now: OffsetDateTime) -> bool {
-    examination.state == ExaminationState::Closed || examination.settings.window.closes_at() <= now
+/// The languages `document`, a candidate's, asks an interface to use, in the
+/// order written; none without a document.
+fn interface_languages(document: Option<&PnpDocument>) -> Vec<String> {
+    document.map_or_else(Vec::new, |document| {
+        document.interface_languages().map(str::to_owned).collect()
+    })
+}
+
+/// Whether `examination` admits `entry` to no new attempt at `now`.
+fn admission_closed(examination: &Examination, entry: &Entry, now: OffsetDateTime) -> bool {
+    let window = examination.settings.window_in(entry.room.as_deref());
+    examination.state == ExaminationState::Closed || window.closes_at() <= now
 }
 
 /// What the candidate reads of `entry`, of `examination`, with `token`,
@@ -450,9 +552,12 @@ pub(crate) async fn followed_of(
     examination: Examination,
     now: OffsetDateTime,
 ) -> Result<Option<Followed>, sqlx::Error> {
-    let record =
-        candidates::load_with_interface_languages(transaction, entry.candidate_record).await?;
-    let result_choice = result_choice(transaction, entry, &examination).await?;
+    let record = candidates::load_with_document(transaction, entry.candidate_record).await?;
+    let last = if examination.settings.candidates_may_cancel {
+        load_last_completed(transaction, entry).await?
+    } else {
+        None
+    };
     let organization_name = organizations::load_name(transaction).await?;
     let state = match (token.standing, entry.state) {
         (Standing::Admitted, EntryState::Waiting | EntryState::Completed) if entry.open_attempt => {
@@ -466,12 +571,13 @@ pub(crate) async fn followed_of(
     } else {
         None
     };
-    Ok(record.map(|(record, interface_languages)| Followed {
+    let window = examination.settings.window_in(entry.room.as_deref());
+    Ok(record.map(|(record, document)| Followed {
         state,
         attempt_open: entry.open_attempt,
         attempt_end,
         examination_state: examination.state,
-        admission_closed: admission_closed(&examination, now),
+        admission_closed: admission_closed(&examination, entry, now),
         results_readable: results_readable(entry, &examination),
         candidates_read: examination.settings.candidates_read,
         admitted_by: examination.settings.admission,
@@ -479,16 +585,39 @@ pub(crate) async fn followed_of(
         results_released: examination.settings.results_released,
         candidates_may_cancel: examination.settings.candidates_may_cancel,
         start_code: examination.settings.start_code_minutes.is_some(),
-        result_choice,
+        result_choice: result_choice(last.as_ref(), &examination),
         score_board: examination.settings.score_board.then_some(examination.id),
         safe_exam_browser: examination.settings.safe_exam_browser,
         name: record.name,
         reference: record.reference,
         entry_number: entry.number,
         organization_name,
+        interface_languages: interface_languages(document.as_ref()),
+        room: entry.room.clone(),
+        closes_at: window.closes_at(),
+        examination_closes_at: examination.settings.window.closes_at(),
+        ends_at: window.ends_at(),
+        part_schedule: (examination.settings.part_schedule.iter())
+            .map(CandidatePart::from)
+            .collect(),
+        attempts: entry.attempts,
+        attempt_limit: examination.settings.attempt_limit,
+        ranked_attempt: ranked_attempt(&examination),
+        solutions_shown: examination.settings.solutions_shown,
+        maximum_seconds: None,
+        questions: None,
+        test_of_entry: TestOfEntry::of(entry, &examination, document.as_ref()),
         examination_title: examination.settings.title.into(),
-        interface_languages,
     }))
+}
+
+/// Which attempt the rank of `examination` counts, if it states one.
+fn ranked_attempt(examination: &Examination) -> Option<RankedAttempt> {
+    examination.settings.rank.as_ref()?;
+    Some(match examination.settings.solutions_shown {
+        Some(SolutionsShown::AtCompletion) => RankedAttempt::First,
+        Some(SolutionsShown::AtClose) | None => RankedAttempt::Last,
+    })
 }
 
 /// Whether the candidate of `entry` may read results of it: they are
@@ -504,8 +633,8 @@ pub(crate) struct Offer {
     pub(crate) examination: ExaminationId,
     /// Its delivery.
     pub(crate) delivery: DeliveryId,
-    /// When the last attempt may start.
-    pub(crate) closes_at: OffsetDateTime,
+    /// From when, and until when, an attempt of the entry may start.
+    pub(crate) window: Window,
     /// The minutes after which its start code changes, if its attempts
     /// start with one.
     pub(crate) start_code_minutes: Option<i32>,
@@ -552,7 +681,7 @@ pub(crate) async fn candidacy(
             Some(Offer {
                 examination: examination.id,
                 delivery: examination.delivery?,
-                closes_at: examination.settings.window.closes_at(),
+                window: examination.settings.window_in(entry.room.as_deref()),
                 start_code_minutes: examination.settings.start_code_minutes,
                 suspended: examination.suspended,
                 // `specs/platform/entries` "Context of an entry".
@@ -750,17 +879,18 @@ pub(crate) async fn complete(
     leave_waiting(transaction, &changes, &from, Standing::Completed).await
 }
 
-/// Ends the admission to new attempts of `examination`: refuses each
-/// waiting entry with no open attempt, as [`refuse`] does, makes each
-/// admitted entry with none `absent`, or `completed` when it has made an
-/// attempt, ending the entry token it was admitted with, and returns each,
-/// with its state.
+/// Ends the admission to new attempts of the entries of `examination` that
+/// `has_ended` tells: refuses each waiting one with no open attempt, as
+/// [`refuse`] does, makes each admitted one with none `absent`, or `completed`
+/// when it has made an attempt, ending the entry token it was admitted with,
+/// and returns each, with its state.
 pub(crate) async fn end_admission(
     transaction: &mut PgConnection,
     examination: ExaminationId,
+    has_ended: impl Fn(&Entry) -> bool,
 ) -> Result<Vec<(EntryId, EntryState)>, sqlx::Error> {
     let mut waiting = list_waiting(transaction, examination).await?;
-    waiting.retain(|entry| !entry.open_attempt);
+    waiting.retain(|entry| !entry.open_attempt && has_ended(entry));
     let mut ended = refuse(transaction, &waiting).await?;
     // A start that is being recorded comes before the end of admission.
     entries::lock_in_state(transaction, examination, EntryState::Admitted).await?;
@@ -769,10 +899,10 @@ pub(crate) async fn end_admission(
         ..EntryQuery::of(examination)
     };
     let mut unstarted = entries::list(transaction, &query).await?;
-    unstarted.retain(|entry| !entry.open_attempt);
+    unstarted.retain(|entry| !entry.open_attempt && has_ended(entry));
     let changes: Vec<_> = unstarted
         .iter()
-        .map(|entry| (entry.id, unadmitted_state(entry)))
+        .map(|entry| (entry.id, state_without(entry, EntryState::Absent)))
         .collect();
     let moved = entries::update_state(transaction, &changes, &[EntryState::Admitted]).await?;
     let moved_now: Vec<EntryId> = moved.iter().copied().collect();
@@ -791,14 +921,14 @@ pub(crate) async fn end_admission(
     Ok(ended)
 }
 
-/// The state `entry`, with no open attempt, has again when it waits or is
-/// admitted no longer: `completed` when it has made an attempt, and
-/// `absent` otherwise.
-const fn unadmitted_state(entry: &Entry) -> EntryState {
+/// The state of `entry`, with no open attempt, once it waits or is admitted
+/// no longer: `completed` when it has made an attempt, and `unattempted`
+/// otherwise.
+const fn state_without(entry: &Entry, unattempted: EntryState) -> EntryState {
     if entry.attempts > 0 {
         EntryState::Completed
     } else {
-        EntryState::Absent
+        unattempted
     }
 }
 
@@ -817,9 +947,9 @@ pub(crate) fn refused_event(
 }
 
 /// Refuses each of `entries` that is waiting, which ends the entry token it
-/// waited with, and returns it with the state it had before it waited and
-/// has again: `admitted` with an open attempt, `completed` when it has made
-/// one, and `absent` otherwise.
+/// waited with, and returns it with the state it has from then: `admitted`
+/// with an open attempt, `completed` when it has made one, and `refused`
+/// otherwise.
 pub(crate) async fn refuse(
     transaction: &mut PgConnection,
     entries: &[Entry],
@@ -830,7 +960,7 @@ pub(crate) async fn refuse(
             let state = if entry.open_attempt {
                 EntryState::Admitted
             } else {
-                unadmitted_state(entry)
+                state_without(entry, EntryState::Refused)
             };
             (entry.id, state)
         })

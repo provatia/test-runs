@@ -14,7 +14,10 @@ test.each([
   [`FROM rust@sha256:${"a".repeat(64)} AS build\nFROM build`, 0],
   ["FROM rust:1 AS build\nFROM build", 1],
 ])("%j has %i references that could change", (text, count) => {
-  expect(pinFindings({ path: "a.yaml", text })).toHaveLength(count);
+  const found = pinFindings({ path: "a.yaml", text: `a:\n${text}` });
+  expect(found.map(({ place }) => place)).toEqual(
+    Array(count).fill("a.yaml:2"),
+  );
 });
 
 test.each([

@@ -1,15 +1,15 @@
 //! Accommodations: the PNP document, in the QTI 3 profile of AccessForAll
 //! PNP 3.0, that a client starts an attempt with, which applies to that
 //! attempt alone: the additional testing time it declares, whether it grants
-//! breaks, and the supports it names in its support sets. The catalog cards
-//! it selects are collected as the candidate is shown each document
+//! breaks, and the supports it names. The catalog cards it selects are
+//! collected as the candidate is shown each document
 //! ([`super::presentation::Catalogs`]).
 
 use std::collections::BTreeMap;
 use std::time::Duration;
 
 use provatia_qti::Identifier;
-use provatia_qti::pnp::{AdditionalTime, PnpDocument, SetMember};
+use provatia_qti::pnp::{AdditionalTime, NamedSupport, PnpDocument};
 use provatia_qti_runtime::TestContent;
 use serde::Serialize;
 use serde_json::Value;
@@ -26,24 +26,25 @@ pub(super) const MAX_PNP_DOCUMENT_BYTES: usize = 65_536;
 /// The JSON pointer of the member of a start that holds the PNP document.
 const MEMBER: &str = "/pnp_document";
 
-/// The supports an attempt's PNP document names in its support sets, each
-/// by the name of its element, or for an element of another namespace by
-/// `ext:` and its local name, as a card names a custom support.
+/// The supports an attempt's PNP document names, each by the name of its
+/// element, or for an element of another namespace by `ext:` and its local
+/// name, as a card names a custom support, in the order of the document.
 #[derive(Debug, Serialize, ToSchema)]
 pub(super) struct Supports {
-    /// The supports the `activate-at-initialization-set` names, active when
-    /// the attempt starts, less those prohibited.
+    /// The supports active when the attempt starts: those the
+    /// `activate-at-initialization-set` names, and those the document
+    /// assigns and names in no support set.
     active: Vec<String>,
     /// The supports the `activate-as-option-set` names, which the candidate
-    /// may turn on, less those prohibited.
+    /// may turn on.
     offered: Vec<String>,
-    /// The supports the `prohibit-set` names.
+    /// The supports the `prohibit-set` names, which neither of the others
+    /// holds.
     prohibited: Vec<String>,
 }
 
 impl Supports {
-    /// The supports `document` names in its support sets, in the order
-    /// written; none without a document.
+    /// The supports `document` names; none without a document.
     pub(super) fn of(document: Option<&PnpDocument>) -> Self {
         let Some(supports) = document.map(PnpDocument::named_supports) else {
             return Self {
@@ -52,7 +53,8 @@ impl Supports {
                 prohibited: Vec::new(),
             };
         };
-        let names = |members: Vec<&SetMember>| members.iter().map(ToString::to_string).collect();
+        let names =
+            |supports: Vec<NamedSupport<'_>>| supports.iter().map(ToString::to_string).collect();
         Self {
             active: names(supports.active),
             offered: names(supports.offered),

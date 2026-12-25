@@ -148,6 +148,7 @@ const OF_SCOPES: [(Scope, &[Named]); 18] = [
         &[
             ("POST", "/v1/examinations/{examination}/publication"),
             ("POST", "/v1/examinations/{examination}/close"),
+            ("POST", "/v1/examinations/{examination}/room-change"),
             ("POST", "/v1/examinations/{examination}/entries"),
             ("DELETE", "/v1/examinations/{examination}/entries/{entry}"),
             ("PATCH", "/v1/examinations/{examination}/entries/{entry}"),

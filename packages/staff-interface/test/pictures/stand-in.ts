@@ -205,6 +205,7 @@ export const TEST: Test = {
     },
   ],
   declares_context_variables: false,
+  device_check: "none",
 };
 
 /** The examination that is open, with two rooms. */
@@ -238,8 +239,21 @@ export const OPEN: ExaminationInFull = {
   marking: { markers: 1 },
   replacements: [],
   entries: 5,
+  entries_absent: 0,
+  codes_used: true,
   entries_waiting: 2,
-  rooms: ["Lab 2", "Lab 3"],
+  rooms: [
+    { name: "Lab 2", entries: 3 },
+    { name: "Lab 3", entries: 1 },
+  ],
+  room_hours: [
+    {
+      room: "Lab 3",
+      opens_at: "2027-01-11T03:00:00Z",
+      closes_at: "2027-01-11T03:30:00Z",
+    },
+  ],
+  maximum_seconds: 5_400,
 };
 
 /** One that is not published, and shares questions with another. */
@@ -250,8 +264,10 @@ export const DRAFT: ExaminationInFull = {
   state: "draft",
   opens_at: "2027-01-12T02:00:00Z",
   closes_at: "2027-01-12T04:00:00Z",
+  codes_used: false,
   entries_waiting: 0,
   rooms: [],
+  room_hours: [],
   shared_items: [
     {
       examination: OPEN.id,
@@ -271,6 +287,7 @@ export const CLOSED: ExaminationInFull = {
   opens_at: "2027-01-08T02:00:00Z",
   closes_at: "2027-01-08T04:00:00Z",
   deletes_at: "2028-01-08T04:00:00Z",
+  entries_absent: 1,
   entries_waiting: 0,
   responses_to_mark: 0,
   entries_unreleased: 4,
@@ -514,7 +531,10 @@ const STORED_PASSAGE: StoredPassage = {
 /** What the version of the test holds. */
 const DESCRIPTION: ContentDescription = {
   title: TEST.title,
+  unmatched_keys: [],
+  companion_materials: [],
   question_kinds: [],
+  declares_context: false,
   vendor_extensions: [],
   misfit_rules: [],
   outcomes: [{ identifier: "SCORE", minimum: 0, maximum: 100 }],
@@ -540,7 +560,10 @@ const DESCRIPTION: ContentDescription = {
 /** What the item asks. */
 export const ITEM_DESCRIPTION: ContentDescription = {
   title: ITEM.title,
+  unmatched_keys: [],
+  companion_materials: [],
   question_kinds: ["choice"],
+  declares_context: false,
   vendor_extensions: [],
   misfit_rules: [],
   outcomes: [{ identifier: "SCORE", minimum: 0, maximum: 1 }],
@@ -668,6 +691,40 @@ const ENTRIES: readonly Entry[] = RECORDS.map(
   }),
 );
 
+/** The entries in the state the address asks for. */
+function entriesAt(address: URL): object {
+  const asked = address.searchParams.get("state");
+  return page<Entry>(ENTRIES.filter(({ state }) => (asked ?? state) === state));
+}
+
+/** Three of them whose candidates never came. */
+export const ABSENT: readonly Entry[] = ENTRIES.slice(0, 3).map((entry) => ({
+  ...entry,
+  state: "absent",
+  attempt_count: 0,
+  attempt_open: false,
+}));
+
+/** The identifier of the entry `index` of those added to an examination. */
+const addedId = (index: number) => identifier("ent", index + 10);
+const ADDED = ABSENT.map((_, index) => addedId(index));
+
+/**
+ * The entry `held` as it is added to another examination, with its code: the
+ * answer names no candidate.
+ */
+export function addedAnew(held: Entry | undefined, index: number): object {
+  return {
+    ...held,
+    id: addedId(index),
+    name: undefined,
+    reference: undefined,
+    room: null,
+    entry_number: index + 1,
+    access_code: `Q3WD8HPA6NC${String(index)}`,
+  };
+}
+
 /** The attempt whose result is shown. */
 const ATTEMPT = identifier("att", 3);
 
@@ -691,11 +748,37 @@ const OBSERVED: readonly ObservedEntry[] = ENTRIES.map(
             items_presented: 12,
             items_responded: 7,
             remaining_times: [{ identifier: "physics", seconds: 4210 }],
+            seconds_left: 4210,
           },
         }
       : {}),
   }),
 );
+
+/**
+ * The entries whose test is open as the address asks for them by where they
+ * stand: two are paused, and one goes on.
+ */
+export function underWay({ searchParams: sought }: URL): object {
+  const [, , writing] = OBSERVED;
+  return page(
+    OBSERVED.slice(0, 3).flatMap((entry, index) => {
+      const isPaused = index < 2;
+      return sought.get("standing") === (isPaused ? "suspended" : "writing")
+        ? [
+            {
+              ...entry,
+              state: "admitted",
+              attempt: {
+                ...writing?.attempt,
+                state: isPaused ? "suspended" : "in_progress",
+              },
+            },
+          ]
+        : [];
+    }),
+  );
+}
 
 /** How many entries stand where. */
 const COUNTS: ObservationCounts = {
@@ -706,6 +789,7 @@ const COUNTS: ObservationCounts = {
   not_started: 1,
   completed: 1,
   absent: 0,
+  refused: 0,
   withdrawn: 0,
   timed_units: ["physics"],
   longest_remaining_seconds: 4210,
@@ -774,6 +858,25 @@ const REPORT: Report = {
     },
   ],
 };
+
+/** The report of the room `room` alone, which nobody has signed, or whole. */
+function reportIn(room: string | null): Report {
+  if (room === null) {
+    return REPORT;
+  }
+  const attendance = REPORT.attendance.filter(
+    (attended) => attended.room === room,
+  );
+  return {
+    ...REPORT,
+    room,
+    attendance,
+    happenings: REPORT.happenings.filter(({ entry }) =>
+      attendance.some((attended) => attended.entry === entry),
+    ),
+    signatures: [],
+  };
+}
 
 /** The outcomes of a result of `score` points. */
 function outcomes(score: number): ResultOfOneAttempt["outcomes"] {
@@ -914,6 +1017,7 @@ const PROGRESS: MarkingProgress = {
         awaiting_first_mark: 14,
         awaiting_second_mark: 0,
         awaiting_adjudication: 1,
+        awaiting_others: 0,
         settled: 25,
       },
     },
@@ -1005,12 +1109,13 @@ export const RESULT_READ = `GET /v1/attempts/${ATTEMPT}/result`;
 function ofExamination(id: string): Answers {
   const at = `GET /v1/examinations/${id}`;
   return {
-    [`${at}/entries`]: page(ENTRIES),
+    [`${at}/entries`]: entriesAt,
     [`${at}/access-codes`]: page(CODES),
     [`${at}/observation`]: page(OBSERVED),
     [`${at}/observation/counts`]: COUNTS,
     [`${at}/incidents`]: page([]),
-    [`${at}/report`]: REPORT,
+    [`${at}/report`]: ({ searchParams }: URL) =>
+      reportIn(searchParams.get("room")),
     [`${at}/marking-progress`]: PROGRESS,
     [`${at}/results`]: page(RESULTS),
     [`${at}/release`]: RELEASE,
@@ -1023,8 +1128,8 @@ function ofExamination(id: string): Answers {
       OBSERVED.map((entry) => [`${at}/entries/${entry.id}/observation`, entry]),
     ),
     ...Object.fromEntries(
-      ENTRIES.map((entry) => [
-        `${at}/entries/${entry.id}/photo`,
+      [...ENTRIES.map(({ id: entry }) => entry), ...ADDED].map((entry) => [
+        `${at}/entries/${entry}/photo`,
         refusal(404, "not_found"),
       ]),
     ),

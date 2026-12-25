@@ -24,7 +24,7 @@ export const PLAYER_STYLES: CSSResultGroup = [
       display: none !important;
     }
     /* The bar above the question, and the moves below it, stay in sight where
-     the screen is high enough to leave the question its room. */
+     they leave the question its room. */
     .top,
     .bottom {
       position: sticky;
@@ -69,6 +69,11 @@ export const PLAYER_STYLES: CSSResultGroup = [
     .bottom:has([part="navigation"][hidden]) {
       position: static;
     }
+    .top[data-scrolls],
+    .bottom[data-scrolls] {
+      position: static;
+    }
+    /* On a phone on its side half of the screen is six lines of text. */
     @media (height < 30rem) {
       .top,
       .bottom {

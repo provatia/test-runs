@@ -1,6 +1,7 @@
 import type { AvailableMoves } from "@provatia/kernel-client";
 import { expect, test } from "vitest";
 
+import { ITEMS, movesWith } from "../../../samples/attempts.ts";
 import {
   EndTestEvent,
   type ItemKey,
@@ -10,7 +11,6 @@ import {
 import "../../../src/shell/later-components.ts";
 import { INDONESIAN } from "../../../src/locales/indonesian.ts";
 import { placeInPage } from "../../placed-item.ts";
-import { ITEMS, movesWith } from "../../shell.ts";
 
 /** A page before the end at the last item, with `answered` and `flagged`. */
 async function placed(

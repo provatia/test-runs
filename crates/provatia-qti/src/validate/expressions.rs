@@ -11,7 +11,7 @@ use crate::expression::{
     RoundingMode, TestVariables, ToleranceMode, ToleranceValue,
 };
 use crate::processing::{Rule, SetElement, SetValue, each_rule};
-use crate::simple_types::{Identifier, IntOrIdentifier, NumberOrVariable, Shape};
+use crate::simple_types::{Identifier, NumberOrVariable, Shape};
 use crate::variables::{BaseType, Cardinality, ValueType};
 
 /// What a reference to a variable must name.
@@ -268,12 +268,12 @@ pub(super) fn expression(scope: &impl Scope, report: &mut Report<'_>, expression
             );
         }
         Expression::Index(Index {
-            n: IntOrIdentifier::Identifier(identifier),
+            n: NumberOrVariable::Variable(identifier),
             location,
             ..
         })
         | Expression::Repeat(Repeat {
-            number_repeats: IntOrIdentifier::Identifier(identifier),
+            number_repeats: NumberOrVariable::Variable(identifier),
             location,
             ..
         }) => reference(identifier, Wanted::Any, location),

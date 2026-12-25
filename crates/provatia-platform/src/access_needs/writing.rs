@@ -8,7 +8,7 @@ use provatia_qti::pnp::{
 };
 use provatia_qti::{Language, Lexical};
 
-use super::reading::is_named;
+use super::reading::font_size_of;
 use super::{AccessNeeds, MoreTime, Need, SupportNeed};
 
 impl AccessNeeds {
@@ -184,7 +184,7 @@ fn write_support(document: &mut PnpDocument, stated: &SupportNeed) {
     let held = support(document, name).expect("it was added where it was missing");
     match held {
         Support::TextAppearance(appearance) => {
-            let size = stated.font_size.map(Lexical::new);
+            let size = stated.font_size.map(font_size_of).map(Lexical::new);
             appearance
                 .settings
                 .retain(|setting| !matches!(setting, TextAppearanceSetting::FontSize(_)));
@@ -309,7 +309,8 @@ fn name(document: &mut PnpDocument, kind: SetKind, support: SupportName) {
 fn unname(document: &mut PnpDocument, support: SupportName) {
     for entry in &mut document.content {
         if let PnpEntry::Set(set) = entry {
-            set.members.retain(|member| !is_named(member, support));
+            set.members
+                .retain(|member| *member != SetMember::Support(support));
         }
     }
 }

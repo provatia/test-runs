@@ -39,8 +39,7 @@ use crate::id::TenantId;
 /// operator requests as the pool holds would each hold one connection and
 /// wait for another until the pool's acquire timeout. The other directory
 /// transactions, such as the lookup of a tenant not cached, hold their
-/// connection for one statement; the reads of the suspended tenants have a
-/// connection of their own. The number is chosen, not measured.
+/// connection for one statement. The number is chosen, not measured.
 const DIRECTORY_POOL_SIZE: u32 = 4;
 
 /// The duration of each transaction, by database, role, and outcome.
@@ -177,30 +176,26 @@ impl Databases {
         })
     }
 
-    /// Applies to every database the migrations it lacks, reporting how
-    /// many each received.
+    /// Applies to every database the migrations it lacks.
     ///
     /// # Errors
     ///
     /// Returns which database a migration failed on, and why.
-    pub async fn migrate(&self) -> Result<Vec<(DatabaseName, usize)>, MigrationError> {
-        let mut applied = Vec::new();
+    pub async fn migrate(&self) -> Result<(), MigrationError> {
         for (name, database) in self.by_name() {
-            let count =
-                schema::migrate(&database.pool)
-                    .await
-                    .map_err(|failure| MigrationError {
-                        database: name.clone(),
-                        failure,
-                    })?;
-            applied.push((name.clone(), count));
+            schema::migrate(&database.pool)
+                .await
+                .map_err(|error| MigrationError {
+                    database: name.clone(),
+                    error,
+                })?;
         }
-        Ok(applied)
+        Ok(())
     }
 
-    /// Checks that this kernel may serve every database: that the schema
-    /// of each is of the kernel's version, or of a later one declared
-    /// compatible with it.
+    /// Checks that this kernel may serve every database: that each holds
+    /// every migration of the kernel, and later ones only if they declare it
+    /// compatible.
     ///
     /// # Errors
     ///
@@ -217,33 +212,25 @@ impl Databases {
         Ok(())
     }
 
-    /// Waits until the notifications of every change committed so far are
-    /// sent, so that a command that ends once it has committed a change
-    /// notifies every instance of it.
-    pub async fn notifications_sent(&self) {
-        for database in self.all() {
-            database.outbox.flushed().await;
-        }
-    }
-
-    /// Starts a [`Listener`] on every database, on the channels it notifies
-    /// on, returning once each one listens, and failing on the first that
-    /// cannot.
+    /// Starts a [`Listener`] on every database, returning once each one
+    /// listens, and failing on the first that cannot.
     ///
     /// # Errors
     ///
     /// Returns which database cannot be listened on, and why.
     pub(crate) async fn listen(&self) -> Result<Vec<Listener>, DatabaseListenError> {
         let mut listeners = Vec::with_capacity(1 + self.further.len());
-        let channels =
-            iter::once(Subject::MAIN_CHANNELS).chain(iter::repeat(Subject::TENANT_DATA_CHANNELS));
-        for ((name, database), channels) in self.by_name().zip(channels) {
-            let listener = Listener::start(&database.pool, channels, Arc::clone(&database.waiting))
-                .await
-                .map_err(|error| DatabaseListenError {
-                    database: name.clone(),
-                    error,
-                })?;
+        for (name, database) in self.by_name() {
+            let listener = Listener::start(
+                &database.pool,
+                Subject::CHANNELS,
+                Arc::clone(&database.waiting),
+            )
+            .await
+            .map_err(|error| DatabaseListenError {
+                database: name.clone(),
+                error,
+            })?;
             listeners.push(listener);
         }
         Ok(listeners)
@@ -469,18 +456,6 @@ impl<'a> From<&'a Database> for Opening<'a> {
 /// Returns the database's error when the transaction cannot be opened.
 pub async fn directory_transaction(database: &Database) -> Result<Transaction, sqlx::Error> {
     Transaction::begin(database, "BEGIN", Role::Directory, None).await
-}
-
-/// `query`, a statement that reads the tenant directory, sent with the
-/// statement that takes the role `provatia_directory` in one message, which
-/// one round trip answers: PostgreSQL runs the statements of a message in
-/// one transaction, which `SET LOCAL` lasts for.
-pub(crate) fn as_directory(query: &'static str) -> AssertSqlSafe<String> {
-    // Built from the name of a role and a statement written as a constant.
-    AssertSqlSafe(format!(
-        "SET LOCAL ROLE {}; {query}",
-        Role::Directory.name()
-    ))
 }
 
 /// What `work` on a database that no request waits for comes to, or a failure

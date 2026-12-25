@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="rendering-choices-in-columns" title="Choices in columns" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="PLAIN" cardinality="single" base-type="identifier"/>
+  <qti-response-declaration identifier="STACKED" cardinality="single" base-type="identifier"/>
+  <qti-response-declaration identifier="VERTICAL" cardinality="single" base-type="identifier"/>
+  <qti-response-declaration identifier="HORIZONTAL" cardinality="single" base-type="identifier"/>
+  <qti-item-body>
+    <qti-choice-interaction response-identifier="PLAIN" max-choices="1">
+      <qti-prompt>Which planet is the smallest?</qti-prompt>
+      <qti-simple-choice identifier="A">Mercury</qti-simple-choice>
+      <qti-simple-choice identifier="B">Venus</qti-simple-choice>
+    </qti-choice-interaction>
+    <qti-choice-interaction response-identifier="STACKED" class="qti-choices-stacking-2" max-choices="1">
+      <qti-prompt>Which moon of Jupiter is the largest?</qti-prompt>
+      <qti-simple-choice identifier="C">Io</qti-simple-choice>
+      <qti-simple-choice identifier="D">Europa</qti-simple-choice>
+      <qti-simple-choice identifier="E">Ganymede</qti-simple-choice>
+      <qti-simple-choice identifier="F">Callisto</qti-simple-choice>
+    </qti-choice-interaction>
+    <qti-choice-interaction response-identifier="VERTICAL" class="qti-choices-stacking-2 qti-orientation-vertical" max-choices="1">
+      <qti-prompt>Which moon of Saturn is the largest?</qti-prompt>
+      <qti-simple-choice identifier="G">Titan</qti-simple-choice>
+      <qti-simple-choice identifier="H">Rhea</qti-simple-choice>
+      <qti-simple-choice identifier="I">Dione</qti-simple-choice>
+      <qti-simple-choice identifier="J">Tethys</qti-simple-choice>
+    </qti-choice-interaction>
+    <qti-choice-interaction response-identifier="HORIZONTAL" class="qti-orientation-horizontal" max-choices="1">
+      <qti-prompt>Which moon of Uranus is the smallest?</qti-prompt>
+      <qti-simple-choice identifier="K">Ariel</qti-simple-choice>
+      <qti-simple-choice identifier="L">Miranda</qti-simple-choice>
+    </qti-choice-interaction>
+  </qti-item-body>
+</qti-assessment-item>

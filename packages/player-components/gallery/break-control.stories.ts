@@ -2,7 +2,7 @@ import type { Breaks } from "@provatia/attempt-controller";
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 
 import "../src/shell/breaks.ts";
-import { focusOnceUpdated } from "./support.ts";
+import { focusOnceUpdated, onceUpdated } from "./support.ts";
 
 /** What a story of the control for a break shows. */
 interface Arguments {
@@ -30,9 +30,9 @@ function render(story: Arguments): HTMLElement {
   control.breaks = story.breaks;
   control.isRecording = () => story.endsRecording;
   if (story.endsRecording) {
-    void control.updateComplete.then(() => {
-      control.shadowRoot?.querySelector("button")?.click();
-    });
+    onceUpdated(control, () =>
+      control.shadowRoot?.querySelector("button")?.click(),
+    );
   }
   if (story.focused) {
     focusOnceUpdated(control, (shown) =>

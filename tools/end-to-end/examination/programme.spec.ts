@@ -241,11 +241,10 @@ test("UTBK SNBT is written in the editor, put into its template, taken, and scor
     return question;
   };
 
-  const emailAddress = `author.${mark}@example.org`;
-  await joinStaff(page, {
-    link: createAdministrator(emailAddress, "Rina Halim"),
-    emailAddress,
-  });
+  await joinStaff(
+    page,
+    createAdministrator(`author.${mark}@example.org`, "Rina Halim"),
+  );
   for (const { identifier, questions } of parts.flatMap(
     ({ sections }) => sections,
   )) {

@@ -14,10 +14,10 @@ use provatia_qti::expression::{
     Variable, VariadicOperator,
 };
 use provatia_qti::{
-    AssessmentSection, AssessmentTest, BaseType, BaseValue, Cardinality, Controls, Identifier,
-    Identifiers, ItemSessionControl, Lexical, Location, NumberOrVariable, Ordering,
-    OutcomeDeclaration, OutcomeProcessing, OutcomeRule, SectionAssembly, SectionMember, Selection,
-    SetValue, SubmissionMode, TestPart, TestPartSection, TimeLimits, View, Views, decimal,
+    AssessmentSection, AssessmentTest, BaseType, Cardinality, Controls, Identifier, Identifiers,
+    ItemSessionControl, Lexical, Location, NumberOrVariable, Ordering, OutcomeDeclaration,
+    OutcomeProcessing, OutcomeRule, SectionAssembly, SectionMember, Selection, SetValue, Single,
+    SubmissionMode, TestPart, TestPartSection, TimeLimits, View, Views, decimal,
 };
 use reqwest::Url;
 
@@ -564,7 +564,7 @@ fn reaches(identifier: Identifier, least: f64) -> Expression {
 
 /// The number `number`.
 fn number(number: f64) -> Expression {
-    Expression::BaseValue(BaseValue::Float(Lexical::new(number)))
+    Expression::BaseValue(Lexical::new(Single::Float(number)))
 }
 
 /// Every item of a test.

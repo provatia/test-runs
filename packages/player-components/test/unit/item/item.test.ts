@@ -924,7 +924,7 @@ test("an item whose time counts for its score says so above the question for as 
   item.locale = INDONESIAN;
   await item.updateComplete;
   expect(await said()).toEqual([
-    "Waktu yang Anda pakai untuk soal ini ikut menentukan nilainya.",
+    "Waktu yang Anda pakai untuk soal ini ikut menentukan skornya.",
     "Which is nearest?",
   ]);
   item.markup = itemMarkup("<p>Which is nearest?</p>");
@@ -1401,6 +1401,10 @@ test.for([
   [
     "a choice for a gap",
     `<qti-gap-match-interaction response-identifier="RESPONSE"><qti-gap-text identifier="A" match-max="1">${LONG_WORD}</qti-gap-text><p><qti-gap identifier="G"/></p></qti-gap-match-interaction>`,
+  ],
+  [
+    "the button that ends the attempt",
+    `<p><qti-end-attempt-interaction response-identifier="RESPONSE" title="${LONG_WORD}"/></p>`,
   ],
 ] as const)(
   "with its text at twice its size on a screen 320 pixels wide, %s breaks a word that is wider",

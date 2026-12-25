@@ -343,6 +343,27 @@ test("the control that rewinds returns the media to its start, which begins anot
   expect(rewind?.getAttribute("aria-disabled")).toBe("true");
 });
 
+/**
+ * player/accessibility#Media played by a double click
+ * player/accessibility#Media begun anew by a double click
+ */
+test("a double click on the control that plays the media does not pause it, and one on the control that rewinds it begins one play", async () => {
+  const { component, control, media, played } = await placeMedia(3, {
+    seconds: 5,
+    attributes: 'data-qti-media-player-controls="play rewind"',
+  });
+  const rewind = partOf(component, "[data-rewind]", "control that rewinds");
+  for (const [pressed, plays] of [
+    [control, [1]],
+    [rewind, [1, 2]],
+  ] as const) {
+    // As a hand does, so that the media plays before the second click.
+    await userEvent.dblClick(pressed, { delay: 100 });
+    await expect.poll(() => media.currentTime).toBeGreaterThan(0.2);
+    expect(played).toEqual(plays);
+  }
+});
+
 test("a play is paused no more often than the pause count allows, and a pause ends after the pause duration, each play counted apart", async () => {
   const { component, control, media } = await placeMedia(0, {
     seconds: 1,
@@ -410,7 +431,11 @@ test("media that played as a break took it from the page stands where it was, an
   expect(played).toEqual([1]);
 });
 
-test("media without a control that pauses it goes on by itself after a break, or where the browser refuses, by the control that started it", async () => {
+/**
+ * A media interaction whose one play the candidate starts and no control
+ * pauses, its audio, and the control that starts it.
+ */
+async function placeUnpausable() {
   const { item, component } = await placeInteraction(
     itemMarkup(
       '<qti-media-interaction response-identifier="RESPONSE" autostart="true" max-plays="1" data-qti-media-player-controls="none"><audio src="/tone.wav"/></qti-media-interaction>',
@@ -423,7 +448,29 @@ test("media without a control that pauses it goes on by itself after a break, or
     throw new Error("the interaction shows no audio");
   }
   media.src = silence(5);
-  const start = partOf(component, "[data-start]", "control that starts it");
+  const start = partOf(component, "[data-play]", "control that starts it");
+  return { item, component, media, start };
+}
+
+/** player/rendering#Play that the device pauses */
+test("media that the device pauses, where no control does, goes on by the control that started it, without counting again", async () => {
+  const { component, media, start } = await placeUnpausable();
+  await userEvent.click(start);
+  await expect.poll(() => media.currentTime).toBeGreaterThan(0.2);
+  expect(start.getAttribute("aria-disabled")).toBe("true");
+  const paused = mediaEvent(media, "pause");
+  media.pause();
+  await paused;
+  await component.updateComplete;
+  const reached = media.currentTime;
+  expect(start.getAttribute("aria-disabled")).toBeNull();
+  await userEvent.click(start);
+  await expect.poll(() => media.currentTime).toBeGreaterThan(reached);
+  expect(component.response).toEqual({ base: { integer: 1 } });
+});
+
+test("media without a control that pauses it goes on by itself after a break, or where the browser refuses, by the control that started it", async () => {
+  const { item, component, media, start } = await placeUnpausable();
   await userEvent.click(start);
   const reached = await takeOut(item, media);
   document.body.append(item);

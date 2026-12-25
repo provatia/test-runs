@@ -12,9 +12,7 @@ use std::path::{Path, PathBuf};
 
 use provatia_qti::Identifier;
 use provatia_qti_runtime::{Restored, SavedItem, SavedTestSession, TestContent, TestSession};
-use provatia_runtime_adapter::{
-    Applied, OpenError, OpenSession, apply, open, parse_timestamp, version,
-};
+use provatia_runtime_adapter::{OpenSession, Refusal, apply, item_content, open, parse_timestamp};
 use serde_json::{Value as Json, json};
 
 /// The directory of the runtime fixtures.
@@ -37,7 +35,7 @@ fn described(fixture: &str) -> Json {
 
 /// The session the fixture `fixture`, described by `described`, opens, as
 /// the conformance runner asks the adapter to open it.
-fn opened(fixture: &str, described: &Json) -> (TestContent, TestSession) {
+fn opened(fixture: &str, described: &Json) -> OpenSession {
     let subject: serde_json::Map<String, Json> = described["subject"]
         .as_object()
         .expect("a fixture has a subject")
@@ -50,12 +48,8 @@ fn opened(fixture: &str, described: &Json) -> (TestContent, TestSession) {
         .collect();
     let request = json!({ "subject": subject, "session": described["session"] });
     match open(&request) {
-        Ok((OpenSession::Test { content, session }, _)) => (*content, *session),
-        Ok((OpenSession::Item { .. }, _)) => panic!("{fixture} opens an item session"),
-        Err(OpenError::Rejected) => panic!("{fixture} is rejected"),
-        Err(OpenError::Pending(reason) | OpenError::Error(reason)) => {
-            panic!("{fixture} does not open: {reason}")
-        }
+        Ok((opened, _)) => opened,
+        Err(refusal) => panic!("{fixture} does not open: {refusal:?}"),
     }
 }
 
@@ -65,11 +59,7 @@ fn opened(fixture: &str, described: &Json) -> (TestContent, TestSession) {
 /// item reference, as documents of the fixture; a step the interpreter
 /// cannot apply fails.
 fn replayed(fixture: &str, described: &Json) -> Vec<Json> {
-    let (content, session) = opened(fixture, described);
-    let mut running = OpenSession::Test {
-        content: Box::new(content),
-        session: Box::new(session),
-    };
+    let mut running = opened(fixture, described);
     let steps = described["steps"].as_array().cloned().unwrap_or_default();
     let halfway = steps.len() / 2;
     let mut states = Vec::new();
@@ -93,14 +83,12 @@ fn replayed(fixture: &str, described: &Json) -> Vec<Json> {
                 .into_owned();
         }
         match apply(&mut running, &input, at) {
-            Ok(Applied::Accepted) if step["input"]["type"] == "reevaluate" => {
+            Ok(()) if step["input"]["type"] == "reevaluate" => {
                 let reference = step["input"]["item"].as_str().unwrap_or_default();
                 versions.insert(reference.to_owned(), step["input"]["document"].clone());
             }
-            Ok(Applied::Accepted | Applied::Rejected) => {}
-            Ok(Applied::Pending(reason)) | Err(reason) => {
-                panic!("{fixture}: step {applied} is not applied: {reason}")
-            }
+            Ok(()) | Err(Refusal::Rejected) => {}
+            Err(refusal) => panic!("{fixture}: step {applied} is not applied: {refusal:?}"),
         }
     }
     if halfway < steps.len() || steps.is_empty() {
@@ -127,8 +115,7 @@ fn carrying(fixture: &str, content: &TestContent, state: &Json) -> TestContent {
         let path = fixtures()
             .join(fixture)
             .join(document.as_str().unwrap_or_default());
-        let item = version(&path.to_string_lossy())
-            .unwrap_or_else(|_| panic!("{fixture}: {} reads", path.display()));
+        let item = item_content(&path).unwrap_or_else(|refusal| panic!("{fixture}: {refusal:?}"));
         let reference: Identifier = reference.parse().expect("a version names a reference");
         carrying = carrying
             .with_item_version(&reference, item)
@@ -207,7 +194,9 @@ fn every_build_restores_the_committed_corpus_to_its_recorded_forms() {
         let fixture = committed["fixture"]
             .as_str()
             .expect("a file names its fixture");
-        let (content, _) = opened(fixture, &described(fixture));
+        let OpenSession::Test { content, .. } = opened(fixture, &described(fixture)) else {
+            panic!("{fixture} runs a test session")
+        };
         let states = committed["states"]
             .as_array()
             .expect("a file holds its states");

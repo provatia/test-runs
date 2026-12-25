@@ -14,8 +14,8 @@ import {
   outputOf,
   read,
   report,
+  repositoryFiles,
   ROOT,
-  trackedFiles,
 } from "./lib/workspace.ts";
 
 /** The licence of what others build into their own products. */
@@ -111,7 +111,7 @@ if (import.meta.main) {
       .filter(({ kind }) => kind !== "dev")
       .map((dependency) => dependency.name),
   }));
-  const packages = trackedFiles(/^packages\/[^/]+\/package\.json$/).map(
+  const packages = repositoryFiles(/^packages\/[^/]+\/package\.json$/).map(
     ({ path, text }): Part => {
       const { name, license, dependencies } = JSON.parse(text) as {
         name: string;

@@ -157,9 +157,8 @@ export function MarkingFields({
 }
 
 /**
- * Which questions each candidate is given, which a draft alone changes: the
- * share of candidates who may be given one question, and, for whom
- * `listsLinking`, the questions shared on purpose with other examinations.
+ * Which questions each candidate is given: those shared on purpose with
+ * other examinations, which a draft alone changes.
  */
 export function FormsFields({
   settings,
@@ -167,59 +166,32 @@ export function FormsFields({
   refusal,
   onChange,
   isFixed = false,
-  listsLinking = false,
-}: FieldsProps & {
-  readonly isFixed?: boolean;
-  readonly listsLinking?: boolean;
-}): ReactNode {
+}: FieldsProps & { readonly isFixed?: boolean }): ReactNode {
   const words = examinationsStrings.useStrings().examinations;
   return (
     <SettingsGroup title={words.forms}>
       {isFixed ? (
         <Fixed reason={words.publishedFixed}>
           <p>
-            {settings.exposureLimit === ""
-              ? words.exposureUnlimitedFixed
-              : words.exposureLimitFixed(Number(settings.exposureLimit))}
+            {settings.linkingItems === ""
+              ? words.noLinkingItemsFixed
+              : words.linkingItemsFixed(
+                  settings.linkingItems.replaceAll(" ", ", "),
+                )}
           </p>
-          {listsLinking ? (
-            <p>
-              {settings.linkingItems === ""
-                ? words.noLinkingItemsFixed
-                : words.linkingItemsFixed(
-                    settings.linkingItems.replaceAll(" ", ", "),
-                  )}
-            </p>
-          ) : null}
         </Fixed>
       ) : (
-        <>
-          <TextField
-            label={words.exposureLimit}
-            description={words.exposureLimitDescription}
-            name="exposure_limit_percent"
-            inputMode="numeric"
-            autoComplete="off"
-            value={settings.exposureLimit}
-            onChange={(exposureLimit) => {
-              onChange({ ...settings, exposureLimit });
-            }}
-            {...errorAt(refusal, rules, "/exposure_limit_percent")}
-          />
-          {listsLinking ? (
-            <TextField
-              label={words.linkingItems}
-              description={words.linkingItemsDescription}
-              name="linking_items"
-              autoComplete="off"
-              value={settings.linkingItems}
-              onChange={(linkingItems) => {
-                onChange({ ...settings, linkingItems });
-              }}
-              {...errorAt(refusal, rules, "/linking_items")}
-            />
-          ) : null}
-        </>
+        <TextField
+          label={words.linkingItems}
+          description={words.linkingItemsDescription}
+          name="linking_items"
+          autoComplete="off"
+          value={settings.linkingItems}
+          onChange={(linkingItems) => {
+            onChange({ ...settings, linkingItems });
+          }}
+          {...errorAt(refusal, rules, "/linking_items")}
+        />
       )}
     </SettingsGroup>
   );

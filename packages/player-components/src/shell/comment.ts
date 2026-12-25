@@ -15,11 +15,14 @@ import { LaterElement } from "./later-element.js";
  * `SaveCommentEvent`, as the candidate leaves the field, so that a comment
  * is not lost by going on, and by its control. What the candidate types on
  * while a comment is being saved stays in the field, and is saved in turn. A
- * text longer than the kernel saves, `MAX_COMMENT_BYTES` of `@provatia/kernel-client`, is not sent. A
- * status tells so, or that the comment the field holds is saved or was refused.
+ * text longer than the kernel saves, `MAX_COMMENT_BYTES` of
+ * `@provatia/kernel-client`, is not sent. A status tells so, or that the
+ * comment the field holds is saved or was refused.
+ *
  * As the item leaves the screen under the candidate, the host takes what it
  * was not asked to save, by `take`, and before the time ends it has it asked
  * for, by `save`.
+ *
  * While `readOnly` is true, as while the attempt is suspended, nothing is
  * changed, and what was typed before is asked for all the same.
  *
@@ -83,7 +86,7 @@ export class ProvatiaComment extends LaterElement {
   #isTooLong = false;
   /** Whether the field holds a text other than the comment saved. */
   #isEdited = false;
-  /** The text last asked to save. */
+  /** The text last asked to save, until the comment saved is another. */
   #asked: string | undefined;
 
   constructor() {
@@ -98,7 +101,7 @@ export class ProvatiaComment extends LaterElement {
    * anything.
    */
   take(): string | undefined {
-    const text = this.renderRoot.querySelector("textarea")?.value;
+    const text = this.#text;
     if (text === (this.#asked ?? this.comment ?? "")) {
       return undefined;
     }
@@ -111,8 +114,11 @@ export class ProvatiaComment extends LaterElement {
    * not refused, as when the control takes the focus from the field.
    */
   save(): void {
-    const text = this.renderRoot.querySelector("textarea")?.value ?? "";
-    if (!this.refused && text === (this.#asked ?? this.comment ?? "")) {
+    const text = this.#text;
+    if (
+      text === undefined ||
+      (!this.refused && text === (this.#asked ?? this.comment ?? ""))
+    ) {
       return;
     }
     this.#isTooLong = new TextEncoder().encode(text).length > MAX_COMMENT_BYTES;
@@ -125,9 +131,14 @@ export class ProvatiaComment extends LaterElement {
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("comment")) {
-      this.#isEdited &&=
-        this.renderRoot.querySelector("textarea")?.value !== this.comment;
+      this.#asked = undefined;
+      this.#isEdited &&= this.#text !== this.comment;
     }
+  }
+
+  /** The text in the field, or `undefined` until the field is shown. */
+  get #text(): string | undefined {
+    return this.renderRoot.querySelector("textarea")?.value;
   }
 
   /** The status of the comment the candidate last asked to save. */
@@ -180,7 +191,7 @@ export class ProvatiaComment extends LaterElement {
         role="status"
         class=${this.#isTooLong || this.refused ? "provatia-field-error" : nothing}
       >
-        ${this.#status(strings)}
+        <bdi>${this.#status(strings)}</bdi>
       </p>
     </div>`;
   }

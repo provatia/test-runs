@@ -1,101 +1,134 @@
 /**
- * Moving an entry to another examination, as a candidate taken ill to a
- * make-up examination, with the reason: the entry is withdrawn, and the
- * other examination has an entry of the candidate that has made no attempt.
+ * Moving entries to another examination, as a candidate taken ill to a
+ * make-up examination, with the reason: each entry is withdrawn, and the
+ * other examination has an entry of the candidate that has made no attempt,
+ * whose new access code is shown next.
  */
 import type {
   Entry,
+  ExaminationInFull,
   ListedExamination,
+  Me,
   MovedEntry,
 } from "@provatia/platform-client";
 import { type ReactNode, useState } from "react";
 
-import { useEvery } from "../../../api/lists.ts";
 import { useLoaded } from "../../../api/loading.ts";
-import { useOperation } from "../../../api/operation.ts";
+import { type Operation, useOperation } from "../../../api/operation.ts";
 import { errorAt, RefusalNotice } from "../../../api/refusal.tsx";
 import { Button, Select, TextField } from "../../../components/index.ts";
 import { Form } from "../../../forms/form.tsx";
+import { focusHeading } from "../../../heading.ts";
 import { examinationChoice } from "../../../lists/examination-choice.ts";
 import { useLanguage } from "../../../locales/localization.tsx";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { Page, UnreadPage } from "../../../navigation/page.tsx";
-import { useNavigate } from "../../../navigation/routing.tsx";
-import { useToast } from "../../../toast.tsx";
+import { shownMoment } from "../../../time/shown.ts";
+import { NewCodes } from "../new-codes.tsx";
+import { describedBy, useOthers } from "../others.ts";
+import { hoursOf } from "../rooms/rooms.ts";
 import { nameOf } from "./observation.ts";
 
 /** The lines the reason starts with. */
 const REASON_LINES = 3;
 
-/** The move of the entry `entry` of the examination `id`. */
-export function MoveEntryScreen({
+/** The pointer of the room in the request. */
+const ROOM = "/room";
+
+/** What the request to move an entry says. */
+export interface Move {
+  readonly examination: string;
+  readonly reason: string;
+  readonly room?: string;
+}
+
+/**
+ * The form that asks where entries of the examination `id` go on, and why.
+ * `submit` names its button once an examination is chosen, and before.
+ */
+export function MoveForm({
   id,
-  entry,
+  moving,
+  submit,
+  isDisabled = false,
+  onMove,
 }: {
   readonly id: string;
-  readonly entry: string;
+  readonly moving: Operation;
+  readonly submit: (to: ListedExamination | undefined) => string;
+  readonly isDisabled?: boolean;
+  /** Moves them to the examination `to`, as `move` says. */
+  readonly onMove: (to: ExaminationInFull, move: Move) => Promise<void>;
 }): ReactNode {
-  const words = examinationsStrings.useStrings().moves;
+  const areaStrings = examinationsStrings.useStrings();
+  const words = areaStrings.moves;
   const language = useLanguage();
-  const say = useToast();
-  const navigate = useNavigate();
-  const moving = useOperation();
-  const path = `/v1/examinations/${id}/entries/${entry}`;
-  const held = useLoaded<Entry>(path);
-  const drafts = useEvery<ListedExamination>("/v1/examinations?state=draft");
-  const published = useEvery<ListedExamination>(
-    "/v1/examinations?state=published",
-  );
+  const first = useLoaded<ExaminationInFull>(`/v1/examinations/${id}`);
+  const { others, isRead, refusal } = useOthers(id, first.value?.test);
   const [to, setTo] = useState("");
-  const [reason, setReason] = useState("");
-  const parent = {
-    to: `/examinations/${id}/invigilation/${entry}`,
-    title: held.value === undefined ? words.candidate : nameOf(held.value),
-  };
-  if (held.value === undefined) {
-    return (
-      <UnreadPage title={words.title} parent={parent} refusal={held.refusal} />
-    );
-  }
-  const name = nameOf(held.value);
-  const others = [...drafts.entries, ...published.entries].filter(
-    (examination) => examination.id !== id,
+  const target = useLoaded<ExaminationInFull>(
+    to === "" ? undefined : `/v1/examinations/${to}`,
   );
+  const [chosenRoom, setRoom] = useState("");
+  const [reason, setReason] = useState("");
+  // One read before stays until that of another examination is read.
+  const chosen = target.value?.id === to ? target.value : undefined;
+  const rooms = chosen?.rooms.map(({ name }) => name);
+  const room = rooms?.length === 1 ? rooms[0] : chosenRoom;
   return (
-    <Page title={words.title} heading={words.heading(name)} parent={parent}>
-      <p>{words.purpose}</p>
-      <RefusalNotice refusal={drafts.refusal ?? published.refusal} />
+    <>
+      <RefusalNotice refusal={refusal ?? target.refusal} />
       <Form
         operation={moving}
         rules={words.rules}
-        onSubmit={() =>
-          moving
-            .send<MovedEntry>("POST", `${path}/move`, {
-              body: { examination: to, reason },
-            })
-            .then((moved) => {
-              if (moved !== undefined) {
-                say(words.moved(name));
-                navigate(`/examinations/${id}/invigilation`);
-              }
-            })
-        }
+        onSubmit={async () => {
+          if (chosen === undefined) {
+            moving.refuse("/examination");
+          } else if (chosen.rooms.length > 0 && room === "") {
+            moving.refuse(ROOM);
+          } else {
+            await onMove(chosen, {
+              examination: to,
+              reason,
+              ...(room === undefined || room === "" ? {} : { room }),
+            });
+          }
+        }}
       >
         <Select
           label={words.to}
-          {...(drafts.isRead && published.isRead && others.length === 0
+          {...(isRead && others.length === 0
             ? { description: words.noneToMoveTo }
             : {})}
           options={[
             { value: "", label: words.choose },
-            ...others.map((examination) =>
-              examinationChoice(examination, language),
-            ),
+            ...others.map((examination) => {
+              const { value, label } = examinationChoice(examination, language);
+              return {
+                value,
+                label: describedBy(label, examination, areaStrings),
+              };
+            }),
           ]}
           value={to}
-          onChange={setTo}
+          onChange={(other) => {
+            setTo(other);
+            setRoom("");
+          }}
           {...errorAt(moving.refusal, words.rules, "/examination")}
         />
+        {rooms === undefined || rooms.length < 2 ? null : (
+          <Select
+            label={words.room}
+            options={[
+              { value: "", label: words.chooseRoom },
+              ...rooms.map((each) => ({ value: each, label: each })),
+            ]}
+            value={chosenRoom}
+            onChange={setRoom}
+            {...errorAt(moving.refusal, words.rules, ROOM)}
+          />
+        )}
         <TextField
           label={words.reason}
           description={words.reasonDescription}
@@ -106,10 +139,111 @@ export function MoveEntryScreen({
           onChange={setReason}
           {...errorAt(moving.refusal, words.rules, "/reason")}
         />
-        <Button type="submit" variant="primary">
-          {words.move(name)}
+        <Button
+          type="submit"
+          variant="primary"
+          isDisabled={
+            isDisabled ||
+            (to !== "" && rooms === undefined && target.refusal === undefined)
+          }
+        >
+          {submit(others.find((each) => each.id === to))}
         </Button>
       </Form>
+    </>
+  );
+}
+
+/** From when those in `room` of `examination`, or in none, may enter, and `children`. */
+export function Appointment({
+  examination,
+  room = null,
+  children,
+}: {
+  readonly examination: ExaminationInFull;
+  readonly room: string | null | undefined;
+  readonly children?: ReactNode;
+}): ReactNode {
+  const language = useLanguage();
+  return (
+    <p>
+      {[shownMoment(hoursOf(examination, room).opens_at, language), room]
+        .filter((part) => part !== null)
+        .join(", ")}
+      {children}
+    </p>
+  );
+}
+
+/** The move of the entry `entry` of the examination `id`, by `me`. */
+export function MoveEntryScreen({
+  id,
+  entry,
+  me,
+}: {
+  readonly id: string;
+  readonly entry: string;
+  readonly me: Me;
+}): ReactNode {
+  const { moves: words, invigilation } = examinationsStrings.useStrings();
+  const moving = useOperation();
+  const path = `/v1/examinations/${id}/entries/${entry}`;
+  const held = useLoaded<Entry>(path);
+  const [moved, setMoved] = useState<{
+    readonly to: ExaminationInFull;
+    readonly added: Entry;
+  }>();
+  if (held.value === undefined) {
+    return (
+      <UnreadPage
+        title={words.title}
+        parent={{
+          to: `/examinations/${id}/invigilation/${entry}`,
+          title: words.candidate,
+        }}
+        refusal={held.refusal}
+      />
+    );
+  }
+  const name = nameOf(held.value);
+  if (moved !== undefined) {
+    const { to, added } = moved;
+    return (
+      <Page
+        title={words.moved(name, to.title)}
+        parent={{
+          to: `/examinations/${id}/invigilation`,
+          title: invigilation.title,
+        }}
+        lead={<Appointment examination={to} room={added.room} />}
+      >
+        <NewCodes examination={to} added={[added]} known={[held.value]} me={me}>
+          <p>{words.formerCode}</p>
+        </NewCodes>
+      </Page>
+    );
+  }
+  return (
+    <Page
+      title={words.title}
+      heading={words.heading(name)}
+      parent={{ to: `/examinations/${id}/invigilation/${entry}`, title: name }}
+    >
+      <p>{words.purpose}</p>
+      <MoveForm
+        id={id}
+        moving={moving}
+        submit={() => words.move(name)}
+        onMove={async (to, move) => {
+          const answer = await moving.send<MovedEntry>("POST", `${path}/move`, {
+            body: move,
+          });
+          if (answer !== undefined) {
+            setMoved({ to, added: answer.value.added });
+            focusHeading();
+          }
+        }}
+      />
     </Page>
   );
 }

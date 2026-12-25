@@ -12,8 +12,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use provatia_qti::xml::Element;
 use provatia_qti::{
-    AssessmentItem, AssessmentItemRef, AssessmentSection, AssessmentSectionRef, AssessmentTest,
-    DeclaredVariables, Description, Identifier,
+    AssessmentItem, AssessmentItemRef, AssessmentSection, AssessmentSectionRef, AssessmentStimulus,
+    AssessmentTest, DeclaredVariables, Description, Identifier,
 };
 use provatia_qti_package::{reading_bytes, resolve_href};
 use uuid::Uuid;
@@ -47,6 +47,9 @@ pub(super) struct Referenced {
     pub(super) sections: BTreeMap<String, AssessmentSection>,
     /// The descriptions of the items.
     pub(super) items: BTreeMap<String, Description>,
+    /// Whether a shared stimulus that a test version pins plays a sound;
+    /// `false` for a section document, whose items' stimuli are not read.
+    pub(super) plays_sound: bool,
 }
 
 /// What the test `test`, whose tree is `tree`, pins when it is stored at
@@ -201,12 +204,14 @@ pub(super) async fn resolve_section(
             .into_iter()
             .filter_map(|(path, named)| Some((path, items.get(&named)?.clone())))
             .collect(),
+        plays_sound: false,
     })
 }
 
 /// The section documents version `version` of `test` pins, read, and the
 /// descriptions of the items it pins, by the path the test's root holds each
-/// at, which its references name.
+/// at, which its references name, and whether a stimulus it pins plays a
+/// sound.
 pub(super) async fn read_pinned(
     transaction: &mut Transaction,
     test: TestId,
@@ -214,9 +219,11 @@ pub(super) async fn read_pinned(
 ) -> Result<Referenced, ApiError> {
     let mut sections = BTreeMap::new();
     let mut items = BTreeMap::new();
+    let mut stimuli = BTreeMap::new();
     for held in pins::list_held(transaction, test, version).await? {
         let of_kind = match held.kind {
             ContentKind::Item => &mut items,
+            ContentKind::Stimulus => &mut stimuli,
             _ => &mut sections,
         };
         of_kind.insert((held.held_root, held.held_path), held.stored);
@@ -230,6 +237,10 @@ pub(super) async fn read_pinned(
     let items = resolution
         .read(transaction, ContentKind::Item, &items, describe)
         .await?;
+    let plays_sound = |stimulus: AssessmentStimulus| stimulus.describe().plays_sound;
+    let stimuli = resolution
+        .read(transaction, ContentKind::Stimulus, &stimuli, plays_sound)
+        .await?;
     // Each is named by the test's root and the path at which it holds it.
     let by_path = |((_, path), document)| (path, document);
     Ok(Referenced {
@@ -238,6 +249,7 @@ pub(super) async fn read_pinned(
             .into_iter()
             .map(|((_, path), description)| (path, description))
             .collect(),
+        plays_sound: stimuli.into_values().any(|plays| plays),
     })
 }
 

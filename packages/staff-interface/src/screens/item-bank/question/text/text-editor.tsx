@@ -36,13 +36,9 @@ import {
 } from "../../../../components/field-parts.tsx";
 import { Icon } from "../../../../components/icon.tsx";
 import { Button, Notice, Popover } from "../../../../components/index.ts";
-import { useLanguage, useStrings } from "../../../../locales/localization.tsx";
+import { useStrings } from "../../../../locales/localization.tsx";
 import { textEditorStrings } from "../../../../locales/part-strings.ts";
-import {
-  Parts,
-  reloadPage,
-  Unavailable,
-} from "../../../../navigation/parts.tsx";
+import { Parts } from "../../../../navigation/parts.tsx";
 import { useAddressOf, useStoring } from "../files.tsx";
 import { FormulaEditor } from "../formula/index.ts";
 import { type PlaceKind, XHTML } from "../words.ts";
@@ -217,7 +213,6 @@ export function TextEditor({
 }: TextEditorProps): ReactNode {
   const words = textEditorStrings.useStrings();
   const { more: moreLabel } = useStrings();
-  const shown = useLanguage();
   const ids = useFieldIds();
   const labelId = `${ids.control}-label`;
   const schema = isLine ? LINE_SCHEMA : TEXT_SCHEMA;
@@ -611,9 +606,7 @@ export function TextEditor({
             />
           )}
           {formula === undefined ? null : (
-            <Parts
-              failed={<Unavailable language={shown} onRetry={reloadPage} />}
-            >
+            <Parts>
               {/* The text stays in its place while the formula editor loads. */}
               <Suspense fallback={null}>
                 <FormulaEditor

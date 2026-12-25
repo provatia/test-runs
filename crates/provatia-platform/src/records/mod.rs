@@ -631,6 +631,34 @@ pub(crate) async fn list_admissions(
     .await
 }
 
+/// A refusal of an entry, of an invigilator or of the end of admission.
+#[derive(Debug, sqlx::FromRow)]
+pub(crate) struct RecordedRefusal {
+    /// The entry.
+    #[sqlx(rename = "entry_id")]
+    pub(crate) entry: EntryId,
+    /// When.
+    pub(crate) occurred_at: OffsetDateTime,
+    /// Who refused it.
+    #[sqlx(flatten)]
+    pub(crate) actor: Actor,
+}
+
+/// Every refusal of one of `entries`, of the organisation `transaction` acts
+/// for.
+pub(crate) async fn list_refusals(
+    transaction: &mut PgConnection,
+    entries: &[EntryId],
+) -> Result<Vec<RecordedRefusal>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT entry_id, occurred_at, actor, actor_id FROM admission_records
+         WHERE entry_id = ANY($1) AND type = 'entry.refused'",
+    )
+    .bind(entries)
+    .fetch_all(transaction)
+    .await
+}
+
 /// When each of `entries`, of the organisation `transaction` acts for, last
 /// began to wait for admission, by entry; one that never did is left out.
 pub(crate) async fn list_waiting_since(

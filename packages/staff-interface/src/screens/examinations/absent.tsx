@@ -1,0 +1,263 @@
+/**
+ * The candidates who were absent from a closed examination, entered in
+ * another, as in a make-up examination, which gives them new access codes.
+ * They stay absent from the first, whose entries are left as they are.
+ */
+import type {
+  AddedEntries,
+  Entry,
+  ExaminationInFull,
+  ListedExamination,
+  Me,
+} from "@provatia/platform-client";
+import { type ReactNode, useState } from "react";
+
+import { useEvery } from "../../api/lists.ts";
+import { useLoaded } from "../../api/loading.ts";
+import { useOperation } from "../../api/operation.ts";
+import { RefusalNotice } from "../../api/refusal.tsx";
+import { Button, Row, Rows } from "../../components/index.ts";
+import { focusHeading } from "../../heading.ts";
+import { useLanguage, useStrings } from "../../locales/localization.tsx";
+import { examinationsStrings } from "../../locales/part-strings.ts";
+import { Page, UnreadPage } from "../../navigation/page.tsx";
+import { ActionLink } from "../../navigation/routing.tsx";
+import { shownMoment } from "../../time/shown.ts";
+import { ChosenCandidates } from "./chosen-candidates.tsx";
+import { Appointment } from "./invigilation/move.tsx";
+import { nameOf } from "./invigilation/observation.ts";
+import { partsOf } from "./named.ts";
+import { NewCodes } from "./new-codes.tsx";
+import { describedBy, useOthers } from "./others.ts";
+
+/** What entering the absent has come to. */
+interface Entered {
+  readonly examination: ExaminationInFull;
+  readonly room: string | undefined;
+  readonly added: readonly Entry[];
+  /** How many had an entry in the examination before. */
+  readonly alreadyThere: number;
+}
+
+/** The screen of the absent of the examination `id`, for `me`. */
+export function AbsentCandidates({
+  id,
+  me,
+}: {
+  readonly id: string;
+  readonly me: Me;
+}): ReactNode {
+  const strings = useStrings();
+  const areaStrings = examinationsStrings.useStrings();
+  const { absences: words, examinations } = areaStrings;
+  const language = useLanguage();
+  const path = `/v1/examinations/${id}`;
+  const first = useLoaded<ExaminationInFull>(path);
+  const absent = useEvery<Entry>(`${path}/entries?state=absent`);
+  const { others, isRead, refusal } = useOthers(id, first.value?.test);
+  const entering = useOperation();
+  /** The candidate records chosen, all of the absent until one is left out. */
+  const [ticked, setTicked] = useState<readonly string[]>();
+  /** The examination chosen, whose room is to be chosen too. */
+  const [withRooms, setWithRooms] = useState<ExaminationInFull>();
+  const [entered, setEntered] = useState<Entered>();
+  const parent = {
+    to: `/examinations/${id}`,
+    title: first.value?.title ?? strings.areas.examinations,
+  };
+  if (
+    first.value === undefined ||
+    !absent.isRead ||
+    absent.refusal !== undefined
+  ) {
+    return (
+      <UnreadPage
+        title={words.title}
+        parent={parent}
+        refusal={first.refusal ?? absent.refusal}
+      />
+    );
+  }
+  if (entered !== undefined) {
+    const { examination, room, added, alreadyThere } = entered;
+    const [one] = added;
+    const named = absent.entries.find(
+      (entry) => entry.candidate_record === one?.candidate_record,
+    );
+    return (
+      <Page
+        title={words.entered(
+          added.length,
+          named === undefined ? "" : nameOf(named),
+          examination.title,
+        )}
+        parent={parent}
+        lead={
+          <Appointment examination={examination} room={room}>
+            {". "}
+            {words.stayAbsent(first.value.title)}
+          </Appointment>
+        }
+      >
+        <NewCodes
+          examination={examination}
+          added={added}
+          known={absent.entries}
+          alreadyThere={alreadyThere}
+          me={me}
+        />
+      </Page>
+    );
+  }
+
+  const chosen =
+    ticked ?? absent.entries.map((entry) => entry.candidate_record);
+  /** Enters those chosen in the examination `to`, once its room is known. */
+  const enter = async (to: string, inRoom?: string) => {
+    const read = await entering.send<ExaminationInFull>(
+      "GET",
+      `/v1/examinations/${to}`,
+    );
+    if (read === undefined) {
+      return;
+    }
+    const examination = read.value;
+    const [only, ...more] = examination.rooms;
+    if (inRoom === undefined && more.length > 0) {
+      setWithRooms(examination);
+      focusHeading();
+      return;
+    }
+    const room = inRoom ?? only?.name;
+    const added: Entry[] = [];
+    for (const part of partsOf(chosen)) {
+      const answer = await entering.send<AddedEntries>(
+        "POST",
+        `/v1/examinations/${to}/entries`,
+        { body: { candidate_records: part, room } },
+      );
+      if (answer === undefined) {
+        return;
+      }
+      added.push(...answer.value.added);
+    }
+    setEntered({
+      examination,
+      room,
+      added,
+      alreadyThere: chosen.length - added.length,
+    });
+    focusHeading();
+  };
+  /** The button that enters those chosen in what is called `name`. */
+  const button = (
+    name: string,
+    isFirst: boolean,
+    press: () => Promise<void>,
+  ) => (
+    <Button
+      variant={isFirst ? "primary" : "secondary"}
+      label={examinations.ofExamination(words.enterCount(chosen.length), name)}
+      isDisabled={chosen.length === 0}
+      onPress={press}
+    >
+      {words.enterCount(chosen.length)}
+    </Button>
+  );
+
+  if (withRooms !== undefined) {
+    return (
+      <Page
+        title={words.title}
+        heading={words.whichRoom(withRooms.title)}
+        parent={parent}
+      >
+        <RefusalNotice refusal={entering.refusal} />
+        <Rows
+          label={words.rooms}
+          rows={withRooms.rooms}
+          rowKey={({ name }) => name}
+        >
+          {({ name }) => (
+            <Row
+              title={name}
+              actions={button(name, name === withRooms.rooms[0]?.name, () =>
+                enter(withRooms.id, name),
+              )}
+            />
+          )}
+        </Rows>
+        <div className="staff-actions">
+          <Button
+            variant="text"
+            onPress={() => {
+              setWithRooms(undefined);
+              focusHeading();
+            }}
+          >
+            {words.anotherExamination}
+          </Button>
+        </div>
+      </Page>
+    );
+  }
+  if (first.value.state !== "closed" || absent.entries.length === 0) {
+    return (
+      <Page title={words.title} parent={parent}>
+        <p>{words.nobody}</p>
+      </Page>
+    );
+  }
+  const hasNone = isRead && others.length === 0;
+  return (
+    <Page title={words.title} parent={parent}>
+      <ChosenCandidates
+        label={words.who}
+        summary={words.chosenOf(chosen.length, absent.entries.length)}
+        options={absent.entries.map((entry) => ({
+          value: entry.candidate_record,
+          label: nameOf(entry),
+          description: entry.reference,
+        }))}
+        chosen={chosen}
+        onChoose={setTicked}
+      />
+      <section className="staff-section">
+        <h2>{words.whichExamination}</h2>
+        <RefusalNotice refusal={refusal ?? entering.refusal} />
+        {hasNone ? (
+          <p>{words.noOther}</p>
+        ) : (
+          <Rows<ListedExamination>
+            label={strings.areas.examinations}
+            rows={others}
+            rowKey={(each) => each.id}
+          >
+            {(each) => (
+              <Row
+                title={each.title}
+                actions={button(each.title, each === others[0], () =>
+                  enter(each.id),
+                )}
+              >
+                {describedBy(
+                  shownMoment(each.opens_at, language),
+                  each,
+                  areaStrings,
+                )}
+              </Row>
+            )}
+          </Rows>
+        )}
+        <div className="staff-actions">
+          <ActionLink
+            to={`/examinations/new?absent=${id}`}
+            variant={hasNone ? "primary" : "text"}
+          >
+            {words.create}
+          </ActionLink>
+        </div>
+      </section>
+    </Page>
+  );
+}

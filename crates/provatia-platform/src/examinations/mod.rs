@@ -22,6 +22,8 @@ mod practice;
 pub mod publication;
 pub(crate) mod rank;
 pub mod retention;
+pub(crate) mod room_change;
+pub(crate) mod room_hours;
 mod settings;
 mod storage;
 pub(crate) mod supports;

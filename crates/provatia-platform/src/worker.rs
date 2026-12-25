@@ -92,18 +92,18 @@ const fn interval(kind: Kind) -> time::Duration {
     }
 }
 
-/// When the first of the work `kind` that is left to the organisation
+/// When the first of the work of `claim` that is left to the organisation
 /// `transaction` acts for is due, or `None` when none is.
 async fn load_due(
     transaction: &mut PgConnection,
-    kind: Kind,
+    claim: &Claim,
 ) -> Result<Option<OffsetDateTime>, sqlx::Error> {
-    match kind {
+    match claim.kind {
         Kind::ExpiredRecords => expiry::load_due(transaction).await.map(Some),
         Kind::Previews => previews::load_due(transaction).await,
         Kind::Erasures => erasures::load_due(transaction).await,
         Kind::ContentDeletions => content::deletion::load_due(transaction).await,
-        Kind::Closes => closing::load_due(transaction).await,
+        Kind::Closes => closing::load_due(transaction, claim.began_at()).await,
         Kind::Deletions => deletion::load_due(transaction).await,
         Kind::Ends => kernel_requests::load_due(transaction, Asked::End).await,
         Kind::Interventions => interventions::load_due(transaction).await,
@@ -206,7 +206,7 @@ async fn process(tenant: &Tenant, claim: &Claim) {
         Ok(()) => {
             // Again at the interval of its kind at the earliest.
             let load_due = async |transaction: &mut PgConnection| {
-                let due_at = load_due(transaction, claim.kind).await?;
+                let due_at = load_due(transaction, claim).await?;
                 let earliest = OffsetDateTime::now_utc() + interval(claim.kind);
                 Ok(due_at.map(|due_at| due_at.max(earliest)))
             };

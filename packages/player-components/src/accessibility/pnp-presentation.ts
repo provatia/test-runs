@@ -3,9 +3,8 @@
  * the item renderer adopts. Its values are those the document states, as
  * the shared CSS classes of QTI 3 hold the values their document states,
  * so `scripts/check-component-styles.ts` does not read this module: the
- * zoom amounts, the colours, the fonts, and the sizes and spacings in
- * points the candidate's document gives, over the design tokens of the
- * theme.
+ * zoom amounts, the colours, the fonts, and the sizes and spacings the
+ * candidate's document gives, over the design tokens of the theme.
  */
 import { sheetOf } from "../content/content-styles.js";
 import { type ActiveSupports, elementOf } from "./active-supports.js";
@@ -17,12 +16,8 @@ import {
   textSettings,
 } from "./text-settings.js";
 
-/**
- * The size of a font, in points, at which `text-appearance` shows text as
- * the theme does: the default of `font-size` (AccessForAll PNP 3.0
- * information model, 5.18.3).
- */
-const DEFAULT_FONT_SIZE = 12;
+// What names the theme's variant loads with the rest of the presentation.
+export { supportedVariant, VariantOverride } from "./theme-variant.js";
 
 /** The primitive token of the size of running text. */
 const BODY_FONT_SIZE = "--provatia-primitive-font-size-16";
@@ -40,6 +35,26 @@ const FONT_SIZES: readonly (readonly [string, string])[] = [
   [
     "--provatia-semantic-font-size-question",
     "--provatia-primitive-font-size-24",
+  ],
+];
+
+/** The semantic line heights, each with the primitive token it refers to. */
+const LINE_HEIGHTS: readonly (readonly [string, string])[] = [
+  [
+    "--provatia-semantic-font-line-height-body",
+    "--provatia-primitive-font-line-height-normal",
+  ],
+  [
+    "--provatia-semantic-font-line-height-question",
+    "--provatia-primitive-font-line-height-snug",
+  ],
+  [
+    "--provatia-semantic-font-line-height-heading",
+    "--provatia-primitive-font-line-height-tight",
+  ],
+  [
+    "--provatia-semantic-font-line-height-arabic",
+    "--provatia-primitive-font-line-height-loose",
   ],
 ];
 
@@ -120,9 +135,7 @@ function appearanceDeclarations(
   appearance: TextSettings | undefined,
   textZoom: number,
 ): string[] {
-  const scale =
-    ((appearance?.fontSize ?? DEFAULT_FONT_SIZE) / DEFAULT_FONT_SIZE) *
-    textZoom;
+  const scale = (appearance?.scale ?? 1) * textZoom;
   const families = [
     ...(appearance?.fontNames ?? []).map(cssString),
     ...(appearance?.genericFontFace === undefined
@@ -148,10 +161,13 @@ function appearanceDeclarations(
   if (appearance?.wordSpacing !== undefined) {
     declarations.push(`word-spacing: ${String(appearance.wordSpacing)}pt;`);
   }
-  if (appearance?.lineHeight !== undefined) {
+  const lineHeight = appearance?.lineHeight;
+  if (lineHeight !== undefined) {
     declarations.push(
-      `--provatia-semantic-font-line-height-body: ${String(appearance.lineHeight)};`,
-      `--provatia-semantic-font-line-height-question: ${String(appearance.lineHeight)};`,
+      ...LINE_HEIGHTS.map(
+        ([semantic, primitive]) =>
+          `${semantic}: calc(${String(lineHeight)} * var(${primitive}));`,
+      ),
     );
   }
   return declarations;

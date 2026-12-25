@@ -310,10 +310,19 @@ async fn moving_on_in_a_linear_part_submits_the_item_left_for_its_branch_rule() 
 }
 
 /// kernel/attempts#Item submitted by a move
+///
+/// A hint asked for in between that counts no attempt submits nothing
+/// (interpretation INT-028), so the move still does.
 #[tokio::test]
 async fn a_move_on_in_a_linear_part_records_the_submission_at_the_next_revision() {
-    let attempt = presented(linear(r#"max-attempts="1""#), planets(1)).await;
+    let uncounted = planets(1).replace(
+        r#"title="Show a hint""#,
+        r#"title="Show a hint" count-attempt="false""#,
+    );
+    let attempt = presented(linear(r#"max-attempts="1""#), uncounted).await;
     choose(&attempt, 0, &["Mars"]).await;
+    let hinted = attempt.submit_through("I1", 1, "HINT").await;
+    assert_eq!(hinted.status, StatusCode::OK, "{}", hinted.text());
     let moved = attempt.move_from("I1", "next").await;
     assert_eq!(moved.status, StatusCode::OK, "{}", moved.text());
 
@@ -333,10 +342,11 @@ async fn a_move_on_in_a_linear_part_records_the_submission_at_the_next_revision(
         })
         .collect();
     assert_eq!(
-        actions[1..4],
+        actions[1..5],
         [
             ("response_saved".to_owned(), Some("I1".to_owned()), Some(1)),
             ("item_submitted".to_owned(), Some("I1".to_owned()), Some(2)),
+            ("item_submitted".to_owned(), Some("I1".to_owned()), Some(3)),
             ("navigated".to_owned(), Some("I3".to_owned()), None),
         ]
     );
@@ -473,25 +483,13 @@ async fn the_last_attempt_at_an_adaptive_item_returns_its_feedback_without_show_
 #[tokio::test]
 async fn an_end_attempt_interaction_submits_the_item() {
     let attempt = presented(controlled(r#"max-attempts="1""#), planets(1)).await;
-    let api = &attempt.tenant.client.api;
-    let path = format!("/v1/attempts/{}/items/I1/submission", attempt.id);
-    let submit = async |body: Value| {
-        api.send(
-            api.request(reqwest::Method::POST, &path)
-                .bearer_auth(&attempt.token)
-                .json(&body),
-        )
-        .await
-    };
-    let refused =
-        submit(json!({ "save": "submission-1", "revision": 0, "interaction": "RESPONSE" })).await;
+    let refused = attempt.submit_through("I1", 0, "RESPONSE").await;
     assert_eq!(
         (refused.status, refused.code()),
         (StatusCode::UNPROCESSABLE_ENTITY, json!("invalid_request"))
     );
     assert_eq!(refused.json()["errors"][0]["field"], "interaction");
-    let ended =
-        submit(json!({ "save": "submission-1", "revision": 0, "interaction": "HINT" })).await;
+    let ended = attempt.submit_through("I1", 0, "HINT").await;
     assert_eq!(ended.status, StatusCode::OK, "{}", ended.text());
     assert_eq!(
         (

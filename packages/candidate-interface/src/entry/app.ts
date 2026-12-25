@@ -484,7 +484,10 @@ class ProvatiaCandidate extends LitElement {
     }
   }
 
-  /** What the heading of the page shown says, and its description. */
+  /**
+   * What the heading of the page shown says, and its description as it is
+   * laid out, with a space between two paragraphs.
+   */
   #headingWords(): string {
     const heading = this.renderRoot.querySelector("h1");
     const description = heading?.getAttribute("aria-describedby");
@@ -492,9 +495,9 @@ class ProvatiaCandidate extends LitElement {
       heading,
       description == null
         ? null
-        : this.renderRoot.querySelector(`#${description}`),
+        : this.renderRoot.querySelector<HTMLElement>(`#${description}`),
     ]
-      .map((element) => element?.textContent.replace(/\s+/g, " ").trim())
+      .map((element) => element?.innerText.replace(/\s+/g, " ").trim())
       .filter((text) => text !== undefined && text !== "")
       .join(" ");
   }

@@ -1,0 +1,68 @@
+{
+  "title": "qti-test-variables takes the values of the base type it names, or integers and floats alike, which are integers where all of them are, and leaves out a NULL value, a variable of several values, and an item without the variable",
+  "features": ["T-9"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.2.8 Test Variables Expression",
+      "quote": "Only variables with single cardinality are considered, all NULL values are ignored."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.39.6 \"base-type\" Characteristic Description",
+      "quote": "If specified, matches only variables declared with this base-type."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.39.6 \"base-type\" Characteristic Description",
+      "quote": "If omitted, variables declared with base-type integer or float are matched. The base-type of the result is integer if all matching values have base-type integer, otherwise it is float and integer values are subject to type promotion."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.39.4 \"variable-identifier\" Characteristic Description",
+      "quote": "Items with no matching variable are ignored."
+    }
+  ],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "endTest"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "OF_INTEGERS": {
+              "base": {
+                "integer": 4
+              }
+            },
+            "OF_FLOATS": {
+              "base": {
+                "float": 1.5
+              }
+            },
+            "OF_ALL": {
+              "base": {
+                "float": 5.5
+              }
+            },
+            "OF_WHOLE_MARKS": {
+              "base": {
+                "integer": 4
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

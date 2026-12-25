@@ -87,7 +87,7 @@
       "$ref": "#/$defs/seconds"
     },
     "total": {
-      "description": "The test's score, from the scores of its sections: those named in of, or else the points of every section that counts; multiplied, divided, and rounded where it says so.",
+      "description": "The test's score, from the scores of its sections: those named in of, or else the points of every section that counts; multiplied, divided, and rounded where it says so. A total that names scores of chosen parts is given only to a candidate who chose all of these.",
       "$ref": "#/$defs/value",
       "required": ["rule", "maximum"],
       "properties": {
@@ -96,13 +96,28 @@
           "enum": ["sum", "mean"]
         },
         "of": {
-          "description": "The identifiers of the sections with a maximum, and of the scores of several sections, whose scores the rule combines: each its converted score where it has a conversion, and its points otherwise.",
+          "description": "The identifiers of the sections with a maximum, and of the scores of several sections, whose scores the rule combines: each its converted score where it has a conversion, and its points otherwise. Where a candidate takes one of several forms of the test, a list of them for each form, which gives a total only where the candidate chose no part of another form besides.",
           "type": "array",
           "minItems": 1,
           "uniqueItems": true,
-          "items": {
-            "$ref": "#/$defs/identifier"
-          }
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/identifier"
+              }
+            },
+            {
+              "minItems": 2,
+              "items": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "$ref": "#/$defs/identifier"
+                }
+              }
+            }
+          ]
         },
         "multiply": {
           "type": "number",
@@ -629,7 +644,7 @@
                 "minLength": 1
               },
               "interaction": {
-                "description": "choice: one option chosen of several; multipleChoice: every correct option chosen of several, more than one being correct; match: a table of statements, each answered with one of its columns, right only as a whole; matching: a table of questions, each given an entry of one list; headings: a heading moved to each paragraph, of a list of more; textEntry: a gap filled in with a number; completeText: numbered gaps in a text, each filled in with words; completeWords: words of a paragraph whose missing letters are typed; buildSentence: words moved into the gaps of a sentence, one word belonging nowhere; wrongPart: the wrong one of four parts of a sentence found; wrongWords: the words of a text that differ from its recording found; correction: the wrong part of a sentence found, and its correction chosen of four; dropDowns: gaps of a text, each filled from a list of its own; wordBank: gaps of a text, into which words are moved, some belonging nowhere; typedWords: gaps of a text that is heard, each filled in with a word; order: paragraphs put in their order, a point for each two that follow one another; dictation: a sentence typed as it is heard, a point for each word; extendedText: a text written; spokenAnswer: an answer spoken into the microphone; instructions: nothing, a page read before the part that follows, in a section that does not count.",
+                "description": "choice: one option chosen of several; multipleChoice: every correct option chosen of several, more than one being correct; match: a table of statements, each answered with one of its columns, right only as a whole; matching: a table of questions, each given an entry of one list; headings: a heading moved to each paragraph, of a list of more; textEntry: a gap filled in with a number; completeText: numbered gaps in a text, each filled in with words; completeWords: words of a paragraph whose missing letters are typed; buildSentence: words moved into the gaps of a sentence, one word belonging nowhere; wrongPart: the wrong one of four parts of a sentence found; wrongWords: the words of a text that differ from its recording found; dropDowns: gaps of a text, each filled from a list of its own; wordBank: gaps of a text, into which words are moved, some belonging nowhere; typedWords: gaps of a text that is heard, each filled in with a word; order: paragraphs put in their order, a point for each two that follow one another; dictation: a sentence typed as it is heard, a point for each word; extendedText: a text written; spokenAnswer: an answer spoken into the microphone; instructions: nothing, a page read before the part that follows, in a section that does not count.",
                 "enum": [
                   "choice",
                   "multipleChoice",
@@ -642,7 +657,6 @@
                   "buildSentence",
                   "wrongPart",
                   "wrongWords",
-                  "correction",
                   "dropDowns",
                   "wordBank",
                   "typedWords",

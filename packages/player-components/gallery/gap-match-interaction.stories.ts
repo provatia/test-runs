@@ -35,7 +35,7 @@ const META: Meta<Arguments> = {
   title: "Interactions/Gap match interaction",
   component: "provatia-gap-match-interaction",
   render,
-  args: { body: MOONS, responses: {}, brokenConstraints: {}, focused: false },
+  args: { body: MOONS },
 };
 
 export default META;

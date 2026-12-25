@@ -25,6 +25,7 @@ use super::plan::DeliveredItem;
 use super::portable::{self, PortableInteraction};
 use super::presentation::{self, CardDocument, CatalogCard, Catalogs, PresentedStimulus};
 use super::recorded;
+use super::result::ResultStatus;
 use super::session::{AttemptSession, begin_reading};
 use super::{AttemptState, not_found};
 use crate::api::body::Members;
@@ -48,6 +49,9 @@ use provatia_api::QtiValue;
 pub(crate) struct AttemptReview {
     #[serde(flatten)]
     status: AttemptStatus,
+    /// The `status` of the attempt's result: while it awaits a score, what
+    /// the review shows may change.
+    result_status: ResultStatus,
     /// The review policy that holds for the attempt, which decides what
     /// `items` holds: the one a client gave the attempt, or else its
     /// delivery's.
@@ -112,9 +116,10 @@ struct ReviewedItem {
     #[schema(nullable = false, value_type = Option<BTreeMap<String, QtiValue>>)]
     correct_responses: Option<BTreeMap<Identifier, Value>>,
     /// Where `correct_responses` is given: the item's outcomes, by outcome
-    /// identifier, in the JSON binding of QTI values. The correct responses
-    /// and the outcomes are those of the version that scored the item, which
-    /// a rescoring may have put in the place of the version delivered.
+    /// identifier, in the JSON binding of QTI values, without those that
+    /// await an external score. The correct responses and the outcomes are
+    /// those of the version that scored the item, which a rescoring may have
+    /// put in the place of the version delivered.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false, value_type = Option<BTreeMap<String, QtiValue>>)]
     outcomes: Option<BTreeMap<Identifier, Value>>,
@@ -136,7 +141,8 @@ struct ReviewedItem {
     operation_id = "get_attempt_review",
     tag = "candidate",
     summary = "Review the completed attempt",
-    description = "What the candidate may see of the completed attempt: the test feedback with access `atEnd` the \
+    description = "What the candidate may see of the completed attempt: whether its result awaits a score, the test \
+                   feedback with access `atEnd` the \
                    test's outcomes make visible, and the items the review policy that holds for the attempt, as it is \
                    now, its own or else its delivery's, and each \
                    item's session control allow. Under `responses`, an item whose effective `allow-review` is true \
@@ -169,6 +175,10 @@ pub(crate) async fn review(
                     "the attempt is not completed, so it has no review",
                 )
             })?;
+    let result_status = sqlx::query_scalar("SELECT status FROM results WHERE attempt_id = $1")
+        .bind(id)
+        .fetch_one(&mut *transaction)
+        .await?;
     let policy = attempt.record.review_policy;
     let grant = AssetGrant::current(&mut transaction, &asset_urls, &attempt).await?;
     let at_end = attempt
@@ -203,13 +213,14 @@ pub(crate) async fn review(
     transaction.commit().await?;
     Ok(Json(AttemptReview {
         status: attempt.status(),
+        result_status,
         review_policy: policy,
         test_feedback,
         catalog_cards: catalogs.into_cards(),
         items: reviewed.items,
         not_presented: reviewed.not_presented,
         not_reviewable: reviewed.not_reviewable,
-        asset_urls_valid_seconds: grant.seconds_valid(&asset_urls, attempt.record.now),
+        asset_urls_valid_seconds: grant.valid_seconds,
     }))
 }
 
@@ -366,9 +377,13 @@ impl Reviewed<'_> {
             markup,
             stimuli,
             responses: recorded::responses(content.item(), &session),
-            outcomes: correct_responses
-                .is_some()
-                .then(|| recorded::declared_outcomes(content.item(), &session)),
+            outcomes: correct_responses.is_some().then(|| {
+                let mut outcomes = recorded::declared_outcomes(content.item(), &session);
+                for (awaiting, _) in session.awaiting_external_scores(content) {
+                    outcomes.remove(awaiting);
+                }
+                outcomes
+            }),
             correct_responses,
             portable_custom_interactions,
             catalog_cards: catalogs.into_cards(),

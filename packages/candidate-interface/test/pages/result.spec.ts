@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
+import { layoutFailures } from "@provatia/browser-testing/layout";
 import type { CandidatesRead } from "@provatia/platform-client";
 import { editedPackage } from "@provatia/platform-testing/packages";
-import { scrollsHorizontally } from "@provatia/platform-testing/screen-check";
 import { endTest } from "@provatia/player-testing/end-test";
 
 import { ENGLISH } from "../../src/locales/english.ts";
@@ -223,7 +223,7 @@ test("a released result shows the outcomes the test declares for candidates that
           Math.abs(label.y - value.y) < value.height),
     ).toBe(true);
   }
-  expect(await scrollsHorizontally(page)).toBe(false);
+  expect(await layoutFailures(page)).toEqual([]);
 });
 
 /**

@@ -1,6 +1,7 @@
 import type { AvailableMoves, ItemKey } from "@provatia/kernel-client";
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 
+import { movesWith } from "../samples/attempts.ts";
 import "../src/shell/later-components.ts";
 import { focusOnceUpdated } from "./support.ts";
 
@@ -31,21 +32,7 @@ type Story = StoryObj<Arguments>;
 /** The page before the end that `story` describes, at the fourth question. */
 function render(story: Arguments): HTMLElement {
   const check = document.createElement("provatia-answer-check");
-  check.moves = {
-    next: false,
-    previous: true,
-    items: ["I1", "I2", "I3", "I4"] as ItemKey[],
-    answered: [],
-    chosen_labels: {},
-    without_interaction: [],
-    closed_unanswered: [],
-    end_test_part: false,
-    end_test: true,
-    next_submits: false,
-    next_needs_response: false,
-    next_ends_test: false,
-    ...story.moves,
-  };
+  check.moves = movesWith({ next: false, previous: true, ...story.moves });
   check.asked = story.asked;
   check.answered = story.answered as ItemKey[];
   check.unanswered = story.unanswered;
@@ -66,8 +53,8 @@ function render(story: Arguments): HTMLElement {
  * `<provatia-answer-check>` is the page that comes before the end: the
  * questions still open, each with a control that opens it, the control that
  * ends, and the way back. It comes also before the next question of a linear
- * part where the one on screen is not answered. Its controls dispatch a `NavigateEvent` or an
- * `EndTestEvent`, and the host does what they ask.
+ * part where the one on screen is not answered. Its controls dispatch a
+ * `NavigateEvent` or an `EndTestEvent`, and the host does what they ask.
  */
 const META: Meta<Arguments> = {
   title: "Shell/Answer check",

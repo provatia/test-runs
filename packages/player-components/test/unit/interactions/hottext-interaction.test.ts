@@ -86,7 +86,16 @@ test("a selected hottext is underlined by a solid, wider line, and an unselected
   expect(selectedWidth).toBeGreaterThan(unselectedWidth as number);
 });
 
-test("with several to select, each hottext is a checkbox, and once max-choices are selected the others refuse activation", async () => {
+/** player/rendering#One choice replaced */
+test("one hottext of a response that may hold several is a radio button, which the next one replaces", async () => {
+  const { hottext, reported } = await placeHottexts(passage("multiple", 1));
+  await userEvent.click(hottext("W1"));
+  expect(hottext("W1").getAttribute("role")).toBe("radio");
+  await userEvent.click(hottext("W3"));
+  expect(reported.get("RESPONSE")).toEqual({ list: { identifier: ["W3"] } });
+});
+
+test("with several to select, each hottext is a checkbox, which the arrow keys leave alone, and once max-choices are selected the others refuse activation", async () => {
   const { item, hottext, reported } = await placeHottexts(
     passage("multiple", 2),
   );
@@ -101,14 +110,28 @@ test("with several to select, each hottext is a checkbox, and once max-choices a
   hottext("W2").click();
   expect(reported.has("RESPONSE")).toBe(false);
   hottext("W1").focus();
-  await userEvent.keyboard(" ");
+  await userEvent.keyboard("{ArrowRight}");
+  expect(focusedElement()).toBe(hottext("W1"));
+  expect(reported.has("RESPONSE")).toBe(false);
+  // One press, however long the key is held.
+  await userEvent.keyboard("{ >3/}");
   expect(reported.get("RESPONSE")).toEqual({ list: { identifier: ["W3"] } });
 });
 
-test("read-only, checkbox hottexts refuse the pointer, touch, and the keyboard, keep the response, and are marked aria-readonly", async () => {
-  const responses = { RESPONSE: { list: { identifier: ["W1"] } } };
+/**
+ * player/accessibility#Space bar held on a hottext
+ */
+test("a hottext chosen by the space bar stays so while the key is held", async () => {
+  const { hottext, reported } = await placeHottexts(passage("multiple", 0));
+  hottext("W1").focus();
+  await userEvent.keyboard("[Space>4/]");
+  expect(reported.get("RESPONSE")).toEqual({ list: { identifier: ["W1"] } });
+});
+
+test("read-only, checkbox hottexts refuse the pointer, touch, and the keyboard without a word of the maximum, keep the response, and are marked aria-readonly", async () => {
+  const responses = { RESPONSE: { list: { identifier: ["W1", "W3"] } } };
   const { component, hottext, reported } = await placeHottexts(
-    passage("multiple", 0),
+    passage("multiple", 2),
     { responses, readOnly: true },
   );
   for (const modality of MODALITIES) {
@@ -116,6 +139,7 @@ test("read-only, checkbox hottexts refuse the pointer, touch, and the keyboard, 
       await activate(hottext(identifier), modality);
     }
   }
+  expect(component.querySelector('[slot="messages"] > span')).toBeNull();
   expect(component.response).toEqual(responses.RESPONSE);
   expect(reported).toEqual(new Map());
   expect(
@@ -126,7 +150,7 @@ test("read-only, checkbox hottexts refuse the pointer, touch, and the keyboard, 
   ).toEqual([
     ["false", "true"],
     ["true", "true"],
-    ["false", "true"],
+    ["true", "true"],
   ]);
 });
 

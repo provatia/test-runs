@@ -96,12 +96,21 @@ async function touchScreen() {
   return session;
 }
 
-/** Keeps the finger still for {@link REST_BEFORE_LIFT_MILLISECONDS}. */
-async function holdStill(): Promise<void> {
-  await new Promise((resolve) =>
-    setTimeout(resolve, REST_BEFORE_LIFT_MILLISECONDS),
-  );
+/** Resolves once `milliseconds` have passed. */
+function pass(milliseconds: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
+
+/**
+ * The time after which another tap at the same place is no longer the second
+ * of a double tap, which the player ignores where it would do another thing
+ * than the first, and the distance from which on it is one at another place.
+ */
+const DOUBLE_TAP_MILLISECONDS = 500;
+const DOUBLE_TAP_PIXELS = 24;
+
+/** Where the last tap was, and when. */
+let lastTap = { x: 0, y: 0, at: Number.NEGATIVE_INFINITY };
 
 /**
  * Touches the screen at the centre of `element` and lifts the finger, as
@@ -118,21 +127,26 @@ async function tap(element: Element): Promise<void> {
     isDisabled ? document : element,
     isDisabled ? "touchend" : "click",
   );
+  const { x, y } = centerOf(element);
+  if (Math.hypot(x - lastTap.x, y - lastTap.y) < DOUBLE_TAP_PIXELS) {
+    await pass(lastTap.at + DOUBLE_TAP_MILLISECONDS - performance.now());
+  }
   await session.send("Input.dispatchTouchEvent", {
     type: "touchStart",
-    touchPoints: [centerOf(element)],
+    touchPoints: [{ x, y }],
   });
   await session.send("Input.dispatchTouchEvent", {
     type: "touchEnd",
     touchPoints: [],
   });
   await handled;
+  lastTap = { x, y, at: performance.now() };
 }
 
 /**
  * The radio buttons of the group of `radio`: native ones of its form and
- * name in its tree, or those with the role `radio` of the interaction that
- * holds it, or of its shadow root, a group with a roving focus.
+ * name in its tree, or those with the role `radio` of the group, the
+ * interaction, or the shadow root that holds it, with a roving focus.
  */
 function radioGroup(radio: Element): Element[] {
   if (radio instanceof HTMLInputElement && radio.type === "radio") {
@@ -144,7 +158,7 @@ function radioGroup(radio: Element): Element[] {
   }
   if (radio.getAttribute("role") === "radio") {
     const holder =
-      radio.closest("[data-response-identifier]") ??
+      radio.closest('[role="radiogroup"], [data-response-identifier]') ??
       (radio.getRootNode() as ParentNode);
     return [...holder.querySelectorAll('[role="radio"]')];
   }
@@ -384,7 +398,7 @@ export async function draw(
     from = to;
   }
   if (modality === "touch") {
-    await holdStill();
+    await pass(REST_BEFORE_LIFT_MILLISECONDS);
   }
   await send("end", from);
   await released;
@@ -492,7 +506,7 @@ export async function drag(
     });
   }
   const released = nextEvent(document, "pointerup");
-  await holdStill();
+  await pass(REST_BEFORE_LIFT_MILLISECONDS);
   await session.send("Input.dispatchTouchEvent", {
     type: "touchEnd",
     touchPoints: [],

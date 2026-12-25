@@ -9,9 +9,10 @@ import { moveFocus } from "@provatia/tokens/presses";
 import { css, html, nothing, type TemplateResult } from "lit";
 
 import type { Locale, Strings } from "../../locales/locale.ts";
-import { messagePage } from "../pages.ts";
+import { messagePage, shownTime } from "../pages.ts";
 import type { ViewOf } from "../views.ts";
 import { boardRow, rankOf, resultOf, reviewButton } from "./results.ts";
+import { whatFollows } from "./told.ts";
 
 /** The styles of the choice, whose confirmation floats over the page. */
 export const END_STYLES = [
@@ -129,10 +130,12 @@ function choiceOf(
 
 /** What the end page says, without its link out of Safe Exam Browser. */
 function endContent(
-  { language, strings }: Locale,
-  { end, allSaved, candidatesRead, result, choice, chosen }: ViewOf<"end">,
+  locale: Locale,
+  view: ViewOf<"end">,
   actions: EndActions,
 ): TemplateResult {
+  const { language, strings } = locale;
+  const { end, allSaved, result, choice, chosen } = view;
   const words = strings.end;
   const said = [
     ...(allSaved || end === undefined ? [] : [words.savedKept]),
@@ -153,13 +156,9 @@ function endContent(
       </div>
       ${choiceOf(strings.choice, actions.onChoose)}`;
   }
+  const next = whatFollows(view, language);
   if (result === undefined) {
-    const next =
-      candidatesRead === "nothing" ? words.toldLater : words.readLater;
-    return messagePage(heading, [
-      ...said,
-      ...(chosen === "cancelled" ? [] : [next]),
-    ]);
+    return messagePage(heading, [...said, ...next]);
   }
   const { onReview } = actions;
   return html`<h1 tabindex="-1" aria-describedby="explanation">${heading}</h1>
@@ -169,7 +168,8 @@ function endContent(
         result === "awaited"
           ? html`<p class="beside late">${strings.reading}</p>`
           : html`${resultOf(result.result, language, strings.result)}
-            ${rankOf(result, language, strings.result)}`
+            ${rankOf(result, language, strings.result)}
+            ${next.map((sentence) => html`<p>${sentence}</p>`)}`
       }
     </div>
     ${
@@ -184,8 +184,8 @@ function endContent(
  * The page that says how an attempt ended, and what comes next: the result
  * to keep or cancel, where the examination offers the choice, and the
  * result, where it is released as the attempt is completed, which
- * `actions` opens the review of where the examination allows one; and the
- * `organization` that holds the examination.
+ * `actions` opens the review of where the examination allows one; and whose
+ * attempt it was, at which examination of `organization`, and when it ended.
  */
 export function endPage(
   locale: Locale,
@@ -193,11 +193,27 @@ export function endPage(
   actions: EndActions,
   organization: string | undefined,
 ): TemplateResult {
+  const { entry, endedAt } = view;
   const page = html`${endContent(locale, view, actions)}
-    <p class="beside" lang="">${organization}</p>`;
+    <p class="beside">
+      ${
+        entry === undefined || "ended" in entry
+          ? nothing
+          : html`<span lang="">${entry.examination_title}</span><br />
+              <span lang="">${entry.name}, ${entry.reference}</span><br />`
+      }
+      <span lang="">${organization}</span>
+      ${
+        endedAt === undefined
+          ? nothing
+          : html`<br />${locale.strings.result.completedAt(
+                shownTime(endedAt, locale.language),
+              )}`
+      }
+    </p>`;
   // The link that leaves Safe Exam Browser, once nothing remains to be
   // saved or chosen (`specs/platform/safe-exam-browser` "Quit link").
-  return view.inSafeExamBrowser === true &&
+  return entry?.safe_exam_browser === true &&
     view.allSaved &&
     view.choice === undefined
     ? html`${page}

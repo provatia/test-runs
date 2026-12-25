@@ -379,10 +379,11 @@ async fn the_deadline_worker_reads_each_attempt_as_its_tenant_only() {
     let statements = first
         .tenant
         .statements_once(|statements| {
-            statements
-                .iter()
-                .any(|statement| statement.message.contains("provatia_claim_deadline"))
-                && locks(statements) >= 2
+            statements.iter().any(|statement| {
+                statement
+                    .message
+                    .contains("provatia_claim_attempt_deadlines")
+            }) && locks(statements) >= 2
         })
         .await;
     assert_acting_for(&statements, &tenants);

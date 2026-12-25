@@ -1,5 +1,5 @@
 {
-  "title": "qti-number-correct leaves out an item that declares no response variable, so a section of such an item and one question answered correctly counts one",
+  "title": "qti-number-correct leaves out an item that declares no response variable, so a test of such an item and one question answered correctly counts one",
   "features": ["T-9"],
   "sources": [
     {

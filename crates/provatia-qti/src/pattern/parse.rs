@@ -3,7 +3,9 @@
 //! one of the rules of section F.1 on character ranges, is an error at its
 //! offset.
 
-use super::{CharacterClass, RegularExpression, RegularExpressionError, class};
+use regex_syntax::hir::{Class, ClassUnicode, Hir, Repetition};
+
+use super::{RegularExpression, RegularExpressionError, class};
 use crate::xml::{has_more_characters_than, is_char};
 
 /// The deepest nesting of groups and of character class subtractions. The
@@ -11,9 +13,9 @@ use crate::xml::{has_more_characters_than, is_char};
 /// `qti-examples` corpus nest at most 5 levels.
 pub(super) const MAX_NESTING: usize = 32;
 
-/// The most characters of a pattern. An escape such as `\P{L}` takes five of
-/// them and some 20 kB of the tree, so the limit bounds a tree by about
-/// 45 MB. The longest pattern of those documents has 370.
+/// The most characters of a pattern. An escape such as `\W` takes two of
+/// them and some 10 kB of the tree, so the limit bounds a tree by about
+/// 52 MB. The longest pattern of those documents has 370.
 pub(super) const MAX_CHARACTERS: usize = 10_000;
 
 /// The tree of the pattern `source`.
@@ -21,8 +23,12 @@ pub(super) fn parse(source: &str) -> Result<RegularExpression, RegularExpression
     if has_more_characters_than(source, MAX_CHARACTERS) {
         return Err(RegularExpressionError::Length);
     }
+    let characters: Vec<char> = source.chars().collect();
+    if let Some(position) = characters.iter().position(|character| !is_char(*character)) {
+        return Err(syntax(position));
+    }
     let mut parser = Parser {
-        characters: source.chars().collect(),
+        characters,
         next: 0,
         depth: 0,
     };
@@ -37,7 +43,7 @@ pub(super) fn parse(source: &str) -> Result<RegularExpression, RegularExpression
 /// bound a range, or a set.
 enum Escape {
     Character(char),
-    Class(CharacterClass),
+    Class(ClassUnicode),
 }
 
 /// A reader of one pattern.
@@ -56,11 +62,7 @@ impl Parser {
         while self.eat('|') {
             branches.push(self.branch()?);
         }
-        Ok(if branches.len() == 1 {
-            branches.swap_remove(0)
-        } else {
-            RegularExpression::Choice(branches)
-        })
+        Ok(joined(branches, Hir::alternation))
     }
 
     /// `branch ::= piece*`.
@@ -72,11 +74,7 @@ impl Parser {
         {
             pieces.push(self.piece()?);
         }
-        Ok(if pieces.len() == 1 {
-            pieces.swap_remove(0)
-        } else {
-            RegularExpression::Sequence(pieces)
-        })
+        Ok(joined(pieces, Hir::concat))
     }
 
     /// `piece ::= atom quantifier?`, with `quantifier ::= [?*+] | ( '{'
@@ -161,15 +159,18 @@ impl Parser {
             }
             '[' => self.class_expression()?,
             '\\' => match self.escape()? {
-                Escape::Character(character) => class::range(character, character),
+                Escape::Character(character) => class::set(&[(character, character)]),
                 Escape::Class(class) => class,
             },
-            '.' => class::wildcard(),
+            // `[^\n\r]`.
+            '.' => class::complement(&class::set(&[('\n', '\n'), ('\r', '\r')])),
             '?' | '*' | '+' | '{' | '}' | ']' => return Err(syntax(start)),
-            character if is_char(character) => class::range(character, character),
-            _ => return Err(syntax(start)),
+            character => class::set(&[(character, character)]),
         };
-        Ok(RegularExpression::Class(class))
+        Ok(RegularExpression {
+            hir: Hir::class(Class::Unicode(class)),
+            positions: 1,
+        })
     }
 
     /// The rest of `charClassExpr ::= '[' charGroup ']'` after its `[`,
@@ -181,7 +182,7 @@ impl Parser {
     /// the `-[` of [16] `charClassSub`. Production [20] `charOrEsc`, with
     /// [21] `XmlChar`, keeps it from either end of a range unless escaped,
     /// though the prose of section F.1 does not exclude it as a range's end.
-    fn class_expression(&mut self) -> Result<CharacterClass, RegularExpressionError> {
+    fn class_expression(&mut self) -> Result<ClassUnicode, RegularExpressionError> {
         let negative = self.eat('^');
         let mut group = Vec::new();
         let mut first = true;
@@ -207,14 +208,13 @@ impl Parser {
                 '\\' => match self.escape()? {
                     Escape::Character(character) => character,
                     Escape::Class(class) => {
-                        group.extend(class.ranges());
+                        group.extend(class.iter().map(|range| (range.start(), range.end())));
                         first = false;
                         continue;
                     }
                 },
                 '-' | '[' | ']' => return Err(syntax(start)),
-                character if is_char(character) => character,
-                _ => return Err(syntax(start)),
+                character => character,
             };
             first = false;
             let high = if self.peek() == Some('-')
@@ -228,12 +228,14 @@ impl Parser {
             };
             group.push((low, high));
         };
-        let group = CharacterClass::of(&group);
-        let set = if negative { group.complement() } else { group };
-        Ok(match subtracted {
-            Some(subtracted) => set.difference(&subtracted),
-            None => set,
-        })
+        let mut set = class::set(&group);
+        if negative {
+            set = class::complement(&set);
+        }
+        if let Some(subtracted) = subtracted {
+            set.difference(&subtracted);
+        }
+        Ok(set)
     }
 
     /// Whether the `-` at the offset `dash`, which is not the first of its
@@ -248,7 +250,7 @@ impl Parser {
     }
 
     /// The end of the range `low-e` after its `-`, which neither a `[` nor
-    /// the end of the group follows: an XML character but `\` and `-`, or a
+    /// the end of the group follows: a character but `\` and `-`, or a
     /// single character escape, no lower than `low`.
     fn range_end(&mut self, low: char) -> Result<char, RegularExpressionError> {
         let start = self.next;
@@ -258,8 +260,7 @@ impl Parser {
                 Escape::Class(_) => return Err(syntax(start)),
             },
             '-' => return Err(syntax(start)),
-            character if is_char(character) => character,
-            _ => return Err(syntax(start)),
+            character => character,
         };
         if high < low {
             Err(syntax(start))
@@ -279,15 +280,23 @@ impl Parser {
             't' => Escape::Character('\t'),
             character @ ('\\' | '|' | '.' | '?' | '*' | '+' | '(' | ')' | '{' | '}' | '-' | '['
             | ']' | '^') => Escape::Character(character),
-            'p' => Escape::Class(self.property()?),
-            'P' => Escape::Class(self.property()?.complement()),
-            letter => Escape::Class(class::multi_character(letter).ok_or_else(|| syntax(start))?),
+            letter => {
+                let set = match letter.to_ascii_lowercase() {
+                    'p' => self.property()?,
+                    letter => class::multi_character(letter).ok_or_else(|| syntax(start))?,
+                };
+                Escape::Class(if letter.is_ascii_uppercase() {
+                    class::complement(&set)
+                } else {
+                    set
+                })
+            }
         })
     }
 
     /// The rest of `catEsc ::= '\p{' charProp '}'` after its `p`, with
     /// `charProp ::= IsCategory | IsBlock`.
-    fn property(&mut self) -> Result<CharacterClass, RegularExpressionError> {
+    fn property(&mut self) -> Result<ClassUnicode, RegularExpressionError> {
         if !self.eat('{') {
             return Err(syntax(self.next));
         }
@@ -347,12 +356,33 @@ fn syntax(position: usize) -> RegularExpressionError {
     RegularExpressionError::Syntax { position }
 }
 
+/// `expressions` as the one that `join` makes of them.
+fn joined(expressions: Vec<RegularExpression>, join: fn(Vec<Hir>) -> Hir) -> RegularExpression {
+    let positions = expressions.iter().map(RegularExpression::positions);
+    RegularExpression {
+        positions: positions.fold(0, usize::saturating_add),
+        hir: join(
+            expressions
+                .into_iter()
+                .map(|expression| expression.hir)
+                .collect(),
+        ),
+    }
+}
+
 /// `atom` repeated from `min` to `max` times, or without end when `max` is
 /// `None`.
 fn repeat(atom: RegularExpression, min: u32, max: Option<u32>) -> RegularExpression {
-    RegularExpression::Repeat {
-        expression: Box::new(atom),
-        min,
-        max,
+    let occurrences = max.unwrap_or(min.saturating_add(1));
+    RegularExpression {
+        positions: usize::try_from(occurrences)
+            .unwrap_or(usize::MAX)
+            .saturating_mul(atom.positions),
+        hir: Hir::repetition(Repetition {
+            min,
+            max,
+            greedy: true,
+            sub: Box::new(atom.hir),
+        }),
     }
 }

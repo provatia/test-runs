@@ -5,7 +5,6 @@ pub(crate) mod changes;
 pub(crate) mod creation;
 pub(crate) mod deletion;
 pub(crate) mod ends;
-pub(crate) mod exposures;
 pub(crate) mod rescorings;
 pub(crate) mod schedules;
 
@@ -38,7 +37,7 @@ macro_rules! delivery_columns {
     () => {
         "delivery_id AS id, title, test_id AS test, test_version, state, review_policy, ends_at,
          end_waits_for_answers, answers_final_when_chosen, time_warning_minutes,
-         exposure_limit_percent, break_seconds, part_schedule, latest_rescoring,
+         break_seconds, part_schedule, latest_rescoring,
          coalesce((SELECT jsonb_agg(jsonb_build_array(latest.item_id, latest.item_version)
                                     ORDER BY latest.item_id)
                    FROM (SELECT DISTINCT ON (item_id) item_id, item_version
@@ -155,11 +154,6 @@ pub(crate) struct Delivery {
     /// are warned.
     #[schema(minimum = 1, maximum = 60)]
     time_warning_minutes: i32,
-    /// The share of its attempts, in per cent, that may draw an item while
-    /// enough others remain, if it has an exposure limit.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[schema(nullable = false, minimum = 1, maximum = 99)]
-    exposure_limit_percent: Option<i32>,
     /// How many seconds the breaks of one attempt may take together, if they
     /// have a limit of their own.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -503,15 +497,6 @@ pub(crate) async fn load(
     .bind(id.uuid())
     .fetch_optional(&mut **transaction)
     .await
-}
-
-impl Delivery {
-    /// Its exposure limit, if it has one.
-    pub(crate) fn exposure_limit(&self) -> Option<provatia_qti_runtime::ExposureLimit> {
-        self.exposure_limit_percent
-            .and_then(|percent| u8::try_from(percent).ok())
-            .and_then(provatia_qti_runtime::ExposureLimit::new)
-    }
 }
 
 /// The delivery `id`, open, in which an attempt is to start. Its row is

@@ -106,10 +106,15 @@ pub struct Claim {
 }
 
 impl Claim {
+    /// When the row was claimed, before anything of it was processed.
+    pub(crate) fn began_at(&self) -> OffsetDateTime {
+        self.held - LEASE
+    }
+
     /// Until when the row may be processed: [`BACKGROUND_TIMEOUT`] after it
     /// was claimed, however long the claim took to commit.
     pub(crate) fn ends_at(&self) -> OffsetDateTime {
-        self.held - LEASE + BACKGROUND_TIMEOUT
+        self.began_at() + BACKGROUND_TIMEOUT
     }
 }
 

@@ -1,0 +1,99 @@
+{
+  "title": "A scheduled test part whose pre-condition is false is passed over when the part before it ends: the session awaits the opening of the part after it, and where none follows it ends at once",
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.159.7 \"qti-pre-condition\" Attribute Description",
+      "quote": "An optional set of conditions evaluated during the test, that determine if this part is to be skipped."
+    }
+  ],
+  "scenarios": ["qti/test-processing#Pre-condition on a scheduled test part"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "partSchedule": [
+      {
+        "testPart": "P1",
+        "opensAt": "2026-01-05T09:00:00Z",
+        "closesAt": "2026-01-05T09:10:00Z"
+      },
+      {
+        "testPart": "P2",
+        "opensAt": "2026-01-05T09:10:00Z",
+        "closesAt": "2026-01-05T09:20:00Z"
+      },
+      {
+        "testPart": "P3",
+        "opensAt": "2026-01-05T09:20:00Z",
+        "closesAt": "2026-01-05T09:30:00Z"
+      },
+      {
+        "testPart": "P4",
+        "opensAt": "2026-01-05T09:30:00Z",
+        "closesAt": "2026-01-05T09:40:00Z"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "state": "awaitingOpening"
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:10:05Z",
+      "input": {
+        "type": "begin"
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "state": "awaitingOpening"
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:20:05Z",
+      "input": {
+        "type": "begin"
+      },
+      "expect": {
+        "test": {
+          "state": "interacting",
+          "position": {
+            "testPart": "P3",
+            "item": "I3"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:20:10Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "state": "closed"
+        }
+      }
+    }
+  ]
+}

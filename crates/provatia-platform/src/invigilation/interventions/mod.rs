@@ -356,21 +356,21 @@ pub(crate) async fn list(
     .await
 }
 
-/// The recorded interventions in `examination`, of the organisation
-/// `transaction` acts for, in no order, but the completion of a moved entry's
-/// attempt, which its move stands for.
+/// The recorded interventions in the attempts of `entries`, of the
+/// organisation `transaction` acts for, in no order, but the completion of a
+/// moved entry's attempt, which its move stands for.
 pub(crate) async fn list_recorded(
     transaction: &mut PgConnection,
-    examination: ExaminationId,
+    entries: &[EntryId],
 ) -> Result<Vec<Intervention>, sqlx::Error> {
     sqlx::query_as(concat!(
         "SELECT ",
         columns!(),
         " FROM interventions
-         WHERE entry_id IN (SELECT entry_id FROM entries WHERE examination_id = $1)
+         WHERE entry_id = ANY($1)
            AND recorded_at IS NOT NULL AND cause IS DISTINCT FROM 'move'"
     ))
-    .bind(examination)
+    .bind(entries)
     .fetch_all(transaction)
     .await
 }

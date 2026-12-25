@@ -1,11 +1,6 @@
 {
   "title": "Ten minutes granted to the current section with 5 minutes remaining leave 15 minutes remaining in it",
-  "features": ["S-2"],
   "sources": [
-    {
-      "document": "QTI 3 Conformance Certification Guide",
-      "section": "A.2 QTI Sections, S-2 Time Limits Section Level"
-    },
     {
       "document": "QTI 3.0.1 information model",
       "section": "7.40.2 \"max-time\" Characteristic Description",

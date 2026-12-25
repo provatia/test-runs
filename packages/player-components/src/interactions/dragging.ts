@@ -105,9 +105,10 @@ export function startsDrag(event: PointerEvent): boolean {
  * `root`: the element captures the pointer, so that its moves and its
  * release reach it wherever the pointer goes, and each is reported to
  * `handlers` with the point, in the viewport, and the elements of `root`
- * under it, and what another pointer does is left out. A mouse, a pen, and a touch drag alike, as Pointer Events
- * report them. A copy of `dragged`, where given, follows the pointer
- * until the drag ends, as a {@link DragPreview} shows it.
+ * under it; what another pointer does is left out. A mouse, a pen, and a touch
+ * drag alike, as Pointer Events report them. A drag whose element leaves the
+ * page, as at a break, is cancelled. A copy of `dragged`, where given, follows
+ * the pointer until the drag ends, as a {@link DragPreview} shows it.
  */
 export function followDrag(
   event: PointerEvent,
@@ -119,33 +120,44 @@ export function followDrag(
   handle.setPointerCapture(event.pointerId);
   const preview =
     dragged === undefined ? undefined : new DragPreview(dragged, event);
+  const ended = new AbortController();
+  const on = (
+    target: EventTarget,
+    type: string,
+    follow: (at: PointerEvent) => void,
+  ) => {
+    target.addEventListener(
+      type,
+      (at) => {
+        if ((at as PointerEvent).pointerId === event.pointerId) {
+          follow(at as PointerEvent);
+        }
+      },
+      { signal: ended.signal },
+    );
+  };
   const pointOf = (at: PointerEvent): DragPoint => ({
     x: at.clientX,
     y: at.clientY,
     stack: root.elementsFromPoint(at.clientX, at.clientY),
   });
-  const moved = (at: PointerEvent) => {
-    if (at.pointerId !== event.pointerId) {
-      return;
-    }
+  const end = () => {
+    ended.abort();
+    preview?.remove();
+  };
+  const cancel = () => {
+    end();
+    handlers.canceled();
+  };
+  on(handle, "pointermove", (at) => {
     preview?.follow(at);
     handlers.moved(pointOf(at));
-  };
-  const finish = (at: PointerEvent) => {
-    if (at.pointerId !== event.pointerId) {
-      return;
-    }
-    handle.removeEventListener("pointermove", moved);
-    handle.removeEventListener("pointerup", finish);
-    handle.removeEventListener("pointercancel", finish);
-    preview?.remove();
-    if (at.type === "pointerup") {
-      handlers.dropped(pointOf(at));
-    } else {
-      handlers.canceled();
-    }
-  };
-  handle.addEventListener("pointermove", moved);
-  handle.addEventListener("pointerup", finish);
-  handle.addEventListener("pointercancel", finish);
+  });
+  on(handle, "pointerup", (at) => {
+    end();
+    handlers.dropped(pointOf(at));
+  });
+  on(handle, "pointercancel", cancel);
+  // Told to the document once the element has left the page.
+  on(document, "lostpointercapture", cancel);
 }

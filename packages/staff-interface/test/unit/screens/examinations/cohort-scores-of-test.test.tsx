@@ -25,6 +25,7 @@ function titled(id: string, title: string): Test {
     outcomes: [],
     parts: [],
     declares_context_variables: false,
+    device_check: "none",
   };
 }
 

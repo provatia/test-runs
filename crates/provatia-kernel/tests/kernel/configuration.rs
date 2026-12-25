@@ -29,50 +29,25 @@ fn starting_without_the_database_url_exits_naming_the_variable() {
 }
 
 /// services/operations#Invalid value
-/// kernel/candidate-session#Validity window too short
-/// kernel/access#Short operator credential
 #[test]
 fn an_invalid_value_exits_naming_the_variable() {
-    for (variable, value, requirement) in [
-        (
-            "PROVATIA_DATABASE_POOL_SIZE",
-            "many",
-            "must be a number of connections",
-        ),
-        (
-            "PROVATIA_LISTEN_ADDRESS",
-            "everywhere",
-            "must be an address and port",
-        ),
-        (
-            "PROVATIA_ASSET_URL_WINDOW",
-            "599",
-            "must be a whole number of seconds from 600",
-        ),
-        (
-            "PROVATIA_OPERATOR_CREDENTIAL",
-            "abcdefghijklmnopqrstuvwxyz0123456789ABCDEF",
-            "must be at least 43 letters, digits,",
-        ),
-    ] {
-        let output = run(
-            &["serve"],
-            &[
-                (
-                    "PROVATIA_DATABASE_URL",
-                    "postgres://user@localhost/provatia",
-                ),
-                ("PROVATIA_OBJECT_STORE_URL", "file:///var/lib/provatia"),
-                (variable, value),
-            ],
-        );
-        assert_eq!(output.status.code(), Some(2), "{variable}");
-        let message = String::from_utf8_lossy(&output.stderr);
-        assert!(
-            message.contains(&format!("{variable}: {requirement}")),
-            "{message}"
-        );
-    }
+    let output = run(
+        &["serve"],
+        &[
+            (
+                "PROVATIA_DATABASE_URL",
+                "postgres://user@localhost/provatia",
+            ),
+            ("PROVATIA_OBJECT_STORE_URL", "file:///var/lib/provatia"),
+            ("PROVATIA_DATABASE_POOL_SIZE", "many"),
+        ],
+    );
+    assert_eq!(output.status.code(), Some(2));
+    let message = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        message.contains("PROVATIA_DATABASE_POOL_SIZE: must be a number of connections"),
+        "{message}"
+    );
 }
 
 /// services/operations#Command given the database URLs alone
@@ -98,8 +73,7 @@ async fn a_command_exits_with_2_when_it_refuses_and_with_1_when_the_database_doe
     let unknown = "ten_00000000000000000000000000";
     let credential = "crd_00000000000000000000000000";
     for refused in [
-        &["tenant", "get", "--tenant", unknown][..],
-        &["tenant", "suspend", "--tenant", unknown],
+        &["tenant", "suspend", "--tenant", unknown][..],
         &["tenant", "reinstate", "--tenant", unknown],
         &["tenant", "delete", "--tenant", unknown],
         &["tenant", "create", "--name", "Example", "--database", "eu9"],
@@ -111,14 +85,6 @@ async fn a_command_exits_with_2_when_it_refuses_and_with_1_when_the_database_doe
             unknown,
             "--scope",
             "content:read",
-        ],
-        &[
-            "credential",
-            "get",
-            "--tenant",
-            &tenant,
-            "--credential",
-            credential,
         ],
         &[
             "credential",

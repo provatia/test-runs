@@ -29,12 +29,12 @@
 -- many minutes before the end of a time limit a candidate is warned, and
 -- answers_final_when_chosen whether the first option a candidate chooses
 -- in a question of one choice is their final answer, and
--- exposure_limit_percent the share of its attempts that may draw an item, NULL for none, and
 -- break_minutes how long the breaks of one attempt may take together, NULL
 -- for no limit, which its delivery is created with; part_schedule holds
 -- when each test part of its test opens and closes, as the API writes it,
 -- an empty array for none, which its delivery is created with and changed
--- to until an attempt starts. linking_items holds the QTI identifiers of
+-- to until an attempt starts; room_hours holds the hours of its rooms, as
+-- the API writes them. linking_items holds the QTI identifiers of
 -- the items it shares with other examinations on purpose, which no warning
 -- of shared items names (`examination_items`). Its candidates start only
 -- with its start code (`start_codes`) where it states start_code_minutes,
@@ -77,10 +77,10 @@ CREATE TABLE examinations (
                                 CHECK (device_check IN ('none', 'sound', 'sound_and_microphone')),
     end_waits_for_answers boolean NOT NULL DEFAULT false,
     answers_final_when_chosen boolean NOT NULL DEFAULT false,
-    exposure_limit_percent integer CHECK (exposure_limit_percent BETWEEN 1 AND 99),
     break_minutes   integer     CHECK (break_minutes BETWEEN 0 AND 1440),
     start_code_minutes integer CHECK (start_code_minutes BETWEEN 5 AND 120),
     part_schedule   jsonb       NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(part_schedule) = 'array'),
+    room_hours      jsonb       NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(room_hours) = 'array'),
     linking_items   text[]      NOT NULL DEFAULT '{}' CHECK (cardinality(linking_items) <= 1000),
     time_warning_minutes integer NOT NULL DEFAULT 5
                          CHECK (time_warning_minutes BETWEEN 1 AND 60),
@@ -153,7 +153,7 @@ GRANT SELECT, INSERT, DELETE,
               candidates_may_cancel, state, delivery_id, end_changes, rescored, suspended,
               context_values, cohort_scores, rank,
               score_board, score_reports, marker_comments_shown, answers_final_when_chosen,
-              exposure_limit_percent, break_minutes, part_schedule, linking_items, device_check,
+              break_minutes, part_schedule, room_hours, linking_items, device_check,
               safe_exam_browser, browser_exam_keys, safe_exam_browser_configuration,
               safe_exam_browser_config_key, start_code_minutes, closed_at)
     ON examinations TO provatia_platform_organization;
@@ -207,8 +207,8 @@ CREATE TABLE entries (
     examination_id      uuid        NOT NULL,
     candidate_record_id uuid        NOT NULL,
     state               text        NOT NULL DEFAULT 'absent' CHECK (state IN (
-                                        'absent', 'waiting', 'admitted', 'completed',
-                                        'withdrawn')),
+                                        'absent', 'waiting', 'admitted', 'refused',
+                                        'completed', 'withdrawn')),
     access_code         bytea,
     access_code_digest  bytea       UNIQUE,
     attempt_id          text,

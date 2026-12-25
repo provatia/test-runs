@@ -172,6 +172,7 @@ fn variables<'r>(result: &'r Json, member: &str) -> Vec<&'r str> {
 }
 
 /// qti/test-processing#Results of a two-item stage
+/// qti/test-processing#Comment on an item of a stage
 ///
 /// The test of interpretation INT-060 of the conformance suite.
 #[test]
@@ -228,18 +229,17 @@ fn the_item_results_follow_the_field_tables_of_the_guide_and_the_binding() {
             &answered["identifier"],
             &answered["sequenceIndex"],
             &answered["sessionStatus"],
-            &answered["datestamp"],
-            &answered["candidateComment"]
+            &answered["datestamp"]
         ),
         (
             &json!("q3"),
             &json!(1),
             &json!("final"),
-            &json!("2026-01-05T09:00:04Z"),
-            &json!("Two answers look right.")
+            &json!("2026-01-05T09:00:04Z")
         ),
         "the time of the submission ends its interaction"
     );
+    assert_eq!(answered.get("candidateComment"), None);
     assert_eq!(variables(answered, "responseVariables"), ["RESPONSE"]);
     assert_eq!(
         variables(answered, "outcomeVariables"),

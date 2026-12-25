@@ -381,8 +381,8 @@ pub(super) async fn list_section_documents(
         .collect())
 }
 
-/// The item versions and the section versions version `version` of `test`
-/// pins, each at every path the test's root holds it at.
+/// The versions of items, section documents, and shared stimuli version
+/// `version` of `test` pins, each at every path the test's root holds it at.
 pub(super) async fn list_held(
     transaction: &mut Transaction,
     test: TestId,
@@ -399,8 +399,7 @@ pub(super) async fn list_held(
                WHERE test_id = $1 AND test_version = $2) pinned
          JOIN content_versions v USING (content_id, version)
          JOIN content_objects o USING (tenant_id, content_id)
-         JOIN content_versions t ON t.tenant_id = v.tenant_id AND t.content_id = $1 AND t.version = $2
-         WHERE o.kind IN ('item', 'section')",
+         JOIN content_versions t ON t.tenant_id = v.tenant_id AND t.content_id = $1 AND t.version = $2",
     )
     .bind(test.uuid())
     .bind(version)

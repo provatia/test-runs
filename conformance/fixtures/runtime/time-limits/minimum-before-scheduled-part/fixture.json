@@ -1,0 +1,71 @@
+{
+  "title": "A move out of a test part is refused before the minimum time of the part has passed, also where the next test part has yet to open, and accepted after it",
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.40.1 \"min-time\" Characteristic Description",
+      "quote": "This is the minimum duration, in seconds, allocated to the test."
+    }
+  ],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "partSchedule": [
+      {
+        "testPart": "P1",
+        "opensAt": "2026-01-05T09:00:00Z",
+        "closesAt": "2026-01-05T09:10:00Z"
+      },
+      {
+        "testPart": "P2",
+        "opensAt": "2026-01-05T09:10:00Z",
+        "closesAt": "2026-01-05T09:20:00Z"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "state": "interacting",
+          "position": {
+            "testPart": "P1",
+            "item": "I1"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:05Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "state": "awaitingOpening",
+          "items": {
+            "I1": {
+              "state": "closed"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

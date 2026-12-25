@@ -11,8 +11,10 @@ mod storage;
 use std::collections::BTreeMap;
 
 use provatia_kernel_client::AttemptId;
+use serde::Serialize;
 use serde_json::json;
 use time::OffsetDateTime;
+use utoipa::ToSchema;
 
 use super::context::ContextValues;
 use crate::id::{CandidateRecordId, EntryId, ExaminationId};
@@ -31,7 +33,7 @@ pub(crate) use self::attempts::{
     update_finalized_at, update_outcomes,
 };
 pub(crate) use self::query::EntryQuery;
-pub(crate) use self::query::{count, count_awaiting, list, list_attempted_by_reference};
+pub(crate) use self::query::{count, count_awaiting, list, list_attempted_by_reference, list_used};
 pub use self::storage::delete;
 pub use self::storage::insert;
 pub use self::storage::load;
@@ -39,11 +41,11 @@ pub use self::storage::update_access_code;
 pub use self::storage::update_numbers;
 pub use self::storage::update_released;
 pub(crate) use self::storage::{
-    EntrySettings, list_access_codes, list_by_attempt, list_candidate_records, list_numbers,
-    list_rooms, list_settings, list_unreleased_kept, list_with_open_attempt, load_by_access_code,
-    load_by_attempt, load_first_release, load_id_by_candidate, load_releaser, load_starting, lock,
-    lock_each, lock_existing, lock_in_state, update_additional_seconds, update_context_values,
-    update_room, update_starting_until, update_state,
+    EntrySettings, count_in_room, list_access_codes, list_by_attempt, list_candidate_records,
+    list_numbers, list_rooms, list_settings, list_unreleased_kept, list_with_open_attempt,
+    load_by_access_code, load_by_attempt, load_first_release, load_id_by_candidate, load_releaser,
+    load_starting, lock, lock_each, lock_existing, lock_in_state, update_additional_seconds,
+    update_context_values, update_room, update_rooms, update_starting_until, update_state,
 };
 
 provatia_api::named_values! {
@@ -57,6 +59,8 @@ provatia_api::named_values! {
         /// The candidate is admitted, and takes their open attempt or starts
         /// one.
         Admitted = "admitted",
+        /// The candidate was refused, and has made no attempt.
+        Refused = "refused",
         /// The candidate's attempt is completed.
         Completed = "completed",
         /// The entry is withdrawn from the examination.
@@ -74,7 +78,7 @@ provatia_api::named_values! {
         "Where an entry stands: `waiting` for admission, also with an attempt open at another \
          computer; admitted with its open attempt `suspended`, its candidate \
          `on_break`, or `writing` it; admitted and \
-         `not_started`; or `absent`, `completed`, or `withdrawn`."
+         `not_started`; or `absent`, `refused`, `completed`, or `withdrawn`."
     ) {
         /// It waits for admission.
         Waiting = "waiting",
@@ -89,6 +93,8 @@ provatia_api::named_values! {
         NotStarted = "not_started",
         /// Its candidate has not entered their access code.
         Absent = "absent",
+        /// Its candidate was refused, and has made no attempt.
+        Refused = "refused",
         /// Its attempt is completed.
         Completed = "completed",
         /// It is withdrawn.
@@ -133,6 +139,16 @@ pub struct Entry {
     pub(crate) room: Option<String>,
     /// When it was added.
     pub(crate) created_at: OffsetDateTime,
+}
+
+/// A room of an examination's entries.
+#[derive(Debug, Serialize, ToSchema, sqlx::FromRow)]
+pub(crate) struct RoomOfEntries {
+    /// Its name.
+    name: String,
+    /// The entries in it, without those withdrawn.
+    #[schema(minimum = 0)]
+    entries: i64,
 }
 
 impl Entry {

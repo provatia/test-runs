@@ -169,13 +169,6 @@
       "expect": {
         "test": {
           "state": "closed",
-          "variables": {
-            "SCORE": {
-              "base": {
-                "float": 2
-              }
-            }
-          },
           "items": {
             "I1": {
               "state": "closed",

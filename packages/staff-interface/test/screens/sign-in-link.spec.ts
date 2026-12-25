@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test";
+import { devices, expect, type Page } from "@playwright/test";
 import { codeAt, stepAt } from "@provatia/platform-testing/authenticator";
 import {
   createAdministrator,
@@ -10,19 +10,41 @@ import {
 } from "@provatia/platform-testing/staff-members";
 
 import { ENGLISH } from "../../src/locales/english.ts";
+import { ALL_ENGLISH, type AllStrings } from "../strings.ts";
 import {
   checkScreen,
   DISPLAY_NAME,
   LANGUAGES,
   test,
+  toastOf,
   uniqueEmailAddress,
 } from "./support.ts";
+
+/** The key the page shows, once it has asked for the code of its app. */
+async function keyOf(page: Page): Promise<string> {
+  return (await page.locator(".staff-key code").textContent()) ?? "";
+}
+
+/** What `page` says of the account that an administrator sets up, in `strings`. */
+function signsInTo(page: Page, { signInLink, roleNames }: AllStrings): string {
+  return signInLink.signsInTo(
+    "Northfield Examinations Board",
+    new URL(page.url()).host,
+    [roleNames.administrator],
+  );
+}
+
+/** Expects `page` to show a screen of a staff session. */
+async function expectSignedIn(page: Page): Promise<void> {
+  await expect(page.locator('header a[href="/account"]')).toBeVisible();
+}
 
 for (const { browserLocale, strings: interfaceStrings } of LANGUAGES) {
   test.describe(`with a browser that prefers ${browserLocale}`, () => {
     test.use({ locale: browserLocale });
 
-    test("a staff member sets a password and enrols with the keyboard alone, each step passing the screen check", async ({
+    /** platform/staff-interface/navigation#First administrator of a tutoring centre */
+    test("a staff member sets a password, enrols, and is signed in with the keyboard alone, each step passing the screen check", async ({
       page,
     }) => {
       const strings = interfaceStrings.signInLink;
@@ -42,19 +64,63 @@ for (const { browserLocale, strings: interfaceStrings } of LANGUAGES) {
         strings.verificationHeading,
       );
       await expect(page.getByRole("heading", { level: 2 })).toBeFocused();
-      const key = (await page.locator(".staff-key code").textContent()) ?? "";
-      await checkScreen(page, interfaceStrings, [key]);
+      const account = signsInTo(page, interfaceStrings);
+      await expect(page.getByText(account)).toBeVisible();
+      const key = await keyOf(page);
+      await checkScreen(page, interfaceStrings, [key, account]);
 
       await page.keyboard.press("Tab");
       await page.keyboard.type(codeAt(key, stepAt(Date.now())));
-      await expect(page.getByRole("heading", { level: 2 })).toHaveText(
-        strings.readyHeading,
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+        interfaceStrings.areas.examinations,
       );
-      await expect(page.getByRole("heading", { level: 2 })).toBeFocused();
-      await checkScreen(page, interfaceStrings);
+      await expectSignedIn(page);
     });
   });
 }
+
+/**
+ * platform/staff-interface/navigation#Invitation opened on a phone
+ * platform/staff-interface/navigation#Browser that copies nothing
+ */
+test("on a phone, the app of the same phone comes first, then the key to copy, and the QR code for another", async ({
+  browser,
+  baseURL,
+}) => {
+  const words = ENGLISH.signInLink;
+  const context = await browser.newContext({
+    ...devices["Pixel 7"],
+    locale: "en",
+    permissions: ["clipboard-read", "clipboard-write"],
+    ...(baseURL === undefined ? {} : { baseURL }),
+  });
+  const page = await context.newPage();
+  await page.goto(createAdministrator(uniqueEmailAddress(), DISPLAY_NAME));
+  await page.locator("input[name=password]").fill(PASSWORD);
+  await page.getByRole("button", { name: words.continue }).tap();
+
+  const opens = page.getByRole("link", { name: words.openApp });
+  await expect(opens).toHaveAttribute("href", /^otpauth:\/\/totp\//);
+  await expect(page.getByAltText(words.qrCode)).toBeHidden();
+  await checkScreen(page, ALL_ENGLISH, [signsInTo(page, ALL_ENGLISH)]);
+  await page.getByRole("button", { name: words.copyKey }).tap();
+  await expect(toastOf(page)).toContainText(words.keyCopied);
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  await page.getByText(words.scanWithAnother).tap();
+  await expect(page.getByAltText(words.qrCode)).toBeVisible();
+  expect((await keyOf(page)).replaceAll(" ", "")).toBe(copied);
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = () => Promise.reject(new Error("refused"));
+  });
+  await page.getByRole("button", { name: words.copyKey }).tap();
+  await expect(toastOf(page)).toContainText(words.keyNotCopied);
+
+  await page
+    .locator("input[name=code]")
+    .fill(codeAt(copied, stepAt(Date.now())));
+  await expectSignedIn(page);
+  await context.close();
+});
 
 test("a password shorter than 15 characters is named beside the field, which takes the focus", async ({
   page,
@@ -112,7 +178,7 @@ test("a code the key does not give now is refused, and the enrolment waits for a
   await page.goto(createAdministrator(uniqueEmailAddress(), DISPLAY_NAME));
   await page.locator("input[name=password]").fill(PASSWORD);
   await page.locator("input[name=password]").press("Enter");
-  const key = (await page.locator(".staff-key code").textContent()) ?? "";
+  const key = await keyOf(page);
   const wrong = codeAt(key, stepAt(Date.now()) + 5);
   await page.locator("input[name=code]").fill(wrong);
   const refusal = page.getByRole("alert");
@@ -121,23 +187,23 @@ test("a code the key does not give now is refused, and the enrolment waits for a
   await page.locator("input[name=code]").press("Enter");
   await expect(refusal).toHaveText(ENGLISH.signInLink.codeNotAccepted);
   await page.locator("input[name=code]").fill(codeAt(key, stepAt(Date.now())));
-  await expect(page.getByRole("heading", { level: 2 })).toHaveText(
-    ENGLISH.signInLink.readyHeading,
-  );
+  await expectSignedIn(page);
 });
 
 /** platform/staff-interface/navigation#Enrolment whose answer is lost */
-test("a code sent again after its answer was lost finds the sign-in ready", async ({
+test("a code sent again after its answer was lost leads to the sign-in", async ({
   page,
 }) => {
   await page.goto(createAdministrator(uniqueEmailAddress(), DISPLAY_NAME));
   await page.locator("input[name=password]").fill(PASSWORD);
   await page.locator("input[name=password]").press("Enter");
-  const key = (await page.locator(".staff-key code").textContent()) ?? "";
+  const key = await keyOf(page);
   await page.route(
     "**/v1/sign-in-link/enrollment/confirmation",
     async (route) => {
       expect((await route.fetch()).ok()).toBe(true);
+      // The cookie of the staff session is lost with the answer.
+      await page.context().clearCookies();
       await route.abort();
     },
     { times: 1 },
@@ -146,10 +212,10 @@ test("a code sent again after its answer was lost finds the sign-in ready", asyn
   await expect(page.getByRole("alert")).toHaveText(ENGLISH.unavailable);
 
   await page
-    .getByRole("button", { name: ENGLISH.signInLink.confirm })
+    .getByRole("button", { name: ENGLISH.signIn.submit })
     .press("Enter");
-  await expect(page.getByRole("heading", { level: 2 })).toHaveText(
-    ENGLISH.signInLink.readyHeading,
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    ENGLISH.signIn.title,
   );
 });
 
@@ -158,11 +224,9 @@ test("an invitation link used up is refused", async ({ page }) => {
   await page.goto(link);
   await page.locator("input[name=password]").fill(PASSWORD);
   await page.locator("input[name=password]").press("Enter");
-  const key = (await page.locator(".staff-key code").textContent()) ?? "";
-  await page.locator("input[name=code]").fill(codeAt(key, stepAt(Date.now())));
-  await expect(page.getByRole("heading", { level: 2 })).toHaveText(
-    ENGLISH.signInLink.readyHeading,
-  );
+  const code = codeAt(await keyOf(page), stepAt(Date.now()));
+  await page.locator("input[name=code]").fill(code);
+  await expectSignedIn(page);
 
   // A new page, as the link opened again in a browser loads one.
   await page.goto("about:blank");
@@ -192,9 +256,7 @@ test("a reset link's page sets a password and enrols again", async ({
   expect(new URL(page.url()).pathname).toBe("/reset");
   await page.locator("input[name=password]").fill(PASSWORD);
   await page.locator("input[name=password]").press("Enter");
-  const key = (await page.locator(".staff-key code").textContent()) ?? "";
-  await page.locator("input[name=code]").fill(codeAt(key, stepAt(Date.now())));
-  await expect(page.getByRole("heading", { level: 2 })).toHaveText(
-    ENGLISH.signInLink.readyHeading,
-  );
+  const code = codeAt(await keyOf(page), stepAt(Date.now()));
+  await page.locator("input[name=code]").fill(code);
+  await expectSignedIn(page);
 });

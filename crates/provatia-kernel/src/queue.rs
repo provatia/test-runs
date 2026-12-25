@@ -1,20 +1,19 @@
 //! The queues of background work, and the worker that processes the rows of
 //! one queue on one database.
 //!
-//! A worker claims one row at a time, for a lease, through a function that
-//! returns only the row's tenant and identifier, and then processes it in
-//! transactions of that tenant; the worker of a [`PartitionedQueue`]
-//! processes several rows at once, a bounded number of each key. A lease
-//! that ends before its row is processed, as when the worker's instance
-//! stops, lets a worker of any instance claim the row again, so every row is
-//! processed at least once and each step of its processing is written to be
-//! repeated. A lease is measured by PostgreSQL's clock, as every time of the
-//! kernel is, so that all instances agree when it ends. A worker of an instance
-//! that stops claims no more rows, and releases each row it holds when the
-//! instance cannot wait for it any longer, so that another instance claims
-//! it at once. A row whose processing fails is held back for a wait that
-//! doubles with each failure in a row, from [`FIRST_WAIT`] up to
-//! [`MAX_WAIT`].
+//! A worker claims rows for a lease, through a function that returns only
+//! the tenant, the identifier, and the key of each, and then processes each
+//! in transactions of its tenant. A lease that ends before its row is
+//! processed, as when the worker's instance is lost, lets a worker of any
+//! instance claim the row again, so every row is processed at least once and
+//! each step of its processing is written to be repeated. A lease is measured
+//! by PostgreSQL's clock, as every time of the kernel is, so that all
+//! instances agree when it ends. A worker of an instance that stops claims no
+//! more rows, and releases each row it holds when the instance cannot wait
+//! for it any longer, so that another instance claims it at once. A row whose
+//! processing fails is held back for a wait that doubles with each failure in
+//! a row, from [`FIRST_WAIT`] up to [`MAX_WAIT`], and then processed beside
+//! the rows that did not fail, so that it holds up none of them.
 
 use std::collections::HashMap;
 use std::panic::AssertUnwindSafe;
@@ -26,14 +25,17 @@ use opentelemetry::metrics::Counter;
 use opentelemetry::{KeyValue, global};
 use provatia_service::log;
 use provatia_service::telemetry::SCOPE;
-use serde_json::json;
+use serde_json::{Value, json};
+use sqlx::AssertSqlSafe;
 use time::OffsetDateTime;
 use tokio::sync::watch;
 use tokio::task::{Id, JoinHandle, JoinSet};
 use tokio::time::Instant;
 use uuid::Uuid;
 
-use crate::database::{Database, directory_transaction, tenant_transaction, unless_server_gone};
+use crate::database::{
+    Database, Transaction, directory_transaction, tenant_transaction, unless_server_gone,
+};
 use crate::id::TenantId;
 
 /// How often a worker looks for a row to claim when it found none: work
@@ -48,10 +50,11 @@ pub(crate) const LEASE: time::Duration = time::Duration::seconds(60);
 const FIRST_WAIT: time::Duration = time::Duration::seconds(1);
 
 /// The longest wait before a row whose processing keeps failing is claimed
-/// again: a deadline whose processing failed is applied at most this long
-/// after the failure's cause ends, which delays a candidate's completion
-/// by little, while a row that always fails is processed 4 times a minute.
-const MAX_WAIT: time::Duration = time::Duration::seconds(16);
+/// again, as long as that of the assessment platform's queue, so that one
+/// alarm serves both. Work goes on at most this long after the cause of its
+/// failures ends, and at most as long as it lasted, while a row that always
+/// fails is processed 15 times an hour.
+const MAX_WAIT: time::Duration = time::Duration::minutes(4);
 
 /// The rows whose processing failed, by queue.
 static FAILURES: LazyLock<Counter<u64>> = LazyLock::new(|| {
@@ -61,29 +64,21 @@ static FAILURES: LazyLock<Counter<u64>> = LazyLock::new(|| {
         .build()
 });
 
-/// A queue of background work, whose rows a [`Worker`] claims and
-/// processes.
+/// The table of a queue. Whatever the work of a row is, its `claimed_until`
+/// says until when no worker claims it, and its `processing_failures` how
+/// many times in a row its processing failed.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct QueueTable {
+    /// The table's name, by which logs and metrics name the queue.
+    pub(crate) name: &'static str,
+    /// The column that identifies a row.
+    pub(crate) id: &'static str,
+}
+
+/// A queue of background work, whose rows a [`Worker`] claims and processes.
 pub(crate) trait Queue: Send + Sync + 'static {
-    /// The queue's name, in logs and metrics.
-    const NAME: &'static str;
-
-    /// The statement that claims one row: it binds the lease as `$1`, and
-    /// returns the row's tenant, its identifier, and the end of the claim, or
-    /// no row when none is due.
-    const CLAIM: &'static str;
-
-    /// The statement that releases a row: it binds the row as `$1` and the
-    /// end of the lease held as `$2`, and ends the claim only while the row
-    /// is held until `$2`.
-    const RELEASE: &'static str;
-
-    /// The statement that holds back a row whose processing failed: it
-    /// binds the row as `$1`, the end of the lease held as `$2`,
-    /// [`FIRST_WAIT`] as `$3`, and [`MAX_WAIT`] as `$4`, and, only while the
-    /// row is held until `$2`, counts the failure and holds the row for `$3`
-    /// doubled for each earlier failure in a row, at most `$4`, returning the
-    /// failures counted.
-    const FAIL: &'static str;
+    /// The table that holds the rows.
+    const TABLE: QueueTable;
 
     /// Processes the row `lease` holds, on `database`.
     fn process(
@@ -93,68 +88,136 @@ pub(crate) trait Queue: Send + Sync + 'static {
     ) -> impl Future<Output = Result<(), ProcessingFailure>> + Send;
 }
 
-/// A queue whose rows each have a key, such as the CAT engine a call goes
-/// to, and which a worker processes concurrently: at most
-/// [`Self::AT_ONCE`] rows at once, of which at most [`Self::PER_KEY`] share
-/// a key, so that rows of one key that take long hold no others. Its
-/// [`Queue::CLAIM`] also binds as `$2` the keys at their bound, whose rows
-/// it does not claim, and returns the row's key after the end of the claim.
-pub(crate) trait PartitionedQueue: Queue {
-    /// The rows a worker processes at once.
-    const AT_ONCE: usize;
-    /// The rows of one key a worker processes at once.
-    const PER_KEY: usize;
-}
-
 /// A claim on a row of a queue, which its worker extends while it
 /// processes the row.
 #[derive(Debug)]
 pub(crate) struct Lease {
     /// The tenant the row belongs to.
     pub(crate) tenant: TenantId,
-    /// The row's identifier: an attempt, or a bulk job.
+    /// The row's identifier: that of an attempt, a delivery, a bulk job, or
+    /// a call to a CAT engine.
     pub(crate) row: Uuid,
+    /// The table that holds the row.
+    table: QueueTable,
     /// When the lease ends, as stored.
     held: OffsetDateTime,
 }
 
+/// Each statement binds the end of the lease, so that it changes only a row
+/// the lease still holds, and is built from the names in a [`QueueTable`],
+/// which the kernel's own code gives.
 impl Lease {
-    /// The lease on the row `row` of `tenant` that a statement claimed
-    /// until `held`, as the statement stored it.
-    pub(crate) fn of(tenant: TenantId, row: Uuid, held: OffsetDateTime) -> Self {
-        Self { tenant, row, held }
+    /// The lease on the row `row` of `tenant` in `table`, claimed until
+    /// `held`, as stored.
+    pub(crate) fn of(
+        table: QueueTable,
+        (tenant, row): (TenantId, Uuid),
+        held: OffsetDateTime,
+    ) -> Self {
+        Self {
+            tenant,
+            row,
+            table,
+            held,
+        }
     }
 
-    /// When the lease ends, as stored, which a statement that releases the
-    /// row binds so that it releases only a row the lease still holds.
+    /// When the lease ends, as stored, for a statement on the row that only
+    /// its queue has.
     pub(crate) fn held(&self) -> OffsetDateTime {
         self.held
     }
 
     /// Extends the lease by [`LEASE`] from now, in a transaction of its
-    /// tenant on `database`, if it still holds the row; whether it did. The
-    /// new end is kept once the transaction commits, so that a statement
-    /// that releases the row binds the end stored. `statement` updates the
-    /// row's queue: it binds the row as `$1`, the end of the lease held as
-    /// `$2`, and [`LEASE`] as `$3`, changes the row only while it is held
-    /// until `$2`, and returns the new end.
-    pub(crate) async fn extend(
-        &mut self,
-        database: &Database,
-        statement: &'static str,
-    ) -> Result<bool, sqlx::Error> {
+    /// tenant on `database`; whether it still held the row. The new end is
+    /// kept once the transaction commits, as it is stored then.
+    pub(crate) async fn extend(&mut self, database: &Database) -> Result<bool, sqlx::Error> {
+        let QueueTable { name, id } = self.table;
         let mut transaction = tenant_transaction(database, self.tenant).await?;
-        let extended: Option<OffsetDateTime> = sqlx::query_scalar(statement)
-            .bind(self.row)
-            .bind(self.held)
-            .bind(LEASE)
-            .fetch_optional(&mut *transaction)
-            .await?;
+        let extended: Option<OffsetDateTime> = sqlx::query_scalar(AssertSqlSafe(format!(
+            "UPDATE {name} SET claimed_until = now() + $3
+             WHERE {id} = $1 AND claimed_until = $2
+             RETURNING claimed_until"
+        )))
+        .bind(self.row)
+        .bind(self.held)
+        .bind(LEASE)
+        .fetch_optional(&mut *transaction)
+        .await?;
         transaction.commit().await?;
         if let Some(held) = extended {
             self.held = held;
         }
         Ok(extended.is_some())
+    }
+
+    /// Lets go of the row in `transaction`, so that a worker of any instance
+    /// claims it at once; whether the lease still held it.
+    pub(crate) async fn release(&self, transaction: &mut Transaction) -> Result<bool, sqlx::Error> {
+        let QueueTable { name, id } = self.table;
+        let statement = format!(
+            "UPDATE {name} SET claimed_until = NULL WHERE {id} = $1 AND claimed_until = $2"
+        );
+        self.change(transaction, statement).await
+    }
+
+    /// Deletes the row, whose work is done, in `transaction`; whether the
+    /// lease still held it.
+    pub(crate) async fn delete(&self, transaction: &mut Transaction) -> Result<bool, sqlx::Error> {
+        let QueueTable { name, id } = self.table;
+        let statement = format!("DELETE FROM {name} WHERE {id} = $1 AND claimed_until = $2");
+        self.change(transaction, statement).await
+    }
+
+    /// Holds back the row, whose processing failed, for [`FIRST_WAIT`]
+    /// doubled for each earlier failure in a row, at most [`MAX_WAIT`], in a
+    /// transaction of its tenant on `database`; returns its failures in a
+    /// row, or `None` when another claim holds it.
+    async fn hold_back(&self, database: &Database) -> Result<Option<i32>, sqlx::Error> {
+        let QueueTable { name, id } = self.table;
+        let mut transaction = tenant_transaction(database, self.tenant).await?;
+        let failures: Option<i32> = sqlx::query_scalar(AssertSqlSafe(format!(
+            "UPDATE {name}
+             SET processing_failures = processing_failures + 1,
+                 claimed_until = now() + least($3 * power(2, least(processing_failures, 30)), $4)
+             WHERE {id} = $1 AND claimed_until = $2
+             RETURNING processing_failures"
+        )))
+        .bind(self.row)
+        .bind(self.held)
+        .bind(FIRST_WAIT)
+        .bind(MAX_WAIT)
+        .fetch_optional(&mut *transaction)
+        .await?;
+        transaction.commit().await?;
+        Ok(failures)
+    }
+
+    /// Runs `statement`, which binds the row as `$1` and the end of the lease
+    /// as `$2`, in `transaction`; whether it changed the row.
+    async fn change(
+        &self,
+        transaction: &mut Transaction,
+        statement: String,
+    ) -> Result<bool, sqlx::Error> {
+        let changed = sqlx::query(AssertSqlSafe(statement))
+            .bind(self.row)
+            .bind(self.held)
+            .execute(&mut **transaction)
+            .await?
+            .rows_affected();
+        Ok(changed > 0)
+    }
+
+    /// Logs the error `message` about the row, with what names the row and
+    /// `more`.
+    fn log(&self, message: &str, more: impl IntoIterator<Item = (&'static str, Value)>) {
+        let fields = [
+            ("queue", json!(self.table.name)),
+            ("tenant", json!(self.tenant)),
+            ("row", json!(self.row)),
+        ];
+        log::error(message, fields.into_iter().chain(more));
     }
 }
 
@@ -177,36 +240,9 @@ pub(crate) enum Work {
 pub(crate) struct Worker(Mutex<Option<JoinHandle<()>>>);
 
 impl Worker {
-    /// Starts processing the rows of `queue` on `database`, as `work`
-    /// says.
+    /// Starts processing the rows of `queue` on `database`, as `work` says.
+    /// The tasks that process them stop with the worker.
     pub(crate) fn start<Q: Queue>(
-        database: Database,
-        queue: Q,
-        mut work: watch::Receiver<Work>,
-    ) -> Self {
-        let task = tokio::spawn(async move {
-            while *work.borrow() == Work::Claim {
-                match claim::<Q>(&database).await {
-                    Ok(Some(mut lease)) => {
-                        if !process(&queue, &database, &mut lease, &mut work).await {
-                            return;
-                        }
-                    }
-                    Ok(None) => idle(&mut work).await,
-                    Err(error) => {
-                        log_unclaimed::<Q>(&error);
-                        idle(&mut work).await;
-                    }
-                }
-            }
-        });
-        Self(Mutex::new(Some(task)))
-    }
-
-    /// Starts processing the rows of `queue` on `database`, several at
-    /// once, as [`PartitionedQueue`] bounds them, and as `work` says. The
-    /// tasks that process them stop with the worker.
-    pub(crate) fn start_partitioned<Q: PartitionedQueue>(
         database: Database,
         queue: Q,
         mut work: watch::Receiver<Work>,
@@ -215,32 +251,30 @@ impl Worker {
         let task = tokio::spawn(async move {
             let mut running = Running::default();
             while *work.borrow() == Work::Claim {
-                if running.tasks.len() >= Q::AT_ONCE {
-                    running.join_next().await;
-                    continue;
-                }
-                match claim_partitioned::<Q>(&database, &running.busy(Q::PER_KEY)).await {
-                    Ok(Some((mut lease, key))) => {
-                        let (queue, database) = (Arc::clone(&queue), database.clone());
-                        let mut work = work.clone();
-                        let task = running.tasks.spawn(async move {
-                            process(&*queue, &database, &mut lease, &mut work).await;
-                        });
-                        *running.counts.entry(key.clone()).or_default() += 1;
-                        running.keys.insert(task.id(), key);
-                    }
-                    Ok(None) => {
-                        // A row's end may free its key, whose rows are then
-                        // claimed at once.
-                        tokio::select! {
-                            () = idle(&mut work) => {}
-                            () = running.join_next(), if !running.tasks.is_empty() => {}
+                let keys: Vec<&str> = running.keys.values().map(String::as_str).collect();
+                match claim::<Q>(&database, &keys).await {
+                    Ok(claimed) => {
+                        for (mut lease, key) in claimed {
+                            let (queue, database) = (Arc::clone(&queue), database.clone());
+                            let mut work = work.clone();
+                            let task = running.tasks.spawn(async move {
+                                process(&*queue, &database, &mut lease, &mut work).await;
+                            });
+                            running.keys.insert(task.id(), key);
                         }
                     }
-                    Err(error) => {
-                        log_unclaimed::<Q>(&error);
-                        idle(&mut work).await;
-                    }
+                    Err(error) => log::error(
+                        "a queue's rows were not claimed",
+                        [
+                            ("queue", json!(Q::TABLE.name)),
+                            ("error", json!(log::chain(&error))),
+                        ],
+                    ),
+                }
+                // A row that ends lets the next of its key be claimed at once.
+                tokio::select! {
+                    () = idle(&mut work) => {}
+                    () = running.join_next(), if !running.tasks.is_empty() => {}
                 }
             }
             // Each row held is processed, or released once abandoned.
@@ -272,40 +306,20 @@ impl Drop for Worker {
     }
 }
 
-/// The rows a worker of a [`PartitionedQueue`] processes, each in a task
-/// of its own, by key.
+/// The rows a worker processes, each in a task of its own.
 #[derive(Default)]
 struct Running {
     tasks: JoinSet<()>,
     /// The key of each task's row.
     keys: HashMap<Id, String>,
-    /// The tasks of each key.
-    counts: HashMap<String, usize>,
 }
 
 impl Running {
-    /// The keys with `bound` rows processed.
-    fn busy(&self, bound: usize) -> Vec<String> {
-        self.counts
-            .iter()
-            .filter(|(_, count)| **count >= bound)
-            .map(|(key, _)| key.clone())
-            .collect()
-    }
-
     /// Waits until a task ends, and lets go of its key.
     async fn join_next(&mut self) {
-        let Some(joined) = self.tasks.join_next_with_id().await else {
-            return;
-        };
-        let id = joined.map_or_else(|error| error.id(), |(id, ())| id);
-        if let Some(key) = self.keys.remove(&id)
-            && let Some(count) = self.counts.get_mut(&key)
-        {
-            *count -= 1;
-            if *count == 0 {
-                self.counts.remove(&key);
-            }
+        if let Some(joined) = self.tasks.join_next_with_id().await {
+            self.keys
+                .remove(&joined.map_or_else(|error| error.id(), |(id, ())| id));
         }
     }
 }
@@ -351,66 +365,54 @@ impl From<object_store::Error> for ProcessingFailure {
     }
 }
 
-/// Claims a row of `Q` on `database` for [`LEASE`], if one is due.
-async fn claim<Q: Queue>(database: &Database) -> Result<Option<Lease>, sqlx::Error> {
-    let claiming = async {
-        let mut transaction = directory_transaction(database).await?;
-        let claimed: Option<(Uuid, Uuid, OffsetDateTime)> = sqlx::query_as(Q::CLAIM)
-            .bind(LEASE)
-            .fetch_optional(&mut *transaction)
-            .await?;
-        transaction.commit().await?;
-        Ok::<_, sqlx::Error>(claimed)
-    };
-    let claimed = unless_server_gone(claiming).await?;
-    Ok(claimed.map(|(tenant, row, held)| Lease {
-        tenant: TenantId::from(tenant),
-        row,
-        held,
-    }))
-}
-
-/// Claims a row of `Q` on `database` for [`LEASE`], if one is due whose
-/// key is none of `busy`; returns its lease and key.
-async fn claim_partitioned<Q: PartitionedQueue>(
+/// Claims for [`LEASE`] the rows of `Q` due on `database` that a worker may
+/// process beside those of the keys `running`: a bounded number of each key,
+/// such as those that failed, or those of one CAT engine. The function of the
+/// queue's table returns the tenant, the identifier, the end of the claim,
+/// and the key of each row; this returns the lease and the key of each.
+async fn claim<Q: Queue>(
     database: &Database,
-    busy: &[String],
-) -> Result<Option<(Lease, String)>, sqlx::Error> {
+    running: &[&str],
+) -> Result<Vec<(Lease, String)>, sqlx::Error> {
+    let name = Q::TABLE.name;
     let claiming = async {
         let mut transaction = directory_transaction(database).await?;
-        let claimed: Option<(Uuid, Uuid, OffsetDateTime, String)> = sqlx::query_as(Q::CLAIM)
-            .bind(LEASE)
-            .bind(busy)
-            .fetch_optional(&mut *transaction)
-            .await?;
+        let claimed: Vec<(Uuid, Uuid, OffsetDateTime, String)> = sqlx::query_as(AssertSqlSafe(
+            format!("SELECT * FROM provatia_claim_{name}(now(), $1, $2)"),
+        ))
+        .bind(LEASE)
+        .bind(running)
+        .fetch_all(&mut *transaction)
+        .await?;
         transaction.commit().await?;
         Ok::<_, sqlx::Error>(claimed)
     };
-    let claimed = unless_server_gone(claiming).await?;
-    Ok(claimed.map(|(tenant, row, held, key)| (Lease::of(TenantId::from(tenant), row, held), key)))
+    Ok(unless_server_gone(claiming)
+        .await?
+        .into_iter()
+        .map(|(tenant, row, held, key)| {
+            let lease = Lease::of(Q::TABLE, (TenantId::from(tenant), row), held);
+            (lease, key)
+        })
+        .collect())
 }
 
 /// Processes the row of `Q` that `lease` holds on `database`, reporting a
-/// failure, or releases it unprocessed once `work` says to abandon it;
-/// whether it was processed.
+/// failure, or releases it unprocessed once `work` says to abandon it.
 async fn process<Q: Queue>(
     queue: &Q,
     database: &Database,
     lease: &mut Lease,
     work: &mut watch::Receiver<Work>,
-) -> bool {
+) {
     tokio::select! {
         processed = caught(unless_server_gone(queue.process(database, lease))) => {
             if let Err(failure) = processed {
-                let failures = back_off::<Q>(database, lease).await;
-                report::<Q>(lease, &failure, failures);
+                let failures = back_off(database, lease).await;
+                report(lease, &failure, failures);
             }
-            true
         }
-        () = until(work, Work::Abandon) => {
-            release::<Q>(database, lease).await;
-            false
-        }
+        () = until(work, Work::Abandon) => release(database, lease).await,
     }
 }
 
@@ -427,65 +429,34 @@ async fn caught(
         .unwrap_or(Err(ProcessingFailure::Panicked))
 }
 
-/// Logs `failure`, that of the row of `Q` that `lease` holds, with the row's
-/// failures in a row when they were counted, and counts it.
-fn report<Q: Queue>(lease: &Lease, failure: &ProcessingFailure, failures: Option<i32>) {
-    let mut fields = vec![
-        ("queue", json!(Q::NAME)),
-        ("tenant", json!(lease.tenant)),
-        ("row", json!(lease.row)),
-        ("failures", json!(failures)),
-    ];
-    if let Some(cause) = failure.cause() {
-        fields.push(("error", json!(log::chain(cause))));
-    }
-    log::error("a queued row was not processed", fields);
-    FAILURES.add(1, &[KeyValue::new("provatia.queue", Q::NAME)]);
+/// Logs `failure`, that of the row `lease` holds, with the row's failures in
+/// a row when they were counted, and counts it.
+fn report(lease: &Lease, failure: &ProcessingFailure, failures: Option<i32>) {
+    let cause = failure
+        .cause()
+        .map(|cause| ("error", json!(log::chain(cause))));
+    lease.log(
+        "a queued row was not processed",
+        [("failures", json!(failures))].into_iter().chain(cause),
+    );
+    FAILURES.add(1, &[KeyValue::new("provatia.queue", lease.table.name)]);
 }
 
-/// Holds back the row of `Q` that `lease` holds on `database`, as
-/// [`Queue::FAIL`] states, and returns its failures in a row; none when
-/// another claim holds the row or the database failed, which is logged,
-/// and after which the row is claimed again once the lease ends.
-async fn back_off<Q: Queue>(database: &Database, lease: &Lease) -> Option<i32> {
-    let held = async {
-        let mut transaction = tenant_transaction(database, lease.tenant).await?;
-        let failures: Option<i32> = sqlx::query_scalar(Q::FAIL)
-            .bind(lease.row)
-            .bind(lease.held)
-            .bind(FIRST_WAIT)
-            .bind(MAX_WAIT)
-            .fetch_optional(&mut *transaction)
-            .await?;
-        transaction.commit().await?;
-        Ok::<_, sqlx::Error>(failures)
-    };
-    match unless_server_gone(held).await {
+/// Holds back the row `lease` holds on `database`, and returns its failures
+/// in a row; none when another claim holds the row or the database failed,
+/// which is logged, and after which the row is claimed again once the lease
+/// ends.
+async fn back_off(database: &Database, lease: &Lease) -> Option<i32> {
+    match unless_server_gone(lease.hold_back(database)).await {
         Ok(failures) => failures,
         Err(error) => {
-            log::error(
+            lease.log(
                 "a queued row whose processing failed was not held back",
-                [
-                    ("queue", json!(Q::NAME)),
-                    ("tenant", json!(lease.tenant)),
-                    ("row", json!(lease.row)),
-                    ("error", json!(log::chain(&error))),
-                ],
+                [("error", json!(log::chain(&error)))],
             );
             None
         }
     }
-}
-
-/// Logs that the rows of `Q` were not claimed, for `error`.
-fn log_unclaimed<Q: Queue>(error: &sqlx::Error) {
-    log::error(
-        "a queue's rows were not claimed",
-        [
-            ("queue", json!(Q::NAME)),
-            ("error", json!(log::chain(error))),
-        ],
-    );
 }
 
 /// Waits until `work` is `expected`, or forever once its sender is gone,
@@ -502,28 +473,18 @@ async fn idle(work: &mut watch::Receiver<Work>) {
     let _ = tokio::time::timeout(POLL_INTERVAL, work.wait_for(|work| *work != Work::Claim)).await;
 }
 
-/// Releases the row of `Q` that `lease` holds on `database`, so that a
-/// worker of any instance claims it again at once. A failure is logged, and
+/// Releases the row `lease` holds on `database`. A failure is logged, and
 /// the row is claimed again once the lease ends.
-async fn release<Q: Queue>(database: &Database, lease: &Lease) {
+async fn release(database: &Database, lease: &Lease) {
     let released = async {
         let mut transaction = tenant_transaction(database, lease.tenant).await?;
-        sqlx::query(Q::RELEASE)
-            .bind(lease.row)
-            .bind(lease.held)
-            .execute(&mut *transaction)
-            .await?;
+        lease.release(&mut transaction).await?;
         transaction.commit().await
     };
     if let Err(error) = unless_server_gone(released).await {
-        log::error(
+        lease.log(
             "a queued row was not released",
-            [
-                ("queue", json!(Q::NAME)),
-                ("tenant", json!(lease.tenant)),
-                ("row", json!(lease.row)),
-                ("error", json!(log::chain(&error))),
-            ],
+            [("error", json!(log::chain(&error)))],
         );
     }
 }

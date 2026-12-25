@@ -21,12 +21,12 @@ use std::{fmt, fs, io};
 
 use axum::body::{Body, Bytes};
 use futures_util::{Stream, StreamExt, TryStreamExt};
-use object_store::aws::AmazonS3Builder;
+use object_store::aws::{AmazonS3, AmazonS3Builder};
 use object_store::local::LocalFileSystem;
 use object_store::path::Path;
 use object_store::{
-    ClientOptions, GetOptions, ObjectMeta, ObjectStore as Store, ObjectStoreExt, PutPayload,
-    WriteMultipart,
+    BackoffConfig, ClientOptions, GetOptions, ObjectMeta, ObjectStore as Store, ObjectStoreExt,
+    PutPayload, RetryConfig, WriteMultipart,
 };
 use thiserror::Error;
 use time::OffsetDateTime;
@@ -49,9 +49,23 @@ pub(crate) const MAX_UPLOAD_BYTES: usize = (UPLOAD_PARTS_IN_FLIGHT + 1) * UPLOAD
 /// The prefix whose listing shows that the service of a bucket answers and
 /// has the bucket. No object is under it, since every object lies under
 /// `tenants/`.
-const READINESS_PROBE: &str = "readiness";
-/// The longest a request to an S3-compatible service takes to connect.
-const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+const PROBE: &str = "probe";
+/// The longest a request to an S3-compatible service takes to connect, and a
+/// read or the beginning of an upload to be answered: as long as a request
+/// waits for a connection to a database. A part of an upload may take longer
+/// to send when many candidates upload at once, and has [`TOTAL_TIMEOUT`].
+const ANSWER_TIMEOUT: Duration = Duration::from_secs(10);
+/// How a request that an S3-compatible service refuses or fails is repeated:
+/// for 5 s, so that its cause is logged before [`ANSWER_TIMEOUT`] ends it.
+const REPEATS: RetryConfig = RetryConfig {
+    backoff: BackoffConfig {
+        init_backoff: Duration::from_millis(100),
+        max_backoff: Duration::from_secs(1),
+        base: 2.0,
+    },
+    max_retries: 10,
+    retry_timeout: Duration::from_secs(5),
+};
 /// The longest a request to an S3-compatible service takes in all, its body
 /// included: 600 s, in which an asset of 100 MB, the largest, reaches the
 /// reference device of `specs/player/performance` at its 1.6 Mbit/s, since
@@ -154,13 +168,13 @@ pub struct Storage {
 }
 
 impl Storage {
-    /// Opens the configured object store.
+    /// Opens the configured object store, once it has answered.
     ///
     /// # Errors
     ///
     /// Returns why it cannot be opened, as when its directory does not
-    /// exist.
-    pub fn open(store: &ObjectStore) -> Result<Self, StorageOpenError> {
+    /// exist, or its service does not answer or has no such bucket.
+    pub async fn open(store: &ObjectStore) -> Result<Self, StorageOpenError> {
         match store {
             ObjectStore::Filesystem(directory) => LocalFileSystem::new_with_prefix(directory)
                 .map(|store| Self {
@@ -171,47 +185,26 @@ impl Storage {
                     location: directory.display().to_string(),
                     error,
                 }),
-            ObjectStore::S3(bucket) => s3(bucket)
-                .build()
-                .map(|store| Self {
-                    store: Arc::new(store),
-                    directory: None,
-                })
-                .map_err(|error| StorageOpenError {
-                    location: format!("{}/{}", bucket.endpoint, bucket.bucket),
-                    error,
-                }),
+            ObjectStore::S3(bucket) => {
+                Self::open_bucket(bucket)
+                    .await
+                    .map_err(|error| StorageOpenError {
+                        location: format!("{}/{}", bucket.endpoint, bucket.bucket),
+                        error,
+                    })
+            }
         }
     }
 
-    /// Checks that the object store is reachable: that the directory of a
-    /// filesystem object store exists, or that the service of a bucket
-    /// lists it; the retrieval of an absent object is answered alike by a
-    /// service without the bucket.
-    ///
-    /// # Errors
-    ///
-    /// Returns why it is not reachable.
-    pub(crate) async fn check_reachable(&self) -> Result<(), object_store::Error> {
-        let Some(directory) = &self.directory else {
-            let prefix = Path::from(READINESS_PROBE);
-            return self
-                .store
-                .list_with_delimiter(Some(&prefix))
-                .await
-                .map(|_| ());
-        };
-        let directory = Arc::clone(directory);
-        let found = tokio::task::spawn_blocking(move || fs::metadata(&directory))
-            .await
-            .map_err(|error| object_store::Error::JoinError { source: error })?;
-        match found {
-            Ok(metadata) if metadata.is_dir() => Ok(()),
-            Ok(_) => Err(unreachable_directory(io::Error::from(
-                io::ErrorKind::NotADirectory,
-            ))),
-            Err(error) => Err(unreachable_directory(error)),
-        }
+    /// Opens `bucket` once its service has listed it, since a service without
+    /// the bucket answers a read as it does for an absent object.
+    async fn open_bucket(bucket: &S3Bucket) -> Result<Self, object_store::Error> {
+        let store = s3(bucket)?;
+        answered(store.list_with_delimiter(Some(&Path::from(PROBE)))).await?;
+        Ok(Self {
+            store: Arc::new(store),
+            directory: None,
+        })
     }
 
     /// Stores the bytes of an asset of `tenant` as `object`.
@@ -359,7 +352,7 @@ impl Storage {
         attempt: AttemptId,
         file: FileId,
     ) -> Result<StoredAsset, object_store::Error> {
-        let object = self.store.get(&file_path(tenant, attempt, file)).await?;
+        let object = answered(self.store.get(&file_path(tenant, attempt, file))).await?;
         Ok(StoredAsset {
             size: object.meta.size,
             body: Body::from_stream(object.into_stream()),
@@ -376,8 +369,7 @@ impl Storage {
         tenant: TenantId,
         object: &AssetObject,
     ) -> Result<Bytes, object_store::Error> {
-        self.store
-            .get(&object_path(tenant, object))
+        answered(self.store.get(&object_path(tenant, object)))
             .await?
             .bytes()
             .await
@@ -396,7 +388,7 @@ impl Storage {
         tenant: TenantId,
         object: &AssetObject,
     ) -> Result<StoredAsset, object_store::Error> {
-        let object = self.store.get(&object_path(tenant, object)).await?;
+        let object = answered(self.store.get(&object_path(tenant, object))).await?;
         Ok(StoredAsset {
             size: object.meta.size,
             body: Body::from_stream(object.into_stream()),
@@ -417,10 +409,8 @@ impl Storage {
         range: Range<u64>,
     ) -> Result<StoredAsset, object_store::Error> {
         let options = GetOptions::new().with_range(Some(range));
-        let object = self
-            .store
-            .get_opts(&object_path(tenant, object), options)
-            .await?;
+        let path = object_path(tenant, object);
+        let object = answered(self.store.get_opts(&path, options)).await?;
         Ok(StoredAsset {
             size: object.range.end - object.range.start,
             body: Body::from_stream(object.into_stream()),
@@ -515,7 +505,10 @@ impl Storage {
             let tenant = directory.join(prefix.as_ref());
             tokio::task::spawn_blocking(move || match fs::remove_dir_all(&tenant) {
                 Err(error) if error.kind() != io::ErrorKind::NotFound => {
-                    Err(unreachable_directory(error))
+                    Err(object_store::Error::Generic {
+                        store: "LocalFileSystem",
+                        source: Box::new(error),
+                    })
                 }
                 _ => Ok(()),
             })
@@ -554,7 +547,7 @@ impl Storage {
 
     /// Begins a multipart upload of the object at `path`.
     async fn begin(&self, path: &Path) -> Result<Upload, object_store::Error> {
-        let upload = self.store.put_multipart(path).await?;
+        let upload = answered(self.store.put_multipart(path)).await?;
         Ok(Upload {
             path: path.clone(),
             writer: WriteMultipart::new_with_chunk_size(upload, UPLOAD_PART_BYTES),
@@ -646,32 +639,40 @@ pub struct StorageOpenError {
     pub error: object_store::Error,
 }
 
-/// The error of a filesystem object store whose directory is not reachable
-/// for `error`.
-fn unreachable_directory(error: io::Error) -> object_store::Error {
-    object_store::Error::Generic {
-        store: "LocalFileSystem",
-        source: Box::new(error),
-    }
+/// What `asked` of the object store answers, or the error that it has not
+/// begun to within [`ANSWER_TIMEOUT`].
+async fn answered<T>(
+    asked: impl Future<Output = Result<T, object_store::Error>>,
+) -> Result<T, object_store::Error> {
+    tokio::time::timeout(ANSWER_TIMEOUT, asked)
+        .await
+        .unwrap_or_else(|silent| {
+            Err(object_store::Error::Generic {
+                store: "S3",
+                source: silent.into(),
+            })
+        })
 }
 
-/// The client of `bucket`, with the timeouts of every request to it.
-fn s3(bucket: &S3Bucket) -> AmazonS3Builder {
+/// The client of `bucket`.
+fn s3(bucket: &S3Bucket) -> Result<AmazonS3, object_store::Error> {
     let builder = AmazonS3Builder::new()
         .with_bucket_name(&bucket.bucket)
         .with_endpoint(&bucket.endpoint)
         .with_access_key_id(&bucket.access_key_id)
         .with_secret_access_key(&bucket.secret_access_key)
+        .with_retry(REPEATS)
         .with_client_options(
             ClientOptions::new()
                 .with_allow_http(bucket.endpoint.starts_with("http://"))
-                .with_connect_timeout(CONNECT_TIMEOUT)
+                .with_connect_timeout(ANSWER_TIMEOUT)
                 .with_timeout(TOTAL_TIMEOUT),
         );
     match &bucket.region {
         Some(region) => builder.with_region(region),
         None => builder,
     }
+    .build()
 }
 
 /// The first part of the key of every object of a tenant.
@@ -773,7 +774,16 @@ fn written(prefix: &Path, before: i128, meta: ObjectMeta) -> Option<Written> {
 
 #[cfg(test)]
 mod tests {
+    use std::net::SocketAddr;
+
+    use axum::http::StatusCode;
+    use axum::http::header::RETRY_AFTER;
+    use axum::response::IntoResponse;
+    use tokio::net::TcpListener;
+    use tokio::time::Instant;
+
     use super::*;
+    use crate::api::problem::ApiError;
 
     /// A commit that comes too late names nothing, whatever it would have
     /// answered.
@@ -790,5 +800,51 @@ mod tests {
             })
             .await;
         assert!(late.is_err());
+    }
+
+    /// The bucket `assets` of the service at `address`.
+    fn bucket(address: SocketAddr) -> S3Bucket {
+        S3Bucket {
+            endpoint: format!("http://{address}"),
+            bucket: "assets".to_owned(),
+            region: None,
+            access_key_id: "id".to_owned(),
+            secret_access_key: "key".to_owned(),
+        }
+    }
+
+    /// kernel/operations#Object store unreachable
+    #[tokio::test(start_paused = true)]
+    async fn a_store_where_nothing_answers_is_not_opened_and_is_named() {
+        let closed = TcpListener::bind("127.0.0.1:0").await.expect("a port");
+        let address = closed.local_addr().expect("an address");
+        drop(closed);
+        let refused = Storage::open(&ObjectStore::S3(bucket(address))).await;
+        assert_eq!(
+            refused.expect_err("no store").to_string(),
+            format!("cannot open the object store at http://{address}/assets")
+        );
+    }
+
+    /// kernel/operations#Image while the object store is silent
+    #[tokio::test(start_paused = true)]
+    async fn a_read_of_a_silent_store_is_refused_after_10_seconds() {
+        // The system takes the connections, which nothing accepts.
+        let silent = TcpListener::bind("127.0.0.1:0").await.expect("a port");
+        let storage = Storage {
+            store: Arc::new(
+                s3(&bucket(silent.local_addr().expect("an address"))).expect("a client"),
+            ),
+            directory: None,
+        };
+        let asked = Instant::now();
+        let error = storage
+            .load(TenantId::generate(), &AssetObject::new(Vec::new()))
+            .await
+            .expect_err("no asset");
+        assert_eq!(asked.elapsed(), Duration::from_secs(10));
+        let refused = ApiError::from(error).into_response();
+        assert_eq!(refused.status(), StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(refused.headers()[RETRY_AFTER], "1");
     }
 }

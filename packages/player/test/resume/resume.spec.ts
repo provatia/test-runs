@@ -1,5 +1,4 @@
 import { expect, test } from "@playwright/test";
-import { DEFAULT_DATABASE_NAME } from "@provatia/attempt-controller";
 import { CandidateClient } from "@provatia/kernel-client";
 import { kernelUrl } from "@provatia/kernel-testing/environment";
 import { startAttemptOf } from "@provatia/kernel-testing/management";
@@ -54,11 +53,7 @@ test("a response held when the page was closed offline is sent when it is opened
   await context.setOffline(true);
   await first.locator('[data-choice-identifier="ChoiceB"]').check();
   // The response is held once it is written to the device's IndexedDB.
-  await expect
-    .poll(() =>
-      first.evaluate(storedSaves, { database: DEFAULT_DATABASE_NAME }),
-    )
-    .toHaveLength(1);
+  await expect.poll(() => first.evaluate(storedSaves, {})).toHaveLength(1);
   // The device is opened again from what it stores, and the first page stays
   // offline: Chromium connects a page again while it closes, which then sends.
   const device = await browser.newContext({
@@ -169,5 +164,5 @@ test("a candidate whose connection drops after the first question still reads th
   await page.locator('provatia-answer-check [part="end-test"]').click();
   await expect(page.locator("provatia-notices")).toContainText("offline");
   await context.setOffline(false);
-  await expect(page.locator("provatia-player .over h2")).toBeVisible();
+  await expect(page.locator("provatia-player .over h2")).toBeFocused();
 });

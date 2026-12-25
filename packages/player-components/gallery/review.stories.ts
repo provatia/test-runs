@@ -40,12 +40,11 @@ const NO_CONTROL =
 
 /**
  * `<provatia-review>` shows what the kernel returns for the review of a
- * completed attempt: that the attempt is complete, the test feedback shown
- * at its end, and each item the review policy lets the candidate review,
- * under its number and read-only, with the candidate's
- * responses and their inline feedback, and, where the kernel returns
- * solutions, the item again with its correct responses, its score, and last
- * its explanation, the feedback blocks the kernel shows.
+ * completed attempt: the test feedback shown at its end, and each item the
+ * review policy lets the candidate review, under its number and read-only, with
+ * the candidate's responses and their inline feedback, and, where the kernel
+ * returns solutions, the item again with its correct responses, its score, and
+ * last its explanation, the feedback blocks the kernel shows.
  */
 const META: Meta<Arguments> = {
   title: "Shell/Review",

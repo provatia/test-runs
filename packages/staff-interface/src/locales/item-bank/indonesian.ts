@@ -61,8 +61,8 @@ export const INDONESIAN: typeof ENGLISH = {
       other:
         "Isinya tidak bisa diubah di sini, karena ada bagian yang akan hilang.",
     },
-    works:
-      "Di tes tetap berfungsi seperti biasa. Untuk memperbaikinya, ubah di program asalnya, lalu impor lagi.",
+    works: "Di tes tetap berfungsi seperti biasa.",
+    remedy: "Untuk memperbaikinya, ubah di program asalnya, lalu impor lagi.",
   },
   itemBank: {
     newQuestion: "Soal baru",
@@ -108,6 +108,39 @@ export const INDONESIAN: typeof ENGLISH = {
     importRules: { "/file": "Pilih paket yang akan diimpor." },
     imported: (count) => `${shown(count)} isi sudah diimpor.`,
     storedHeading: "Isi paketnya",
+    toCheck: (count) => `${shown(count)} perlu diperiksa`,
+    rest: "Isi lainnya",
+    faults: {
+      scores_nobody: "Tidak ada peserta yang bisa mendapat poin",
+      unmatched_key:
+        "Kuncinya memuat jawaban yang tidak bisa diberikan siapa pun",
+      companion_materials: "Peserta tidak mendapat alat bantunya",
+    },
+    wrongKeys: {
+      unknown: "Kuncinya menunjuk pilihan yang tidak ada",
+      unmade:
+        "Kuncinya memuat pasangan yang tidak bisa dibuat, mungkin karena terbalik",
+      excess:
+        "Kuncinya memuat lebih banyak jawaban daripada yang boleh diberikan peserta",
+    },
+    unknownOptions: (values, options, place) =>
+      `${values}, padahal pilihannya ${options} (${place}).`,
+    unmadePairs: (values, place) => `${values} (${place}).`,
+    mostAnswers: (most, place) => `Paling banyak ${shown(most)} (${place}).`,
+    keyRemedy:
+      "Untuk memperbaikinya, ubah soalnya, lalu tentukan jawaban yang benar.",
+    excessRemedy:
+      "Untuk memperbaikinya, ubah soalnya: naikkan banyaknya yang dipilih, atau kurangi jawaban yang benar.",
+    notGiven:
+      "Provatia tidak menampilkan ini kepada peserta. Bagikan di ruang ujian, atau masukkan ke dalam soalnya:",
+    materials: {
+      calculator: "Kalkulator",
+      rule: "Penggaris",
+      protractor: "Busur derajat",
+      digital_material: "Dokumen",
+      physical_material: "Benda",
+    },
+    materialNamed: (material, title) => `${material}, ${title}`,
     laterVersion: "Ini versi lama. Yang terbaru",
     putInNewTest: "Masukkan ke tes baru",
     useInExamination: "Pakai untuk ujian",

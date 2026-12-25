@@ -3,6 +3,7 @@
 //! supplied to it, and its re-evaluation and its end with its test.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::time::Duration;
 
 use provatia_qti::{Identifier, Single, VariableValue};
 
@@ -16,7 +17,9 @@ use crate::time::Timestamp;
 impl ItemSession {
     /// Supplies the value of an outcome scored externally, by a person or
     /// another program, once the session is closed. A value supplied again
-    /// replaces the one before.
+    /// replaces the one before. The response processing of an item that is
+    /// not adaptive runs again on the last attempt, so that a rule that reads
+    /// the outcome reads the value (interpretation INT-044).
     ///
     /// # Errors
     ///
@@ -44,10 +47,26 @@ impl ItemSession {
         if value.is_null() {
             return Err(ItemInputError::NullExternalScore(outcome.clone()));
         }
-        self.outcomes.insert(outcome.clone(), value);
-        self.externally_scored.insert(outcome.clone());
         self.engine_outcomes.remove(outcome);
+        self.take_scores(content, [(outcome.clone(), value)]);
         Ok(())
+    }
+
+    /// Puts `scores`, which external scorers gave, in the place of the
+    /// outcomes they are of, and lets the rules of an item that is not
+    /// adaptive read them.
+    pub(super) fn take_scores(
+        &mut self,
+        content: &ItemContent,
+        scores: impl IntoIterator<Item = (Identifier, VariableValue)>,
+    ) {
+        for (outcome, score) in scores {
+            self.externally_scored.insert(outcome.clone());
+            self.outcomes.insert(outcome, score);
+        }
+        if !content.item().is_adaptive() && !self.externally_scored.is_empty() {
+            self.process_again(content);
+        }
     }
 
     /// Merges `outcomes`, which a CAT engine reports for the item and
@@ -214,27 +233,6 @@ impl ItemSession {
     /// responses, as its setup says, first checks each response against the
     /// constraints of its interaction.
     ///
-    /// ```
-    /// # use std::collections::BTreeMap;
-    /// # use provatia_qti::{Identifier, Single, VariableValue};
-    /// # use provatia_qti_runtime::{ItemSession, ItemState, Timestamp};
-    /// # let content = include!(concat!(env!("CARGO_MANIFEST_DIR"), "/doc/red_planet.rs"));
-    /// let mut session = ItemSession::new(&content, 1);
-    /// session.begin(&content, Timestamp::from_unix_milliseconds(0))?;
-    /// let mars = BTreeMap::from([(
-    ///     Identifier::from_static("RESPONSE"),
-    ///     VariableValue::Single(Single::Identifier(Identifier::from_static("B"))),
-    /// )]);
-    /// session.respond(&content, mars)?;
-    /// session.submit(&content, Timestamp::from_unix_milliseconds(9_000))?;
-    /// assert_eq!(session.state(), ItemState::Closed);
-    /// let score = session.variable(&Identifier::from_static("SCORE"));
-    /// assert_eq!(score, Some(VariableValue::Single(Single::Float(1.0))));
-    /// let duration = session.variable(&Identifier::from_static("duration"));
-    /// assert_eq!(duration, Some(VariableValue::Single(Single::Duration(9.0))));
-    /// # Ok::<(), Box<dyn std::error::Error>>(())
-    /// ```
-    ///
     /// # Errors
     ///
     /// Rejects the input with content other than the session's, unless the
@@ -296,7 +294,9 @@ impl ItemSession {
         }
         self.begin_next_attempt();
         self.stop_clock(at);
-        self.last_submission.clear();
+        if counted {
+            self.last_submission.clear();
+        }
         self.process_attempt(content, through);
         let further = if content.item().is_adaptive() {
             self.completion_status != CompletionStatus::Completed
@@ -361,16 +361,19 @@ impl ItemSession {
 
     /// Closes the session because its test, or a timed unit that holds it,
     /// has ended: an attempt in progress, suspended or not, ends and its
-    /// responses are processed (interpretation INT-104), and an item never
-    /// attempted is processed with no response. Between attempts,
-    /// the outcomes of the last stay. The caller has checked that `content`
-    /// is the session's.
+    /// responses are processed (interpretation INT-104), as they are after
+    /// an attempt not counted, which submitted nothing (INT-028), and an item
+    /// never attempted is processed with no response. After an attempt
+    /// counted, its outcomes stay. The caller has checked that `content` is
+    /// the session's.
     pub(crate) fn close(&mut self, content: &ItemContent, at: Timestamp) {
-        match self.state {
-            ItemState::Interacting => self.stop_clock(at),
-            ItemState::Suspended | ItemState::Initial => {}
-            ItemState::Closed => return,
+        if self.state == ItemState::Closed {
+            return;
         }
+        if self.ended_attempt == Some(AttemptEnd::Uncounted) {
+            self.begin_next_attempt();
+        }
+        self.stop_clock(at);
         self.last_submission.clear();
         if self.ended_attempt.take().is_none() {
             if self.state == ItemState::Initial {
@@ -391,18 +394,17 @@ impl ItemSession {
     }
 
     /// Submits and closes the session of an item the candidate leaves and
-    /// cannot return to: an attempt in progress ends as
-    /// [`ItemSession::submit`] ends it, its responses validated alike, and
-    /// the session then closes as [`ItemSession::close`] closes it, since no
-    /// further attempt can begin. Between attempts, the outcomes of the last
-    /// stay.
+    /// cannot return to: what [awaits its submission](Self::awaits_submission)
+    /// is submitted as [`ItemSession::submit`] does, its responses validated
+    /// alike, and the session then closes as [`ItemSession::close`] closes
+    /// it, since no further attempt can begin.
     pub(crate) fn submit_and_close(
         &mut self,
         content: &ItemContent,
         at: Timestamp,
     ) -> Result<(), ItemInputError> {
         self.require_content(content)?;
-        if self.state == ItemState::Interacting && self.ended_attempt.is_none() {
+        if self.awaits_submission() {
             self.submit(content, at)?;
         }
         self.close(content, at);
@@ -417,7 +419,10 @@ impl ItemSession {
             && self.responses.keys().eq(content.response_identifiers())
             && self.outcomes.keys().eq(content.outcome_identifiers())
             && self.templates.keys().eq(content.template_identifiers())
-            && self.contexts.keys().eq(content.context_identifiers())
+            && self
+                .context_defaults
+                .keys()
+                .eq(content.context_identifiers())
         {
             Ok(())
         } else {
@@ -450,8 +455,10 @@ impl ItemSession {
         };
         if end == AttemptEnd::Counted {
             self.num_attempts = self.num_attempts.saturating_add(1);
+            self.last_submission.clone_from(&self.responses);
         }
-        self.last_submission.clone_from(&self.responses);
+        self.since_attempt = Duration::ZERO;
+        self.further_attempts = self.further_attempts.saturating_add(1);
     }
 
     /// Runs response processing on the attempt that has ended, through the
@@ -469,10 +476,23 @@ impl ItemSession {
         processing::run(content, self);
     }
 
+    /// Runs response processing again on the last attempt, with the
+    /// `duration` that it read at its end.
+    pub(super) fn process_again(&mut self, content: &ItemContent) {
+        let duration = self.duration;
+        self.duration = duration.saturating_sub(self.since_attempt);
+        processing::run(content, self);
+        self.duration = duration;
+    }
+
     /// Adds the time since the attempt began interacting to `duration`.
     fn stop_clock(&mut self, at: Timestamp) {
         if let Some(since) = self.interacting_since.take() {
-            self.duration += at.since(since);
+            let spent = at.since(since);
+            self.duration += spent;
+            if self.ended_attempt.is_some() {
+                self.since_attempt += spent;
+            }
             self.stopped_interacting = Some(at);
         }
     }
@@ -561,18 +581,17 @@ impl ItemSession {
                 continue;
             }
             let value = response_to(response).unwrap_or(&VariableValue::Null);
-            let shown = |choice: &Identifier| {
-                hidden
-                    .get(response)
-                    .is_none_or(|hidden| !hidden.contains(choice))
-            };
+            let hidden = hidden.get(response).map_or(0, BTreeSet::len);
             for constraint in constraints {
-                broken.extend(constraint.check(value, shown).into_iter().map(|violation| {
-                    BrokenConstraint {
-                        variable: response.clone(),
-                        violation,
-                    }
-                }));
+                broken.extend(
+                    constraint
+                        .check(value, hidden)
+                        .into_iter()
+                        .map(|violation| BrokenConstraint {
+                            variable: response.clone(),
+                            violation,
+                        }),
+                );
             }
         }
         broken
@@ -589,11 +608,15 @@ impl ItemSession {
 
     /// The choices of each interaction of `content`, the session's content,
     /// by the response variable it is bound to, that the session's variables
-    /// keep from the candidate.
+    /// keep from the candidate. Finding them copies the body, which an item
+    /// that hides nothing is spared.
     pub(super) fn hidden_choices(
         &self,
         content: &ItemContent,
     ) -> BTreeMap<Identifier, BTreeSet<Identifier>> {
+        if !content.visibilities().any() {
+            return BTreeMap::new();
+        }
         visibility::hidden_choices(content.view(), |identifier| self.value_of(identifier))
     }
 }

@@ -10,6 +10,7 @@
  */
 import type {
   AttemptState,
+  FileId,
   ItemKey,
   MoveCandidate,
   PositionChange,
@@ -130,8 +131,17 @@ const NOT_COMPLETED = {
   detail: `attempt ${ATTEMPT} is in progress`,
 } as const;
 
+/** The refusal of a file the attempt does not hold. */
+const NO_FILE = {
+  type: "about:blank",
+  title: "Not Found",
+  status: 404,
+  code: "not_found",
+  detail: `attempt ${ATTEMPT} holds no such file`,
+} as const;
+
 /** The candidate file the stand-in keeps for an upload. */
-export const FILE = "fil_01m92qm4c5f3nsz7q8vbe7x2kd";
+export const FILE = "fil_01m92qm4c5f3nsz7q8vbe7x2kd" as FileId;
 
 /** The answer to a request the kernel fails. */
 const INTERNAL_ERROR = {
@@ -260,7 +270,7 @@ export class ScriptedKernel {
    */
   proxy:
     | {
-        readonly route: "files" | "responses" | "state";
+        readonly route: "files" | `files/${string}` | "responses" | "state";
         readonly status: number;
         readonly retryAfter?: string;
       }
@@ -402,6 +412,8 @@ export class ScriptedKernel {
     input: RequestInfo | URL,
     init?: RequestInit,
   ): Promise<Response> => {
+    // A request whose signal has aborted is not sent.
+    init?.signal?.throwIfAborted();
     if (!this.online) {
       throw new TypeError("Failed to fetch");
     }
@@ -900,7 +912,7 @@ export class ScriptedKernel {
       return problemResponse(SUSPENDED);
     }
     return file === undefined
-      ? jsonResponse({ status: 404, code: "not_found" }, 404)
+      ? problemResponse(NO_FILE)
       : new Response(file, { headers: { "Content-Type": file.type } });
   }
 
@@ -919,6 +931,7 @@ export class ScriptedKernel {
     }
     return jsonResponse({
       ...this.#status(),
+      result_status: "final",
       review_policy: "responses",
       test_feedback: [],
       items: [
@@ -1100,13 +1113,16 @@ export class ScriptedKernel {
       });
     });
     const responses = this.#responses.get(item);
-    const refusal = this.#isCompleted
-      ? NOT_IN_PROGRESS
-      : this.#isSuspended
-        ? SUSPENDED
-        : item === this.#position || this.takesItemsLeft
-          ? this.refusal
-          : ITEM_NOT_OPEN;
+    // The kernel looks at the session before the attempt.
+    const hasSession = this.refusal?.status !== 401;
+    const refusal =
+      hasSession && this.#isCompleted
+        ? NOT_IN_PROGRESS
+        : this.#isSuspended
+          ? SUSPENDED
+          : item === this.#position || this.takesItemsLeft
+            ? this.refusal
+            : ITEM_NOT_OPEN;
     if (refusal !== undefined || responses === undefined) {
       return problemResponse(refusal ?? ITEM_NOT_OPEN);
     }

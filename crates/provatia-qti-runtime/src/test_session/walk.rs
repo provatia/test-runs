@@ -9,11 +9,11 @@ use provatia_qti::content::TestRubricBlock;
 use provatia_qti::expression::Expression;
 use provatia_qti::{
     AssessmentItemRef, AssessmentSection, AssessmentSectionRef, AssessmentTest, Controls,
-    Identifier, Lexical, SectionAssembly, SectionMember, TestPartSection,
+    Identifier, Lexical, NavigationMode, SectionAssembly, SectionMember, TestPartSection,
 };
 
 use super::ItemKey;
-use super::content::{Heading, Place, TestContentError};
+use super::content::{BranchTarget, Heading, Place, TestContentError};
 use super::control::ItemControl;
 use super::plan::{self, ItemMember, Member, PartPlan, Placement, Selection};
 use super::timing::Limits;
@@ -25,8 +25,9 @@ pub(super) struct Walked {
     items: BTreeMap<Identifier, Arc<ItemContent>>,
     /// The places of the item references found, in document order.
     pub(super) places: Vec<Place>,
-    /// The identifiers of the sections and section references walked.
-    pub(super) sections: BTreeSet<Identifier>,
+    /// The identifier of each section walked, by its own and by that of the
+    /// reference that includes its section document.
+    pub(super) sections: BTreeMap<Identifier, Identifier>,
     /// The title and visibility of each section walked, by its identifier.
     pub(super) headings: BTreeMap<Identifier, Heading>,
     /// The item references inside a section that selects with replacement.
@@ -46,15 +47,12 @@ pub(super) struct Walked {
     pub(super) template_defaults: Vec<(Identifier, Identifier, Expression)>,
     /// Their time limits, by the identifier of what declares them.
     pub(super) time_limits: BTreeMap<Identifier, Limits>,
-    /// The rubric blocks of the test parts and sections walked that declare
-    /// any, by identifier.
-    pub(super) rubric_blocks: BTreeMap<Identifier, Vec<TestRubricBlock>>,
+    /// Whether a rubric block of the test, or of a test part or section
+    /// walked, prints an outcome.
+    pub(super) prints_outcome: bool,
     /// The CAT engine of each section walked that selects adaptively, by the
     /// section's identifier.
     pub(super) adaptive: BTreeMap<Identifier, String>,
-    /// The section each section reference walked includes, where its
-    /// identifier is another than that of the reference.
-    included: BTreeMap<Identifier, Identifier>,
 }
 
 impl Walked {
@@ -69,7 +67,7 @@ impl Walked {
         let mut walked = Walked {
             items,
             places: Vec::new(),
-            sections: BTreeSet::new(),
+            sections: BTreeMap::new(),
             headings: BTreeMap::new(),
             numbered: BTreeSet::new(),
             fixes_plan: true,
@@ -77,20 +75,21 @@ impl Walked {
             branch_rules: Vec::new(),
             template_defaults: Vec::new(),
             time_limits: BTreeMap::new(),
-            rubric_blocks: BTreeMap::new(),
+            prints_outcome: print_outcome(&test.rubric_blocks),
             adaptive: BTreeMap::new(),
-            included: BTreeMap::new(),
         };
         let mut parts = Vec::new();
         for part in &test.test_parts {
             walked.conditioned(&part.identifier, &part.controls);
-            walked.add_rubric_blocks(&part.identifier, &part.rubric_blocks);
+            walked.prints_outcome |= print_outcome(&part.rubric_blocks);
             let mut walk = Walk {
                 documents: sections,
                 test_part: &part.identifier,
+                is_linear: part.navigation_mode == NavigationMode::Linear,
                 enclosing: Vec::new(),
                 replacing: 0,
                 control: ItemControl::default().within(part.controls.item_session_control.as_ref()),
+                is_exited: false,
                 walked: &mut walked,
             };
             let mut members = Vec::new();
@@ -108,7 +107,7 @@ impl Walked {
         }
         // A branch to a reference leads to the section in its place.
         for (_, target, _) in &mut walked.branch_rules {
-            if let Some(section) = walked.included.get(target) {
+            if let Some(section) = walked.sections.get(target) {
                 target.clone_from(section);
             }
         }
@@ -130,16 +129,6 @@ impl Walked {
             .branch_rules
             .retain(|(_, target, _)| !pooled.contains(target));
         Ok((walked, parts))
-    }
-
-    /// Records `blocks`, the rubric blocks of `holder`.
-    fn add_rubric_blocks(&mut self, holder: &Identifier, blocks: &[TestRubricBlock]) {
-        if !blocks.is_empty() {
-            self.rubric_blocks
-                .entry(holder.clone())
-                .or_default()
-                .extend(blocks.iter().cloned());
-        }
     }
 
     /// Records the pre-conditions, branch rules, and time limits `controls`,
@@ -172,8 +161,9 @@ struct Walk<'w> {
     documents: &'w BTreeMap<Identifier, AssessmentSection>,
     /// The identifier of the test part walked.
     test_part: &'w Identifier,
-    /// The sections and section references that hold the walk's place,
-    /// outermost first.
+    /// Whether the test part is navigated in linear mode.
+    is_linear: bool,
+    /// The sections that hold the walk's place, outermost first.
     enclosing: Vec<Identifier>,
     /// How many of the sections that hold the walk's place select with
     /// replacement.
@@ -181,6 +171,9 @@ struct Walk<'w> {
     /// The item session control the test part and the sections that hold
     /// the walk's place declare.
     control: ItemControl,
+    /// Whether a branch rule of a member walked of the innermost section
+    /// that holds the walk's place exits that section.
+    is_exited: bool,
     walked: &'w mut Walked,
 }
 
@@ -216,9 +209,13 @@ impl Walk<'_> {
         };
         let replacing = selection.is_some_and(|selection| selection.with_replacement);
         self.walked.fixes_plan &= selection.is_none() && !shuffled && adaptive.is_none();
-        self.enter(&section.identifier);
+        let identifier = &section.identifier;
+        self.walked
+            .sections
+            .insert(identifier.clone(), identifier.clone());
+        self.enclosing.push(identifier.clone());
         self.walked.headings.insert(
-            section.identifier.clone(),
+            identifier.clone(),
             Heading {
                 title: section.title.clone(),
                 visible: *section.visible.value(),
@@ -226,28 +223,37 @@ impl Walk<'_> {
         );
         self.walked
             .conditioned(&section.identifier, &section.controls);
-        self.walked
-            .add_rubric_blocks(&section.identifier, &section.rubric_blocks);
+        self.walked.prints_outcome |= print_outcome(&section.rubric_blocks);
         self.replacing += usize::from(replacing);
         let enclosing = self.control;
         self.control = enclosing.within(section.controls.item_session_control.as_ref());
+        let controls = &section.controls;
+        let outer_is_exited = std::mem::take(&mut self.is_exited) || exits_section(controls);
         let mut members = Vec::new();
         for member in &section.members {
             self.member(member, &mut members)?;
         }
+        let is_exited = std::mem::replace(&mut self.is_exited, outer_is_exited);
         self.control = enclosing;
         self.replacing -= usize::from(replacing);
         self.enclosing.pop();
+        let may_mix = !*section.visible.value()
+            && section
+                .keep_together
+                .as_ref()
+                .is_some_and(|keep_together| !*keep_together.value());
+        // A linear part enters, times, and leaves such a section as one.
+        let is_run_as_one = self.is_linear
+            && (controls.time_limits.is_some()
+                || !controls.pre_conditions.is_empty()
+                || !controls.branch_rules.is_empty()
+                || is_exited);
         Ok(plan::SectionMember {
             placement: Placement {
                 required: is_true(section.required.as_ref()),
                 fixed: is_true(section.fixed.as_ref()),
             },
-            kept_together: *section.visible.value()
-                || section
-                    .keep_together
-                    .as_ref()
-                    .is_none_or(|keep_together| *keep_together.value()),
+            kept_together: !may_mix || is_run_as_one,
             selection,
             shuffled,
             adaptive,
@@ -292,8 +298,8 @@ impl Walk<'_> {
     /// Walks the section document `section_ref` includes, whose section
     /// stands in the place of the reference: the test "should behave exactly
     /// the same as a document that has all the same sections aggregated in
-    /// one document" (QTI 3.0.1 information model, section 7.5). The items
-    /// of a section of another identifier are in the reference too.
+    /// one document" (QTI 3.0.1 information model, section 7.5). The
+    /// reference's identifier is another name of the section.
     fn section_ref(
         &mut self,
         section_ref: &AssessmentSectionRef,
@@ -302,21 +308,15 @@ impl Walk<'_> {
         let document = documents
             .get(&section_ref.identifier)
             .ok_or_else(|| TestContentError::MissingSection(section_ref.identifier.clone()))?;
-        if self.enclosing.contains(&section_ref.identifier) {
+        if self.enclosing.contains(&document.identifier) {
             return Err(TestContentError::NestedInItself(
                 section_ref.identifier.clone(),
             ));
         }
-        if document.identifier == section_ref.identifier {
-            return self.section(document);
-        }
         self.walked
-            .included
+            .sections
             .insert(section_ref.identifier.clone(), document.identifier.clone());
-        self.enter(&section_ref.identifier);
-        let section = self.section(document);
-        self.enclosing.pop();
-        section
+        self.section(document)
     }
 
     /// Records the place of `item_ref`, with its item.
@@ -331,6 +331,7 @@ impl Walk<'_> {
             self.walked.numbered.insert(reference.clone());
         }
         self.walked.conditioned(reference, &item_ref.controls);
+        self.is_exited |= exits_section(&item_ref.controls);
         for default in &item_ref.template_defaults {
             let template = &default.template_identifier;
             if item.template_declaration(template).is_none() {
@@ -375,15 +376,21 @@ impl Walk<'_> {
         });
         Ok(())
     }
+}
 
-    /// Enters the section or section reference `identifier`.
-    fn enter(&mut self, identifier: &Identifier) {
-        self.walked.sections.insert(identifier.clone());
-        self.enclosing.push(identifier.clone());
-    }
+/// Whether a branch rule of `controls` exits the section that holds what
+/// declares them.
+fn exits_section(controls: &Controls) -> bool {
+    let mut rules = controls.branch_rules.iter();
+    rules.any(|rule| BranchTarget::of(&rule.target) == BranchTarget::ExitSection)
 }
 
 /// Whether a boolean attribute is given and true; an absent one is false.
 fn is_true(attribute: Option<&Lexical<bool>>) -> bool {
     attribute.is_some_and(|value| *value.value())
+}
+
+/// Whether one of `blocks` prints an outcome.
+fn print_outcome(blocks: &[TestRubricBlock]) -> bool {
+    blocks.iter().any(|block| block.printed_variable.is_some())
 }

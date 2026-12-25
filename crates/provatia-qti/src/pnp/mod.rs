@@ -20,7 +20,7 @@ mod vocabulary;
 
 pub use additional_time::{AdditionalTime, AdditionalTimeError, TimeMultiplier};
 pub use braille::{Braille, BrailleSetting};
-pub use named_supports::NamedSupports;
+pub use named_supports::{NamedSupport, NamedSupports};
 pub use spoken::{Spoken, SpokenSetting};
 pub use support::{
     AccessMode, AdditionalTestingTime, CalculatorOnScreen, DeclaredTime, Environment,
@@ -261,15 +261,10 @@ pub enum SetMember {
     Extension(ExtensionElement),
 }
 
-/// The name of the element, or for an element of another namespace `ext:`
-/// and its local name, as the `support` of a catalog card names a custom
-/// support (interpretation INT-025 of the conformance suite).
+/// The support it names, as [`NamedSupport`] is written.
 impl fmt::Display for SetMember {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Support(name) => f.write_str(name.token()),
-            Self::Extension(element) => write!(f, "ext:{}", element.name),
-        }
+        NamedSupport::of(self).fmt(f)
     }
 }
 

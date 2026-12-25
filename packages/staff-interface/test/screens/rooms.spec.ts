@@ -173,6 +173,38 @@ test("with a room chosen, a pause of the whole room suspends the attempts of tha
   ]);
 });
 
+/** platform/staff-interface/examinations#Session cancelled on its page */
+test("everyone of a room that is not used is given another on its page, and enters with the code they have", async ({
+  page,
+  baseURL,
+}) => {
+  const words = EXAMINATIONS.rooms;
+  const { id, entries, codes } = await examinationOf(4);
+  await inTwoRooms(id, entries);
+  await page.goto(`/examinations/${id}/rooms`);
+  await page.getByRole("link", { name: "Lab 2" }).click();
+
+  const move = page.getByRole("button", { name: words.move(2) });
+  await move.click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: words.move(2) })
+    .press("Enter");
+
+  await expect(page.getByText(words.moved(2, 0, "Lab 2"))).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Lab 3");
+  for (const code of codes) {
+    await enter(baseURL ?? "", code.access_code);
+  }
+  const { data } = await asStaff<{ readonly data: readonly ObservedEntry[] }>(
+    "GET",
+    `/v1/examinations/${id}/observation`,
+  );
+  expect(data.map(({ room, state }) => `${room ?? ""} ${state}`)).toEqual(
+    Array(4).fill("Lab 3 waiting"),
+  );
+});
+
 /** platform/entries#Room on the slip */
 test("a room given on the candidates screen stands on the candidate's slip", async ({
   page,

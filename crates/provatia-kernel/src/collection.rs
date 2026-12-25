@@ -16,20 +16,20 @@
 use std::collections::{BTreeSet, HashSet};
 use std::pin::pin;
 use std::sync::Arc;
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Duration, SystemTime};
 
 use futures_util::TryStreamExt;
+use futures_util::stream::TryChunksError;
 use provatia_service::log;
 use serde_json::json;
 use thiserror::Error;
 use time::OffsetDateTime;
-use tokio::task::AbortHandle;
 use uuid::Uuid;
 
 use crate::content::roots;
 use crate::database::{Database, tenant_transaction, unless_server_gone};
 use crate::id::TenantId;
-use crate::leases::{InstallationLease, LeasedWork};
+use crate::leases::{self, LeasedWork};
 use crate::storage::{NAMING_DEADLINE, Storage, Written, WrittenKind};
 use crate::tenancy::{Directory, TenantLookupError, tenants};
 use crate::tenant_deletion;
@@ -58,12 +58,6 @@ pub const COLLECTION_INTERVAL: Duration = Duration::from_hours(24);
 /// The objects whose rows one statement looks for.
 const CHECKED_AT_ONCE: usize = 1000;
 
-/// How long a collection goes on after renewing its lease before it renews
-/// it again, checked before each object it lists or removes: a third of the
-/// lease's 15 s, so that the lease ends only while one request to the object
-/// store takes more than 10 s. Chosen, not measured.
-const RENEWAL: Duration = Duration::from_secs(5);
-
 /// What a collection removed.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct Collected {
@@ -75,25 +69,6 @@ pub struct Collected {
     pub unfinished: usize,
 }
 
-/// The task that collects the object store while the instance holds the
-/// lease on it. It stops when dropped.
-#[derive(Debug)]
-pub(crate) struct Collector(AbortHandle);
-
-impl Collector {
-    /// Starts collecting `storage`, whose objects belong to the tenants of
-    /// `directory`, every [`COLLECTION_INTERVAL`].
-    pub(crate) fn start(directory: Arc<Directory>, storage: Storage) -> Self {
-        Self(tokio::spawn(keep_collecting(directory, storage)).abort_handle())
-    }
-}
-
-impl Drop for Collector {
-    fn drop(&mut self) {
-        self.0.abort();
-    }
-}
-
 /// Deletes the roots of the tenants of `directory` that hold no content and
 /// were last added to [`EMPTY_ROOT_AGE`] ago, as of the moment at which
 /// `written_before` was [`COLLECTION_AGE`] ago, and removes from `storage`
@@ -101,8 +76,8 @@ impl Drop for Collector {
 /// before `written_before`, and the parts of uploads to a filesystem object
 /// store last written before then and never completed.
 ///
-/// A tenant whose objects could not be collected is logged, and the
-/// objects of the others are collected.
+/// A tenant whose objects could not be collected is logged and leaves them to
+/// the next collection, and the objects of the others are collected.
 ///
 /// # Errors
 ///
@@ -113,7 +88,32 @@ pub async fn collect(
     storage: &Storage,
     written_before: OffsetDateTime,
 ) -> Result<Collected, CollectionError> {
-    collect_while(directory, storage, written_before, None).await
+    let mut collected = Collected::default();
+    let mut tenants: BTreeSet<Uuid> = storage
+        .tenants()
+        .await?
+        .into_iter()
+        .map(TenantId::uuid)
+        .collect();
+    tenants.extend(tenants::list_identifiers(directory).await?);
+    for tenant in tenants.into_iter().map(TenantId::from) {
+        let collecting = collect_tenant(directory, storage, tenant, written_before);
+        match unless_server_gone(collecting).await {
+            Ok(of_tenant) => {
+                collected.roots += of_tenant.roots;
+                collected.objects += of_tenant.objects;
+                collected.unfinished += of_tenant.unfinished;
+            }
+            Err(error) => log::error(
+                "the objects of a tenant were not collected",
+                [
+                    ("tenant", json!(tenant)),
+                    ("error", json!(log::chain(&error))),
+                ],
+            ),
+        }
+    }
+    Ok(collected)
 }
 
 /// The collection's failure: listing or removing an object, finding a
@@ -146,98 +146,40 @@ impl From<sqlx::Error> for CollectionError {
     }
 }
 
-/// Collects the object store until aborted, once every
-/// [`COLLECTION_INTERVAL`] across the installation.
-async fn keep_collecting(directory: Arc<Directory>, storage: Storage) {
-    let lease = InstallationLease::new(LeasedWork::ObjectStoreCollection);
+/// Collects `storage`, whose objects belong to the tenants of `directory`,
+/// once every [`COLLECTION_INTERVAL`] across the installation, for as long as
+/// it is polled, and logs what it removed, or why it did not.
+pub(crate) async fn keep_collecting(directory: Arc<Directory>, storage: Storage) {
     let main = directory.databases().directory();
-    loop {
-        lease.next_run(main, COLLECTION_INTERVAL).await;
-        collect_logged(&directory, &storage, (&lease, main)).await;
-        lease.end_run(main).await;
-    }
-}
-
-/// Collects `storage` while this instance holds `lease` on `main`, and logs
-/// what it removed, or why it did not.
-async fn collect_logged(
-    directory: &Directory,
-    storage: &Storage,
-    lease: (&InstallationLease, &Database),
-) {
-    let written_before = OffsetDateTime::now_utc() - COLLECTION_AGE;
-    let collecting = collect_while(directory, storage, written_before, Some(lease));
-    match unless_server_gone(collecting).await {
-        Ok(collected) if collected != Collected::default() => log::info(
-            "the object store was collected",
-            [
-                ("roots", json!(collected.roots)),
-                ("objects", json!(collected.objects)),
-                ("unfinished", json!(collected.unfinished)),
-            ],
-        ),
-        Ok(_) => {}
-        Err(error) => log::error(
-            "the object store was not collected",
-            [("error", json!(log::chain(&error)))],
-        ),
-    }
-}
-
-/// [`collect`], taking or renewing `lease`, if given, on `main` before
-/// each tenant and once [`RENEWAL`] has passed since it last did, and
-/// stopping once another instance holds it, or once the lease cannot be
-/// renewed.
-async fn collect_while(
-    directory: &Directory,
-    storage: &Storage,
-    written_before: OffsetDateTime,
-    lease: Option<(&InstallationLease, &Database)>,
-) -> Result<Collected, CollectionError> {
-    let mut collected = Collected::default();
-    let mut renewal = Renewal::new(lease);
-    let mut tenants: BTreeSet<Uuid> = storage
-        .tenants()
-        .await?
-        .into_iter()
-        .map(TenantId::uuid)
-        .collect();
-    tenants.extend(tenants::list_identifiers(directory).await?);
-    for tenant in tenants.into_iter().map(TenantId::from) {
-        if !renewal.renew().await? {
-            break;
-        }
-        let collecting = collect_tenant(directory, storage, (tenant, written_before), &mut renewal);
-        match unless_server_gone(collecting).await {
-            Ok(Some(of_tenant)) => {
-                collected.roots += of_tenant.roots;
-                collected.objects += of_tenant.objects;
-                collected.unfinished += of_tenant.unfinished;
-            }
-            Ok(None) => break,
-            // A tenant's failure leaves its objects to the next collection,
-            // and the other tenants' objects are collected.
-            Err(error) => log::error(
-                "the objects of a tenant were not collected",
+    let work = LeasedWork::ObjectStoreCollection;
+    leases::run_every(work, main, COLLECTION_INTERVAL, || async {
+        let written_before = OffsetDateTime::now_utc() - COLLECTION_AGE;
+        match unless_server_gone(collect(&directory, &storage, written_before)).await {
+            Ok(collected) if collected != Collected::default() => log::info(
+                "the object store was collected",
                 [
-                    ("tenant", json!(tenant)),
-                    ("error", json!(log::chain(&error))),
+                    ("roots", json!(collected.roots)),
+                    ("objects", json!(collected.objects)),
+                    ("unfinished", json!(collected.unfinished)),
                 ],
             ),
+            Ok(_) => {}
+            Err(error) => log::error(
+                "the object store was not collected",
+                [("error", json!(log::chain(&error)))],
+            ),
         }
-    }
-    Ok(collected)
+    })
+    .await;
 }
 
-/// [`collect_while`], for the objects of `tenant` last written before
-/// `written_before`, renewing the lease as `renewal` does; `None` once
-/// another instance holds it.
+/// [`collect`], for the objects of `tenant`.
 async fn collect_tenant(
     directory: &Directory,
     storage: &Storage,
-    (tenant, written_before): (TenantId, OffsetDateTime),
-    renewal: &mut Renewal<'_>,
-) -> Result<Option<Collected>, CollectionError> {
+    tenant: TenantId,
+    written_before: OffsetDateTime,
+) -> Result<Collected, CollectionError> {
     let database = directory
         .database(tenant)
         .await
@@ -246,63 +188,38 @@ async fn collect_tenant(
     // object no row names. The objects of a tenant the directory knows
     // nothing of are another installation's, and stay.
     if database.is_none() && !tenant_deletion::is_deleted(directory, tenant).await? {
-        return Ok(Some(Collected::default()));
+        return Ok(Collected::default());
     }
     let mut collected = Collected::default();
     if let Some(database) = &database {
         // Before the objects, so that the bytes of their assets go too.
-        let Some(roots) = delete_empty_roots(
-            (database, tenant),
-            written_before + COLLECTION_AGE - EMPTY_ROOT_AGE,
-            renewal,
-        )
-        .await?
-        else {
-            return Ok(None);
-        };
-        collected.roots = roots;
+        let added_before = written_before + COLLECTION_AGE - EMPTY_ROOT_AGE;
+        collected.roots = delete_empty_roots(database, tenant, added_before).await?;
     }
-    let mut written = pin!(storage.written_before(tenant, written_before));
-    let mut checked = Vec::with_capacity(CHECKED_AT_ONCE);
-    while let Some(object) = written.try_next().await? {
-        if !renewal.holds().await? {
-            return Ok(None);
-        }
-        checked.push(object);
-        if checked.len() == CHECKED_AT_ONCE {
-            let Some(removed) =
-                remove_unnamed(storage, (database.as_ref(), tenant), &checked, renewal).await?
-            else {
-                return Ok(None);
-            };
-            collected.objects += removed;
-            checked.clear();
-        }
-    }
-    if !checked.is_empty() {
-        let Some(removed) =
-            remove_unnamed(storage, (database.as_ref(), tenant), &checked, renewal).await?
-        else {
-            return Ok(None);
-        };
-        collected.objects += removed;
+    let written = storage.written_before(tenant, written_before);
+    let mut written = pin!(written.try_chunks(CHECKED_AT_ONCE));
+    while let Some(checked) = written
+        .try_next()
+        .await
+        .map_err(|TryChunksError(_, error)| error)?
+    {
+        collected.objects += remove_unnamed(storage, (database.as_ref(), tenant), &checked).await?;
     }
     collected.unfinished = storage
         .remove_unfinished(tenant, SystemTime::from(written_before))
         .await
         .map_err(CollectionError::Filesystem)?;
-    Ok(Some(collected))
+    Ok(collected)
 }
 
 /// Deletes the roots of `tenant` that hold no content and were last added to
-/// before `added_before`, each in a transaction of its own, renewing the
-/// lease as `renewal` does; how many it deleted, or `None` once another
-/// instance holds the lease.
+/// before `added_before`, each in a transaction of its own; how many it
+/// deleted.
 async fn delete_empty_roots(
-    (database, tenant): (&Database, TenantId),
+    database: &Database,
+    tenant: TenantId,
     added_before: OffsetDateTime,
-    renewal: &mut Renewal<'_>,
-) -> Result<Option<usize>, CollectionError> {
+) -> Result<usize, CollectionError> {
     let mut deleted = 0;
     let mut after = Uuid::nil();
     loop {
@@ -311,9 +228,6 @@ async fn delete_empty_roots(
             roots::list_empty(&mut transaction, added_before, after, CHECKED_AT_ONCE).await?;
         transaction.commit().await?;
         for root in &empty {
-            if !renewal.holds().await? {
-                return Ok(None);
-            }
             let mut transaction = tenant_transaction(database, tenant).await?;
             if roots::delete_empty(&mut transaction, (tenant, *root), added_before).await? {
                 transaction.commit().await?;
@@ -322,67 +236,25 @@ async fn delete_empty_roots(
         }
         match empty.last() {
             Some(last) if empty.len() == CHECKED_AT_ONCE => after = *last,
-            _ => return Ok(Some(deleted)),
-        }
-    }
-}
-
-/// The lease of a collection, if it has one, on the database that holds it,
-/// and when it was last taken or renewed.
-struct Renewal<'a> {
-    lease: Option<(&'a InstallationLease, &'a Database)>,
-    renewed: Instant,
-}
-
-impl<'a> Renewal<'a> {
-    /// The renewal of `lease`, if given, which [`Renewal::renew`] takes.
-    fn new(lease: Option<(&'a InstallationLease, &'a Database)>) -> Self {
-        Self {
-            lease,
-            renewed: Instant::now(),
-        }
-    }
-
-    /// Whether this instance holds the lease, taking or renewing it.
-    async fn renew(&mut self) -> Result<bool, sqlx::Error> {
-        let Some((lease, main)) = self.lease else {
-            return Ok(true);
-        };
-        let held = lease.hold(main).await?;
-        self.renewed = Instant::now();
-        Ok(held)
-    }
-
-    /// Whether this instance holds the lease, renewing it once [`RENEWAL`]
-    /// has passed since it last did.
-    async fn holds(&mut self) -> Result<bool, sqlx::Error> {
-        if self.renewed.elapsed() < RENEWAL {
-            Ok(true)
-        } else {
-            self.renew().await
+            _ => return Ok(deleted),
         }
     }
 }
 
 /// Removes those of `checked`, objects of `tenant`, that no row of
-/// `database` names, all of them for a deleted tenant, which has none,
-/// renewing the lease as `renewal` does; how many it
-/// removed, or `None` once another instance holds the lease.
+/// `database` names, all of them for a deleted tenant, which has none; how
+/// many it removed.
 async fn remove_unnamed(
     storage: &Storage,
     (database, tenant): (Option<&Database>, TenantId),
     checked: &[Written],
-    renewal: &mut Renewal<'_>,
-) -> Result<Option<usize>, CollectionError> {
+) -> Result<usize, CollectionError> {
     let (assets, files) = match database {
         Some(database) => named(database, tenant, checked).await?,
         None => Default::default(),
     };
     let mut removed = 0;
     for object in checked {
-        if !renewal.holds().await? {
-            return Ok(None);
-        }
         let unnamed = match &object.kind {
             WrittenKind::Asset(asset) => !assets.contains(&(asset.digest.clone(), asset.object)),
             WrittenKind::Upload => true,
@@ -393,7 +265,7 @@ async fn remove_unnamed(
             removed += 1;
         }
     }
-    Ok(Some(removed))
+    Ok(removed)
 }
 
 /// Of `checked`, objects of `tenant`, the assets' objects and the candidate

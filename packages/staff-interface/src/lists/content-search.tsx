@@ -31,17 +31,18 @@ export function contentPath(kind: ContentKind, sought: Sought): string {
   return `/v1/content?${new URLSearchParams([["kind", kind], ...given]).toString()}`;
 }
 
-/** The search, which gives `onSearch` what is sought, from `initial` on. */
+/** The search, which gives `onSearch` what is sought once it changes. */
 export function ContentSearch({
-  initial = ANYTHING,
+  topic = "",
   onSearch,
 }: {
-  readonly initial?: Sought;
+  /** The topic sought at first. */
+  readonly topic?: string;
   readonly onSearch: (sought: Sought) => void;
 }): ReactNode {
   const { content: words } = useStrings();
   const topics = useTopics();
-  const [sought, setSought] = useState(initial);
+  const [sought, setSought] = useState({ ...ANYTHING, topic });
   const seek = (changed: Partial<Sought>) => {
     const next = { ...sought, ...changed };
     setSought(next);

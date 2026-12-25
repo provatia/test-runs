@@ -51,6 +51,36 @@ Where the player itself moves the focus to a control that a second press would u
 - **WHEN** a candidate presses Enter twice at once on the control that moves the third choice of an order interaction up
 - **THEN** the choice is the first
 
+### Requirement: A key held down
+A choice, a hotspot, a gap, and an image that takes points SHALL answer Enter or the space bar once, however long the key is held down, so that a hand slow to let go does not take back what it chose.
+
+#### Scenario: Space bar held on a hottext
+- **WHEN** a candidate holds the space bar down on a hottext, of which several may be chosen, until the key repeats
+- **THEN** the hottext is chosen, and stays so
+
+### Requirement: The second of two presses
+Where a press has the player move the focus, as "A key pressed twice" says, or changes what the next would do, as on the control that plays and pauses media, that begins it anew, or that clears an answer, the player SHALL ignore the second of two presses at once: Enter or the space bar within 0.5 seconds, the click that the browser counts as the second of a double click, and a tap within 0.5 seconds of the first at the same place.
+
+#### Scenario: Pair undone by a double click
+- **WHEN** a candidate double-clicks the control that undoes the first of two pairs of an associate interaction, or taps it twice at once
+- **THEN** the first pair is undone, and the second, whose control stands there then, is not
+
+#### Scenario: Two taps at two places
+- **WHEN** a candidate taps the control that undoes a pair, and at once a choice elsewhere
+- **THEN** the pair is undone, and the choice is picked
+
+#### Scenario: Masked choice revealed by a double click
+- **WHEN** answer masking is active, and a candidate double-clicks the control that reveals a choice
+- **THEN** the choice is shown, and is not selected
+
+#### Scenario: Media played by a double click
+- **WHEN** a candidate double-clicks the control that plays the media of a media interaction
+- **THEN** the media plays, and is not paused
+
+#### Scenario: Media begun anew by a double click
+- **WHEN** a candidate double-clicks the control that returns the media to its start, of which one play of three is counted
+- **THEN** the media plays from its start, and two plays are counted
+
 ### Requirement: Name of a gap
 Where an item holds several gaps, typed or chosen from a list, the player SHALL name each that its content does not name by its place among all of them, in the player's language.
 
@@ -77,11 +107,15 @@ The player SHALL expose to assistive technology the alternative text, ARIA attri
 - **THEN** the accessibility tree names the image "Mars" and the choice "Red planet"
 
 ### Requirement: PNP support sets
-The player SHALL turn on, when the attempt loads, the supports the PNP document activates at initialisation, SHALL offer as options the candidate turns on and off those it offers as an option, and SHALL neither turn on nor offer a support the PNP document prohibits, even where it also activates or offers it.
+The player SHALL turn on, when the attempt loads, the supports that `specs/qti/content-inspection` "Supports of a PNP document" reads as active from the start, SHALL offer as options the candidate turns on and off those it reads as offered, and SHALL neither turn on nor offer one it reads as prohibited.
 
 #### Scenario: Support activated at initialisation
 - **WHEN** the PNP document activates `line-reader` at initialisation
 - **THEN** the line reader is on when the first item is shown, before any action by the candidate
+
+#### Scenario: Support assigned in no support set
+- **WHEN** the PNP document holds `answer-masking` and no support set, and the first item holds a choice interaction
+- **THEN** its choices are masked when the item is first shown, and the candidate can turn the masking off
 
 #### Scenario: Support offered as an option
 - **WHEN** the PNP document offers `magnification` as an option
@@ -95,6 +129,17 @@ The player SHALL turn on, when the attempt loads, the supports the PNP document 
 - **WHEN** the PNP document both offers `spoken` as an option and prohibits it
 - **THEN** the player offers no read-aloud control
 
+### Requirement: Supports kept with the attempt
+The device SHALL keep which supports the candidate turned on and off with the attempt until it ends; it reaches neither the kernel nor anyone else.
+
+#### Scenario: Supports over a reload
+- **WHEN** a candidate whose PNP document activates `high-contrast` and offers `line-reader` turns the first off and the second on, and reloads the page
+- **THEN** the line reader is on, and high contrast off, when the question is shown
+
+#### Scenario: Supports of an attempt that ended
+- **WHEN** a candidate who turned a support on ends the attempt
+- **THEN** the device keeps nothing of it
+
 ### Requirement: Supports not requested
 The player SHALL neither turn on nor offer a support the PNP document does not mention, nor any support of an attempt without a PNP document, except what content carries for every candidate, the caption tracks of `specs/player/rendering` "Media" where the document does not prohibit `captions` and the alternatives of "Content alternatives exposed", and the highlighting of `specs/player/shell` "Highlights", which every candidate has.
 
@@ -107,7 +152,7 @@ The player SHALL neither turn on nor offer a support the PNP document does not m
 - **THEN** the player offers the English captions in the video's controls, exposes "Mars" to assistive technology, offers highlighting, and offers no read-aloud control, line reader, magnification, or note
 
 ### Requirement: Catalog supports
-For each active support among the predefined supports QTI 3 permits in catalog cards, the player SHALL present, at the element that references the catalog, the content of the card content provides for that support: the card's own content, or, for a card holding card entries, the entry "Card entry by language" chooses.
+For each active support among the predefined supports QTI 3 permits in catalog cards, the player SHALL present, at the element that references the catalog, the content of the card content provides for that support: the card's own content, or, for a card holding card entries, the entry "Card entry by language" chooses. That content SHALL run in the direction of the language declared for it, and otherwise in that of the element.
 
 #### Scenario: Sign language video
 - **WHEN** `sign-language` is active for American Sign Language and a prompt references a catalog with a sign-language card entry in that language
@@ -116,6 +161,10 @@ For each active support among the predefined supports QTI 3 permits in catalog c
 #### Scenario: Card without entries
 - **WHEN** `linguistic-guidance` is active and a term references a catalog whose `linguistic-guidance` card holds the content "Accurate means correct." and no card entry
 - **THEN** the player presents "Accurate means correct." at the term
+
+#### Scenario: Translation written in the other direction
+- **WHEN** `keyword-translation` is active for Arabic, and a term of an English question has an Arabic entry; and for English, where a term of an Arabic question has an English one
+- **THEN** the first translation runs from right to left and the second from left to right, each with its full stop at its end
 
 #### Scenario: Glossary entry
 - **WHEN** `glossary-on-screen` is active and a candidate activates a term that references a catalog glossary entry
@@ -134,7 +183,7 @@ For each active support among the predefined supports QTI 3 permits in catalog c
 - **THEN** the player presents "An orbit is the path around a star." at the term
 
 ### Requirement: Card entry by language
-For a card holding card entries, the player SHALL present the entry in the language the PNP document gives for the support, for `sign-language` and `keyword-translation`, and otherwise in the language of the referencing element; when no entry is in that language, the entry marked `default="true"`; and when none is marked, nothing for the support at that element.
+For a card holding card entries, the player SHALL present the entry in the language the PNP document gives for the support, for `sign-language` and `keyword-translation`, and otherwise in the language of the referencing element; when no entry is in that language, the entry marked `default="true"`; and when none is marked, nothing for the support at that element. An entry that declares no language SHALL count as in the language of the referencing element, but as in none that a PNP document gives.
 
 #### Scenario: Card entry in the language of the element
 - **WHEN** `linguistic-guidance` is active and a term of a paragraph declaring `xml:lang="fr"` references a catalog whose `linguistic-guidance` card holds entries in English and in French
@@ -147,6 +196,17 @@ For a card holding card entries, the player SHALL present the entry in the langu
 #### Scenario: Default card entry
 - **WHEN** `sign-language` is active for British Sign Language (`bfi`) and a prompt's card has one entry, in American Sign Language (`ase`), marked `default="true"`
 - **THEN** the candidate can play the American Sign Language video at the prompt
+
+#### Scenario: Card entry without a language
+- **WHEN** `linguistic-guidance` and, for Spanish, `keyword-translation` are active, and a term's card for each has one entry, which declares no language
+- **THEN** the player presents the guidance at the term, and no translation
+
+### Requirement: Card entry by reading type
+Of the entries of a `spoken` card, the player SHALL present none whose `data-reading-type` is another than the `reading-type` of the PNP document (QTI 3 Best Practices and Implementation Guide, section 5.2.7.6).
+
+#### Scenario: Card entries for each reading type
+- **WHEN** the PNP document sets the `reading-type` `computer-read-aloud`, and a prompt's `spoken` card holds an entry for `computer-read-aloud` and one for `screen-reader`
+- **THEN** the player presents the first at the prompt, and not the second
 
 ### Requirement: Long description visibility
 When `long-description` is active, the player SHALL expose the content of a `long-description` card to assistive technology at the element that references it, and SHALL also show it on screen only when the PNP document gives `long-description` the `hide-visually` value false; `hide-visually` is true by default (AccessForAll PNP 3.0 information model, 5.14.1).
@@ -175,11 +235,15 @@ The player SHALL magnify item content and controls by the `zoom-amount` the PNP 
 - **THEN** the player offers no magnification toggle
 
 ### Requirement: Text appearance
-The player SHALL apply the colours, font face, and font size the PNP document gives: `background-color` and `font-color`; of `font-face`, its first `font-name` the device has, else its `generic-font-face`; and `font-size` relative to its default of 12 points. The player around the item SHALL take the same colours, those of `invert-display-polarity` included, so that no other colour surrounds the question.
+The player SHALL apply the colours, font face, and font size the PNP document gives: `background-color` and `font-color`; of `font-face`, its first `font-name` the device has, else its `generic-font-face`; and `font-size`, below 6 as a multiple of the default size and from 6 in points, of which 12 are the default size. The player around the item SHALL take the same colours, those of `invert-display-polarity` included, so that no other colour surrounds the question.
 
 #### Scenario: Larger yellow text on black
 - **WHEN** the PNP document sets `font-size` 18, `font-color` `#FFFF00`, and `background-color` `#000000`
 - **THEN** item text is shown at 1.5 times its default size, in yellow on black
+
+#### Scenario: Size as a multiple of the default
+- **WHEN** the PNP document sets `font-size` 1.6, as the QTI 3 Best Practices and Implementation Guide does
+- **THEN** item text is shown at 1.6 times its default size
 
 #### Scenario: Text appearance of components and modal feedback
 - **WHEN** the PNP document sets `font-size` 18, `font-color` `#FFFF00`, and `background-color` `#000000`, and an item holds a choice interaction and modal feedback
@@ -201,11 +265,11 @@ The player SHALL count a `font-size`, `line-height`, `line-spacing`, `zoom-amoun
 - **THEN** item text is shown at its default size and line height
 
 ### Requirement: Text spacing
-The player SHALL apply the text spacing the PNP document gives: `letter-spacing` and `word-spacing` in points, their unit in the AccessForAll PNP 3.0 information model (5.18.7, 5.18.9); `line-height`, else `line-spacing`, as a multiple of the font size, since the model gives neither a unit (5.18.5, 5.18.6); one font size for all item text under `uniform-font-sizing`; and, as for every candidate, lines broken between words under `word-wrapping`.
+The player SHALL apply the text spacing the PNP document gives: `letter-spacing` and `word-spacing` in points, their unit in the AccessForAll PNP 3.0 information model (5.18.7, 5.18.9); `line-height`, else `line-spacing`, as a multiple of the default line height of each text (QTI 3 Best Practices and Implementation Guide, 5.2.9.7.6 and 5.2.9.7.7); one font size for all item text under `uniform-font-sizing`; and, as for every candidate, lines broken between words under `word-wrapping`.
 
 #### Scenario: Letter and line spacing
 - **WHEN** the PNP document sets `letter-spacing` 2 and `line-height` 1.5
-- **THEN** item text is shown with 2 points between letters and lines 1.5 times the font size apart
+- **THEN** item text is shown with 2 points between letters and lines 1.5 times as far apart as by default
 
 #### Scenario: Uniform font sizing
 - **WHEN** the PNP document includes `uniform-font-sizing` and an item holds an `h2` heading and a paragraph
@@ -219,7 +283,7 @@ When the PNP document's `high-contrast` support is active, the player SHALL rend
 - **THEN** every component is rendered with the high-contrast variant's design token values
 
 ### Requirement: Inverted display polarity
-When the PNP document's `invert-display-polarity` support is active, the player SHALL show content in the `foreground` colour on the `background` colour the PNP document gives, and without them light content on a dark background where the theme shows dark content on a light one.
+When the PNP document's `invert-display-polarity` support is active, the player SHALL show content in the `foreground` colour on the `background` colour the PNP document gives it. Without them it SHALL exchange the two colours of `text-appearance`, or, where that gives none, show light content on a dark background where the theme shows dark content on a light one.
 
 #### Scenario: Inverted polarity
 - **WHEN** `invert-display-polarity` is active, without colours, on an item whose text is black on white in the light variant
@@ -228,6 +292,10 @@ When the PNP document's `invert-display-polarity` support is active, the player 
 #### Scenario: Inverted polarity with colours
 - **WHEN** `invert-display-polarity` is active with the `foreground` `#FFFF00` and the `background` `#000080`
 - **THEN** the item's text is shown in `#FFFF00` on `#000080`
+
+#### Scenario: Colours of the text appearance inverted
+- **WHEN** the PNP document sets `font-color` `#000080` and `background-color` `#FFFFCC`, and `invert-display-polarity` is active, without colours
+- **THEN** the item's text is shown in `#FFFFCC` on `#000080`
 
 ### Requirement: Single-column layout
 When the PNP document's `layout-single-column` support is active, the player SHALL show item content in one column at every viewport width.
@@ -285,12 +353,31 @@ Read-aloud is active while `spoken` is active with the `reading-type` `computer-
 - **WHEN** the PNP document activates `spoken` with no `reading-type`
 - **THEN** the player offers no read-aloud control and passes no text to speech synthesis
 
+### Requirement: Text read aloud
+Read-aloud SHALL read what is shown in reading order, each block of text, cell of a table, and choice by itself, and the options of an inline choice where it stands in the text. It SHALL speak the alternative text of an image, the `alttext` of a formula, and the `aria-label` of a part of a line in their place.
+
+#### Scenario: Choices read aloud
+- **WHEN** a candidate has an order interaction of the choices "Mars" and "Venus" read aloud
+- **THEN** speech synthesis receives "Mars" and then "Venus", and not one text made of both
+
+#### Scenario: Alternative text read aloud
+- **WHEN** a candidate has the fraction one half, whose `alttext` is "one half", and "TPA", whose `aria-label` is "T, P, A", read aloud
+- **THEN** speech synthesis receives "one half" and "T, P, A", and neither the numbers of the fraction nor "TPA"
+
+#### Scenario: Options read aloud
+- **WHEN** a candidate has "Mars has" followed by an inline choice of "one moon" and "two moons" read aloud
+- **THEN** the player speaks "Mars has one moon, two moons"
+
 ### Requirement: Content not read aloud
-Read-aloud SHALL skip content whose `data-qti-suppress-tts` is `computer-read-aloud` or `all`, SHALL skip MathML when the PNP document gives `spoken` the `restriction-type` `skip-math-equations`, and SHALL NOT read inside a portable custom interaction.
+Read-aloud SHALL skip content whose `data-qti-suppress-tts` is `computer-read-aloud` or `all`, or whose author hides it by `aria-hidden`, SHALL skip MathML when the PNP document gives `spoken` the `restriction-type` `skip-math-equations`, and SHALL NOT read inside a portable custom interaction.
 
 #### Scenario: Read-aloud suppression
 - **WHEN** read-aloud is active and part of a prompt carries `data-qti-suppress-tts="computer-read-aloud"`
 - **THEN** that part is skipped by read-aloud and remains visible
+
+#### Scenario: Content hidden by its author
+- **WHEN** read-aloud reads "Mars", a sign its author hides by `aria-hidden="true"`, and "two" with `data-qti-suppress-tts="screen-reader"`
+- **THEN** speech synthesis receives "Mars" and "two", and nothing for the sign
 
 #### Scenario: Mathematics skipped
 - **WHEN** read-aloud is active with the `restriction-type` `skip-math-equations` and a prompt reads "Simplify" followed by the MathML fraction `<mfrac><mn>1</mn><mn>2</mn></mfrac>`
@@ -327,7 +414,7 @@ When read-aloud is active, the player SHALL speak, in text entry and extended te
 - **THEN** speech synthesis receives "don't" and then "planets"
 
 ### Requirement: Authored speech
-Read-aloud SHALL pass content's text to speech synthesis without applying its SSML or pronunciation hints, and SHALL play a `spoken` card content provides for an element as authored, in place of synthesised speech for that element.
+Read-aloud SHALL pass content's text to speech synthesis without applying its SSML or pronunciation hints. In place of the text of an element that references a `spoken` card, it SHALL play the card's recording as authored, or speak the text of a card that holds one.
 
 #### Scenario: SSML in a prompt
 - **WHEN** read-aloud is active and a prompt holds `<ssml:say-as interpret-as="characters">ABC</ssml:say-as>`
@@ -336,6 +423,10 @@ Read-aloud SHALL pass content's text to speech synthesis without applying its SS
 #### Scenario: Spoken card played as authored
 - **WHEN** read-aloud is active and a prompt references a `spoken` card holding an audio recording
 - **THEN** the player plays the recording for the prompt and synthesises no speech for it
+
+#### Scenario: Spoken card of text
+- **WHEN** read-aloud is active and the angle "TPA" references a `spoken` card holding the text "Tea Pea A"
+- **THEN** speech synthesis receives "Tea Pea A" for the angle, and not "TPA"
 
 ### Requirement: Captions
 When the PNP document's `captions` support is active, the player SHALL show the caption track of each video from the start of playback, choosing the track in the language of the item, or the first track when none is in that language. When the PNP document prohibits `captions`, the player SHALL offer no caption track of any video, by "PNP support sets".
@@ -398,14 +489,18 @@ The player SHALL let the browser check and correct spelling in text entry and ex
 - **THEN** every text entry and extended text field of the attempt carries `spellcheck="true"` and `autocorrect="on"`
 
 ### Requirement: Candidate's colours on either ground
-Where the PNP document gives both a text colour and a background, the player SHALL take the theme's other colours, such as that of an error and of the line reader, from its light or its dark variant, as the background is the lighter or the darker of the two.
+Where the PNP document gives a text colour and a background, the player SHALL take the theme's other colours, such as that of an error and of the line reader, from its light or its dark variant, as the background is the lighter or the darker of the two. Where it gives one of them alone, the player SHALL take the other too from the variant in which the two stand out from one another.
 
 #### Scenario: Candidate's own dark colours
 - **WHEN** the PNP document sets `font-color` `#FFFF00` and `background-color` `#000000`, and activates `line-reader`
 - **THEN** the band of the line reader marks the line, and an error is shown in the dark variant's colour
 
-### Requirement: Feedback and lists with supports
-The player SHALL show test feedback with the text appearance, the magnification, and the captions the supports turn on, as it shows the item, SHALL offer with test feedback and in the dialog of modal feedback a control that reads them aloud while read-aloud is active, one reading at a time, and SHALL read the options of an inline choice aloud where it stands in the text.
+#### Scenario: One colour alone
+- **WHEN** the PNP document sets `font-color` `#FFFF00` and no background, and the page shows the light variant
+- **THEN** the item's text is shown in `#FFFF00` on the dark variant's background
+
+### Requirement: Feedback with supports
+The player SHALL show test feedback with the text appearance, the magnification, and the captions the supports turn on, as it shows the item, and SHALL offer with test feedback and in the dialog of modal feedback a control that reads them aloud while read-aloud is active, one reading at a time.
 
 #### Scenario: Test feedback with supports
 - **WHEN** the PNP document sets `font-size` 24 and the kernel returns test feedback
@@ -414,7 +509,3 @@ The player SHALL show test feedback with the text appearance, the magnification,
 #### Scenario: Feedback read aloud
 - **WHEN** read-aloud is active, and a candidate has the modal feedback of an item, in its dialog, or test feedback read aloud
 - **THEN** speech synthesis receives its text, and the reading of the item or of other feedback ends
-
-#### Scenario: Options read aloud
-- **WHEN** a candidate has "Mars has" followed by an inline choice of "one moon" and "two moons" read aloud
-- **THEN** the player speaks "Mars has one moon, two moons"

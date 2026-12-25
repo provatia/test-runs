@@ -11,6 +11,7 @@ import {
 import type { ItemKey, ItemView, SaveId } from "@provatia/kernel-client";
 import { startAttemptOf } from "@provatia/kernel-testing/management";
 import { pnpDocument } from "@provatia/kernel-testing/pnp-document";
+import { jsonResponse } from "@provatia/kernel-testing/responses";
 import {
   MOONS,
   PORTABLE,
@@ -30,6 +31,7 @@ import "../../src/index.ts";
 import type { ProvatiaPlayer } from "../../src/index.ts";
 import {
   candidateClient,
+  interceptRequests,
   openPlayer,
   placePlayer,
   recordRequests,
@@ -103,6 +105,30 @@ test("the response an interaction reports reaches the kernel", async () => {
   const player = placePlayer(candidateSessionToken);
   await (await frameOf(player)).getByLabelText("Answer").fill("Phobos");
   await recorded(candidateSessionToken, { base: { string: "Phobos" } });
+});
+
+/** player/portable-custom-interactions#Default left as it is */
+test("the state an interaction starts in reaches the kernel without the default of its response, which the candidate has not given", async () => {
+  let held: ItemView | undefined;
+  interceptRequests(
+    ({ method, url }) => method === "GET" && url.endsWith("/item"),
+    async (send) => {
+      held = (await (await send()).json()) as ItemView;
+      return jsonResponse({
+        ...held,
+        responses: { RESPONSE: { base: { string: "Phobos" } } },
+      });
+    },
+  );
+  const { candidateSessionToken } = await startAttemptOf(PORTABLE);
+  placePlayer(candidateSessionToken);
+  await expect
+    .poll(async () => {
+      await currentItem(candidateSessionToken);
+      return held?.portable_custom_interactions[0]?.state;
+    })
+    .toBeDefined();
+  expect(JSON.stringify(held?.responses)).not.toContain("Phobos");
 });
 
 /** player/portable-custom-interactions#Support turned on */

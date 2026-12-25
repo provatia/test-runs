@@ -208,7 +208,7 @@ export function ExaminationResults({
       />
     );
   }
-  const { state, title } = examination.value;
+  const { state, title, cohort_scores: cohortScores } = examination.value;
   const { not_final: notFinal, released, results: resultCount } = counts.value;
   const releases = scopes.includes("results:release") && state === "closed";
   const toRelease = isChoosing
@@ -249,6 +249,13 @@ export function ExaminationResults({
               path={`${path}/results/export`}
               name={`${words.exportFile}.csv`}
             />
+            {(cohortScores ?? []).some(
+              ({ method }) => method === "standardised",
+            ) ? (
+              <p className="provatia-field-description">
+                {words.exportStandardised}
+              </p>
+            ) : null}
             {resultCount === 0 ? null : (
               <>
                 <FileButton

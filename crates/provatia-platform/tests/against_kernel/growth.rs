@@ -235,11 +235,12 @@ async fn the_counts_of_an_observation_and_a_page_of_one_standing_send_the_same_f
     );
 }
 
-/// Three statements authenticate the request, and eight answer it: the
-/// roles, the entry, what the invigilator's assignments cover, the record,
-/// since when it waits, and the credential, in one transaction.
+/// Three statements authenticate the request, and nine answer it: the
+/// roles, the entry, what the invigilator's assignments cover, the end of the
+/// examination, the record, since when it waits, and the credential, in one
+/// transaction.
 #[tokio::test]
-async fn an_observation_of_one_entry_sends_11_statements_and_asks_for_its_attempt_alone() {
+async fn an_observation_of_one_entry_sends_12_statements_and_asks_for_its_attempt_alone() {
     let counted = Counted::admitted(3).await;
     let published = &counted.published;
     let path = format!(
@@ -250,7 +251,7 @@ async fn an_observation_of_one_entry_sends_11_statements_and_asks_for_its_attemp
     let (_, cost) = counted
         .cost_of(published.instance.read(&path, &published.session))
         .await;
-    assert_eq!(cost.statements.len(), 11, "{:#?}", cost.statements);
+    assert_eq!(cost.statements.len(), 12, "{:#?}", cost.statements);
     assert_eq!(cost.requests, ["GET /v1/attempts/att"]);
 }
 
@@ -277,7 +278,7 @@ async fn a_close_sends_the_same_for_one_waiting_entry_as_for_a_hundred() {
         let (closed, cost) = counted.cost_of(counted.published.close()).await;
         assert_eq!(closed.status(), StatusCode::OK);
         for entry in counted.published.entries().await {
-            assert_eq!(entry["state"], "absent");
+            assert_eq!(entry["state"], "refused");
         }
         sent.push(cost);
     }
@@ -286,15 +287,17 @@ async fn a_close_sends_the_same_for_one_waiting_entry_as_for_a_hundred() {
 
 /// The statements, in transactions, and the requests to the kernel of each
 /// request of a candidate, from the access code to the end page, in an
-/// examination of `entries` entries that wait, each but the first's
-/// access code entered before.
+/// examination of `entries` entries that wait.
 async fn candidates_requests(entries: usize) -> Vec<(&'static str, usize, Vec<String>)> {
     let counted = Counted::with_entries(entries).await;
-    for (entry, _) in &counted.published.codes[1..] {
-        counted.published.enter(*entry).await;
-    }
     let published = &counted.published;
     let mut sent = Vec::new();
+    // It makes the instance read the test, which it then keeps.
+    let (_, cost) = counted.count_of(entered(published)).await;
+    sent.push(("first access code", cost));
+    for (entry, _) in &published.codes[1..] {
+        published.enter(*entry).await;
+    }
     let (entered, cost) = counted.count_of(entered(published)).await;
     sent.push(("access code", cost));
     let entered: Value = entered.json();
@@ -454,14 +457,15 @@ async fn a_candidates_requests_send_as_many_statements_for_a_hundred_entries_as_
     assert_eq!(
         counts,
         [
-            ("access code", 19, 0),
+            ("first access code", 19, 2),
+            ("access code", 18, 0),
             ("entry", 7, 0),
             ("entry after a wait", 14, 0),
             ("start", 23, 1),
             ("entry with its attempt", 7, 0),
             ("session token", 10, 2),
             ("end page", 8, 0),
-            ("result to choose", 8, 2),
+            ("result to choose", 8, 1),
             ("choice", 28, 2),
             ("results", 9, 1),
             ("review", 8, 1),
@@ -685,10 +689,8 @@ async fn an_export_reads_the_results_of_a_hundred_entries_in_one_request() {
         read_of_completed(MANY, path).await,
     ];
     assert_eq!(one.statements, many.statements);
-    let description = "GET /v1/content/tst/versions/1/description";
-    let page = "GET /v1/deliveries/dlv/results";
-    assert_eq!(one.requests, [description, page]);
-    assert_eq!(many.requests, [description, page]);
+    assert_eq!(one.requests, ["GET /v1/deliveries/dlv/results"]);
+    assert_eq!(many.requests, one.requests);
 }
 
 /// An export sends the rows of a hundred attempts before it asks for the
@@ -797,13 +799,7 @@ async fn a_page_of_results_sends_the_same_for_one_entry_as_for_a_hundred() {
         read_of_completed(MANY, "results").await,
     ];
     assert_eq!(one, many);
-    assert_eq!(
-        one.requests,
-        [
-            "GET /v1/content/tst/versions/1/description",
-            "GET /v1/deliveries/dlv/results"
-        ]
-    );
+    assert_eq!(one.requests, ["GET /v1/deliveries/dlv/results"]);
 }
 
 /// What a page of one entry's results, read by an administrator, the first
@@ -1420,8 +1416,7 @@ async fn a_page_of_the_board_sends_the_same_for_one_entry_as_for_a_hundred() {
         })
         .await;
         // A page read in the last 5 seconds of the instance's clock, which
-        // moves only when the test moves it, is served as it was, and the
-        // test's description is asked for once.
+        // moves only when the test moves it, is served as it was.
         for read in ["anew", "as it was", "anew again"] {
             if read == "anew again" {
                 published.instance.advance(Duration::from_secs(5)).await;
@@ -1435,15 +1430,10 @@ async fn a_page_of_the_board_sends_the_same_for_one_entry_as_for_a_hundred() {
         }
     }
     assert_eq!(sent[..3], sent[3..]);
-    let description = "GET /v1/content/tst/versions/1/description".to_owned();
-    let results = "GET /v1/deliveries/dlv/results".to_owned();
+    let results = vec!["GET /v1/deliveries/dlv/results".to_owned()];
     assert_eq!(
         sent[..3],
-        [
-            (9, vec![description, results.clone()]),
-            (3, Vec::new()),
-            (9, vec![results]),
-        ]
+        [(9, results.clone()), (3, Vec::new()), (9, results)]
     );
 }
 
@@ -1510,8 +1500,6 @@ async fn staff_requests_to_the_kernel() -> Vec<(&'static str, usize, Vec<String>
     sent.push(("end of a preview", counted.count_of(ended).await.1));
     let examination = format!("/v1/examinations/{}", published.examination);
     let record = format!("{examination}/entries/{}/record", published.codes[0].0);
-    // The first to ask for the description of the test's version, which is
-    // held from then on.
     sent.push(("examination", counted.count_of(get(examination)).await.1));
     sent.push(("entry record", counted.count_of(get(record)).await.1));
     // The follower of the kernel's events asks it for what an attempt that
@@ -1547,8 +1535,8 @@ async fn a_staff_request_to_the_kernel_reads_its_credential_with_its_other_reads
             ("export", 11, 1),
             ("preview", 13, 2),
             ("end of a preview", 16, 4),
-            ("examination", 18, 1),
-            ("entry record", 16, 2),
+            ("examination", 18, 0),
+            ("entry record", 16, 1),
             ("close", 32, 4),
         ],
         "{sent:#?}"

@@ -1,8 +1,6 @@
 //! A tenant of a new installation that the test serves, with a client
 //! authenticated as it.
 
-use std::time::Duration;
-
 use provatia_kernel::configuration::{self, DatabaseName};
 use provatia_service_testing::{LocalServer, LoggedStatement, StatementLog};
 use sqlx::PgPool;
@@ -55,13 +53,6 @@ impl Tenant {
     pub(crate) async fn with_variables(scopes: &[&str], variables: &[(&str, &str)]) -> Self {
         let installation = Installation::new().await;
         let server = installation.serve_with(variables).await;
-        Self::serving(installation, server, scopes).await
-    }
-
-    /// [`Self::new`], with asset URLs valid for windows of `window`.
-    pub(crate) async fn with_asset_url_window(scopes: &[&str], window: Duration) -> Self {
-        let installation = Installation::new().await;
-        let server = installation.serve_with_asset_url_window(window).await;
         Self::serving(installation, server, scopes).await
     }
 

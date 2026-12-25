@@ -54,33 +54,50 @@ test("the list fills the button of the first examination someone waits in, and o
   await expect.poll(filled).toEqual([WORDS.create]);
 });
 
-/** platform/staff-interface/examinations#Practice test open for months in the list */
-test("an open examination whose candidates enter alone stands after those that need someone, and leads to its results", async () => {
-  answerRequests((path) => ({
-    data: path.includes("state=published")
-      ? [
-          {
-            ...running("practice", "2026-01-01T08:00:00Z", 0),
-            admitted_by: "automatic",
-          },
-          running("in a room", "2026-01-02T08:00:00Z", 0),
-        ]
-      : [],
-  }));
-  const { host } = showScreen(
-    <Examinations scopes={["invigilation:read", "results:read"]} />,
-  );
-  const links = () =>
-    [...host.querySelectorAll("li .provatia-button, li a[aria-label]")].map(
-      (link) => link.ariaLabel,
+/**
+ * platform/staff-interface/examinations#Practice test open for months in the list
+ * platform/staff-interface/examinations#Practice test published while it is open
+ */
+test.for([
+  { entered: true, may: "share them", leads: WORDS.results },
+  { entered: false, may: "share them", leads: WORDS.shareCodes },
+  { entered: false, may: "read the results", leads: WORDS.results },
+] as const)(
+  "an open examination whose candidates enter alone stands after those that need someone, and leads whoever may $may to $leads where one has entered: $entered",
+  async ({ entered, may, leads }) => {
+    answerRequests((path) => ({
+      data: path.includes("state=published")
+        ? [
+            {
+              ...running("practice", "2026-01-01T08:00:00Z", 0),
+              admitted_by: "automatic",
+              codes_used: entered,
+            },
+            running("in a room", "2026-01-02T08:00:00Z", 0),
+          ]
+        : [],
+    }));
+    const { host } = showScreen(
+      <Examinations
+        scopes={[
+          "invigilation:read",
+          "results:read",
+          ...(may === "share them" ? (["examinations:write"] as const) : []),
+        ]}
+      />,
     );
-  await expect
-    .poll(() => [...new Set(links())])
-    .toEqual([
-      WORDS.ofExamination(WORDS.openInvigilation, "in a room"),
-      WORDS.ofExamination(WORDS.results, "practice"),
-    ]);
-});
+    const links = () =>
+      [...host.querySelectorAll("li .provatia-button, li a[aria-label]")].map(
+        (link) => link.ariaLabel,
+      );
+    await expect
+      .poll(() => [...new Set(links())])
+      .toEqual([
+        WORDS.ofExamination(WORDS.openInvigilation, "in a room"),
+        WORDS.ofExamination(leads, "practice"),
+      ]);
+  },
+);
 
 /** platform/staff-interface/loading#List of examinations that is not read */
 test("a list that is not read is not said to need nobody, and its refusal is said once", async () => {

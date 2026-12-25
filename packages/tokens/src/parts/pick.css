@@ -1,8 +1,9 @@
 /*
  * A choice of a question that is pressed to pick it up or to pair it, a
- * `button`: with the edge of a choice, `aria-pressed="true"` as one selected,
- * and `aria-disabled="true"` as one that cannot be. The system's colours
- * replace every other, and leave out shadows.
+ * `button`: with the edge of a choice, `aria-pressed="true"`, or
+ * `aria-checked="true"` of a radio button, as one selected, and
+ * `aria-disabled="true"` as one that cannot be. The system's colours replace
+ * every other, and leave out shadows.
  */
 .provatia-pick {
   min-width: var(--provatia-semantic-size-target);
@@ -30,7 +31,7 @@
   }
 }
 
-.provatia-pick[aria-pressed="true"] {
+.provatia-pick:is([aria-pressed="true"], [aria-checked="true"]) {
   border-color: var(--provatia-semantic-color-selected-border);
   background: var(--provatia-semantic-color-selected-surface);
   box-shadow: inset 0 0 0
@@ -52,7 +53,7 @@
   .provatia-pick[aria-disabled="true"] {
     color: GrayText;
   }
-  .provatia-pick[aria-pressed="true"] {
+  .provatia-pick:is([aria-pressed="true"], [aria-checked="true"]) {
     background: SelectedItem;
     color: SelectedItemText;
   }

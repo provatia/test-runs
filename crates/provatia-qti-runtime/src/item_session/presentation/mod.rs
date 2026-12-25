@@ -23,7 +23,7 @@ use provatia_qti::{
     VariableValue,
 };
 
-use super::variables::{COMPLETION_STATUS, CompletionStatus};
+use super::variables::COMPLETION_STATUS;
 use super::visibility::{self, Visibility};
 use super::{ItemContent, ItemSession, ItemState, shuffle};
 
@@ -131,16 +131,11 @@ struct Values<'s> {
 impl<'s> Values<'s> {
     fn new(session: &'s ItemSession, content: &ItemContent, feedback: Feedback) -> Self {
         let outcomes = (feedback == Feedback::Withheld).then(|| {
-            let completion = if session.num_attempts == 0 {
-                CompletionStatus::NotAttempted
-            } else {
-                CompletionStatus::Unknown
-            };
             let mut outcomes = session.outcome_defaults(content);
             outcomes.insert(
                 COMPLETION_STATUS.clone(),
                 VariableValue::Single(Single::Identifier(Identifier::from_static(
-                    completion.token(),
+                    session.starting_status().token(),
                 ))),
             );
             outcomes

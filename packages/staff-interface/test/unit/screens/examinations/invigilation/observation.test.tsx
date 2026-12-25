@@ -2,6 +2,7 @@ import { pressEnterAt } from "@provatia/browser-testing/keys";
 import type {
   ObservationCounts,
   ObservedEntry,
+  Scope,
 } from "@provatia/platform-client";
 import type { ReactNode } from "react";
 import { expect, onTestFinished, test, vi } from "vitest";
@@ -14,6 +15,7 @@ import { Everyone } from "../../../../../src/screens/examinations/invigilation/e
 import { useObservedRoom } from "../../../../../src/screens/examinations/invigilation/observation.ts";
 import { Invigilation } from "../../../../../src/screens/examinations/invigilation/screen.tsx";
 import { WrittenDown } from "../../../../../src/screens/examinations/invigilation/written-down.tsx";
+import { shownEnd } from "../../../../../src/time/shown.ts";
 import { Toasts } from "../../../../../src/toast.tsx";
 import {
   answerRequests,
@@ -32,6 +34,11 @@ function turn(visibilityState: "visible" | "hidden"): void {
   document.dispatchEvent(new Event("visibilitychange"));
 }
 
+/** A staff member whose roles give `scopes`, with no assignment. */
+function staff(scopes: readonly Scope[]) {
+  return { assignments: [], roles: [], scopes };
+}
+
 /** The counts of a room of `waiting` who wait and `writing` who write. */
 function counted(waiting: number, writing = 0, onBreak = 0): ObservationCounts {
   return {
@@ -41,6 +48,7 @@ function counted(waiting: number, writing = 0, onBreak = 0): ObservationCounts {
     writing,
     not_started: 0,
     absent: 0,
+    refused: 0,
     completed: 0,
     withdrawn: 0,
     timed_units: [],
@@ -137,7 +145,7 @@ async function firstReading(writing: number): Promise<readonly string[]> {
   const { host, show } = showScreen(
     <Invigilation
       id="exm_1"
-      scopes={["invigilation:read"]}
+      me={staff(["invigilation:read"])}
       arePhotosHeld={false}
     />,
   );
@@ -166,7 +174,7 @@ test("pausing everyone reaches the room and not those counted, and says how many
     <Toasts>
       <Invigilation
         id="exm_1"
-        scopes={["invigilation:read", "invigilation:write"]}
+        me={staff(["invigilation:read", "invigilation:write"])}
         arePhotosHeld={false}
       />
     </Toasts>,
@@ -227,7 +235,7 @@ test("one who writes on as everyone is paused is named, and not by an identifier
   const { host } = showScreen(
     <Invigilation
       id="exm_1"
-      scopes={["invigilation:read", "invigilation:write"]}
+      me={staff(["invigilation:read", "invigilation:write"])}
       arePhotosHeld={false}
     />,
   );
@@ -237,6 +245,83 @@ test("one who writes on as everyone is paused is named, and not by an identifier
   const left = () => host.querySelector("[role=alert]");
   await expect.poll(() => left()?.querySelector("a")?.textContent).toBe("Ani");
   expect(left()?.textContent).toContain(ENGLISH.problems.kernel_unavailable);
+});
+
+/**
+ * platform/staff-interface/invigilation#Screen of a room with hours of its own
+ * platform/staff-interface/invigilation#Assignment forgotten
+ * platform/staff-interface/examinations#Room over before the others
+ */
+test("whoever watches over one room reads its hours, and then where its report is, and whoever has none that nobody is theirs", async () => {
+  const words = EXAMINATIONS.invigilation;
+  const at = (hour: number, minute = 0) =>
+    new Date(2027, 0, 16, hour, minute).toISOString();
+  const finished = { ...counted(0), completed: 19, absent: 1 };
+  vi.useFakeTimers({ toFake: ["Date"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  for (const [hour, room, counts, heading, link] of [
+    [13, "Bandung 2", { ...counted(0), absent: 20 }, words.allIsWell, null],
+    [
+      16,
+      "Bandung 2",
+      finished,
+      words.allFinished,
+      "/examinations/exm_1/report?room=Bandung+2",
+    ],
+    [13, null, counted(0), words.nobodyYours, null],
+  ] as const) {
+    vi.setSystemTime(at(hour));
+    answerRequests((path) =>
+      path.includes("/observation/counts")
+        ? counts
+        : path.includes("/observation") || path.includes("/incidents")
+          ? { data: [] }
+          : {
+              id: "exm_1",
+              title: "Mars",
+              state: "published",
+              opens_at: at(8),
+              closes_at: at(17),
+              entries: 40,
+              rooms:
+                room === null
+                  ? [
+                      { name: "Lab 2", entries: 20 },
+                      { name: "Lab 3", entries: 20 },
+                    ]
+                  : [{ name: room, entries: 20 }],
+              room_hours:
+                room === null
+                  ? []
+                  : [{ room, opens_at: at(13), closes_at: at(13, 30) }],
+            },
+    );
+    const { host, show } = showScreen(
+      <Invigilation
+        id="exm_1"
+        me={{
+          ...staff(["invigilation:read"]),
+          roles: ["invigilator"],
+          assignments: room === null ? [] : [{ examination: "exm_1", room }],
+        }}
+        arePhotosHeld={false}
+      />,
+    );
+
+    await expect
+      .poll(() => host.querySelector("h1")?.textContent)
+      .toBe(heading);
+    expect(host.textContent.includes("13:00 – 13:30")).toBe(
+      room !== null && link === null,
+    );
+    expect(host.textContent.includes(words.askForRoom)).toBe(room === null);
+    expect(
+      host.querySelector("a[href*=report]")?.getAttribute("href") ?? null,
+    ).toBe(link);
+    show(null);
+  }
 });
 
 /** platform/staff-interface/loading#Connection lost while a screen follows */
@@ -255,7 +340,7 @@ test("a connection lost while the room is watched is said once, over those read 
   const { host } = showScreen(
     <Invigilation
       id="exm_1"
-      scopes={["invigilation:read"]}
+      me={staff(["invigilation:read"])}
       arePhotosHeld={false}
     />,
   );
@@ -287,6 +372,7 @@ function onBreak(name: string, minutes: number): ObservedEntry {
       items_presented: 3,
       items_responded: 2,
       remaining_times: [{ identifier: "test", seconds: 1200 }],
+      seconds_left: 1200,
     },
   };
 }
@@ -310,7 +396,7 @@ test("a break started while the room is shown is seen within 5 seconds, needs no
   const { host } = showScreen(
     <Invigilation
       id="exm_1"
-      scopes={["invigilation:read", "invigilation:write"]}
+      me={staff(["invigilation:read", "invigilation:write"])}
       arePhotosHeld={false}
     />,
   );
@@ -349,7 +435,7 @@ test("an entry on a break says how long and what is left, and the invigilator en
     <InvigilatedEntry
       id="exm_1"
       entry="ent_Ani"
-      scopes={["invigilation:read", "invigilation:write"]}
+      me={staff(["invigilation:read", "invigilation:write"])}
     />,
   );
   const words = EXAMINATIONS.invigilation;
@@ -367,6 +453,54 @@ test("an entry on a break says how long and what is left, and the invigilator en
       return sent;
     })
     .toEqual(["resumption", "suspension"]);
+});
+
+/** platform/staff-interface/invigilation#More time before a common end */
+test("a candidate's page says when everyone stops beside what pauses them and gives time, and who may change that", async () => {
+  const endsAt = "2027-01-11T12:30:00Z";
+  answerRequests((path) =>
+    path.endsWith("/observation")
+      ? onBreak("Ani", 4)
+      : path.endsWith("/record")
+        ? { happenings: [] }
+        : path.includes("/incidents")
+          ? { data: [] }
+          : {
+              id: "exm_1",
+              title: "Planets",
+              state: "published",
+              rooms: [{ name: "Lab 2", entries: 20 }],
+              ends_at: endsAt,
+            },
+  );
+  const words = EXAMINATIONS.invigilation;
+  const said = words.commonEnd(shownEnd(endsAt, "en"));
+  for (const [room, offered] of [
+    ["Lab 2", null],
+    [null, "/examinations/exm_1/settings"],
+  ] as const) {
+    const { host, show } = showScreen(
+      <InvigilatedEntry
+        id="exm_1"
+        entry="ent_Ani"
+        me={{
+          roles: ["coordinator"],
+          scopes: [
+            "invigilation:read",
+            "invigilation:write",
+            "examinations:write",
+          ],
+          assignments: [{ examination: "exm_1", room }],
+        }}
+      />,
+    );
+
+    await expect.poll(() => host.textContent).toContain(said);
+    const links = [...host.querySelectorAll("a")];
+    const link = links.find((each) => each.textContent === words.changeEnd);
+    expect(link?.getAttribute("href") ?? null).toBe(offered);
+    show(null);
+  }
 });
 
 /** platform/staff-interface/invigilation#Room of many */
@@ -387,7 +521,10 @@ test("the room asks for its counts, those who wait, and a page, as many requests
 /** platform/staff-interface/invigilation#Room kept while a candidate is looked at */
 test("the room chosen is still chosen after a look at a candidate, and at another room of the examination no more held", async () => {
   onTestFinished(() => sessionStorage.clear());
-  let rooms = ["Lab 2", "Lab 3"];
+  let rooms = [
+    { name: "Lab 2", entries: 20 },
+    { name: "Lab 3", entries: 20 },
+  ];
   answerRequests((path) =>
     path === "/v1/examinations/exm_1"
       ? { id: "exm_1", title: "Planets", state: "published", rooms }
@@ -398,7 +535,7 @@ test("the room chosen is still chosen after a look at a candidate, and at anothe
   const invigilation = (
     <Invigilation
       id="exm_1"
-      scopes={["invigilation:read"]}
+      me={staff(["invigilation:read"])}
       arePhotosHeld={false}
     />
   );
@@ -418,7 +555,7 @@ test("the room chosen is still chosen after a look at a candidate, and at anothe
   await expect.poll(chosen).toBe("Lab 2");
 
   show(null);
-  rooms = ["Lab 3"];
+  rooms = [{ name: "Lab 3", entries: 20 }];
   show(invigilation);
   await expect.poll(chosen).toBe("");
 });
@@ -452,6 +589,7 @@ function taking(
       items_presented: 3,
       items_responded: 2,
       remaining_times: [{ identifier: "test", seconds: 1200 }],
+      seconds_left: 1200,
     },
   };
 }
@@ -488,12 +626,14 @@ test("Enter pressed twice at once on what acts on the whole room, or gives one c
   const scopes = ["invigilation:read", "invigilation:write"] as const;
   const screens = [
     {
-      shown: <Invigilation id="exm_1" scopes={scopes} arePhotosHeld={false} />,
+      shown: (
+        <Invigilation id="exm_1" me={staff(scopes)} arePhotosHeld={false} />
+      ),
       opener: words.wholeRoom,
       first: words.pauseEveryone(2),
     },
     {
-      shown: <InvigilatedEntry id="exm_1" entry="ent_Ani" scopes={scopes} />,
+      shown: <InvigilatedEntry id="exm_1" entry="ent_Ani" me={staff(scopes)} />,
       opener: words.moreTime,
       first: words.giveMinutes("5 minutes"),
     },
@@ -532,7 +672,7 @@ test("the second press of two on Pause does not resume the candidate", async () 
     <InvigilatedEntry
       id="exm_1"
       entry="ent_Ani"
-      scopes={["invigilation:read", "invigilation:write"]}
+      me={staff(["invigilation:read", "invigilation:write"])}
     />,
   );
   const words = EXAMINATIONS.invigilation;

@@ -79,19 +79,105 @@ Each service SHALL apply the migrations of its schema through its command `migra
 - **WHEN** an operator runs any command of the LTI tool but `migrate`, or `provatia-platform serve`, on an empty database, or on one that lacks the last migration of the release
 - **THEN** the command exits with status 2, naming the command that migrates, and changes nothing
 
-### Requirement: Backup of an installation
-The guide SHALL give the commands that back up the three databases of an installation as of one moment, and its object store after them, while the services serve, and that restore both into an empty installation, so that no service names what another does not hold.
+### Requirement: Installation by one command
+One command SHALL install PostgreSQL, the kernel, the assessment platform, and the proxy on a host with Docker, given a domain and the directory of its certificate. It SHALL make every secret itself, keep them in one file that only its owner can read, and print none. It SHALL end once the platform answers at its public address. Where an installation exists it SHALL change nothing, and say so.
 
-#### Scenario: Installation backed up during an examination
-- **WHEN** the commands of the guide back up an installation while candidates start an examination of the assessment platform, everything the installation held is deleted, and its commands restore the backup
+#### Scenario: New host
+- **WHEN** an operator gives the command on a host to which the names `kernel` and `exams` of the domain lead
+- **THEN** `https://exams.<domain>/health/ready` answers 200, and the file of the secrets belongs to the operator with the mode 600
+
+#### Scenario: Given twice
+- **WHEN** the operator gives it again
+- **THEN** the command refuses with status 2, and the file of the secrets and every container are as they were
+
+#### Scenario: Certificate of another name
+- **WHEN** the certificate does not cover `kernel.<domain>` or `exams.<domain>`, or the key beside it is another's
+- **THEN** the command says so with status 2, before it builds anything
+
+### Requirement: Installation without the LTI tool
+An installation SHALL run without the LTI tool, and ask for none of its settings. One command SHALL add it to a running installation without interrupting an attempt.
+
+#### Scenario: Installation without it
+- **WHEN** an operator installs, and gives nothing of the LTI tool
+- **THEN** no container, role, or database of it exists, and the proxy serves the two others
+
+#### Scenario: Added while candidates answer
+- **WHEN** an operator adds it while 20 candidates answer
+- **THEN** `https://lti.<domain>/configuration` answers, and no request of a candidate to the kernel fails
+
+### Requirement: New organisation by one command
+One command SHALL ask for the name of an organisation and for the name and the email address of its first administrator, create a tenant for it alone, the API credential, the organisation, and the administrator, and print the administrator's link. It SHALL refuse a name that an organisation has. When a step is refused, it SHALL remove what it made, and say which step was refused and why.
+
+#### Scenario: Name of an existing organisation
+- **WHEN** an operator gives the name of an organisation that exists, in other capitals
+- **THEN** the command changes nothing, and says that its administrators invite others themselves
+
+#### Scenario: Address in use
+- **WHEN** the email address belongs to a staff member of another organisation
+- **THEN** the command says so, and the installation has no more tenants and organisations than before
+
+### Requirement: Backup by one command
+One command SHALL write the databases of an installation as of one moment, and then its object store, into a new directory named by that moment, while the services serve. The directory SHALL have that name only once it is complete, and its owner alone SHALL be able to open it. The secrets SHALL NOT be in it.
+
+#### Scenario: Backup while candidates start
+- **WHEN** a backup is written while candidates start an examination of the assessment platform, everything the installation held is deleted, and the backup is restored
 - **THEN** every candidate goes on with the attempt they had started, or starts one where the backup does not hold it, and ends it
 
+#### Scenario: Backup cut off
+- **WHEN** the command is killed before it ends
+- **THEN** no directory has the name of a backup, and the restoration refuses what is left
+
+### Requirement: Restoration by one command
+One command SHALL restore a backup on a host that has the file of the secrets of its time, and build there what that file describes. It SHALL refuse where the kernel has a tenant. Before any service starts it SHALL move on the positions of the events of the kernel and of the platform, put off the deletion of closed examinations, name what has to be ended again, and wait for the operator to confirm.
+
+#### Scenario: Restoration on a new host
+- **WHEN** an operator restores a backup on a host with nothing but a copy of the file of the secrets and the certificate, and the backup holds an organisation that set a retention of 30 days a year ago
+- **THEN** no service runs until the operator confirms, no closed examination is deleted within 7 days, and each event recorded from then on has a higher position than any that a client can have read
+
+#### Scenario: Backup from before the LTI tool
+- **WHEN** an operator restores a backup that was written before the LTI tool was added, with the file of the secrets as it was after
+- **THEN** the tool serves beside the two other services, and knows no learning platform
+
+#### Scenario: Installation in use
+- **WHEN** an operator gives the command where the kernel has tenants
+- **THEN** it names them, and changes nothing
+
+### Requirement: Upgrade by one command
+One command SHALL write a backup beside the last one, and then upgrade an installation to the release of its checkout: the kernel first, and the two other services once it serves. When a service does not migrate or does not become ready, the command SHALL put the images and the databases of that step back, say which release serves, and end with status 1.
+
+#### Scenario: Platform that does not migrate
+- **WHEN** the migration of the new assessment platform fails, after the new kernel has taken the place of the earlier one
+- **THEN** the earlier platform answers with what it held when it stopped, beside the new kernel
+
+#### Scenario: Platform that does not start
+- **WHEN** the new assessment platform has migrated its database, and is not ready within 60 seconds
+- **THEN** its database is put back as it was before the migration, and the earlier platform answers
+
+#### Scenario: Upgrade cut off
+- **WHEN** the command is killed once it has stopped the earlier kernel, or while the assessment platform is stopped, and is given again
+- **THEN** it upgrades every service, and no request of a candidate to the kernel has failed
+
+#### Scenario: Upgrade before any backup
+- **WHEN** an operator gives the command, and no backup was written before
+- **THEN** it changes nothing, and names the command that writes one
+
+### Requirement: One command at a time
+While a command backs an installation up, restores it, upgrades it, or adds to it, another such command SHALL refuse, and change nothing.
+
+#### Scenario: Backup of the night during a restoration
+- **WHEN** a timer starts a backup while a restoration waits for the operator to confirm
+- **THEN** the backup ends with status 2 and says that another command is at work, and the restoration goes on
+
 ### Requirement: Health reporting
-Each service SHALL serve two endpoints that take no credential: `/health/live`, which answers 200 while the process runs, and `/health/ready`, which answers 200 when each database of the service, and what else its own specification names, answers the instance within 10 seconds, as long as a request waits for a connection, and 503 otherwise and from a termination signal on. An instance SHALL log each dependency that did not answer, and why.
+Each service SHALL serve two endpoints that take no credential: `/health/live`, which answers 200 while the process runs, and `/health/ready`, which answers 200 as soon as a database of the service, and what else its own specification names, has answered the instance, and 503 when none has within 10 seconds, and from a termination signal on. An instance SHALL log each dependency that did not answer, and why.
 
 #### Scenario: Database unreachable
-- **WHEN** one of the databases of an instance becomes unreachable
+- **WHEN** no database of an instance can be reached any more
 - **THEN** `/health/ready` answers 503 and `/health/live` still answers 200
+
+#### Scenario: One of two databases unreachable
+- **WHEN** the server of one of the two databases of an instance is gone without closing a connection
+- **THEN** `/health/ready` answers 200 within 5 seconds
 
 ### Requirement: Stopping
 From a termination signal on, an instance SHALL accept requests for 5 seconds more, since Kubernetes stops routing to a pod while it signals it (its documentation, "Termination of Pods"), each answer closing its connection. It SHALL then accept no connection, answer a request arriving within 1 second on an open one, answer each request that waits for a change as if its wait had elapsed, complete those in progress within 20 seconds, and exit with status 0 within the 30 seconds Kubernetes grants.

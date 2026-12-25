@@ -67,7 +67,7 @@ pub(super) fn sum_of(responses: &[Response], correct: f64) -> Vec<String> {
             lines.push("      </qti-response-else>".to_owned());
         } else {
             lines.push("      <qti-response-else-if>".to_owned());
-            lines.extend(matched_response(identifier, "        "));
+            lines.extend(matched_response(identifier));
             lines.extend(adds(&number(correct)));
             lines.push("      </qti-response-else-if>".to_owned());
         }
@@ -104,13 +104,6 @@ pub(super) fn map_response() -> Vec<String> {
 /// The rules of response processing that score `correct` for the correct
 /// response, 0 for none, and `incorrect` for another.
 pub(super) fn match_correct(correct: f64, incorrect: f64) -> Vec<String> {
-    match_all_correct(&["RESPONSE"], correct, incorrect)
-}
-
-/// The rules that score a question `correct` points where each of the
-/// `responses` is its correct value, 0 where the first is NULL, and
-/// `incorrect` otherwise.
-pub(super) fn match_all_correct(responses: &[&str], correct: f64, incorrect: f64) -> Vec<String> {
     let set = |points: f64| {
         [
             r#"        <qti-set-outcome-value identifier="SCORE">"#.to_owned(),
@@ -130,15 +123,7 @@ pub(super) fn match_all_correct(responses: &[&str], correct: f64, incorrect: f64
         "      </qti-response-if>".to_owned(),
         "      <qti-response-else-if>".to_owned(),
     ]);
-    if let [response] = responses {
-        lines.extend(matched_response(response, "        "));
-    } else {
-        lines.push("        <qti-and>".to_owned());
-        for response in responses {
-            lines.extend(matched_response(response, "          "));
-        }
-        lines.push("        </qti-and>".to_owned());
-    }
+    lines.extend(matched_response("RESPONSE"));
     lines.extend(set(correct));
     lines.extend([
         "      </qti-response-else-if>".to_owned(),
@@ -152,13 +137,12 @@ pub(super) fn match_all_correct(responses: &[&str], correct: f64, incorrect: f64
     lines
 }
 
-/// The expression, indented by `indent`, that `response` is its correct
-/// value.
-fn matched_response(response: &str, indent: &str) -> [String; 4] {
+/// The expression that `response` is its correct value.
+fn matched_response(response: &str) -> [String; 4] {
     [
-        format!("{indent}<qti-match>"),
-        format!(r#"{indent}  <qti-variable identifier="{response}"/>"#),
-        format!(r#"{indent}  <qti-correct identifier="{response}"/>"#),
-        format!("{indent}</qti-match>"),
+        "        <qti-match>".to_owned(),
+        format!(r#"          <qti-variable identifier="{response}"/>"#),
+        format!(r#"          <qti-correct identifier="{response}"/>"#),
+        "        </qti-match>".to_owned(),
     ]
 }

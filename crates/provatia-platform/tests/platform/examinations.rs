@@ -3,14 +3,18 @@
 
 use provatia_platform::access::Role;
 use provatia_platform::id::{ExaminationId, TestId};
+use provatia_platform::score_reports::keys;
 use provatia_service_testing::http_client;
 use reqwest::StatusCode;
 use reqwest::header::CONTENT_TYPE;
 use serde_json::{Value, json};
+use time::OffsetDateTime;
 use uuid::Uuid;
 
-use crate::instance::{Answer, Instance, wait_for_locks};
-use crate::support::{KERNEL, audit_trail, published_entries, signed_in};
+use crate::instance::{Answer, Instance, sealing_key, wait_for_locks};
+use crate::support::{
+    KERNEL, audit_trail, published_entries, signed_in, transaction_of_the_organization,
+};
 
 /// A test the kernel would hold, which no request of these tests reaches.
 const TEST: &str = "tst_01m92pkxq2ebc9va3d6mefk9v4";
@@ -91,7 +95,9 @@ async fn read(instance: &Instance, session: &str, examination: &str) -> Value {
 fn retrieved(mut answered: Value) -> Value {
     answered["replacements"] = json!([]);
     answered["entries"] = json!(0);
+    answered["entries_absent"] = json!(0);
     answered["rooms"] = json!([]);
+    answered["codes_used"] = json!(false);
     answered["entries_waiting"] = json!(0);
     answered
 }
@@ -174,11 +180,13 @@ async fn an_examination_is_created_as_a_draft_whose_candidates_read_nothing() {
     let as_listed = json!({
         "id": id,
         "title": created["title"],
+        "test": created["test"],
         "state": "draft",
         "opens_at": created["opens_at"],
         "closes_at": created["closes_at"],
         "admitted_by": "invigilator",
         "candidates_read": "nothing",
+        "codes_used": false,
         "entries_waiting": 0,
     });
     assert_eq!(listed["data"], json!([as_listed]));
@@ -379,7 +387,6 @@ async fn a_list_of_examinations_reads_no_context_values() {
 /// platform/attempt-settings#Warning out of range
 /// platform/attempt-settings#Examination that activates a support
 /// platform/attempt-settings#Supports document too long
-/// platform/attempt-settings#Exposure limit out of range
 /// platform/admission#Period out of range
 /// platform/ranks#Six outcomes of a rank
 /// platform/safe-exam-browser#Key that is not a hash
@@ -387,7 +394,7 @@ async fn a_list_of_examinations_reads_no_context_values() {
 #[tokio::test]
 async fn a_creation_is_refused_naming_each_member_outside_its_bounds() {
     let (instance, session) = signed_in(&[Role::Invigilator]).await;
-    let within = json!({ "title": "a".repeat(200), "attempt_limit": 10, "time_warning_minutes": 60, "exposure_limit_percent": 99, "break_minutes": 1440, "start_code_minutes": 120 });
+    let within = json!({ "title": "a".repeat(200), "attempt_limit": 10, "time_warning_minutes": 60, "break_minutes": 1440, "start_code_minutes": 120 });
     let created = create(&instance, &session, &within).await;
     assert_eq!(created.status(), StatusCode::CREATED);
     for (changes, refused) in [
@@ -405,14 +412,6 @@ async fn a_creation_is_refused_naming_each_member_outside_its_bounds() {
         (
             json!({ "time_warning_minutes": 0 }),
             &["/time_warning_minutes"],
-        ),
-        (
-            json!({ "exposure_limit_percent": 0 }),
-            &["/exposure_limit_percent"],
-        ),
-        (
-            json!({ "exposure_limit_percent": 100 }),
-            &["/exposure_limit_percent"],
         ),
         (json!({ "break_minutes": -1 }), &["/break_minutes"]),
         (json!({ "break_minutes": 1441 }), &["/break_minutes"]),
@@ -434,6 +433,26 @@ async fn a_creation_is_refused_naming_each_member_outside_its_bounds() {
                 { "test_part": "english", "opens_at": "2047-01-11T09:20:00+07:00", "closes_at": "2047-01-11T09:55:00+07:00" },
             ] }),
             &["/part_schedule/1/opens_at"],
+        ),
+        (
+            json!({ "room_hours": [
+                { "room": "Lab 2", "opens_at": "2047-01-11T08:00:00Z", "closes_at": "2047-01-11T08:30:00Z" },
+                { "room": "Lab 2", "opens_at": "2047-01-11T09:00:00Z", "closes_at": "2047-01-11T09:30:00Z" },
+            ] }),
+            &["/room_hours/1/room"],
+        ),
+        (
+            json!({ "room_hours": [
+                { "room": "Lab 2", "opens_at": "2047-01-11T09:00:00Z", "closes_at": "2047-01-11T09:00:00Z" },
+            ] }),
+            &["/room_hours/0/closes_at"],
+        ),
+        (
+            json!({ "room_hours": [
+                { "room": "Lab 2", "opens_at": "2047-01-11T07:59:59Z", "closes_at": "2047-01-11T09:00:00Z" },
+                { "room": "Lab 3", "opens_at": "2047-01-11T08:00:00Z", "closes_at": "2047-01-11T12:00:01Z" },
+            ] }),
+            &["/room_hours/0/opens_at", "/room_hours/1/closes_at"],
         ),
         (
             json!({ "offered_supports": format!(
@@ -740,6 +759,8 @@ async fn a_draft_takes_every_change_and_records_each_once() {
 
 /// A member a change leaves out keeps its value, with which the times the
 /// change gives make the window.
+///
+/// platform/admission#Hours outside the examination's
 #[tokio::test]
 async fn a_change_that_makes_no_window_or_names_no_member_of_one_is_refused() {
     let (instance, session) = signed_in(&[Role::Invigilator]).await;
@@ -756,6 +777,16 @@ async fn a_change_that_makes_no_window_or_names_no_member_of_one_is_refused() {
     }
     assert_eq!(read(&instance, &session, &examination).await, before);
     assert_eq!(changes_recorded(&instance).await, (0, 0));
+
+    let hours = json!([
+        { "room": "Lab 2", "opens_at": "2047-01-11T08:00:00Z", "closes_at": "2047-01-11T11:30:00Z" },
+    ]);
+    let given = json!({ "room_hours": hours });
+    let given = patch(&instance, &session, &examination, &given).await;
+    assert_eq!(given.json::<Value>()["room_hours"], hours);
+    let earlier = json!({ "closes_at": "2047-01-11T11:00:00Z" });
+    let refused = patch(&instance, &session, &examination, &earlier).await;
+    assert_eq!(invalid_fields(&refused), ["/room_hours/0/closes_at"]);
 }
 
 /// platform/examinations#Test version changed
@@ -832,6 +863,7 @@ async fn a_score_board_is_not_turned_on_once_its_examination_is_closed() {
 #[tokio::test]
 async fn a_closed_examination_takes_its_title_and_until_a_release_what_candidates_read() {
     let (instance, session, examination) = published().await;
+    let held = read(&instance, &session, &examination).await;
     // A close asks a kernel, which this suite runs without.
     sqlx::query("UPDATE examinations SET state = 'closed'")
         .execute(&instance.database.pool)
@@ -840,6 +872,9 @@ async fn a_closed_examination_takes_its_title_and_until_a_release_what_candidate
 
     for change in [
         json!({ "closes_at": "2047-01-11T13:00:00Z", "opens_at": "2047-01-11T08:00:00Z" }),
+        json!({ "room_hours": [
+            { "room": "Lab 2", "opens_at": held["opens_at"], "closes_at": held["closes_at"] },
+        ] }),
         json!({ "attempt_limit": 2 }),
     ] {
         let refused = patch(&instance, &session, &examination, &change).await;
@@ -1064,6 +1099,52 @@ fn ids(page: &Value) -> Vec<String> {
         .collect()
 }
 
+/// platform/examinations#Make-up examination among others
+/// platform/examinations#First candidate to enter
+#[tokio::test]
+async fn a_listed_examination_names_its_test_and_whether_an_access_code_of_it_was_used() {
+    let (instance, organization, _, entries) = published_entries(KERNEL, 2).await;
+    let invigilator = instance
+        .staff_session(organization, "rina@example.org", &[Role::Invigilator])
+        .await;
+    let pool = &instance.database.pool;
+    let listed = async || instance.read("/v1/examinations", &invigilator).await["data"][0].clone();
+    let state = async |entry: usize, state: &str| {
+        // Entering asks a kernel, which this suite runs without.
+        sqlx::query("UPDATE entries SET state = $2 WHERE entry_id = $1")
+            .bind(entries[entry].0.uuid())
+            .bind(state)
+            .execute(pool)
+            .await
+            .expect("the entry's state");
+    };
+
+    let unknown = listed().await;
+    let test = TestId::from(Uuid::from_u128(2)).to_string();
+    assert_eq!(unknown["test"], test);
+    assert_eq!(unknown.get("test_title"), None);
+    assert_eq!(unknown["codes_used"], false);
+
+    // A list of the tests keeps the outline, which it asks a kernel for.
+    sqlx::query(
+        r#"INSERT INTO test_outlines (organization_id, test_id, version, outline)
+           VALUES ($1, $2, 1, '{ "title": "Mathematics XI, form B" }'),
+                  ($1, $2, 2, '{ "title": "Mathematics XI, form C" }')"#,
+    )
+    .bind(organization)
+    .bind(&test)
+    .execute(pool)
+    .await
+    .expect("the outlines");
+    state(0, "withdrawn").await;
+    let known = listed().await;
+    assert_eq!(known["test_title"], "Mathematics XI, form B");
+    assert_eq!(known["codes_used"], false);
+
+    state(1, "waiting").await;
+    assert_eq!(listed().await["codes_used"], true);
+}
+
 /// platform/examinations#Examinations that await the staff
 /// platform/examinations#What an invigilator is told
 #[tokio::test]
@@ -1216,6 +1297,57 @@ async fn a_published_examination_is_not_deleted_and_a_draft_is_by_an_invigilator
             drafted
         )]
     );
+}
+
+/// platform/examinations#Reports counted before the deletion
+#[tokio::test]
+async fn a_closed_examination_says_how_many_score_reports_its_deletion_erases() {
+    let (instance, organization, examination, entries) = published_entries(KERNEL, 3).await;
+    let administrator = instance
+        .staff_session(organization, "dewi@example.org", &[Role::Administrator])
+        .await;
+    let invigilator = instance
+        .staff_session(organization, "rina@example.org", &[Role::Invigilator])
+        .await;
+    let (mut transaction, _) = transaction_of_the_organization(&instance).await;
+    let now = OffsetDateTime::now_utc();
+    let key = keys::insert(&mut transaction, &sealing_key(), organization, now)
+        .await
+        .expect("a report key");
+    // Reports follow the results of a kernel, which this suite runs without:
+    // one of each entry, and one of the first withdrawn before.
+    sqlx::query(
+        "INSERT INTO score_reports
+             (organization_id, report_number, entry_id, attempt_id, held, statement,
+              report_key_id, issued_at, withdrawn_at)
+         SELECT organization_id, lpad(row_number() OVER ()::text, 16, '0'), entry_id,
+                'att_' || entry_id, held, held::text,
+                CASE WHEN held IS NOT NULL THEN $1 END, now(),
+                CASE WHEN held IS NULL THEN now() END
+         FROM entries, (VALUES ('{}'::jsonb), (NULL)) AS report (held)
+         WHERE held IS NOT NULL OR entry_id = $2",
+    )
+    .bind(key.id)
+    .bind(entries[0].0.uuid())
+    .execute(&mut *transaction)
+    .await
+    .expect("the reports");
+    transaction.commit().await.expect("the reports are issued");
+    let told = async |session: &str| {
+        read(&instance, session, &examination.to_string()).await["score_reports_issued"].clone()
+    };
+    let set = async |change: &'static str| {
+        sqlx::query(change)
+            .execute(&instance.database.pool)
+            .await
+            .expect("the examination changed");
+    };
+
+    set("UPDATE examinations SET score_reports = true").await;
+    assert_eq!(told(&administrator).await, Value::Null, "while it is open");
+    set("UPDATE examinations SET state = 'closed', closed_at = now()").await;
+    assert_eq!(told(&administrator).await, 3);
+    assert_eq!(told(&invigilator).await, Value::Null);
 }
 
 #[tokio::test]

@@ -9,8 +9,8 @@ use std::time::Duration;
 use provatia_qti::pnp::AdditionalTime;
 use provatia_qti::{BaseType, Identifier, Single, VariableValue};
 use provatia_qti_runtime::{
-    Context, ItemKey, ItemState, Move, Restored, TestContent, TestInputError, TestSession,
-    TestSetup, TestState,
+    ItemKey, ItemState, Move, Restored, TestContent, TestInputError, TestSession, TestSetup,
+    TestState,
 };
 use serde_json::json;
 
@@ -26,12 +26,8 @@ fn with_additional(content: &TestContent, additional: AdditionalTime) -> TestSes
         content,
         at(0),
         TestSetup {
-            seed: 5,
-            context: Context::default(),
             additional_time: Some(additional),
-            unit_additional_time: BTreeMap::new(),
-            exposure: None,
-            part_schedule: BTreeMap::new(),
+            ..TestSetup::new(5)
         },
     )
     .expect("the setup gives no context")
@@ -46,10 +42,10 @@ fn the_time_of_a_section_counts_while_the_candidate_is_in_it() {
                  <qti-time-limits max-time="60"/>"#,
         )
         .replace(
-            r#"<qti-assessment-item-ref identifier="I2" href="item-2.xml"/>"#,
+            r#"<qti-assessment-item-ref identifier="I2" href="item.xml"/>"#,
             r#"</qti-assessment-section>
                <qti-assessment-section identifier="S2" title="More" visible="true">
-                 <qti-assessment-item-ref identifier="I2" href="item-2.xml"/>"#,
+                 <qti-assessment-item-ref identifier="I2" href="item.xml"/>"#,
         )
     });
     let [i1, i2, s1] = ["I1", "I2", "S1"].map(Identifier::from_static);
@@ -96,8 +92,8 @@ fn the_time_of_a_section_counts_while_the_candidate_is_in_it() {
 fn maximum_times_that_elapse_between_two_inputs_end_their_units_in_order() {
     let content = test_with("time-limits/section-maximum", |test| {
         test.replace(
-            r#"<qti-assessment-item-ref identifier="I1" href="item-1.xml"/>"#,
-            r#"<qti-assessment-item-ref identifier="I1" href="item-1.xml">
+            r#"<qti-assessment-item-ref identifier="I1" href="item.xml"/>"#,
+            r#"<qti-assessment-item-ref identifier="I1" href="item.xml">
                  <qti-time-limits max-time="20"/>
                </qti-assessment-item-ref>"#,
         )
@@ -144,7 +140,7 @@ fn additional_minutes_extend_every_maximum_time() {
     let remaining = session.remaining(&content, at(0));
     let left = |identifier: &'static str| remaining.get(&Identifier::from_static(identifier));
     assert_eq!(
-        left("section-maximum"),
+        left("time-limits-section-maximum"),
         Some(&Some(Duration::from_mins(12)))
     );
     assert_eq!(left("S1"), Some(&Some(Duration::from_mins(3))));
@@ -163,15 +159,12 @@ fn seconds_added_to_a_unit_take_the_place_of_the_additional_time_there_alone() {
         &content,
         at(0),
         TestSetup {
-            seed: 5,
-            context: Context::default(),
             additional_time: Some(AdditionalTime::Minutes(2)),
             unit_additional_time: BTreeMap::from([(
                 Identifier::from_static("S1"),
                 Duration::from_secs(30),
             )]),
-            exposure: None,
-            part_schedule: BTreeMap::new(),
+            ..TestSetup::new(5)
         },
     )
     .expect("the setup gives no context");
@@ -183,7 +176,7 @@ fn seconds_added_to_a_unit_take_the_place_of_the_additional_time_there_alone() {
         let left = |identifier: &'static str| remaining.get(&Identifier::from_static(identifier));
         assert_eq!(left("S1"), Some(&Some(Duration::from_secs(90))));
         assert_eq!(
-            left("section-maximum"),
+            left("time-limits-section-maximum"),
             Some(&Some(Duration::from_mins(12)))
         );
     }
@@ -283,8 +276,8 @@ fn time_is_granted_to_an_item_until_it_is_closed_and_to_a_section_not_yet_reache
 
     let content = test_with("time-limits/section-maximum", |test| {
         test.replace(
-            r#"<qti-assessment-item-ref identifier="I1" href="item-1.xml"/>"#,
-            r#"<qti-assessment-item-ref identifier="I1" href="item-1.xml"><qti-time-limits max-time="30"/></qti-assessment-item-ref>"#,
+            r#"<qti-assessment-item-ref identifier="I1" href="item.xml"/>"#,
+            r#"<qti-assessment-item-ref identifier="I1" href="item.xml"><qti-time-limits max-time="30"/></qti-assessment-item-ref>"#,
         )
     });
     let i1 = Identifier::from_static("I1");
@@ -423,8 +416,8 @@ fn the_next_expiry_is_the_earliest_maximum_running_after_additional_granted_and_
                <qti-test-part identifier="P1""#,
         )
         .replace(
-            r#"<qti-assessment-item-ref identifier="I1" href="item-1.xml"/>"#,
-            r#"<qti-assessment-item-ref identifier="I1" href="item-1.xml">
+            r#"<qti-assessment-item-ref identifier="I1" href="item.xml"/>"#,
+            r#"<qti-assessment-item-ref identifier="I1" href="item.xml">
                  <qti-time-limits max-time="120"/>
                </qti-assessment-item-ref>"#,
         )
@@ -477,55 +470,43 @@ fn a_unit_that_allows_late_submission_is_not_among_the_units_ended() {
     assert_eq!(ended, [Identifier::from_static("S1")]);
 }
 
-#[test]
-fn a_move_on_that_submits_after_a_late_sections_maximum_ends_the_section() {
-    let content = test_with("time-limits/section-maximum", |test| {
-        test.replace(
-            r#"<qti-time-limits max-time="60"/>"#,
-            r#"<qti-time-limits max-time="60" allow-late-submission="true"/>"#,
-        )
-    });
-    let mut session = TestSession::new(&content, at(0), 5);
-    session.begin(&content, at(0)).expect("I1 begins");
-    session
-        .respond(&content, at(70_000), &key("I1"), choice("B"))
-        .expect("S1 allows late submission");
-    session
-        .navigate(&content, at(80_000), Move::Next)
-        .expect("the move submits I1");
-    assert_eq!(
-        session.position(&content).map(|position| position.key),
-        Some(&key("I3")),
-        "the submission ended S1, and I2 with it"
-    );
-    let skipped = session
-        .item_session(&content, &key("I2"))
-        .expect("the test has I2");
-    assert_eq!(skipped.state(), ItemState::Closed);
-}
-
+/// `I1` is answered after the maximum time of `S1`, or submitted before it.
+///
 /// qti/test-processing#Move on after the maximum time from an item already submitted
 #[test]
-fn a_move_on_from_a_submitted_item_after_a_late_sections_maximum_ends_the_section() {
+fn a_move_on_after_a_late_sections_maximum_ends_the_section() {
     let content = test_with("time-limits/section-maximum", |test| {
         test.replace(
             r#"<qti-time-limits max-time="60"/>"#,
             r#"<qti-time-limits max-time="60" allow-late-submission="true"/>"#,
         )
     });
-    let mut session = TestSession::new(&content, at(0), 5);
-    session.begin(&content, at(0)).expect("I1 begins");
-    session
-        .submit(&content, at(30_000), &key("I1"))
-        .expect("I1 is submitted within the time of S1");
-    session
-        .navigate(&content, at(80_000), Move::Next)
-        .expect("the candidate moves on");
-    assert_eq!(
-        session.position(&content).map(|position| position.key),
-        Some(&key("I3")),
-        "S1 ended, and I2 with it"
-    );
+    let first = key("I1");
+    for is_submitted in [false, true] {
+        let mut session = TestSession::new(&content, at(0), 5);
+        session.begin(&content, at(0)).expect("I1 begins");
+        if is_submitted {
+            session
+                .submit(&content, at(30_000), &first)
+                .expect("I1 is submitted within the time of S1");
+        } else {
+            session
+                .respond(&content, at(70_000), &first, choice("B"))
+                .expect("S1 allows late submission");
+        }
+        session
+            .navigate(&content, at(80_000), Move::Next)
+            .expect("the candidate moves on");
+        assert_eq!(
+            session.position(&content).map(|position| position.key),
+            Some(&key("I3")),
+            "S1 ended, and I2 with it"
+        );
+        let skipped = session
+            .item_session(&content, &key("I2"))
+            .expect("the test has I2");
+        assert_eq!(skipped.state(), ItemState::Closed);
+    }
 }
 
 #[test]
@@ -594,7 +575,11 @@ type End = fn(&mut TestSession, &TestContent) -> Result<(), TestInputError>;
 #[test]
 fn a_minimum_time_holds_the_move_that_leaves_its_unit_and_no_other() {
     let held = Err(TestInputError::MinimumTime(Duration::from_millis(1)));
-    for (holder, last_inside) in [("S1", "I2"), ("P1", "I3"), ("section-maximum", "I3")] {
+    for (holder, last_inside) in [
+        ("S1", "I2"),
+        ("P1", "I3"),
+        ("time-limits-section-maximum", "I3"),
+    ] {
         let content = limited(holder, r#"min-time="30""#);
         let mut session = TestSession::new(&content, at(0), 5);
         let mut now = 0;
@@ -625,11 +610,89 @@ fn a_minimum_time_holds_the_move_that_leaves_its_unit_and_no_other() {
 }
 
 #[test]
+fn of_two_minimum_times_the_longer_wait_is_told() {
+    let minimum = |seconds| format!(r#"<qti-time-limits min-time="{seconds}"/>"#);
+    let held = section("S1", &(minimum(30) + &item_ref("I1", "")));
+    let content = points(&[test_part(
+        "P1",
+        ["linear", "individual"],
+        &(minimum(60) + &held),
+    )]);
+    let mut session = TestSession::new(&content, at(0), 1);
+    assert_eq!(
+        session.navigate(&content, at(10_000), Move::Next),
+        Err(TestInputError::MinimumTime(Duration::from_secs(50)))
+    );
+}
+
+/// The section ends with its part, and the part's next section, which ends
+/// no unit, is never entered.
+#[test]
+fn of_two_units_whose_maximum_elapses_at_one_moment_the_outer_ends() {
+    let content = test_with("time-limits/section-maximum", |test| {
+        let part = r#"submission-mode="individual">"#;
+        test.replace(part, &format!(r#"{part}<qti-time-limits max-time="60"/>"#))
+    });
+    let mut session = TestSession::new(&content, at(0), 5);
+    assert_eq!(
+        session.end_elapsed(&content, at(60_000)),
+        Ok(vec![Identifier::from_static("P1")])
+    );
+}
+
+/// The session of the second item closes 20 seconds into it, by a submission
+/// or by its maximum time, and a break of an hour follows: the hour counts
+/// for nothing, and what the candidate spent at the first item neither.
+#[test]
+fn a_minimum_time_passes_while_the_candidate_is_at_the_closed_item() {
+    for maximum in ["", r#" max-time="20""#] {
+        let limits = format!(r#"<qti-time-limits min-time="60"{maximum}/>"#);
+        let items = item_ref("I1", "") + &item_ref("I2", &limits) + &item_ref("I3", "");
+        let linear = ["linear", "individual"];
+        let content = points(&[test_part("P1", linear, &section("S1", &items))]);
+        let mut session = TestSession::new(&content, at(0), 5);
+        session.begin(&content, at(0)).expect("I1 begins");
+        session
+            .navigate(&content, at(90_000), Move::Next)
+            .expect("I1 has no minimum time");
+        session.begin(&content, at(100_000)).expect("I2 begins");
+        if maximum.is_empty() {
+            session
+                .submit(&content, at(120_000), &key("I2"))
+                .expect("I2 is submitted");
+        }
+        session.suspend(&content, at(130_000)).expect("it runs");
+        let hour = 3_600_000;
+        session
+            .resume(&content, at(130_000 + hour))
+            .expect("it is suspended");
+        session = TestSession::restore(&content, &session.save(), Restored::All)
+            .expect("the session restores");
+        let i2 = session.item_session(&content, &key("I2"));
+        assert_eq!(i2.map(|item| item.state()), Some(ItemState::Closed));
+        assert!(!session.moves(&content, at(159_000 + hour)).next);
+        assert_eq!(
+            session.navigate(&content, at(159_000 + hour), Move::Next),
+            Err(TestInputError::MinimumTime(Duration::from_secs(1))),
+            "59 seconds into the item{maximum}"
+        );
+        assert!(session.moves(&content, at(160_000 + hour)).next);
+        session
+            .navigate(&content, at(160_000 + hour), Move::Next)
+            .expect("the minimum time has passed");
+    }
+}
+
+#[test]
 fn a_submission_ends_each_late_unit_whose_maximum_has_elapsed() {
     for (holder, state, second) in [
         ("S1", TestState::Interacting, ItemState::Closed),
         ("P1", TestState::Closed, ItemState::Closed),
-        ("section-maximum", TestState::Closed, ItemState::Closed),
+        (
+            "time-limits-section-maximum",
+            TestState::Closed,
+            ItemState::Closed,
+        ),
     ] {
         let content = limited(holder, r#"max-time="60" allow-late-submission="true""#);
         for (seconds, state, second) in [
@@ -653,7 +716,10 @@ fn a_submission_ends_each_late_unit_whose_maximum_has_elapsed() {
         }
     }
     // A unit that allows late submission and has no maximum never ends so.
-    let content = limited("section-maximum", r#"allow-late-submission="true""#);
+    let content = limited(
+        "time-limits-section-maximum",
+        r#"allow-late-submission="true""#,
+    );
     let mut session = TestSession::new(&content, at(0), 5);
     session.begin(&content, at(0)).expect("I1 begins");
     session
@@ -664,7 +730,7 @@ fn a_submission_ends_each_late_unit_whose_maximum_has_elapsed() {
 
 #[test]
 fn the_end_of_a_timed_unit_scores_the_response_it_holds() {
-    for holder in ["item-ref identifier=\"I1\" href=\"item-1.xml\"", "section"] {
+    for holder in ["item-ref identifier=\"I1\" href=\"item.xml\"", "section"] {
         let content = individual_with(|test| {
             let limits = r#"<qti-time-limits max-time="20"/>"#;
             if holder == "section" {
@@ -694,7 +760,7 @@ fn the_end_of_a_timed_unit_scores_the_response_it_holds() {
 
 #[test]
 fn the_maximum_time_of_a_unit_is_the_declared_with_the_additional_and_granted() {
-    let test_itself = Identifier::from_static("section-maximum");
+    let test_itself = Identifier::from_static("time-limits-section-maximum");
     let s1 = Identifier::from_static("S1");
     for (holder, other) in [(&test_itself, &s1), (&s1, &test_itself)] {
         let content = limited(holder.as_str(), r#"max-time="60""#);
@@ -710,6 +776,12 @@ fn the_maximum_time_of_a_unit_is_the_declared_with_the_additional_and_granted() 
             "each grant adds to those before it"
         );
         assert_eq!(session.maximum_time(&content, other), None);
+        assert_eq!(
+            TestSession::restore(&content, &session.save(), Restored::All)
+                .expect("the session restores")
+                .maximum_time(&content, holder),
+            session.maximum_time(&content, holder)
+        );
     }
 }
 
@@ -729,8 +801,8 @@ fn the_timed_units_are_those_the_candidate_is_in_with_the_time_left_until_the_en
             r#"submission-mode="individual"><qti-time-limits max-time="80"/>"#,
         )
         .replace(
-            r#"href="item-1.xml"/>"#,
-            r#"href="item-1.xml"><qti-time-limits max-time="30"/></qti-assessment-item-ref>"#,
+            r#"href="item.xml"/>"#,
+            r#"href="item.xml"><qti-time-limits max-time="30"/></qti-assessment-item-ref>"#,
         )
     });
     let mut session = TestSession::new(&content, at(0), 5);
@@ -754,7 +826,11 @@ fn the_timed_units_are_those_the_candidate_is_in_with_the_time_left_until_the_en
     let test_title = content.test().title.clone();
     let expected = |test: u64, part: u64, section: u64, item: u64| {
         vec![
-            (format!("section-maximum {test_title}"), true, Some(test)),
+            (
+                format!("time-limits-section-maximum {test_title}"),
+                true,
+                Some(test),
+            ),
             ("P1 Part".to_owned(), true, Some(part)),
             ("S1 Timed".to_owned(), false, Some(section)),
             (format!("I1 {title}"), true, Some(item)),
@@ -769,7 +845,11 @@ fn the_timed_units_are_those_the_candidate_is_in_with_the_time_left_until_the_en
     session
         .end_test(&content, at(20_000))
         .expect("the candidate ends the test");
-    let test_alone = vec![(format!("section-maximum {test_title}"), true, Some(70))];
+    let test_alone = vec![(
+        format!("time-limits-section-maximum {test_title}"),
+        true,
+        Some(70),
+    )];
     assert_eq!(units(&session, 60), test_alone, "its time stands still");
 }
 

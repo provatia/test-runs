@@ -72,18 +72,29 @@ export const ENGLISH = {
     passwordDescription: "15 to 128 characters, of any kind.",
     passwordLength: "Enter a password of 15 to 128 characters.",
     continue: "Continue",
+    /** Where they will sign in, and as what. */
+    signsInTo: (
+      organization: string,
+      address: string,
+      roles: readonly string[],
+    ) =>
+      `${organization}, at ${address}. Your ${roles.length === 1 ? "role" : "roles"}: ${roles.join(", ")}`,
     verificationHeading: "Add your authenticator app",
     verificationInstructions:
       "Scan this with an authenticator app, or type the key into it. Then enter the 6 digits it shows.",
+    /** On a device that cannot scan its own screen. */
+    eachSignIn: "Each time you sign in, you type 6 digits from that app.",
+    openApp: "Open the app",
+    copyKey: "Copy the key",
+    keyCopied: "The key is copied.",
+    keyNotCopied:
+      "The browser did not let the key be copied. It stands under “Scan with another device”.",
+    scanWithAnother: "Scan with another device",
     qrCode: "QR code of your key",
     key: "Key",
     keyShownOnce: "The key is shown here only.",
     codeNotAccepted:
       "This code was not accepted. Enter the one your app shows now.",
-    confirm: "Confirm",
-    readyHeading: "Your sign-in is ready",
-    ready: "Sign in with your email address, your password, and a code.",
-    toSignIn: "Sign in",
   },
   time: {
     parts: {
@@ -118,12 +129,17 @@ export const ENGLISH = {
     content_in_use: "This is in use, so it was not deleted.",
     content_not_deliverable: "This test cannot be shown to candidates:",
     email_address_in_use: "Someone else has this email address.",
+    entry_exists:
+      "The candidate is in that examination already. Choose another.",
+    entry_moved: "The candidate was moved to another examination already.",
     entry_not_waiting: "They are not waiting any more.",
     entry_waiting: "They are waiting to be admitted.",
     examination_changed:
       "The examination was changed at the same moment. Look at it again, and repeat this.",
     examination_closed: "The examination is closed, so this cannot be done.",
     examination_not_closed: "The examination is still open. Close it first.",
+    room_not_finished:
+      "A candidate in this room may still start, or has not finished. The report is there once everyone has.",
     examination_not_published:
       "The examination is not published, so this cannot be done.",
     examination_published:
@@ -278,7 +294,7 @@ export const ENGLISH = {
     forward: "Forward 10 seconds",
     place: (reached: string, length: string) => `${reached} of ${length}`,
     unplayable:
-      "This browser cannot play this recording. Save it, and play it in another browser.",
+      "This browser cannot play this recording. Play it in another browser.",
   },
   context: {
     environment: "Environment identifier",

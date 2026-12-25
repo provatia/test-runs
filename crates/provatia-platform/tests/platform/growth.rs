@@ -7,7 +7,7 @@ use std::time::Duration;
 use provatia_platform::access::Role;
 use provatia_platform::database::organization_transaction;
 use provatia_platform::examinations::retention;
-use provatia_platform::id::{CandidateRecordId, ExaminationId, GroupId, StaffMemberId};
+use provatia_platform::id::{CandidateRecordId, ExaminationId, GroupId, StaffMemberId, TestId};
 use provatia_service_testing::StandIn;
 use reqwest::header::CONTENT_TYPE;
 use reqwest::{Method, RequestBuilder, StatusCode};
@@ -184,12 +184,12 @@ fn lists(examination: ExaminationId, group: GroupId) -> Vec<List> {
             "data",
             name + reference,
         ),
-        list("examinations", "/v1/examinations", "data", name),
+        list("examinations", "/v1/examinations", "data", name + 4_096),
         list(
             "the examinations that await something",
             "/v1/examinations?awaiting=true",
             "data",
-            name,
+            name + 4_096,
         ),
         list("staff members", "/v1/staff-members", "data", name + 254),
         list(
@@ -292,6 +292,15 @@ async fn a_page_of_a_list_carries_the_texts_of_its_screens_and_512_bytes_an_elem
             .await
             .unwrap_or_else(|error| panic!("{statement}: {error}"));
     }
+    sqlx::query(
+        "INSERT INTO test_outlines (organization_id, test_id, version, outline)
+         SELECT organization_id, $1, 1, jsonb_build_object('title', repeat('𝄞', 1024))
+         FROM organizations",
+    )
+    .bind(TestId::from(Uuid::from_u128(2)).to_string())
+    .execute(&instance.database.pool)
+    .await
+    .expect("the title of the test");
     let group: Uuid = sqlx::query_scalar("SELECT DISTINCT group_id FROM group_members")
         .fetch_one(&instance.database.pool)
         .await
@@ -380,6 +389,46 @@ async fn a_change_of_a_collection_sends_the_same_statements_for_one_element_as_f
             of_changes.insert(change, statements);
         }
         sent.push(of_changes);
+    }
+    assert_eq!(sent[0], sent[1]);
+}
+
+/// Everyone of a room given another, and that room's report read and signed.
+#[tokio::test]
+async fn a_room_takes_the_same_statements_for_one_entry_as_for_a_hundred() {
+    let mut sent = Vec::new();
+    for count in [1, MANY] {
+        let (instance, session, examination) = logged(count).await;
+        let path = format!("/v1/examinations/{examination}");
+        let run = async |change: &'static str| {
+            sqlx::query(change)
+                .execute(&instance.database.pool)
+                .await
+                .expect("the change");
+        };
+        run("UPDATE entries SET room = 'Lab 2'").await;
+        let post = |path: &str, body: Value| {
+            instance
+                .with_session(Method::POST, path, &session)
+                .json(&body)
+        };
+        let rooms = json!({ "from": "Lab 2", "to": "Lab 3" });
+        let change = post(&format!("{path}/room-change"), rooms);
+        let (changed, of_change) = send(&instance, change, StatusCode::OK).await;
+        assert_eq!(
+            changed.json::<Value>(),
+            json!({ "changed": count, "left": 0 })
+        );
+        run("UPDATE examinations SET state = 'closed', closed_at = now()").await;
+        let report = format!("{path}/report?room=Lab%203");
+        let (of_room, of_report) = read(&instance, &session, &report).await;
+        assert_eq!(of_room["attendance"].as_array().map(Vec::len), Some(count));
+        let signature = post(
+            &format!("{path}/report/signatures"),
+            json!({ "room": "Lab 3" }),
+        );
+        let (_, of_signature) = send(&instance, signature, StatusCode::OK).await;
+        sent.push([of_change, of_report, of_signature]);
     }
     assert_eq!(sent[0], sent[1]);
 }

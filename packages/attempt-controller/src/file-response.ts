@@ -35,7 +35,7 @@ function decoded(text: string): Uint8Array<ArrayBuffer> | undefined {
 }
 
 /** The bytes of `file` in base64. */
-export async function base64(file: Blob): Promise<string> {
+async function base64(file: Blob): Promise<string> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   const chunks: string[] = [];
   for (let start = 0; start < bytes.length; start += CONVERSION_CHUNK_BYTES) {
@@ -94,8 +94,8 @@ export function givenFile(value: QtiValue): GivenFile | undefined {
 }
 
 /** The bytes in base64 of the file `value` holds, if it holds them. */
-export function fileData(value: QtiValue): string | undefined {
-  const { data } = fileOf(value) ?? {};
+export function fileData(value: QtiValue | undefined): string | undefined {
+  const { data } = (value && fileOf(value)) ?? {};
   return typeof data === "string" ? data : undefined;
 }
 
@@ -104,14 +104,6 @@ export function fileIdentifier(value: QtiValue): FileId | undefined {
   const { id } = fileOf(value) ?? {};
   // A file identifier names a file of one kind, which the kernel gives.
   return typeof id === "string" ? (id as FileId) : undefined;
-}
-
-/**
- * The candidate file `value` refers to by its `id` without holding its
- * bytes, as the kernel records a file response, if it is one.
- */
-export function fileReference(value: QtiValue): FileId | undefined {
-  return fileData(value) === undefined ? fileIdentifier(value) : undefined;
 }
 
 /**

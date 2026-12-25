@@ -3,8 +3,9 @@ import { ref } from "lit/directives/ref.js";
 
 import { responseOf, valuesOf } from "../content/response-values.js";
 import { activates } from "./activation.js";
-import { CHOICE_STATES, exposeChoice } from "./aria.js";
-import { isSelectionFull, selectionAfter } from "./choice-selection.js";
+import { CHOICE_STATES } from "./aria.js";
+import { isFull, toggled } from "./choice-selection.js";
+import { exposeChoice } from "./exposed-choice.js";
 import { GraphicInteraction } from "./graphic-interaction.js";
 import { centerOf, drawnHotspots } from "./graphic.js";
 
@@ -66,14 +67,11 @@ class ProvatiaGraphicOrderInteraction extends GraphicInteraction {
   }
 
   /**
-   * How many hotspots the candidate orders at most: `max-choices`, or all
-   * of them where the interaction does not declare it.
+   * How many hotspots the candidate orders at most: `max-choices`, or 0, all
+   * of them, where the interaction does not declare it.
    */
-  get #rules() {
-    return {
-      allowsMultiple: true,
-      maxChoices: Number(this.interaction.getAttribute("max-choices") ?? "0"),
-    };
+  get #most(): number {
+    return Number(this.interaction.getAttribute("max-choices") ?? "0");
   }
 
   /** The identifiers of the ordered hotspots, in order. */
@@ -90,7 +88,7 @@ class ProvatiaGraphicOrderInteraction extends GraphicInteraction {
     if (this.readOnly) {
       return;
     }
-    const ordered = selectionAfter(this.#ordered, identifier, this.#rules);
+    const ordered = toggled(this.#ordered, identifier, this.#most);
     if (ordered === undefined) {
       this.refuse("max_choices");
     } else {
@@ -124,7 +122,7 @@ class ProvatiaGraphicOrderInteraction extends GraphicInteraction {
       ordered.map((identifier, place) => [identifier, place]),
     );
     const labels = this.#labels;
-    const isFull = isSelectionFull(ordered, this.#rules);
+    const isComplete = isFull(ordered, this.#most);
     return html` ${this.promptTemplate()}
     ${this.stageTemplate(
       svg`${drawnHotspots(this.#hotspots, this.size).map(
@@ -138,7 +136,7 @@ class ProvatiaGraphicOrderInteraction extends GraphicInteraction {
                   role="button"
                   aria-label=${`${place === -1 ? "" : `${String(place + 1)} `}${labels.get(identifier) ?? identifier}`}
                   aria-pressed=${String(place !== -1)}
-                  aria-disabled=${this.readOnly || (isFull && place === -1) ? "true" : nothing}
+                  aria-disabled=${this.readOnly || (isComplete && place === -1) ? "true" : nothing}
                   tabindex="0"
                   @click=${() => this.#press(identifier)}
                   @keydown=${(event: KeyboardEvent) => {

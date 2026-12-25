@@ -53,11 +53,11 @@ When an author changes the kind of a new question, the interface SHALL keep what
 - **THEN** the text was kept throughout, and the four options are there again
 
 ### Requirement: Lines that read the same
-Where two options, choices, or words of a bank read the same, the interface SHALL say so beside the later one, or beside the pasted question, before it is saved, since candidates cannot tell which of them counts. It SHALL save them if asked to.
+Where two options, statements, columns, choices, or words of a bank read the same, the interface SHALL say so beside the later one, or beside the pasted question, before it is saved, since candidates cannot tell which of them counts. It SHALL NOT save them.
 
 #### Scenario: Two options that read the same
 - **WHEN** an author writes "Mars" as the first and as the third option of a question
-- **THEN** the interface says beside the third that it reads the same as the first, and saves the question if asked to
+- **THEN** the interface says beside the third that it reads the same as the first, and saves the question once the third reads otherwise
 
 ### Requirement: Lists that are full
 Where a list of the editor, or the rank of an examination, holds as many entries as it may, the interface SHALL say how many that is beside the button that adds one, or that every score of the test is in the rank, and a screen reader SHALL say it as the last is added. The button SHALL keep the focus and SHALL add nothing more.
@@ -102,6 +102,13 @@ Every kind that marks places on a picture SHALL do so in one way: the author dra
 #### Scenario: Place without dragging
 - **WHEN** an author on a phone enters 40, 25, 10, and 10 percent for the left, the top, the width, and the height of a place
 - **THEN** the place stands there on the picture
+
+### Requirement: Right answers that differ in an apostrophe
+The interface SHALL show accepted texts that differ in nothing but the form of their apostrophes, straight or curly, as one, and SHALL say beside the field that the form makes no difference.
+
+#### Scenario: Right answer with an apostrophe
+- **WHEN** an author saves `Al-Qur'an` as the one right answer, which the assessment platform accepts in both forms, and opens the question again
+- **THEN** one right answer is shown
 
 ### Requirement: Dashes for the characters of a gap
 For gaps to type in, the interface SHALL offer one choice that shows a dash for each missing character in all of them, off at first, and SHALL say of each gap how many candidates see: the characters of its first right answer as it is saved, spaces and punctuation included. A number of dashes that was saved SHALL stay until that answer changes. A gap with more than 20 SHALL be named as what keeps the question from being saved.
@@ -200,11 +207,15 @@ The interface SHALL show an author the question as it stands, saved or not, in t
 - **THEN** everything entered is there, and the focus is on the button that opened the preview
 
 ### Requirement: Refused preview
-Where a preview is refused, the interface SHALL say why. It SHALL ask for context variables, an environment identifier, and the credentials of CAT engines where the refusal names what the preview was given or lacks, or where the author asks to enter them, and for the credentials in the preview of a test alone.
+Where a preview is refused, the interface SHALL say why. It SHALL ask for context variables, an environment identifier, and the credentials of CAT engines where the refusal names what the preview was given or lacks, or where the author asks to enter them, and for the credentials in the preview of a test alone. It SHALL offer to enter them where the content declares a context variable, and otherwise once some were given.
 
 #### Scenario: Preview while the kernel is out of reach
 - **WHEN** an author previews a test, and the kernel does not answer
 - **THEN** the screen says so and offers to start the preview again, and asks for nothing else
+
+#### Scenario: Preview of content that declares no context
+- **WHEN** an author previews an essay that declares no context variable, and then a test with an item that declares `COHORT`
+- **THEN** the first preview offers to start again, and the second to set the context too
 
 ### Requirement: Refused question
 When a question cannot be saved, the interface SHALL keep what was entered, say at the top how many things are missing with a link to each, and say beside each what to do.
@@ -225,11 +236,41 @@ After a change of a question that tests hold in an earlier version, the interfac
 - **THEN** the interface says that theirs is version 3, that version 2 is kept, and leads to it
 
 ### Requirement: Question that is not changed here
-For an item that cannot be read as a question, the interface SHALL say in plain words what keeps it from being changed here, that it works in tests as it is, and how a corrected one is brought in.
+For an item that cannot be read as a question, the interface SHALL say in plain words what keeps it from being changed here and how a corrected one is brought in. The page of the item SHALL also say that it works in tests as it is, unless something in it will not ("What will not work in a question") or is another system's ("Item written for another system").
 
 #### Scenario: Imported slider item
 - **WHEN** an author opens an imported item with a slider interaction
 - **THEN** the page says that candidates answer it by moving a slider and that it cannot be changed here, and offers its preview
+
+### Requirement: What an import has to check
+Where an import stored a question on which nobody can score, whose key holds an answer that nobody can give, or whose companion materials Provatia does not show, the interface SHALL list those questions before the rest, say how many they are, and say of each what is wrong. Each SHALL lead to the version that was imported.
+
+#### Scenario: Two of three questions to check
+- **WHEN** an author imports a package of three questions, one with a key that names no option and one that declares a calculator
+- **THEN** the page lists two under "2 to check", each with what is wrong, and the third under "The rest"
+
+#### Scenario: Nothing to check
+- **WHEN** an author imports a package of questions with nothing to check
+- **THEN** the page lists all under one heading
+
+### Requirement: What will not work in a question
+The page of a question SHALL say, without being asked, that nobody can score on it, and where and how its key is wrong: the options it names that the question does not have, the pairs nobody can make, or the number of answers a candidate may give. It SHALL name each companion material, and say that Provatia does not show it to candidates, and that it is to be handed out in the room or put into the question. One notice SHALL say this and how the question is corrected, here or where it came from.
+
+#### Scenario: Key that names no option
+- **WHEN** an author opens an imported question of the options `A` and `B` whose key is `C`
+- **THEN** the page says that nobody can score on it, that its key names `C` while its options are `A` and `B`, with the line and column, and that it is corrected by changing it and saying which answer is right
+
+#### Scenario: Key of a pair the wrong way round
+- **WHEN** an author opens an imported question that pairs the text `T1` with the gap `G1`, and whose key is `G1 T1`
+- **THEN** the page says that nobody can score on it, and that `G1 T1` is a pair that cannot be made and may be the wrong way round
+
+#### Scenario: Key of three answers where two may be given
+- **WHEN** an author opens an imported question of whose options a candidate may choose 2, and whose key is three of them
+- **THEN** the page says that nobody can score on it, that its key has more answers than the 2 a candidate may give, and that it is corrected by letting more be chosen or marking fewer as right
+
+#### Scenario: Calculator that no candidate gets
+- **WHEN** an author opens an imported question that declares a calculator
+- **THEN** the page names the calculator, says that Provatia does not show it to candidates, and does not say that the question works as it is
 
 ### Requirement: Page of an earlier version
 The page of a version that is not the latest SHALL say so and lead to the latest. It SHALL NOT offer to change the content, to write a question about it, or to use it in an examination, each of which takes the latest version.

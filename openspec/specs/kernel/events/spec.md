@@ -30,7 +30,7 @@ The kernel SHALL record an immutable event for every change of state that has an
 - **THEN** its `attempt.completed`, `result.created`, and `result.finalized` events each state that they concern a preview attempt
 
 ### Requirement: Event types
-The event types SHALL be `content.versioned`, `content.deleted`, `delivery.created`, `delivery.updated`, `delivery.closed`, `delivery.rescored`, `delivery.deleted`, `delivery.removed`, `attempt.started`, `attempt.suspended`, `attempt.resumed`, `attempt.completed`, `candidate.erased`, `candidate.removed`, `result.created`, `result.revised`, and `result.finalized`, each recorded by the operation its name describes, `delivery.rescored` when a rescoring ends.
+The event types SHALL be `delivery.created`, `delivery.updated`, `delivery.closed`, `delivery.rescored`, `delivery.deleted`, `delivery.removed`, `attempt.started`, `attempt.suspended`, `attempt.resumed`, `attempt.completed`, `candidate.erased`, `candidate.removed`, `result.created`, `result.revised`, and `result.finalized`, each recorded by the operation its name describes, `delivery.rescored` when a rescoring ends.
 
 #### Scenario: Delivery updated
 - **WHEN** a delivery's review policy or title is changed
@@ -66,16 +66,16 @@ An event SHALL identify resources and their state and SHALL NOT contain a candid
 The kernel SHALL return a tenant's events in recorded order, after a position the client supplies or from the first event kept, filterable by event type. A read SHALL return at most its `limit` of events (`specs/services/api-conventions` "Page size") and the position to read after next: that of the last event returned when it returns its `limit`, and otherwise that of the last visible event, of any type.
 
 #### Scenario: Catching up after downtime
-- **WHEN** 120 events were recorded after the position of the last event a client processed, and the client reads after that position with a `limit` of 100 and then after the position the answer returns
-- **THEN** the first read returns the next 100 events in order with the position of the 100th, and the second the remaining 20
+- **WHEN** 4 events were recorded after the position of the last event a client processed, and the client reads after that position with a `limit` of 3 and then after the position the answer returns
+- **THEN** the first read returns the next 3 events in order with the position of the third, and the second the remaining one
 
 #### Scenario: Filtered read past other events
 - **WHEN** 5 events of other types were recorded after a position, and a client reads after it the events of the type `attempt.completed`
 - **THEN** the read returns no events and a position after which a read of every type returns none of the 5
 
 #### Scenario: Reading from the beginning
-- **WHEN** a client reads a tenant's events without a position and with a `limit` of 10
-- **THEN** the kernel returns the first 10 events of the tenant that it keeps, in order
+- **WHEN** a client reads a tenant's events without a position and with a `limit` of 3
+- **THEN** the kernel returns the first 3 events of the tenant that it keeps, in order
 
 ### Requirement: Repeatable reads
 Reads of the event log from one position SHALL yield the same events in the same order, none omitted, or be refused as "Events kept for 90 days" states.
@@ -95,12 +95,12 @@ A position SHALL reveal nothing of the events or transactions of other tenants, 
 A request for events after a position SHALL, when the client asks to wait and no later event exists, remain open until an event is recorded, and then return it, or until the requested wait elapses; `specs/kernel/performance` "Waiting event reads are answered promptly" bounds how soon it returns. The kernel SHALL refuse a wait longer than the longest wait `specs/kernel/candidate-session` "Longest wait" allows a candidate.
 
 #### Scenario: Event arrives during the wait
-- **WHEN** a client waits 30 seconds for events after the latest position and an attempt is completed 2 seconds later
+- **WHEN** a client waits for events after the latest position and an attempt is completed meanwhile
 - **THEN** the request returns the new events before its wait elapses
 
 #### Scenario: Nothing happens
-- **WHEN** a client waits 30 seconds and no event is recorded
-- **THEN** the request returns an empty list and the same position
+- **WHEN** a client waits 55 seconds and no event is recorded
+- **THEN** the request returns an empty list and the same position when they have passed
 
 #### Scenario: Wait longer than allowed
 - **WHEN** a client requests events with a wait of 56 seconds
@@ -131,10 +131,3 @@ The kernel SHALL return an event once the change that recorded it and every chan
 #### Scenario: Transaction of another application open
 - **WHEN** a transaction that has written in the kernel's database and one that has written in another database of the server are open, and an attempt is completed
 - **THEN** a client's read returns the events of the completion while both stay open
-
-### Requirement: Events beside an import
-An import of a package SHALL hold back the events of other tenants only while it records its own, as the last thing it does.
-
-#### Scenario: Attempt completed during a large import
-- **WHEN** an import of 5,000 items has stored them and is storing what its tests pin, and an attempt of another tenant is completed
-- **THEN** a waiting read of that tenant's events returns `attempt.completed` before the import ends

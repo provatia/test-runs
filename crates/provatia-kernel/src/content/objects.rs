@@ -12,6 +12,8 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
+use super::description::CompanionMaterialKind;
+use super::item_summary::KeyFault;
 use super::pins::{self, PinnedItem, PinnedSection, PinnedStimulus};
 use super::versions::version_number;
 use super::{not_found, topics};
@@ -58,6 +60,14 @@ enum OfKind {
         #[schema(nullable = false)]
         #[serde(skip_serializing_if = "Option::is_none")]
         topic: Option<String>,
+        /// What is wrong with the key of the version; absent where nothing
+        /// is.
+        #[schema(nullable = false)]
+        #[serde(skip_serializing_if = "Option::is_none")]
+        key_fault: Option<KeyFault>,
+        /// The kinds of companion material the version declares, each once.
+        #[schema(value_type = Vec<CompanionMaterialKind>)]
+        companion_materials: Vec<String>,
     },
     /// A test, with what the version pins.
     Test {
@@ -255,7 +265,7 @@ pub(super) async fn list_imported(
     let rows = sqlx::query_as(concat!(
         "SELECT o.content_id AS id, o.kind, o.qti_identifier, v.title, v.version, ",
         topic_of_object!(),
-        ", v.root_id AS root, v.path, o.created_at
+        ", v.root_id AS root, v.path, v.key_fault, v.companion_materials, o.created_at
          FROM content_versions v
          JOIN content_objects o ON o.tenant_id = v.tenant_id AND o.content_id = v.content_id
          WHERE v.root_id = $1 AND v.imported
@@ -280,6 +290,8 @@ struct ObjectRow {
     #[sqlx(try_from = "Uuid")]
     root: RootId,
     path: String,
+    key_fault: Option<KeyFault>,
+    companion_materials: Vec<String>,
     created_at: OffsetDateTime,
 }
 
@@ -315,7 +327,11 @@ async fn with_pins(
             path: row.path,
             created_at: row.created_at,
             of_kind: match row.kind {
-                ContentKind::Item => OfKind::Item { topic: row.topic },
+                ContentKind::Item => OfKind::Item {
+                    topic: row.topic,
+                    key_fault: row.key_fault,
+                    companion_materials: row.companion_materials,
+                },
                 ContentKind::Test => OfKind::Test {
                     items: items.remove(&test).unwrap_or_default(),
                     sections: sections.remove(&test).unwrap_or_default(),

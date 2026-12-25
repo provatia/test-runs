@@ -225,7 +225,7 @@ pub(crate) fn served_description(maximum: f64) -> Value {
         "interactions": ["qti-choice-interaction"],
         "context_variables": [],
         "features": [],
-        "items": [], "vendor_extensions": [], "misfit_rules": [],
+        "items": [], "vendor_extensions": [], "misfit_rules": [], "plays_sound": false,
         "outcomes": [{ "identifier": "SCORE", "cardinality": "single", "base_type": "float", "maximum": maximum }],
         "adaptive_sections": [],
     })

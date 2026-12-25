@@ -1,11 +1,26 @@
 {
-  "title": "The QTI metadata a resource declares is read with the item it describes",
-  "features": ["P-7"],
+  "title": "The metadata a manifest declares is read with the package and the item it describes",
+  "features": ["P-5", "P-6", "P-7", "P-8"],
   "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.7 Content Packaging, P-5 Manifest Metadata (LOM)",
+      "quote": "Information about the package as a whole is based upon the 1EdTech binding of IEEE Learning Object Metadata (LOM)."
+    },
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.7 Content Packaging, P-6 Resource Metadata (LOM)",
+      "quote": "Information about an Item, Section, Test, etc. is described as part of the resources specifically and is based upon the 1EdTech binding of IEEE Learning Object Metadata (LOM)."
+    },
     {
       "document": "QTI 3 Conformance Certification Guide",
       "section": "A.7 Content Packaging, P-7 Resource Metadata (QTI)",
       "quote": "Information about an Item, Section, Test, etc. is described as part of the resources specifically and is based upon the 1EdTech QTI-specific metadata."
+    },
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.7 Content Packaging, P-8 Curriculum Standards Metadata",
+      "quote": "Learning Standards annotations for the resources and the manifest as a whole is supported using the 1EdTech Curriculum Standards Metadata (CSM) approach"
     },
     {
       "document": "QTI 3 Best Practices and Implementation Guide",
@@ -19,6 +34,8 @@
   ],
   "expect": {
     "schema": "QTI Package",
+    "lom": "The outer planets",
+    "curriculumStandards": "Compares the planets of the solar system 6b0f3a52-6e5d-4c1c-9a57-1f3d8e2b7a90",
     "documents": [
       {
         "resource": "uranus",
@@ -35,7 +52,9 @@
           "toolName": "Hand written",
           "toolVersion": "1",
           "toolVendor": "Provatia"
-        }
+        },
+        "lom": "Uranus",
+        "curriculumStandards": "Names the planet that rotates on its side c1d7e2f4-0a3b-4e8f-8b6a-52d9c4e7f013"
       }
     ]
   }

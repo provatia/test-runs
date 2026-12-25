@@ -140,6 +140,10 @@ for url in $urls; do
   fi
 done
 
+if [ "$failed" -ne 0 ]; then
+  exit 1
+fi
+
 pnp_examples=sources/pnp-examples
 if [ ! -d "$pnp_examples" ]; then
   mkdir -p "$pnp_examples.partial"
@@ -166,6 +170,12 @@ if [ ! -d "$pnp_examples" ]; then
   rm "$page"
   mv "$pnp_examples.partial" "$pnp_examples"
 fi
+while read -r _ path; do
+  if [ ! -f "$path" ]; then
+    echo "recorded in $checksums, and not among the sources: $path" >&2
+    failed=1
+  fi
+done <"$checksums"
 for example in "$pnp_examples"/*.xml; do
   check "$example" "$example"
 done

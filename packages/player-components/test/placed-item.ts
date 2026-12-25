@@ -130,7 +130,9 @@ export async function placeInteraction<Tag extends keyof HTMLElementTagNameMap>(
   item.supports = supports;
   const reported = new Map<string, QtiValue>();
   item.addEventListener(ResponseChangedEvent.type, (event) => {
-    reported.set(event.identifier, event.value);
+    if (event.value !== undefined) {
+      reported.set(event.identifier, event.value);
+    }
   });
   await item.updateComplete;
   const component = bodyRoot(item).querySelector(tagName);

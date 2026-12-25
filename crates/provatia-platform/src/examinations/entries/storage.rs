@@ -8,7 +8,7 @@ use provatia_kernel_client::{AttemptId, CandidateId};
 use sqlx::PgConnection;
 use time::OffsetDateTime;
 
-use super::{Entry, EntryState};
+use super::{Entry, EntryState, RoomOfEntries};
 use crate::examinations::access_codes::IssuedCode;
 use crate::examinations::context::ContextValues;
 use crate::id::{CandidateRecordId, EntryId, ExaminationId, OrganizationId};
@@ -613,6 +613,48 @@ pub(crate) async fn update_room(
     Ok(updated.rows_affected() > 0)
 }
 
+/// Gives each entry in the room `from` of `examination`, of the organisation
+/// `transaction` acts for, the room `to`, but one that has an attempt or
+/// whose start is under way, and returns those it gave it to, each with its
+/// state.
+pub(crate) async fn update_rooms(
+    transaction: &mut PgConnection,
+    examination: ExaminationId,
+    (from, to): (&Room, &Room),
+) -> Result<Vec<(EntryId, EntryState)>, sqlx::Error> {
+    sqlx::query_as(
+        "UPDATE entries AS entry SET room = $3
+         WHERE examination_id = $1 AND room = $2 AND room <> $3
+           AND coalesce(starting_until <= now(), true)
+           AND NOT EXISTS (SELECT FROM entry_attempts AS attempt
+                           WHERE attempt.organization_id = entry.organization_id
+                             AND attempt.entry_id = entry.entry_id)
+         RETURNING entry_id, state",
+    )
+    .bind(examination)
+    .bind(from.as_str())
+    .bind(to.as_str())
+    .fetch_all(transaction)
+    .await
+}
+
+/// How many entries of `examination`, of the organisation `transaction` acts
+/// for, are in `room`, without those withdrawn.
+pub(crate) async fn count_in_room(
+    transaction: &mut PgConnection,
+    examination: ExaminationId,
+    room: &Room,
+) -> Result<i64, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT count(*) FROM entries
+         WHERE examination_id = $1 AND room = $2 AND state <> 'withdrawn'",
+    )
+    .bind(examination)
+    .bind(room.as_str())
+    .fetch_one(transaction)
+    .await
+}
+
 /// The candidate record of each entry of `examination`, of the organisation
 /// `transaction` acts for.
 pub(crate) async fn list_candidate_records(
@@ -632,11 +674,13 @@ pub(crate) async fn list_rooms(
     transaction: &mut PgConnection,
     examination: ExaminationId,
     rooms: Option<&[String]>,
-) -> Result<Vec<String>, sqlx::Error> {
-    sqlx::query_scalar(
-        "SELECT DISTINCT room FROM entries
+) -> Result<Vec<RoomOfEntries>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT room AS name, count(*) FILTER (WHERE state <> 'withdrawn') AS entries
+         FROM entries
          WHERE examination_id = $1 AND room IS NOT NULL
            AND ($2::text[] IS NULL OR room = ANY($2))
+         GROUP BY room
          ORDER BY room",
     )
     .bind(examination)

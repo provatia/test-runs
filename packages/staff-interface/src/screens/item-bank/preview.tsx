@@ -139,8 +139,10 @@ type Previewed =
 /** The preview of `content`, which starts as it is shown. */
 export function Preview({
   content,
+  declaresContext = false,
 }: {
   readonly content: Previewed;
+  readonly declaresContext?: boolean;
 }): ReactNode {
   const strings = useStrings();
   const { itemBank: words } = itemBankStrings.useStrings();
@@ -264,7 +266,7 @@ export function Preview({
             >
               {words.previewAgain}
             </Button>
-            {isQuestion ? null : (
+            {declaresContext || options !== NO_OPTIONS ? (
               <Button
                 onPress={() => {
                   if (!starting.isPending) {
@@ -276,7 +278,7 @@ export function Preview({
               >
                 {words.previewOptions}
               </Button>
-            )}
+            ) : null}
           </div>
         </>
       )}
@@ -322,6 +324,7 @@ export function PreviewScreen({
             ? { test: id, test_version: version }
             : { item: id, version }
         }
+        declaresContext={description.value?.declares_context ?? false}
       />
     </Page>
   );

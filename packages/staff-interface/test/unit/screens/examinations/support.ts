@@ -1,5 +1,10 @@
 /** What the tests of an examination's screens share. */
-import type { ExaminationInFull } from "@provatia/platform-client";
+import type {
+  Entry,
+  ExaminationInFull,
+  ListedExamination,
+  Me,
+} from "@provatia/platform-client";
 
 /**
  * A draft whose results and solutions its candidates read as each attempt
@@ -32,10 +37,62 @@ export const DRAFT: ExaminationInFull = {
   state: "draft",
   created_at: "2026-12-01T08:00:00Z",
   entries: 0,
+  entries_absent: 0,
+  codes_used: false,
   entries_waiting: 0,
   replacements: [],
   rooms: [],
 };
+
+/** A coordinator, of an organisation that holds no photos. */
+export const COORDINATOR = {
+  assignments: [],
+  photos_held: false,
+  roles: ["coordinator"],
+  scopes: [
+    "candidates:read",
+    "examinations:read",
+    "examinations:write",
+    "invigilation:read",
+  ],
+} satisfies Partial<Me> as unknown as Me;
+
+/**
+ * A listed examination of the title `title`, open on the morning of `day`
+ * January 2027 wherever the test runs.
+ */
+export function listed(
+  title: string,
+  day: number,
+  of: Partial<ListedExamination> = {},
+): ListedExamination {
+  return {
+    ...DRAFT,
+    id: `exm_${title}`,
+    title,
+    state: "published",
+    opens_at: new Date(2027, 0, day, 8).toISOString(),
+    closes_at: new Date(2027, 0, day, 10).toISOString(),
+    ...of,
+  };
+}
+
+/** The entry of the candidate `name`, who never entered their code. */
+export function absentEntry(name: string, of: Partial<Entry> = {}): Entry {
+  return {
+    id: `ent_${name}`,
+    candidate_record: `cnd_${name}`,
+    name,
+    reference: `2027-${name}`,
+    state: "absent",
+    attempt_count: 0,
+    attempt_open: false,
+    context_values: {},
+    room: null,
+    created_at: "2026-12-01T08:00:00Z",
+    ...of,
+  };
+}
 
 /** A refusal of the status `status`. */
 export function refusal(
@@ -46,4 +103,16 @@ export function refusal(
     { type: "about:blank", title: "", status, code, detail: "" },
     { status, headers: { "Content-Type": "application/problem+json" } },
   ];
+}
+
+/** Chooses the option `value` of the select of `host` labelled `label`. */
+export function choose(host: HTMLElement, label: string, value: string): void {
+  const select = [...host.querySelectorAll("select")].find(
+    ({ labels }) => labels[0]?.textContent === label,
+  );
+  if (select === undefined) {
+    throw new Error(`no select is labelled ${label}`);
+  }
+  select.value = value;
+  select.dispatchEvent(new Event("change", { bubbles: true }));
 }

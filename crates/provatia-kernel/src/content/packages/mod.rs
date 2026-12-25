@@ -37,7 +37,6 @@ use crate::api::blocking;
 use crate::api::idempotency::{Claim, IdempotencyKey};
 use crate::api::problem::{ApiError, ContentTurnProblems, Problem};
 use crate::database::{Transaction, tenant_transaction, uninterrupted};
-use crate::events;
 use crate::id::{ContentKind, RootId, TenantId};
 use crate::storage::{AssetObject, MAX_UPLOAD_BYTES, Naming, Storage, UPLOAD_PART_BYTES};
 use crate::tenancy::authentication::Credential;
@@ -301,7 +300,7 @@ async fn name(
 ) -> Result<Import, ApiError> {
     let root = RootId::generate();
     let mut transaction = tenant_transaction(&credential.database, credential.tenant).await?;
-    let (root, events) = match idempotency_key
+    let root = match idempotency_key
         .claim(
             &mut transaction,
             credential.tenant,
@@ -325,13 +324,12 @@ async fn name(
             }
             let storing = Storing {
                 tenant: credential.tenant,
-                actor: credential.actor(),
                 root,
             };
-            let events = storing.store(&mut transaction, read, &objects).await?;
-            (root, events)
+            storing.store(&mut transaction, read, &objects).await?;
+            root
         }
-        Claim::Repeat(earlier) => (RootId::from(earlier), Vec::new()),
+        Claim::Repeat(earlier) => RootId::from(earlier),
     };
     let mut import = Import {
         root,
@@ -350,9 +348,6 @@ async fn name(
         };
         of_kind.push(object);
     }
-    // Last, since they hold back the later events of every tenant of the
-    // database until the transaction ends.
-    events::insert_all(&mut transaction, credential.tenant, events).await?;
     transaction.commit().await?;
     Ok(import)
 }

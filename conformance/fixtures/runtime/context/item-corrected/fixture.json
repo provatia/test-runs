@@ -1,0 +1,225 @@
+{
+  "title": "An item of a test reads the value supplied for one context variable and its own default of another; re-evaluated against a version that corrects both defaults, it reads the same value and the corrected default, and the session is restored, though the version declares as an integer a variable a string was supplied for; re-evaluated against the first version again, it reads every value supplied and the first default",
+  "features": ["I-15"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.34.4 \"qti-default-value\" Attribute Description",
+      "quote": "An optional default value for the variable."
+    }
+  ],
+  "scenarios": [
+    "qti/item-processing#Corrected default of a context variable",
+    "qti/test-processing#Context value that a corrected item declares otherwise",
+    "qti/item-processing#Context value supplied and declared otherwise"
+  ],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "context": {
+      "variables": {
+        "PENS": {
+          "base": {
+            "integer": 3
+          }
+        },
+        "SHOP": {
+          "base": {
+            "string": "airport"
+          }
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "integer": 12
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": {
+        "type": "endTest"
+      },
+      "expect": {
+        "test": {
+          "variables": {
+            "SCORE": {
+              "base": {
+                "float": 0
+              }
+            }
+          },
+          "items": {
+            "I1": {
+              "variables": {
+                "PENS": {
+                  "base": {
+                    "integer": 3
+                  }
+                },
+                "PRICE": {
+                  "base": {
+                    "integer": 5
+                  }
+                },
+                "SCORE": {
+                  "base": {
+                    "float": 0
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T12:00:00Z",
+      "input": {
+        "type": "reevaluate",
+        "item": "I1",
+        "document": "item-corrected.xml"
+      },
+      "expect": {
+        "test": {
+          "variables": {
+            "SCORE": {
+              "base": {
+                "float": 1
+              }
+            }
+          },
+          "items": {
+            "I1": {
+              "variables": {
+                "PENS": {
+                  "base": {
+                    "integer": 3
+                  }
+                },
+                "PRICE": {
+                  "base": {
+                    "integer": 4
+                  }
+                },
+                "SCORE": {
+                  "base": {
+                    "float": 1
+                  }
+                },
+                "SHOP": {
+                  "base": null
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T12:00:01Z",
+      "input": {
+        "type": "restore"
+      },
+      "expect": {
+        "test": {
+          "variables": {
+            "SCORE": {
+              "base": {
+                "float": 1
+              }
+            }
+          },
+          "items": {
+            "I1": {
+              "variables": {
+                "PENS": {
+                  "base": {
+                    "integer": 3
+                  }
+                },
+                "PRICE": {
+                  "base": {
+                    "integer": 4
+                  }
+                },
+                "SCORE": {
+                  "base": {
+                    "float": 1
+                  }
+                },
+                "SHOP": {
+                  "base": null
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T12:00:02Z",
+      "input": {
+        "type": "reevaluate",
+        "item": "I1",
+        "document": "item.xml"
+      },
+      "expect": {
+        "test": {
+          "variables": {
+            "SCORE": {
+              "base": {
+                "float": 0
+              }
+            }
+          },
+          "items": {
+            "I1": {
+              "variables": {
+                "PENS": {
+                  "base": {
+                    "integer": 3
+                  }
+                },
+                "PRICE": {
+                  "base": {
+                    "integer": 5
+                  }
+                },
+                "SCORE": {
+                  "base": {
+                    "float": 0
+                  }
+                },
+                "SHOP": {
+                  "base": {
+                    "string": "airport"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

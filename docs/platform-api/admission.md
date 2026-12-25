@@ -12,12 +12,14 @@ stateDiagram-v2
   admitted --> completed: the kernel completes the attempt
   waiting --> completed: the kernel completes the attempt
   completed --> waiting: the access code entered, attempts left
-  waiting --> absent: a refusal, the end of admission, or the close, before any attempt
+  waiting --> refused: a refusal, the end of admission, or the close, before any attempt
+  refused --> waiting: the access code entered
   admitted --> absent: the end of admission, or the close, before any attempt
   waiting --> admitted: a refusal, the attempt open
   waiting --> completed: a refusal, the end of admission, or the close, after an attempt
   admitted --> completed: the end of admission, or the close, after an attempt
   absent --> withdrawn
+  refused --> withdrawn
   admitted --> withdrawn: before the start
   completed --> withdrawn
   withdrawn --> absent: a reinstatement, before any attempt
@@ -42,11 +44,12 @@ A candidate's browser enters with `POST /v1/entry` and the member `access_code`,
 | The examination | The entry | The code |
 |---|---|---|
 | Published | With an open attempt | Makes the entry `waiting`, to be admitted to that attempt from this browser |
-| Published, before `opens_at` | Without one | Is refused with 409 and `examination_not_open`, whose `opens_at` says when it opens |
+| Published, before the `opens_at` of the entry's [room](examinations.md#rooms) | Without one | Is refused with 409 and `examination_not_open`, whose `opens_at` and `room` say when and where the candidate comes |
 | Published, until `closes_at` | Without one, with attempts left | Makes the entry `waiting`, or `admitted` where the examination [admits automatically](#automatic-admission) |
-| Published, until `closes_at` | Having made the attempts `attempt_limit` allows, its result released [at completion](results.md#release-at-completion) to a candidate who reads it | Leaves the entry as it is; the entry token reads it and its results |
+| Published, until `closes_at` | Having made the attempts `attempt_limit` allows, or its last one terminated by staff, its result released [at completion](results.md#release-at-completion) to a candidate who reads it | Leaves the entry as it is; the entry token reads it and its results |
 | Published | Without one, its last result awaiting the candidate's [choice](results.md#cancelling-a-result) to keep or cancel it | Leaves the entry as it is; the entry token reads it and makes the choice |
 | Published, until `closes_at` | Having made the attempts `attempt_limit` allows, with no result to read or to choose | Is refused with 409 and `attempt_limit_reached` |
+| Published, until `closes_at` | Its last attempt terminated by staff, with no result to read or to choose | Is refused with 409 and `attempt_terminated`, whatever `attempt_limit` allows; [moved](examinations.md#moving-an-entry) to another examination, the candidate has an attempt there |
 | Published, from `closes_at`, or closed | Without one | Leaves the entry as it is; the entry token reads it, and its results once they are released |
 | A draft | Any | Is refused with 422 and `unknown_access_code` |
 | Published or closed | [Withdrawn](examinations.md#withdrawal) | Is refused with 409 and `entry_withdrawn`, or, of an entry [moved](examinations.md#moving-an-entry), with `entry_moved` |
@@ -79,9 +82,18 @@ jq '.candidate_entry' <<<"$entered"
   "entry_number": 408113,
   "organization_name": "Northfield Examinations Board",
   "examination_title": "Mars, second sitting",
-  "interface_languages": []
+  "interface_languages": [],
+  "closes_at": "2027-01-18T04:00:00Z",
+  "examination_closes_at": "2027-01-18T04:00:00Z",
+  "part_schedule": [],
+  "attempts": 0,
+  "attempt_limit": 1,
+  "maximum_seconds": 5400,
+  "questions": 2
 }
 ```
+
+The entry reads what an attempt allows, for the page before Start: its `room`, where it has one; until when it may start, as `closes_at`; when the examination closes, as `examination_closes_at`, the earliest that staff release its results and that solutions `at_close` are shown; when every attempt ends, as `ends_at`, and when each scheduled test part opens and closes, where the examination states them; how many attempts it has made of its `attempt_limit`, and which of them a rank counts, as `ranked_attempt`. `maximum_seconds` holds the candidate's additional time, and is absent where nothing limits the attempt. `questions` is absent where attempts may differ in it. Neither is there, nor a part's title, when the kernel does not describe the test within 1 second.
 
 A code no such entry has is answered with 422 and `unknown_access_code`:
 
@@ -182,7 +194,7 @@ staff --request POST "$PROVATIA_PLATFORM_URL/v1/examinations/$sitting/admission"
 
 ## Refusing a waiting entry
 
-A request with `admission:write` refuses a waiting entry, as when the candidate's identity is not confirmed, with `POST /v1/examinations/{examination}/entries/{entry}/refusal`. The entry returns to the state it had before it waited, `admitted` while its attempt is open in another browser, whose candidate notices nothing, and the candidate may enter the access code again. The audit trail holds `entry.refuse`, with the event `entry.refused`:
+A request with `admission:write` refuses a waiting entry, as when the candidate's identity is not confirmed, with `POST /v1/examinations/{examination}/entries/{entry}/refusal`. The entry is `refused` from then, or, where it has made an attempt, `completed`, or `admitted` while that is open in another browser, whose candidate notices nothing; and the candidate may enter the access code again. The audit trail holds `entry.refuse`, with the event `entry.refused`:
 
 ```sh
 spare=$(held "Mars, spare room" "$budi")
@@ -193,7 +205,7 @@ staff --request POST "$PROVATIA_PLATFORM_URL/v1/examinations/$spare/entries/$spa
 ```
 
 ```json
-{ "state": "absent", "attempt_count": 0 }
+{ "state": "refused", "attempt_count": 0 }
 ```
 
 ## Automatic admission
@@ -240,7 +252,8 @@ The kernel returns the candidate's open attempt rather than start another, so a 
 | Code | When |
 |---|---|
 | `entry_not_admitted` | The entry is not admitted with this entry token, as while it waits |
-| `admission_closed` | The examination's `closes_at` has passed, or it is closed or being closed |
+| `examination_not_open` | The hours of the entry were moved since it was admitted: `opens_at` and `room` say when and where its candidate starts |
+| `admission_closed` | The entry's `closes_at` has passed, or the examination is closed or being closed |
 | `examination_suspended` | An invigilator [suspended every attempt](invigilation.md) of the examination, until they resume them |
 | `examination_settings_refused` | The kernel refuses what the start gives it of the examination or the entry, its [context](examinations.md#context-of-the-attempts) or additional seconds, or the candidate's PNP document, which staff checked as they gave it; `errors` names each as the examination or the entry does, such as `/context_values/COHRT`. The entry stays `admitted` with no attempt, and a start once staff correct them starts it |
 | `start_code_not_released` | The examination asks for a [start code](#start-codes), and no coordinator has released it |

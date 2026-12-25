@@ -62,9 +62,15 @@ export function useNearing(): (path: string) => void {
   };
 }
 
-/** Shows the screen of `path`, as a new entry of the history. */
+/**
+ * Shows the screen of `path`, as a new entry of the history unless it is the
+ * one shown, for which a browser makes none either.
+ */
 export function navigate(path: string): void {
-  window.history.pushState(null, "", path);
+  const { href } = window.location;
+  if (new URL(path, href).href !== href) {
+    window.history.pushState(null, "", path);
+  }
   window.dispatchEvent(new Event(NAVIGATED));
 }
 
@@ -100,13 +106,7 @@ export function replaceQuery(query: URLSearchParams): void {
  */
 function follow(to: string): (event: MouseEvent<HTMLAnchorElement>) => void {
   return (event) => {
-    if (
-      event.button === 0 &&
-      !event.altKey &&
-      !event.ctrlKey &&
-      !event.metaKey &&
-      !event.shiftKey
-    ) {
+    if (!event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
       event.preventDefault();
       navigate(to);
     }

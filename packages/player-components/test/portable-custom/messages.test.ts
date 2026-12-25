@@ -32,13 +32,13 @@ test("a state longer than the kernel keeps is left out, and its response taken",
   });
   expect(
     frameMessage({
-      type: "completed",
+      type: "current",
       request: 3,
       response: response("Phobos"),
       state,
     }),
   ).toEqual({
-    type: "completed",
+    type: "current",
     request: 3,
     response: response("Phobos"),
     state: undefined,

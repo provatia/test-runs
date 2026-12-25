@@ -1,27 +1,18 @@
 //! The regular expressions that `qti-pattern-match` and the `pattern-mask`
-//! attribute are written in, read by [`RegularExpression`] in the grammar of
-//! XML Schema Part 2, Appendix F, and compiled to automata. A pattern
-//! matches a whole string: Appendix F anchors every regular expression at
-//! both ends.
-//!
-//! The tree read is built as a `regex_syntax` expression, each class taken
-//! within the XML characters, the only ones Appendix F identifies, and
-//! compiled by `regex_automata`, whose engines "guarantee worst case
-//! `O(m * n)` time complexity for all searches", `m` the size of the
-//! regular expression and `n` the length of the text (its crate
-//! documentation), so a match never backtracks. The bounds below hold `m`,
-//! as the pattern's positions and its automaton's bytes, and the product of
-//! the positions and `n`, as [`MAX_MATCH_STEPS`].
+//! attribute are written in, read and matched by [`RegularExpression`], and
+//! bounded: a match takes time that grows with the pattern's positions times
+//! the length of the text, and the bounds below hold the positions, the
+//! automaton's bytes, and that product, as [`MAX_MATCH_STEPS`] and
+//! [`MAX_MASK_STEPS`].
 
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeSet;
 
 use provatia_qti::expression::PatternMatch;
 use provatia_qti::{
-    Identifier, RegularExpression, RegularExpressionError, Single, VariableValue, composed,
+    Automaton, Identifier, RegularExpression, RegularExpressionError, Single, VariableValue,
+    composed,
 };
-use regex_automata::meta::Regex;
-use regex_syntax::hir::{Class, ClassUnicode, ClassUnicodeRange, Hir, Look, Repetition};
 use thiserror::Error;
 
 use super::{Scope, Variables, Work, boolean};
@@ -32,15 +23,13 @@ use crate::unsupported::ItemSupportError;
 /// corpus has 370 characters.
 const MAX_PATTERN_CHARACTERS: usize = 1_024;
 
-/// The positions a pattern may hold: its occurrences of characters and
-/// classes once each repetition is unrolled as Appendix F defines it,
-/// `S{n,m}` to `m` occurrences of `S` and `S{n,}`, which is `S{n}S*`, to
-/// `n + 1`. The patterns of the QTI 3.0.1 XSD, with the schemas it imports,
+/// The [positions](RegularExpression::positions) a pattern may hold. The
+/// patterns of the QTI 3.0.1 XSD, with the schemas it imports,
 /// and of the corpus hold at most 87 positions.
 const MAX_POSITIONS: usize = 1_000;
 
 /// The heap memory the automaton of a pattern may take, in bytes: 1 MiB.
-/// As `Regex::memory_usage` reports, the patterns of the schemas and the
+/// As [`Automaton::memory_usage`] reports, the patterns of the schemas and the
 /// corpus take at most 9,980 bytes, `\p{L}{1,20}` takes 310,412, and
 /// `.{0,1000}` 369,156.
 const MAX_AUTOMATON_BYTES: usize = 1 << 20;
@@ -58,11 +47,18 @@ const MAX_ITEM_AUTOMATON_BYTES: usize = 4 << 20;
 /// content [`MAX_WORK`](super::work::MAX_WORK) was measured on is 354.
 const MAX_MATCH_STEPS: usize = 2_000_000;
 
+/// As [`MAX_MATCH_STEPS`], for a pattern mask, which the end of an attempt
+/// matches once with each string typed, where a rule may match again and
+/// again: the 79 ms above are the most measured within it. It leaves
+/// `(\S+\s*){0,300}`, a limit of 300 words that has 900 positions, 11,111
+/// bytes, which took 31 ms.
+const MAX_MASK_STEPS: usize = 10_000_000;
+
 /// A regular expression of Appendix F, compiled, with its source.
 #[derive(Debug, Clone)]
 pub(crate) struct Pattern {
     source: String,
-    regex: Regex,
+    automaton: Automaton,
     /// The pattern's positions, at least 1.
     positions: usize,
     /// The bytes of the longest string the pattern matches, or `None` when
@@ -88,7 +84,7 @@ impl Pattern {
     pub(crate) fn of_value(source: &str, work: &Work) -> Option<Pattern> {
         let compiled = Pattern::new(source);
         let units = match &compiled {
-            Ok(pattern) => pattern.regex.memory_usage(),
+            Ok(pattern) => pattern.automaton.memory_usage(),
             Err(PatternError::Automaton) => MAX_AUTOMATON_BYTES,
             Err(_) => MAX_PATTERN_CHARACTERS,
         };
@@ -116,11 +112,23 @@ impl Pattern {
     /// text longer than any string the pattern matches does not match,
     /// whatever its length. Text and pattern are both [`composed`].
     pub(crate) fn matches(&self, text: &str) -> Option<bool> {
+        self.matches_within(MAX_MATCH_STEPS, text)
+    }
+
+    /// Whether `text` meets the pattern as a mask: the whole of it matches,
+    /// and its bytes times the pattern's positions do not exceed
+    /// [`MAX_MASK_STEPS`].
+    pub(crate) fn masks(&self, text: &str) -> bool {
+        self.matches_within(MAX_MASK_STEPS, text) == Some(true)
+    }
+
+    /// [`Pattern::matches`], with `most` as the bound.
+    fn matches_within(&self, most: usize, text: &str) -> Option<bool> {
         let text = &composed(text);
         if self.too_short(text) {
             return Some(false);
         }
-        (self.steps(text) <= MAX_MATCH_STEPS).then(|| self.regex.is_match(text.as_ref()))
+        (self.steps(text) <= most).then(|| self.automaton.matches(text))
     }
 
     /// The bytes of `text` times the pattern's positions.
@@ -144,41 +152,21 @@ impl Pattern {
         let expression: RegularExpression = composed(source)
             .parse()
             .map_err(PatternError::RegularExpression)?;
-        let lowered = lowered(&expression)?;
-        let anchored = Hir::concat(vec![
-            Hir::look(Look::Start),
-            lowered.hir,
-            Hir::look(Look::End),
-        ]);
-        let beyond = if limit < MAX_AUTOMATON_BYTES {
-            PatternError::Budget
-        } else {
-            PatternError::Automaton
-        };
-        // Only the PikeVM runs, whatever engines the features of another
-        // crate of a build enable, so that the bounds mean the same in every
-        // build.
-        let config = Regex::config()
-            .nfa_size_limit(Some(limit))
-            .hybrid(false)
-            .dfa(false)
-            .onepass(false)
-            .backtrack(false);
-        let regex = Regex::builder()
-            .configure(config)
-            .build_from_hir(&anchored)
-            // Of the failures of `regex_automata`'s NFA compiler, one
-            // expression without capturing groups or word boundaries meets
-            // only the size limit, so the error says nothing more.
-            .map_err(|_| beyond)?;
-        if regex.memory_usage() > limit {
-            return Err(beyond);
+        if expression.positions() > MAX_POSITIONS {
+            return Err(PatternError::Positions);
         }
+        let automaton = expression
+            .automaton(limit)
+            .ok_or(if limit < MAX_AUTOMATON_BYTES {
+                PatternError::Budget
+            } else {
+                PatternError::Automaton
+            })?;
         Ok(Pattern {
             source: source.to_owned(),
-            regex,
-            positions: lowered.positions.max(1),
-            maximum_length: anchored.properties().maximum_len(),
+            automaton,
+            positions: expression.positions().max(1),
+            maximum_length: expression.maximum_length(),
         })
     }
 }
@@ -277,7 +265,7 @@ impl Patterns {
                 }
             })?;
         self.remaining
-            .set(remaining.saturating_sub(pattern.regex.memory_usage()));
+            .set(remaining.saturating_sub(pattern.automaton.memory_usage()));
         Ok(pattern)
     }
 
@@ -341,91 +329,6 @@ pub enum PatternError {
     Budget,
 }
 
-/// An expression lowered, with its positions.
-struct Lowered {
-    hir: Hir,
-    positions: usize,
-}
-
-/// `expression` as a `regex_syntax` expression, failing when its positions
-/// exceed [`MAX_POSITIONS`].
-fn lowered(expression: &RegularExpression) -> Result<Lowered, PatternError> {
-    let lowered = match expression {
-        RegularExpression::Class(class) => Lowered {
-            hir: Hir::class(Class::Unicode(ClassUnicode::new(
-                class
-                    .within_xml()
-                    .ranges()
-                    .map(|(first, last)| ClassUnicodeRange::new(first, last)),
-            ))),
-            positions: 1,
-        },
-        RegularExpression::Sequence(pieces) => {
-            let (hirs, positions) = all(pieces)?;
-            Lowered {
-                hir: Hir::concat(hirs),
-                positions,
-            }
-        }
-        RegularExpression::Choice(branches) => {
-            let (hirs, positions) = all(branches)?;
-            Lowered {
-                hir: Hir::alternation(hirs),
-                positions,
-            }
-        }
-        RegularExpression::Repeat {
-            expression,
-            min,
-            max,
-        } => {
-            let inner = lowered(expression)?;
-            // An expression without positions matches only the empty
-            // string, as any repetition of it does.
-            if inner.positions == 0 {
-                return Ok(inner);
-            }
-            let occurrences = match max {
-                Some(max) => u64::from(*max),
-                None => u64::from(*min) + 1,
-            };
-            Lowered {
-                positions: usize::try_from(occurrences)
-                    .ok()
-                    .and_then(|occurrences| occurrences.checked_mul(inner.positions))
-                    .filter(|positions| *positions <= MAX_POSITIONS)
-                    .ok_or(PatternError::Positions)?,
-                hir: Hir::repetition(Repetition {
-                    min: *min,
-                    max: *max,
-                    greedy: true,
-                    sub: Box::new(inner.hir),
-                }),
-            }
-        }
-    };
-    if lowered.positions > MAX_POSITIONS {
-        Err(PatternError::Positions)
-    } else {
-        Ok(lowered)
-    }
-}
-
-/// Each of `expressions` lowered, with their positions in all.
-fn all(expressions: &[RegularExpression]) -> Result<(Vec<Hir>, usize), PatternError> {
-    let mut positions = 0;
-    let mut hirs = Vec::with_capacity(expressions.len());
-    for expression in expressions {
-        let lowered = lowered(expression)?;
-        positions += lowered.positions;
-        if positions > MAX_POSITIONS {
-            return Err(PatternError::Positions);
-        }
-        hirs.push(lowered.hir);
-    }
-    Ok((hirs, positions))
-}
-
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
@@ -447,98 +350,19 @@ mod tests {
         }
     }
 
-    /// Asserts that each pattern matches the first strings of its case and
-    /// none of the second.
-    fn assert_matches(cases: &[(&str, &[&str], &[&str])]) {
-        for (source, matching, other) in cases {
-            let pattern = compiled(source);
-            for text in *matching {
-                assert_eq!(pattern.matches(text), Some(true), "{source} on {text:?}");
-            }
-            for text in *other {
-                assert_eq!(pattern.matches(text), Some(false), "{source} on {text:?}");
-            }
-        }
-    }
-
-    #[test]
-    fn branches_pieces_and_groups_match_whole_strings() {
-        assert_matches(&[
-            // Branches, an empty branch, and the empty regular expression.
-            ("Mars|Venus", &["Mars", "Venus"], &["MarsVenus", "Mar", ""]),
-            ("Mars|", &["Mars", ""], &["M"]),
-            ("", &[""], &["a"]),
-            // Quantifiers.
-            ("ab?c", &["ac", "abc"], &["abbc"]),
-            ("ab*c", &["ac", "abc", "abbbc"], &["adc"]),
-            ("ab+c", &["abc", "abbc"], &["ac"]),
-            ("a{2}", &["aa"], &["a", "aaa"]),
-            ("a{2,}", &["aa", "aaaaa"], &["a"]),
-            ("a{1,3}", &["a", "aaa"], &["", "aaaa"]),
-            ("a{0,0}", &[""], &["a"]),
-            ("a{0}b", &["b"], &["ab"]),
-            // Groups.
-            ("(ab)+", &["ab", "abab"], &["", "aba"]),
-            ("(a|bc)d", &["ad", "bcd"], &["abcd", "d"]),
-            ("()", &[""], &["a"]),
-            ("(){3}", &[""], &["a"]),
-            // Anchoring at both ends, with the examples of Appendix F.
-            ("A.*Z", &["AZ", "A to Z"], &["xAZ", "AZx", "A\nZ"]),
-            (".*AAA.*", &["AAA", "xxAAAyy"], &["AAxA"]),
-            // `^` and `$` are normal characters.
-            ("^a$", &["^a$"], &["a"]),
-            ("a$|^b", &["a$", "^b"], &["a", "b"]),
-        ]);
-    }
-
-    /// Appendix F anchors a regular expression "at the head and tail" of the
-    /// string, and a line end is neither, though the `^` and `$` of other
-    /// dialects match beside one.
-    #[test]
-    fn a_match_spans_the_string_from_its_head_to_its_tail() {
-        assert_matches(&[
-            (
-                "Mars",
-                &["Mars"],
-                &["Mars\n", "Mars\r\n", "Mars\r", "\nMars", "Mars\nMars"],
-            ),
-            ("Mars\\n", &["Mars\n"], &["Mars", "Mars\n\n"]),
-            ("[a-z]+", &["mars"], &["mars\nvenus", "mars\n"]),
-            ("Mars|Venus", &["Venus"], &["Mars\nVenus", "Venus\n"]),
-        ]);
-    }
-
     /// The test of interpretation INT-122 of the conformance suite.
     #[test]
     fn a_letter_and_its_accent_match_as_one_character_or_as_two() {
-        let texts: &[&str] = &["Hu\u{1EBF}", "Hue\u{302}\u{301}"];
-        assert_matches(&[
-            ("Hu\u{1EBF}", texts, &["Hue"]),
-            ("Hue\u{302}\u{301}", texts, &["Hue"]),
-            ("H.{2}", texts, &["Hue\u{302}\u{301}!"]),
-        ]);
-    }
-
-    #[test]
-    fn classes_match_their_xml_characters() {
-        assert_matches(&[
-            (
-                r"\p{Lu}\p{Ll}*",
-                &["Phobos", "\u{C9}t\u{E9}"],
-                &["phobos", ""],
-            ),
-            ("[a-z-[aeiou]]+", &["phbs"], &["phobos"]),
-            ("[a--[b]]+", &["a-a"], &["ab"]),
-            (
-                r"([0-9.\\-]{0,10})",
-                &["", "-1.5", "\\"],
-                &["a", "12345678901"],
-            ),
-            // A class matches no character outside the XML characters.
-            ("[^a]", &["b", "\u{10000}"], &["\u{1}", "\u{FFFE}"]),
-            (".", &["\u{FFFD}"], &["\u{0}", "\u{B}"]),
-            (r"\P{L}", &["1"], &["\u{1F}"]),
-        ]);
+        for source in ["Hu\u{1EBF}", "Hue\u{302}\u{301}", "H.{2}"] {
+            let pattern = compiled(source);
+            for (text, matches) in [
+                ("Hu\u{1EBF}", true),
+                ("Hue\u{302}\u{301}", true),
+                ("Hue\u{302}\u{301}!", false),
+            ] {
+                assert_eq!(pattern.matches(text), Some(matches), "{source} on {text}");
+            }
+        }
     }
 
     #[test]
@@ -560,45 +384,14 @@ mod tests {
             PatternError::Length
         );
 
-        for source in ["a{1000}", "(ab){500}", "(a{10}){100}", "a{0,1000}"] {
-            assert_eq!(compiled(source).positions, 1_000, "{source}");
-        }
-        for source in [
-            "a{1001}",
-            "(ab){501}",
-            "(a{10}){101}",
-            "(a{1,9999})*b",
-            "a{4294967295}",
-        ] {
+        assert_eq!(compiled("(ab){500}").positions, MAX_POSITIONS);
+        for source in ["a{1001}", "(a{1,9999})*b"] {
             assert_eq!(failure(source), PatternError::Positions, "{source}");
         }
         compiled("(){4294967295}");
 
         compiled(r"\p{L}{1,20}");
         assert_eq!(failure(r"\p{L}{1,200}"), PatternError::Automaton);
-    }
-
-    /// `S{n,}` denotes the strings of `S{n}S*` in Appendix F, so it holds
-    /// `n + 1` times the positions of `S`.
-    #[test]
-    fn a_repetition_without_an_end_counts_its_minimum_and_one_more() {
-        for (unbounded, expanded) in [
-            ("a{999,}", "a{999}a*"),
-            ("(ab){499,}", "(ab){499}(ab)*"),
-            ("(a{9}){99,}", "(a{9}){99}(a{9})*"),
-            ("a{0,}", "a*"),
-        ] {
-            assert_eq!(
-                compiled(unbounded).positions,
-                compiled(expanded).positions,
-                "{unbounded}"
-            );
-        }
-        assert_eq!(compiled("a{999,}").positions, MAX_POSITIONS);
-        assert_eq!(compiled("(ab){499,}").positions, MAX_POSITIONS);
-        for source in ["a{1000,}", "(ab){500,}", "(a{10}){100,}"] {
-            assert_eq!(failure(source), PatternError::Positions, "{source}");
-        }
     }
 
     /// The test of interpretation INT-053 of the conformance suite.
@@ -641,7 +434,7 @@ mod tests {
     #[test]
     fn the_patterns_of_an_item_share_its_budget() {
         let letters = r"\p{L}{1,20}";
-        let bytes = compiled(letters).regex.memory_usage();
+        let bytes = compiled(letters).automaton.memory_usage();
         let patterns = Patterns::new();
         let mut fitted = 0;
         let failure = loop {

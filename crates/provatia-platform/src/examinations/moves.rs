@@ -38,7 +38,7 @@ use crate::records::event_type::EventType;
 use crate::records::{Actor, AuditRecord, Event};
 use crate::results::ranks;
 use crate::score_reports;
-use crate::staff::assignments;
+use crate::staff::assignments::{self, Room};
 use crate::state::ApiState;
 
 /// A move of an entry, as the record of an entry and the report of an
@@ -86,19 +86,18 @@ macro_rules! columns {
     };
 }
 
-/// The moves of the entries of `examination`, of the organisation
+/// The moves of `entries` to another examination, of the organisation
 /// `transaction` acts for, in the order they were made.
 pub(crate) async fn list(
     transaction: &mut PgConnection,
-    examination: ExaminationId,
+    entries: &[EntryId],
 ) -> Result<Vec<Move>, sqlx::Error> {
     sqlx::query_as(concat!(
         "SELECT ",
         columns!(),
-        " JOIN entries AS moved ON moved.entry_id = move.entry_id
-         WHERE moved.examination_id = $1 ORDER BY move.moved_at, move.entry_id"
+        " WHERE move.entry_id = ANY($1) ORDER BY move.moved_at, move.entry_id"
     ))
-    .bind(examination)
+    .bind(entries)
     .fetch_all(transaction)
     .await
 }
@@ -128,10 +127,12 @@ pub(crate) async fn moved_to(
     entry: EntryId,
 ) -> Result<Option<(String, OffsetDateTime)>, sqlx::Error> {
     sqlx::query_as(
-        "SELECT target.title, target.opens_at
+        "SELECT target.title, COALESCE((hours->>'opens_at')::timestamptz, target.opens_at)
          FROM entry_moves AS move
          JOIN entries AS added ON added.entry_id = move.to_entry_id
          JOIN examinations AS target ON target.examination_id = added.examination_id
+         LEFT JOIN jsonb_array_elements(target.room_hours) AS hours
+             ON hours->>'room' = added.room
          WHERE move.entry_id = $1",
     )
     .bind(entry)
@@ -149,6 +150,10 @@ struct MoveEntry {
     /// Why, in 1 to 500 characters, none a control character.
     #[schema(min_length = 1, max_length = 500)]
     reason: String,
+    /// The room, of 1 to 100 characters, the entry added is in; none when
+    /// omitted.
+    #[schema(value_type = Option<String>, nullable = false, min_length = 1, max_length = 100)]
+    room: Option<Room>,
 }
 
 impl MoveEntry {
@@ -160,9 +165,11 @@ impl MoveEntry {
                 .map_err(|error| error.to_string())
         });
         let reason = members.required("reason", reason);
+        let room = members.optional("room", member::parsed);
         members.finish(examination.zip(reason).map(|(examination, reason)| Self {
             examination,
             reason,
+            room,
         }))
     }
 }
@@ -186,7 +193,8 @@ pub(crate) struct MovedEntry {
                    candidate who could not finish to a make-up examination, with the reason: in one step it \
                    withdraws the entry, as a withdrawal does, and adds to the other an entry of the same \
                    candidate record that has made no attempt, with an access code once that examination is \
-                   published, which the answer discloses once, as adding an entry does. An attempt open at the \
+                   published, which the answer discloses once, and in the room the request names, if any, as \
+                   adding an entry does. An attempt open at the \
                    move is completed with the responses saved so far, once the kernel answers, which \
                    is no termination: the record of the entry and the report of the examination hold the move. \
                    A moved entry is not reinstated.",
@@ -313,6 +321,7 @@ async fn record(
     };
     let from = [
         EntryState::Absent,
+        EntryState::Refused,
         EntryState::Completed,
         EntryState::Admitted,
         EntryState::Withdrawn,
@@ -327,7 +336,7 @@ async fn record(
         organization,
         target,
         &[moved.candidate_record],
-        None,
+        request.room.as_ref(),
     )
     .await?
     .into_iter()
@@ -401,6 +410,11 @@ async fn movable(
         })?;
     if other.state == ExaminationState::Closed {
         return Err(closed(target));
+    }
+    if let Some(room) = &request.room {
+        assignments::coverage(transaction, actor, target)
+            .await?
+            .require(Some(room.as_str()))?;
     }
     let locked = lock_entry(transaction, actor, examination, entry).await?;
     if moved_to(transaction, entry).await?.is_some() {

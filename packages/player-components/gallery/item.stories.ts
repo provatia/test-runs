@@ -17,10 +17,10 @@ import {
   inputWidthSamples,
   sharedCssSamples,
 } from "../samples/shared-classes.ts";
+import { readPnpDocument } from "../src/accessibility/pnp-document.ts";
 import {
   defaultRegistry,
   interactionRenderer,
-  readPnpDocument,
   Registry,
 } from "../src/index.ts";
 import { bodyOf, focusOnceUpdated, onceUpdated } from "./support.ts";
@@ -249,8 +249,8 @@ const HIGHLIGHTS = [highlightOf(0, 14), highlightOf(76, 96, "Like Earth")];
 
 /**
  * Text the candidate highlighted, marked by the highlighter and an
- * underline, each highlight followed by its control, which shows a note
- * where it has one.
+ * underline: the words themselves open the highlight, and end in a sign
+ * where it has a note.
  */
 export const Highlights: Story = {
   args: { highlights: HIGHLIGHTS, supports: ["note-taking-on-screen"] },

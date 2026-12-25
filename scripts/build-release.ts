@@ -36,7 +36,7 @@ import {
 import { basename, join } from "node:path";
 
 import { billOfMaterials } from "./lib/bill-of-materials.ts";
-import { outputOf, read, ROOT, trackedFiles } from "./lib/workspace.ts";
+import { outputOf, read, repositoryFiles, ROOT } from "./lib/workspace.ts";
 
 /** The services released, `provatia-<name>`, each a target of `Dockerfile`. */
 const SERVICES = ["kernel", "lti-tool", "platform"];
@@ -62,7 +62,7 @@ function build(command: string, args: string[]): void {
 /** The version of the crates, which every npm package carries too. */
 function sharedVersion(): string {
   const version = /^version = "(.+)"$/m.exec(read("Cargo.toml"))?.[1] ?? "";
-  for (const { path, text } of trackedFiles(
+  for (const { path, text } of repositoryFiles(
     /^packages\/[^/]+\/package\.json$/,
   )) {
     if ((JSON.parse(text) as { version: string }).version !== version) {

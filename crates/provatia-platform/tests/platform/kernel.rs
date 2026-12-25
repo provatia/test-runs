@@ -326,7 +326,7 @@ async fn read_with_cut_short(sections: &[&str]) -> ([Value; 2], Answer) {
         "title": "Adaptive", "qti_identifier": "adaptive", "path": "test.xml",
         "root": "rot_01m92px12qfcma3avvey6jgs5a", "interactions": [], "context_variables": [],
         "adaptive_sections": [{ "identifier": "S1" }],
-        "features": [], "items": [], "vendor_extensions": [], "outcomes": [], "misfit_rules": [],
+        "features": [], "items": [], "vendor_extensions": [], "outcomes": [], "misfit_rules": [], "plays_sound": false,
     });
     let answered = |body: Value| get(async move || Json(body));
     let app = Router::new()
@@ -588,7 +588,7 @@ async fn responses_an_item_and_a_test_of_any_length_leave_a_response_to_mark() {
         Json(json!({
             "title": "Red planet, essay", "qti_identifier": "essay", "path": "essay.xml",
             "root": "rot_01m92px12qfcma3avvey6jgs5a", "interactions": [], "context_variables": [], "adaptive_sections": [],
-            "features": [], "items": [], "vendor_extensions": [], "misfit_rules": [],
+            "features": [], "items": [], "vendor_extensions": [], "misfit_rules": [], "plays_sound": false,
             "outcomes": outcomes,
         }))
     };

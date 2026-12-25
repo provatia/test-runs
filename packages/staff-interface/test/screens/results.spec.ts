@@ -1,14 +1,12 @@
 import { expect } from "@playwright/test";
+import { layoutFailures } from "@provatia/browser-testing/layout";
 import { testCatEngineCredentials } from "@provatia/kernel-testing/cat-engine";
 import type {
   CandidateRecord,
   DisclosedAccessCode,
 } from "@provatia/platform-client";
 import { enter, ESSAY, start } from "@provatia/platform-testing/candidates";
-import {
-  reach,
-  scrollsHorizontally,
-} from "@provatia/platform-testing/screen-check";
+import { reach } from "@provatia/platform-testing/screen-check";
 import {
   asStaff,
   importPackage,
@@ -423,7 +421,7 @@ test("the results of an examination on a page 320 CSS pixels wide show each cand
   expect(score).not.toBeNull();
   expect(score?.x ?? -1).toBeGreaterThanOrEqual(0);
   expect((score?.x ?? 320) + (score?.width ?? 0)).toBeLessThanOrEqual(320);
-  expect(await scrollsHorizontally(page)).toBe(false);
+  expect(await layoutFailures(page)).toEqual([]);
   // Nor is a part of the page cut off behind a scroll of its own.
   expect(
     await page

@@ -115,6 +115,25 @@ test("the list says what is answered as the kernel knows it, on a device that ha
     .toBe(STRINGS.save.saved);
 });
 
+/** player/rendering#Answer cleared */
+test("a question whose answer the candidate clears is not answered in the list, here and on another device", async () => {
+  const { candidateSessionToken } = await startAttemptOf(PLANETS);
+  const first = placePlayer(candidateSessionToken);
+  await answer(first, "ChoiceB");
+  expect((await questionsOf(first))[0]).toBe("Question 1, answered");
+  await press(first, ".clear");
+  await expect
+    .poll(async () => (await questionsOf(first))[0])
+    .toBe("Question 1, not answered");
+  await expect
+    .poll(() => textOf(first, '[part="status"]'))
+    .toBe(STRINGS.save.saved);
+  first.remove();
+
+  const second = placePlayer(candidateSessionToken);
+  expect((await questionsOf(second))[0]).toBe("Question 1, not answered");
+});
+
 /**
  * player/shell#Flag over a reload
  * player/shell#Flags of an attempt that ended

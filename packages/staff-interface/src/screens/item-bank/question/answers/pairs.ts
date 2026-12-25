@@ -2,12 +2,14 @@
 import { isBlank } from "../words.ts";
 import {
   type Asked,
+  asRead,
   columnOf,
   type DraftColumn,
   type DraftPair,
   type DraftPairs,
   type Fault,
   inOrder,
+  lineFaults,
   lineOf,
   type Place,
   pointsForOf,
@@ -112,7 +114,7 @@ export function writtenPairs({
   const byText = new Map<string, DraftColumn>();
   const merged = new Map<string, string>();
   for (const match of written(matches)) {
-    const text = match.text.trim();
+    const text = asRead(match.text);
     const same = byText.get(text) ?? match;
     byText.set(text, same);
     merged.set(match.id, same.id);
@@ -160,7 +162,7 @@ export function pairFaults(asked: Asked, place: Place): readonly Fault[] {
   }
   return [
     ...faults,
-    ...undescribed(entries, "entry", place),
+    ...lineFaults(entries, "entry", place),
     ...undescribed(matches, "match", place),
     ...chooseFaults(
       asked,

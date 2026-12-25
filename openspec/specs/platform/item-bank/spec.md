@@ -92,7 +92,7 @@ A request with `content:write` SHALL state, change, and remove the topic of an i
 - **THEN** the 3 choice items are returned
 
 ### Requirement: Reading content
-The assessment platform SHALL return to a request with `content:read`, for a content version, its document as stored and its description: its title, the kinds of question it asks, its outcome declarations with their ranges, the outcomes scored externally, and the vendor-defined extensions it contains (`specs/kernel/content-repository` "Content description").
+The assessment platform SHALL return to a request with `content:read`, for a content version, its document as stored and its description: its title, the kinds of question it asks, its outcome declarations with their ranges, the outcomes scored externally, whether it declares a context variable, and the vendor-defined extensions it contains (`specs/kernel/content-repository` "Content description").
 
 #### Scenario: Essay item
 - **WHEN** an author reads the description of an item whose outcome `SCORE` is scored by a human with a maximum of 5
@@ -101,6 +101,17 @@ The assessment platform SHALL return to a request with `content:read`, for a con
 #### Scenario: Item with a portable custom interaction
 - **WHEN** an author reads the description of an item that holds a portable custom interaction
 - **THEN** the description gives the kind of question `other`
+
+### Requirement: What will not work in an item
+The answer of an import and the description of an item version SHALL say whether nobody can score on it, or else its key holds an answer that no candidate can give, and which kinds of companion material it declares, which Provatia does not show to candidates. The description SHALL also give each such answer, the number allowed where the key holds more, the options, the line and column of the key, and what the author calls each material. The import SHALL store such an item as any other.
+
+#### Scenario: Package with a key that names no option
+- **WHEN** an author imports a package whose item `q2` has the key `C` over the options `A` and `B`
+- **THEN** the package is imported, the answer says of `q2` that nobody can score on it, and the description of `q2` gives `C` and both options
+
+#### Scenario: Question with a calculator
+- **WHEN** an author imports a package whose item `q1` declares a calculator described as "A scientific calculator"
+- **THEN** the answer gives a calculator for `q1`, and the description of `q1` gives it with its description
 
 ### Requirement: Where content is used
 The assessment platform SHALL return to a request with `content:read` the tests whose latest version holds a version of an item, a section, or a stimulus, each with its title and the version it holds, and for each test the number of examinations that offer a version of it. It SHALL also return the sections kept as documents of their own that hold it, and for a stimulus the items that refer to it. A test of a preview SHALL not be among them.

@@ -20,6 +20,7 @@ mod results;
 mod stimulus;
 mod support;
 mod test;
+mod unmatched_keys;
 mod unsafe_markup;
 mod value_types;
 mod vendor_extensions;

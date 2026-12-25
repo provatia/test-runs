@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="rendering-height-lines" title="Heights of fields" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="SHORT" cardinality="single" base-type="string"/>
+  <qti-response-declaration identifier="MIDDLE" cardinality="single" base-type="string"/>
+  <qti-response-declaration identifier="LONG" cardinality="single" base-type="string"/>
+  <qti-item-body>
+    <qti-extended-text-interaction response-identifier="SHORT" class="qti-height-lines-3">
+      <qti-prompt>Name a planet.</qti-prompt>
+    </qti-extended-text-interaction>
+    <qti-extended-text-interaction response-identifier="MIDDLE" class="qti-height-lines-6">
+      <qti-prompt>Describe it.</qti-prompt>
+    </qti-extended-text-interaction>
+    <qti-extended-text-interaction response-identifier="LONG" class="qti-height-lines-15">
+      <qti-prompt>Compare it with the Earth.</qti-prompt>
+    </qti-extended-text-interaction>
+  </qti-item-body>
+</qti-assessment-item>

@@ -13,6 +13,17 @@ The library SHALL produce an item as it is to be seen in a given QTI view (`auth
 - **WHEN** the `scorer` view of an extended text item is produced
 - **THEN** it contains the rubric block declared for scorers and not the one declared for candidates
 
+### Requirement: Rubric blocks at an item reference
+The library SHALL give the rubric blocks that apply at an item reference of a test: those of the test, of its test part, and of the sections that hold the reference, the outermost first, those of section documents included. Each SHALL come with the views it declares, so that a caller shows those of one view alone.
+
+#### Scenario: Candidate view
+- **WHEN** the rubric blocks are asked for at an item whose section has one for `candidate` and one for `scorer`
+- **THEN** both are given, each with its view
+
+#### Scenario: Rubric blocks of the test and its test part
+- **WHEN** the rubric blocks are asked for at an item whose test declares a `candidate` rubric block `r-test`, whose test part declares a `candidate` rubric block `r-part`, and whose section declares a `candidate` rubric block `r-section`
+- **THEN** `r-test`, `r-part`, and `r-section` are given, in that order
+
 ### Requirement: Content the candidate view omits
 The `candidate` view SHALL omit correct responses, mappings, response processing, template processing, outcome declarations, template and context declarations, whose values can be a correct response, and feedback content, wherever the item holds them: as all that an interaction holds, and in an element of a vendor kept as written, whose catalogs it omits as well, since nothing says for which candidates their cards are.
 
@@ -55,8 +66,19 @@ A view SHALL hold, of an item's catalogs, wherever they stand, only those that c
 - **WHEN** the `candidate` view is produced of an item in whose companion materials a vendor's element refers to one catalog of the item, and a rubric block of scorers inside it to another
 - **THEN** it holds the first catalog and not the second
 
+### Requirement: Supports of a PNP document
+The library SHALL tell which supports of a PNP document, custom ones included, are active from the start, offered, and prohibited, in the order of the document. A support the `prohibit-set` names SHALL be prohibited alone. Of the others, one the `activate-as-option-set` names SHALL be offered, and one the `activate-at-initialization-set` names, or no set names, active (interpretations INT-023 and INT-025). `environment` and `hazard-avoidance`, which no set can name, SHALL be in none.
+
+#### Scenario: Support assigned in no support set
+- **WHEN** a PNP document holds `answer-masking` and no support set
+- **THEN** `answer-masking` is active from the start
+
+#### Scenario: Support assigned and offered
+- **WHEN** a PNP document holds `magnification` and `sign-language`, and its `activate-as-option-set` names `sign-language`
+- **THEN** `magnification` is active from the start, and `sign-language` is offered and not active
+
 ### Requirement: Catalog cards for a PNP document
-Given a PNP document, the library SHALL limit the catalog cards of a view to those whose support the PNP document activates at initialisation or offers as an option, and SHALL omit cards whose support the PNP document prohibits or does not mention.
+Given a PNP document, the library SHALL limit the catalog cards of a view to those whose support is active from the start or offered as an option by "Supports of a PNP document".
 
 #### Scenario: Sign language requested
 - **WHEN** a view is produced for a PNP document that activates `sign-language` and the item carries `sign-language` and `braille` cards
@@ -101,6 +123,21 @@ The library SHALL describe any valid document without executing it: its kind, QT
 - **WHEN** a test that declares the context variable `COHORT` as a single string, and refers to an item that declares `SUBJECTS` as multiple identifiers and to one, in a section document, that declares `COHORT` as a single integer, is described
 - **THEN** the description lists `COHORT` as a single string, `SUBJECTS` as multiple identifiers, and `COHORT` as a single integer, in that order
 
+### Requirement: Sounds of a document
+The description of a document SHALL say whether its content plays a sound: an `audio`, a `video`, or an `object` whose media type is of either. That of a test or a section document SHALL count the items and section documents it refers to, and that of an item SHALL leave its shared stimuli to theirs. What a portable custom interaction plays SHALL NOT count, since its document does not say.
+
+#### Scenario: Recording in one item of a test
+- **WHEN** a test is described, one of whose two items holds an `audio`, a `video`, or an `object` of the type `audio/mpeg`
+- **THEN** the descriptions of that item and of the test say that they play a sound
+
+#### Scenario: Spoken directions of a section document
+- **WHEN** a test is described whose items play none, and a section document it refers to holds an `audio` in a rubric block
+- **THEN** the description of the test says that it plays a sound
+
+#### Scenario: Pictures alone
+- **WHEN** a test is described whose items hold an `img` and an `object` of the type `image/svg+xml`
+- **THEN** its description says that it plays none
+
 ### Requirement: Conformance feature inventory
 For any valid document, the library SHALL report the conformance features it uses, identified by the feature identifiers of the QTI 3 Conformance Certification Guide.
 
@@ -118,6 +155,58 @@ For any valid document, the library SHALL report, with its location, each elemen
 #### Scenario: Selection by a vendor's algorithm
 - **WHEN** a section of a test declares a `qti-selection` with an attribute of a vendor's namespace, and a `qti-ordering` with none
 - **THEN** the library reports the selection and its location, and does not report the ordering
+
+### Requirement: Companion materials of an item
+The library SHALL list the companion materials an item declares: its calculators, rules, protractors, digital materials, and physical materials, in this order, each with what its author calls it, which is the label of a digital material, where it has one, and the description of any other.
+
+#### Scenario: Calculator and two documents
+- **WHEN** an item declares a calculator described as "A scientific calculator", and two digital materials, one with the label "A map of Mars" and one without a label
+- **THEN** the library lists the calculator with its description, a digital material as "A map of Mars", and a digital material without a name
+
+### Requirement: Keys that no candidate can give
+For any valid item, the library SHALL report each response variable whose key holds a value that no candidate can give to an interaction that lists its options: one that is none of them, or a pair whose ends the interaction does not join in this order. The key is the correct response, unless template processing sets it, and each value that the mapping maps to more than 0. It SHALL give the variable, each such value once, the options, and the location of the declaration.
+
+#### Scenario: Correct response beside the options
+- **WHEN** a choice interaction offers `A` and `B`, and the correct response of its variable is `C`
+- **THEN** the library reports the variable with `C`, the options `A` and `B`, and the location of its declaration
+
+#### Scenario: Pair with an end that is gone
+- **WHEN** the correct response of a gap match interaction of the gaps `G1` and `G2` pairs the gap text `T1` with `G3`
+- **THEN** the library reports `T1 G3`
+
+#### Scenario: Pair the wrong way round
+- **WHEN** the correct response of a gap match interaction of the gap text `T1` and the gap `G1` is the pair `G1 T1`
+- **THEN** the library reports `G1 T1`
+
+#### Scenario: Key that template processing sets
+- **WHEN** an item's template processing sets the correct response of a variable whose declaration names `C`, which is no option
+- **THEN** the library reports nothing
+
+#### Scenario: Entry that takes points away
+- **WHEN** a mapping maps the options `A` and `B` to 1 and `E`, which is no option, to −1
+- **THEN** the library reports nothing
+
+### Requirement: Keys of more answers than a candidate can give
+Where a standard response processing template compares the response of an item with a correct response that holds more values than the `max-choices` or `max-associations` of its interaction allows, the library SHALL report the response variable with the number allowed, the options, and the location of the declaration.
+
+#### Scenario: Three correct options of which two may be chosen
+- **WHEN** a choice interaction with a `max-choices` of 2 offers `A`, `B`, and `C`, the correct response is all three, and `match_correct` scores the item
+- **THEN** the library reports the variable with the number 2, and says that no response to the item scores
+
+#### Scenario: Three correct options, each worth a point
+- **WHEN** `map_response` scores the same item, with a mapping of each option to 1
+- **THEN** the library reports nothing
+
+### Requirement: Items that score nobody
+The library SHALL tell of an item that no response to it scores where a standard response processing template scores it and either compares its response with a correct response that the library reports, for a value or for their number, or maps it, and nothing that a candidate can give, nor the mapping's default or lower bound, is worth more than 0. Of any other item it SHALL NOT say so.
+
+#### Scenario: Only key beside the options
+- **WHEN** an item of the options `A` and `B` scores its response by `match_correct` with the correct response `C`
+- **THEN** the library says that no response to it scores
+
+#### Scenario: One entry of several beside the options
+- **WHEN** an item of the options `A` and `B` scores its response by `map_response`, with a mapping of `A` to 1 and of `E`, which is no option, to 1
+- **THEN** the library reports `E`, and does not say that no response scores
 
 ### Requirement: Structure of a test
 The description of a test SHALL give its own time limits, and its test parts in order, each with its identifier, its title where it has one, its navigation and submission modes, and its time limits, and the sections of each part in order, nested as they are, each with its identifier, title, time limits, the identifiers of the item references it holds, and the number its selection presents.

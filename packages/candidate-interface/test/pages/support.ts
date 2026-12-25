@@ -32,7 +32,9 @@ import {
   waysOutOf,
 } from "@provatia/player-testing/ways-out";
 
+import { ATTEMPT_STRINGS } from "../../src/locales/attempt.ts";
 import { ENGLISH } from "../../src/locales/english.ts";
+import { INDONESIAN } from "../../src/locales/indonesian.ts";
 import type { Strings } from "../../src/locales/locale.ts";
 
 /** The organisation of the suite, as `@provatia/platform-testing` makes it. */
@@ -124,6 +126,12 @@ const EXAMINATION_PACKAGE = new URL(
 /** The name of the candidate of every examination of the tests. */
 export const CANDIDATE_NAME = "Ani Wulandari";
 
+/** The strings of a candidate's pages, by language. */
+export const PAGE_STRINGS = {
+  en: { pages: ENGLISH, attempt: ATTEMPT_STRINGS.en },
+  id: { pages: INDONESIAN, attempt: ATTEMPT_STRINGS.id },
+};
+
 /** An examination published with one entry. */
 export interface PublishedExamination {
   readonly id: string;
@@ -132,6 +140,26 @@ export interface PublishedExamination {
   readonly reference: string;
   /** The entry's access code. */
   readonly accessCode: string;
+}
+
+/**
+ * What the pages show of `examination` and of its candidate besides their
+ * strings, in either language: names, how long an attempt is, numbers, such
+ * as that of its questions or a score, and times.
+ */
+export function dataOf({
+  reference,
+  title,
+}: PublishedExamination): (string | RegExp)[] {
+  return [
+    CANDIDATE_NAME,
+    reference,
+    title,
+    ORGANIZATION,
+    /^\d+( minutes| menit)?$/,
+    /^(\w+ \d{1,2}, 2\d{3}, )?\d{2}:\d{2}$/,
+    /^(\d{1,2} \w+ 2\d{3}, )?\d{2}\.\d{2}$/,
+  ];
 }
 
 /** How an examination of the tests differs from the others. */

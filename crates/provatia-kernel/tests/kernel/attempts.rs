@@ -166,7 +166,7 @@ async fn the_item_instances_are_stored_with_the_plan_and_not_in_the_record() {
             .expect("a plan row holds the runtime's instance part")
             .keys()
             .collect();
-        assert_eq!(fields, ["sections", "seed"]);
+        assert_eq!(fields, ["seed"]);
     }
     let test_session: Value = sqlx::query_scalar("SELECT test_session FROM attempts")
         .fetch_one(&database)

@@ -15,8 +15,9 @@ import { type ReactNode, useState } from "react";
 import { useLoaded } from "../../api/loading.ts";
 import { useOperation } from "../../api/operation.ts";
 import { RefusalNotice } from "../../api/refusal.tsx";
-import { Button } from "../../components/index.ts";
+import { Button, Highlight } from "../../components/index.ts";
 import { needRules } from "../../forms/access-needs/needs.ts";
+import { contextFaults } from "../../forms/attempt-context.tsx";
 import { Restorable, useSavedDraft } from "../../forms/drafts.tsx";
 import { Details } from "../../forms/form.tsx";
 import { useLanguage, useStrings } from "../../locales/localization.tsx";
@@ -32,7 +33,7 @@ import { useToast } from "../../toast.tsx";
 import { isGroupOfOtherRooms } from "./entering.ts";
 import { useOffered } from "./offered.ts";
 import { SavedForm } from "./saved-form.tsx";
-import { Sentence, type Takers } from "./sentence.tsx";
+import { groupsOf, Sentence, type Takers } from "./sentence.tsx";
 import { SettingsFields } from "./settings/fields.tsx";
 import {
   LostCohortScores,
@@ -40,7 +41,7 @@ import {
   TitleField,
 } from "./settings/offer.tsx";
 import { OFFERED_NEEDS } from "./settings/question-screen.tsx";
-import { faultsOf, settingsRules } from "./settings/rules.ts";
+import { settingsRules } from "./settings/rules.ts";
 import {
   asPermitted,
   changeOf,
@@ -69,6 +70,23 @@ function usuallyTimed(settings: Settings): Settings {
   };
 }
 
+/**
+ * `settings` with `test` in place of the test `before`, and the device check
+ * that fits it unless a person has set another.
+ */
+function offering(settings: Settings, test: Test, before?: Test): Settings {
+  const proposed = before?.device_check ?? NEW_SETTINGS.deviceCheck;
+  return {
+    ...settings,
+    test: test.id,
+    version: test.version,
+    deviceCheck:
+      settings.deviceCheck === proposed
+        ? test.device_check
+        : settings.deviceCheck,
+  };
+}
+
 /** What is entered of an examination. */
 interface EnteredExamination {
   readonly settings: Settings;
@@ -78,14 +96,19 @@ interface EnteredExamination {
   readonly created?: Examination;
 }
 
-/** The title of `entered` where none is written. */
+/** The most characters of a title. */
+const TITLE_LENGTH = 200;
+
+/**
+ * The title of `entered` where none is written: that of its test, with the
+ * names of its groups where they fit.
+ */
 function usualTitleOf({ test, takers }: EnteredExamination): string {
-  return [
-    test?.title,
-    ...(takers === undefined || takers === "later" ? [] : [takers.name]),
-  ]
-    .filter((part) => part !== undefined)
+  const title = test?.title ?? "";
+  const whole = [title, ...groupsOf(takers).map(({ name }) => name)]
+    .filter((part) => part !== "")
     .join(", ");
+  return whole.length > TITLE_LENGTH ? title : whole;
 }
 
 /** How an examination is saved. */
@@ -114,6 +137,8 @@ const SAVING = {
 interface Model {
   readonly examination: ExaminationInFull;
   readonly test: Test;
+  /** Whether it is for the absent of that one, who are entered next. */
+  readonly isForAbsent: boolean;
 }
 
 /** The sentence and what waits under it. */
@@ -143,14 +168,13 @@ function NewExaminationForm({
   const [usual] = useState<EnteredExamination>(() => ({
     settings: usuallyTimed(
       model === undefined
-        ? {
-            ...NEW_SETTINGS,
-            ...(offered && { test: offered.id, version: offered.version }),
-          }
+        ? offered === undefined
+          ? NEW_SETTINGS
+          : offering(NEW_SETTINGS, offered)
         : likenessOf(model.examination, scopes),
     ),
     test: offered,
-    takers: undefined,
+    takers: model?.isForAbsent === true ? "later" : undefined,
   }));
   const {
     draft: entered,
@@ -182,22 +206,33 @@ function NewExaminationForm({
     { id }: Examination,
     { takers: chosen }: EnteredExamination,
   ) => {
-    if (chosen !== undefined && chosen !== "later") {
+    const left: string[] = [];
+    let isOfOtherRooms = true;
+    for (const { id: group, name } of groupsOf(chosen)) {
       const answer = await entering.answerTo<AddedEntries>(
         "POST",
         `/v1/examinations/${id}/entries`,
-        { body: { group: chosen.id } },
+        { body: { group } },
       );
       if (answer?.ok !== true) {
-        // The draft is there, and its screen asks for its candidates.
-        say(
-          isGroupOfOtherRooms(answer)
-            ? words.groupOfOtherRooms
-            : words.notEntered(chosen.name),
-        );
+        left.push(name);
+        isOfOtherRooms &&= isGroupOfOtherRooms(answer);
       }
     }
-    navigate(`/examinations/${id}`);
+    if (left.length > 0) {
+      // The draft is there, and its screen leads to its candidates.
+      const names = new Intl.ListFormat(language).format(left);
+      say(
+        isOfOtherRooms
+          ? words.notEnteredOfOtherRooms(names)
+          : words.notEntered(names),
+      );
+    }
+    navigate(
+      model?.isForAbsent === true
+        ? `/examinations/${model.examination.id}/absent`
+        : `/examinations/${id}`,
+    );
   };
 
   if (!isDrawn) {
@@ -219,7 +254,7 @@ function NewExaminationForm({
         const faults = [
           ...(test === undefined ? ["/test"] : []),
           ...(takers === undefined ? ["/takers"] : []),
-          ...faultsOf(settings),
+          ...contextFaults(settings.context),
         ];
         if (faults.length > 0) {
           creating.refuse(...faults);
@@ -236,9 +271,7 @@ function NewExaminationForm({
           change({
             test: chosen,
             settings: {
-              ...settings,
-              test: chosen.id,
-              version: chosen.version,
+              ...offering(settings, chosen, test),
               // Those of the examination it is made like name its test.
               cohortScores:
                 chosen.id === usual.settings.test
@@ -261,7 +294,13 @@ function NewExaminationForm({
             : usual.settings.cohortScores.length
         }
       />
-      <p>{words.consequence(shownEnd(settings.closesAt ?? "", language))}</p>
+      <p role="status">
+        {Date.parse(settings.closesAt) > Date.now() ? (
+          words.consequence(shownEnd(settings.closesAt, language))
+        ) : (
+          <Highlight>{words.hoursPassed}</Highlight>
+        )}
+      </p>
       <Details
         label={words.moreSettings}
         refusal={creating.refusal}
@@ -277,12 +316,14 @@ function NewExaminationForm({
   );
 }
 
-/** The creation of an examination like the one of `id`. */
+/** The creation of an examination like the one of `id`, or for its absent. */
 function LikeExamination({
   id,
+  isForAbsent,
   scopes,
 }: {
   readonly id: string;
+  readonly isForAbsent: boolean;
   readonly scopes: readonly Scope[];
 }): ReactNode {
   const words = examinationsStrings.useStrings().examinations;
@@ -294,13 +335,13 @@ function LikeExamination({
   if (examination === undefined || test.value === undefined) {
     return <RefusalNotice refusal={read.refusal ?? test.refusal} />;
   }
-  const draftKey = `examination like ${id}`;
+  const draftKey = `examination ${isForAbsent ? "for the absent of" : "like"} ${id}`;
   return (
     <>
       <p>{words.likeness(examination.title)}</p>
       <Restorable draftKey={draftKey}>
         <NewExaminationForm
-          model={{ examination, test: test.value }}
+          model={{ examination, test: test.value, isForAbsent }}
           draftKey={draftKey}
           scopes={scopes}
         />
@@ -332,8 +373,8 @@ function ExaminationOfTest({
 }
 
 /**
- * The screen, whose address may name an examination to make another like, or
- * the test to offer.
+ * The screen, whose address may name an examination to make another like, one
+ * whose absent it is for, or the test to offer.
  */
 export function NewExamination({
   scopes,
@@ -343,7 +384,8 @@ export function NewExamination({
   const strings = useStrings();
   const areaStrings = examinationsStrings.useStrings();
   const query = useQuery();
-  const like = query.get("like");
+  const absent = query.get("absent");
+  const like = absent ?? query.get("like");
   const test = query.get("test");
   return (
     <Page
@@ -351,7 +393,12 @@ export function NewExamination({
       parent={{ to: "/examinations", title: strings.areas.examinations }}
     >
       {like !== null ? (
-        <LikeExamination key={like} id={like} scopes={scopes} />
+        <LikeExamination
+          key={like}
+          id={like}
+          isForAbsent={absent !== null}
+          scopes={scopes}
+        />
       ) : test !== null ? (
         <ExaminationOfTest key={test} id={test} scopes={scopes} />
       ) : (

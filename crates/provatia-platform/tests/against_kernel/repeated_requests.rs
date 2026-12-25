@@ -34,11 +34,12 @@ const OF_CONTENT: [(&str, &str); 4] = [
 
 /// The requests on every entry of an examination, whose repeat finds nothing
 /// left to do, and says so.
-const ON_EVERY_ENTRY: [&str; 4] = [
+const ON_EVERY_ENTRY: [&str; 5] = [
     "/v1/examinations/{examination}/admission",
     "/v1/examinations/{examination}/suspension",
     "/v1/examinations/{examination}/resumption",
     "/v1/examinations/{examination}/time",
+    "/v1/examinations/{examination}/room-change",
 ];
 
 /// The requests sent twice.
@@ -81,10 +82,10 @@ impl Repeated {
         let recorded = records(instance).await;
         let second = ask().await;
         if ON_EVERY_ENTRY.contains(&template) {
-            let done = if template.ends_with("admission") {
-                json!({ "admitted": 0, "not_admitted": [] })
-            } else {
-                json!({ "changed": 0, "not_changed": [] })
+            let done = match template.rsplit('/').next() {
+                Some("admission") => json!({ "admitted": 0, "not_admitted": [] }),
+                Some("room-change") => json!({ "changed": 0, "left": 0 }),
+                _ => json!({ "changed": 0, "not_changed": [] }),
             };
             assert_eq!(second, done, "{template}");
             assert_ne!(first, done, "{template}");
@@ -230,18 +231,18 @@ async fn ask_of_an_examination(repeated: &mut Repeated) {
         .twice(by, ("/v1/examinations", &[]), Some(members))
         .await;
     let resit = id_of(&resit);
-    repeated
-        .twice(
-            by,
-            ("/v1/examinations/{examination}/entries", &[resit]),
-            Some(json!({ "candidate_records": [waiting["candidate_record"]] })),
-        )
-        .await;
-    for act in [
-        "/v1/examinations/{examination}/publication",
-        "/v1/examinations/{examination}/start-code",
+    let every = |act: &str| format!("/v1/examinations/{{examination}}/{act}");
+    let entered = json!({ "candidate_records": [waiting["candidate_record"]], "room": "Lab 2" });
+    for (act, body) in [
+        ("entries", Some(entered)),
+        (
+            "room-change",
+            Some(json!({ "from": "Lab 2", "to": "Lab 3" })),
+        ),
+        ("publication", None),
+        ("start-code", None),
     ] {
-        repeated.twice(by, (act, &[resit]), None).await;
+        repeated.twice(by, (&every(act), &[resit]), body).await;
     }
 
     let of_entry = |act: &str| format!("/v1/examinations/{{examination}}/entries/{{entry}}/{act}");
@@ -283,7 +284,6 @@ async fn ask_of_an_examination(repeated: &mut Repeated) {
         .twice(by, (&of_entry("admission"), one), None)
         .await;
     let second = published.enter(entry_of(waiting)).await;
-    let every = |act: &str| format!("/v1/examinations/{{examination}}/{act}");
     repeated
         .twice(by, (&every("admission"), &[this]), None)
         .await;

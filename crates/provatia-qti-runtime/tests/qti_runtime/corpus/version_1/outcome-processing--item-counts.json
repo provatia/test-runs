@@ -7,12 +7,6 @@
           "0": {
             "instance": {
               "state": {
-                "categories": [
-                  "hard"
-                ],
-                "sections": [
-                  "S1"
-                ],
                 "seed": 13757245211066428519
               },
               "version": 1
@@ -61,212 +55,6 @@
           "1": {
             "instance": {
               "state": {
-                "sections": [
-                  "S1"
-                ],
-                "seed": 17911839290282890590
-              },
-              "version": 1
-            },
-            "reference": "I2",
-            "session": null
-          },
-          "2": {
-            "instance": {
-              "state": {
-                "categories": [
-                  "easy"
-                ],
-                "sections": [
-                  "S2"
-                ],
-                "seed": 8196980753821780235
-              },
-              "version": 1
-            },
-            "reference": "I3",
-            "session": null
-          }
-        },
-        "test": {
-          "state": {
-            "clock": 1767603620000,
-            "durationMilliseconds": {
-              "P1": 20000,
-              "S1": 20000
-            },
-            "given": [
-              [
-                0,
-                3
-              ]
-            ],
-            "outcomes": {
-              "AFTER": {
-                "single": {
-                  "boolean": false
-                }
-              },
-              "CORRECT_HARD": {
-                "single": {
-                  "integer": 1
-                }
-              },
-              "CORRECT_OTHER": {
-                "single": {
-                  "integer": 0
-                }
-              },
-              "CORRECT_S1": {
-                "single": {
-                  "integer": 1
-                }
-              },
-              "GRADE": {
-                "single": {
-                  "identifier": "middle"
-                }
-              },
-              "INCORRECT": {
-                "single": {
-                  "integer": 0
-                }
-              },
-              "INCORRECT_HARD": {
-                "single": {
-                  "integer": 0
-                }
-              },
-              "INCORRECT_OTHER": {
-                "single": {
-                  "integer": 0
-                }
-              },
-              "PRESENTED": {
-                "single": {
-                  "integer": 1
-                }
-              },
-              "PRESENTED_EASY": {
-                "single": {
-                  "integer": 0
-                }
-              },
-              "PRESENTED_OTHER": {
-                "single": {
-                  "integer": 1
-                }
-              },
-              "RESPONDED": {
-                "single": {
-                  "integer": 1
-                }
-              },
-              "RESPONDED_HARD": {
-                "single": {
-                  "integer": 1
-                }
-              },
-              "RESPONDED_OTHER": {
-                "single": {
-                  "integer": 0
-                }
-              },
-              "SELECTED": {
-                "single": {
-                  "integer": 1
-                }
-              },
-              "SELECTED_HARD": {
-                "single": {
-                  "integer": 1
-                }
-              },
-              "SELECTED_OTHER": {
-                "single": {
-                  "integer": 2
-                }
-              }
-            },
-            "planLength": 3,
-            "position": 1,
-            "processed": true,
-            "random": 10451216379200822465,
-            "state": "interacting",
-            "suspended": false,
-            "testDurationMilliseconds": 20000,
-            "testGrantedMilliseconds": 0,
-            "testPart": "P1"
-          },
-          "version": 1
-        }
-      },
-      "steps": 4,
-      "versions": {}
-    },
-    {
-      "saved": {
-        "items": {
-          "0": {
-            "instance": {
-              "state": {
-                "categories": [
-                  "hard"
-                ],
-                "sections": [
-                  "S1"
-                ],
-                "seed": 13757245211066428519
-              },
-              "version": 1
-            },
-            "reference": "I1",
-            "session": {
-              "state": {
-                "choiceOrders": {
-                  "RESPONSE": [
-                    "A",
-                    "B",
-                    "C"
-                  ]
-                },
-                "completionStatus": "unknown",
-                "durationMilliseconds": 10000,
-                "given": [
-                  "RESPONSE"
-                ],
-                "maxAttempts": 1,
-                "numAttempts": 1,
-                "outcomes": {
-                  "SCORE": {
-                    "single": {
-                      "float": 1.0
-                    }
-                  }
-                },
-                "qtiContext": "null",
-                "randomState": 13757245211066428519,
-                "responses": {
-                  "RESPONSE": {
-                    "single": {
-                      "identifier": "B"
-                    }
-                  }
-                },
-                "seed": 13757245211066428519,
-                "state": "closed",
-                "stoppedInteracting": 1767603615000,
-                "validateResponses": false
-              },
-              "version": 1
-            }
-          },
-          "1": {
-            "instance": {
-              "state": {
-                "sections": [
-                  "S1"
-                ],
                 "seed": 17911839290282890590
               },
               "version": 1
@@ -315,39 +103,89 @@
           "2": {
             "instance": {
               "state": {
-                "categories": [
-                  "easy"
-                ],
-                "sections": [
-                  "S2"
-                ],
                 "seed": 8196980753821780235
               },
               "version": 1
             },
             "reference": "I3",
+            "session": {
+              "state": {
+                "choiceOrders": {
+                  "RESPONSE": [
+                    "A",
+                    "B",
+                    "C"
+                  ]
+                },
+                "completionStatus": "unknown",
+                "durationMilliseconds": 0,
+                "interactingSince": 1767603645000,
+                "maxAttempts": 1,
+                "numAttempts": 1,
+                "outcomes": {
+                  "SCORE": {
+                    "single": {
+                      "float": 0.0
+                    }
+                  }
+                },
+                "qtiContext": "null",
+                "randomState": 8196980753821780235,
+                "responses": {
+                  "RESPONSE": "null"
+                },
+                "seed": 8196980753821780235,
+                "state": "interacting",
+                "validateResponses": false
+              },
+              "version": 1
+            }
+          },
+          "3": {
+            "instance": {
+              "state": {
+                "seed": 8195237237126968761
+              },
+              "version": 1
+            },
+            "reference": "I4",
+            "session": null
+          },
+          "4": {
+            "instance": {
+              "state": {
+                "seed": 14072917602864530048
+              },
+              "version": 1
+            },
+            "reference": "I5",
+            "session": null
+          },
+          "5": {
+            "instance": {
+              "state": {
+                "seed": 16184226688143867045
+              },
+              "version": 1
+            },
+            "reference": "I6",
             "session": null
           }
         },
         "test": {
           "state": {
+            "clock": 1767603645000,
             "durationMilliseconds": {
               "P1": 45000,
-              "S1": 40000,
-              "S2": 5000
+              "S1": 45000
             },
             "given": [
               [
                 0,
-                3
+                6
               ]
             ],
             "outcomes": {
-              "AFTER": {
-                "single": {
-                  "boolean": false
-                }
-              },
               "CORRECT_HARD": {
                 "single": {
                   "integer": 1
@@ -363,16 +201,6 @@
                   "integer": 1
                 }
               },
-              "GRADE": {
-                "single": {
-                  "identifier": "middle"
-                }
-              },
-              "INCORRECT": {
-                "single": {
-                  "integer": 1
-                }
-              },
               "INCORRECT_HARD": {
                 "single": {
                   "integer": 0
@@ -383,22 +211,22 @@
                   "integer": 1
                 }
               },
-              "PRESENTED": {
+              "INCORRECT_S1": {
                 "single": {
-                  "integer": 2
+                  "integer": 1
                 }
               },
-              "PRESENTED_EASY": {
+              "PRESENTED_HARD": {
                 "single": {
-                  "integer": 0
+                  "integer": 1
                 }
               },
               "PRESENTED_OTHER": {
                 "single": {
-                  "integer": 2
+                  "integer": 1
                 }
               },
-              "RESPONDED": {
+              "PRESENTED_S1": {
                 "single": {
                   "integer": 2
                 }
@@ -413,30 +241,32 @@
                   "integer": 1
                 }
               },
-              "SELECTED": {
+              "RESPONDED_S1": {
                 "single": {
-                  "integer": 1
+                  "integer": 2
                 }
               },
               "SELECTED_HARD": {
                 "single": {
-                  "integer": 1
+                  "integer": 2
                 }
               },
               "SELECTED_OTHER": {
                 "single": {
-                  "integer": 2
+                  "integer": 4
+                }
+              },
+              "SELECTED_S1": {
+                "single": {
+                  "integer": 3
                 }
               }
             },
-            "partsEnded": [
-              "P1"
-            ],
-            "planLength": 3,
+            "planLength": 6,
             "position": 2,
             "processed": true,
             "random": 10451216379200822465,
-            "state": "closed",
+            "state": "interacting",
             "suspended": false,
             "testDurationMilliseconds": 45000,
             "testGrantedMilliseconds": 0,
@@ -446,6 +276,362 @@
         }
       },
       "steps": 9,
+      "versions": {}
+    },
+    {
+      "saved": {
+        "items": {
+          "0": {
+            "instance": {
+              "state": {
+                "seed": 13757245211066428519
+              },
+              "version": 1
+            },
+            "reference": "I1",
+            "session": {
+              "state": {
+                "choiceOrders": {
+                  "RESPONSE": [
+                    "A",
+                    "B",
+                    "C"
+                  ]
+                },
+                "completionStatus": "unknown",
+                "durationMilliseconds": 10000,
+                "given": [
+                  "RESPONSE"
+                ],
+                "maxAttempts": 1,
+                "numAttempts": 1,
+                "outcomes": {
+                  "SCORE": {
+                    "single": {
+                      "float": 1.0
+                    }
+                  }
+                },
+                "qtiContext": "null",
+                "randomState": 13757245211066428519,
+                "responses": {
+                  "RESPONSE": {
+                    "single": {
+                      "identifier": "B"
+                    }
+                  }
+                },
+                "seed": 13757245211066428519,
+                "state": "closed",
+                "stoppedInteracting": 1767603615000,
+                "validateResponses": false
+              },
+              "version": 1
+            }
+          },
+          "1": {
+            "instance": {
+              "state": {
+                "seed": 17911839290282890590
+              },
+              "version": 1
+            },
+            "reference": "I2",
+            "session": {
+              "state": {
+                "choiceOrders": {
+                  "RESPONSE": [
+                    "A",
+                    "B",
+                    "C"
+                  ]
+                },
+                "completionStatus": "unknown",
+                "durationMilliseconds": 10000,
+                "given": [
+                  "RESPONSE"
+                ],
+                "maxAttempts": 1,
+                "numAttempts": 1,
+                "outcomes": {
+                  "SCORE": {
+                    "single": {
+                      "float": 0.0
+                    }
+                  }
+                },
+                "qtiContext": "null",
+                "randomState": 17911839290282890590,
+                "responses": {
+                  "RESPONSE": {
+                    "single": {
+                      "identifier": "A"
+                    }
+                  }
+                },
+                "seed": 17911839290282890590,
+                "state": "closed",
+                "stoppedInteracting": 1767603635000,
+                "validateResponses": false
+              },
+              "version": 1
+            }
+          },
+          "2": {
+            "instance": {
+              "state": {
+                "seed": 8196980753821780235
+              },
+              "version": 1
+            },
+            "reference": "I3",
+            "session": {
+              "state": {
+                "choiceOrders": {
+                  "RESPONSE": [
+                    "A",
+                    "B",
+                    "C"
+                  ]
+                },
+                "completionStatus": "unknown",
+                "durationMilliseconds": 5000,
+                "maxAttempts": 1,
+                "numAttempts": 1,
+                "outcomes": {
+                  "SCORE": {
+                    "single": {
+                      "float": 0.0
+                    }
+                  }
+                },
+                "qtiContext": "null",
+                "randomState": 8196980753821780235,
+                "responses": {
+                  "RESPONSE": "null"
+                },
+                "seed": 8196980753821780235,
+                "state": "closed",
+                "stoppedInteracting": 1767603650000,
+                "validateResponses": false
+              },
+              "version": 1
+            }
+          },
+          "3": {
+            "instance": {
+              "state": {
+                "seed": 8195237237126968761
+              },
+              "version": 1
+            },
+            "reference": "I4",
+            "session": {
+              "state": {
+                "choiceOrders": {
+                  "RESPONSE": [
+                    "A",
+                    "B",
+                    "C"
+                  ]
+                },
+                "completionStatus": "unknown",
+                "durationMilliseconds": 10000,
+                "given": [
+                  "RESPONSE"
+                ],
+                "maxAttempts": 1,
+                "numAttempts": 1,
+                "outcomes": {
+                  "SCORE": {
+                    "single": {
+                      "float": 0.0
+                    }
+                  }
+                },
+                "qtiContext": "null",
+                "randomState": 8195237237126968761,
+                "responses": {
+                  "RESPONSE": {
+                    "single": {
+                      "identifier": "A"
+                    }
+                  }
+                },
+                "seed": 8195237237126968761,
+                "state": "closed",
+                "stoppedInteracting": 1767603670000,
+                "validateResponses": false
+              },
+              "version": 1
+            }
+          },
+          "4": {
+            "instance": {
+              "state": {
+                "seed": 14072917602864530048
+              },
+              "version": 1
+            },
+            "reference": "I5",
+            "session": {
+              "state": {
+                "choiceOrders": {
+                  "RESPONSE": [
+                    "A",
+                    "B",
+                    "C"
+                  ]
+                },
+                "completionStatus": "unknown",
+                "durationMilliseconds": 10000,
+                "given": [
+                  "RESPONSE"
+                ],
+                "maxAttempts": 1,
+                "numAttempts": 1,
+                "outcomes": {
+                  "SCORE": {
+                    "single": {
+                      "float": 1.0
+                    }
+                  }
+                },
+                "qtiContext": "null",
+                "randomState": 14072917602864530048,
+                "responses": {
+                  "RESPONSE": {
+                    "single": {
+                      "identifier": "B"
+                    }
+                  }
+                },
+                "seed": 14072917602864530048,
+                "state": "closed",
+                "stoppedInteracting": 1767603690000,
+                "validateResponses": false
+              },
+              "version": 1
+            }
+          },
+          "5": {
+            "instance": {
+              "state": {
+                "seed": 16184226688143867045
+              },
+              "version": 1
+            },
+            "reference": "I6",
+            "session": null
+          }
+        },
+        "test": {
+          "state": {
+            "durationMilliseconds": {
+              "P1": 95000,
+              "S1": 55000,
+              "S2": 40000
+            },
+            "given": [
+              [
+                0,
+                6
+              ]
+            ],
+            "outcomes": {
+              "CORRECT_HARD": {
+                "single": {
+                  "integer": 1
+                }
+              },
+              "CORRECT_OTHER": {
+                "single": {
+                  "integer": 1
+                }
+              },
+              "CORRECT_S1": {
+                "single": {
+                  "integer": 1
+                }
+              },
+              "INCORRECT_HARD": {
+                "single": {
+                  "integer": 1
+                }
+              },
+              "INCORRECT_OTHER": {
+                "single": {
+                  "integer": 2
+                }
+              },
+              "INCORRECT_S1": {
+                "single": {
+                  "integer": 2
+                }
+              },
+              "PRESENTED_HARD": {
+                "single": {
+                  "integer": 2
+                }
+              },
+              "PRESENTED_OTHER": {
+                "single": {
+                  "integer": 3
+                }
+              },
+              "PRESENTED_S1": {
+                "single": {
+                  "integer": 3
+                }
+              },
+              "RESPONDED_HARD": {
+                "single": {
+                  "integer": 2
+                }
+              },
+              "RESPONDED_OTHER": {
+                "single": {
+                  "integer": 2
+                }
+              },
+              "RESPONDED_S1": {
+                "single": {
+                  "integer": 2
+                }
+              },
+              "SELECTED_HARD": {
+                "single": {
+                  "integer": 2
+                }
+              },
+              "SELECTED_OTHER": {
+                "single": {
+                  "integer": 4
+                }
+              },
+              "SELECTED_S1": {
+                "single": {
+                  "integer": 3
+                }
+              }
+            },
+            "partsEnded": [
+              "P1"
+            ],
+            "planLength": 6,
+            "position": 4,
+            "processed": true,
+            "random": 10451216379200822465,
+            "state": "closed",
+            "suspended": false,
+            "testDurationMilliseconds": 95000,
+            "testGrantedMilliseconds": 0,
+            "testPart": "P1"
+          },
+          "version": 1
+        }
+      },
+      "steps": 19,
       "versions": {}
     }
   ]

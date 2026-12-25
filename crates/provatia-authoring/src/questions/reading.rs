@@ -4,7 +4,7 @@
 
 use std::mem;
 
-use provatia_qti::{Identifier, Language};
+use provatia_qti::Identifier;
 
 use super::catalogs;
 use super::choices::{HowMany, PointsFor};
@@ -24,7 +24,7 @@ use super::sounds::{self, PlayedSound};
 use super::spoken::{RECORDING, Spoken};
 use super::statements::Statements;
 use super::texts::{Line, Text, TextError};
-use super::tree::{Element, Node, Obstacle, add, label};
+use super::tree::{Element, Node, Obstacle, add, every, label};
 use super::typed::{self, Typed};
 use super::videos::{self, Video};
 use super::words::{self, Words};
@@ -69,9 +69,9 @@ pub(super) struct Reading<'a> {
     obstacles: Vec<Obstacle>,
 }
 
-/// The interactions that nodes of a body hold.
+/// Where in a body its interactions stand.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Interactions {
+pub(super) enum Layout {
     /// None that a question is read by.
     None,
     /// One that stands by itself, at this place.
@@ -84,8 +84,8 @@ pub(super) enum Interactions {
     Parts(usize),
 }
 
-impl Interactions {
-    /// The interactions of `body`, that of the item or of the part whose
+impl Layout {
+    /// Where they stand in `body`, that of the item or of the part whose
     /// response is `response`.
     pub(super) fn of(body: &[Node], response: &str) -> Self {
         let stands = |node: &Node| {
@@ -108,29 +108,26 @@ impl Interactions {
         }
     }
 
-    /// The interactions in the text `body`.
+    /// Where they stand in the text `body`.
     fn in_text(body: &[Node], response: &str) -> Self {
-        let mut found = Vec::new();
-        collect_in_text(body, &mut found);
-        let is_field = matches!(found.as_slice(), [field] if field.name == typed::INTERACTION
-            && field.attribute("response-identifier") == Some(response)
-            && body.last().is_some_and(typed::ends_with_field));
+        let found: Vec<_> = in_text(body).collect();
         match found.as_slice() {
             [] => Self::None,
-            _ if is_field => Self::Field,
+            [field]
+                if field.name == typed::INTERACTION
+                    && field.attribute("response-identifier") == Some(response)
+                    && body.last().is_some_and(typed::ends_with_field) =>
+            {
+                Self::Field
+            }
             _ => Self::InText,
         }
     }
 }
 
-/// Adds the interactions in the text `nodes` to `found`.
-fn collect_in_text<'a>(nodes: &'a [Node], found: &mut Vec<&'a Element>) {
-    for element in nodes.iter().filter_map(Node::element) {
-        if gaps::IN_TEXT.contains(&element.name.as_str()) {
-            found.push(element);
-        }
-        collect_in_text(&element.content, found);
-    }
+/// The interactions in the text `nodes`.
+fn in_text(nodes: &[Node]) -> impl Iterator<Item = &Element> {
+    every(nodes).filter(|element| gaps::IN_TEXT.contains(&element.name.as_str()))
 }
 
 /// Whether `node`, of the end of a body, belongs to no text.
@@ -139,6 +136,14 @@ fn is_beside(node: &Node) -> bool {
         || node.element().is_some_and(|element| {
             element.name == "qti-feedback-block" || element.name == scoring::RUBRIC
         })
+}
+
+/// What was `read` as the answers of `kind`, and its points.
+fn of_kind<T>(
+    kind: fn(T) -> Answers,
+    read: Option<(T, Option<Points>)>,
+) -> Option<(Answers, Option<Points>)> {
+    read.map(|(answers, points)| (kind(answers), points))
 }
 
 impl<'a> Reading<'a> {
@@ -159,7 +164,7 @@ impl<'a> Reading<'a> {
             .rposition(|node| !is_beside(node))
             .map_or(0, |last| last + 1);
         let (body, after) = content.split_at(end);
-        if Interactions::of(body, RESPONSE) == Interactions::None {
+        if Layout::of(body, RESPONSE) == Layout::None {
             return Err(unlike_a_question(item));
         }
         let mut reading = Reading {
@@ -191,17 +196,11 @@ impl<'a> Reading<'a> {
     /// What `body` asks, that of the item or of the part whose response is
     /// `response`, and the answers.
     pub(super) fn part(&mut self, body: &[Node], response: &str) -> Option<(Asked, Answers)> {
-        let mut found = Vec::new();
-        let interactions = Interactions::of(body, response);
-        let (before, interaction) = match interactions {
-            Interactions::None => return None,
-            Interactions::One(place) | Interactions::Parts(place) => {
-                (&body[..place], body[place].element()?)
-            }
-            Interactions::Field | Interactions::InText => {
-                collect_in_text(body, &mut found);
-                (body, *found.first()?)
-            }
+        let layout = Layout::of(body, response);
+        let (before, interaction) = match layout {
+            Layout::None => return None,
+            Layout::One(place) | Layout::Parts(place) => (&body[..place], body[place].element()?),
+            Layout::Field | Layout::InText => (body, in_text(body).next()?),
         };
         let mut reading = Reading {
             item: self.item,
@@ -211,20 +210,17 @@ impl<'a> Reading<'a> {
             after: self.after,
             obstacles: mem::take(&mut self.obstacles),
         };
-        let answers = match interactions {
-            Interactions::Field => {
-                Typed::read(&mut reading).map(|(typed, points)| (Answers::Typed(typed), points))
+        let answers = match layout {
+            Layout::Field => of_kind(Answers::Typed, Typed::read(&mut reading)),
+            Layout::InText => of_kind(Answers::Gaps, Gaps::read(&mut reading)),
+            Layout::Parts(place) => {
+                of_kind(Answers::Parts, Parts::read(&mut reading, &body[place..]))
             }
-            Interactions::InText => {
-                Gaps::read(&mut reading).map(|(gaps, points)| (Answers::Gaps(gaps), points))
-            }
-            Interactions::Parts(place) => Parts::read(&mut reading, &body[place..])
-                .map(|(parts, points)| (Answers::Parts(parts), points)),
-            Interactions::One(_) | Interactions::None => reading.answers(),
+            Layout::One(_) | Layout::None => reading.answers(),
         };
-        let text = reading.text(matches!(interactions, Interactions::Parts(_)));
-        let look = match interactions {
-            Interactions::One(_) | Interactions::Field => Look::read(interaction),
+        let text = reading.text(matches!(layout, Layout::Parts(_)));
+        let look = match layout {
+            Layout::One(_) | Layout::Field => Look::read(interaction),
             _ => Look::default(),
         };
         self.obstacles = reading.obstacles;
@@ -242,45 +238,22 @@ impl<'a> Reading<'a> {
     /// The kind and the answers that the interaction makes, which stands by
     /// itself, and the points of the question, if it has points as a whole.
     fn answers(&mut self) -> Option<(Answers, Option<Points>)> {
-        Some(match self.interaction.name.as_str() {
+        match self.interaction.name.as_str() {
             "qti-choice-interaction" => {
                 if self.declaration()?.attribute("cardinality") == Some("multiple") {
-                    let (answers, points) = SeveralAnswers::read(self)?;
-                    (Answers::SeveralAnswers(answers), points)
+                    of_kind(Answers::SeveralAnswers, SeveralAnswers::read(self))
                 } else {
-                    let (answers, points) = OneAnswer::read(self)?;
-                    (Answers::OneAnswer(answers), points)
+                    of_kind(Answers::OneAnswer, OneAnswer::read(self))
                 }
             }
-            "qti-match-interaction" => {
-                let (answers, points) = Statements::read(self)?;
-                (Answers::Statements(answers), points)
-            }
-            "qti-extended-text-interaction" => {
-                let (essay, points) = Essay::read(self);
-                (Answers::Essay(essay), points)
-            }
-            gaps::BANK => {
-                let (gaps, points) = Gaps::read_bank(self)?;
-                (Answers::Gaps(gaps), points)
-            }
-            words::INTERACTION => {
-                let (words, points) = Words::read(self)?;
-                (Answers::Words(words), points)
-            }
-            places::INTERACTION => {
-                let (places, points) = Places::read(self)?;
-                (Answers::Places(places), points)
-            }
-            labels::INTERACTION => {
-                let (labels, points) = Labels::read(self)?;
-                (Answers::Labels(labels), points)
-            }
-            _ => {
-                let (spoken, points) = Spoken::read(self)?;
-                (Answers::Spoken(spoken), points)
-            }
-        })
+            "qti-match-interaction" => of_kind(Answers::Statements, Statements::read(self)),
+            "qti-extended-text-interaction" => of_kind(Answers::Essay, Some(Essay::read(self))),
+            gaps::BANK => of_kind(Answers::Gaps, Gaps::read_bank(self)),
+            words::INTERACTION => of_kind(Answers::Words, Words::read(self)),
+            places::INTERACTION => of_kind(Answers::Places, Places::read(self)),
+            labels::INTERACTION => of_kind(Answers::Labels, Labels::read(self)),
+            _ => of_kind(Answers::Spoken, Spoken::read(self)),
+        }
     }
 
     /// What asks: the text before the interaction, or that holds it, its
@@ -389,7 +362,7 @@ impl<'a> Reading<'a> {
     pub(super) fn points_each(&mut self, identifier: &str) -> Option<Points> {
         let declaration = self.declaration_of(identifier)?;
         match Mapped::of(declaration) {
-            Some(mapped) => mapped.entries.first().map(|(_, points)| *points),
+            Some(mapped) => mapped.points(),
             None => self.points_of(identifier),
         }
     }
@@ -407,10 +380,7 @@ impl<'a> Reading<'a> {
     /// the points.
     pub(super) fn points_for(&self, declaration: &Element) -> (PointsFor, Option<Points>) {
         match Mapped::of(declaration) {
-            Some(mapped) => {
-                let points = mapped.entries.first().map(|(_, points)| *points);
-                (PointsFor::Each, points)
-            }
+            Some(mapped) => (PointsFor::Each, mapped.points()),
             None => (PointsFor::All, self.points_when_right()),
         }
     }
@@ -507,14 +477,10 @@ impl<'a> Reading<'a> {
         instructions: Option<Text>,
     ) -> Option<Common> {
         let language = self.item.attribute("xml:lang");
-        let language = language.and_then(|tag| tag.parse::<Language>().ok());
-        if language.is_none() {
-            self.lacks("xml:lang of qti-assessment-item");
-        }
         let explanation = self.text_after("qti-feedback-block");
         Some(Common {
             title: self.item.attribute("title")?.to_owned(),
-            language: language?,
+            language: language.and_then(|tag| tag.parse().ok()),
             passage: self
                 .item
                 .first("qti-assessment-stimulus-ref")
@@ -544,8 +510,10 @@ impl<'a> Reading<'a> {
 /// from being one.
 fn unlike_a_question(item: &Element) -> Vec<Obstacle> {
     let mut obstacles = Vec::new();
-    if let Some(body) = item.first("qti-item-body") {
-        interactions(body, &mut obstacles);
+    for element in every(&item.content) {
+        if element.name.ends_with("-interaction") {
+            add(Obstacle::Element(element.name.clone()), &mut obstacles);
+        }
     }
     if obstacles.is_empty() {
         add(
@@ -557,17 +525,6 @@ fn unlike_a_question(item: &Element) -> Vec<Obstacle> {
         add(obstacle, &mut obstacles);
     }
     obstacles
-}
-
-/// Adds each interaction in `element` to `obstacles`.
-fn interactions(element: &Element, obstacles: &mut Vec<Obstacle>) {
-    for child in element.elements() {
-        if child.name.ends_with("-interaction") {
-            add(Obstacle::Element(child.name.clone()), obstacles);
-        } else {
-            interactions(child, obstacles);
-        }
-    }
 }
 
 /// The elements of `item` that no question holds.

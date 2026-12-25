@@ -417,9 +417,9 @@ pub fn parsed<T: FromStr<Err: fmt::Display>>(value: &Value) -> Result<T, String>
 }
 
 /// Reads a member that must be a time written as RFC 3339 writes one, in the
-/// years 0 to 9998 of UTC: RFC 3339, PostgreSQL's driver, and
-/// `OffsetDateTime` end with the year 9999, so that what adds to the time,
-/// as a deadline does, stays within them.
+/// years 1 to 9998 of UTC: PostgreSQL has no year 0, and RFC 3339, its
+/// driver, and `OffsetDateTime` end with the year 9999, so that what adds to
+/// the time, as a deadline does, stays within them.
 ///
 /// # Errors
 ///
@@ -433,6 +433,7 @@ pub fn parsed<T: FromStr<Err: fmt::Display>>(value: &Value) -> Result<T, String>
 /// let time = provatia_api::member::rfc3339_time(&json!("2027-01-11T12:30:00Z")).unwrap();
 /// assert_eq!(time.unix_timestamp(), 1_799_670_600);
 /// assert!(provatia_api::member::rfc3339_time(&json!("12:30")).is_err());
+/// assert!(provatia_api::member::rfc3339_time(&json!("0000-12-31T23:59:59Z")).is_err());
 /// assert!(provatia_api::member::rfc3339_time(&json!("9999-12-31T23:59:59Z")).is_err());
 /// ```
 pub fn rfc3339_time(value: &Value) -> Result<OffsetDateTime, String> {
@@ -440,9 +441,10 @@ pub fn rfc3339_time(value: &Value) -> Result<OffsetDateTime, String> {
         .as_str()
         .and_then(|text| OffsetDateTime::parse(text, &Rfc3339).ok())
         .and_then(|time| time.checked_to_offset(UtcOffset::UTC))
-        .filter(|time| (0..9999).contains(&time.year()))
+        .filter(|time| (1..9999).contains(&time.year()))
         .ok_or_else(|| {
-            "must be an RFC 3339 time before the year 9999, such as 2027-01-31T17:00:00Z".to_owned()
+            "must be an RFC 3339 time in the years 1 to 9998, such as 2027-01-31T17:00:00Z"
+                .to_owned()
         })
 }
 

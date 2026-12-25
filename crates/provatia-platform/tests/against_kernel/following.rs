@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use provatia_kernel_client::{
     AttemptId, AttemptQuery, AttemptState, CandidateId, Client, CreateDelivery, EventQuery,
-    ItemVersion, OutcomeScore, QtiValue, ReviewPolicy, StartAttempt, SupplyScores,
+    ItemVersion, OutcomeScore, QtiValue, StartAttempt, SupplyScores,
 };
 use provatia_kernel_testing::IssuedCredential;
 use provatia_kernel_testing::recording::{Held, Recorded, RecordingProxy};
@@ -739,21 +739,7 @@ async fn the_rescoring_of_a_delivery_that_is_gone_is_passed_over() {
     let corrected = import("second", "ChoiceA").await;
     let delivery = client
         .create_delivery(
-            &CreateDelivery {
-                test: &imported.tests[0].id,
-                test_version: imported.tests[0].version,
-                title: None,
-                review_policy: ReviewPolicy::None,
-                ends_at: None,
-                end_waits_for_answers: false,
-                answers_final_when_chosen: false,
-                exposure_limit_percent: None,
-                break_seconds: None,
-                part_schedule: &[],
-                time_warning_minutes: None,
-                safe_exam_browser: None,
-                cat_engine_credentials: &[],
-            },
+            &CreateDelivery::of(&imported.tests[0].id, imported.tests[0].version),
             "delivery",
         )
         .await

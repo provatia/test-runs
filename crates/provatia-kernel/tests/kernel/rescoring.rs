@@ -442,6 +442,7 @@ async fn a_rescored_result_awaiting_an_external_score_keeps_awaiting_it() {
 
 /// kernel/results#Incompatible replacement
 /// kernel/results#Replacement that changes external scoring
+/// kernel/results#Replacement that lacks the score
 #[tokio::test]
 async fn a_replacement_declaring_its_variables_otherwise_or_already_delivered_is_refused() {
     let attempt = answered(Some("ChoiceB")).await;
@@ -458,6 +459,15 @@ async fn a_replacement_declaring_its_variables_otherwise_or_already_delivered_is
     );
     let (_, externally_scored) =
         revise_item(&attempt, &reader, "items/item-1.xml", &externally_scored).await;
+    let renamed = item_of(
+        "red-planet",
+        r#"<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"/>
+  <qti-outcome-declaration identifier="POINTS" cardinality="single" base-type="float"/>"#,
+        r#"<qti-choice-interaction response-identifier="RESPONSE" max-choices="1">
+      <qti-simple-choice identifier="ChoiceA">Mars</qti-simple-choice>
+    </qti-choice-interaction>"#,
+    );
+    let (_, renamed) = revise_item(&attempt, &reader, "items/item-1.xml", &renamed).await;
     let root = delivered_test(&attempt, &reader).await["root"].clone();
     let other = attempt
         .tenant
@@ -475,12 +485,18 @@ async fn a_replacement_declaring_its_variables_otherwise_or_already_delivered_is
         .expect("the item has an identifier")
         .to_owned();
 
-    for (refused_item, version, member) in [
-        (item.as_str(), multiple, "/version"),
-        (item.as_str(), externally_scored, "/version"),
-        (item.as_str(), 1, "/version"),
-        (item.as_str(), 9, "/version"),
-        (other_item.as_str(), 1, "/item"),
+    for (refused_item, version, member, named) in [
+        (item.as_str(), multiple, "/version", "RESPONSE"),
+        (item.as_str(), externally_scored, "/version", "SCORE"),
+        (
+            item.as_str(),
+            renamed,
+            "/version",
+            "SCORE of the item reference I1",
+        ),
+        (item.as_str(), 1, "/version", "delivers"),
+        (item.as_str(), 9, "/version", "9"),
+        (other_item.as_str(), 1, "/item", ""),
     ] {
         let (status, refused) = rescore(&attempt, refused_item, version).await;
         assert_eq!(
@@ -491,6 +507,11 @@ async fn a_replacement_declaring_its_variables_otherwise_or_already_delivered_is
                 &json!(member)
             ),
             "version {version} of {refused_item}"
+        );
+        let detail = refused["errors"][0]["detail"].as_str();
+        assert!(
+            detail.is_some_and(|detail| detail.contains(named)),
+            "{refused}"
         );
     }
     assert_eq!(result(&reader, &attempt).await, before);

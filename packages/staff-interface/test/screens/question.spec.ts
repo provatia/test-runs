@@ -1,8 +1,6 @@
 import { expect } from "@playwright/test";
-import {
-  reach,
-  scrollsHorizontally,
-} from "@provatia/platform-testing/screen-check";
+import { layoutFailures } from "@provatia/browser-testing/layout";
+import { reach } from "@provatia/platform-testing/screen-check";
 import { asStaff } from "@provatia/platform-testing/staff-session";
 
 import { ENGLISH } from "../../src/locales/english.ts";
@@ -201,7 +199,7 @@ for (const { language, browserLocale, strings } of LANGUAGES) {
       await expect(
         page.getByLabel(words.option(4), { exact: true }),
       ).toBeVisible();
-      expect(await scrollsHorizontally(page)).toBe(false);
+      expect(await layoutFailures(page)).toEqual([]);
       const missed = await page.getByRole("main").evaluate((main) => {
         const controls = main.querySelectorAll<HTMLElement>(
           "a, button, input, select, summary, [contenteditable=true]",

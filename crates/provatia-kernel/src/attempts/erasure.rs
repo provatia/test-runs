@@ -14,8 +14,7 @@ use serde_json::json;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use super::{deadlines, stages};
-
+use super::stages;
 use crate::api::body::Members;
 use crate::api::idempotency::{self, Claim, IdempotencyKey};
 use crate::api::problem::{ApiCredentialProblems, ApiError, Problem};
@@ -142,9 +141,6 @@ pub(crate) async fn erase(
     for delivery in deliveries {
         sections::end_if_finished(&mut transaction, tenant, delivery).await?;
     }
-    // After the deliveries, in the order in which applying a delivery's end
-    // locks it and the deadlines of its attempts.
-    deadlines::delete(&mut transaction, &erased).await?;
     for attempt in &erased {
         // A candidate's waiting request reads its attempt again, which it
         // no longer finds.

@@ -4,7 +4,7 @@
  * screenshot.
  */
 import { expect, type Page, test } from "@playwright/test";
-import { scrollsHorizontally } from "@provatia/platform-testing/screen-check";
+import { layoutFailures } from "@provatia/browser-testing/layout";
 import { type Answers, refusal } from "@provatia/platform-testing/stand-in";
 import { VARIANTS } from "@provatia/tokens";
 import { DOUBLE_CLICK_MILLISECONDS } from "@provatia/tokens/presses";
@@ -324,7 +324,7 @@ test("a page whose script does not run says after 5 seconds which browsers it ne
   }
   for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: 720 });
-    expect(await scrollsHorizontally(page)).toBe(false);
+    expect(await layoutFailures(page)).toEqual([]);
     await expect(page).toHaveScreenshot(`unopened--${String(width)}.png`);
   }
 });
@@ -340,7 +340,7 @@ test("the digits of a score stay on one line 320 pixels wide with text at 200%",
   await page.setViewportSize({ width: 320, height: 720 });
   await page.goto(WITH_CODE);
   await expect(page.locator(".score")).toContainText("412");
-  expect(await scrollsHorizontally(page)).toBe(false);
+  expect(await layoutFailures(page)).toEqual([]);
   await page.evaluate(() => {
     document.documentElement.style.fontSize = "200%";
   });
@@ -392,7 +392,7 @@ for (const [name, { at = WITH_CODE, answers = {}, then }] of Object.entries(
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 720 });
       // platform/candidate-interface "Accessibility of the candidate pages"
-      expect(await scrollsHorizontally(page)).toBe(false);
+      expect(await layoutFailures(page)).toEqual([]);
       // platform/candidate-interface#One beginning
       if (name !== "review") {
         const [first] = await page.locator("main > :first-child").all();

@@ -29,6 +29,11 @@ test("a component needs an entry, and each state a story or a reason, not both",
     ).length;
   const others = ["focused", "selected", "disabled", "invalid"];
   expect(galleryFindings([source], [])).toHaveLength(1);
+  const exported = {
+    path: "packages/staff-interface/src/components/index.ts",
+    text: 'export { Dialog, type DialogProps } from "./dialog.tsx";',
+  };
+  expect(galleryFindings([exported], [])).toHaveLength(1);
   expect(faults(others)).toBe(0);
   expect(faults(others.slice(1))).toBe(1);
   expect(faults([...others, "default"])).toBe(1);

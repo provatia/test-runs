@@ -20,9 +20,8 @@ const ANI: &str = "ani@example.org";
 async fn an_hour_after_the_sign_in() -> (Instance, Enrolled, String) {
     let instance = Instance::start(KERNEL).await;
     let ani = enrolled_administrator(&instance, ANI).await;
-    let session = instance.signed_in(&ani).await;
-    move_codes_back(&instance, ANI).await;
     move_confirmations_back(&instance, "1 hour").await;
+    let session = ani.session.clone();
     (instance, ani, session)
 }
 
@@ -253,17 +252,16 @@ async fn a_staff_member_ends_their_session_on_another_computer() {
         .send_checked()
         .await;
     let shared = session_of(&shared);
-    move_codes_back(&instance, ANI).await;
-    let own = instance.signed_in(&ani).await;
+    let own = ani.session.clone();
     move_codes_back(&instance, ANI).await;
 
     let listed = sessions(&instance, &own).await;
     let current: Vec<&Value> = listed.iter().map(|session| &session["current"]).collect();
-    assert_eq!(current, [&json!(false), &json!(true)]);
-    assert_eq!(listed[0]["user_agent"], "x".repeat(512));
+    assert_eq!(current, [&json!(true), &json!(false)]);
+    assert_eq!(listed[1]["user_agent"], "x".repeat(512));
     let path = format!(
         "/v1/me/staff-sessions/{}",
-        listed[0]["id"].as_str().expect("an identifier")
+        listed[1]["id"].as_str().expect("an identifier")
     );
     move_confirmations_back(&instance, "1 hour").await;
     assert_confirmation_required(&instance.delete(&path, &own).await);
@@ -291,8 +289,7 @@ async fn a_staff_member_ends_their_session_on_another_computer() {
 #[tokio::test]
 async fn a_staff_member_neither_sees_nor_ends_the_session_of_a_colleague() {
     let instance = Instance::start(KERNEL).await;
-    let ani = enrolled_administrator(&instance, ANI).await;
-    let session = instance.signed_in(&ani).await;
+    let session = enrolled_administrator(&instance, ANI).await.session;
     let budi = colleague(&instance).await;
     let of_ani = sessions(&instance, &session).await;
     assert_eq!(of_ani.len(), 1);
@@ -318,8 +315,8 @@ async fn a_staff_member_neither_sees_nor_ends_the_session_of_a_colleague() {
 async fn a_staff_member_ends_every_other_session_of_theirs_at_once() {
     let instance = Instance::start(KERNEL).await;
     let ani = enrolled_administrator(&instance, ANI).await;
-    let mut signed_in = Vec::new();
-    for _ in 0..3 {
+    let mut signed_in = vec![ani.session.clone()];
+    for _ in 0..2 {
         signed_in.push(instance.signed_in(&ani).await);
         move_codes_back(&instance, ANI).await;
     }

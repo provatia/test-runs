@@ -11,7 +11,6 @@ use axum::Json;
 use axum::extract::Query;
 use axum::extract::rejection::QueryRejection;
 use provatia_api::{EventPosition, EventPositionKey};
-use serde::de::value::{Error as ValueError, StrDeserializer};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use time::OffsetDateTime;
@@ -23,7 +22,7 @@ use crate::api::problem::{ApiCredentialProblems, ApiError, Code, Invalid, Proble
 use crate::api::separated::separated;
 use crate::database::notifications::Subject;
 use crate::database::{Transaction, tenant_transaction};
-use crate::id::{AttemptId, ContentId, ContentKind, CredentialId, DeliveryId, ResultId, TenantId};
+use crate::id::{AttemptId, CredentialId, DeliveryId, ResultId, TenantId};
 use crate::tenancy;
 use crate::tenancy::authentication::Credential;
 use crate::tenancy::scope::Scope;
@@ -36,90 +35,45 @@ const HORIZON_RETRY_INTERVAL: Duration = Duration::from_millis(100);
 /// Why a position given to read after is refused.
 const NOT_A_POSITION: &str = "is not a position this log returned";
 
-/// What an event records.
-#[derive(Debug, Serialize, Deserialize, ToSchema, sqlx::Type)]
-#[sqlx(type_name = "text")]
-pub(crate) enum EventType {
-    /// A version of an item, a test, a section, or a stimulus was created.
-    #[serde(rename = "content.versioned")]
-    #[sqlx(rename = "content.versioned")]
-    ContentVersioned,
-    /// An item, a test, a section, or a stimulus was deleted, with every
-    /// version.
-    #[serde(rename = "content.deleted")]
-    #[sqlx(rename = "content.deleted")]
-    ContentDeleted,
-    /// A delivery was created.
-    #[serde(rename = "delivery.created")]
-    #[sqlx(rename = "delivery.created")]
-    DeliveryCreated,
-    /// A delivery's title, review policy, end, schedule, or keys of Safe Exam
-    /// Browser were changed.
-    #[serde(rename = "delivery.updated")]
-    #[sqlx(rename = "delivery.updated")]
-    DeliveryUpdated,
-    /// A delivery was closed.
-    #[serde(rename = "delivery.closed")]
-    #[sqlx(rename = "delivery.closed")]
-    DeliveryClosed,
-    /// The rescoring of a delivery ended: every completed attempt reflects
-    /// its replacements.
-    #[serde(rename = "delivery.rescored")]
-    #[sqlx(rename = "delivery.rescored")]
-    DeliveryRescored,
-    /// A client deleted a delivery: it and its attempts are no longer
-    /// retrievable, and their data is being removed.
-    #[serde(rename = "delivery.deleted")]
-    #[sqlx(rename = "delivery.deleted")]
-    DeliveryDeleted,
-    /// The data of a deleted delivery and of its attempts was removed.
-    #[serde(rename = "delivery.removed")]
-    #[sqlx(rename = "delivery.removed")]
-    DeliveryRemoved,
-    /// An attempt was started.
-    #[serde(rename = "attempt.started")]
-    #[sqlx(rename = "attempt.started")]
-    AttemptStarted,
-    /// A client suspended an attempt, or the kernel did at a request from
-    /// outside Safe Exam Browser.
-    #[serde(rename = "attempt.suspended")]
-    #[sqlx(rename = "attempt.suspended")]
-    AttemptSuspended,
-    /// A client resumed a suspended attempt.
-    #[serde(rename = "attempt.resumed")]
-    #[sqlx(rename = "attempt.resumed")]
-    AttemptResumed,
-    /// An attempt was completed.
-    #[serde(rename = "attempt.completed")]
-    #[sqlx(rename = "attempt.completed")]
-    AttemptCompleted,
-    /// A client erased a candidate: the candidate's attempts are no longer
-    /// retrievable, and their data is being removed.
-    #[serde(rename = "candidate.erased")]
-    #[sqlx(rename = "candidate.erased")]
-    CandidateErased,
-    /// The data of an erasure's attempts was removed.
-    #[serde(rename = "candidate.removed")]
-    #[sqlx(rename = "candidate.removed")]
-    CandidateRemoved,
-    /// The result of a completed attempt was created.
-    #[serde(rename = "result.created")]
-    #[sqlx(rename = "result.created")]
-    ResultCreated,
-    /// A result gained a revision that did not make it final.
-    #[serde(rename = "result.revised")]
-    #[sqlx(rename = "result.revised")]
-    ResultRevised,
-    /// A result became final: no outcome awaits an external score.
-    #[serde(rename = "result.finalized")]
-    #[sqlx(rename = "result.finalized")]
-    ResultFinalized,
-}
-
-impl EventType {
-    /// The event type named `name`, if it names one.
-    fn named(name: &str) -> Option<Self> {
-        Self::deserialize(StrDeserializer::<ValueError>::new(name)).ok()
+provatia_api::named_values! {
+    /// What an event records.
+    #[derive(Debug, Clone, Copy)]
+    pub(crate) enum EventType("an event type", "What an event records.") {
+        /// A delivery was created.
+        DeliveryCreated = "delivery.created",
+        /// A delivery's title, review policy, end, schedule, or keys of Safe
+        /// Exam Browser were changed.
+        DeliveryUpdated = "delivery.updated",
+        /// A delivery was closed.
+        DeliveryClosed = "delivery.closed",
+        /// The rescoring of a delivery ended: every completed attempt reflects
+        /// its replacements.
+        DeliveryRescored = "delivery.rescored",
+        /// A client deleted a delivery: it and its attempts are no longer
+        /// retrievable, and their data is being removed.
+        DeliveryDeleted = "delivery.deleted",
+        /// The data of a deleted delivery and of its attempts was removed.
+        DeliveryRemoved = "delivery.removed",
+        /// An attempt was started.
+        AttemptStarted = "attempt.started",
+        /// A client suspended an attempt, or the kernel did at a request from
+        /// outside Safe Exam Browser.
+        AttemptSuspended = "attempt.suspended",
+        /// A client resumed a suspended attempt.
+        AttemptResumed = "attempt.resumed",
+        /// An attempt was completed.
+        AttemptCompleted = "attempt.completed",
+        /// A client erased a candidate: the candidate's attempts are no longer
+        /// retrievable, and their data is being removed.
+        CandidateErased = "candidate.erased",
+        /// The data of an erasure's attempts was removed.
+        CandidateRemoved = "candidate.removed",
+        /// The result of a completed attempt was created.
+        ResultCreated = "result.created",
+        /// A result gained a revision that did not make it final.
+        ResultRevised = "result.revised",
+        /// A result became final: no outcome awaits an external score.
+        ResultFinalized = "result.finalized",
     }
 }
 
@@ -176,7 +130,6 @@ impl EventActor {
 /// The resource an event concerns.
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum Resource {
-    Content(ContentId),
     Delivery(DeliveryId),
     Attempt(AttemptId),
     Result(ResultId),
@@ -187,12 +140,6 @@ pub(crate) enum Resource {
 impl Resource {
     fn resource_type(self) -> ResourceType {
         match self {
-            Resource::Content(id) => match id.kind {
-                ContentKind::Item => ResourceType::Item,
-                ContentKind::Test => ResourceType::Test,
-                ContentKind::Section => ResourceType::Section,
-                ContentKind::Stimulus => ResourceType::Stimulus,
-            },
             Resource::Delivery(_) => ResourceType::Delivery,
             Resource::Attempt(_) => ResourceType::Attempt,
             Resource::Result(_) => ResourceType::Result,
@@ -204,7 +151,6 @@ impl Resource {
     /// does not have.
     fn uuid(self) -> Option<Uuid> {
         match self {
-            Resource::Content(id) => Some(id.uuid),
             Resource::Delivery(id) => Some(id.uuid()),
             Resource::Attempt(id) => Some(id.uuid()),
             Resource::Result(id) => Some(id.uuid()),
@@ -273,9 +219,6 @@ pub(crate) async fn insert_all(
         states.push(event.state);
         previews.push(event.preview);
     }
-    if kinds.is_empty() {
-        return Ok(());
-    }
     sqlx::query(
         "INSERT INTO events (tenant_id, type, actor, credential_id, resource_type, resource_id, state, preview)
          SELECT $1, type, actor, credential_id, resource_type, resource_id, state, preview
@@ -331,7 +274,7 @@ impl EventQuery {
             })
             .transpose();
         let types = self.types.as_deref().map(|types| {
-            separated(types, EventType::named, "event types")
+            separated(types, |name| name.parse().ok(), "event types")
                 .map_err(|detail| Invalid::field("types", detail))
         });
         let types = types.transpose();
@@ -426,9 +369,8 @@ pub(crate) async fn list(
 ) -> Result<Json<EventPage>, ApiError> {
     credential.require(Scope::EventsRead)?;
     let query = query?.0;
-    // The state of each read is freed before the wait, as a candidate's
-    // request for the state frees it.
-    let key = Box::pin(position_key(&credential)).await?;
+    let mut transaction = tenant_transaction(&credential.database, credential.tenant).await?;
+    let key = load_position_key(&mut transaction).await?;
     let mut read = query.validate(&key)?;
     let deadline = Instant::now() + read.wait;
     let waiter = credential
@@ -437,26 +379,30 @@ pub(crate) async fn list(
         .wait_for(Subject::Events(credential.tenant));
     loop {
         let change = waiter.next_change();
-        let listed = Box::pin(list_after(&credential, &key, &read)).await?;
-        read.after = Some(listed.position);
-        let remaining = deadline.saturating_duration_since(Instant::now());
-        if !listed.events.is_empty() || remaining.is_zero() || waiter.stopped() {
-            return Ok(Json(EventPage {
-                data: listed.events,
-                position: key.write(listed.position),
-            }));
+        // The state of each read is freed before the wait, as a candidate's
+        // request for the state frees it.
+        let listed = Box::pin(list_after(transaction, &credential, &key, &read)).await?;
+        if listed.events.is_empty() && !waiter.stopped() {
+            // An event committed but still behind the visibility horizon
+            // becomes visible when the transactions before it end, which need
+            // not notify this read: look again shortly. Otherwise wait for a
+            // notification.
+            let again = if listed.pending {
+                deadline.min(Instant::now() + HORIZON_RETRY_INTERVAL)
+            } else {
+                deadline
+            };
+            let _changed = tokio::time::timeout_at(again, change).await;
+            if Instant::now() < deadline {
+                read.after = Some(listed.position);
+                transaction = tenant_transaction(&credential.database, credential.tenant).await?;
+                continue;
+            }
         }
-        let pending = listed.pending;
-        // An event committed but still behind the visibility horizon becomes
-        // visible when the transactions before it end, which need not notify
-        // this read: look again shortly. Otherwise wait for a notification.
-        let pause = if pending {
-            HORIZON_RETRY_INTERVAL.min(remaining)
-        } else {
-            remaining
-        };
-        // A pause that elapses only leads to the next read.
-        let _changed = tokio::time::timeout(pause, change).await;
+        return Ok(Json(EventPage {
+            data: listed.events,
+            position: key.write(listed.position),
+        }));
     }
 }
 
@@ -468,12 +414,10 @@ struct LogRead {
     wait: Duration,
 }
 
-/// The key under which the positions of the credential's tenant are
+/// The key under which the positions of the transaction's tenant are
 /// encrypted.
-async fn position_key(credential: &Credential) -> Result<EventPositionKey, ApiError> {
-    let mut transaction = tenant_transaction(&credential.database, credential.tenant).await?;
-    let key = tenancy::load_event_key(&mut transaction).await?;
-    transaction.commit().await?;
+async fn load_position_key(transaction: &mut Transaction) -> Result<EventPositionKey, ApiError> {
+    let key = tenancy::load_event_key(transaction).await?;
     EventPositionKey::new(&key)
         .ok_or_else(|| ApiError::internal("a tenant's event key is not one of AES-256", []))
 }
@@ -494,13 +438,14 @@ struct Listed {
 /// position, and answers with the last of them, so that the next read
 /// starts after the events whose type was not asked for instead of
 /// examining them again. A position before the last event deleted is
-/// refused, since the events between the two are missing.
+/// refused, since the events between the two are missing. It ends
+/// `transaction`, whose tenant is the credential's.
 async fn list_after(
+    mut transaction: Transaction,
     credential: &Credential,
     key: &EventPositionKey,
     read: &LogRead,
 ) -> Result<Listed, ApiError> {
-    let mut transaction = tenant_transaction(&credential.database, credential.tenant).await?;
     // The horizon is read before the events, since a transaction that records
     // an event below it has ended by then, and read once, so that the events
     // returned and the last examined lie below the same one.
@@ -591,10 +536,6 @@ async fn record_read(
 #[serde(rename_all = "snake_case")]
 #[sqlx(type_name = "text", rename_all = "snake_case")]
 enum ResourceType {
-    Item,
-    Test,
-    Section,
-    Stimulus,
     Delivery,
     Attempt,
     Result,
@@ -606,10 +547,6 @@ impl ResourceType {
     /// candidate's have not.
     fn prefix(self) -> Option<&'static str> {
         match self {
-            ResourceType::Item => Some(ContentKind::Item.prefix()),
-            ResourceType::Test => Some(ContentKind::Test.prefix()),
-            ResourceType::Section => Some(ContentKind::Section.prefix()),
-            ResourceType::Stimulus => Some(ContentKind::Stimulus.prefix()),
             ResourceType::Delivery => Some(DeliveryId::PREFIX),
             ResourceType::Attempt => Some(AttemptId::PREFIX),
             ResourceType::Result => Some(ResultId::PREFIX),

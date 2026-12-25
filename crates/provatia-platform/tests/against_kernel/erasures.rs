@@ -338,7 +338,7 @@ async fn an_attempt_started_for_a_record_erased_meanwhile_is_erased() {
     let removed = EventQuery {
         after: None,
         types: &[EventType::CandidateRemoved],
-        wait: EventWait::from_seconds(30).expect("a wait the kernel takes"),
+        wait: EventWait::MAX,
     };
     let first = published
         .kernel

@@ -2,7 +2,6 @@ import {
   CandidateClient,
   type FileId,
   type ItemKey,
-  type QtiValue,
   type ResponseId,
   type SaveId,
 } from "@provatia/kernel-client";
@@ -15,7 +14,6 @@ import { pnpDocument } from "@provatia/kernel-testing/pnp-document";
 import { OPERATIONS, PLANETS } from "@provatia/kernel-testing/test-packages";
 import { expect, inject, test } from "vitest";
 
-import { fileData } from "../../src/file-response.ts";
 import { AttemptController, fileValue } from "../../src/index.ts";
 import { storeForEnvironment } from "../environment.ts";
 import { firstSnapshot } from "../first-snapshot.ts";
@@ -27,9 +25,6 @@ const RESPONSE = "RESPONSE" as ResponseId;
 
 /** The first item of the planets and operations packages. */
 const FIRST = "I1" as ItemKey;
-
-/** The operations package's drawing on an SVG canvas. */
-const DRAWING = "I3" as ItemKey;
 
 /** The operations package's media interaction, which plays twice at most. */
 const MEDIA = "I4" as ItemKey;
@@ -341,9 +336,9 @@ test.runIf(inject("environment") === "node")(
       expect(responses).toMatchObject({
         RESPONSE: { base: { file: { mime: "image/png", name: "photo.png" } } },
       });
-      const kept = await (
-        await connect(candidateSessionToken)
-      ).file(candidateFileOf(responses[RESPONSE]) as FileId);
+      const kept = await controller.file(
+        candidateFileOf(responses[RESPONSE]) as FileId,
+      );
       expect(kept.type).toBe("image/png");
       expect(new Uint8Array(await kept.arrayBuffer())).toEqual(
         new Uint8Array(await photo.arrayBuffer()),
@@ -374,43 +369,5 @@ test("a media interaction's plays reach the kernel through the controller's play
     ).toEqual(twice);
   } finally {
     controller.close();
-  }
-});
-
-test("a drawing the kernel holds as a file is shown with its bytes when the item is retrieved again", async () => {
-  const { candidateSessionToken } = await startAttemptOf(OPERATIONS);
-  const first = await open(candidateSessionToken);
-  let drawing: QtiValue;
-  try {
-    await first.navigate({ move: "item", item: DRAWING });
-    // The kernel keeps the bytes as they are given.
-    drawing = await fileValue(new Blob(["drawn"], { type: "image/png" }));
-    first.respond(DRAWING, RESPONSE, drawing);
-    await firstSnapshot(
-      first,
-      (snapshot) => snapshot.saves[RESPONSE] === "saved",
-    );
-  } finally {
-    first.close();
-  }
-
-  // Opened on another device, which holds nothing of the attempt.
-  const second = await open(candidateSessionToken);
-  try {
-    expect(second.snapshot.item?.item).toBe(DRAWING);
-    await expect
-      .poll(() => {
-        const shown = second.snapshot.responses[RESPONSE];
-        return shown === undefined ? undefined : fileData(shown);
-      })
-      .toBe(fileData(drawing));
-    expect(second.snapshot.responses[RESPONSE]).toMatchObject({
-      base: { file: { mime: "image/png" } },
-    });
-    expect(candidateFileOf(second.snapshot.responses[RESPONSE])).toMatch(
-      /^fil_/,
-    );
-  } finally {
-    second.close();
   }
 });

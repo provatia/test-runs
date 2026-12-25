@@ -12,8 +12,8 @@ use super::{Bound, Interaction, InvalidResponse};
 use crate::image::ItemImages;
 use crate::unsupported::ItemSupportError;
 
-/// A file of one of the media types `accepted`, in lower case, each of
-/// which may be a whole type, as `audio/*`, or of any media type when
+/// A file of one of the media types `accepted`, in lower case, among them
+/// whole types, as `audio/*`, and any, as `*/*`, or of any media type when
 /// `accepted` is `None`.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct FileUpload {
@@ -102,9 +102,11 @@ impl Bound for UploadInteraction {
     }
 }
 
-/// Whether `accepted` holds `media_type`, or its whole type, as `audio/*`.
+/// Whether `accepted` holds `media_type`, its whole type, as `audio/*`, or
+/// `*/*` (interpretation INT-136).
 fn accepts(accepted: &BTreeSet<String>, media_type: &str) -> bool {
     accepted.contains(media_type)
+        || accepted.contains("*/*")
         || media_type
             .split_once('/')
             .is_some_and(|(whole, _)| accepted.contains(&format!("{whole}/*")))
@@ -132,6 +134,8 @@ mod tests {
     }
 
     /// qti/item-processing#Upload restricted to PDF
+    /// qti/item-processing#Upload of any type
+    /// The test of interpretation INT-136 of the conformance suite.
     #[test]
     fn an_upload_takes_a_file_of_a_type_it_accepts_whatever_its_case() {
         let response = Identifier::from_static("RESPONSE");
@@ -148,11 +152,17 @@ mod tests {
                 "image/png".parse().expect("the media type is one")
             ))
         );
-        let open = interactions_of(
-            declaration,
-            r#"<qti-upload-interaction response-identifier="RESPONSE"/>"#,
-        );
-        assert_eq!(checked(&open[&response], &file("image/png")), Ok(()));
+        for any in ["", r#"type="*/*""#, r#"type="application/pdf image/*""#] {
+            let open = interactions_of(
+                declaration,
+                &format!(r#"<qti-upload-interaction response-identifier="RESPONSE" {any}/>"#),
+            );
+            assert_eq!(
+                checked(&open[&response], &file("image/png")),
+                Ok(()),
+                "{any}"
+            );
+        }
     }
 
     #[test]

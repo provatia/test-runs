@@ -126,7 +126,9 @@ async function giveToClass(
   await expect(blankOf(page, "test")).toHaveText(title);
   await reach(page, blankOf(page, "takers"));
   await page.keyboard.press("Enter");
-  await press(page, "button", group);
+  await reach(page, page.getByRole("checkbox", { name: group, exact: true }));
+  await page.keyboard.press("Space");
+  await page.keyboard.press("Escape");
   await openNow(page, TIME_ZONE);
   await press(page, "button", EXAMINATIONS.examinations.submitCreate);
   await expect(heading).toHaveText(`${title}, ${group}`);
@@ -152,11 +154,10 @@ test(
   async ({ browser }) => {
     const requests: ApiRequest[][] = [];
     const page = await newPage(browser, requests);
-    const emailAddress = `first.${MARK}@example.org`;
-    await joinStaff(page, {
-      link: createAdministrator(emailAddress, "Dewi Lestari"),
-      emailAddress,
-    });
+    await joinStaff(
+      page,
+      createAdministrator(`first.${MARK}@example.org`, "Dewi Lestari"),
+    );
     const group = `Year 7 ${MARK}`;
     const eka = { name: "Eka Putri", reference: `${MARK}-0` };
     await importCandidates(page, [eka], group);
@@ -224,11 +225,10 @@ test("a wrong word is marked in one part of a question and corrected in the next
   browser,
 }) => {
   const page = await newPage(browser, []);
-  const emailAddress = `parts.${MARK}@example.org`;
-  await joinStaff(page, {
-    link: createAdministrator(emailAddress, "Sari Dewi"),
-    emailAddress,
-  });
+  await joinStaff(
+    page,
+    createAdministrator(`parts.${MARK}@example.org`, "Sari Dewi"),
+  );
   const group = `Year 8 ${MARK}`;
   const fajar = { name: "Fajar Nugroho", reference: `${MARK}-9` };
   await importCandidates(page, [fajar], group);
@@ -283,11 +283,10 @@ test("a spoken answer is asked for, recorded, and heard by the marker who marks 
   browser,
 }) => {
   const page = await newPage(browser, []);
-  const emailAddress = `spoken.${MARK}@example.org`;
-  await joinStaff(page, {
-    link: createAdministrator(emailAddress, "Wayan Surya"),
-    emailAddress,
-  });
+  await joinStaff(
+    page,
+    createAdministrator(`spoken.${MARK}@example.org`, "Wayan Surya"),
+  );
   const [marker] = await signInStaff(
     page,
     ["marker"] as const,
@@ -369,11 +368,10 @@ test("an examination is held by its staff and taken by 3 candidates through both
   const candidatePage = () => newPage(browser, candidateRequests);
 
   const administrator = await staffPage();
-  const emailAddress = `administrator.${MARK}@example.org`;
-  await joinStaff(administrator, {
-    link: createAdministrator(emailAddress, "Rina Halim"),
-    emailAddress,
-  });
+  await joinStaff(
+    administrator,
+    createAdministrator(`administrator.${MARK}@example.org`, "Rina Halim"),
+  );
   const [author, invigilator, firstMarker, secondMarker, adjudicator] =
     await signInStaff(
       administrator,

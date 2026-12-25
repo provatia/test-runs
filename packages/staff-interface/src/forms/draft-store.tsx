@@ -7,9 +7,12 @@
  * asks before a page that alone holds any is closed or loaded again.
  *
  * The browser keeps one draft of each screen for all its tabs. A tab writes
- * over or deletes the one it wrote or read last, and no other's.
+ * over or deletes the one it wrote, or read for the screen it shows, and no
+ * other's.
  */
 import { createContext, type ReactNode, use, useEffect, useState } from "react";
+
+import { isHolder, writeHolder } from "../api/staff-session.ts";
 
 /** What a draft is saved with: a `POST` of `body` to `path`. */
 export interface Request {
@@ -46,12 +49,10 @@ interface Store {
   readonly savings: Map<string, Promise<void>>;
   /** Discards every draft, as the staff member signs out. */
   readonly clear: () => void;
-  /** Whether it holds no draft. */
+  /** Whether neither it nor the browser holds a draft. */
   readonly isEmpty: () => boolean;
-  /** Has the browser ask before the page is left, while that loses any. */
-  readonly ask: () => void;
-  /** Takes note of what another tab has kept or deleted. */
-  readonly follow: (event: StorageEvent) => void;
+  /** Has the browser ask before the page is left, if that loses any. */
+  readonly ask: (leaving: Event) => void;
 }
 
 /**
@@ -65,152 +66,99 @@ interface Store {
 const KEPT_KEYS =
   /^(assembly( |$)|template |question( |$)|passage$|pasted( |$)|mark )/;
 
-/** The start of the names the browser keeps drafts under. */
-const KEPT = "provatia-draft";
+/**
+ * The start of the names the browser keeps drafts under. The number changes
+ * with what a draft holds, so that a release reads none of another.
+ */
+const KEPT = "provatia-draft 1 ";
+
+/** Deletes every draft the browser keeps, of an earlier release too. */
+function deleteKept(): void {
+  for (const name of Object.keys(localStorage)) {
+    if (name.startsWith("provatia-draft")) {
+      localStorage.removeItem(name);
+    }
+  }
+}
 
 /**
- * Where the browser keeps the drafts of the staff member `owner`. The number
- * changes with what a draft holds, so that a release reads none of another.
+ * Has the browser keep the drafts of the staff member `owner`, who has signed
+ * in, and of nobody else.
  */
-function placeOf(owner: string): string {
-  return `${KEPT} 6 ${owner} `;
-}
-
-/** Deletes every draft the browser keeps, but for those at `place`. */
-function deleteKept(place?: string): void {
-  try {
-    for (const name of Object.keys(localStorage)) {
-      if (
-        name.startsWith(KEPT) &&
-        (place === undefined || !name.startsWith(place))
-      ) {
-        localStorage.removeItem(name);
-      }
-    }
-  } catch {
-    // A browser that keeps nothing for the page has nothing to delete.
+export function keepDraftsOf(owner: string): void {
+  if (!isHolder(owner)) {
+    deleteKept();
   }
-}
-
-/** What the browser keeps at `place`, by key. */
-function readKept(place: string): Map<string, string> {
-  const kept = new Map<string, string>();
-  try {
-    for (const [name, written] of Object.entries(localStorage)) {
-      if (name.startsWith(place)) {
-        kept.set(name.slice(place.length), String(written));
-      }
-    }
-  } catch {
-    // A browser that keeps nothing for the page has nothing to give back.
-  }
-  return kept;
-}
-
-/** Asks the browser to confirm that the page is left. */
-function confirmLeaving(event: BeforeUnloadEvent): void {
-  event.preventDefault();
-}
-
-/** Asks no longer. */
-function leaveFreely(): void {
-  window.removeEventListener("beforeunload", confirmLeaving);
+  writeHolder(owner);
 }
 
 /** The drafts of the staff member `owner`. */
 function createStore(owner: string): Store {
-  const place = placeOf(owner);
+  /** What was entered here, by key. */
+  const entered = new Map<string, Kept>();
   /** What this tab wrote or read last of what the browser keeps, by key. */
-  const written = readKept(place);
-  const drafts = new Map(
-    [...written].map(([key, kept]) => [key, JSON.parse(kept) as Kept]),
-  );
-  /** The keys of those that were changed here. */
-  const changed = new Set<string>();
-  /** The keys of those that go with the page. */
-  const heldHere = new Set<string>();
-  const ask = () => {
-    // A page that listens only while it must can be kept by the browser for
-    // its back button (web.dev, "Back/forward cache").
-    if (heldHere.size === 0) {
-      leaveFreely();
-    } else {
-      window.addEventListener("beforeunload", confirmLeaving);
-    }
-  };
-  /** Has the browser keep `kept`, unless it keeps another tab's. */
-  const write = (key: string, kept: Kept) => {
-    if (!KEPT_KEYS.test(key)) {
-      return;
-    }
-    try {
-      const there = localStorage.getItem(place + key);
-      if (there === null || there === written.get(key)) {
-        const text = JSON.stringify(kept);
-        localStorage.setItem(place + key, text);
-        written.set(key, text);
-        heldHere.delete(key);
-      }
-    } catch {
-      // The page holds it, and the browser asks before it is closed.
-    }
-  };
+  const seen = new Map<string, string | null>();
+  /** What the browser keeps of `key`. */
+  const keptOf = (key: string) =>
+    isHolder(owner) ? localStorage.getItem(KEPT + key) : null;
+  const heldOf = (key: string) =>
+    entered.get(key) ?? (JSON.parse(seen.get(key) ?? "null") as Kept | null);
   const keepSent: Store["keepSent"] = (key, draft, sent) => {
     const kept = { draft, sent };
-    drafts.set(key, kept);
-    if (JSON.stringify(kept) !== written.get(key)) {
-      changed.add(key);
+    const text = JSON.stringify(kept);
+    if (!entered.has(key) && text === seen.get(key)) {
+      return;
     }
-    heldHere.add(key);
-    write(key, kept);
-    ask();
+    entered.set(key, kept);
+    const there = keptOf(key);
+    if (
+      KEPT_KEYS.test(key) &&
+      isHolder(owner) &&
+      (there === null || there === seen.get(key))
+    ) {
+      try {
+        localStorage.setItem(KEPT + key, text);
+        seen.set(key, text);
+      } catch {
+        // The browser has no room for it: the page holds it alone.
+      }
+    }
   };
   return {
-    read: (key) => drafts.get(key)?.draft,
-    sent: (key) => drafts.get(key)?.sent,
-    keep: (key, draft) => keepSent(key, draft, drafts.get(key)?.sent),
+    read: (key) => {
+      if (!entered.has(key)) {
+        // Another tab may have changed it since.
+        seen.set(key, keptOf(key));
+      }
+      return heldOf(key)?.draft;
+    },
+    sent: (key) => heldOf(key)?.sent,
+    keep: (key, draft) => keepSent(key, draft, heldOf(key)?.sent),
     keepSent,
     discard: (key) => {
-      drafts.delete(key);
-      changed.delete(key);
-      heldHere.delete(key);
-      if (KEPT_KEYS.test(key)) {
-        try {
-          if (localStorage.getItem(place + key) === written.get(key)) {
-            localStorage.removeItem(place + key);
-          }
-        } catch {
-          // It was not kept.
-        }
-        written.delete(key);
+      if (keptOf(key) === seen.get(key)) {
+        localStorage.removeItem(KEPT + key);
       }
-      ask();
+      entered.delete(key);
+      seen.delete(key);
     },
     clear: () => {
-      drafts.clear();
-      changed.clear();
-      written.clear();
-      heldHere.clear();
-      deleteKept();
-      ask();
+      entered.clear();
+      seen.clear();
+      if (isHolder(owner)) {
+        deleteKept();
+        writeHolder();
+      }
     },
     savings: new Map(),
-    isEmpty: () => drafts.size === 0,
-    ask,
-    follow: ({ key: name, newValue }) => {
-      if (name?.startsWith(place) !== true) {
-        return;
-      }
-      const key = name.slice(place.length);
-      if (changed.has(key)) {
-        heldHere.add(key);
-        ask();
-      } else if (newValue === null) {
-        drafts.delete(key);
-        written.delete(key);
-      } else {
-        drafts.set(key, JSON.parse(newValue) as Kept);
-        written.set(key, newValue);
+    isEmpty: () =>
+      entered.size === 0 &&
+      !Object.keys(localStorage).some((name) => name.startsWith(KEPT)),
+    ask: (leaving) => {
+      if (
+        [...entered].some(([key, kept]) => keptOf(key) !== JSON.stringify(kept))
+      ) {
+        leaving.preventDefault();
       }
     },
   };
@@ -220,8 +168,8 @@ function createStore(owner: string): Store {
 const StoreContext = createContext<Store | undefined>(undefined);
 
 /**
- * Holds the drafts of the screens `children` show, for a staff session of
- * the staff member `owner`.
+ * Holds the drafts of the screens `children` show, for the staff member
+ * `owner`, also while their staff session has ended and the screens are hidden.
  */
 export function Drafts({
   owner,
@@ -231,18 +179,12 @@ export function Drafts({
   readonly children: ReactNode;
 }): ReactNode {
   const [store] = useState(() => createStore(owner));
-  // What a staff session held goes with it, and with it the question, which
-  // returns with screens that were hidden while it had ended.
   useEffect(() => {
-    store.ask();
-    // Another staff member's are no business of this one's.
-    deleteKept(placeOf(owner));
-    window.addEventListener("storage", store.follow);
+    window.addEventListener("beforeunload", store.ask);
     return () => {
-      window.removeEventListener("storage", store.follow);
-      leaveFreely();
+      window.removeEventListener("beforeunload", store.ask);
     };
-  }, [store, owner]);
+  }, [store]);
   return <StoreContext value={store}>{children}</StoreContext>;
 }
 

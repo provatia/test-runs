@@ -7,10 +7,11 @@ import { startAttemptOf } from "@provatia/kernel-testing/management";
 import { PLANETS } from "@provatia/kernel-testing/test-packages";
 import { ENGLISH } from "@provatia/player-components/locales";
 import { INDONESIAN } from "@provatia/player-components/locales";
-import { expect, inject, onTestFinished, test } from "vitest";
+import { expect, inject, onTestFinished, test, vi } from "vitest";
 
-import { AttemptLoadedEvent, PlayerFailedEvent } from "../../src/index.ts";
+import { AttemptLoadedEvent } from "../../src/index.ts";
 import {
+  failuresOf,
   interceptRequests,
   openPlayer,
   placePlayer,
@@ -62,33 +63,45 @@ test("a player moved to another place in the page opens the attempt again", asyn
 
 /** player/shell#Opened without a connection */
 test("an attempt opened without a connection is said to open by itself, and opens as the device is online again", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
   let isOffline = true;
   interceptRequests(
     () => isOffline,
     () => Promise.reject(new TypeError("Failed to fetch")),
   );
   const element = await openPlayer(PLANETS);
-  const errors: Event[] = [];
-  element.addEventListener(PlayerFailedEvent.type, (event) => {
-    errors.push(event);
-  });
+  const failures = failuresOf(element);
+  await vi.advanceTimersByTimeAsync(10_000);
   await expect
     .poll(() => textOf(element, '[role="status"].state'))
     .toBe(ENGLISH.strings.player.opening);
+  // The pause before the next request does not end, as the clock stands still.
   isOffline = false;
   window.dispatchEvent(new Event("online"));
   await whenShown(element, '[data-choice-identifier="ChoiceB"]');
   expect(textOf(element, '[role="status"].state')).toBe("");
-  expect(errors).toEqual([]);
+  expect(failures).toEqual([]);
 });
 
-test("a page that is shown again asks at once where the attempt stands, as the device may have slept", async () => {
+test.each([
+  {
+    what: "a page that is shown again, as after the device slept,",
+    happens: () => document.dispatchEvent(new Event("visibilitychange")),
+  },
+  {
+    what: "a device that is online again",
+    happens: () => window.dispatchEvent(new Event("online")),
+  },
+])("$what asks at once where the attempt stands", async ({ happens }) => {
   const requests = recordRequests();
   const element = await openPlayer(PLANETS);
   await whenShown(element, '[data-choice-identifier="ChoiceB"]');
   const asked = () => requests().filter(({ url }) => url.endsWith("/state"));
   expect(asked()).toEqual([]);
-  document.dispatchEvent(new Event("visibilitychange"));
+  happens();
   await expect.poll(() => asked().length).toBe(1);
 });
 

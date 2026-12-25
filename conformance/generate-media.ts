@@ -107,7 +107,7 @@ const IMAGES: readonly (readonly [DrawnImage, readonly string[]])[] = [
       "fixtures/rendering/catalog/simplified-graphics/moon.png",
       "fixtures/rendering/catalog/long-description-hidden/moon.png",
       "fixtures/rendering/catalog/long-description-shown/moon.png",
-      "fixtures/rendering/suppressed-speech/html-subset/moon.png",
+      "fixtures/rendering/suppressed-speech/content/moon.png",
       "fixtures/rendering/catalog/html-subset/moon.png",
     ],
   ],

@@ -42,6 +42,7 @@ test("a reviewed interaction is constructed with its state and the status review
     remaining_times: [],
     time_warning_minutes: 5,
     asset_urls_valid_seconds: 5400,
+    result_status: "final",
     review_policy: "responses_and_solutions",
     test_feedback: [],
     not_presented: [],

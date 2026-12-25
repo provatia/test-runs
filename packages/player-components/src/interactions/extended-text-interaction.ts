@@ -1,9 +1,9 @@
-import { BUTTON } from "@provatia/tokens/parts/button";
 import { FIELD } from "@provatia/tokens/parts/field";
 import { css, html, nothing, type PropertyValues } from "lit";
 import { ref } from "lit/directives/ref.js";
 
-import { exposeAria, FIELD_STATES } from "./aria.js";
+import { exposeAria } from "./aria.js";
+import { FIELD_STATES } from "./field-interaction.js";
 import { INTERACTION_STYLES } from "./interaction-element.js";
 import { charactersIn, TextInteraction } from "./text-interaction.js";
 import { textOfXhtml, xhtmlOf } from "./text-response.js";
@@ -41,25 +41,23 @@ function withFigure(text: string, count: number) {
 
 /**
  * The extended text interaction: a field of several lines, as many as the
- * interaction's class `qti-height-lines-<n>` of the QTI 3 shared
- * vocabulary names, or else `expected-lines`, into which the candidate
- * types the response, line breaks included. Bound to a container, it
- * offers a field for each string `max-strings` allows, or `min-strings`
- * asks for; without `max-strings`, which sets no limit, it offers one
- * field more than the strings typed. A field of the format `preformatted`
- * shows its text in a font whose characters keep their widths. Text of
- * white space alone is no response in any format, as the QTI 3.0.1
- * information model, section 8.42, asks of plain and preformatted text,
- * and text of the format `xhtml` is recorded as the XHTML its paragraphs
- * and line breaks mark up. A response that is only read, as in a review or by
- * a marker, is shown as text of the page, or as the locale's `answer.none`
- * where there is none; a field closed while the attempt is suspended stays a
- * field, so that the page stands still.
- * The fields of a container form a group, named by the prompt, and each is named by
- * the locale's `answer.label` and its number; a single field is named by
- * the prompt, or else by `answer.label`, and carries the ARIA attributes
- * the interaction declares, but its role, each ID reference as the element
- * it names.
+ * interaction's class `qti-height-lines-<n>` of the QTI 3 shared vocabulary
+ * names, or else `expected-lines`, into which the candidate types the response,
+ * line breaks included. Bound to a container, it offers a field for each string
+ * `max-strings` allows, or `min-strings` asks for; without `max-strings`, which
+ * sets no limit, it offers one field more than the strings typed. A field of
+ * the format `preformatted` shows its text in a font whose characters keep
+ * their widths. Text of white space alone is no response in any format, as the
+ * QTI 3.0.1 information model, section 8.42, asks of plain and preformatted
+ * text, and text of the format `xhtml` is recorded as the XHTML its paragraphs
+ * and line breaks mark up. A response that is only read, as in a review or by a
+ * marker, is shown as text of the page, or as the locale's `answer.none` where
+ * there is none; a field closed while the attempt is suspended stays a field,
+ * so that the page stands still. The fields of a container form a group, named
+ * by the prompt, and each is named by the locale's `answer.label` and its
+ * number; a single field is named by the prompt, or else by `answer.label`, and
+ * carries the ARIA attributes the interaction declares, but its role, each ID
+ * reference as the element it names.
  *
  * An interaction of the class `qti-counter-down` shows beneath each field how
  * many characters of its `expected-length` remain, and past it how many it
@@ -72,14 +70,13 @@ function withFigure(text: string, count: number) {
  * press on it.
  *
  * An interaction whose `data-clipboard` is `interaction` keeps its written
- * answer in its box, with the controls and keys of
- * {@link WrittenAnswerEditing} above its fields, which load with it; its
- * fields take no typing until they have.
+ * answer in its box, with the controls and keys of {@link WrittenAnswerEditing}
+ * above its fields, which load with it; its fields take no typing until they
+ * have.
  */
 class ProvatiaExtendedTextInteraction extends TextInteraction {
   static override styles = [
     INTERACTION_STYLES,
-    BUTTON,
     FIELD,
     VERTICAL_WRITING_STYLES,
     css`
@@ -120,26 +117,11 @@ class ProvatiaExtendedTextInteraction extends TextInteraction {
         gap: var(--provatia-semantic-space-gap-small);
         margin-block-end: var(--provatia-semantic-space-gap-small);
       }
-      .announcement {
-        position: absolute;
-        width: var(--provatia-semantic-size-border-default);
-        height: var(--provatia-semantic-size-border-default);
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
-      }
     `,
   ];
 
-  /**
-   * Whether the response has been open to change since the component was
-   * created: it is only read until then.
-   */
-  #wasOpen = false;
   /** Whether the candidate has hidden the count. */
   #isCountHidden = false;
-  /** The count the live region announces last. */
-  #announcement = "";
   /** The timer of the announcement that waits for the typing to pause. */
   #announcing: ReturnType<typeof setTimeout> | undefined;
   /**
@@ -164,18 +146,17 @@ class ProvatiaExtendedTextInteraction extends TextInteraction {
     clearTimeout(this.#announcing);
   }
 
-  /** Renders the prompt as a child of the component, which a slot shows. */
+  protected override renderContent(): void {
+    super.renderContent();
+    if (this.#isGroup) {
+      this.groupHost("group");
+    }
+  }
+
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
-    this.#wasOpen ||= !this.readOnly;
-    if (this.#keepsText && this.#wasOpen) {
+    if (this.#keepsText && this.wasOpen) {
       this.context.waitFor(this.#loadEditing);
-    }
-    if (changed.has("interaction") || changed.has("context")) {
-      this.replaceChildren(...this.promptContent());
-      if (this.#isGroup) {
-        this.groupHost("group");
-      }
     }
   }
 
@@ -239,7 +220,7 @@ class ProvatiaExtendedTextInteraction extends TextInteraction {
       return 1;
     }
     const typed = this.texts.findLastIndex((text) => text !== "") + 1;
-    if (!this.#wasOpen) {
+    if (!this.wasOpen) {
       return Math.max(1, typed);
     }
     return Math.max(
@@ -295,8 +276,8 @@ class ProvatiaExtendedTextInteraction extends TextInteraction {
   }
 
   /**
-   * Has the live region announce the count of the field at `index` once the
-   * typing has paused, while the count shows.
+   * Tells the count of the field at `index` once the typing has paused, while
+   * the count shows.
    */
   #announceLater(index: number): void {
     clearTimeout(this.#announcing);
@@ -304,8 +285,8 @@ class ProvatiaExtendedTextInteraction extends TextInteraction {
       return;
     }
     this.#announcing = setTimeout(() => {
-      [this.#announcement] = this.#countOf(this.texts[index] ?? "");
-      this.requestUpdate();
+      const [count] = this.#countOf(this.texts[index] ?? "");
+      this.tell(() => count);
     }, ANNOUNCEMENT_PAUSE_MILLISECONDS);
   }
 
@@ -325,8 +306,7 @@ class ProvatiaExtendedTextInteraction extends TextInteraction {
         @click=${() => {
           this.#isCountHidden = !isHidden;
           clearTimeout(this.#announcing);
-          this.#announcement = "";
-          this.requestUpdate();
+          this.tell(() => "");
         }}
       >
         <span
@@ -384,7 +364,7 @@ class ProvatiaExtendedTextInteraction extends TextInteraction {
             >${label}</span
           >`,
       )}
-      ${this.#wasOpen ? (this.#editing?.controls() ?? nothing) : nothing}
+      ${this.wasOpen ? (this.#editing?.controls() ?? nothing) : nothing}
       <div class="fields">
         ${Array.from({ length: count }, (_, index) => {
           const labeledBy = isGroup
@@ -394,7 +374,7 @@ class ProvatiaExtendedTextInteraction extends TextInteraction {
               : this.hasPrompt
                 ? "prompt"
                 : "answer-label-0";
-          if (!this.#wasOpen) {
+          if (!this.wasOpen) {
             return this.#answer(this.texts[index] ?? "", labeledBy, typeface);
           }
           return html`<textarea
@@ -432,13 +412,6 @@ class ProvatiaExtendedTextInteraction extends TextInteraction {
             ${counts ? this.#counter(index) : nothing}`;
         })}
       </div>
-      ${
-        counts && this.#wasOpen
-          ? html`<span class="announcement" role="status" lang=${language}
-              >${this.#announcement}</span
-            >`
-          : nothing
-      }
       ${this.messagesTemplate()}`;
   }
 }

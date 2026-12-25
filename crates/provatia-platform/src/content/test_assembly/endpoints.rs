@@ -64,8 +64,6 @@ pub(crate) struct Test {
     /// Its identifier in the kernel.
     #[schema(value_type = TestId)]
     pub(in crate::content) id: String,
-    /// The title of its latest version.
-    title: String,
     /// The number of its latest version, its versions being numbered from 1.
     #[schema(minimum = 1)]
     version: u32,
@@ -74,7 +72,7 @@ pub(crate) struct Test {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     template: Option<TemplateId>,
-    /// What the version declares and holds.
+    /// The title of the version, and what it declares and holds.
     #[serde(flatten)]
     outline: Outline,
 }
@@ -95,7 +93,7 @@ pub(crate) struct TestFilter {
     operation_id = "list_tests",
     tag = "content",
     summary = "List the tests an examination may offer",
-    description = "The tests of the item bank by identifier, title, and version, oldest first, a page at a time, also \
+    description = "The tests of the item bank by identifier, title, and version, newest first, a page at a time, also \
                    for who creates examinations and need not read content, each with the outcome variables its \
                    latest version declares at test level, its test parts and sections, and whether it declares \
                    context variables.",
@@ -141,7 +139,6 @@ pub(crate) async fn list(
         .filter(|test| !previews::is_name(&test.qti_identifier))
         .map(|test| Listed {
             id: test.id,
-            title: test.title,
             version: test.version,
             outlined: test.version,
         })
@@ -162,7 +159,7 @@ pub(crate) async fn list(
                    content, with the outline of the version the query names.",
     params(("test" = TestId, Path, description = "The test's identifier in the kernel"), VersionQuery),
     responses(
-        (status = 200, description = "The test, with its latest version's title and number, and the outline of the version named", body = Test),
+        (status = 200, description = "The test, with the number of its latest version, and the title and the outline of the version named", body = Test),
         (status = 404, description = "No test of the item bank has the identifier, or it has no such version: `not_found`"),
         (status = 422, description = "The version is no whole number from 1: `invalid_request`"),
         KernelProblems,
@@ -221,7 +218,6 @@ pub(in crate::content) async fn read(
     }
     let listed = vec![Listed {
         id: provatia_kernel_client::TestId::from(test.to_string()),
-        title: held.title,
         version: held.version,
         outlined: outline_of,
     }];
@@ -234,7 +230,6 @@ pub(in crate::content) async fn read(
 /// A test as the kernel lists it.
 struct Listed {
     id: provatia_kernel_client::TestId,
-    title: String,
     version: u32,
     /// The version whose outline is given.
     outlined: u32,
@@ -276,7 +271,6 @@ async fn outlined(
             Some(Test {
                 template: templates.remove(test.id.as_str()),
                 id: test.id.to_string(),
-                title: test.title,
                 version: test.version,
                 outline,
             })

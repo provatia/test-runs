@@ -1,13 +1,13 @@
 import type { Highlight, HighlightId } from "@provatia/attempt-controller";
 import { pressEnterAt } from "@provatia/browser-testing/keys";
-import type { ItemKey } from "@provatia/kernel-client";
+import type { ItemKey, ResponseId } from "@provatia/kernel-client";
 import { expect, onTestFinished, test } from "vitest";
 import { cdp, userEvent } from "vitest/browser";
 
 import { itemMarkup, RESPONSE_DECLARATION } from "../../../samples/items.ts";
 import { NO_SUPPORTS, type ProvatiaItem } from "../../../src/index.ts";
 import { accessibleNodes } from "../../accessibility-tree.ts";
-import { bodyRoot, placeItem } from "../../placed-item.ts";
+import { bodyRoot, placeInPage, placeItem } from "../../placed-item.ts";
 import { turnedOn } from "../../supports.ts";
 
 /** The paragraph the scenarios highlight in. */
@@ -163,6 +163,61 @@ test("text the candidate selected is highlighted, but for what a highlight holds
     .poll(() => item.highlights.map(({ text: marked }) => marked))
     .toEqual(["moons", "has two"]);
   expect(document.getSelection()?.rangeCount).toBe(0);
+});
+
+test("text selected from before the item on is highlighted from the start of the item", async () => {
+  const before = document.createElement("p");
+  before.textContent = "Question 1 of 3";
+  placeInPage(before);
+  const item = await placeHighlighting();
+  const text = bodyRoot(item).querySelector("p")?.firstChild;
+  if (!(before.firstChild instanceof Text) || !(text instanceof Text)) {
+    throw new Error("the page holds no text");
+  }
+  document.getSelection()?.setBaseAndExtent(text, 8, before.firstChild, 4);
+  await item.highlight();
+  await expect.poll(() => highlighted(bodyRoot(item))).toEqual(["Mars has"]);
+});
+
+/** player/shell#Option selected to be highlighted */
+test("where the text selected is that of a control, the player shows that there is none to highlight", async () => {
+  const item = await placeHighlighting(
+    itemMarkup(
+      '<qti-choice-interaction response-identifier="RESPONSE" max-choices="1"><qti-prompt>Which planet is red?</qti-prompt><qti-simple-choice identifier="A">Venus</qti-simple-choice><qti-simple-choice identifier="B">Mars</qti-simple-choice></qti-choice-interaction>',
+      RESPONSE_DECLARATION,
+    ),
+  );
+  const options = [
+    ...bodyRoot(item).querySelectorAll("provatia-choice-interaction *"),
+  ].filter(({ textContent }) => textContent.trim() === "Mars");
+  const option = options.at(-1)?.firstChild;
+  if (!(option instanceof Text)) {
+    throw new Error("the item shows no option");
+  }
+  document.getSelection()?.selectAllChildren(option.parentElement as Node);
+  await item.highlight();
+  expect(item.highlights).toEqual([]);
+  const status = item.shadowRoot?.querySelector('[role="status"]');
+  expect(status?.textContent.trim()).toBe("There is no text to highlight.");
+  expect(status?.part.value).toBe("highlight-told");
+});
+
+test("a highlight made while an interaction before it tells what its answer lacks is shown where it tells nothing", async () => {
+  const markup = itemMarkup(
+    '<qti-choice-interaction response-identifier="RESPONSE" max-choices="1" data-min-selections-message="Choose one"><qti-simple-choice identifier="A">Venus</qti-simple-choice></qti-choice-interaction><p>Mars has two moons</p>',
+    RESPONSE_DECLARATION,
+  );
+  const item = await placeHighlighting(markup);
+  item.brokenConstraints = { ["RESPONSE" as ResponseId]: ["min_choices"] };
+  await item.updateComplete;
+  expect(bodyRoot(item).textContent).toContain("Choose one");
+  await item.highlight();
+  await userEvent.keyboard("{Shift>}{End}{/Shift}{Enter}");
+  const again = placeItem(markup);
+  again.itemKey = item.itemKey;
+  again.highlights = item.highlights;
+  await again.updateComplete;
+  expect(highlighted(bodyRoot(again))).toEqual(["Mars has two moons"]);
 });
 
 test("the prompt of a choice interaction, selected by a triple click, is highlighted, and none of its choices", async () => {
@@ -522,6 +577,31 @@ test("words are chosen by the keyboard while a highlight has the focus", async (
     item.shadowRoot?.querySelector('[role="status"]')?.textContent.trim(),
   ).toBe("has");
   expect(highlighted(bodyRoot(item))).toEqual(["has", "two moons"]);
+});
+
+test("the note open on a highlight closes at a press outside it, which opens that of another highlight pressed", async () => {
+  const item = await placeHighlighting(MARS, NOTES);
+  item.highlights = [
+    {
+      ...TWO_MOONS,
+      id: "first" as HighlightId,
+      start: 0,
+      end: 4,
+      text: "Mars",
+    },
+    TWO_MOONS,
+  ];
+  await drawn(item);
+  const root = bodyRoot(item);
+  const panel = () => item.shadowRoot?.querySelector('[part="highlight"]');
+  await userEvent.click(controlOf(root, "Mars"));
+  expect(panel()?.querySelector("p")?.textContent).toContain("Mars");
+  await userEvent.click(panel()?.querySelector("textarea") as Element);
+  expect(panel()?.querySelector("p")?.textContent).toContain("Mars");
+  await userEvent.click(controlOf(root, "two moons"));
+  expect(panel()?.querySelector("p")?.textContent).toContain("two moons");
+  await userEvent.click(document.body, { position: { x: 1, y: 1 } });
+  expect(panel()).toBeNull();
 });
 
 test("the note open on a highlight closes as another item is shown", async () => {

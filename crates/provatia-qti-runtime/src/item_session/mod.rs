@@ -35,6 +35,7 @@ pub(crate) use visibility::Visibility;
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
+use interaction::Interaction;
 use provatia_qti::{
     AssessmentItem, BaseType, Cardinality, ExternalScored, Identifier, InteractionKind, Single,
     VariableValue, enumeration,
@@ -108,9 +109,9 @@ pub struct ItemSession {
     /// The response variables that hold a value the candidate gave, which
     /// tells a default they chose from one left as it was.
     given: BTreeSet<Identifier>,
-    /// The responses of the last submission while the candidate is at a
-    /// further attempt, which the expressions of a test read in place of
-    /// those given since (interpretation INT-095).
+    /// The responses of the last submission while those given since are not
+    /// submitted, in whose place the expressions of a test read them
+    /// (interpretation INT-095).
     last_submission: BTreeMap<Identifier, VariableValue>,
     outcomes: BTreeMap<Identifier, VariableValue>,
     num_attempts: i64,
@@ -120,6 +121,11 @@ pub struct ItemSession {
     /// session suspended, its attempt ended, or the session closed.
     stopped_interacting: Option<Timestamp>,
     duration: Duration,
+    /// The part of `duration` since the last attempt ended, which its
+    /// response processing did not read.
+    since_attempt: Duration,
+    /// The attempts that followed another, counted in `num_attempts` or not.
+    further_attempts: u32,
     /// The order of the choices of each interaction that may shuffle them, as
     /// the version the session was created with was presented.
     choice_orders: BTreeMap<Identifier, Vec<Identifier>>,
@@ -140,15 +146,18 @@ pub struct ItemSession {
     /// variables, and template processing set for response and outcome
     /// variables, which replace those they declare.
     defaults: BTreeMap<Identifier, VariableValue>,
-    /// The state of the random source, from which response processing
-    /// draws on.
+    /// The state template processing left the random source in, from which
+    /// response processing draws.
     random: u64,
     /// The built-in context variable `QTI_CONTEXT`: a record of the fields
     /// the caller supplied.
     qti_context: VariableValue,
-    /// The context variables the item declares, with the values the caller
-    /// supplied, or else their defaults.
+    /// The values the caller supplied for context variables the item declares.
     contexts: BTreeMap<Identifier, VariableValue>,
+    /// The defaults of the context variables that the item of the content the
+    /// session runs with declares, for those `contexts` gives no value; not
+    /// saved.
+    context_defaults: BTreeMap<Identifier, VariableValue>,
     /// Whether an attempt ends only with responses that meet the
     /// constraints of their interactions.
     validate_responses: bool,
@@ -162,9 +171,11 @@ pub struct ItemSession {
     /// The seed the session was created with, from which re-evaluation
     /// runs the template processing of another version.
     seed: u64,
-    /// Whether the session was re-evaluated against another version of its
-    /// item, which the content it runs with from then on is.
-    reevaluated: bool,
+    /// The values the candidate received, by template or context variable,
+    /// from the version delivered and from those the session was re-evaluated
+    /// against before the one it runs with, the first where two differ;
+    /// `None` until the session is re-evaluated.
+    received: Option<BTreeMap<Identifier, VariableValue>>,
     /// The values of the template variables that hold the pattern of a
     /// `qti-pattern-match`, compiled when they are set, so that no
     /// evaluation compiles one; a variable whose value is no pattern the
@@ -187,7 +198,7 @@ impl ItemSession {
             &BTreeMap::new(),
             BTreeMap::new(),
             VariableValue::Null,
-            content.context_defaults(),
+            BTreeMap::new(),
         )
     }
 
@@ -196,37 +207,6 @@ impl ItemSession {
     /// as those of the item's reference in a test (QTI 3.0.1 information
     /// model, section 3.3.1), which replace the declared defaults of those
     /// variables.
-    ///
-    /// ```
-    /// use std::collections::BTreeMap;
-    /// use provatia_qti::{AssessmentItem, Identifier, Single, VariableValue};
-    /// use provatia_qti_runtime::{Context, ItemContent, ItemSession, ItemSetup};
-    ///
-    /// let content = ItemContent::new(AssessmentItem::read(r#"
-    ///     <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
-    ///         identifier="orbits" title="Orbits" time-dependent="false">
-    ///       <qti-context-declaration identifier="LEVEL" cardinality="single" base-type="integer"/>
-    ///       <qti-template-declaration identifier="A" cardinality="single" base-type="integer">
-    ///         <qti-default-value><qti-value>3</qti-value></qti-default-value>
-    ///       </qti-template-declaration>
-    ///     </qti-assessment-item>"#)?)?;
-    /// let (a, level) = (Identifier::from_static("A"), Identifier::from_static("LEVEL"));
-    /// let integer = |value| VariableValue::Single(Single::Integer(value));
-    /// let session = ItemSession::with_setup(&content, ItemSetup {
-    ///     seed: 1,
-    ///     context: Context {
-    ///         candidate_identifier: Some("candidate-17".to_owned()),
-    ///         variables: BTreeMap::from([(level.clone(), integer(2))]),
-    ///         ..Context::default()
-    ///     },
-    ///     template_defaults: BTreeMap::from([(a.clone(), integer(5))]),
-    ///     validate_responses: false,
-    ///     max_attempts: 1,
-    /// })?;
-    /// assert_eq!(session.variable(&a), Some(integer(5)));
-    /// assert_eq!(session.variable(&level), Some(integer(2)));
-    /// # Ok::<(), Box<dyn std::error::Error>>(())
-    /// ```
     ///
     /// # Errors
     ///
@@ -249,7 +229,7 @@ impl ItemSession {
             defaults.insert(identifier, value);
         }
         let qti_context = setup.context.qti_context();
-        let mut contexts = content.context_defaults();
+        let mut contexts = BTreeMap::new();
         for (identifier, value) in setup.context.variables {
             let declaration = content
                 .context_declaration(&identifier)
@@ -281,8 +261,8 @@ impl ItemSession {
     /// template variables the item declares, with their cardinality and base
     /// type; the `validate_responses` and `max_attempts` of the item's
     /// session control, as [`ItemSetup`] gives them; and the context
-    /// `qti_context` and `contexts`, the value of each context variable the
-    /// item declares, give.
+    /// `qti_context` and `contexts`, the values supplied for context
+    /// variables the item declares, give.
     pub(crate) fn in_test(
         content: &ItemContent,
         seed: u64,
@@ -336,6 +316,8 @@ impl ItemSession {
             interacting_since: None,
             stopped_interacting: None,
             duration: Duration::ZERO,
+            since_attempt: Duration::ZERO,
+            further_attempts: 0,
             choice_orders: shuffle::orders(content.shufflables(), &random),
             externally_scored: BTreeSet::new(),
             engine_outcomes: BTreeMap::new(),
@@ -346,12 +328,13 @@ impl ItemSession {
             random: random.state(),
             qti_context,
             contexts,
+            context_defaults: content.context_defaults(),
             validate_responses: false,
             max_attempts: 1,
             comment: None,
             ended_attempt: None,
             seed,
-            reevaluated: false,
+            received: None,
             patterns: BTreeMap::new(),
         };
         session.templates = content
@@ -386,6 +369,14 @@ impl ItemSession {
     #[must_use]
     pub fn between_attempts(&self) -> bool {
         self.ended_attempt.is_some()
+    }
+
+    /// Whether the candidate is at an item whose responses are not
+    /// submitted: at an attempt that has not ended, or after one that did
+    /// not count (interpretation INT-028).
+    #[must_use]
+    pub fn awaits_submission(&self) -> bool {
+        self.state == ItemState::Interacting && self.ended_attempt != Some(AttemptEnd::Counted)
     }
 
     /// The built-in variable `duration`: the time spent interacting with
@@ -546,15 +537,16 @@ impl ItemSession {
     /// Whether the session was re-evaluated against another version of its
     /// item.
     pub(crate) fn reevaluated(&self) -> bool {
-        self.reevaluated
+        self.received.is_some()
     }
 
     /// Whether the candidate has given a response: a response variable holds
     /// a value other than NULL that does not match its default (QTI 3.0.1
     /// information model, section 7.19.6), a container in any order. The
     /// `false` an attempt's end gives the variable of an end attempt
-    /// interaction the candidate did not choose is no response
-    /// (interpretation INT-083).
+    /// interaction the candidate did not choose is no response, nor is the
+    /// `true` of one that does not count the attempt (interpretation
+    /// INT-083).
     #[must_use]
     pub fn responded(&self, content: &ItemContent) -> bool {
         self.held(content).any(|(identifier, value)| {
@@ -608,18 +600,20 @@ impl ItemSession {
     }
 
     /// The response variables that hold a value other than NULL, but for that
-    /// of an end attempt interaction the candidate did not choose.
+    /// of an end attempt interaction that the candidate did not choose, or
+    /// that ended an attempt which does not count.
     fn held<'s>(
         &'s self,
         content: &'s ItemContent,
     ) -> impl Iterator<Item = (&'s Identifier, &'s VariableValue)> {
-        self.responses.iter().filter(|(identifier, value)| {
-            if content.ends_attempt(identifier) {
-                **value == VariableValue::Single(Single::Boolean(true))
-            } else {
-                !value.is_null()
-            }
-        })
+        self.responses.iter().filter(
+            |(identifier, value)| match content.interaction(identifier) {
+                Some(Interaction::EndAttempt(end)) => {
+                    end.counts() && **value == VariableValue::Single(Single::Boolean(true))
+                }
+                _ => !value.is_null(),
+            },
+        )
     }
 }
 

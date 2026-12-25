@@ -22,7 +22,7 @@ const IN_ROOMS: ExaminationInFull = {
   admitted_by: "invigilator",
   results_released: "by_staff",
   entries: 30,
-  rooms: ["Lab 2"],
+  rooms: [{ name: "Lab 2", entries: 20 }],
 };
 
 /** What reaches every room, as its page names it in either state. */
@@ -75,6 +75,62 @@ test.for(["draft", "published"] as const)(
     expect(texts.includes(WORDS.accessCodes)).toBe(state === "published");
   },
 );
+
+/** platform/staff-interface/examinations#Examination of multiple choice alone */
+test("an examination leads to its marking and its cohort scores where it has any", async () => {
+  const me: Reach = {
+    assignments: [],
+    roles: ["administrator"],
+    scopes: [
+      "content:read",
+      "examinations:read",
+      "examinations:write",
+      "marks:write",
+      "results:read",
+    ],
+  };
+  const rowsOf = async (has: Partial<ExaminationInFull>) => {
+    answerRequests((path) =>
+      path === "/v1/examinations/exm_1"
+        ? { ...IN_ROOMS, rooms: [], state: "published", ...has }
+        : { data: [] },
+    );
+    const { host } = showScreen(<ExaminationScreen id="exm_1" me={me} />);
+    await expect.poll(() => host.querySelector("li")).not.toBeNull();
+    return [...host.querySelectorAll("li")].map(
+      ({ textContent }) => textContent,
+    );
+  };
+  const marking = `${EXAMINATIONS.marking.title}4`;
+
+  const without = await rowsOf({ responses_to_mark: 0, cohort_scores: [] });
+  expect(without).toEqual([
+    EXAMINATIONS.rooms.title,
+    WORDS.accessCodes,
+    EXAMINATIONS.results.title,
+    WORDS.settings,
+  ]);
+  const held = await rowsOf({
+    responses_to_mark: 4,
+    cohort_scores: [
+      {
+        method: "standardised",
+        source: "SCORE",
+        target: "SCALED",
+        mean: 500,
+        standard_deviation: 100,
+      },
+    ],
+  });
+  expect(held).toEqual([
+    EXAMINATIONS.rooms.title,
+    WORDS.accessCodes,
+    marking,
+    EXAMINATIONS.results.title,
+    WORDS.cohortScores,
+    WORDS.settings,
+  ]);
+});
 
 test("someone assigned to the whole examination is offered its settings and its publication", async () => {
   const texts = await offered("draft", assignedTo(null));

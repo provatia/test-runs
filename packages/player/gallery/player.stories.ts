@@ -232,6 +232,7 @@ serveAttempt(COMPLETED, {
   review: {
     ...status("completed"),
     asset_urls_valid_seconds: 5400,
+    result_status: "final",
     review_policy: "responses",
     test_feedback: [],
     not_presented: [],
@@ -285,10 +286,10 @@ const IN_ITS_PARTS =
 /**
  * `<provatia-player>` opens the attempt its candidate session token is for,
  * from the kernel its `base-url` names, and shows it with the other public
- * components: the item, the navigation, the progress, the page before the
- * end, the timers, the toolbar, the save indicator, the notices, the comment,
- * and, once the attempt is completed, the review. The stories open their attempts from a stand-in
- * of the kernel, which saves nothing.
+ * components: the item, the navigation, the progress, the page before the end,
+ * the timers, the toolbar, the save indicator, the notices, the comment, and,
+ * once the attempt is completed, the review. The stories open their attempts
+ * from a stand-in of the kernel, which saves nothing.
  */
 const META: Meta<Arguments> = {
   title: "Shell/Player",

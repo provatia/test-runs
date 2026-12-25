@@ -128,21 +128,31 @@ function printedDay(instant: string, language: Language): string {
   });
 }
 
-/**
- * The lines of the time from `from` to `to` for what is printed and read on
- * another day, with its weekday, its date, and the time zone.
- */
+/** A window as it is printed, and read on another day. */
+interface PrintedWindow {
+  /** What its two times share: their day, if it is one, and the time zone. */
+  readonly day: string;
+  readonly from: string;
+  readonly to: string;
+}
+
+/** The time from `from` to `to` as it is printed, each day with its weekday. */
 export function printedWindow(
   from: string,
   to: string,
   language: Language,
-): readonly string[] {
-  const day = (instant: string) => printedDay(instant, language);
-  const start = shownClock(from, language);
-  const end = shownClock(to, language);
-  return day(from) === day(to)
-    ? [day(from), `${start} – ${end}, ${localTimeZone()}`]
-    : [`${day(from)}, ${start} –`, `${day(to)}, ${end}, ${localTimeZone()}`];
+): PrintedWindow {
+  const day = printedDay(from, language);
+  const isOneDay = day === printedDay(to, language);
+  const printed = (instant: string) =>
+    isOneDay
+      ? shownClock(instant, language)
+      : `${printedDay(instant, language)}, ${shownClock(instant, language)}`;
+  return {
+    day: isOneDay ? `${day}, ${localTimeZone()}` : localTimeZone(),
+    from: printed(from),
+    to: printed(to),
+  };
 }
 
 /**

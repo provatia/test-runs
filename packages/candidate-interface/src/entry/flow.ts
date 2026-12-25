@@ -110,10 +110,16 @@ export function refusalOf(
       return { reason: "withdrawn" };
     case "attempt_limit_reached":
       return { reason: "noAttemptLeft" };
+    case "attempt_terminated":
+      return { reason: "terminated" };
     case "examination_not_open":
       return problem.opens_at === undefined
         ? { reason: "unavailable" }
-        : { reason: "notOpen", opensAt: problem.opens_at };
+        : {
+            reason: "notOpen",
+            opensAt: problem.opens_at,
+            room: problem.room,
+          };
     case "entry_moved":
       return problem.examination_title === undefined ||
         problem.opens_at === undefined
@@ -167,12 +173,16 @@ export function ask(way: Way, refusal?: EntryRefusal): void {
 }
 
 /**
- * Asks for the access code again, as the entry token has expired. What the
- * device holds of an attempt stays, for the attempt taken again.
+ * Asks for the access code again, as the entry token has expired, or for
+ * `refusal`. What the device holds of an attempt stays, for the attempt taken
+ * again.
  */
-export function askAnew(way: Way): void {
+export function askAnew(
+  way: Way,
+  refusal: EntryRefusal = { reason: "expired" },
+): void {
   way.options.storage.removeItem(ENTRY_TOKEN_KEY);
-  ask(way, { reason: "expired" });
+  ask(way, refusal);
 }
 
 /**

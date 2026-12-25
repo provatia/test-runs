@@ -12,12 +12,19 @@ pub(crate) const REMOVAL: &str = "-- Removes what no supported release uses.";
 /// schema version whose kernel may serve the database it leaves.
 const DECLARATION: &str = "INSERT INTO SCHEMA_COMPATIBILITY ";
 
-/// Whether `sql`, a migration, declares an earlier schema version
-/// compatible, by a statement of its own.
-pub(crate) fn declares_compatibility(sql: &str) -> bool {
-    statements(sql)
-        .iter()
-        .any(|statement| statement.to_ascii_uppercase().starts_with(DECLARATION))
+/// Whether the migration `sql` of the file `name` declares an earlier schema
+/// version compatible with its own, the number its name begins with, by a
+/// statement of its own.
+pub(crate) fn declares_compatibility(name: &str, sql: &str) -> bool {
+    let version = name
+        .split('_')
+        .next()
+        .unwrap_or(name)
+        .trim_start_matches('0');
+    statements(sql).iter().any(|statement| {
+        statement.to_ascii_uppercase().starts_with(DECLARATION)
+            && statement.contains(&format!(" VALUES ({version}, "))
+    })
 }
 
 /// The statements of `sql`, a migration, that are not of a form known to
@@ -27,16 +34,16 @@ pub(crate) fn declares_compatibility(sql: &str) -> bool {
 /// - creating a table, a view, or a function, never replacing one, and any
 ///   change to a table or a view the migration creates;
 /// - adding to another table one column, nullable or with a default;
-/// - an index that is not unique, a policy that is not restrictive, a
-///   trigger running a function the migration creates, and a comment;
+/// - a policy that is not restrictive, a trigger running a function the
+///   migration creates, and a comment;
 /// - a grant, the revocation of what the migration granted or of a right
 ///   on a function it creates, and a new owner of such a function;
-/// - the declaration of compatibility.
+/// - the migration's own time limit, and the declaration of compatibility.
 ///
-/// Anything else, such as an update, a deletion, a constraint or a unique
-/// index on an existing table, a new value of an enumerated type, or a
-/// block of procedural code, is refused, since the check cannot tell that
-/// it is safe.
+/// Anything else, such as an update, a deletion, a constraint on an existing
+/// table, an index on one, whose rows nobody writes while it is built, a new
+/// value of an enumerated type, or a block of procedural code, is refused,
+/// since the check cannot tell that it is safe.
 pub(crate) fn statements_not_known_safe(sql: &str) -> Vec<String> {
     if opening_comment(sql).any(|line| line == REMOVAL) {
         return Vec::new();
@@ -65,8 +72,10 @@ pub(crate) fn released_changes(
         }
     }
     for (name, text) in current {
-        if !released.contains_key(name) && !declares_compatibility(text) {
-            changes.push(format!("{name} declares no compatibility"));
+        if !released.contains_key(name) && !declares_compatibility(name, text) {
+            changes.push(format!(
+                "{name} declares no version compatible with its own"
+            ));
         }
     }
     changes
@@ -105,7 +114,7 @@ impl Made {
                 self.functions.insert(name_at(&words, 2));
                 true
             }
-            ["CREATE", "UNIQUE", "INDEX", ..] => on_made,
+            ["CREATE", "INDEX", ..] | ["CREATE", "UNIQUE", "INDEX", ..] => on_made,
             ["CREATE", "POLICY", ..] => !keywords.contains(&"RESTRICTIVE") || on_made,
             ["CREATE", "TRIGGER", ..] => {
                 after("FUNCTION").is_some_and(|function| self.functions.contains(&function))
@@ -122,7 +131,9 @@ impl Made {
                     .insert(((*schema).to_owned(), (*role).to_owned()));
                 true
             }
-            ["CREATE", "INDEX", ..] | ["COMMENT", "ON", ..] | ["GRANT", ..] => true,
+            ["COMMENT", "ON", ..] | ["GRANT", ..] | ["SET", "LOCAL", "STATEMENT_TIMEOUT", ..] => {
+                true
+            }
             ["REVOKE", "CREATE", "ON", "SCHEMA", schema, "FROM", role] => self
                 .schema_grants
                 .contains(&((*schema).to_owned(), (*role).to_owned())),
@@ -134,16 +145,19 @@ impl Made {
     }
 
     /// Whether every function `statement`, as `upper` in upper case, names
-    /// between `FUNCTION` and `end` was made by the migration.
+    /// between `FUNCTION` and `end`, without its arguments, was made by the
+    /// migration.
     fn made_functions(&self, upper: &str, statement: &str, end: &str) -> bool {
         let (Some(start), Some(end)) = (upper.find(" FUNCTION "), upper.rfind(end)) else {
             return false;
         };
-        let named = functions_named(statement.get(start + " FUNCTION ".len()..end).unwrap_or(""));
-        !named.is_empty()
-            && named
-                .iter()
-                .all(|function| self.functions.contains(function))
+        statement
+            .get(start + " FUNCTION ".len()..end)
+            .is_some_and(|named| {
+                named
+                    .split(',')
+                    .all(|function| self.functions.contains(&name_at(&[function.trim()], 0)))
+            })
     }
 }
 
@@ -184,37 +198,6 @@ fn name_at(words: &[&str], index: usize) -> String {
     let name = words.get(skipped).copied().unwrap_or("");
     let name = name.split('(').next().unwrap_or(name);
     name.rsplit('.').next().unwrap_or(name).to_ascii_lowercase()
-}
-
-/// The names, in lower case, of the functions `listed` names, each followed
-/// by its arguments and separated by commas.
-fn functions_named(listed: &str) -> Vec<String> {
-    let mut names = Vec::new();
-    let mut depth: usize = 0;
-    let mut name = String::new();
-    for character in listed.chars() {
-        match character {
-            '(' => {
-                if depth == 0 {
-                    let found = name.trim();
-                    names.push(
-                        found
-                            .rsplit('.')
-                            .next()
-                            .unwrap_or(found)
-                            .to_ascii_lowercase(),
-                    );
-                    name.clear();
-                }
-                depth += 1;
-            }
-            ')' => depth = depth.saturating_sub(1),
-            ',' if depth == 0 => name.clear(),
-            _ if depth == 0 => name.push(character),
-            _ => {}
-        }
-    }
-    names
 }
 
 /// The lines of the comment `sql` opens with.

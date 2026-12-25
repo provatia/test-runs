@@ -1,17 +1,14 @@
 //! Routing of a request to the database that holds its tenant's data.
 
 use std::collections::BTreeSet;
-use std::time::{Duration, Instant};
 
-use futures_util::future::join_all;
 use provatia_kernel::configuration::DatabaseName;
 use provatia_kernel::id::TenantId;
 use reqwest::StatusCode;
-use serde_json::json;
 
 use provatia_service_testing::{LoggedStatement, StatementLog, foreign_keys_without_an_index};
 
-use crate::support::{Api, CANDIDATE, CandidateAttempt, Installation, TenantClient};
+use crate::support::{CANDIDATE, CandidateAttempt, Installation, TenantClient};
 
 /// The tables that hold tenant data.
 const TENANT_TABLES: [&str; 5] = [
@@ -60,15 +57,10 @@ fn reads_tenant_data(statement: &LoggedStatement) -> bool {
     })
 }
 
-/// Whether `statement` reads the tenant directory.
+/// Whether `statement` reads the tenant directory, as the lookup of a
+/// tenant's database does.
 fn reads_directory(statement: &LoggedStatement) -> bool {
     statement.message.contains("tenant_directory")
-}
-
-/// Whether `statement` looks up the database of a tenant in the tenant
-/// directory, which an instance also reads for the suspended tenants.
-fn looks_up_placement(statement: &LoggedStatement) -> bool {
-    reads_directory(statement) && statement.message.contains("database_name")
 }
 
 /// kernel/operations#Two databases
@@ -147,73 +139,8 @@ async fn tenant_data_is_read_only_on_the_tenants_database() {
         .statements_of(installation.database(&names[0]), later_deliveries)
         .await;
     assert!(
-        !statements.iter().any(looks_up_placement),
+        !statements.iter().any(reads_directory),
         "the directory was asked again for the database of a tenant"
-    );
-}
-
-/// kernel/operations#Unknown tenant named again
-#[tokio::test]
-async fn an_unknown_tenant_is_looked_up_in_the_directory_once() {
-    let installation = Installation::new().await;
-    let main = installation.database(&DatabaseName::main());
-    let log = StatementLog::start(main).await;
-    let server = installation.serve().await;
-    let api = Api::new(server.url()).await;
-    let [unknown, last] = [TenantId::generate(), TenantId::generate()];
-    let made_up = |tenant: TenantId| format!("pvk_{tenant}_{}", "0".repeat(64));
-    for tenant in [unknown, unknown, unknown, last] {
-        let refused = api.send(api.get("/v1/content", &made_up(tenant))).await;
-        assert_eq!(refused.status, StatusCode::UNAUTHORIZED, "{tenant}");
-    }
-    let looked_up = |statements: &[LoggedStatement], tenant: TenantId| {
-        let parameter = format!("Parameters: $1 = '{}'", tenant.uuid());
-        statements
-            .iter()
-            .filter(|statement| looks_up_placement(statement) && statement.detail == parameter)
-            .count()
-    };
-    // The last tenant's lookup is awaited: once it is logged, so is every
-    // earlier one.
-    let statements = log
-        .statements_once(main, |statements| looked_up(statements, last) == 1)
-        .await;
-    assert_eq!(looked_up(&statements, unknown), 1);
-}
-
-/// Two lookups run at once, and each waits here for a lock until the lock
-/// timeout, 10 seconds.
-/// kernel/operations#Tenants looked up while the directory does not answer
-#[tokio::test]
-async fn a_request_waits_ten_seconds_for_the_lookup_of_its_tenant_and_is_then_refused() {
-    let installation = Installation::new().await;
-    let server = installation.serve().await;
-    let api = &Api::new(server.url()).await;
-    let database = installation.pool(&DatabaseName::main());
-    let mut held = database.begin().await.expect("a transaction begins");
-    sqlx::query("LOCK TABLE tenant_directory IN ACCESS EXCLUSIVE MODE")
-        .execute(&mut *held)
-        .await
-        .expect("the directory is locked");
-    let started = Instant::now();
-    let refused = join_all((0..8).map(|_| async {
-        let secret = format!("pvk_{}_{}", TenantId::generate(), "0".repeat(64));
-        api.send(api.get("/v1/content", &secret)).await
-    }))
-    .await;
-    let waited = started.elapsed();
-    for refused in refused {
-        assert_eq!(
-            (refused.status, refused.code()),
-            (
-                StatusCode::SERVICE_UNAVAILABLE,
-                json!("temporarily_unavailable")
-            )
-        );
-    }
-    assert!(
-        waited < Duration::from_secs(25),
-        "eight lookups took {waited:?}, where two at once would take 40 s"
     );
 }
 

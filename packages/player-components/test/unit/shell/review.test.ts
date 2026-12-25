@@ -104,6 +104,40 @@ test("the review shows each item read-only with the candidate's response and its
   ).toBe("Score: 0 of 1");
 });
 
+/** player/shell#Question asked in a feedback block */
+test("a feedback block that holds an interaction stays in the question, as the candidate answered it and with the correct response, and out of the explanation", async () => {
+  const element = await placeReview(
+    reviewOf([
+      {
+        item: "I1" as ItemKey,
+        number: 1,
+        markup: RED_PLANET.replace(
+          /<qti-choice-interaction.*<\/qti-choice-interaction>/u,
+          '<qti-feedback-block outcome-identifier="STEP" identifier="two" show-hide="show"><qti-content-body><p>Which planet is red?</p>$&</qti-content-body></qti-feedback-block>',
+        ),
+        stimuli: [],
+        portable_custom_interactions: [],
+        responses: { [RESPONSE]: { base: { identifier: "ChoiceA" } } },
+        correct_responses: { [RESPONSE]: { base: { identifier: "ChoiceB" } } },
+      },
+    ]),
+  );
+  const items = [
+    ...(element.shadowRoot?.querySelectorAll("provatia-item") ?? []),
+  ];
+  expect(items.map(checkedChoice)).toEqual(["ChoiceA", "ChoiceB", undefined]);
+  expect(
+    items.map((item) => [
+      bodyRoot(item).textContent.includes("Which planet is red?"),
+      bodyRoot(item).textContent.includes(EXPLANATION),
+    ]),
+  ).toEqual([
+    [true, false],
+    [true, false],
+    [false, true],
+  ]);
+});
+
 /** player/shell#Question without a correct response in review */
 test("the review shows no correct answer of a question that has none, and shows its score and its explanation", async () => {
   const element = await placeReview(

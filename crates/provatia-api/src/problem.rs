@@ -50,10 +50,9 @@ pub enum ProblemHeader {
 }
 
 /// The `Retry-After` of a 503 whose cause states no wait of its own. A
-/// service cannot foresee when its database answers again, or the kernel when
-/// it next reads the suspended tenants, which it tries every second, so it
-/// asks for the least wait in whole seconds (RFC 9110, section 10.2.3); a
-/// client lengthens its own pauses as repeats fail.
+/// service cannot foresee when its database answers again, so it asks for the
+/// least wait in whole seconds (RFC 9110, section 10.2.3); a client lengthens
+/// its own pauses as repeats fail.
 pub const UNAVAILABLE_RETRY_AFTER: Duration = Duration::from_secs(1);
 
 /// An error a `Bearer` challenge reports (RFC 6750, section 3.1).

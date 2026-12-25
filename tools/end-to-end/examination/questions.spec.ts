@@ -141,11 +141,10 @@ for (const subject of SUBJECTS) {
 
     const page = await newPage(browser);
     const requests = recordApiRequests(page);
-    const emailAddress = `author.${mark}@example.org`;
-    await joinStaff(page, {
-      link: createAdministrator(emailAddress, "Dewi Lestari"),
-      emailAddress,
-    });
+    await joinStaff(
+      page,
+      createAdministrator(`author.${mark}@example.org`, "Dewi Lestari"),
+    );
     let corrected = "";
     for (const question of questions) {
       await test.step(`write: ${question.kind}`, () =>

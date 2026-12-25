@@ -48,7 +48,8 @@ Memuat ulang halaman tidak mengubah tempat Anda. Tab atau browser baru meminta k
 2. Tunggu. Waktu Anda belum berjalan. Saat pengawas menerima Anda, halamannya berganti sendiri: "Anda boleh mulai, …."
 3. Bila halaman meminta **Token**, ketik token yang diumumkan pengawas di ruangan.
 4. Bila diminta, lakukan [uji perangkat](#uji-perangkat).
-5. Tekan **Mulai ujian**. Waktu Anda berjalan sejak itu.
+5. Baca yang ditulis halamannya: waktu Anda, jumlah soal, sampai kapan Anda boleh mulai, dan, bila ada, kapan semua berhenti.
+6. Tekan **Mulai ujian**. Waktu Anda berjalan sejak itu, kecuali halamannya menulis bahwa setiap bagian menurut jam.
 
 Bila ujiannya menerima Anda hanya dengan kode, Anda langsung ke langkah 3, dan beri tahu pemberi kode bila ada masalah.
 
@@ -98,7 +99,7 @@ Bila komputer Anda rusak, pindah ke komputer lain dan masukkan kode Anda di sana
 
 1. Setelah soal terakhir, tekan **Periksa**. Halamannya mencantumkan soal yang belum dijawab atau ditandai. **Buka** menuju satu soal; **Kembali ke soal** kembali.
 2. Tekan **Akhiri ujian**. Setelah diakhiri, jawaban tidak bisa diubah lagi.
-3. "Selesai. Semua jawaban Anda tersimpan." Tutup halamannya, atau lihat hasil Anda bila ditampilkan.
+3. "Selesai. Semua jawaban Anda tersimpan." Halamannya menampilkan hasil Anda, atau menulis kapan dan bagaimana Anda mengetahuinya, dan apakah masih ada kesempatan. Setelah itu tutup halamannya.
 
 Bila Anda tidak bisa kembali, **Akhiri ujian** muncul setelah soal terakhir. Bila ujiannya menunggu semua soal dijawab, ujian belum bisa diakhiri sebelum semuanya dijawab, dan berakhir sendiri saat waktu habis.
 
@@ -144,10 +145,11 @@ Untuk siapa pun yang diberi laporan skor, misalnya sekolah atau pemberi kerja.
 |---|---|
 | "Kodenya terdiri dari 12 huruf dan angka. Kurang … lagi." | Ketik sisa kodenya |
 | "Kode ini tidak dikenal. Periksa lagi, atau tanya pemberi kode ini." | Cocokkan tiap huruf dan angka dengan kartu login |
-| "Ujian ini dibuka pada …. Masukkan kodenya lagi saat itu." | Kembali pada waktu itu |
+| "Giliran Anda mulai …. Masukkan kodenya lagi saat itu." | Kembali pada waktu itu |
 | "Kode ini tidak dipakai lagi, karena Anda dipindahkan ke ujian lain. … Ujiannya dibuka pada …:" | Minta kode barunya kepada pemberi kode, lalu masukkan saat ujian yang disebut di situ dibuka |
-| "Anda dikeluarkan dari ujian ini. Jika Anda tidak tahu alasannya, tanya pemberi kode Anda." | Tanyakan. Bila Anda dimasukkan lagi, kode yang sama berlaku lagi, dan menampilkan hasil Anda seperti semula |
+| "Anda tidak lagi terdaftar di ujian ini. Jika Anda tidak tahu alasannya, tanya pemberi kode Anda." | Tanyakan. Bila Anda dimasukkan lagi, kode yang sama berlaku lagi, dan menampilkan hasil Anda seperti semula |
 | "Anda sudah mengerjakan ujian ini, dan jawaban Anda tersimpan." | Tidak perlu apa-apa: Anda sudah selesai. Kode yang sama menampilkan hasil Anda setelah dirilis |
+| "Ujian Anda dihentikan, dan jawaban Anda tersimpan. Anda tidak punya kesempatan lagi." | Tanyakan alasannya kepada pemberi kode. Bila keliru, Anda diberi ujian lain, dengan kode baru |
 | "Ujian ini dikerjakan di Safe Exam Browser." | Tekan **Buka Safe Exam Browser**, lalu masukkan kode Anda di sana |
 | "Sudah lebih dari 12 jam sejak kode Anda dimasukkan di sini. Masukkan lagi untuk melanjutkan." | Masukkan kodenya lagi. Ujian yang Anda tinggalkan berlanjut dari tempat terakhir, dan waktunya terus berjalan |
 | **Anda tidak diterima masuk** | Tanya pemberi kode. **Masukkan kode lagi** mencoba sekali lagi |

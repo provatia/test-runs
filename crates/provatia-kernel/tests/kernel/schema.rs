@@ -82,44 +82,43 @@ async fn apply_later_migration(pool: &PgPool, version: i64, oldest_compatible: O
     }
 }
 
-/// kernel/operations#Schema too old
+/// kernel/operations#Migration lacking in one of two databases
 #[tokio::test]
-async fn a_database_of_an_older_schema_stops_the_kernel_without_a_migration() {
+async fn a_database_that_lacks_one_of_the_kernels_migrations_stops_every_command() {
     let eu2 = eu2();
     let installation = Installation::with_databases(&[DatabaseName::main(), eu2.clone()]).await;
     let pool = installation.pool(&eu2);
-    let kernel = schema_version(&pool).await;
-    sqlx::query("DELETE FROM _sqlx_migrations WHERE version = $1")
-        .bind(kernel)
+    sqlx::query("DELETE FROM _sqlx_migrations WHERE version = 7")
         .execute(&pool)
         .await
-        .expect("the last migration is forgotten");
+        .expect("a migration before the last is forgotten");
 
-    let refusal = installation.run_refused(&["serve"]);
+    let refusal = installation.run_refused(&["tenant", "list"]);
 
-    let older = kernel - 1;
     assert!(
-        refusal.contains(&format!(
-            "database eu2: its schema version is {older}, older than this kernel's schema version {kernel}"
-        )),
+        refusal.contains(
+            "database eu2: the database lacks migration 7 of this release; apply the migrations with provatia-kernel migrate"
+        ),
         "{refusal}"
     );
-    assert_eq!(
-        schema_version(&pool).await,
-        older,
-        "no migration is applied"
-    );
+    let applied: bool =
+        sqlx::query_scalar("SELECT EXISTS (SELECT FROM _sqlx_migrations WHERE version = 7)")
+            .fetch_one(&pool)
+            .await
+            .expect("the migrations applied are read");
+    assert!(!applied, "the command applied the migration");
 }
 
-/// kernel/operations#Schema newer and not compatible
+/// kernel/operations#Later migration not declared compatible
 #[tokio::test]
-async fn a_later_schema_not_declared_compatible_stops_the_kernel() {
+async fn a_later_migration_not_declared_compatible_stops_every_command() {
     let installation = Installation::new().await;
     let pool = installation.pool(&DatabaseName::main());
     let kernel = schema_version(&pool).await;
-    let later = kernel + 1;
-    apply_later_migration(&pool, later, Some(later - 1)).await;
-    apply_later_migration(&pool, later + 1, None).await;
+    let undeclared = kernel + 2;
+    apply_later_migration(&pool, kernel + 1, Some(kernel)).await;
+    apply_later_migration(&pool, undeclared, None).await;
+    apply_later_migration(&pool, kernel + 3, Some(undeclared)).await;
 
     for command in [
         &["serve"][..],
@@ -128,8 +127,7 @@ async fn a_later_schema_not_declared_compatible_stops_the_kernel() {
         let refusal = installation.run_refused(command);
         assert!(
             refusal.contains(&format!(
-                "database main: its schema version is {}, later than this kernel's schema version {kernel}",
-                later + 1
+                "database main: the database holds migration {undeclared} of a later release"
             )),
             "{command:?}: {refusal}"
         );
@@ -150,33 +148,13 @@ async fn a_later_schema_declared_compatible_is_served() {
     kernel_process.stop().await;
 }
 
-/// A database migrated before one of the kernel's migrations was edited has
-/// the kernel's schema version and another schema, which the checksum of
-/// that migration tells.
-#[tokio::test]
-async fn a_database_migrated_by_a_migration_since_edited_stops_the_kernel() {
-    let installation = Installation::new().await;
-    let pool = installation.pool(&DatabaseName::main());
-    sqlx::query("UPDATE _sqlx_migrations SET checksum = '\\x00' WHERE version = 5")
-        .execute(&pool)
-        .await
-        .expect("the migration's checksum is changed");
-
-    let refusal = installation.run_refused(&["tenant", "list"]);
-
-    assert!(
-        refusal.contains("database main: its migration 5 is not the one this kernel embeds"),
-        "{refusal}"
-    );
-}
-
 /// A migration that declares an earlier schema version compatible only
 /// adds; one that declares none is served by no earlier kernel, and so
 /// changes nothing a running one reads.
 #[test]
 fn every_migration_declaring_compatibility_only_adds() {
     for (name, sql) in migrations() {
-        if declares_compatibility(&sql) {
+        if declares_compatibility(&name, &sql) {
             assert_eq!(
                 statements_not_known_safe(&sql),
                 Vec::<String>::new(),
@@ -255,11 +233,13 @@ fn a_change_that_breaks_the_previous_release_fails_the_check() {
         "ALTER TABLE attempts ADD COLUMN note text NOT NULL",
         "ALTER TABLE attempts ADD CONSTRAINT note_short CHECK (length(note) < 10)",
         "ALTER TABLE attempts ADD COLUMN note text, ADD COLUMN remark text",
-        "CREATE UNIQUE INDEX attempts_note ON attempts (note)",
+        "CREATE INDEX attempts_note ON attempts (note)",
         "CREATE POLICY narrow ON attempts AS RESTRICTIVE USING (false)",
-        "CREATE OR REPLACE FUNCTION provatia_claim_job(claimed_at timestamptz, lease interval) \
+        "CREATE OR REPLACE FUNCTION provatia_claim_bulk_jobs(claimed_at timestamptz, lease interval) \
          RETURNS void LANGUAGE sql AS $$ SELECT $$",
         "REVOKE SELECT ON attempts FROM provatia_tenant",
+        "REVOKE ALL ON FUNCTION provatia_claim_bulk_jobs FROM PUBLIC",
+        "ALTER FUNCTION provatia_claim_bulk_jobs OWNER TO provatia_metrics",
         "UPDATE attempts SET note = ''",
         "DELETE FROM attempts",
         "TRUNCATE attempts",
@@ -287,17 +267,17 @@ fn what_leaves_the_previous_release_working_passes_the_check() {
                ALTER TABLE notes ENABLE ROW LEVEL SECURITY;\n\
                ALTER TABLE attempts ADD COLUMN remark text;\n\
                ALTER TABLE attempts ADD COLUMN reviewed boolean NOT NULL DEFAULT false;\n\
-               CREATE INDEX attempts_remark ON attempts (remark);\n\
+               SET LOCAL statement_timeout = '10min';\n\
                CREATE POLICY metrics ON notes FOR SELECT TO provatia_metrics USING (true);\n\
                CREATE FUNCTION provatia_notes() RETURNS bigint LANGUAGE sql\n\
                    AS $$ SELECT count(*) FROM public.notes; DELETE FROM public.notes $$;\n\
                CREATE TRIGGER noted BEFORE INSERT ON attempts\n\
                    FOR EACH ROW EXECUTE FUNCTION provatia_notes();\n\
                GRANT CREATE ON SCHEMA public TO provatia_metrics;\n\
-               ALTER FUNCTION provatia_notes() OWNER TO provatia_metrics;\n\
+               ALTER FUNCTION provatia_notes OWNER TO provatia_metrics;\n\
                REVOKE CREATE ON SCHEMA public FROM provatia_metrics;\n\
-               REVOKE ALL ON FUNCTION provatia_notes() FROM PUBLIC;\n\
-               GRANT EXECUTE ON FUNCTION provatia_notes() TO provatia_directory;\n\
+               REVOKE ALL ON FUNCTION provatia_notes FROM PUBLIC;\n\
+               GRANT EXECUTE ON FUNCTION provatia_notes TO provatia_directory;\n\
                COMMENT ON TABLE notes IS 'DROP nothing; RENAME nothing';\n";
     assert_eq!(statements_not_known_safe(sql), Vec::<String>::new());
 }
@@ -355,13 +335,19 @@ fn a_released_migration_changed_or_a_later_one_undeclared_is_found() {
             "0004_d.sql".to_owned(),
             "CREATE TABLE d (x int);".to_owned(),
         ),
+        (
+            "0005_e.sql".to_owned(),
+            "INSERT INTO schema_compatibility (version, oldest_compatible_version) VALUES (3, 2);"
+                .to_owned(),
+        ),
     ]);
     assert_eq!(
         released_changes(&released, &current),
         [
             "0001_a.sql changed since its release",
             "0002_b.sql is gone since its release",
-            "0004_d.sql declares no compatibility",
+            "0004_d.sql declares no version compatible with its own",
+            "0005_e.sql declares no version compatible with its own",
         ]
     );
 }

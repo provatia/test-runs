@@ -37,7 +37,7 @@
               "quote": "Digital delivery and large item banks reduce the risk further by ensuring no two test takers see the same questions."
             }
           ],
-          "demands": ["item-exposure-limit"]
+          "demands": ["form-to-blueprint-recorded"]
         }
       ]
     },

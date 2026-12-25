@@ -29,9 +29,16 @@ pub(crate) use responses::{
     NO_CONFIRMED_ADMINISTRATOR, RECORD_NOT_ASSIGNED, ROOMS_NOT_ASSIGNED, describe_problems,
 };
 
-/// The title of an examination a problem names.
+/// When and where the candidate of an access code that admits nobody now may
+/// enter.
 #[derive(Debug)]
-struct Titled(String);
+struct Opening {
+    opens_at: OffsetDateTime,
+    /// The title of the examination the entry was moved to.
+    examination_title: Option<String>,
+    /// The room of an entry whose code comes too early, if it has one.
+    room: Option<String>,
+}
 
 /// The attempts a problem names.
 #[derive(Debug)]
@@ -46,12 +53,9 @@ pub(crate) struct ApiError {
     /// What references content a deletion would remove, boxed so that
     /// every other problem, which names none, stays small.
     referenced_by: Option<Box<ReferencedBy>>,
-    /// When the examination opens, for an access code entered before, or
-    /// the examination an entry was moved to.
-    opens_at: Option<OffsetDateTime>,
-    /// The title of the examination an entry was moved to, boxed so that
-    /// every other problem, which names none, stays small.
-    examination_title: Option<Box<Titled>>,
+    /// When and where an access code will admit its candidate, boxed so that
+    /// every other problem, which tells neither, stays small.
+    opening: Option<Box<Opening>>,
     /// Where to read the event log on, for a position whose next events are
     /// deleted, boxed as `configuration` is.
     #[expect(
@@ -84,8 +88,7 @@ impl ApiError {
             detail: detail.into(),
             errors: Vec::new(),
             referenced_by: None,
-            opens_at: None,
-            examination_title: None,
+            opening: None,
             position: None,
             configuration: None,
             attempts: None,
@@ -102,14 +105,19 @@ impl ApiError {
         }
     }
 
-    /// The refusal of an access code, with `detail`, of an examination that
-    /// opens at `opens_at`.
+    /// The refusal of an access code, with `detail`, of an entry, in `room`
+    /// if it has one, whose candidate may enter from `opens_at`.
     pub(crate) fn examination_not_open(
         detail: impl Into<String>,
         opens_at: OffsetDateTime,
+        room: Option<String>,
     ) -> Self {
         Self {
-            opens_at: Some(opens_at),
+            opening: Some(Box::new(Opening {
+                opens_at,
+                examination_title: None,
+                room,
+            })),
             ..Self::new(Code::ExaminationNotOpen, detail)
         }
     }
@@ -118,8 +126,11 @@ impl ApiError {
     /// titled `title`, which opens at `opens_at`.
     pub(crate) fn entry_moved(title: &str, opens_at: OffsetDateTime) -> Self {
         Self {
-            opens_at: Some(opens_at),
-            examination_title: Some(Box::new(Titled(title.to_owned()))),
+            opening: Some(Box::new(Opening {
+                opens_at,
+                examination_title: Some(title.to_owned()),
+                room: None,
+            })),
             ..Self::new(
                 Code::EntryMoved,
                 "the entry was moved to another examination, whose access code its candidate is given",
@@ -249,6 +260,14 @@ impl ApiError {
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
         let status = self.code.status();
+        let (opens_at, examination_title, room) =
+            self.opening.map_or((None, None, None), |opening| {
+                (
+                    Some(opening.opens_at),
+                    opening.examination_title,
+                    opening.room,
+                )
+            });
         let document = Problem {
             kind: "about:blank",
             title: status.canonical_reason().unwrap_or("Error"),
@@ -257,8 +276,9 @@ impl IntoResponse for ApiError {
             detail: self.detail,
             errors: self.errors,
             referenced_by: self.referenced_by.map(|referenced_by| *referenced_by),
-            opens_at: self.opens_at,
-            examination_title: self.examination_title.map(|title| title.0.into_boxed_str()),
+            opens_at,
+            examination_title,
+            room,
             position: self.position.map(|position| *position),
             configuration: self.configuration.map(|configuration| *configuration),
             attempts: self.attempts.map_or_else(Vec::new, |attempts| attempts.0),
@@ -440,6 +460,9 @@ pub(crate) enum Code {
     ExaminationNotPublished,
     /// The examination is not closed, and the operation needs it closed.
     ExaminationNotClosed,
+    /// A candidate in the room may still start an attempt, or has not
+    /// finished one, and the operation needs the room to be over.
+    RoomNotFinished,
     /// An attempt of the entry has a result that awaits a mark or a cohort
     /// score, or is in progress, so its results are not released; or, of a
     /// computation of cohort scores, an attempt awaits a mark.
@@ -475,6 +498,8 @@ pub(crate) enum Code {
     /// The entry has no open attempt, and has made as many attempts as the
     /// examination allows.
     AttemptLimitReached,
+    /// Staff terminated the entry's last attempt, so it makes no other.
+    AttemptTerminated,
     /// The entry is not waiting for admission.
     EntryNotWaiting,
     /// The entry is waiting for admission, and the operation needs it not
@@ -643,6 +668,7 @@ impl Code {
             | Self::AdmissionClosed
             | Self::ExaminationNotPublished
             | Self::ExaminationNotClosed
+            | Self::RoomNotFinished
             | Self::ResultNotFinal
             | Self::CohortScoringInProgress
             | Self::NoCohortScores
@@ -655,6 +681,7 @@ impl Code {
             | Self::ConfigurationNotServed
             | Self::NoQuitPassword
             | Self::AttemptLimitReached
+            | Self::AttemptTerminated
             | Self::EntryNotWaiting
             | Self::EntryWaiting
             | Self::AttemptOpen
@@ -750,8 +777,9 @@ pub(crate) struct Problem {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     referenced_by: Option<ReferencedBy>,
-    /// With `examination_not_open`: when the examination opens; with
-    /// `entry_moved`, when the examination the entry was moved to opens.
+    /// With `examination_not_open`: from when the access code is accepted,
+    /// the hours of the entry's room, or else the examination's; with
+    /// `entry_moved`, the same of the entry it was moved to.
     #[serde(
         with = "time::serde::rfc3339::option",
         skip_serializing_if = "Option::is_none"
@@ -761,8 +789,12 @@ pub(crate) struct Problem {
     /// With `entry_moved`: the title of the examination the entry was moved
     /// to.
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[schema(value_type = String, required = false, nullable = false)]
-    examination_title: Option<Box<str>>,
+    #[schema(required = false, nullable = false)]
+    examination_title: Option<String>,
+    /// With `examination_not_open`: the room of the entry, if it has one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    room: Option<String>,
     /// With `position_expired`: the position of the last event of the log,
     /// to read after once the resources are read again.
     #[serde(skip_serializing_if = "Option::is_none")]

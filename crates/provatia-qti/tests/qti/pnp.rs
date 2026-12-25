@@ -5,8 +5,7 @@
 use std::fs;
 
 use provatia_qti::pnp::{
-    AdditionalTestingTime, DeclaredTime, PnpDocument, PnpEntry, SetMember, Support, SupportName,
-    TimeMultiplier,
+    AdditionalTestingTime, DeclaredTime, PnpDocument, PnpEntry, Support, TimeMultiplier,
 };
 use provatia_qti::{ExtensionAttribute, ExtensionElement, ExtensionNode, Lexical, Location};
 
@@ -20,13 +19,13 @@ const GUIDE_NAMESPACE: &str = "http://www.imsglobal.org/xsd/qtiv3p0/imsafa3p0pnp
 /// What reading an example of the guide gives.
 enum Outcome {
     /// The example passes the round-trip check, and its output validates
-    /// against the profile's XSD.
-    Valid,
-    /// The example passes the round-trip check. It holds an extension
-    /// element, which the profile's XSD validates strictly, and the schema
-    /// of its namespace is not among the fetched sources, so its output is
-    /// not validated.
-    Extended,
+    /// against the profile's XSD. These supports, which it assigns in no
+    /// support set, are active from the start, and no other is named.
+    Valid(&'static [&'static str]),
+    /// As [`Outcome::Valid`], but for the validation: the example holds an
+    /// extension element, which the profile's XSD validates strictly, and
+    /// the schema of its namespace is not among the fetched sources.
+    Extended(&'static [&'static str]),
     /// The example is rejected with these diagnostics, each as its line,
     /// its column, and its message.
     Rejected(&'static [&'static str]),
@@ -48,7 +47,7 @@ struct GuideExample {
 const GUIDE_EXAMPLES: [GuideExample; 42] = [
     GuideExample {
         section: "5. Accessibility and Accommodations",
-        outcome: Outcome::Valid,
+        outcome: Outcome::Valid(&["linguistic-guidance"]),
     },
     GuideExample {
         section: "5. Accessibility and Accommodations",
@@ -56,23 +55,23 @@ const GUIDE_EXAMPLES: [GuideExample; 42] = [
     },
     GuideExample {
         section: "5.1.1 Alternative Text",
-        outcome: Outcome::Valid,
+        outcome: Outcome::Valid(&["alternative-text"]),
     },
     GuideExample {
         section: "5.1.2 Long Description",
-        outcome: Outcome::Valid,
+        outcome: Outcome::Valid(&["long-description"]),
     },
     GuideExample {
         section: "5.1.3 Captions",
-        outcome: Outcome::Valid,
+        outcome: Outcome::Valid(&["captions"]),
     },
     GuideExample {
         section: "5.1.4 Audio Descriptions of Video",
-        outcome: Outcome::Valid,
+        outcome: Outcome::Valid(&["audio-description"]),
     },
     GuideExample {
         section: "5.1.5 Transcript",
-        outcome: Outcome::Valid,
+        outcome: Outcome::Valid(&["transcript"]),
     },
     GuideExample {
         section: "5.2.1 Spoken",
@@ -103,43 +102,43 @@ const GUIDE_EXAMPLES: [GuideExample; 42] = [
     },
     GuideExample {
         section: "5.2.1.7 Spoken: link-indication",
-        outcome: Outcome::Valid,
+        outcome: Outcome::Valid(&["spoken", "additional-testing-time"]),
     },
     GuideExample {
         section: "5.2.4 Additional Testing Time",
-        outcome: Outcome::Valid,
+        outcome: Outcome::Valid(&["additional-testing-time"]),
     },
     GuideExample {
         section: "5.2.4 Additional Testing Time",
-        outcome: Outcome::Valid,
+        outcome: Outcome::Valid(&["additional-testing-time"]),
     },
     GuideExample {
         section: "5.2.4 Additional Testing Time",
-        outcome: Outcome::Valid,
+        outcome: Outcome::Valid(&["additional-testing-time"]),
     },
     GuideExample {
         section: "5.2.5 Hazard Avoidance",
-        outcome: Outcome::Valid,
+        outcome: Outcome::Valid(&[]),
     },
     GuideExample {
         section: "5.2.6.1 Item Translation",
-        outcome: Outcome::Valid,
+        outcome: Outcome::Valid(&["item-translation"]),
     },
     GuideExample {
         section: "5.2.6.2 Keyword Translation",
-        outcome: Outcome::Valid,
+        outcome: Outcome::Valid(&["keyword-translation"]),
     },
     GuideExample {
         section: "5.2.6.3 Language of Interface",
-        outcome: Outcome::Valid,
+        outcome: Outcome::Valid(&["language-of-interface"]),
     },
     GuideExample {
         section: "5.1.2.4 Sign Language",
-        outcome: Outcome::Valid,
+        outcome: Outcome::Valid(&["sign-language"]),
     },
     GuideExample {
         section: "5.2.7.1 Additional Directions",
-        outcome: Outcome::Valid,
+        outcome: Outcome::Valid(&["additional-directions"]),
     },
     GuideExample {
         section: "5.2.7.2 Braille Supplemental Content",
@@ -150,23 +149,23 @@ const GUIDE_EXAMPLES: [GuideExample; 42] = [
     },
     GuideExample {
         section: "5.2.7.3 Glossary",
-        outcome: Outcome::Valid,
+        outcome: Outcome::Valid(&["glossary-on-screen"]),
     },
     GuideExample {
         section: "5.2.7.4 Keyboard Directions",
-        outcome: Outcome::Valid,
+        outcome: Outcome::Valid(&["keyboard-directions"]),
     },
     GuideExample {
         section: "5.2.7.5 Linguistic Guidance",
-        outcome: Outcome::Valid,
+        outcome: Outcome::Valid(&["linguistic-guidance"]),
     },
     GuideExample {
         section: "5.2.8.1 Simplified Graphics",
-        outcome: Outcome::Valid,
+        outcome: Outcome::Valid(&["simplified-graphics"]),
     },
     GuideExample {
         section: "5.2.8.2 Simplified Language Portions",
-        outcome: Outcome::Valid,
+        outcome: Outcome::Valid(&["simplified-language-portions"]),
     },
     GuideExample {
         section: "5.2.8.4 Tactile (file)",
@@ -177,35 +176,35 @@ const GUIDE_EXAMPLES: [GuideExample; 42] = [
     },
     GuideExample {
         section: "5.2.9.1 High Contrast",
-        outcome: Outcome::Valid,
+        outcome: Outcome::Valid(&["high-contrast"]),
     },
     GuideExample {
         section: "5.2.9.2 Input Requirements Specific to the Candidate",
-        outcome: Outcome::Valid,
+        outcome: Outcome::Valid(&["input-requirements"]),
     },
     GuideExample {
         section: "5.2.9.3 Keyword Emphasis",
-        outcome: Outcome::Valid,
+        outcome: Outcome::Valid(&["keyword-emphasis"]),
     },
     GuideExample {
         section: "5.2.9.4 Answer Masking",
-        outcome: Outcome::Valid,
+        outcome: Outcome::Valid(&["answer-masking"]),
     },
     GuideExample {
         section: "5.12.9.5 Layout Single Column",
-        outcome: Outcome::Valid,
+        outcome: Outcome::Valid(&["layout-single-column"]),
     },
     GuideExample {
         section: "5.2.9.7 Text Appearance",
-        outcome: Outcome::Valid,
+        outcome: Outcome::Valid(&["text-appearance"]),
     },
     GuideExample {
         section: "5.2.10 On-screen Tools",
-        outcome: Outcome::Valid,
+        outcome: Outcome::Valid(&["dictionary-on-screen", "thesaurus-on-screen"]),
     },
     GuideExample {
         section: "5.2.11 Physical Environment Supports",
-        outcome: Outcome::Valid,
+        outcome: Outcome::Valid(&[]),
     },
     GuideExample {
         section: "5.3.1 Activate-as-option-set",
@@ -221,7 +220,7 @@ const GUIDE_EXAMPLES: [GuideExample; 42] = [
     },
     GuideExample {
         section: "5.4 Custom Supports: Extending PNP",
-        outcome: Outcome::Extended,
+        outcome: Outcome::Extended(&["ext:kxztesting-illustrated-glossary-on-screen"]),
     },
     GuideExample {
         section: "5.5 Bulk PNP Files",
@@ -407,8 +406,25 @@ fn guide_example(number: usize) -> String {
     fs::read_to_string(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()))
 }
 
+/// The supports that `document`, the text of a PNP document, makes active,
+/// offers, and prohibits, by their names.
+fn named(document: &str) -> [Vec<String>; 3] {
+    fn names<T: ToString>(supports: &[T]) -> Vec<String> {
+        supports.iter().map(ToString::to_string).collect()
+    }
+    let document = PnpDocument::read(document).expect("the document reads");
+    let supports = document.named_supports();
+    [
+        names(&supports.active),
+        names(&supports.offered),
+        names(&supports.prohibited),
+    ]
+}
+
 /// The test of interpretation INT-007 of the conformance suite.
 /// The test of interpretation INT-008 of the conformance suite.
+/// The test of interpretation INT-023 of the conformance suite.
+/// The test of interpretation INT-025 of the conformance suite.
 /// qti/content-model#Read, write, read
 /// qti/content-model#Output is schema-valid
 #[test]
@@ -430,13 +446,15 @@ fn the_pnp_examples_of_the_guide_read_as_their_table_states() {
         );
         let input = guide_example(number).replace(GUIDE_NAMESPACE, support::PNP);
         match example.outcome {
-            Outcome::Valid => {
+            Outcome::Valid(active) => {
                 let output =
                     support::round_trip(&name, &input, PnpDocument::read, PnpDocument::to_xml);
+                assert_eq!(named(&input), [active, &[], &[]], "{name}");
                 written.push((name, output));
             }
-            Outcome::Extended => {
+            Outcome::Extended(active) => {
                 support::round_trip(&name, &input, PnpDocument::read, PnpDocument::to_xml);
+                assert_eq!(named(&input), [active, &[], &[]], "{name}");
             }
             Outcome::Rejected(expected) => {
                 assert_eq!(
@@ -742,38 +760,50 @@ fn values_are_checked_against_their_types() {
 
 /// The test of interpretation INT-023 of the conformance suite.
 /// The test of interpretation INT-025 of the conformance suite.
+/// qti/content-inspection#Support assigned in no support set
+/// qti/content-inspection#Support assigned and offered
 #[test]
-fn the_named_supports_leave_a_prohibited_support_in_the_prohibit_set_alone() {
-    let document = PnpDocument::read(&support::pnp_document(concat!(
-        "  <sign-language xml:lang=\"ase\"/>\n",
-        "  <activate-at-initialization-set xmlns:kxz=\"https://example.org/kxz\">\n",
-        "    <spoken/><kxz:sound-alike/>\n",
-        "  </activate-at-initialization-set>\n",
-        "  <activate-as-option-set><spoken/><magnification/></activate-as-option-set>\n",
-        "  <prohibit-set xmlns:other=\"https://example.org/other\">\n",
-        "    <magnification/><other:sound-alike/>\n",
-        "  </prohibit-set>",
-    )))
-    .expect("the document reads");
-    let supports = document.named_supports();
-    let names = |members: &[&SetMember]| -> Vec<String> {
-        members.iter().map(ToString::to_string).collect()
-    };
-    assert_eq!(
+fn a_support_is_active_offered_or_prohibited_as_the_sets_name_it_and_active_in_none() {
+    for (content, expected) in [
+        ("<answer-masking/>", [&["answer-masking"][..], &[], &[]]),
         (
-            names(&supports.active),
-            names(&supports.offered),
-            names(&supports.prohibited)
+            r#"<magnification><all-content/></magnification><sign-language xml:lang="ase"/>
+               <activate-as-option-set><sign-language/></activate-as-option-set>"#,
+            [&["magnification"], &["sign-language"], &[]],
         ),
+        // In the order of the document, each once, though both sets name it.
         (
-            vec!["spoken".to_owned()],
-            vec!["spoken".to_owned()],
-            vec!["magnification".to_owned(), "ext:sound-alike".to_owned()]
+            r#"<captions/>
+               <activate-at-initialization-set><line-reader/><captions/></activate-at-initialization-set>
+               <activate-as-option-set><line-reader/></activate-as-option-set>
+               <language-of-interface xml:lang="id"/><language-of-interface xml:lang="en"/><line-reader/>"#,
+            [
+                &["captions", "line-reader", "language-of-interface"],
+                &["line-reader"],
+                &[],
+            ],
         ),
-        "sign-language, assigned in no set, is in none"
-    );
-    assert!(supports.prohibits(SupportName::Magnification));
-    assert!(!supports.prohibits(SupportName::Spoken));
+        // A prohibited support, whatever else names it, and a custom one by
+        // its local name in any namespace.
+        (
+            r#"<captions/><tactile/><a:ruler xmlns:a="urn:example:a"/><a:signs xmlns:a="urn:example:a"/>
+               <activate-at-initialization-set><tactile/></activate-at-initialization-set>
+               <activate-as-option-set><captions/><b:signs xmlns:b="urn:example:b"/></activate-as-option-set>
+               <prohibit-set><captions/><tactile/><b:ruler xmlns:b="urn:example:b"/></prohibit-set>"#,
+            [&[], &["ext:signs"], &["captions", "tactile", "ext:ruler"]],
+        ),
+        // What no set can name.
+        (
+            "<environment><breaks>true</breaks></environment><hazard-avoidance>flashing</hazard-avoidance>",
+            [&[], &[], &[]],
+        ),
+    ] {
+        assert_eq!(
+            named(&support::pnp_document(content)),
+            expected,
+            "{content}"
+        );
+    }
 }
 
 /// The test of interpretation INT-065 of the conformance suite.

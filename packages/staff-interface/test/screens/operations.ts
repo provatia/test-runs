@@ -77,6 +77,7 @@ export const SCREENS_OF_OPERATIONS: Readonly<Record<string, ScreenPath>> = {
   list_examinations: "/examinations",
   list_tests: "/examinations/new",
   create_examination: "/examinations/new",
+  get_test: "/examinations/new",
   get_examination: "/examinations/:examination",
   publish_examination: "/examinations/:examination",
   close_examination: "/examinations/:examination",
@@ -89,6 +90,7 @@ export const SCREENS_OF_OPERATIONS: Readonly<Record<string, ScreenPath>> = {
   withdraw_entry: "/examinations/:examination/candidates",
   update_entry: "/examinations/:examination/candidates",
   reinstate_entry: "/examinations/:examination/candidates",
+  change_room: "/examinations/:examination/rooms/:room",
   disclose_access_codes: "/examinations/:examination/access-codes",
   replace_access_code: "/examinations/:examination/access-codes",
 
@@ -170,8 +172,6 @@ export const SCREENS_OF_OPERATIONS: Readonly<Record<string, ScreenPath>> = {
 export const WITHOUT_A_SCREEN: Readonly<Record<string, string>> = {
   get_result_document:
     "Another program takes the document of a result as it is released; a staff member downloads those of an examination together.",
-  get_test:
-    "A screen finds a test in the list of tests, which shows each as this operation reads one, and an author revises it through its assembly.",
   list_events:
     "Another program reads the event log, to follow what happens; a staff member reads the audit trail and the record of an entry.",
 };

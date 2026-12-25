@@ -2,8 +2,11 @@ import type { ReactiveController, ReactiveControllerHost } from "lit";
 
 import { ResponseDelayedEvent } from "../events.js";
 
-/** How long the candidate's input pauses before it is reported. */
-const PAUSE_MILLISECONDS = 1000;
+/**
+ * How long the candidate's input pauses before it is reported, which also ends
+ * a run of typing that Undo takes back at once.
+ */
+export const PAUSE_MILLISECONDS = 1000;
 
 /** The longest an input waits for its report while more input follows it. */
 const MAX_DELAY_MILLISECONDS = 5000;

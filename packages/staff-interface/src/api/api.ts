@@ -18,7 +18,7 @@ import {
 
 import { listenTo } from "../window-events.ts";
 
-/** The event a refusal for an ended staff session dispatches on the window. */
+/** The event dispatched on the window as the staff session has ended. */
 const SESSION_ENDED = "provatia-staff-session-ended";
 
 /**
@@ -73,15 +73,31 @@ async function fetchAgain(path: string, init: RequestInit): Promise<Response> {
   }
 }
 
+/** The staff member whose screens the page shows. */
+let shownTo: string | undefined;
+
 /**
- * `options` of a request by `method`: a read may be sent again, and any other
- * is sent once, since what it changes may have changed.
+ * Has every request name the staff member `id`, whose screens the page shows
+ * from now on. The assessment platform then refuses what was pressed there
+ * once somebody else has signed in in another tab.
  */
-function repeatable(
-  method: string,
-  options: RequestOptions | undefined,
-): RequestOptions | undefined {
-  return method === "GET" ? { ...options, fetch: fetchAgain } : options;
+export function sendFor(id: string): void {
+  shownTo = id;
+}
+
+/**
+ * `options` of a request by `method`, with whose screen it comes from. A read
+ * may be sent again, and any other is sent once, since what it changes may
+ * have changed.
+ */
+function ofScreen(method: string, options?: RequestOptions): RequestOptions {
+  return {
+    ...options,
+    ...(method === "GET" ? { fetch: fetchAgain } : {}),
+    ...(shownTo === undefined
+      ? {}
+      : { headers: { "provatia-staff-member": shownTo } }),
+  };
 }
 
 /** Whether `answer` is a refusal with the code `code`. */
@@ -95,6 +111,16 @@ function isRefusedAs(answer: Answer<unknown>, code: ProblemCode): boolean {
  */
 export function isUnconfirmed(answer: Answer<unknown>): boolean {
   return isRefusedAs(answer, "confirmation_required");
+}
+
+/** Tells the interface that the staff session has ended. */
+export function endSession(): void {
+  window.dispatchEvent(new Event(SESSION_ENDED));
+}
+
+/** Calls `listener` when the staff session has ended; returns its removal. */
+export function onSessionEnded(listener: () => void): () => void {
+  return listenTo([SESSION_ENDED], listener);
 }
 
 /** The answer to what `ask` sends, again where the first says why. */
@@ -122,14 +148,9 @@ async function answered<Value>(
     }
   }
   if (isRefusedAs(answer, "unauthenticated")) {
-    window.dispatchEvent(new Event(SESSION_ENDED));
+    endSession();
   }
   return answer;
-}
-
-/** Calls `listener` when the staff session has ended; returns its removal. */
-export function onSessionEnded(listener: () => void): () => void {
-  return listenTo([SESSION_ENDED], listener);
 }
 
 /** Has `ask` ask the staff member who they are; returns its removal. */
@@ -150,7 +171,7 @@ export async function request<Value>(
   options?: Parameters<typeof send>[2],
   act?: string,
 ): Promise<Answer<Value>> {
-  const sent = repeatable(method, options);
+  const sent = ofScreen(method, options);
   return answered(() => send<Value>(method, path, sent), act);
 }
 
@@ -164,7 +185,7 @@ export async function requestFile(
   options?: Parameters<typeof sendForFile>[2],
   act?: string,
 ): Promise<Answer<Blob>> {
-  const sent = repeatable(method, options);
+  const sent = ofScreen(method, options);
   return answered(() => sendForFile(method, path, sent), act);
 }
 

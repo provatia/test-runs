@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 
+import { itemMarkup } from "../samples/items.ts";
 import { type ActiveSupports, NO_SUPPORTS } from "../src/index.ts";
 import "../src/shell/later-components.ts";
 import { READS_ALOUD } from "./supports.ts";
@@ -20,17 +21,16 @@ interface Arguments {
 
 type Story = StoryObj<Arguments>;
 
-/** The markup of an item whose modal feedback, titled `title`, holds `content`. */
-function itemMarkup({ title, content }: Arguments): string {
-  return `<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="nearest" title="Nearest planet" adaptive="false" time-dependent="false"><qti-item-body><p>Which planet is nearest the Sun?</p></qti-item-body><qti-modal-feedback outcome-identifier="FEEDBACK" show-hide="show" identifier="nearest"${title === undefined ? "" : ` title="${title}"`}>${content}</qti-modal-feedback></qti-assessment-item>`;
-}
-
-/** The modal feedback of an item whose feedback holds `story.content`. */
-function render(story: Arguments): HTMLElement {
+/** The modal feedback of an item whose feedback is that of `story`. */
+function render({ title, content, supports }: Arguments): HTMLElement {
   const feedback = document.createElement("provatia-modal-feedback");
   feedback.base = location.origin;
-  feedback.markup = itemMarkup(story);
-  feedback.supports = story.supports;
+  feedback.markup = itemMarkup(
+    "<p>Which planet is nearest the Sun?</p>",
+    "",
+    `<qti-modal-feedback outcome-identifier="FEEDBACK" show-hide="show" identifier="nearest"${title === undefined ? "" : ` title="${title}"`}>${content}</qti-modal-feedback>`,
+  );
+  feedback.supports = supports;
   return feedback;
 }
 

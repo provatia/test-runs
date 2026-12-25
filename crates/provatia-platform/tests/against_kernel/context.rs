@@ -64,6 +64,29 @@ fn package_without_context() -> Vec<(String, Vec<u8>)> {
         .collect()
 }
 
+/// platform/staff-interface/questions#Preview of content that declares no context
+#[tokio::test]
+async fn a_description_says_whether_the_test_or_its_item_declares_a_context() {
+    let (instance, author, _) = signed_in(&[Role::Author]).await;
+    for (package, declares) in [
+        (context_package(), true),
+        (package_without_context(), false),
+    ] {
+        let imported: Value = import_package(&instance, &author, &package).await.json();
+        let content = imported["content"].as_array().expect("the content");
+        assert_eq!(content.len(), 2, "the test and its item");
+        for version in content {
+            let path = format!(
+                "/v1/content/{}/versions/{}/description",
+                version["id"].as_str().expect("an identifier"),
+                version["version"]
+            );
+            let description = instance.read(&path, &author).await;
+            assert_eq!(description["declares_context"], declares, "{version}");
+        }
+    }
+}
+
 /// platform/access#Invigilator and the context variables of two tests
 /// platform/access#Context variables of a later version
 #[tokio::test]

@@ -8,6 +8,7 @@ pub(crate) mod cat_engines;
 pub mod deletion;
 pub(crate) mod endpoints;
 pub(crate) mod exchange;
+mod item_faults;
 pub(crate) mod outlines;
 pub(crate) mod packages;
 pub mod previews;

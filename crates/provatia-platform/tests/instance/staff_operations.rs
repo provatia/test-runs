@@ -136,6 +136,9 @@ pub(crate) fn body(method: &Method, template: &str, record: &str) -> Option<Valu
             "/v1/examinations/{examination}/time"
             | "/v1/examinations/{examination}/entries/{entry}/time",
         ) => Some(json!({ "seconds": 600 })),
+        ("POST", "/v1/examinations/{examination}/room-change") => {
+            Some(json!({ "from": "Lab 2", "to": "Lab 3" }))
+        }
         ("POST", "/v1/examinations/{examination}/entries/{entry}/move") => {
             Some(json!({ "examination": "exm_01m9tjss3kekb9a7qh5bhk1t0n", "reason": "Taken ill" }))
         }
@@ -162,6 +165,7 @@ pub(crate) fn body(method: &Method, template: &str, record: &str) -> Option<Valu
             "/v1/examinations/{examination}/publication"
             | "/v1/examinations/{examination}/admission"
             | "/v1/examinations/{examination}/release"
+            | "/v1/examinations/{examination}/report/signatures"
             | "/v1/examinations/{examination}/resumption"
             | "/v1/examinations/{examination}/suspension",
         ) => Some(json!({})),

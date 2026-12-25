@@ -21,6 +21,7 @@ import {
   answerRequests,
   buttonOf,
   drawn,
+  keptDrafts,
   press,
   showScreen,
 } from "../../../../../support.tsx";
@@ -243,7 +244,7 @@ test("three questions are shown as they were read, and saved once the right opti
     ),
   ).toEqual(["/item-bank/itm_1", "/item-bank/itm_2", "/item-bank/itm_3"]);
   // The page forgets the draft once it has shown what was saved.
-  await expect.poll(() => Object.keys(localStorage)).toEqual([]);
+  await expect.poll(keptDrafts).toEqual([]);
 });
 
 /**
@@ -652,7 +653,7 @@ test("a question saved without its picture stays in the list, in a browser opene
   expect(lossesOf(later)).toEqual([]);
   expect(document.activeElement?.localName).toBe("h1");
   expect(lossesOf(open().host)).toEqual([]);
-  expect(Object.keys(localStorage)).toEqual([]);
+  expect(keptDrafts()).toEqual([]);
 });
 
 test("a question saved without its picture is in the list though the saving after it failed", async () => {

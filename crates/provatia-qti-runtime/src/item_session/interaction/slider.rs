@@ -4,9 +4,8 @@
 use provatia_qti::content::SliderInteraction;
 use provatia_qti::{Identifier, Single, VariableValue, decimal};
 
-use super::{Interaction, InvalidResponse};
+use super::{Bound, Interaction, InvalidResponse};
 use crate::expression::Number;
-use crate::unsupported::ItemSupportError;
 
 /// A number from `lower` to `upper`, on `step` from `lower` when there is
 /// one.
@@ -18,30 +17,6 @@ pub(crate) struct Slider {
 }
 
 impl Slider {
-    /// The slider `interaction`, bound to the response variable it names,
-    /// or why the runtime does not run it: a step of 0 moves its control by
-    /// no amount, so it allows no number but its lower bound, which no
-    /// document describes.
-    pub(super) fn bound(
-        interaction: &SliderInteraction,
-    ) -> Result<(&Identifier, Interaction), ItemSupportError> {
-        let step = interaction.step.as_ref().map(|step| *step.value());
-        if step == Some(0.0) {
-            return Err(ItemSupportError::SliderStep(
-                interaction.response_identifier.clone(),
-            ));
-        }
-        let slider = Slider {
-            lower: *interaction.lower_bound.value(),
-            upper: *interaction.upper_bound.value(),
-            step,
-        };
-        Ok((
-            &interaction.response_identifier,
-            Interaction::Slider(slider),
-        ))
-    }
-
     /// Checks a response: a number within the bounds, on the step. For an
     /// integer, the bounds are rounded outward to integers and the step is 1
     /// when none is declared; a float is on a continuous scale when none is
@@ -67,6 +42,18 @@ impl Slider {
             return Err(InvalidResponse::OffStep);
         }
         Ok(())
+    }
+}
+
+impl Bound for SliderInteraction {
+    /// A number between its bounds, on its step.
+    fn bound(&self) -> (&Identifier, Interaction) {
+        let slider = Slider {
+            lower: *self.lower_bound.value(),
+            upper: *self.upper_bound.value(),
+            step: self.step.as_ref().map(|step| *step.value()),
+        };
+        (&self.response_identifier, Interaction::Slider(slider))
     }
 }
 

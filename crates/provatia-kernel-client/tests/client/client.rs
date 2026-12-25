@@ -5,10 +5,9 @@ use std::time::Duration;
 use axum::Router;
 use axum::response::Redirect;
 use provatia_kernel_client::{
-    ANY_TAG, AttemptId, AttemptQuery, AttemptState, CandidateId, Client, CreateDelivery, Cursor,
-    DeliveryEnd, DeliveryQuery, DeliveryState, EarlierTokens, EventPosition, EventQuery, EventType,
-    EventWait, ExternalScored, ItemId, OutcomeScore, ProblemCode, QtiValue, RequestError,
-    ResultQuery, ReviewPolicy, StartAttempt, SupplyScores, TestId, TestQuery, UpdateDelivery,
+    AttemptId, AttemptQuery, AttemptState, CandidateId, Client, Cursor, DeliveryQuery,
+    DeliveryState, EventPosition, EventQuery, EventType, EventWait, ItemId, OutcomeScore,
+    ProblemCode, QtiValue, RequestError, ResultQuery, SupplyScores, TestId, TestQuery,
 };
 use provatia_service_testing::{LocalServer, StandIn, free_address};
 use reqwest::{StatusCode, Url};
@@ -40,62 +39,6 @@ async fn a_request_goes_to_v1_under_the_path_of_the_kernels_url() {
     assert_eq!(
         kernel.requests(),
         ["/provatia/v1/deliveries/dlv_01m92q79rwft48nwwxbdjt2j29"]
-    );
-}
-
-/// kernel/api-conventions#Attempt started through the Rust client library
-#[tokio::test]
-async fn a_started_attempt_is_returned_as_the_kernel_answers_it() {
-    let kernel = StandIn::start(
-        StatusCode::CREATED,
-        "application/json",
-        br#"{ "attempt": { "id": "att_01m92qk88xekcvsskd1yrmwf1d", "candidate": "candidate-7f3a", "state": "in_progress", "created_at": "2026-12-05T09:12:08.733905Z", "items_presented": 0, "items_responded": 0, "remaining_times": [] },
-              "candidate_session_token": { "token": "<candidate session token>" } }"#
-            .to_vec(),
-    )
-    .await;
-    let started = client_of(&kernel, "")
-        .start_attempt(
-            &delivery(),
-            &StartAttempt::of(&CandidateId::from("candidate-7f3a".to_owned())),
-        )
-        .await
-        .expect("an attempt");
-    assert_eq!(
-        (
-            started.attempt.id.as_str(),
-            started.candidate_session_token.token.as_str()
-        ),
-        (
-            "att_01m92qk88xekcvsskd1yrmwf1d",
-            "<candidate session token>"
-        )
-    );
-    let path = "/v1/deliveries/dlv_01m92q79rwft48nwwxbdjt2j29/attempts";
-    assert_eq!(kernel.requests(), [path]);
-    assert_eq!(kernel.bodies(path), [r#"{"candidate":"candidate-7f3a"}"#]);
-}
-
-#[tokio::test]
-async fn a_read_of_the_event_log_names_its_position_types_and_wait() {
-    let kernel = StandIn::start(
-        StatusCode::OK,
-        "application/json",
-        br#"{ "data": [], "position": "5k2m9q7v1h3x8c0t4w6r2n8p1d" }"#.to_vec(),
-    )
-    .await;
-    let after = EventPosition::from("5k2m9q7v1h3x8c0t4w6r2n8p1d".to_owned());
-    client_of(&kernel, "")
-        .read_events(&EventQuery {
-            after: Some(&after),
-            types: &[EventType::ResultFinalized],
-            wait: EventWait::from_seconds(1).expect("a wait"),
-        })
-        .await
-        .expect("a page");
-    assert_eq!(
-        kernel.requests(),
-        ["/v1/events?limit=100&after=5k2m9q7v1h3x8c0t4w6r2n8p1d&types=result.finalized&wait=1"]
     );
 }
 
@@ -287,7 +230,7 @@ async fn an_import_and_a_description_over_a_mebibyte_are_read() {
     let description = format!(
         r#"{{ "title": "Mars", "qti_identifier": "mars", "root": "rot_01m92px12qfcma3avvey6jgs5a",
               "path": "items/mars.xml", "outcomes": [{}], "interactions": [],
-              "context_variables": [], "adaptive_sections": [], "features": [], "items": [], "vendor_extensions": [], "misfit_rules": [] }}"#,
+              "context_variables": [], "adaptive_sections": [], "features": [], "items": [], "vendor_extensions": [], "misfit_rules": [], "plays_sound": false }}"#,
         vec![outcome; 10_000].join(",")
     );
     assert!(description.len() > 1024 * 1024);
@@ -319,201 +262,55 @@ async fn a_page_of_attempts_over_a_mebibyte_is_read() {
     assert_eq!(page.data.len(), 20);
 }
 
+/// A list whose cursor or position were left out would be read from its first
+/// page for ever.
 #[tokio::test]
-async fn a_list_of_tests_names_the_kind_and_the_tests_title_and_cursor_given() {
-    let kernel = StandIn::start(
-        StatusCode::OK,
-        "application/json",
-        br#"{ "data": [{ "id": "tst_01m92px12yf8qvgv88322cfnjs", "kind": "test",
-              "qti_identifier": "planets", "title": "Planets", "version": 2,
-              "external_scored": ["externalMachine", "human"],
-              "created_at": "2026-12-05T09:00:00Z" }], "next_cursor": "c2" }"#
-            .to_vec(),
-    )
-    .await;
+async fn each_list_names_the_filters_and_the_place_given() {
+    let empty = r#"{ "data": [], "position": "5k2m9q7v1h3x8c0t4w6r2n8p1d" }"#;
+    let kernel = StandIn::start(StatusCode::OK, "application/json", empty).await;
     let client = client_of(&kernel, "");
-    let page = client
-        .list_tests(&TestQuery::default())
-        .await
-        .expect("a page");
-    assert_eq!(page.data[0].title, "Planets");
-    assert_eq!(
-        page.data[0].external_scored,
-        [ExternalScored::ExternalMachine, ExternalScored::Human]
-    );
-    let cursor = page.next_cursor.expect("a cursor");
-    client
-        .list_tests(&TestQuery {
-            ids: &["tst_1", "tst_2"],
-            title: Some("red planet"),
-            cursor: Some(&cursor),
-            ..TestQuery::default()
-        })
-        .await
-        .expect("a page");
-    assert_eq!(
-        kernel.requests(),
-        [
-            "/v1/content?kind=test",
-            "/v1/content?kind=test&ids=tst_1%2Ctst_2&title=red+planet&cursor=c2"
-        ]
-    );
-}
-
-#[tokio::test]
-async fn a_list_of_deliveries_names_the_test_state_and_cursor_given() {
-    let kernel = StandIn::start(
-        StatusCode::OK,
-        "application/json",
-        format!(r#"{{ "data": [{DELIVERY}] }}"#),
-    )
-    .await;
-    let test = TestId::from("tst_01m92px12yf8qvgv88322cfnjs".to_owned());
     let cursor = Cursor::from("c2".to_owned());
-    let page = client_of(&kernel, "")
-        .list_deliveries(&DeliveryQuery {
-            test: Some(&test),
-            state: Some(DeliveryState::Open),
-            cursor: Some(&cursor),
-        })
-        .await
-        .expect("a page");
-    assert_eq!(page.data[0].review_policy, ReviewPolicy::Responses);
-    assert_eq!(page.next_cursor, None);
-    assert_eq!(
-        kernel.requests(),
-        ["/v1/deliveries?test=tst_01m92px12yf8qvgv88322cfnjs&state=open&cursor=c2"]
-    );
-}
-
-#[tokio::test]
-async fn a_delivery_is_created_from_the_test_version_and_review_policy_given() {
-    let kernel = StandIn::start(StatusCode::CREATED, "application/json", DELIVERY).await;
     let test = TestId::from("tst_01m92px12yf8qvgv88322cfnjs".to_owned());
-    let created = client_of(&kernel, "")
-        .create_delivery(
-            &CreateDelivery {
-                test: &test,
-                test_version: 1,
-                title: None,
-                review_policy: ReviewPolicy::Responses,
-                ends_at: None,
-                end_waits_for_answers: false,
-                answers_final_when_chosen: false,
-                exposure_limit_percent: None,
-                break_seconds: None,
-                part_schedule: &[],
-                time_warning_minutes: None,
-                safe_exam_browser: None,
-                cat_engine_credentials: &[],
-            },
-            "deep-linking-7",
-        )
-        .await
-        .expect("a delivery");
-    assert_eq!(created.id, delivery());
-    assert_eq!(
-        kernel.bodies("/v1/deliveries"),
-        [
-            r#"{"test":"tst_01m92px12yf8qvgv88322cfnjs","test_version":1,"review_policy":"responses"}"#
-        ]
-    );
-}
-
-#[tokio::test]
-async fn a_list_of_attempts_names_the_candidate_state_and_cursor_given() {
-    let kernel = StandIn::start(
-        StatusCode::OK,
-        "application/json",
-        br#"{ "data": [{ "id": "att_01m92qk88xekcvsskd1yrmwf1d", "candidate": "candidate-7f3a", "state": "completed", "created_at": "2026-12-05T09:12:08.733905Z", "items_presented": 2, "items_responded": 1, "remaining_times": [] }] }"#
-            .to_vec(),
-    )
-    .await;
     let candidate = CandidateId::from("candidate-7f3a".to_owned());
-    let cursor = Cursor::from("c2".to_owned());
-    let page = client_of(&kernel, "")
-        .list_attempts(
-            &delivery(),
-            &AttemptQuery {
-                candidate: Some(&candidate),
-                state: Some(AttemptState::Completed),
-                cursor: Some(&cursor),
-            },
-        )
+    let after = EventPosition::from("5k2m9q7v1h3x8c0t4w6r2n8p1d".to_owned());
+
+    let tests = TestQuery {
+        ids: &["tst_1", "tst_2"],
+        title: Some("red planet"),
+        cursor: Some(&cursor),
+        ..TestQuery::default()
+    };
+    client.list_tests(&tests).await.expect("a page");
+    let deliveries = DeliveryQuery {
+        test: Some(&test),
+        state: Some(DeliveryState::Open),
+        cursor: Some(&cursor),
+    };
+    client.list_deliveries(&deliveries).await.expect("a page");
+    let attempts = AttemptQuery {
+        candidate: Some(&candidate),
+        state: Some(AttemptState::Completed),
+        cursor: Some(&cursor),
+    };
+    client
+        .list_attempts(&delivery(), &attempts)
         .await
         .expect("a page");
-    assert_eq!(page.data[0].state, AttemptState::Completed);
+    let events = EventQuery {
+        after: Some(&after),
+        types: &[EventType::ResultFinalized],
+        wait: EventWait::MAX,
+    };
+    client.read_events(&events).await.expect("a page");
+
     assert_eq!(
         kernel.requests(),
         [
-            "/v1/deliveries/dlv_01m92q79rwft48nwwxbdjt2j29/attempts?candidate=candidate-7f3a&state=completed&cursor=c2"
+            "/v1/content?kind=test&order=newest_first&ids=tst_1%2Ctst_2&title=red+planet&cursor=c2",
+            "/v1/deliveries?test=tst_01m92px12yf8qvgv88322cfnjs&state=open&cursor=c2",
+            "/v1/deliveries/dlv_01m92q79rwft48nwwxbdjt2j29/attempts?candidate=candidate-7f3a&state=completed&cursor=c2",
+            "/v1/events?after=5k2m9q7v1h3x8c0t4w6r2n8p1d&types=result.finalized&wait=55",
         ]
-    );
-}
-
-#[tokio::test]
-async fn a_candidate_session_token_is_issued_for_the_attempt_given_revoking_the_earlier() {
-    let kernel = StandIn::start(
-        StatusCode::CREATED,
-        "application/json",
-        br#"{ "token": "<candidate session token>" }"#.to_vec(),
-    )
-    .await;
-    let token = client_of(&kernel, "")
-        .issue_candidate_session_token(&attempt(), EarlierTokens::Revoked)
-        .await
-        .expect("a token");
-    assert_eq!(token.token, "<candidate session token>");
-    assert_eq!(
-        kernel.bodies("/v1/attempts/att_01m92qk88xekcvsskd1yrmwf1d/candidate-session-tokens"),
-        [r#"{"revoke_earlier":true}"#]
-    );
-}
-
-#[tokio::test]
-async fn revoking_an_attempt_s_tokens_reads_an_answer_without_content() {
-    let kernel = StandIn::start(StatusCode::NO_CONTENT, "application/json", Vec::new()).await;
-    client_of(&kernel, "")
-        .revoke_candidate_session_tokens(&attempt())
-        .await
-        .expect("the tokens are revoked");
-    assert_eq!(
-        kernel.requests(),
-        ["/v1/attempts/att_01m92qk88xekcvsskd1yrmwf1d/candidate-session-tokens"]
-    );
-}
-
-#[tokio::test]
-async fn an_attempt_s_review_policy_is_put_with_an_answer_without_content() {
-    let kernel = StandIn::start(StatusCode::NO_CONTENT, "application/json", Vec::new()).await;
-    client_of(&kernel, "")
-        .set_attempt_review_policy(&attempt(), ReviewPolicy::ResponsesAndSolutions)
-        .await
-        .expect("the policy is set");
-    assert_eq!(
-        kernel.bodies("/v1/attempts/att_01m92qk88xekcvsskd1yrmwf1d/review-policy"),
-        [r#"{"review_policy":"responses_and_solutions"}"#]
-    );
-}
-
-#[tokio::test]
-async fn a_change_that_removes_a_delivery_s_end_sends_it_as_null() {
-    let kernel = StandIn::start(StatusCode::OK, "application/json", DELIVERY).await;
-    let changed = client_of(&kernel, "")
-        .update_delivery(
-            &delivery(),
-            &UpdateDelivery {
-                ends_at: Some(DeliveryEnd::Removed),
-                ..UpdateDelivery::default()
-            },
-            ANY_TAG,
-        )
-        .await
-        .expect("the delivery");
-    assert_eq!(changed.tag, StandIn::TAG);
-    assert_eq!(
-        kernel.bodies("/v1/deliveries/dlv_01m92q79rwft48nwwxbdjt2j29"),
-        [r#"{"ends_at":null}"#]
     );
 }
 
@@ -678,12 +475,21 @@ async fn an_answer_declared_longer_than_its_bound_is_not_read() {
     }
 }
 
+/// kernel/api-conventions#Attempts of a candidate while the kernel cannot be reached
 #[tokio::test]
-async fn a_kernel_that_cannot_be_reached_fails_the_request_in_transport() {
-    let unreachable = free_address();
-    let error = client(Url::parse(&format!("http://{unreachable}/")).expect("a URL"))
-        .get_delivery(&delivery())
+async fn an_error_of_a_kernel_that_cannot_be_reached_names_no_candidate() {
+    let unreachable = Url::parse(&format!("http://{}/", free_address())).expect("a URL");
+    let query = AttemptQuery {
+        candidate: Some(&CandidateId::from("candidate-7f3a".to_owned())),
+        ..AttemptQuery::default()
+    };
+    let error = client(unreachable)
+        .list_attempts(&delivery(), &query)
         .await
         .expect_err("no kernel");
     assert!(matches!(error, RequestError::Transport(_)), "{error}");
+    assert!(
+        !format!("{error:?}").contains("candidate-7f3a"),
+        "{error:?}"
+    );
 }

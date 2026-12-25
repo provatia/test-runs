@@ -16,7 +16,45 @@ use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
 use crate::instance::wait_for_locks;
-use crate::support::{Published, end, open_window, pass, taken_attempt, timed_package, within};
+use crate::support::{
+    Published, end, from_now, open_window, pass, taken_attempt, timed_package, within,
+};
+
+/// platform/admission#Time of a candidate with additional time
+#[tokio::test]
+async fn a_candidate_reads_until_when_they_may_start_and_what_an_attempt_allows() {
+    let mut members = open_window();
+    members["attempt_limit"] = json!(2);
+    let content = timed_package(1..=2, 3_000);
+    let published = Published::by_administrator((&content, 1), &members).await;
+    let entry = published.entry();
+    let path = format!("/v1/examinations/{}/entries/{entry}", published.examination);
+    let given = json!({ "room": "Lab 2", "additional_seconds": { "timed": 1_500 } });
+    let changed = (published.instance)
+        .patch(&path, &published.session, &given)
+        .await;
+    assert_eq!(changed.status(), StatusCode::OK, "{}", changed.text());
+    let closes_at = from_now(time::Duration::hours(1));
+    let hours = json!([
+        { "room": "Lab 2", "opens_at": members["opens_at"], "closes_at": closes_at },
+    ]);
+    let changed = published.change(&json!({ "room_hours": hours })).await;
+    assert_eq!(changed.status(), StatusCode::OK, "{}", changed.text());
+
+    let token = published.enter(entry).await;
+    let read = published
+        .as_candidate(Method::GET, "/v1/entry", &token)
+        .await;
+
+    let read: Value = read.json();
+    assert_eq!(read["maximum_seconds"], 4_500);
+    assert_eq!(read["questions"], 2);
+    assert_eq!(read["closes_at"], closes_at);
+    assert_eq!(read["examination_closes_at"], members["closes_at"]);
+    assert_eq!([&read["attempts"], &read["attempt_limit"]], [0, 2]);
+    // What staff work out the end of a room from is without that addition.
+    assert_eq!(published.read().await["maximum_seconds"], 3_000);
+}
 
 /// platform/admission#First admission
 #[tokio::test]

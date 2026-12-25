@@ -89,20 +89,36 @@ async fn a_section_the_engine_ends_has_no_end_session_as_the_attempt_moves_on() 
 }
 
 /// kernel/adaptive-delivery#Attempt terminated inside a section
+///
+/// It is ended too where the stored position is none of the test's, so that
+/// the kernel cannot tell from the attempt which section it is in.
 #[tokio::test]
 async fn an_attempt_terminated_inside_a_section_has_its_engine_session_ended() {
-    let engine = TestCatEngine::start().await;
-    let pool = ["Q1", "Q2", "Q3"];
-    let sections = [adaptive_section("S1", engine.url().as_str(), &pool)];
-    let attempt = adaptive_attempt(&[&engine], &sections, None).await;
-    assert_eq!(presented(&attempt, None).await["position"], "Q1");
-    let terminated = intervene(&attempt.tenant.client, &attempt.id, "termination", None).await;
-    assert_eq!(terminated.status, StatusCode::OK, "{}", terminated.text());
+    for is_position_lost in [false, true] {
+        let engine = TestCatEngine::start().await;
+        let pool = ["Q1", "Q2", "Q3"];
+        let sections = [adaptive_section("S1", engine.url().as_str(), &pool)];
+        let attempt = adaptive_attempt(&[&engine], &sections, None).await;
+        assert_eq!(presented(&attempt, None).await["position"], "Q1");
+        if is_position_lost {
+            sqlx::query(
+                "UPDATE attempts
+                 SET test_session = jsonb_set(test_session, '{state,position}', '9')",
+            )
+            .execute(&attempt.tenant.database())
+            .await
+            .expect("the position is changed");
+            let refused = attempt.item().await;
+            assert_eq!(refused.status, StatusCode::INTERNAL_SERVER_ERROR);
+        }
+        let terminated = intervene(&attempt.tenant.client, &attempt.id, "termination", None).await;
+        assert_eq!(terminated.status, StatusCode::OK, "{}", terminated.text());
 
-    let ended = engine.received_until(Operation::EndSession, 1).await;
-    assert_eq!(ended.len(), 1, "{ended:?}");
-    assert_eq!(ended[0].status, StatusCode::NO_CONTENT);
-    assert!(ended[0].session.is_some());
+        let ended = engine.received_until(Operation::EndSession, 1).await;
+        assert_eq!(ended.len(), 1, "{ended:?}");
+        assert_eq!(ended[0].status, StatusCode::NO_CONTENT);
+        assert!(ended[0].session.is_some());
+    }
 }
 
 /// An erasure of a candidate whose attempt is inside an adaptive section

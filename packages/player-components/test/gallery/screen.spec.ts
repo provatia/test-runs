@@ -1,4 +1,8 @@
 import { expect, test } from "@playwright/test";
+import {
+  layoutFailures,
+  layoutFindings,
+} from "@provatia/browser-testing/layout";
 
 import { MIN_SIZES, screenFindings } from "./screen-findings.ts";
 import { showStory, STORIES, storiesOf } from "./stories.ts";
@@ -9,17 +13,34 @@ const PHONE = { width: MIN_SIZES.width, height: 800 };
 test.use({ viewport: PHONE });
 
 /**
+ * The stories whose width and height the author of the content gives, in the
+ * size of its text: the shared CSS classes, and a question written in columns,
+ * which is read sideways.
+ */
+const SIZED_BY_AUTHOR = /^content-item--shared-|--vertical-writing$/;
+
+/**
  * player/design-system#Choice on a touch screen
+ * player/design-system#English on a right-to-left page
+ * player/design-system#Moves with large text
+ * player/design-system#Early end with large text
  *
  * Every story, in a viewport 320 CSS pixels wide, scrolls only vertically,
- * and each of its controls has a target of at least 44 by 44 CSS pixels.
+ * cuts no text short, and lays nothing over a text or a control, also with
+ * its text at 200%; each of its controls has a target of at least 44 by 44 CSS
+ * pixels, and each text of the interface stands in its order.
  */
 for (const { id } of STORIES) {
-  test(`${id} fits the least width, with targets of the least size`, async ({
+  test(`${id} fits the least width, also with text at 200%, with targets of the least size and its text in order`, async ({
     page,
   }) => {
     await showStory(page, id, "light");
     expect(await page.evaluate(screenFindings, MIN_SIZES)).toEqual([]);
+    expect(
+      SIZED_BY_AUTHOR.test(id)
+        ? await page.evaluate(layoutFindings)
+        : await layoutFailures(page),
+    ).toEqual([]);
   });
 }
 
@@ -69,15 +90,67 @@ for (const { id } of storiesOf("gap-match-interaction")) {
   });
 }
 
-test("a component wider than the least width, or with a smaller target, is reported", async ({
+test("a page wider than its window, a text cut short, and what lies over a control or a text are reported, at each size of the text", async ({
   page,
 }) => {
   await page.setContent(
     `<div style="width: 400px">A row of tiles</div>
-    <button style="width: 30px; height: 30px">+</button>`,
+    <p style="width: 70px; overflow: hidden; white-space: nowrap">19 of 40</p>
+    <div style="height: 40px"><button>Back</button></div>
+    <p style="margin: -1rem 0 0">8 answered</p>
+    <p style="margin: -10px 0 0">12 not</p>`,
   );
+  expect(await layoutFailures(page)).toEqual([
+    "the page is 408 pixels wide in 320",
+    '"8 answered" and "12 not" lie over one another',
+    "with text at 200%, the page is 408 pixels wide in 320",
+    'with text at 200%, "19 of 40" is cut short',
+    'with text at 200%, "Back" and "8 answered" lie over one another',
+  ]);
+});
+
+test("what is there for a screen reader alone, raised over the page, in a control, of one label with it, or beside it with letters that do not touch it is no finding", async ({
+  page,
+}) => {
+  await page.setContent(
+    `<button>Next</button>
+    <p style="position: absolute; margin-top: -20px; clip-path: inset(50%)">Not seen</p>
+    <p style="margin-top: -20px; opacity: 0">Not seen either</p>
+    <div style="position: sticky; top: 0; margin-top: -20px">A bar</div>
+    <button><span>Next</span></button>
+    <label style="position: relative; display: block">
+      <input type="checkbox" style="position: absolute; inset: 0; width: 100px"> Mars
+    </label>
+    <a href="#" style="display: block; line-height: 1">Back</a>
+    <h1 style="margin: 0; line-height: 1">Results</h1>
+    <div style="height: 20px; overflow: auto">Mercury<br>Venus<br>Earth</div>
+    <button>Review</button>`,
+  );
+  expect(await page.evaluate(layoutFindings)).toEqual([]);
+});
+
+test("what is empty in a control without an edge lies over another control, and hides no text, and a summary holds the whole of what it cuts", async ({
+  page,
+}) => {
+  const plain =
+    "margin: 0 -12px; padding: 0 20px; border: 1px solid transparent; background: transparent";
+  await page.setContent(
+    `<p>Type the mark. <button style="${plain}">Turn the keys off</button></p>
+    <p><button style="${plain}">Take away</button><button style="${plain}">Move</button></p>
+    <details>
+      <summary style="width: 60px; overflow: hidden; white-space: nowrap">2 chosen, last Why the sky is blue</summary>
+    </details>`,
+  );
+  expect(await page.evaluate(layoutFindings)).toEqual([
+    '"Take away" and "Move" lie over one another',
+  ]);
+});
+
+test("a control with a target below the least size is reported", async ({
+  page,
+}) => {
+  await page.setContent(`<button style="width: 30px; height: 30px">+</button>`);
   expect(await page.evaluate(screenFindings, MIN_SIZES)).toEqual([
-    "the page is 408 CSS pixels wide",
     "the target of button measures 30 by 30 CSS pixels",
   ]);
 });
@@ -119,6 +192,23 @@ test("a button laid out beside text is held to the size", async ({ page }) => {
     expect.stringMatching(
       /^the target of button measures \d+ by 20 CSS pixels$/,
     ),
+  ]);
+});
+
+test("an English text in the direction of a right-to-left page is reported, and one in its own is not", async ({
+  page,
+}) => {
+  await page.setContent(
+    `<div dir="rtl">
+      <p>You are offline.</p>
+      <p>15:00 until it opens</p>
+      <p><bdi>15:00 until it opens. Leave this page open, on a line of its own or on several.</bdi></p>
+      <p>استمع.</p>
+    </div>`,
+  );
+  expect(await page.evaluate(screenFindings, MIN_SIZES)).toEqual([
+    '"You are offline." stands out of its order',
+    '"15:00 until it opens" stands out of its order',
   ]);
 });
 

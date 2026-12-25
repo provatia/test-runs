@@ -1,0 +1,99 @@
+/**
+ * The rooms of an examination, as staff arrange them: those its candidates
+ * sit in, those with hours of their own, and those staff are assigned to.
+ */
+import type { ExaminationInFull, StaffMember } from "@provatia/platform-client";
+
+/** From when a room's candidates may enter, and after when none starts. */
+export interface Hours {
+  readonly opens_at: string;
+  readonly closes_at: string;
+}
+
+/** A room of an examination. */
+export interface Room extends Hours {
+  readonly name: string;
+  /** How many candidates sit in it. */
+  readonly candidates: number;
+  /** Who watches over it, by an assignment to it or to every room. */
+  readonly staff: readonly StaffMember[];
+}
+
+/** The hours of `room` in `examination`, or of candidates in none. */
+export function hoursOf(
+  examination: Hours & Pick<ExaminationInFull, "room_hours">,
+  room: string | null,
+): Hours {
+  return (
+    examination.room_hours?.find((hours) => hours.room === room) ?? examination
+  );
+}
+
+/** The path below an examination of its report, or of that of `room`. */
+export function reportOf(room?: string): string {
+  return room === undefined
+    ? "/report"
+    : `/report?${new URLSearchParams({ room }).toString()}`;
+}
+
+/** Whether `member` may be assigned to a room to watch over it. */
+export function watches({ active, roles }: StaffMember): boolean {
+  return (
+    active && (roles.includes("invigilator") || roles.includes("coordinator"))
+  );
+}
+
+/**
+ * Whether `member` is assigned in `examination` to `room`, or to the whole of
+ * it where that is `null`.
+ */
+export function isAssigned(
+  member: Pick<StaffMember, "assignments">,
+  examination: string,
+  room: string | null,
+): boolean {
+  return member.assignments.some(
+    (each) => each.examination === examination && each.room === room,
+  );
+}
+
+/**
+ * The rooms of `examination`, with who of `members` watches over each, in the
+ * order they open, and of those that open together by their names.
+ */
+export function roomsOf(
+  examination: ExaminationInFull,
+  members: readonly StaffMember[],
+): readonly Room[] {
+  const { id, rooms, room_hours: hours = [] } = examination;
+  const watching = members.filter(watches);
+  const assigned = watching
+    .flatMap(({ assignments }) => assignments)
+    .flatMap((each) =>
+      each.examination === id && each.room !== null ? [each.room] : [],
+    );
+  const names = new Set([
+    ...rooms.map(({ name }) => name),
+    ...hours.map(({ room }) => room),
+    ...assigned,
+  ]);
+  return [...names]
+    .map((name) => {
+      const { opens_at, closes_at } = hoursOf(examination, name);
+      return {
+        name,
+        opens_at,
+        closes_at,
+        candidates: rooms.find((room) => room.name === name)?.entries ?? 0,
+        staff: watching.filter(
+          (member) =>
+            isAssigned(member, id, name) || isAssigned(member, id, null),
+        ),
+      };
+    })
+    .toSorted(
+      (one, other) =>
+        Date.parse(one.opens_at) - Date.parse(other.opens_at) ||
+        one.name.localeCompare(other.name, undefined, { numeric: true }),
+    );
+}

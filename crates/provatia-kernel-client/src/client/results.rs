@@ -26,16 +26,6 @@ pub struct QtiValue(pub Json);
 
 impl QtiValue {
     /// The value as a number, when it is a single `float` or `integer`.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use provatia_kernel_client::QtiValue;
-    ///
-    /// let value: QtiValue = serde_json::from_str(r#"{ "base": { "integer": 2 } }"#)?;
-    /// assert_eq!(value.number(), Some(2.0));
-    /// # Ok::<(), serde_json::Error>(())
-    /// ```
     #[must_use]
     pub fn number(&self) -> Option<f64> {
         let base = self.0.get("base")?;
@@ -46,18 +36,6 @@ impl QtiValue {
 
     /// Whether it is NULL, which the binding writes as the null of its
     /// one member.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use provatia_kernel_client::QtiValue;
-    ///
-    /// let value: QtiValue = serde_json::from_str(r#"{ "base": null }"#)?;
-    /// assert!(value.is_null());
-    /// let value: QtiValue = serde_json::from_str(r#"{ "base": { "integer": 0 } }"#)?;
-    /// assert!(!value.is_null());
-    /// # Ok::<(), serde_json::Error>(())
-    /// ```
     #[must_use]
     pub fn is_null(&self) -> bool {
         self.0
@@ -67,22 +45,6 @@ impl QtiValue {
 
     /// The files the value holds, a single one, those of a list, or those
     /// of a record's fields, by the identifiers the kernel gave them.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use provatia_kernel_client::{FileId, QtiValue};
-    ///
-    /// let value: QtiValue = serde_json::from_str(
-    ///     r#"{ "base": { "file": { "mime": "image/png", "name": "orbits.png",
-    ///                              "id": "fil_01m92qm4c5f3nsz7q8vbe7x2kd" } } }"#,
-    /// )?;
-    /// assert_eq!(
-    ///     value.files().collect::<Vec<_>>(),
-    ///     [FileId::from("fil_01m92qm4c5f3nsz7q8vbe7x2kd".to_owned())]
-    /// );
-    /// # Ok::<(), serde_json::Error>(())
-    /// ```
     pub fn files(&self) -> impl Iterator<Item = FileId> {
         let listed = self.0["list"]["file"].as_array().into_iter().flatten();
         let fields = self.0["record"].as_array().into_iter().flatten();
@@ -444,5 +406,41 @@ impl Client {
     pub async fn get_file(&self, file: &FileId) -> Result<Download, RequestError> {
         let url = self.url(&["files", file.as_str()]);
         self.download(self.http.downloads.get(url)).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn value(json: &str) -> QtiValue {
+        serde_json::from_str(json).expect("a value")
+    }
+
+    #[test]
+    fn a_single_number_is_a_number_and_a_value_without_members_is_null() {
+        for (json, number, null) in [
+            (r#"{ "base": { "integer": 0 } }"#, Some(0.0), false),
+            (r#"{ "base": { "float": 2.5 } }"#, Some(2.5), false),
+            (r#"{ "base": { "string": "2" } }"#, None, false),
+            (r#"{ "list": { "integer": [2] } }"#, None, false),
+            (r#"{ "base": null }"#, None, true),
+            (r#"{ "list": null }"#, None, true),
+        ] {
+            let value = value(json);
+            assert_eq!((value.number(), value.is_null()), (number, null), "{json}");
+        }
+    }
+
+    #[test]
+    fn the_files_of_a_value_are_those_of_its_one_its_list_or_its_fields() {
+        for json in [
+            r#"{ "base": { "file": { "id": "fil_1" } } }"#,
+            r#"{ "list": { "file": [{ "id": "fil_1" }] } }"#,
+            r#"{ "record": [{ "name": "scan", "base": { "file": { "id": "fil_1" } } }, { "name": "n", "base": null }] }"#,
+        ] {
+            let files: Vec<FileId> = value(json).files().collect();
+            assert_eq!(files, [FileId::from("fil_1".to_owned())], "{json}");
+        }
     }
 }

@@ -1,4 +1,5 @@
-import type { ItemKey, ResponseId } from "@provatia/kernel-client";
+import type { FileId, ItemKey, ResponseId } from "@provatia/kernel-client";
+import { candidateFileOf } from "@provatia/kernel-testing/candidate-files";
 import { startAttemptOf } from "@provatia/kernel-testing/management";
 import { OPERATIONS } from "@provatia/kernel-testing/test-packages";
 import { expect, inject, test } from "vitest";
@@ -34,7 +35,8 @@ interface CandidateEndpoint {
 
 /**
  * The candidate endpoints the kernel's API description,
- * `docs/kernel-api/openapi.json`, documents: the operations it tags `candidate`.
+ * `docs/kernel-api/openapi.json`, documents: the operations it tags
+ * `candidate`.
  */
 function candidateEndpoints(): CandidateEndpoint[] {
   const paths = DESCRIPTION.paths as Record<string, Record<string, Operation>>;
@@ -114,6 +116,9 @@ test("every request reaching the kernel during an attempt is to a documented can
     });
     await controller.submit();
     await controller.navigate({ move: "previous" });
+    await controller.file(
+      candidateFileOf(controller.snapshot.responses[response]) as FileId,
+    );
     const media = "I4" as ItemKey;
     await controller.navigate({ move: "item", item: media });
     await controller.play(media, response);
@@ -151,7 +156,6 @@ test("every request reaching the kernel during an attempt is to a documented can
       "GET /v1/attempts/{attempt}/state",
       "GET /v1/attempts/{attempt}/item",
       "POST /v1/attempts/{attempt}/items/{item_key}/files",
-      // The file of the first item, as the candidate returns to it.
       "GET /v1/attempts/{attempt}/files/{file}",
       "POST /v1/attempts/{attempt}/items/{item_key}/comment",
       "POST /v1/attempts/{attempt}/items/{item_key}/responses",

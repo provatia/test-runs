@@ -42,7 +42,7 @@
               "quote": "Pemberian Nomor Identifikasi Pribadi registrasi ditutup 5 (lima) menit sebelum jadwal seleksi dimulai."
             }
           ],
-          "demands": ["admission-closes-before-start"]
+          "demands": ["admission-closes"]
         }
       ]
     },

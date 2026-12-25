@@ -49,7 +49,7 @@ pub(super) fn places<E: From<RequestError>>(members: &mut Members<E>) -> Option<
         places: places?,
         right: right?,
         points_for,
-        choose,
+        choose: choose?,
     })
 }
 
@@ -61,8 +61,8 @@ pub(super) fn labels<E: From<RequestError>>(members: &mut Members<E>) -> Option<
     let bank = bank(members, &mut identifiers);
     let mut uses = uses(bank.as_ref());
     let places = members.required_each("places", 1..=MAX_PLACES, |entry| {
-        let place = place(entry, picture.as_ref(), &mut identifiers);
         let right = right_word(entry, bank.as_ref(), &mut uses);
+        let place = place(entry, picture.as_ref(), &mut identifiers);
         Some(LabelledPlace {
             place: place?,
             right: right?,

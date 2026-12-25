@@ -6,7 +6,13 @@ import { page, userEvent } from "vitest/browser";
 import { ENGLISH as COMMON } from "../../../../../src/locales/english.ts";
 import { ENGLISH as ITEM_BANK } from "../../../../../src/locales/item-bank/english.ts";
 import { ENGLISH } from "../../../../../src/locales/question/english.ts";
-import { buttonOf, drawn, notEditable, press } from "../../../../support.tsx";
+import {
+  buttonOf,
+  drawn,
+  keptDrafts,
+  notEditable,
+  press,
+} from "../../../../support.tsx";
 import { contentPage, open, RED, stored } from "./support.tsx";
 
 test("a change sends the question whole with the version it was read in, and what the screen shows no field for", async () => {
@@ -23,7 +29,7 @@ test("a change sends the question whole with the version it was read in, and wha
   await userEvent.click(labelled(ENGLISH.isRight(2)));
   /** platform/staff-interface/actions#Change of a question */
   await drawn();
-  expect(Object.keys(localStorage)).toEqual([]);
+  expect(keptDrafts()).toEqual([]);
   press(buttonOf(host, ENGLISH.saveChange));
   await expect.poll(() => sent).toBeDefined();
   expect(sent).toEqual({ ...stored(1).question, right: "B", version: 1 });

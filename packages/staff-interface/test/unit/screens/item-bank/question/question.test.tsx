@@ -14,6 +14,7 @@ import {
   buttonOf,
   drawn,
   heldAnswer,
+  keptDrafts,
   moveCursor,
   press,
 } from "../../../../support.tsx";
@@ -150,7 +151,7 @@ test("a question is saved as it was typed, without the options left empty, and i
     right: "B",
     points: 1,
   });
-  expect(Object.keys(localStorage)).toEqual([]);
+  expect(keptDrafts()).toEqual([]);
 });
 
 test.for([true, false])(
@@ -192,7 +193,7 @@ test.for([true, false])(
     expect(requests().filter((path) => path === "/v1/questions")).toHaveLength(
       1,
     );
-    expect(Object.keys(localStorage)).toEqual([]);
+    expect(keptDrafts()).toEqual([]);
   },
 );
 
@@ -766,7 +767,7 @@ test.for(["question", "passage"])(
 );
 
 /** platform/staff-interface/questions#Two options that read the same */
-test("an option that reads the same as one before it says so, and the question is saved if asked to", async () => {
+test("an option that reads the same as one before it says so, and the question is saved once it differs", async () => {
   const requests = answerRequests((_, body) =>
     body === undefined ? { data: [] } : { id: "itm_1", version: 1 },
   );
@@ -786,6 +787,11 @@ test("an option that reads the same as one before it says so, and the question i
     })
     .toContain(said);
   press(buttonOf(shown.host, ENGLISH.save));
+  await expect.poll(() => shown.host.textContent).toContain(ENGLISH.rules.twin);
+  expect(shown.host.textContent).toContain(ENGLISH.missing.twin);
+  expect(requests()).not.toContain("/v1/questions");
+  await userEvent.fill(shown.option(3), "Saturn");
+  press(buttonOf(shown.host, ENGLISH.save));
   await expect.poll(() => window.location.pathname).toBe("/item-bank/itm_1");
   expect(requests()).toContain("/v1/questions");
 });
@@ -797,11 +803,11 @@ test.for(["as it was", "changed"])(
     let isLost = true;
     let version = 0;
     const saves: (readonly (string | null | undefined)[])[] = [];
-    answerRequests((path, body, key) => {
+    answerRequests((path, body, headers) => {
       if (body === undefined) {
         return { data: [] };
       }
-      saves.push([path, key, body]);
+      saves.push([path, headers.get("idempotency-key"), body]);
       if (isLost) {
         isLost = false;
         return Promise.reject(new TypeError("Failed to fetch"));
@@ -842,7 +848,7 @@ test.for(["as it was", "changed"])(
       expect(key).not.toBe(lost?.[1]);
       expect(JSON.parse(body ?? "")).toMatchObject({ version: 1 });
     }
-    expect(localStorage).toHaveLength(0);
+    expect(keptDrafts()).toEqual([]);
   },
 );
 

@@ -7,6 +7,7 @@
  */
 import type { AttemptId } from "@provatia/kernel-client";
 
+import { commitAtOnce, deviceRecords } from "./device-records.js";
 import {
   type HeldHighlight,
   type Highlight,
@@ -45,62 +46,23 @@ interface Records {
   keep(attempt: AttemptId | undefined): Promise<unknown[]>;
 }
 
-/**
- * The records of the IndexedDB database {@link HIGHLIGHTS_DATABASE_NAME},
- * whose store `highlights` an index `attempt` reaches. A request opens the
- * database where it is not open, as after the browser closed it.
- */
+/** The records of the IndexedDB database {@link HIGHLIGHTS_DATABASE_NAME}. */
 function indexedDbRecords(): Records {
-  let database: Promise<IDBDatabase> | undefined;
-  /**
-   * Runs `request` in a transaction of the store, which commits at once
-   * where it makes one request, so that a page being left keeps a write.
-   */
-  const run = async (
-    request: (highlights: IDBObjectStore) => void,
-    isOne = true,
-  ): Promise<void> => {
-    database ??= new Promise<IDBDatabase>((resolve, reject) => {
-      const opening = indexedDB.open(HIGHLIGHTS_DATABASE_NAME, 1);
-      opening.onupgradeneeded = () => {
-        opening.result
-          .createObjectStore("highlights", { keyPath: "id" })
-          .createIndex("attempt", "attempt");
-      };
-      opening.onsuccess = () => {
-        const opened = opening.result;
-        opened.onclose = opened.onversionchange = () => {
-          opened.close();
-          database = undefined;
-        };
-        resolve(opened);
-      };
-      opening.onerror = () => {
-        database = undefined;
-        reject(opening.error ?? new Error("the highlights cannot be opened"));
-      };
-    });
-    const transaction = (await database).transaction("highlights", "readwrite");
-    request(transaction.objectStore("highlights"));
-    if (isOne) {
-      transaction.commit();
-    }
-    await new Promise<void>((resolve, reject) => {
-      transaction.oncomplete = () => resolve();
-      transaction.onabort = () => {
-        reject(transaction.error ?? new Error("a highlight was not held"));
-      };
-    });
-  };
+  const run = deviceRecords(HIGHLIGHTS_DATABASE_NAME, "highlights");
   return {
-    put: (highlight) =>
-      run((highlights) =>
-        highlights.put({ version: RECORD_VERSION, ...highlight }),
-      ),
-    delete: (id) => run((highlights) => highlights.delete(id)),
+    async put(highlight) {
+      await run("readwrite", (highlights) =>
+        commitAtOnce(highlights.put({ version: RECORD_VERSION, ...highlight })),
+      );
+    },
+    async delete(id) {
+      await run("readwrite", (highlights) =>
+        commitAtOnce(highlights.delete(id)),
+      );
+    },
     async keep(attempt) {
       const kept: unknown[] = [];
-      await run((highlights) => {
+      await run("readwrite", (highlights) => {
         const cursoring = highlights.openCursor();
         cursoring.onsuccess = () => {
           const cursor = cursoring.result;
@@ -116,7 +78,8 @@ function indexedDbRecords(): Records {
             cursor.continue();
           }
         };
-      }, false);
+        return cursoring;
+      });
       return kept;
     },
   };

@@ -186,11 +186,14 @@ The transition of "Result status" from `pending_external_scoring` to `final` SHA
 - **THEN** a new revision is created, the result stays `final`, and one `result.revised` event is recorded
 
 ### Requirement: Rescoring a delivery
-The kernel SHALL rescore a delivery with a replacement item that `specs/qti/item-processing` "Re-evaluation against another version" accepts, keeps the identifier, cardinality, base type, and `external-scored` of its externally scored outcomes, and binds a portable custom interaction to each response the delivered version binds one to, and SHALL refuse any other. In the background, it SHALL re-evaluate the item and the test in every completed attempt, revising each result this changes.
+The kernel SHALL rescore a delivery with a replacement item in the background: it SHALL re-evaluate the item and the test in every completed attempt, revising each result this changes.
 
 #### Scenario: Wrong answer key corrected
 - **WHEN** a delivery is rescored with an item version whose correct response differs
 - **THEN** every completed attempt whose score for that item changes gains a new result revision, and attempts whose score is unchanged gain none
+
+### Requirement: Replacement items
+The kernel SHALL accept a replacement item that `specs/qti/item-processing` "Re-evaluation against another version" and `specs/qti/test-processing` "Outcomes of a re-evaluated item" accept, that keeps the identifier, cardinality, base type, and `external-scored` of its externally scored outcomes, and that binds a portable custom interaction to each response the delivered version binds one to. It SHALL refuse any other, naming the variable it declares otherwise or lacks.
 
 #### Scenario: Incompatible replacement
 - **WHEN** a delivery is rescored with an item version that declares a different response variable
@@ -203,6 +206,10 @@ The kernel SHALL rescore a delivery with a replacement item that `specs/qti/item
 #### Scenario: Replacement that changes external scoring
 - **WHEN** a delivery is rescored with an item version that declares as externally scored an outcome whose value the delivered version's response processing sets
 - **THEN** the kernel refuses and no result changes
+
+#### Scenario: Replacement that lacks the score
+- **WHEN** a delivery is rescored with an item version that declares the outcome `POINTS` in place of the `SCORE` that the test sums
+- **THEN** the kernel refuses, naming the item reference and `SCORE`, and no result changes
 
 ### Requirement: Items a rescoring leaves out
 The kernel SHALL leave an item out of the rescoring of an attempt with a session of it that item processing cannot re-evaluate against the replacement (`specs/qti/item-processing` "Re-evaluation of several adaptive attempts" and "Re-evaluation keeps what the candidate was shown"). The item SHALL keep the outcomes it had, and the result SHALL name that version and the reason, in a revision of its own where nothing else changes. An attempt open during the rescoring SHALL complete so too.

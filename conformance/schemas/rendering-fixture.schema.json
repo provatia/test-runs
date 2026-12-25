@@ -23,7 +23,6 @@
       "$ref": "fixture-definitions.schema.json#/$defs/scenarios"
     },
     "subject": {
-      "description": "What the player is given to show, by paths relative to the fixture file: an item as presented, with the shared stimuli it references and, when a test is named, the rubric blocks of the test that apply at the item's reference, the responses its session holds, whether it is reviewed, the constraints the delivery system names when it refuses the item's submission, and the candidate's PNP document; or the test feedback of a test.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -34,11 +33,9 @@
           "$ref": "fixture-definitions.schema.json#/$defs/path"
         },
         "pnp": {
-          "description": "The candidate's PNP document, a document of the QTI 3 profile of AccessForAll PNP 3.0, whose support sets and the parameters of its supports the player applies, and whose support sets select the catalog cards the delivery system gives the player.",
           "$ref": "fixture-definitions.schema.json#/$defs/path"
         },
         "responses": {
-          "description": "The responses the item's session holds when the player shows the item, by response identifier, such as the defaults an attempt starts with; a response the fixture leaves out is NULL.",
           "type": "object",
           "minProperties": 1,
           "propertyNames": {
@@ -49,11 +46,9 @@
           }
         },
         "review": {
-          "description": "The item is shown in the review state, after its last attempt.",
           "const": true
         },
         "refusal": {
-          "description": "What the delivery system names when it refuses the submission of the item, before the candidate acts: for each response, by identifier, the attributes of QTI that declare the constraints the response breaks.",
           "type": "object",
           "minProperties": 1,
           "propertyNames": {
@@ -81,7 +76,6 @@
           }
         },
         "testFeedback": {
-          "description": "The test feedback of the test the player shows, each the qti-test-feedback of the test or of one of its test parts that has these attributes.",
           "type": "array",
           "minItems": 1,
           "items": {
@@ -106,17 +100,14 @@
       }
     },
     "host": {
-      "description": "HTML the host page holds beside the player.",
       "type": "string",
       "minLength": 1
     },
     "viewportWidth": {
-      "description": "The width, in CSS pixels, of the viewport the player is shown in, when the fixture states one.",
       "type": "integer",
       "minimum": 320
     },
     "actions": {
-      "description": "What the candidate does, in order.",
       "type": "array",
       "minItems": 1,
       "items": {
@@ -129,7 +120,6 @@
       "additionalProperties": false,
       "properties": {
         "responses": {
-          "description": "The responses the player must hold once the actions are done, by response identifier.",
           "type": "object",
           "minProperties": 1,
           "propertyNames": {
@@ -140,11 +130,9 @@
           }
         },
         "submitted": {
-          "description": "Whether the actions end the attempt at the item, as an end-attempt interaction does.",
           "type": "boolean"
         },
         "spoken": {
-          "description": "Texts the player must read aloud, in this order, each whole, whatever it reads before, between, and after them.",
           "type": "array",
           "minItems": 1,
           "items": {
@@ -153,7 +141,6 @@
           }
         },
         "unspoken": {
-          "description": "Texts the player must not read aloud.",
           "type": "array",
           "minItems": 1,
           "items": {
@@ -162,7 +149,6 @@
           }
         },
         "shown": {
-          "description": "What the player must show once the actions are done.",
           "type": "array",
           "minItems": 1,
           "items": {
@@ -170,7 +156,6 @@
           }
         },
         "hidden": {
-          "description": "What the player must not show once the actions are done: observations that no element the player shows meets.",
           "type": "array",
           "minItems": 1,
           "items": {
@@ -182,7 +167,6 @@
   },
   "$defs": {
     "interaction": {
-      "description": "An interaction, by the identifier of the response it is bound to.",
       "$ref": "fixture-definitions.schema.json#/$defs/identifier"
     },
     "testFeedback": {
@@ -204,7 +188,6 @@
     "action": {
       "oneOf": [
         {
-          "description": "The candidate selects a choice of an interaction: a simple choice, a hottext, a hotspot, or an inline choice.",
           "type": "object",
           "required": ["type", "interaction", "choice"],
           "additionalProperties": false,
@@ -221,7 +204,6 @@
           }
         },
         {
-          "description": "The candidate moves the marker of the line reader to the line of a choice of an interaction.",
           "type": "object",
           "required": ["type", "interaction", "choice"],
           "additionalProperties": false,
@@ -238,7 +220,6 @@
           }
         },
         {
-          "description": "The candidate clears the selection of a choice of an interaction.",
           "type": "object",
           "required": ["type", "interaction", "choice"],
           "additionalProperties": false,
@@ -255,7 +236,6 @@
           }
         },
         {
-          "description": "The candidate types text, in which a line feed starts a new line, into a text entry or an extended text interaction, or into the field a portable custom interaction shows.",
           "type": "object",
           "required": ["type", "interaction", "text"],
           "additionalProperties": false,
@@ -273,7 +253,6 @@
           }
         },
         {
-          "description": "The candidate arranges choices of an order or a graphic order interaction in this order.",
           "type": "object",
           "required": ["type", "interaction", "choices"],
           "additionalProperties": false,
@@ -295,7 +274,6 @@
           }
         },
         {
-          "description": "The candidate associates two choices: of an associate or a graphic associate interaction, either way round; or, in this order, a choice of the first set of a match interaction with one of its second, a choice of a gap match interaction with a gap, or a gap image of a graphic gap match interaction with a hotspot.",
           "type": "object",
           "required": ["type", "interaction", "pair"],
           "additionalProperties": false,
@@ -312,7 +290,6 @@
           }
         },
         {
-          "description": "The candidate marks a point of the image of a select point interaction, or places the object of a position object interaction with its centre at a point of the stage, in the coordinates of the image: x from the left, y from the top.",
           "type": "object",
           "required": ["type", "interaction", "point"],
           "additionalProperties": false,
@@ -329,7 +306,6 @@
           }
         },
         {
-          "description": "The candidate moves a slider to a value.",
           "type": "object",
           "required": ["type", "interaction", "value"],
           "additionalProperties": false,
@@ -346,7 +322,6 @@
           }
         },
         {
-          "description": "The candidate plays the media of a media interaction to its end.",
           "type": "object",
           "required": ["type", "interaction"],
           "additionalProperties": false,
@@ -360,7 +335,6 @@
           }
         },
         {
-          "description": "The candidate chooses a file for an upload interaction.",
           "type": "object",
           "required": ["type", "interaction", "file"],
           "additionalProperties": false,
@@ -384,7 +358,6 @@
           }
         },
         {
-          "description": "The candidate draws a line through these points of the canvas of a drawing interaction, in the coordinates of its image.",
           "type": "object",
           "required": ["type", "interaction", "points"],
           "additionalProperties": false,
@@ -405,7 +378,6 @@
           }
         },
         {
-          "description": "The candidate activates an end-attempt interaction.",
           "type": "object",
           "required": ["type", "interaction"],
           "additionalProperties": false,
@@ -419,7 +391,6 @@
           }
         },
         {
-          "description": "The candidate reveals a choice of an interaction that answer masking hides.",
           "type": "object",
           "required": ["type", "interaction", "choice"],
           "additionalProperties": false,
@@ -436,7 +407,6 @@
           }
         },
         {
-          "description": "The candidate has the item read aloud to its end, by the means the player gives.",
           "type": "object",
           "required": ["type"],
           "additionalProperties": false,
@@ -447,7 +417,6 @@
           }
         },
         {
-          "description": "The candidate, whose PNP document grants breaks, pauses the assessment by the player's own control.",
           "type": "object",
           "required": ["type"],
           "additionalProperties": false,
@@ -458,7 +427,6 @@
           }
         },
         {
-          "description": "The candidate returns to the assessment they paused by the player's own control, and the delivery system gives the player the item again with the responses its session holds.",
           "type": "object",
           "required": ["type"],
           "additionalProperties": false,
@@ -469,7 +437,6 @@
           }
         },
         {
-          "description": "The candidate opens, at the element showing the text, the content of the catalog card of a support that the player gives on request, as the definition of a glossary term.",
           "type": "object",
           "required": ["type", "support", "text"],
           "additionalProperties": false,
@@ -478,12 +445,10 @@
               "const": "open"
             },
             "support": {
-              "description": "The support the card serves, as its support attribute names it.",
               "type": "string",
               "minLength": 1
             },
             "text": {
-              "description": "The text the element that refers to the catalog shows, with each run of whitespace read as one space and the text trimmed.",
               "type": "string",
               "minLength": 1
             }
@@ -492,7 +457,6 @@
       ]
     },
     "observation": {
-      "description": "Something the player shows, found by its text, by its role and accessible name, by what the candidate does with it as a control, by its kind of media, or by the id of the content element it shows, and what must hold of it.",
       "type": "object",
       "additionalProperties": false,
       "anyOf": [
@@ -514,40 +478,32 @@
       ],
       "properties": {
         "text": {
-          "description": "The text it shows, with each run of whitespace read as one space and the text trimmed.",
           "type": "string",
           "minLength": 1
         },
         "role": {
-          "description": "Its role, as WAI-ARIA 1.2 defines roles and HTML Accessibility API Mappings maps elements to them.",
           "type": "string",
           "minLength": 1
         },
         "name": {
-          "description": "Its accessible name, as Accessible Name and Description Computation 1.2 computes it.",
           "type": "string",
           "minLength": 1
         },
         "description": {
-          "description": "Its accessible description, as Accessible Name and Description Computation 1.2 computes it.",
           "type": "string",
           "minLength": 1
         },
         "control": {
-          "description": "What the candidate does with it: operates the choice that within names, or plays the media of a media interaction or returns it to its start, by the names data-qti-media-player-controls gives those controls. The player's driver knows which element it is.",
           "enum": ["choice", "play", "rewind"]
         },
         "media": {
-          "description": "An audio or a video element.",
           "enum": ["audio", "video"]
         },
         "id": {
-          "description": "The id of the content element it shows.",
           "type": "string",
           "minLength": 1
         },
         "within": {
-          "description": "The interaction, and optionally the choice of it, that shows it.",
           "type": "object",
           "required": ["interaction"],
           "additionalProperties": false,
@@ -561,30 +517,24 @@
           }
         },
         "level": {
-          "description": "The level of a heading.",
           "type": "integer",
           "minimum": 1
         },
         "characters": {
-          "description": "The number of characters a text field is sized to show.",
           "type": "integer",
           "minimum": 1
         },
         "lines": {
-          "description": "The number of lines a text field is sized to show.",
           "type": "integer",
           "minimum": 1
         },
         "language": {
-          "description": "The language of its text, as a BCP 47 language tag, or the empty string where content says that it is unknown.",
           "type": "string"
         },
         "direction": {
-          "description": "The direction its text is laid out in.",
           "enum": ["ltr", "rtl"]
         },
         "style": {
-          "description": "Computed values of CSS properties, by property name, serialised as CSS Object Model serialises computed values.",
           "type": "object",
           "minProperties": 1,
           "additionalProperties": {
@@ -592,7 +542,6 @@
           }
         },
         "attributes": {
-          "description": "The HTML attributes it carries, by name, each with its value, or null for one it does not carry, a URL and an ID reference read as the observations of conformance/README.md read them.",
           "type": "object",
           "minProperties": 1,
           "propertyNames": {
@@ -603,22 +552,18 @@
           }
         },
         "above": {
-          "description": "Text it is laid out above, overlapping it horizontally.",
           "type": "string",
           "minLength": 1
         },
         "beside": {
-          "description": "Text it is laid out beside, overlapping it vertically.",
           "type": "string",
           "minLength": 1
         },
         "after": {
-          "description": "Text it follows in the reading order.",
           "type": "string",
           "minLength": 1
         },
         "container": {
-          "description": "An element around it that holds the element showing another text too, and the width of that container in CSS pixels.",
           "type": "object",
           "required": ["with", "width"],
           "additionalProperties": false,
@@ -634,36 +579,28 @@
           }
         },
         "at": {
-          "description": "The point of the image of its graphic interaction at which its top left corner is drawn, in the coordinates of the image.",
           "$ref": "fixture-definitions.schema.json#/$defs/point"
         },
         "block": {
-          "description": "Whether it is laid out as a block, on lines of its own.",
           "const": true
         },
         "modal": {
-          "description": "Whether it is shown in a modal dialog, which leaves the rest of the page inert while it is open.",
           "const": true
         },
         "monospace": {
-          "description": "Whether it shows its text in a font whose characters keep one width.",
           "const": true
         },
         "playing": {
-          "description": "Whether the media is playing.",
           "const": true
         },
         "source": {
-          "description": "The file an image shows or media plays, by its path relative to the fixture file.",
           "type": "string",
           "minLength": 1
         },
         "controls": {
-          "description": "Whether the media offers the controls of playback.",
           "const": true
         },
         "captions": {
-          "description": "The languages of the caption tracks the media offers.",
           "type": "array",
           "minItems": 1,
           "items": {
@@ -672,36 +609,29 @@
           }
         },
         "showing": {
-          "description": "The language of a caption track the media shows.",
           "type": "string",
           "minLength": 1
         },
         "magnified": {
-          "description": "How many times as large it is shown as the player shows it without the PNP document: its text by the size of its font, times the zoom of the element and of every element around it, or, for an element that shows no text, by the width of its box.",
           "type": "number",
           "exclusiveMinimum": 0
         },
         "background": {
-          "description": "The colour it is shown on: its own background colour, or else that of the nearest element around it that has one, serialised as CSS Object Model serialises a computed colour.",
           "type": "string",
           "minLength": 1
         },
         "lightOnDark": {
-          "description": "Whether its text is lighter than the colour it is shown on: of a higher relative luminance, as WCAG 2.2 defines it.",
           "const": true
         },
         "lineHeight": {
-          "description": "The space from one of its lines to the next, as a multiple of its font size.",
           "type": "number",
           "exclusiveMinimum": 0
         },
         "fontSizeOf": {
-          "description": "Text whose font size it shows its text in.",
           "type": "string",
           "minLength": 1
         },
         "highlight": {
-          "description": "The colour in which the player highlights the line it is on, as a line reader marks the line being read, serialised as CSS Object Model serialises a computed colour.",
           "type": "string",
           "minLength": 1
         }

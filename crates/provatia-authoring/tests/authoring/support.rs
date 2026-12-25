@@ -92,7 +92,7 @@ pub(crate) fn question(points: Option<Points>, answers: Answers) -> Question {
     Question {
         common: Common {
             title: "Which?".to_owned(),
-            language: "en".parse().expect("a language"),
+            language: Some("en".parse().expect("a language")),
             passage: None,
             sounds: Vec::new(),
             videos: Vec::new(),

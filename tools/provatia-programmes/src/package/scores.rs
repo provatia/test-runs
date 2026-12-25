@@ -4,21 +4,19 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::test_document::CHOSEN;
+use super::test_document::{CHOSEN, named};
 use super::{indented, item_identifiers};
 use crate::Result;
 use crate::format_sheet::{
-    Conversion, FormatSheet, Levels, Scale, Score, Section, Stages, Total, TotalRule, Trait,
+    Conversion, FormatSheet, Scale, Section, Stages, Total, TotalRule, Trait,
 };
 
 /// What a test of `sections` scores: those with a maximum, which have a
-/// score of their own; those `counted`, which count; the `scores` of several;
-/// the scores `converted` onto a scale; and the scores of parts a candidate
-/// chooses, `untaken`.
+/// score of their own; those `counted`, which count; the scores `converted`
+/// onto a scale; and the scores of parts a candidate chooses, `untaken`.
 pub(super) struct Scored<'a> {
     pub(super) sections: &'a [&'a Section],
     pub(super) counted: &'a [&'a str],
-    pub(super) scores: &'a [Score],
     pub(super) converted: &'a [Converted<'a>],
     pub(super) untaken: &'a Untaken<'a>,
 }
@@ -37,21 +35,18 @@ pub(super) const STAGE: &str = "_STAGE";
 /// The identifier of the weight of a question in its section's points.
 pub(super) const WEIGHT: &str = "WEIGHT";
 
-/// The outcome processing of a test that scores as `scored` says: the
-/// score of each section with a maximum, of each score of several sections,
-/// of each score on its scale, the `total`, where there are `thresholds`,
-/// `PASS`, each level of the `levels`, and the final score of the `stages`.
+/// The outcome processing of the test of `sheet`, which scores as `scored`
+/// says: the score of each section with a maximum, of each score of several
+/// sections, of each score on its scale, the total, where there are
+/// `thresholds`, `PASS`, each level, and the final score across stages.
 pub(super) fn outcome_processing(
     scored: &Scored<'_>,
-    total: Option<&Total>,
+    sheet: &FormatSheet,
     thresholds: &[(String, f64)],
-    levels: &[Levels],
-    stages: Option<&Stages>,
 ) -> Result<Vec<String>> {
     let Scored {
         sections: all,
         counted,
-        scores,
         converted,
         untaken,
     } = *scored;
@@ -79,7 +74,7 @@ pub(super) fn outcome_processing(
             lines.extend(sum(&section.identifier, &[&section.identifier]));
         }
     }
-    for score in scores {
+    for score in &sheet.scores {
         let sections: Vec<&str> = score.sections.iter().map(String::as_str).collect();
         lines.extend(sum(&score.identifier, &sections));
     }
@@ -96,16 +91,14 @@ pub(super) fn outcome_processing(
             "    </qti-lookup-outcome-value>".to_owned(),
         ]);
     }
-    if let Some(total) = total {
+    if let Some(total) = &sheet.total {
         match (&total.rule, &total.of) {
             (TotalRule::Sum, None) => lines.extend(sum("SCORE", counted)),
             // The writer refuses a mean of no scores named.
             (TotalRule::Mean, None) => {}
-            (_, Some(of)) => {
-                let expression = combined(total, of, converted);
-                lines.push(r#"    <qti-set-outcome-value identifier="SCORE">"#.to_owned());
-                lines.extend(expression.into_iter().map(|line| format!("      {line}")));
-                lines.push("    </qti-set-outcome-value>".to_owned());
+            (_, Some(forms)) => {
+                let rule = total_by_form(sheet, total, forms, converted).into_iter();
+                lines.extend(rule.map(|line| format!("    {line}")));
             }
         }
     }
@@ -129,14 +122,14 @@ pub(super) fn outcome_processing(
             "    </qti-set-outcome-value>".to_owned(),
         ]);
     }
-    for score in levels.iter().flat_map(|levels| &levels.of) {
+    for score in sheet.levels.iter().flat_map(|levels| &levels.of) {
         lines.extend([
             format!(r#"    <qti-lookup-outcome-value identifier="{score}{LEVEL}">"#),
             format!(r#"      <qti-variable identifier="{score}"/>"#),
             "    </qti-lookup-outcome-value>".to_owned(),
         ]);
     }
-    if let Some((stages, total)) = stages.zip(total) {
+    if let Some((stages, total)) = sheet.stages.as_ref().zip(sheet.total.as_ref()) {
         lines.extend(across_stages(stages, total.maximum));
     }
     lines.extend(not_presented(untaken));
@@ -268,18 +261,15 @@ pub(super) fn thresholds(sheet: &FormatSheet, sections: &[&Section]) -> Vec<(Str
 
 /// The scores of the parts a candidate chooses, by those parts: the score
 /// of each section, each score of sections of those parts alone, each on
-/// its scale, the total where it combines nothing else, and the level each
-/// of them gives.
+/// its scale, and the level each of them gives.
 type Untaken<'a> = BTreeMap<BTreeSet<&'a str>, Vec<String>>;
 
 /// The scores of `sheet` of the parts a candidate chooses, of the sections
-/// of `maxima` and the scores `converted` onto a scale, with a total of the
-/// sections `counted` where it names none.
+/// of `maxima` and the scores `converted` onto a scale.
 pub(super) fn untaken<'a>(
     sheet: &'a FormatSheet,
     maxima: &[(&'a str, f64)],
     converted: &[Converted<'_>],
-    counted: &[&'a str],
 ) -> Untaken<'a> {
     let part_of: BTreeMap<&str, &str> = sheet
         .parts
@@ -306,18 +296,6 @@ pub(super) fn untaken<'a>(
             parts.insert(&score.identifier, of);
         }
     }
-    let members: Vec<&str> = match &sheet.total {
-        Some(Total { of: Some(of), .. }) => of.iter().map(String::as_str).collect(),
-        Some(_) => counted.to_vec(),
-        None => Vec::new(),
-    };
-    let total: Option<BTreeSet<&str>> = members
-        .iter()
-        .map(|member| parts.get(member).cloned())
-        .try_fold(BTreeSet::new(), |mut all, of| {
-            all.extend(of?);
-            Some(all)
-        });
     let mut untaken = Untaken::new();
     for (identifier, of) in &parts {
         let scores = untaken.entry(of.clone()).or_default();
@@ -328,9 +306,6 @@ pub(super) fn untaken<'a>(
         {
             scores.push(format!("{identifier}{SCALED}"));
         }
-    }
-    if let Some(of) = total.filter(|of| !of.is_empty()) {
-        untaken.entry(of).or_default().push("SCORE".to_owned());
     }
     let given: BTreeSet<&String> = sheet.levels.iter().flat_map(|levels| &levels.of).collect();
     for scores in untaken.values_mut() {
@@ -346,21 +321,11 @@ pub(super) fn untaken<'a>(
 
 /// The rules that leave NULL each score of `untaken` of parts the candidate
 /// chose none of, after every other: a part that is not presented has no
-/// score, while a total that adds it as 0 is kept.
+/// score, while the total of every section adds it as 0.
 fn not_presented(untaken: &Untaken<'_>) -> Vec<String> {
     let mut lines = Vec::new();
     for (parts, scores) in untaken {
-        let mut members: Vec<String> = parts
-            .iter()
-            .flat_map(|part| {
-                [
-                    "<qti-member>".to_owned(),
-                    format!(r#"  <qti-base-value base-type="identifier">{part}</qti-base-value>"#),
-                    format!(r#"  <qti-variable identifier="{CHOSEN}"/>"#),
-                    "</qti-member>".to_owned(),
-                ]
-            })
-            .collect();
+        let mut members: Vec<String> = parts.iter().flat_map(|part| named(part)).collect();
         if parts.len() > 1 {
             members = [
                 vec!["<qti-or>".to_owned()],
@@ -438,6 +403,61 @@ fn across_stages(stages: &Stages, maximum: f64) -> Vec<String> {
         ]);
     }
     lines
+}
+
+/// The rule that sets the `total` of `sheet`, of the scores of one of the
+/// `forms`. Where a candidate chooses their parts, that is the form whose
+/// parts they chose, all of them and none that only another form has, and the
+/// total is NULL for any other choice.
+fn total_by_form(
+    sheet: &FormatSheet,
+    total: &Total,
+    forms: &[Vec<String>],
+    converted: &[Converted<'_>],
+) -> Vec<String> {
+    let within = |element: &str, content: Vec<String>| {
+        let mut lines = vec![format!("<{element}>")];
+        lines.extend(indented(content));
+        lines.push(format!("</{element}>"));
+        lines
+    };
+    let set = |value: Vec<String>| {
+        let mut lines = vec![r#"<qti-set-outcome-value identifier="SCORE">"#.to_owned()];
+        lines.extend(indented(value));
+        lines.push("</qti-set-outcome-value>".to_owned());
+        lines
+    };
+    let choices: Vec<BTreeSet<&str>> = forms.iter().map(|form| sheet.choices(form)).collect();
+    let all: BTreeSet<&str> = choices.iter().flatten().copied().collect();
+    let mut cases = Vec::new();
+    for (form, own) in forms.iter().zip(&choices) {
+        let set = set(combined(total, form, converted));
+        if all.is_empty() {
+            // Nobody chooses a part of it, so the test has one form.
+            return set;
+        }
+        let parts = all.iter().flat_map(|part| {
+            if own.contains(part) {
+                named(part)
+            } else {
+                within("qti-not", named(part))
+            }
+        });
+        let element = if cases.is_empty() {
+            "qti-outcome-if"
+        } else {
+            "qti-outcome-else-if"
+        };
+        cases.extend(within(
+            element,
+            [within("qti-and", parts.collect()), set].concat(),
+        ));
+    }
+    cases.extend(within(
+        "qti-outcome-else",
+        set(vec!["<qti-null/>".to_owned()]),
+    ));
+    within("qti-outcome-condition", cases)
 }
 
 /// The expression of the `total` of the scores `of`, each on its scale
@@ -944,44 +964,97 @@ mod tests {
             ) && test.matches("<qti-null/>").count() == 2,
             "{test}"
         );
-        format["parts"][0]["chosen"] = serde_json::json!({ "demands": [] });
+    }
+
+    #[test]
+    fn a_total_is_that_of_the_one_form_whose_parts_a_candidate_chose() {
+        // programmes/coverage#One form chosen
+        // programmes/coverage#No form chosen whole
+        // programmes/coverage#Both forms chosen
+        let mut format = programme().format;
+        for part in 0..2 {
+            format["parts"][part]["chosen"] = serde_json::json!({ "demands": [] });
+        }
+        format["total"]["of"] = serde_json::json!([["listening1"], ["reading1"]]);
         let test = written_file(&format, TEST);
-        assert!(
-            test.contains(
-                r#"          <qti-not>
-            <qti-or>
-              <qti-member>
-                <qti-base-value base-type="identifier">listening</qti-base-value>
-                <qti-variable identifier="CHOSEN_PARTS"/>
-              </qti-member>
-              <qti-member>
-                <qti-base-value base-type="identifier">reading</qti-base-value>
-                <qti-variable identifier="CHOSEN_PARTS"/>
-              </qti-member>
-            </qti-or>
+        let rule = r#"
+    <qti-outcome-condition>
+      <qti-outcome-if>
+        <qti-and>
+          <qti-member>
+            <qti-base-value base-type="identifier">listening</qti-base-value>
+            <qti-variable identifier="CHOSEN_PARTS"/>
+          </qti-member>
+          <qti-not>
+            <qti-member>
+              <qti-base-value base-type="identifier">reading</qti-base-value>
+              <qti-variable identifier="CHOSEN_PARTS"/>
+            </qti-member>
           </qti-not>
-        </qti-or>
-        <qti-set-outcome-value identifier="SCORE"><qti-null/></qti-set-outcome-value>"#
-            ),
-            "{test}"
+        </qti-and>
+        <qti-set-outcome-value identifier="SCORE">
+          <qti-sum>
+            <qti-variable identifier="listening1"/>
+          </qti-sum>
+        </qti-set-outcome-value>
+      </qti-outcome-if>
+      <qti-outcome-else-if>
+        <qti-and>
+          <qti-not>
+            <qti-member>
+              <qti-base-value base-type="identifier">listening</qti-base-value>
+              <qti-variable identifier="CHOSEN_PARTS"/>
+            </qti-member>
+          </qti-not>
+          <qti-member>
+            <qti-base-value base-type="identifier">reading</qti-base-value>
+            <qti-variable identifier="CHOSEN_PARTS"/>
+          </qti-member>
+        </qti-and>
+        <qti-set-outcome-value identifier="SCORE">
+          <qti-sum>
+            <qti-variable identifier="reading1"/>
+          </qti-sum>
+        </qti-set-outcome-value>
+      </qti-outcome-else-if>
+      <qti-outcome-else>
+        <qti-set-outcome-value identifier="SCORE">
+          <qti-null/>
+        </qti-set-outcome-value>
+      </qti-outcome-else>
+    </qti-outcome-condition>
+"#;
+        assert!(test.contains(rule), "{test}");
+        for part in 0..2 {
+            format["parts"][part]["chosen"].take();
+        }
+        assert_eq!(
+            files_error(&format),
+            "total: two forms of the same chosen parts"
         );
     }
 
     /// The `SCORE` that the rule of `test` gives for `scaled`, the scaled
-    /// score of each of its parts.
+    /// score of each part of a form of it.
     fn total(test: &str, scaled: &[(&str, f64)]) -> f64 {
         let setting = r#"<qti-set-outcome-value identifier="SCORE">"#;
         let end = "</qti-set-outcome-value>";
-        let (_, rule) = test.split_once(setting).expect("the test sets its score");
-        let (expression, _) = rule.split_once(end).expect("the rule ends");
-        let expression = scaled
-            .iter()
-            .fold(expression.to_owned(), |text, (part, value)| {
-                text.replace(
-                    &format!(r#"<qti-variable identifier="{part}_SCALED"/>"#),
-                    &format!(r#"<qti-base-value base-type="float">{value}</qti-base-value>"#),
-                )
-            });
+        let rules = test.split(setting).skip(1);
+        let expressions = rules.map(|rule| {
+            let (expression, _) = rule.split_once(end).expect("the rule ends");
+            scaled
+                .iter()
+                .fold(expression.to_owned(), |text, (part, value)| {
+                    text.replace(
+                        &format!(r#"<qti-variable identifier="{part}_SCALED"/>"#),
+                        &format!(r#"<qti-base-value base-type="float">{value}</qti-base-value>"#),
+                    )
+                })
+        });
+        let expression = expressions
+            .into_iter()
+            .find(|expression| !expression.contains("<qti-variable"))
+            .expect("a rule of these scores");
         let item = format!(
             r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="i" title="t" time-dependent="false">
   <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
@@ -1021,19 +1094,17 @@ mod tests {
             for programme in ["ielts-academic", "ielts-general-training"] {
                 assert_eq!(total(programme, &parts), expected, "{programme}: {parts:?}");
             }
-            // The paper of the form not taken gives band 0.
-            let of_both_forms = [
-                ("LISTENING", listening),
-                ("READING_ACADEMIC", reading),
-                ("READING_GENERAL", 0.0),
-                ("WRITING_ACADEMIC", 0.0),
-                ("WRITING_GENERAL", writing),
-            ];
-            assert_eq!(
-                total("ielts-for-ukvi", &of_both_forms),
-                expected,
-                "{of_both_forms:?}"
-            );
+            for (of_reading, of_writing) in [
+                ("READING_ACADEMIC", "WRITING_ACADEMIC"),
+                ("READING_GENERAL", "WRITING_GENERAL"),
+            ] {
+                let form = [
+                    ("LISTENING", listening),
+                    (of_reading, reading),
+                    (of_writing, writing),
+                ];
+                assert_eq!(total("ielts-for-ukvi", &form), expected, "{form:?}");
+            }
         }
         for halves in 8..=48_u32 {
             let over = halves - 8;

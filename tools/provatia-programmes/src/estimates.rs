@@ -78,16 +78,15 @@ pub(crate) fn estimated(format: &Value, outcome: &str) -> bool {
     let total = &format["total"];
     if outcome == "SCORE" {
         return placeholder(total)
-            || match total["of"].as_array() {
-                Some(of) => of
-                    .iter()
-                    .filter_map(Value::as_str)
-                    .any(|member| estimated(format, &format!("{member}_SCALED"))),
-                None => sections(format)
+            || match &total["of"] {
+                Value::Null => sections(format)
                     .filter(|section| section["scoring"]["counted"] != false)
                     .any(|section| {
                         estimated(format, section["identifier"].as_str().unwrap_or_default())
                     }),
+                of => scores(of)
+                    .into_iter()
+                    .any(|score| estimated(format, &format!("{score}_SCALED"))),
             };
     }
     let stages = &format["stages"];
@@ -108,6 +107,14 @@ pub(crate) fn estimated(format: &Value, outcome: &str) -> bool {
             placeholder(section) || POINTS.iter().any(|value| placeholder(&section[value]))
         }
         None => false,
+    }
+}
+
+/// The scores that a total is `of`, in every form of the test.
+fn scores(of: &Value) -> Vec<&str> {
+    match of {
+        Value::Array(of) => of.iter().flat_map(scores).collect(),
+        score => score.as_str().into_iter().collect(),
     }
 }
 
@@ -144,7 +151,7 @@ mod tests {
     fn sheet(conversion: &Value, labels: [&str; 2]) -> Value {
         let mut format = programme().format;
         format["parts"][0]["sections"][0]["conversion"] = conversion.clone();
-        format["total"]["of"] = json!(["listening1"]);
+        format["total"]["of"] = json!([["reading1"], ["listening1"]]);
         format["reported"] = json!([{ "read": [
             { "outcome": "listening1_SCALED", "label": labels[0] },
             { "outcome": "SCORE", "label": labels[1] },

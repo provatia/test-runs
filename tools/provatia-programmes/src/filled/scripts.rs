@@ -11,7 +11,7 @@ use std::time::Duration;
 use provatia_authoring::templates::TemplateId;
 use provatia_qti::{AssessmentTest, Cardinality, binding};
 use provatia_qti_runtime::{TestContent, TestSession, Timestamp};
-use provatia_runtime_adapter::{Applied, OpenSession, apply, open, parse_timestamp};
+use provatia_runtime_adapter::{OpenSession, Refusal, apply, open, parse_timestamp};
 use serde_json::{Map, Value, json};
 use tempfile::TempDir;
 
@@ -119,7 +119,9 @@ impl Attempt {
 
     fn session(&self) -> (&TestContent, &TestSession) {
         match &self.0 {
-            OpenSession::Test { content, session } => (content, session),
+            OpenSession::Test {
+                content, session, ..
+            } => (content, session),
             OpenSession::Item { .. } => panic!("the session of an item"),
         }
     }
@@ -141,8 +143,13 @@ impl Attempt {
         Some(binding::to_json(value, Cardinality::Single))
     }
 
-    fn apply(&mut self, input: &Value, at: Timestamp) -> Applied {
-        apply(&mut self.0, input, at).expect("the input applies")
+    /// Applies `input`, and says whether the runtime accepted it.
+    fn apply(&mut self, input: &Value, at: Timestamp) -> bool {
+        match apply(&mut self.0, input, at) {
+            Ok(()) => true,
+            Err(Refusal::Rejected) => false,
+            Err(refusal) => panic!("{input} does not apply: {refusal:?}"),
+        }
     }
 }
 
@@ -222,13 +229,15 @@ impl Beside<'_> {
             .position()
             .is_some_and(|(part, _)| self.unchosen.contains(&part))
         {
-            attempt.apply(&json!({ "type": "endTestPart" }), now);
+            let ended = attempt.apply(&json!({ "type": "endTestPart" }), now);
+            assert!(ended, "{at}: a part that was not chosen does not end");
         }
     }
 
     /// Applies `input`, which the candidate gave in `part` of the simulation,
-    /// where it concerns a test part or an outcome of the template.
-    fn apply(&mut self, input: &Value, part: Option<&String>, at: &str) -> Option<Applied> {
+    /// where it concerns a test part or an outcome of the template, and says
+    /// whether the runtime accepted it.
+    fn apply(&mut self, input: &Value, part: Option<&String>, at: &str) -> Option<bool> {
         let now = self.time(at);
         let input = &self.marked(input);
         let attempt = self.attempt.as_mut()?;
@@ -239,9 +248,9 @@ impl Beside<'_> {
             ("endTest", _) => true,
             _ => part.is_some_and(|part| names.contains_key(part)),
         };
-        let applied = concerns.then(|| attempt.apply(&self.filled.named(input), now));
+        let accepted = concerns.then(|| attempt.apply(&self.filled.named(input), now));
         self.leave_unchosen(at);
-        applied
+        accepted
     }
 
     /// The value the template gives the simulation's `outcome`, if it has it.
@@ -294,18 +303,20 @@ fn differences(
             template.pass(part.as_ref(), session, last, at);
         }
         last = at;
-        let applied = attempt.apply(&input, time(at));
+        let accepted = attempt.apply(&input, time(at));
         for template in &mut *beside {
             let id = &template.filled.id;
-            if let Some(other) = template.apply(&input, part.as_ref(), at)
-                && other != applied
-            {
-                differences.push(format!("{at}: {input}: {applied:?}, in {id} {other:?}"));
+            let other = template.apply(&input, part.as_ref(), at);
+            if other.is_some_and(|other| other != accepted) {
+                let taken = if accepted { "accepted" } else { "rejected" };
+                differences.push(format!("{at}: {input}: {taken}, but not in {id}"));
             }
         }
         let stated = step["expect"]["test"]["variables"].as_object();
         for (outcome, stated) in stated.into_iter().flatten() {
-            if left_out == Some(outcome) {
+            // A template offers no choice, which alone leaves a test without its
+            // total.
+            if left_out == Some(outcome) || (outcome == "SCORE" && stated["base"].is_null()) {
                 continue;
             }
             let mut given = stated["base"].is_null();

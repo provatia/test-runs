@@ -261,14 +261,14 @@ pub(crate) fn kept(format: &Value, parts: Option<&[String]>) -> Result<FormatShe
         left_out.remove(&kept);
     }
     let points = sections_points(&sheet)?;
-    sheet.total = sheet.total.and_then(|mut total| match &total.of {
-        // The writer refuses a total of which only some are kept.
-        Some(of) if of.iter().all(|score| left_out.contains(score)) => None,
-        Some(_) => Some(total),
-        None => {
-            total.maximum = points;
-            Some(total)
+    sheet.total = sheet.total.and_then(|mut total| {
+        if let Some(forms) = &mut total.of {
+            // The writer refuses a form of which only some are kept.
+            forms.retain(|form| !form.iter().all(|score| left_out.contains(score)));
+            return (!forms.is_empty()).then_some(total);
         }
+        total.maximum = points;
+        Some(total)
     });
     if sheet.total.is_none() {
         left_out.insert("SCORE".to_owned());
@@ -370,14 +370,10 @@ fn places(section: &Section) -> Result<Vec<TemplatePlace>> {
 }
 
 /// The kind under which the item bank lists a question answered by
-/// `interaction`. An author writes a correction as a question of one right
-/// answer, since the editor has none of two answers that count as one. A
-/// page of instructions has no kind, as it is no question.
+/// `interaction`. A page of instructions has no kind, as it is no question.
 fn question_kind(interaction: Interaction) -> Option<QuestionKind> {
     let kind = match interaction {
-        Interaction::Choice | Interaction::MultipleChoice | Interaction::Correction => {
-            QuestionKind::Choice
-        }
+        Interaction::Choice | Interaction::MultipleChoice => QuestionKind::Choice,
         Interaction::Match | Interaction::Matching => QuestionKind::Statements,
         Interaction::Headings
         | Interaction::BuildSentence
@@ -575,7 +571,7 @@ pub(crate) fn total_of_choices(sheet: &FormatSheet) -> bool {
 }
 
 /// What the templates leave out.
-const LEFT_OUT: [LeftOut; 7] = [
+const LEFT_OUT: [LeftOut; 6] = [
     LeftOut {
         what: "Sections that count for nothing, such as practice and surveys",
         why: "An author fills what gives points.",
@@ -595,15 +591,6 @@ const LEFT_OUT: [LeftOut; 7] = [
         what: "The versions of a question, of which each candidate meets one",
         why: "An author writes a question for every candidate of the test.",
         of: |sheet| sections(sheet).any(|section| section.parallel_forms.is_some()),
-    },
-    LeftOut {
-        what: "A correction that two answers make right",
-        why: "A question of the editor has one right answer among its options.",
-        of: |sheet| {
-            sections(sheet)
-                .flat_map(|section| &section.question_kinds)
-                .any(|kind| kind.interaction == Interaction::Correction)
-        },
     },
     LeftOut {
         what: "A score for each trait of a response",
@@ -838,7 +825,6 @@ mod tests {
         let parts = programme.format["parts"].as_array_mut().expect("the parts");
         parts.push(practice);
         parts[0]["sections"][0]["parallelForms"] = json!({ "count": 2, "demands": [] });
-        parts[0]["sections"][0]["questionKinds"][0]["interaction"] = json!("correction");
         parts[1]["chosen"] = json!({ "demands": [] });
         parts[1]["sections"][0]["scoring"] =
             json!({ "traits": [{ "outcome": "CONTENT", "maximum": 1 }] });

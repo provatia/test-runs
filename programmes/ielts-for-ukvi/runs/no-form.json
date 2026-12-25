@@ -1,0 +1,37 @@
+{
+  "title": "A candidate for whom no form was entered is given Listening alone, and no overall band",
+  "session": {
+    "at": "2027-03-13T09:00:00+07:00",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2027-03-13T09:20:00+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "READING_ACADEMIC_SCALED": {
+              "base": null
+            },
+            "READING_GENERAL_SCALED": {
+              "base": null
+            },
+            "WRITING_ACADEMIC_SCALED": {
+              "base": null
+            },
+            "WRITING_GENERAL_SCALED": {
+              "base": null
+            },
+            "SCORE": {
+              "base": null
+            }
+          }
+        }
+      }
+    }
+  ]
+}

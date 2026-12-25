@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use provatia_qti::{BaseType, BaseValue, Identifier, Single, VariableValue};
+use provatia_qti::{BaseType, Identifier, Single, VariableValue};
 use provatia_qti_runtime::ItemSession;
 use serde::Deserialize;
 
@@ -127,9 +127,9 @@ fn a_second_engine_scores_the_same_items_alike() {
                     "point" => BaseType::Point,
                     _ => BaseType::String,
                 };
-                let mut values = response.iter().map(|text| {
-                    Single::from(&BaseValue::parse(base_type, text).expect("the value reads"))
-                });
+                let mut values = response
+                    .iter()
+                    .map(|text| Single::parse(base_type, text).expect("the value reads"));
                 let value = match cardinality.as_str() {
                     "single" => values
                         .next()

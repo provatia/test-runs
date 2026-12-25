@@ -8,7 +8,7 @@ use super::refusal::refusal;
 use super::scores::{
     Converted, LEVEL, STAGE, Scored, WEIGHT, outcome_processing, thresholds, untaken,
 };
-use super::{SCHEMA, document, item_identifier, versions};
+use super::{SCHEMA, document, indented, item_identifier, versions};
 use crate::Result;
 use crate::format_sheet::{
     CandidateScore, FormatSheet, Part, QuestionKind, Seconds, Section, Weights,
@@ -56,7 +56,7 @@ pub(crate) fn test(name: &str, sheet: &FormatSheet) -> Result<String> {
         .map(|section| section.identifier.as_str())
         .collect();
     let thresholds = thresholds(sheet, &sections);
-    let untaken = untaken(sheet, &maxima, &converted, &counted);
+    let untaken = untaken(sheet, &maxima, &converted);
     let mut lines = vec![
         r#"<?xml version="1.0" encoding="UTF-8"?>"#.to_owned(),
         format!("<qti-assessment-test {SCHEMA}"),
@@ -78,14 +78,11 @@ pub(crate) fn test(name: &str, sheet: &FormatSheet) -> Result<String> {
         &Scored {
             sections: &sections,
             counted: &counted,
-            scores: &sheet.scores,
             converted: &converted,
             untaken: &untaken,
         },
-        sheet.total.as_ref(),
+        sheet,
         &thresholds,
-        &sheet.levels,
-        sheet.stages.as_ref(),
     )?);
     lines.push("</qti-assessment-test>".to_owned());
     Ok(document(&lines))
@@ -248,7 +245,8 @@ fn test_part(part: &Part, routed: Option<Routed<'_>>) -> Result<Vec<String>> {
     }
     if part.chosen.is_some() {
         lines.push("    <qti-pre-condition>".to_owned());
-        lines.extend(chosen(&part.identifier).map(|line| format!("      {line}")));
+        let chosen = chosen(&part.identifier).into_iter();
+        lines.extend(chosen.map(|line| format!("      {line}")));
         lines.push("    </qti-pre-condition>".to_owned());
     }
     // Feedback shows after the test, in a part that submits together
@@ -356,24 +354,31 @@ fn time_limits(least: Option<&Seconds>, limit: Option<&Seconds>, late: bool) -> 
 /// identifiers.
 pub(crate) const CHOSEN: &str = "CHOSEN_PARTS";
 
-/// Whether the candidate chose the part `part`: true or false, and never
-/// NULL, since a precondition skips its part only where it is false and the
-/// context variable of a candidate who chose nothing is NULL.
-pub(super) fn chosen(part: &str) -> impl Iterator<Item = String> {
-    [
+/// Whether the candidate chose the part `part`: true or false, and NULL where
+/// they chose nothing, which leaves the context variable NULL.
+pub(super) fn named(part: &str) -> Vec<String> {
+    vec![
+        "<qti-member>".to_owned(),
+        format!(r#"  <qti-base-value base-type="identifier">{part}</qti-base-value>"#),
+        format!(r#"  <qti-variable identifier="{CHOSEN}"/>"#),
+        "</qti-member>".to_owned(),
+    ]
+}
+
+/// The same, false where they chose nothing, since a precondition skips its
+/// part only where it is false.
+pub(super) fn chosen(part: &str) -> Vec<String> {
+    let mut lines = vec![
         "<qti-and>".to_owned(),
         "  <qti-not>".to_owned(),
         "    <qti-is-null>".to_owned(),
         format!(r#"      <qti-variable identifier="{CHOSEN}"/>"#),
         "    </qti-is-null>".to_owned(),
         "  </qti-not>".to_owned(),
-        "  <qti-member>".to_owned(),
-        format!(r#"    <qti-base-value base-type="identifier">{part}</qti-base-value>"#),
-        format!(r#"    <qti-variable identifier="{CHOSEN}"/>"#),
-        "  </qti-member>".to_owned(),
-        "</qti-and>".to_owned(),
-    ]
-    .into_iter()
+    ];
+    lines.extend(indented(named(part)));
+    lines.push("</qti-and>".to_owned());
+    lines
 }
 
 /// A part that a router part's points choose: the router's sections, the

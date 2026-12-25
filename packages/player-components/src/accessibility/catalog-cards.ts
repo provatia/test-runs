@@ -12,7 +12,7 @@ import type { Locale, SupportStrings } from "../locales/locale.js";
 import { shippedWords } from "../locales/selection.js";
 import { SUPPORT_WORDS } from "../locales/supports-words.js";
 import { withMediaControls } from "../content/registry.js";
-import { type ActiveSupports, isAppliedSupport } from "./active-supports.js";
+import { type ActiveSupports, computerRead } from "./active-supports.js";
 import { declaredLanguage, isLanguage, languageOf } from "./languages.js";
 import type { CardHost } from "./card-documents.js";
 import type { PnpDocument } from "./pnp-document.js";
@@ -43,8 +43,11 @@ const CONTROL_SHEETS = [
     :host([hidden]) {
       display: none !important;
     }
-    button {
+    /* The words of a term and a file's name go on in the next line. */
+    .provatia-button {
+      display: inline-block;
       margin-inline: var(--provatia-semantic-space-gap-small);
+      overflow-wrap: anywhere;
     }
   `,
 ].map(adoptable);
@@ -125,10 +128,12 @@ function isShownOnScreen({ document }: ActiveSupports): boolean {
 
 /**
  * The element of `card` that holds the content the player presents at
- * `shown`, as `specs/player/accessibility` "Card entry by language"
- * chooses it: the card itself, without entries; else its entry in the
- * language `document` gives a support in a language, or else in the
- * language of `shown`; else its entry marked `default`; else none.
+ * `shown`, as `specs/player/accessibility` "Card entry by language" and "Card
+ * entry by reading type" choose it: the card itself, without entries; else,
+ * of those for the candidate's reading type, its entry in the language
+ * `document` gives a support in a language, or else in the language of
+ * `shown`, as one that declares none is; else its entry marked `default`; else
+ * none.
  */
 function chosenContent(
   card: Element,
@@ -141,20 +146,28 @@ function chosenContent(
     return card;
   }
   const assigned = document.elements.get(support);
-  const language =
-    support === "sign-language" || support === "keyword-translation"
-      ? assigned && declaredLanguage(assigned)
-      : languageOf(shown);
+  const isAskedInLanguage =
+    support === "sign-language" || support === "keyword-translation";
+  const language = isAskedInLanguage
+    ? assigned && declaredLanguage(assigned)
+    : languageOf(shown);
+  const readingType =
+    computerRead(document) === undefined
+      ? "screen-reader"
+      : "computer-read-aloud";
+  const candidates = entries.filter(
+    (entry) =>
+      support !== "spoken" ||
+      (entry.getAttribute("data-reading-type") ?? readingType) === readingType,
+  );
   return (
-    entries.find((entry) => {
-      const declared = declaredLanguage(entry);
-      return (
-        declared !== undefined &&
-        language !== undefined &&
-        isLanguage(declared, language)
-      );
+    candidates.find((entry) => {
+      const declared = declaredLanguage(entry) ?? declaredLanguage(card);
+      return declared === undefined
+        ? !isAskedInLanguage
+        : language !== undefined && isLanguage(declared, language);
     }) ??
-    entries.find((entry) => {
+    candidates.find((entry) => {
       const marked = entry.getAttribute("default")?.trim();
       return marked === "true" || marked === "1";
     })
@@ -284,10 +297,12 @@ function filesOf(
   button.type = "button";
   button.className = "provatia-button";
   button.lang = language;
+  button.dir = "auto";
   button.textContent = strings.cards.download(name);
   const status = document.createElement("span");
   status.role = "status";
   status.lang = language;
+  status.dir = "auto";
   const control = guarded(button, " ", status);
   // Renewed here with the grant of the item's asset URLs.
   control.dataset["download"] = url;
@@ -305,15 +320,43 @@ function filesOf(
   return control;
 }
 
+/** The scripts written from right to left that a living language uses. */
+const RIGHT_TO_LEFT = new Set([
+  "Adlm",
+  "Arab",
+  "Aran",
+  "Hebr",
+  "Mand",
+  "Nkoo",
+  "Rohg",
+  "Syrc",
+  "Thaa",
+]);
+
+/**
+ * The direction in which `language`, a BCP 47 language tag, is written; that of
+ * the text itself for a tag the browser cannot read, such as an empty one.
+ */
+function directionOf(language: string): "ltr" | "rtl" | "auto" {
+  try {
+    const { script = "" } = new Intl.Locale(language).maximize();
+    return RIGHT_TO_LEFT.has(script) ? "rtl" : "ltr";
+  } catch {
+    return "auto";
+  }
+}
+
 /**
  * The content of `resources`, a card or a card entry, as shown at
  * `shown`: its `qti-html-content` rendered by the registry, and its files,
- * in the language the content, the entry, or the card declares.
+ * in the language the content, the entry, or the card declares, and the
+ * direction of that language, or else in those of `shown`, which it need not
+ * stand in.
  */
 function contentOf(
   resources: Element,
   card: Element,
-  shown: Element,
+  shown: HTMLElement,
   context: CardContext,
 ): HTMLElement {
   const container = document.createElement("div");
@@ -322,9 +365,8 @@ function contentOf(
     (html === undefined ? undefined : declaredLanguage(html)) ??
     declaredLanguage(resources) ??
     declaredLanguage(card);
-  if (language !== undefined) {
-    container.lang = language;
-  }
+  container.lang = language ?? languageOf(shown) ?? "";
+  container.dir = language === undefined ? shown.dir : directionOf(language);
   if (html !== undefined) {
     container.append(context.render(html.childNodes, context.base));
   }
@@ -368,8 +410,8 @@ function cardsFollow(shown: HTMLElement): HTMLElement {
 }
 
 /**
- * Presents `card`, of `support`, at `shown`, inserting its nodes with
- * `insert`: a long description as the description of `shown` to
+ * Presents `card`, of `support`, at `shown`, adding what is to be inserted
+ * there to `nodes`: a long description as the description of `shown` to
  * assistive technology, shown after it only where the PNP document gives
  * `hide-visually` false; a glossary entry as a control that shows the
  * definition; and any other card as a note after `shown`. A card holding
@@ -378,7 +420,7 @@ function cardsFollow(shown: HTMLElement): HTMLElement {
 function presentCard(
   card: Element,
   shown: HTMLElement,
-  insert: (node: HTMLElement) => void,
+  nodes: HTMLElement[],
   context: CardContext,
 ): CardPresentation | undefined {
   const support = card.getAttribute("support") ?? "";
@@ -390,7 +432,7 @@ function presentCard(
   if (support === "long-description") {
     content.dataset["provatiaCard"] = support;
     const described = shown.ariaDescribedByElements ?? [];
-    insert(content);
+    nodes.push(content);
     return {
       show: (supports) => {
         const isOn = supports.names.has(support);
@@ -408,11 +450,12 @@ function presentCard(
     button.className = "provatia-button";
     // The term keeps the language of the content, within a label in the
     // locale's (WCAG 2.2 success criterion 3.1.2).
-    const term = document.createElement("span");
+    const term = document.createElement("bdi");
     term.textContent = shown.textContent.replaceAll(/\s+/g, " ").trim();
     term.lang = languageOf(shown) ?? "";
     button.append(...context.locale.strings.cards.glossary(term));
     button.lang = context.locale.language;
+    button.dir = "auto";
     button.ariaExpanded = "false";
     button.ariaControlsElements = [content];
     content.hidden = true;
@@ -423,8 +466,7 @@ function presentCard(
     });
     const control = guarded(button);
     control.dataset["support"] = support;
-    insert(control);
-    insert(content);
+    nodes.push(control, content);
     return {
       show: (supports) => {
         control.hidden = !supports.names.has(support);
@@ -441,15 +483,11 @@ function presentCard(
   note.dataset["provatiaCard"] = support;
   note.role = "note";
   // A custom support, which no component applies, has the name of the card.
-  note.ariaLabel = isAppliedSupport(support)
-    ? context.supportNames[support]
-    : support;
+  const names: Readonly<Record<string, string>> = context.supportNames;
+  note.ariaLabel = names[support] ?? support;
   note.lang = context.locale.language;
-  if (content.lang === "") {
-    content.lang = languageOf(shown) ?? "";
-  }
   note.append(content);
-  insert(note);
+  nodes.push(note);
   return {
     show: (supports) => {
       note.hidden = !supports.names.has(support);
@@ -493,11 +531,15 @@ export function presentCards(
           (lastAfter.get(followed) ?? followed).after(node);
           lastAfter.set(followed, node);
         };
-    return parsed
+    // Inserted once all are made, as a term is the text of `shown` alone.
+    const nodes: HTMLElement[] = [];
+    const presentations = parsed
       .filter(({ catalog }) => catalog === shown.dataset["catalogIdref"])
       .flatMap(({ card }) => {
-        const presentation = presentCard(card, shown, insert, context);
+        const presentation = presentCard(card, shown, nodes, context);
         return presentation === undefined ? [] : [presentation];
       });
+    nodes.forEach(insert);
+    return presentations;
   });
 }

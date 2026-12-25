@@ -44,8 +44,7 @@ pub use navigation::ItemsNeeded;
 pub use plan::{HeldKeys, Plan, WholePlan};
 pub use record::{Restored, SavedItem, SavedTestSession};
 pub use schedule::PartWindow;
-pub use setup::{Exposure, ExposureLimit, TestSetup};
-pub use shown::ShownRubricBlock;
+pub use setup::TestSetup;
 pub use timing::{TimedUnit, TimedUnitKind};
 
 use adaptive::AdaptiveSection;
@@ -113,7 +112,7 @@ pub struct Position<'s> {
 }
 
 /// The moves available at the current position.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 #[expect(
     clippy::struct_excessive_bools,
     reason = "each move is available or not, apart from the others"
@@ -144,8 +143,9 @@ pub struct Moves {
     /// Elsewhere a branch rule or the pre-conditions of the items ahead may
     /// end it all the same.
     pub next_ends_test: bool,
-    /// Whether another test part follows the current one, whose end then
-    /// does not end the test, also while a minimum time holds that end back.
+    /// Whether another test part follows the current one, to which its end
+    /// leads where that part's pre-conditions hold, also while a minimum time
+    /// holds that end back.
     pub test_part_follows: bool,
 }
 
@@ -189,9 +189,12 @@ pub struct TestSession<P = WholePlan> {
     /// session was restored with some.
     items: BTreeMap<usize, ItemInstance>,
     outcomes: BTreeMap<Identifier, VariableValue>,
-    /// The state of the random source the test's expressions draw from as
-    /// the session runs.
+    /// The state of the random source that the test's pre-conditions, branch
+    /// rules, and template defaults draw from as the session runs.
     random: u64,
+    /// The state from which each run of outcome processing draws, once one
+    /// has drawn, so that every later run draws the same numbers.
+    outcome_random: Option<u64>,
     /// The time up to which the durations count, while the session's clock
     /// runs.
     clock: Option<Timestamp>,
@@ -199,6 +202,10 @@ pub struct TestSession<P = WholePlan> {
     test_duration: Duration,
     /// The time spent in each test part and section, up to the clock.
     durations: BTreeMap<Identifier, Duration>,
+    /// The time that had been spent in the test when the first attempt at
+    /// the current item began, from which the item's minimum time counts;
+    /// zero where the item has none.
+    item_begun: Duration,
     /// The sections whose maximum time has ended them.
     ended: BTreeSet<Identifier>,
     /// The additional testing time the session was created with.
@@ -214,6 +221,9 @@ pub struct TestSession<P = WholePlan> {
     processed: bool,
     /// Whether the last run of outcome processing stopped before its end.
     outcome_processing_stopped: bool,
+    /// The outcomes whose value rests on a score still awaited, as the last
+    /// run of outcome processing found them.
+    unsettled: BTreeSet<Identifier>,
     /// The test parts that have ended.
     parts_ended: BTreeSet<Identifier>,
     /// The adaptive sections of the session's plan, in document order.
@@ -228,9 +238,9 @@ pub struct TestSession<P = WholePlan> {
     context: Option<SessionContext>,
     /// When each scheduled test part opens and closes.
     schedule: BTreeMap<Identifier, PartWindow>,
-    /// The scheduled test part the session started in after it opened,
-    /// with the time then left until its close.
-    started_late: Option<(Identifier, Duration)>,
+    /// The time from the clock until the scheduled test part the candidate is
+    /// in closes for the session; `None` where nothing closes it.
+    closes_in: Option<Duration>,
     /// The position from which the session enters the scheduled test part
     /// whose opening it awaits, with the part.
     opening: Option<(usize, Identifier)>,
@@ -255,7 +265,7 @@ impl TestSession {
     /// ends it.
     #[must_use]
     pub fn new(content: &TestContent, at: Timestamp, seed: u64) -> Self {
-        Self::create(content, at, (seed, None), None, None, BTreeMap::new())
+        Self::create(content, at, TestSetup::new(seed), None)
     }
 
     /// Creates a session of `content` as [`TestSession::new`] does, with what
@@ -290,15 +300,12 @@ impl TestSession {
     /// let start = Timestamp::from_unix_milliseconds(0);
     /// let multiplier = TimeMultiplier::new(1.5).expect("1.5 is a multiplier");
     /// let session = TestSession::with_setup(&content, start, TestSetup {
-    ///     seed: 7,
     ///     context: Context {
     ///         candidate_identifier: Some("candidate-17".to_owned()),
     ///         ..Context::default()
     ///     },
     ///     additional_time: Some(AdditionalTime::Multiplier(multiplier)),
-    ///     unit_additional_time: BTreeMap::new(),
-    ///     exposure: None,
-    ///     part_schedule: BTreeMap::new(),
+    ///     ..TestSetup::new(7)
     /// })?;
     /// assert_eq!(
     ///     session.remaining(&content, start).get(&identifier),
@@ -316,44 +323,30 @@ impl TestSession {
     pub fn with_setup(
         content: &TestContent,
         at: Timestamp,
-        setup: TestSetup,
+        mut setup: TestSetup,
     ) -> Result<Self, TestInputError> {
-        let session_context = SessionContext::of(content, setup.context)?;
-        let mut session = Self::create(
-            content,
-            at,
-            (setup.seed, setup.additional_time),
-            session_context,
-            setup.exposure.as_ref(),
-            setup.part_schedule,
-        );
-        session.unit_additional_time = setup.unit_additional_time;
-        Ok(session)
+        let supplied = SessionContext::of(content, std::mem::take(&mut setup.context))?;
+        Ok(Self::create(content, at, setup, supplied))
     }
 
-    /// Creates a session of `content` from `seed` with the additional
-    /// testing time `additional_time`, the context `context`, the exposure
-    /// `exposure`, if any, and the schedule of test parts `schedule`.
+    /// Creates a session of `content` at `at` with what `setup` supplies,
+    /// whose context is `supplied`.
     fn create(
         content: &TestContent,
         at: Timestamp,
-        (seed, additional_time): (u64, Option<AdditionalTime>),
-        session_context: Option<SessionContext>,
-        exposure: Option<&Exposure>,
-        schedule: BTreeMap<Identifier, PartWindow>,
+        setup: TestSetup,
+        supplied: Option<SessionContext>,
     ) -> Self {
-        let random = Random::new(seed);
+        let random = Random::new(setup.seed);
         // The first draw seeds the source the test's expressions draw from,
         // so that its state does not depend on the number of items.
         let expressions = random.next_u64();
         let test = content.test();
         let outcomes = provatia_qti::initial_values(&test.outcome_declarations);
-        let assembled = content.assemble(&random, exposure);
-        let items = assembled
-            .items
-            .iter()
-            .filter_map(|key| content.place(&key.reference))
-            .map(|(_, place)| ItemInstance::created(place, &random))
+        let assembled = content.assemble(&random);
+        let instances = assembled.items.iter();
+        let items = instances
+            .map(|_| ItemInstance::created(&random))
             .enumerate()
             .collect();
         let mut session = Self {
@@ -364,16 +357,23 @@ impl TestSession {
             items,
             outcomes,
             random: expressions,
+            outcome_random: None,
             clock: Some(at),
             test_duration: Duration::ZERO,
             durations: BTreeMap::new(),
+            item_begun: Duration::ZERO,
             ended: BTreeSet::new(),
-            additional_time,
-            unit_additional_time: BTreeMap::new(),
+            additional_time: setup.additional_time,
+            unit_additional_time: setup
+                .unit_additional_time
+                .into_iter()
+                .map(|(unit, time)| (content.unit(&unit).cloned().unwrap_or(unit), time))
+                .collect(),
             test_granted: Duration::ZERO,
             granted: BTreeMap::new(),
             processed: false,
             outcome_processing_stopped: false,
+            unsettled: BTreeSet::new(),
             parts_ended: BTreeSet::new(),
             adaptive: assembled
                 .adaptive
@@ -382,9 +382,9 @@ impl TestSession {
                 .collect(),
             engine_outcomes: BTreeMap::new(),
             external_scores: BTreeMap::new(),
-            context: session_context,
-            schedule,
-            started_late: None,
+            context: supplied,
+            schedule: setup.part_schedule,
+            closes_in: None,
             opening: None,
             given: Given::default(),
         };
@@ -482,17 +482,7 @@ impl TestSession {
     #[must_use]
     pub fn moves(&self, content: &TestContent, at: Timestamp) -> Moves {
         if !matches!(self.phase, Phase::Initial | Phase::Interacting) || self.opening.is_some() {
-            return Moves {
-                next: false,
-                previous: false,
-                items: Vec::new(),
-                end_test_part: false,
-                end_test: false,
-                next_submits: false,
-                next_ends_test_part: false,
-                next_ends_test: false,
-                test_part_follows: false,
-            };
+            return Moves::default();
         }
         let allowed = |checked: Result<(), TestInputError>| match checked {
             Ok(()) => true,
@@ -517,10 +507,7 @@ impl TestSession {
             next_submits: linear && !content.simultaneous(&self.test_part),
             next_ends_test_part: linear
                 && !self.in_current_part(content, self.position.saturating_add(1))
-                && self
-                    .adaptive
-                    .iter()
-                    .all(|adaptive| adaptive.ended || adaptive.test_part != self.test_part),
+                && !self.part_awaits_items(),
             next_ends_test: linear
                 && self.position.saturating_add(1) >= self.plan.len()
                 && self.adaptive.iter().all(|adaptive| adaptive.ended),
@@ -563,8 +550,8 @@ impl TestSession {
 
 impl<P: Plan> TestSession<P> {
     /// The session's state: [`TestState::Suspended`] while it is suspended,
-    /// and [`TestState::Closed`] once the test has ended, after which every
-    /// input is rejected.
+    /// and [`TestState::Closed`] once the test has ended, after which the
+    /// session takes external scores and re-evaluations alone.
     #[must_use]
     pub fn state(&self) -> TestState {
         match self.phase {

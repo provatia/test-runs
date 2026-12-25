@@ -32,15 +32,24 @@ const BUDI: DisclosedAccessCode = {
   entry_url: LINK,
 };
 
-/** The screen of the codes of a published examination of Budi alone. */
-function showCodes(): HTMLElement {
+/**
+ * The screen of the codes of a published examination of Budi alone, in
+ * `room` where given, with what else `settings` give it.
+ */
+function showCodes(
+  room: string | null = null,
+  settings: Partial<ExaminationInFull> = {},
+): HTMLElement {
   const examination: ExaminationInFull = {
     ...DRAFT,
     state: "published",
     entries: 1,
+    ...settings,
   };
   answerRequests((path) =>
-    path.includes("/access-codes") ? { data: [BUDI] } : examination,
+    path.includes("/access-codes")
+      ? { data: [{ ...BUDI, room }] }
+      : examination,
   );
   const me: Pick<Me, "assignments" | "photos_held" | "roles" | "scopes"> = {
     assignments: [],
@@ -89,4 +98,22 @@ test("a link the browser does not copy is said to be in the file", async () => {
   await expect
     .poll(() => document.body.textContent)
     .toContain(WORDS.linkNotCopied);
+});
+
+/** platform/staff-interface/examinations#Slip of a room with hours of its own */
+test("a slip says to come when its room opens, and by when to start there", async () => {
+  const at = (hour: number, minute = 0) =>
+    new Date(2027, 0, 16, hour, minute).toISOString();
+  const host = showCodes("Bandung 2", {
+    opens_at: at(8),
+    closes_at: at(17),
+    rooms: [{ name: "Bandung 2", entries: 1 }],
+    room_hours: [
+      { room: "Bandung 2", opens_at: at(13), closes_at: at(13, 30) },
+    ],
+  });
+
+  await expect
+    .poll(() => host.querySelector(".staff-slips strong ~ strong")?.textContent)
+    .toBe(WORDS.slipTimes("13:00", "13:30"));
 });

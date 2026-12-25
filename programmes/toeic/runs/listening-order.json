@@ -15,22 +15,9 @@
   },
   "steps": [
     {
-      "at": "2026-12-12T09:00:05+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
       "at": "2026-12-12T09:00:10+07:00",
-      "input": {
-        "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "A"
-            }
-          }
-        }
+      "answers": {
+        "PHOTOGRAPHS": "A....."
       }
     },
     {

@@ -8,9 +8,8 @@ import { expect, test, vi } from "vitest";
 
 import {
   AttemptController,
+  ItemNotOnScreenError,
   memoryStore,
-  NoItemOnScreenError,
-  OtherItemOnScreenError,
   type SaveStore,
   UnexpectedResponseError,
 } from "../src/index.ts";
@@ -58,6 +57,36 @@ const TOO_MANY_CHOICES: Problem = {
     },
   ],
 };
+
+/** What each save of {@link RESPONSE} that `kernel` received holds, in order. */
+function answers(kernel: ScriptedKernel): (QtiValue | undefined)[] {
+  const saves = new Map(
+    kernel.received.map(({ save, responses }) => [save, responses[RESPONSE]]),
+  );
+  return [...saves.values()];
+}
+
+/** Gives `controller` its connection back, and waits until it holds nothing. */
+async function backOnline(
+  kernel: ScriptedKernel,
+  controller: AttemptController,
+): Promise<void> {
+  kernel.online = true;
+  controller.reconnect();
+  await firstSnapshot(controller, ({ isHolding }) => !isHolding);
+}
+
+/** A controller the kernel has moved from the first item to the second. */
+async function movedOn(kernel: ScriptedKernel, store: SaveStore) {
+  const controller = await kernel.open(store);
+  await expect.poll(() => kernel.waitingRequests).toBe(1);
+  kernel.move(SECOND_ITEM, "moved");
+  await firstSnapshot(
+    controller,
+    (snapshot) => snapshot.item?.item === SECOND_ITEM,
+  );
+  return controller;
+}
 
 /** player/attempt-controller#Slow connection */
 test("a response shows in the snapshot before the kernel answers", async () => {
@@ -164,7 +193,7 @@ test("the attempt controller exposes that the connection is lost while its reque
 });
 
 /** player/attempt-controller#Connection drops */
-test("responses held while the connection is down are saved in order under one save identifier each", async () => {
+test("a save that gets no answer as the connection drops gives way to the answer given after it", async () => {
   vi.useFakeTimers();
   const kernel = new ScriptedKernel();
   const controller = await kernel.open(storeForEnvironment("connection-drops"));
@@ -189,20 +218,9 @@ test("responses held while the connection is down are saved in order under one s
       },
       { timeout: MAX_WAIT_MILLISECONDS },
     );
-    // Every request carrying the first response repeats its save
-    // identifier, and the second response is sent only after them.
-    const carrying = (choice: typeof CHOICE_B) =>
-      kernel.received.filter(
-        (save) =>
-          JSON.stringify(save.responses) ===
-          JSON.stringify({ RESPONSE: choice }),
-      );
-    expect(carrying(CHOICE_B).length).toBeGreaterThan(1);
-    expect(new Set(carrying(CHOICE_B).map((save) => save.save)).size).toBe(1);
-    expect(
-      kernel.received.findIndex((save) => carrying(CHOICE_C).includes(save)),
-    ).toBe(carrying(CHOICE_B).length);
+    expect(answers(kernel)).toEqual([CHOICE_B, CHOICE_C]);
     expect(kernel.recorded).toEqual({ RESPONSE: CHOICE_C });
+    expect(controller.snapshot.isHolding).toBe(false);
   } finally {
     controller.close();
   }
@@ -263,39 +281,115 @@ test("the constraints a refused response breaks are exposed for the item on scre
   }
 });
 
-/** player/attempt-controller#Two responses in order */
-test("responses given while offline reach the kernel in the order they were given", async () => {
-  vi.useFakeTimers();
+/** player/attempt-controller#Answer changed while offline */
+test("of two answers given in turn while offline, the kernel receives the last alone, and the device holds neither", async () => {
   const kernel = new ScriptedKernel();
-  const controller = await kernel.open(storeForEnvironment("two-in-order"));
+  const store = storeForEnvironment("changed-offline");
+  const controller = await kernel.open(store);
   try {
     kernel.online = false;
     controller.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
     controller.respond(FIRST_ITEM, RESPONSE, CHOICE_C);
-    await firstSnapshot(
-      controller,
-      (snapshot) => snapshot.saves[RESPONSE] === "held",
-    );
-    kernel.online = true;
-    // Each pause before a save is sent again elapses at once.
-    await vi.waitFor(
-      async () => {
-        await pass(1000);
-        expect(controller.snapshot.saves[RESPONSE]).toBe("saved");
-      },
-      { timeout: MAX_WAIT_MILLISECONDS },
-    );
-    expect(kernel.received.map((save) => save.responses)).toEqual([
-      { RESPONSE: CHOICE_B },
-      { RESPONSE: CHOICE_C },
-    ]);
-    expect(kernel.recorded).toEqual({ RESPONSE: CHOICE_C });
+    await backOnline(kernel, controller);
+    expect(answers(kernel)).toEqual([CHOICE_C]);
+    expect((await store.list(controller.snapshot.attempt)).saves).toEqual([]);
   } finally {
     controller.close();
   }
 });
 
-test("responses given offline in two pages of one device are sent in the order they were given", async () => {
+/** player/attempt-controller#Connection back as the time ends */
+test("the last of 360 versions typed in 30 minutes without a connection is saved within 5 seconds of its return, by one save", async () => {
+  vi.useFakeTimers();
+  const kernel = new ScriptedKernel();
+  const controller = await kernel.open(storeForEnvironment("half-an-hour"));
+  const typed = (version: number): QtiValue => ({
+    base: { string: "typed in 5 seconds; ".repeat(version) },
+  });
+  try {
+    kernel.online = false;
+    for (let version = 1; version <= 360; version++) {
+      controller.respond(FIRST_ITEM, RESPONSE, typed(version));
+      await pass(5000);
+    }
+    kernel.online = true;
+    controller.reconnect();
+    await pass(5000);
+    kernel.refusal = ITEM_NOT_OPEN;
+    expect(controller.snapshot).toMatchObject({
+      saves: { [RESPONSE]: "saved" },
+      isHolding: false,
+    });
+    expect(kernel.received).toMatchObject([
+      { responses: { [RESPONSE]: typed(360) } },
+    ]);
+  } finally {
+    controller.close();
+  }
+});
+
+/** player/attempt-controller#Answer changed while its save is on its way */
+test("of two changes to an answer whose save is on its way, the last alone is sent after it", async () => {
+  const kernel = new ScriptedKernel();
+  const controller = await kernel.open(storeForEnvironment("on-its-way"));
+  try {
+    kernel.hold();
+    controller.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
+    await kernel.receiving(1);
+    controller.respond(FIRST_ITEM, RESPONSE, { base: null });
+    controller.respond(FIRST_ITEM, RESPONSE, CHOICE_C);
+    kernel.release();
+    await firstSnapshot(controller, ({ isHolding }) => !isHolding);
+    expect(answers(kernel)).toEqual([CHOICE_B, CHOICE_C]);
+    expect(controller.snapshot.saves).toEqual({ [RESPONSE]: "saved" });
+  } finally {
+    controller.close();
+  }
+});
+
+/** player/attempt-controller#Two questions answered while offline */
+test("of the answers to two questions, each changed while offline, the last to each is saved", async () => {
+  const kernel = new ScriptedKernel();
+  kernel.takesItemsLeft = true;
+  const controller = await movedOn(
+    kernel,
+    storeForEnvironment("two-questions"),
+  );
+  try {
+    kernel.online = false;
+    for (const item of [FIRST_ITEM, SECOND_ITEM]) {
+      controller.respond(item, RESPONSE, CHOICE_B);
+      controller.respond(item, RESPONSE, CHOICE_C);
+    }
+    await backOnline(kernel, controller);
+    expect(answers(kernel)).toEqual([CHOICE_C, CHOICE_C]);
+    for (const item of [FIRST_ITEM, SECOND_ITEM]) {
+      expect(kernel.routes.join()).toContain(`/items/${item}/responses`);
+    }
+  } finally {
+    controller.close();
+  }
+});
+
+/** player/attempt-controller#Portable custom interaction answered while offline */
+test("of two answers of a portable custom interaction given while offline, the last is saved with its own state", async () => {
+  const kernel = new ScriptedKernel();
+  const controller = await kernel.open(storeForEnvironment("portable-offline"));
+  try {
+    kernel.online = false;
+    controller.respond(FIRST_ITEM, RESPONSE, CHOICE_B, "first");
+    controller.respond(FIRST_ITEM, RESPONSE, CHOICE_C, "second");
+    await backOnline(kernel, controller);
+    expect(kernel.received).toMatchObject([
+      { responses: { [RESPONSE]: CHOICE_C }, states: { [RESPONSE]: "second" } },
+    ]);
+  } finally {
+    controller.close();
+  }
+});
+
+/** player/attempt-controller#Answers of two pages of one device */
+test("of the answers given offline in two pages of one device, the one given last is sent alone once the attempt is opened again", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   const kernel = new ScriptedKernel();
   const store = storeForEnvironment("two-pages");
@@ -310,8 +404,10 @@ test("responses given offline in two pages of one device are sent in the order t
       (snapshot) => snapshot.saves[RESPONSE] === "held",
     );
   };
+  await give(second, CHOICE_B);
   await give(first, CHOICE_B);
-  await give(first, CHOICE_B);
+  await give(second, CHOICE_C);
+  await give(first, { base: null });
   await give(second, CHOICE_C);
   first.close();
   second.close();
@@ -321,9 +417,255 @@ test("responses given offline in two pages of one device are sent in the order t
   try {
     expect(reopened.snapshot.responses).toEqual({ RESPONSE: CHOICE_C });
     await firstSnapshot(reopened, (snapshot) => !snapshot.isHolding);
-    expect(kernel.recorded).toEqual({ RESPONSE: CHOICE_C });
+    expect(answers(kernel)).toEqual([CHOICE_C]);
+    expect((await store.list(reopened.snapshot.attempt)).saves).toEqual([]);
   } finally {
     reopened.close();
+  }
+});
+
+/**
+ * Has `store` hold {@link CHOICE_B}, given in one page of a device while
+ * offline, and the state "second", given alone in another page after it.
+ */
+async function holdStateOfSecondPage(
+  kernel: ScriptedKernel,
+  store: SaveStore,
+): Promise<void> {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  const first = await kernel.open(store);
+  const second = await kernel.open(store);
+  kernel.online = false;
+  first.respond(FIRST_ITEM, RESPONSE, CHOICE_B, "first");
+  vi.advanceTimersByTime(1000);
+  second.respond(FIRST_ITEM, RESPONSE, undefined, "second");
+  for (const page of [first, second]) {
+    await firstSnapshot(page, ({ saves }) => saves[RESPONSE] === "held");
+    page.close();
+  }
+  kernel.online = true;
+}
+
+/** player/attempt-controller#State without a response in a second page */
+test("an answer given offline in one page of a device is sent before the state that a second page gave alone after it", async () => {
+  const kernel = new ScriptedKernel();
+  const store = storeForEnvironment("state-in-second-page");
+  await holdStateOfSecondPage(kernel, store);
+  const reopened = await kernel.open(store);
+  try {
+    expect(reopened.snapshot).toMatchObject({
+      responses: { [RESPONSE]: CHOICE_B },
+      states: { [RESPONSE]: "second" },
+    });
+    await firstSnapshot(reopened, ({ isHolding }) => !isHolding);
+    expect(kernel.received).toMatchObject([
+      { responses: { [RESPONSE]: CHOICE_B }, states: { [RESPONSE]: "first" } },
+      { responses: {}, states: { [RESPONSE]: "second" } },
+    ]);
+    expect((await store.list(reopened.snapshot.attempt)).saves).toEqual([]);
+  } finally {
+    reopened.close();
+  }
+});
+
+/** player/attempt-controller#State without a response after an answer that an intermediary refuses */
+test("an answer that a proxy refuses stays held once the state that a second page gave alone after it is saved", async () => {
+  const kernel = new ScriptedKernel();
+  const store = storeForEnvironment("state-after-refused-answer");
+  await holdStateOfSecondPage(kernel, store);
+  kernel.proxy = { route: "responses", status: 413 };
+  const refused = await kernel.open(store);
+  refused.subscribe(({ failure }) => {
+    if (failure !== undefined) {
+      kernel.proxy = undefined;
+    }
+  });
+  await firstSnapshot(refused, ({ saves }) => saves[RESPONSE] === "saved");
+  refused.close();
+  expect(kernel.received).toMatchObject([
+    { responses: {}, states: { [RESPONSE]: "second" } },
+  ]);
+
+  const reopened = await kernel.open(store);
+  try {
+    await firstSnapshot(reopened, ({ isHolding }) => !isHolding);
+    expect(kernel.recorded).toEqual({ [RESPONSE]: CHOICE_B });
+  } finally {
+    reopened.close();
+  }
+});
+
+/** player/attempt-controller#Newest version refused */
+test("where the kernel refuses the newest version of an answer, it records the one before, and the refusal of the newest alone is told", async () => {
+  const kernel = new ScriptedKernel();
+  const store = storeForEnvironment("newest-refused");
+  const controller = await kernel.open(store);
+  try {
+    kernel.hold();
+    kernel.refusal = TOO_MANY_CHOICES;
+    kernel.online = false;
+    controller.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
+    controller.respond(FIRST_ITEM, RESPONSE, CHOICE_C);
+    kernel.online = true;
+    controller.reconnect();
+    await kernel.receiving(1);
+    kernel.release();
+    kernel.hold();
+    await kernel.receiving(2);
+    kernel.refusal = undefined;
+    kernel.release();
+    await firstSnapshot(controller, ({ isHolding }) => !isHolding);
+    expect(answers(kernel)).toEqual([CHOICE_C, CHOICE_B]);
+    expect(kernel.recorded).toEqual({ RESPONSE: CHOICE_B });
+    expect(controller.snapshot).toMatchObject({
+      saves: { [RESPONSE]: "refused" },
+      responses: { [RESPONSE]: CHOICE_C },
+      refusals: [{ value: CHOICE_C, problem: TOO_MANY_CHOICES }],
+    });
+    expect((await store.list(controller.snapshot.attempt)).saves).toEqual([]);
+  } finally {
+    controller.close();
+  }
+});
+
+/** player/attempt-controller#Change refused before a move */
+test("where the kernel refuses a change given while a move waits, it takes the answer before it, and then the move", async () => {
+  const kernel = new ScriptedKernel();
+  const controller = await kernel.open(storeForEnvironment("change-refused"));
+  try {
+    kernel.online = false;
+    controller.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
+    const moving = controller.navigate({ move: "next" });
+    controller.respond(FIRST_ITEM, RESPONSE, CHOICE_C);
+    kernel.refusal = TOO_MANY_CHOICES;
+    controller.subscribe(({ refusals }) => {
+      if (refusals.length > 0) {
+        kernel.refusal = undefined;
+      }
+    });
+    kernel.online = true;
+    controller.reconnect();
+    await moving;
+    expect(answers(kernel)).toEqual([CHOICE_C, CHOICE_B]);
+    expect(kernel.recorded).toEqual({ [RESPONSE]: CHOICE_B });
+    expect(kernel.movedFrom).toEqual([FIRST_ITEM]);
+  } finally {
+    controller.close();
+  }
+});
+
+/** player/attempt-controller#Newest version refused by an intermediary */
+test("where a proxy refuses the newest version of an answer, the one before is saved, and the newest stays held", async () => {
+  const kernel = new ScriptedKernel();
+  const store = storeForEnvironment("newest-too-large");
+  const controller = await kernel.open(store);
+  try {
+    kernel.online = false;
+    controller.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
+    controller.respond(FIRST_ITEM, RESPONSE, CHOICE_C);
+    // It takes the version before, which is shorter.
+    kernel.proxy = { route: "responses", status: 413 };
+    controller.subscribe(({ failure }) => {
+      if (failure !== undefined) {
+        kernel.proxy = undefined;
+      }
+    });
+    kernel.online = true;
+    controller.reconnect();
+    await expect.poll(() => kernel.recorded).toEqual({ [RESPONSE]: CHOICE_B });
+    expect(kernel.proxiedAt).toHaveLength(1);
+    expect(answers(kernel)).toEqual([CHOICE_B]);
+    expect(controller.snapshot).toMatchObject({
+      saves: { [RESPONSE]: "held" },
+      responses: { [RESPONSE]: CHOICE_C },
+      unsentItems: [FIRST_ITEM],
+    });
+  } finally {
+    controller.close();
+  }
+});
+
+/** player/attempt-controller#Page closed while an answer is removed from the device */
+test("of an answer that a page is closed while removing from the device, the attempt opened again sends the last version alone", async () => {
+  const kernel = new ScriptedKernel();
+  const memory = memoryStore();
+  let removals = 0;
+  const closing = await kernel.open({
+    ...memory,
+    async delete(save) {
+      if (removals > 0) {
+        closing.close();
+      } else {
+        await memory.delete(save);
+      }
+      removals += 1;
+    },
+  });
+  kernel.online = false;
+  closing.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
+  closing.respond(FIRST_ITEM, RESPONSE, { base: null });
+  closing.respond(FIRST_ITEM, RESPONSE, CHOICE_C);
+  await backOnline(kernel, closing);
+  await expect.poll(() => removals).toBeGreaterThan(1);
+
+  const reopened = await kernel.open(memory);
+  try {
+    await firstSnapshot(reopened, ({ isHolding }) => !isHolding);
+    expect(kernel.received).toHaveLength(2);
+    expect(answers(kernel)).toEqual([CHOICE_C]);
+    expect((await memory.list(reopened.snapshot.attempt)).saves).toEqual([]);
+  } finally {
+    reopened.close();
+  }
+});
+
+/** player/attempt-controller#Time over before the connection returns */
+test("of three versions of an answer to a question whose time is over, the last alone is sent, told as refused, and none is held", async () => {
+  const kernel = new ScriptedKernel();
+  const store = storeForEnvironment("time-over");
+  const controller = await kernel.open(store);
+  try {
+    kernel.online = false;
+    controller.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
+    controller.respond(FIRST_ITEM, RESPONSE, { base: null });
+    controller.respond(FIRST_ITEM, RESPONSE, CHOICE_C);
+    kernel.refusal = ITEM_NOT_OPEN;
+    await backOnline(kernel, controller);
+    expect(answers(kernel)).toEqual([CHOICE_C]);
+    expect(controller.snapshot.refusals).toMatchObject([
+      { value: CHOICE_C, problem: ITEM_NOT_OPEN },
+    ]);
+    expect((await store.list(controller.snapshot.attempt)).saves).toEqual([]);
+  } finally {
+    controller.close();
+  }
+});
+
+/** player/attempt-controller#Response given again before it is refused */
+test("the refusal of an answer that the candidate has given again since is not told", async () => {
+  const kernel = new ScriptedKernel();
+  const controller = await kernel.open(storeForEnvironment("refused-late"));
+  try {
+    kernel.hold();
+    kernel.refusal = TOO_MANY_CHOICES;
+    controller.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
+    await kernel.receiving(1);
+    controller.respond(FIRST_ITEM, RESPONSE, CHOICE_C);
+    kernel.release();
+    kernel.hold();
+    await kernel.receiving(2);
+    kernel.refusal = undefined;
+    kernel.release();
+    await firstSnapshot(controller, ({ isHolding }) => !isHolding);
+    expect(kernel.recorded).toEqual({ RESPONSE: CHOICE_C });
+    expect(controller.snapshot).toMatchObject({
+      saves: { [RESPONSE]: "saved" },
+      hasRefused: false,
+      refusals: [],
+      brokenConstraints: {},
+    });
+  } finally {
+    controller.close();
   }
 });
 
@@ -485,6 +827,39 @@ test("the state an interaction reports is saved with its response, shown at once
   }
 });
 
+/** player/attempt-controller#State without a response */
+test("a state given alone is sent without a response, and with the one before it that the kernel does not hold yet", async () => {
+  const kernel = new ScriptedKernel();
+  const controller = await kernel.open(storeForEnvironment("state-alone"));
+  const saved = (points: number) =>
+    firstSnapshot(
+      controller,
+      ({ saves, states }) =>
+        saves[RESPONSE] === "saved" &&
+        states[RESPONSE] === `{"points":${String(points)}}`,
+    );
+  try {
+    const { responses } = controller.snapshot;
+    controller.respond(FIRST_ITEM, RESPONSE, undefined, '{"points":0}');
+    expect(controller.snapshot.responses).toEqual(responses);
+    await saved(0);
+    expect(kernel.received.at(-1)).toMatchObject({
+      responses: {},
+      states: { RESPONSE: '{"points":0}' },
+    });
+    controller.respond(FIRST_ITEM, RESPONSE, CHOICE_B, '{"points":3}');
+    controller.respond(FIRST_ITEM, RESPONSE, undefined, '{"points":4}');
+    await saved(4);
+    expect(kernel.received.at(-1)).toMatchObject({
+      responses: { RESPONSE: CHOICE_B },
+      states: { RESPONSE: '{"points":4}' },
+    });
+    expect(controller.snapshot.responses).toEqual({ RESPONSE: CHOICE_B });
+  } finally {
+    controller.close();
+  }
+});
+
 test("a state held on the device is shown over the kernel's when the attempt is opened again", async () => {
   const kernel = new ScriptedKernel();
   const store = storeForEnvironment("held-state");
@@ -590,7 +965,7 @@ test("a response given while no item is on screen is refused, and nothing is hel
     expect(controller.snapshot.item).toBeUndefined();
     expect(() => {
       controller.respond(FIRST_ITEM, RESPONSE, CHOICE_B);
-    }).toThrow(NoItemOnScreenError);
+    }).toThrow(ItemNotOnScreenError);
     expect(controller.snapshot.responses).toEqual({});
     expect(await store.list(controller.snapshot.attempt)).toEqual({
       saves: [],
@@ -824,7 +1199,7 @@ test("a response given for an item the attempt controller has not shown is refus
   try {
     expect(() => {
       controller.respond(SECOND_ITEM, RESPONSE, CHOICE_B);
-    }).toThrow(OtherItemOnScreenError);
+    }).toThrow(ItemNotOnScreenError);
     expect(controller.snapshot.responses).toEqual({ RESPONSE: { base: null } });
     expect(controller.snapshot.saves).toEqual({});
     expect(await store.list(controller.snapshot.attempt)).toEqual({
@@ -836,18 +1211,6 @@ test("a response given for an item the attempt controller has not shown is refus
     controller.close();
   }
 });
-
-/** A controller the kernel has moved from the first item to the second. */
-async function movedOn(kernel: ScriptedKernel, store: SaveStore) {
-  const controller = await kernel.open(store);
-  await expect.poll(() => kernel.waitingRequests).toBe(1);
-  kernel.move(SECOND_ITEM, "moved");
-  await firstSnapshot(
-    controller,
-    (snapshot) => snapshot.item?.item === SECOND_ITEM,
-  );
-  return controller;
-}
 
 /** player/attempt-controller#Response for an item left */
 test("a response given for an item the candidate has left is held and saved, and changes nothing shown of the item on screen", async () => {

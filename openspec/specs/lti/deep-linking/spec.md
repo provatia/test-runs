@@ -41,7 +41,7 @@ The picker SHALL list a test of which an outcome, its own or that of an item it 
 - **THEN** the learning platform receives a resource link for that delivery
 
 ### Requirement: Picker of many tests
-The picker SHALL list the open deliveries and the tests a page at a time, with a link to the next page of each, and SHALL find tests by their titles, which a next page keeps to.
+The picker SHALL list the open deliveries and the tests, the newest test first, a page at a time, with a link to the next page of each, and SHALL find tests by their titles, which a next page keeps to.
 
 #### Scenario: Test on a later page
 - **WHEN** an instructor searches the picker for the title `algebra`, which more tests match than a page holds, and follows the link to more tests

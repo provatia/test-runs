@@ -1,6 +1,18 @@
 import { expect, test } from "vitest";
 
-import { differenceOf, scriptOf } from "../lib/guide.ts";
+import { differenceOf, scriptOf, stepsOf } from "../lib/guide.ts";
+
+test("each shell block of a page is a step, also where one directly follows another", () => {
+  const text = "A\n\n```sh\none\n```\n\n```sh\ntwo\n```\n\n```json\n{}\n```\n";
+  expect(stepsOf({ path: "a.md", text })).toEqual([
+    { place: "a.md:3", commands: "one\n" },
+    {
+      place: "a.md:7",
+      commands: "two\n",
+      shown: { language: "json", text: "{}\n" },
+    },
+  ]);
+});
 
 test.each([
   ["", undefined, 0],
@@ -15,6 +27,16 @@ test.each([
     0,
   ],
   ["a,1\r\nb,2\r\n", { language: "csv", text: "a,1\nb,3\n" }, 1],
+  ["seconds\r\n5\r\n", { language: "csv", text: "seconds\n4\n" }, 0],
+  ["seconds\r\n5,6\r\n", { language: "csv", text: "seconds\n4\n" }, 1],
+  ["one\n", { language: "text", text: "two\n" }, 1],
+  ["one, two, three\n", { language: "text", text: "one, ... three\n" }, 0],
+  ['{"score":3}\n', { language: "json", text: '{ "score": 4 }\n' }, 1],
+  ['{"seconds":""}\n', { language: "json", text: '{ "seconds": 4 }\n' }, 1],
+  ['{"a":1}\n', { language: "json", text: '{ "a": 1, "b": 2 }\n' }, 1],
+  ['{"a":1,"b":2}\n', { language: "json", text: '{ "a": 1 }\n' }, 1],
+  ['{"a":{}}\n', { language: "json", text: '{ "a": [] }\n' }, 1],
+  ['{"a":{}}\n', { language: "json", text: '{ "a": null }\n' }, 1],
   [
     '{"markup":"<qti-assessment-item identifier=\\"I1\\"/>"}\n',
     { language: "json", text: '{ "markup": "<qti-assessment-item ...>" }\n' },

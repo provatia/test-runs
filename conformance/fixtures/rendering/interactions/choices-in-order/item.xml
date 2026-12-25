@@ -15,29 +15,29 @@
       <qti-simple-choice identifier="B">Jupiter</qti-simple-choice>
     </qti-choice-interaction>
     <qti-order-interaction response-identifier="ORDER">
-      <qti-simple-choice identifier="C">Venus</qti-simple-choice>
-      <qti-simple-choice identifier="A">Uranus</qti-simple-choice>
-      <qti-simple-choice identifier="B">Saturn</qti-simple-choice>
+      <qti-simple-choice identifier="F">Venus</qti-simple-choice>
+      <qti-simple-choice identifier="D">Uranus</qti-simple-choice>
+      <qti-simple-choice identifier="E">Saturn</qti-simple-choice>
     </qti-order-interaction>
     <qti-associate-interaction response-identifier="ASSOCIATE" max-associations="1">
-      <qti-simple-associable-choice identifier="C" match-max="1">Titan</qti-simple-associable-choice>
-      <qti-simple-associable-choice identifier="A" match-max="1">Phobos</qti-simple-associable-choice>
-      <qti-simple-associable-choice identifier="B" match-max="1">Europa</qti-simple-associable-choice>
+      <qti-simple-associable-choice identifier="I" match-max="1">Titan</qti-simple-associable-choice>
+      <qti-simple-associable-choice identifier="G" match-max="1">Phobos</qti-simple-associable-choice>
+      <qti-simple-associable-choice identifier="H" match-max="1">Europa</qti-simple-associable-choice>
     </qti-associate-interaction>
     <qti-match-interaction response-identifier="MATCH" max-associations="1">
       <qti-simple-match-set>
-        <qti-simple-associable-choice identifier="C" match-max="1">Pallas</qti-simple-associable-choice>
-        <qti-simple-associable-choice identifier="A" match-max="1">Ceres</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="K" match-max="1">Pallas</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="J" match-max="1">Ceres</qti-simple-associable-choice>
       </qti-simple-match-set>
       <qti-simple-match-set>
-        <qti-simple-associable-choice identifier="E" match-max="1">Planet</qti-simple-associable-choice>
-        <qti-simple-associable-choice identifier="D" match-max="1">Asteroid</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="M" match-max="1">Planet</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="L" match-max="1">Asteroid</qti-simple-associable-choice>
       </qti-simple-match-set>
     </qti-match-interaction>
     <qti-gap-match-interaction response-identifier="GAP" max-associations="1">
-      <qti-gap-text identifier="C" match-max="1">Vesta</qti-gap-text>
-      <qti-gap-text identifier="A" match-max="1">Hygiea</qti-gap-text>
-      <p>The brightest asteroid is <qti-gap identifier="G"/>.</p>
+      <qti-gap-text identifier="O" match-max="1">Vesta</qti-gap-text>
+      <qti-gap-text identifier="N" match-max="1">Hygiea</qti-gap-text>
+      <p>The brightest asteroid is <qti-gap identifier="P"/>.</p>
     </qti-gap-match-interaction>
   </qti-item-body>
 </qti-assessment-item>

@@ -82,7 +82,7 @@ Not in this change:
 | `qti/content-model` | The QTI 3.0.1 and PNP document model: reading, validation, and lossless writing |
 | `qti/content-inspection` | What is derived from a document without executing it: views by role, catalog cards, description with the parts and sections of a test, feature inventory, and vendor-defined extensions |
 | `qti/item-processing` | An item session: templates, response validation, response processing, adaptive attempts, outcomes, and feedback |
-| `qti/test-processing` | A test session: structure, selection within an exposure limit, navigation, branching, adaptive sections, time, outcome processing with test outcomes scored outside it, and test feedback |
+| `qti/test-processing` | A test session: structure, selection and ordering, navigation, branching, adaptive sections, time, outcome processing with test outcomes scored outside it, and test feedback |
 | `qti/content-packages` | Content packages and their manifests, read and written |
 | `qti/conformance-suite` | The public fixtures and coverage matrix against which an implementation of QTI 3.0.1 is verified |
 | `services/operations` | What the three services do alike: configuration, migrations, health, stopping, telemetry, and what a browser may do with an answer |

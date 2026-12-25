@@ -1,6 +1,10 @@
 import { inject } from "vitest";
 
-import { indexedDbStore, memoryStore, type SaveStore } from "../src/index.ts";
+import {
+  indexedDbStore,
+  memoryStore,
+  type SaveStore,
+} from "../src/save-store.ts";
 import { inRealTime } from "./clock.ts";
 
 /** Where a project's tests run. */

@@ -26,7 +26,6 @@ getrandom = "0.4.3"
 harfrust = "0.8.4"
 hayro-syntax = { version = "0.10.0", default-features = false, features = ["std"] }
 hmac = "0.13.0"
-httpdate = "1.0.3"
 hyper = { version = "1.13.0", default-features = false }
 hyper-util = { version = "0.1.21", default-features = false }
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png"] }
@@ -77,6 +76,7 @@ time = "0.3.55"
 tokio = "1.54.1"
 tower = { version = "0.5.3", default-features = false }
 tower-http = { version = "0.7.1", default-features = false }
+unicase = "2.10.0"
 unicode-bidi = "0.3.18"
 unicode-normalization = "0.1.26"
 utoipa = { version = "6.0.0", features = ["time", "uuid"] }

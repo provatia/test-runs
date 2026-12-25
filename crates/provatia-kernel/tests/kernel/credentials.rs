@@ -3,13 +3,18 @@
 //! revoked, from the command line and through the operator endpoints,
 //! refused once revoked or expired, and read by the client that holds one.
 
+use std::sync::atomic::AtomicBool;
+
 use provatia_kernel::configuration::DatabaseName;
+use provatia_service_testing::wait_for_locks;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use sqlx::PgPool;
 
-use crate::support::{Api, Checked, Installation, OperatorClient, poll, tenant_of};
+use crate::support::{
+    Api, Checked, Installation, OperatorClient, hold_commits, server_process, tenant_of,
+    waiting_for,
+};
 
 /// The credentials of `tenant`, as `provatia-kernel credential list` prints
 /// them.
@@ -383,20 +388,25 @@ async fn a_credential_starts_attempts_after_the_one_before_it_was_revoked_or_has
     operator.issue_credential(&tenant, &scopes).await;
 }
 
-/// The commit of the credential issued first takes a second, in which the
-/// other request looks for one.
+/// The commit of the credential issued first is held until the other request
+/// waits too.
 ///
 /// kernel/access#Two issued at once
 #[tokio::test]
 async fn of_two_credentials_that_start_attempts_issued_at_once_the_second_is_refused() {
     let (installation, _server, operator, tenant) = operator_and_tenant().await;
-    commit_credentials_slowly(&installation.pool(&DatabaseName::main())).await;
+    let database = installation.pool(&DatabaseName::main());
+    let held = hold_commits(&database, "INSERT ON api_credentials").await;
     let path = format!("/v1/tenants/{tenant}/credentials");
     let body = json!({ "scopes": ["attempts:write"] });
 
-    let (one, other) = tokio::join!(
+    let (one, other, ()) = tokio::join!(
         operator.post_json(&path, &body, None),
         operator.post_json(&path, &body, None),
+        async {
+            wait_for_locks(&database, 2).await;
+            held.rollback().await.expect("the commits go on");
+        }
     );
 
     let (issued, refused) = if one.status == StatusCode::CREATED {
@@ -430,42 +440,22 @@ async fn a_repeated_issue_of_a_credential_that_starts_attempts_is_no_second_one(
     assert_eq!(changed.code(), json!("idempotency_key_reused"));
 }
 
-/// Makes each commit of a credential on `database` take a second, as on a
-/// busy disk.
-async fn commit_credentials_slowly(database: &PgPool) {
-    sqlx::raw_sql(
-        "CREATE FUNCTION commit_slowly() RETURNS trigger LANGUAGE plpgsql
-             AS $$ BEGIN PERFORM pg_sleep(1); RETURN NULL; END $$;
-         CREATE CONSTRAINT TRIGGER slow AFTER INSERT ON api_credentials DEFERRABLE INITIALLY DEFERRED
-             FOR EACH ROW EXECUTE FUNCTION commit_slowly()",
-    )
-    .execute(database)
-    .await
-    .expect("the commit of a credential is slowed");
-}
-
-/// The client leaves while the credential's commit takes its second; its
-/// repeat finds the credential.
+/// The client leaves while its credential commits; its repeat finds the
+/// credential.
 #[tokio::test]
 async fn an_issue_repeated_after_its_client_left_issues_no_second_credential() {
     let (installation, _server, operator, tenant) = operator_and_tenant().await;
     let database = installation.pool(&DatabaseName::main());
-    commit_credentials_slowly(&database).await;
-    let committing = async || {
-        sqlx::query_scalar::<_, i64>(
-            "SELECT count(*) FROM pg_stat_activity
-             WHERE datname = current_database() AND wait_event = 'PgSleep'",
-        )
-        .fetch_one(&database)
-        .await
-        .expect("the commits are counted")
-    };
+    let mut held = hold_commits(&database, "INSERT ON api_credentials").await;
+    let holder = server_process(&mut held).await;
     let path = format!("/v1/tenants/{tenant}/credentials");
     let body = json!({ "scopes": ["content:read"] });
+    let ended = AtomicBool::new(false);
     tokio::select! {
         _ = operator.post_json(&path, &body, Some("issue-1")) => panic!("the credential commits"),
-        _ = poll(committing, |committing| *committing == 1) => {}
+        committing = waiting_for(&database, holder, &ended) => assert!(committing.is_some()),
     }
+    held.rollback().await.expect("the commit goes on");
 
     let repeat = operator.post_json(&path, &body, Some("issue-1")).await;
 
@@ -550,32 +540,6 @@ async fn a_credential_is_issued_only_with_known_scopes_each_once_and_a_future_ex
     );
 }
 
-#[tokio::test]
-async fn the_credential_command_prints_what_the_operator_endpoint_answers() {
-    let installation = Installation::new().await;
-    let tenant = installation.create_tenant(&DatabaseName::main());
-    installation.issue_credential(&tenant, &["content:read"]);
-    let credential = listed(&installation, &tenant)[0]["id"]
-        .as_str()
-        .expect("the credential has an identifier")
-        .to_owned();
-    let server = installation.serve().await;
-    let printed: Value = serde_json::from_str(&installation.run(&[
-        "credential",
-        "get",
-        "--tenant",
-        &tenant,
-        "--credential",
-        &credential,
-    ]))
-    .expect("a JSON object is printed");
-    let answered = OperatorClient::new(server.url())
-        .await
-        .get(&format!("/v1/tenants/{tenant}/credentials/{credential}"))
-        .await;
-    assert_eq!(printed, answered.json());
-}
-
 /// kernel/access#Client checks its scopes
 #[tokio::test]
 async fn a_client_reads_the_tenant_and_scopes_of_its_credential_without_its_secret() {
@@ -606,28 +570,4 @@ async fn a_client_reads_the_tenant_and_scopes_of_its_credential_without_its_secr
             })
         );
     }
-}
-
-/// kernel/access#Revoked API credential
-#[tokio::test]
-async fn a_revoked_credential_cannot_read_itself() {
-    let installation = Installation::new().await;
-    let tenant = installation.create_tenant(&DatabaseName::main());
-    let secret = installation.issue_credential(&tenant, &["events:read"]);
-    let server = installation.serve().await;
-    let api = Api::new(server.url()).await;
-    assert_eq!(read_credential(&api, &secret).await.status, StatusCode::OK);
-    let id = listed(&installation, &tenant)[0]["id"]
-        .as_str()
-        .expect("a credential has an identifier")
-        .to_owned();
-    installation.run(&[
-        "credential",
-        "revoke",
-        "--tenant",
-        &tenant,
-        "--credential",
-        &id,
-    ]);
-    assert_invalid_token(&read_credential(&api, &secret).await);
 }

@@ -51,10 +51,11 @@ const AGAIN_MILLISECONDS = 5_000;
  * host does what they ask, and gives `answered` and `flagged` again.
  *
  * The list opens above the progress, or below it where the screen has no room
- * above, and takes the focus, at the question on screen; the arrow
- * keys move it, the Tab key goes on to the control under them, and Escape, a
- * press elsewhere, or leaving the list closes it. Escape at the place takes
- * back that the list was asked for, where it has not opened yet.
+ * above, and takes the focus, at the question on screen; the arrow keys move
+ * it, the Tab key goes on to the control under them, and Escape, a press
+ * elsewhere, or leaving the list closes it. Escape at the place takes back that
+ * the list was asked for, where it has not opened yet.
+ *
  * Where the item on screen is not among the items, as in a test part navigated
  * in linear mode, the numbers are text, and nothing else is shown.
  *
@@ -109,6 +110,7 @@ export class ProvatiaProgress extends LocalizedElement {
         font-size: var(--provatia-semantic-font-size-body);
         font-variant-numeric: tabular-nums;
         line-height: var(--provatia-semantic-font-line-height-body);
+        text-align: center;
       }
       :is([part="place"], [part="flag"])[data-variant] {
         margin-inline: 0;
@@ -120,18 +122,19 @@ export class ProvatiaProgress extends LocalizedElement {
         flex-direction: column;
         gap: 0;
       }
-      /* A title may be longer than the room between the moves. */
+      /* Numbers go on in the next line where there is little room between the
+         moves, and a title, which may be of any length, is cut short. */
       :is(:host, [part="place"]) {
         min-width: 0;
+        text-wrap: balance;
       }
-      .place {
+      .title {
         max-width: 100%;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
       }
       [part="tally"] {
-        text-wrap: balance;
         font-weight: var(--provatia-semantic-font-weight-body);
         font-size: var(--provatia-semantic-font-size-small);
       }
@@ -142,7 +145,6 @@ export class ProvatiaProgress extends LocalizedElement {
         inset-block-end: calc(100% + var(--provatia-semantic-space-gap-small));
         inset-inline: 0;
         margin: 0;
-        text-align: center;
         pointer-events: none;
       }
       [part="told"] > span {
@@ -408,8 +410,9 @@ export class ProvatiaProgress extends LocalizedElement {
     }
     const { language } = this.locale;
     const { progress } = this.locale.strings;
+    const title = this.titles?.[position];
     const place =
-      this.titles?.[position] ??
+      title ??
       (numbers === undefined
         ? undefined
         : last === undefined
@@ -423,7 +426,11 @@ export class ProvatiaProgress extends LocalizedElement {
         ? place
         : progress.shortPlace(numbers, last);
     if (!this.items.includes(position)) {
-      return html`<span part="numbers" class="place" dir="auto" lang=${language}
+      return html`<span
+        part="numbers"
+        class=${title === undefined ? nothing : "title"}
+        dir="auto"
+        lang=${language}
         >${shortPlace}</span
       >`;
     }
@@ -460,7 +467,9 @@ export class ProvatiaProgress extends LocalizedElement {
           }
         }}
       >
-        <span class="place" dir="auto">${shortPlace}</span>
+        <span class=${title === undefined ? nothing : "title"} dir="auto"
+          >${shortPlace}</span
+        >
         <span part="tally" dir="auto">${tally}</span>
       </button>
       ${

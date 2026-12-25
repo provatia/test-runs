@@ -753,6 +753,46 @@ async fn work_created_while_its_row_is_processed_stays_queued() {
     assert!((86_340.0..=86_400.0).contains(&seconds), "in {seconds} s");
 }
 
+/// The work looks for what has ended as it begins, and as it is done for what
+/// ends next.
+///
+/// platform/admission#End of a room's hours beside another close
+#[tokio::test]
+async fn an_end_of_admission_while_its_row_is_processed_stays_queued() {
+    let (instance, organization, ..) = published_entries(KERNEL, 1).await;
+    let pool = &instance.database.pool;
+    queue_now(pool, organization, Kind::Closes).await;
+    let mut closing = organization_transaction(pool, organization)
+        .await
+        .expect("a transaction of the organisation");
+    queue::insert(&mut closing, Kind::Closes, OffsetDateTime::now_utc())
+        .await
+        .expect("the row is held");
+
+    let _worker = worker(&instance.database).await;
+    wait_for_locks(pool, 1).await;
+    // An end is due 10 seconds after it, and this one since a moment ago.
+    let ended_at = OffsetDateTime::now_utc() - time::Duration::seconds(10);
+    as_owner(
+        pool,
+        organization,
+        "UPDATE examinations
+         SET room_hours = jsonb_build_array(jsonb_build_object(
+             'room', 'Lab 2', 'opens_at', opens_at, 'closes_at', $1))",
+        &ended_at.format(&Rfc3339).expect("a time"),
+    )
+    .await;
+    closing.commit().await.expect("the row is let go");
+
+    let left = queued_once(pool, organization, |queued| {
+        (queued.iter()).any(|(kind, due_at)| kind == "closes" && seconds_until(*due_at) > 0.0)
+    })
+    .await;
+    let closes = left.iter().find(|(kind, _)| kind == "closes");
+    let seconds = seconds_until(closes.expect("the end is queued").1);
+    assert!(seconds <= 15.0, "in {seconds} s");
+}
+
 /// Stores a publication of a test that does not exist, which the API
 /// refuses, for `organization`: the processing of its row fails.
 async fn store_unreadable_publication(pool: &PgPool, organization: OrganizationId) {

@@ -57,6 +57,7 @@ test("a control in bold that no screen has is found, with what a screen fills in
 test.each([
   ["lacks a row", "# Panduan\n\nPilih.\n\n## Masuk\n\n| A | B |\n", 5],
   ["lacks a section", "# Panduan\n\nPilih.\n", 4],
+  ["lacks its first paragraph", "# Panduan\n\n## Masuk\n", 1],
   [
     "has a section more",
     "# Panduan\n\nPilih.\n\n## Masuk\n\n| A | B |\n| 1 | 2 |\n\n## Keluar\n",

@@ -12,7 +12,7 @@ pub(crate) fn kernel_with_results(results: MethodRouter) -> Router {
     let description = json!({
         "title": "Mars", "qti_identifier": "mars", "root": "rot_01m92px12qfcma3avvey6jgs5a",
         "path": "test.xml", "outcomes": [], "interactions": [], "context_variables": [],
-        "adaptive_sections": [], "features": [], "vendor_extensions": [], "misfit_rules": [],
+        "adaptive_sections": [], "features": [], "vendor_extensions": [], "misfit_rules": [], "plays_sound": false,
         "items": [],
     });
     Router::new()

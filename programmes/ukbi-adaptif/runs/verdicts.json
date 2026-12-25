@@ -1,4 +1,8 @@
 {
+  "admission-closes": {
+    "verdict": "met",
+    "runs": ["browser: no start after admission closes"]
+  },
   "chosen-subjects-per-candidate": {
     "verdict": "met",
     "runs": ["packages.json"]
@@ -8,12 +12,16 @@
     "runs": [
       "scores.json",
       "browser: four options and a recording",
-      "browser: correction in two steps"
+      "browser: four options of a correction"
     ]
   },
   "level-from-score": {
     "verdict": "met",
     "runs": ["scores.json", "browser: all scores read"]
+  },
+  "make-up-examination": {
+    "verdict": "met",
+    "runs": ["browser: moved to another examination"]
   },
   "marker-scored-response": {
     "verdict": "met",
@@ -23,10 +31,6 @@
     "verdict": "met",
     "runs": ["routing-upper.json", "routing-lower.json", "every-testlet.json"]
   },
-  "overall-from-part-scores": {
-    "verdict": "met",
-    "runs": ["scores.json"]
-  },
   "part-score": {
     "verdict": "met",
     "runs": ["scores.json", "packages.json"]
@@ -34,6 +38,18 @@
   "preparation-then-response": {
     "verdict": "met",
     "runs": ["browser: preparation counted down"]
+  },
+  "recording-plays-once-by-itself": {
+    "verdict": "met",
+    "runs": ["browser: recording plays once"]
+  },
+  "remaining-time-shown": {
+    "verdict": "met",
+    "runs": ["browser: time left"]
+  },
+  "report-downloaded-by-candidate": {
+    "verdict": "met",
+    "runs": ["browser: report downloaded"]
   },
   "scaled-ability-at-completion": {
     "verdict": "met",

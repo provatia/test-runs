@@ -60,13 +60,18 @@ pub(super) fn refusal(sheet: &FormatSheet, sections: &[&Section]) -> Result<()> 
         return Err("total: a mean only of the scores it names".into());
     }
     let combined = total.and_then(|total| total.of.as_ref());
-    if let Some(unknown) = combined.into_iter().flatten().find(|named| {
+    if let Some(unknown) = combined.into_iter().flatten().flatten().find(|named| {
         !sections
             .iter()
             .any(|section| section.identifier == **named && section.maximum.is_some())
             && !sheet.scores.iter().any(|score| score.identifier == **named)
     }) {
         return Err(format!("total: no section with a maximum, and no score, {unknown}").into());
+    }
+    let mut choices = BTreeSet::new();
+    let mut forms = combined.into_iter().flatten();
+    if !forms.all(|form| choices.insert(sheet.choices(form))) {
+        return Err("total: two forms of the same chosen parts".into());
     }
     levels_refusal(sheet, sections)?;
     routing_refusal(sheet)

@@ -9,7 +9,6 @@ import { type ReactNode, useCallback } from "react";
 
 import { useLoaded } from "../../api/loading.ts";
 import { Button, Modal, Notice } from "../../components/index.ts";
-import { ANYTHING } from "../../lists/content-search.tsx";
 import { ItemSearch } from "../../lists/item-search.tsx";
 import { QuestionNote } from "../../lists/question-note.tsx";
 import { useStrings } from "../../locales/localization.tsx";
@@ -116,7 +115,7 @@ export function ReplacementPicker({
             </Notice>
           )}
           <ItemSearch
-            initial={{ ...ANYTHING, topic: latest?.topic ?? "" }}
+            topic={latest?.topic ?? ""}
             actionsOf={actionsOf}
             saidOf={saidOf}
           />

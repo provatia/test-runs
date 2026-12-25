@@ -1,5 +1,5 @@
 {
-  "admission-closes-before-start": {
+  "admission-closes": {
     "verdict": "met",
     "runs": ["browser: no start after admission closes"]
   },

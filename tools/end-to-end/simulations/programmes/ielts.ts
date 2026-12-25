@@ -28,11 +28,7 @@ import {
   place,
   publishExamination,
 } from "../../steps/simulation.ts";
-import {
-  admissionRuns,
-  exposureLimitRun,
-  identityRuns,
-} from "../steps/delivery.ts";
+import { admissionRuns, identityRuns } from "../steps/delivery.ts";
 import { reportRuns, resultLaterRun, scoresReadRun } from "../steps/results.ts";
 import { timeLeftRun } from "../steps/question-screen.ts";
 import { Runs } from "../steps/runs.ts";
@@ -301,9 +297,5 @@ export async function takeIelts(
   await identityRuns(runs, browser, { programme, test }, [
     "photo beside the waiting entry",
   ]);
-  if (chosen === undefined) {
-    const section = "READING";
-    await exposureLimitRun(runs, browser, { programme, test, section });
-  }
   runs.write();
 }

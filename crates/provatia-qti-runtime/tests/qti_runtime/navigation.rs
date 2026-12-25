@@ -386,66 +386,9 @@ fn an_adaptive_section_entered_asks_for_its_next_stage_whatever_its_pre_conditio
     assert_ne!(seed(0), seed(1), "each stage draws on");
 }
 
-/// qti/test-processing#Template default reading an item in a linear part
-/// qti/test-processing#Template default reading an item in a nonlinear part
-#[test]
-fn a_template_default_is_evaluated_when_the_session_enters_the_item_or_its_nonlinear_part() {
-    let earned = |reference: &str| {
-        rule(
-            "qti-template-default",
-            r#"template-identifier="POINTS""#,
-            &format!(r#"<qti-variable identifier="{reference}.EARNED"/>"#),
-        )
-    };
-    let five = rule(
-        "qti-template-default",
-        r#"template-identifier="POINTS""#,
-        &constant("integer", "5"),
-    );
-    for (modes, third) in [(LINEAR, 5), (NONLINEAR, 0)] {
-        let second = [item_ref("I2", &earned("I1")), item_ref("I3", &earned("I2"))];
-        let content = points(&[
-            test_part("P1", NONLINEAR, &section("S1", &item_ref("I1", &five))),
-            test_part("P2", modes, &section("S2", &second.concat())),
-        ]);
-        let mut session = TestSession::new(&content, at(0), 1);
-        assert_eq!(session.sessions_held().count(), 0, "no item is entered");
-        let instances: Vec<_> = (1..3).map(|at| session.save_instance(at)).collect();
-        let drawn = |session: &TestSession, reference: &str| {
-            session
-                .item_session(&content, &key(reference))
-                .and_then(|item| item.variable(&Identifier::from_static("POINTS")))
-        };
-        for reference in ["I1", "I2"] {
-            session.begin(&content, at(0)).expect("the item begins");
-            session
-                .respond(&content, at(0), &key(reference), choice("B"))
-                .expect("the item takes a response");
-            if reference == "I1" {
-                session.end_test_part(&content, at(0)).expect("P1 ends");
-            } else {
-                session
-                    .navigate(&content, at(0), Move::Next)
-                    .expect("I3 follows");
-            }
-        }
-        let points = |value| Some(VariableValue::Single(Single::Integer(value)));
-        assert_eq!(drawn(&session, "I2"), points(5), "{modes:?}");
-        assert_eq!(
-            (1..3)
-                .map(|at| session.save_instance(at))
-                .collect::<Vec<_>>(),
-            instances,
-            "no input changes an item's instance"
-        );
-        // I2 had earned nothing when the nonlinear part was entered.
-        assert_eq!(drawn(&session, "I3"), points(third), "{modes:?}");
-    }
-}
-
 /// The session stands before the item while it awaits the stage.
 #[test]
-fn an_item_after_an_awaited_stage_takes_its_template_defaults_once_it_is_entered() {
+fn an_item_after_an_awaited_stage_takes_its_template_defaults_as_it_or_its_part_is_entered() {
     let five = rule(
         "qti-template-default",
         r#"template-identifier="POINTS""#,
@@ -453,30 +396,30 @@ fn an_item_after_an_awaited_stage_takes_its_template_defaults_once_it_is_entered
     );
     let held =
         adaptive_section("A", "", &item_ref("Q", "")) + &section("S", &item_ref("I1", &five));
-    let first = test_part("P0", LINEAR, &section("S0", &item_ref("I0", "")));
-    for parts in [
-        vec![test_part("P1", LINEAR, &held)],
-        vec![first, test_part("P1", LINEAR, &held)],
-    ] {
-        let content = points(&parts);
-        let mut session = TestSession::new(&content, at(0), 1);
-        let drawn = |session: &TestSession| {
+    for (modes, awaiting) in [(LINEAR, 1), (NONLINEAR, 5)] {
+        let first = test_part("P0", LINEAR, &section("S0", &item_ref("I0", "")));
+        let part = test_part("P1", modes, &held);
+        for parts in [vec![part.clone()], vec![first, part]] {
+            let content = points(&parts);
+            let mut session = TestSession::new(&content, at(0), 1);
+            let drawn = |session: &TestSession| {
+                session
+                    .item_session(&content, &key("I1"))
+                    .and_then(|item| item.variable(&Identifier::from_static("POINTS")))
+            };
+            if parts.len() > 1 {
+                session
+                    .navigate(&content, at(0), Move::Next)
+                    .expect("P1 follows");
+            }
+            let points = |value| Some(VariableValue::Single(Single::Integer(value)));
+            assert!(session.awaits_stage());
+            assert_eq!(drawn(&session), points(awaiting), "{modes:?}");
             session
-                .item_session(&content, &key("I1"))
-                .and_then(|item| item.variable(&Identifier::from_static("POINTS")))
-        };
-        if parts.len() > 1 {
-            session
-                .navigate(&content, at(0), Move::Next)
-                .expect("P1 follows");
+                .no_stage(&content, at(0), &Identifier::from_static("A"))
+                .expect("A is awaited");
+            assert_eq!(drawn(&session), points(5), "{modes:?}");
         }
-        let points = |value| Some(VariableValue::Single(Single::Integer(value)));
-        assert!(session.awaits_stage());
-        assert_eq!(drawn(&session), points(1));
-        session
-            .no_stage(&content, at(0), &Identifier::from_static("A"))
-            .expect("A is awaited");
-        assert_eq!(drawn(&session), points(5));
     }
 }
 
@@ -811,8 +754,8 @@ fn the_moves_reported_are_those_the_inputs_accept() {
                  <qti-item-session-control allow-skipping="false"/>"#,
         )
         .replace(
-            r#"<qti-assessment-item-ref identifier="i2" href="item-2.xml"/>"#,
-            r#"<qti-assessment-item-ref identifier="i2" href="item-2.xml">
+            r#"<qti-assessment-item-ref identifier="i2" href="item.xml"/>"#,
+            r#"<qti-assessment-item-ref identifier="i2" href="item.xml">
                  <qti-time-limits min-time="30"/>
                </qti-assessment-item-ref>"#,
         )
@@ -989,6 +932,7 @@ fn a_move_that_can_end_the_test_part_needs_every_item_restored() {
     assert_eq!(restored, before);
 }
 
+/// kernel/candidate-session#Last item of a linear test
 #[test]
 fn the_moves_say_what_the_next_ends_and_which_test_part_is_the_last() {
     let content = points(&[
@@ -1001,20 +945,20 @@ fn the_moves_say_what_the_next_ends_and_which_test_part_is_the_last() {
     ]);
     let adaptive = Identifier::from_static("A");
     let mut session = TestSession::new(&content, at(0), 1);
-    let said = |session: &TestSession| {
-        let moves = session.moves(&content, at(0));
+    let said = |session: &TestSession, content: &TestContent| {
+        let moves = session.moves(content, at(0));
         (
             moves.next_ends_test_part,
             moves.next_ends_test,
             moves.test_part_follows,
         )
     };
-    assert_eq!(said(&session), (false, false, true), "I2 follows");
+    assert_eq!(said(&session, &content), (false, false, true), "I2 follows");
     session
         .navigate(&content, at(0), Move::Next)
         .expect("I2 follows");
     assert_eq!(
-        said(&session),
+        said(&session, &content),
         (true, false, true),
         "P1 ends, and a stage of A may follow"
     );
@@ -1031,7 +975,7 @@ fn the_moves_say_what_the_next_ends_and_which_test_part_is_the_last() {
         )
         .expect("Q is in the pool");
     assert_eq!(
-        said(&session),
+        said(&session, &content),
         (false, false, false),
         "a stage may follow Q"
     );
@@ -1041,16 +985,24 @@ fn the_moves_say_what_the_next_ends_and_which_test_part_is_the_last() {
         NONLINEAR,
         &section("S1", &item_ref("I1", "")),
     )]);
-    let moves = TestSession::new(&content, at(0), 1).moves(&content, at(0));
-    assert!(
-        !moves.next_ends_test_part && !moves.next_ends_test && !moves.test_part_follows,
-        "no next item ends a nonlinear part: {moves:?}"
+    assert_eq!(
+        said(&TestSession::new(&content, at(0), 1), &content),
+        (false, false, false),
+        "no next item ends a nonlinear part"
     );
-    let content = points(&[test_part("P1", LINEAR, &section("S1", &item_ref("I1", "")))]);
-    let moves = TestSession::new(&content, at(0), 1).moves(&content, at(0));
-    assert!(
-        moves.next_ends_test_part && moves.next_ends_test && !moves.test_part_follows,
-        "{moves:?}"
+    let content = points(&[
+        test_part(
+            "P1",
+            LINEAR,
+            &(pre_condition(&constant("boolean", "false"))
+                + &adaptive_section("A", "", &item_ref("Q", ""))),
+        ),
+        test_part("P2", LINEAR, &section("S1", &item_ref("I1", ""))),
+    ]);
+    assert_eq!(
+        said(&TestSession::new(&content, at(0), 1), &content),
+        (true, true, false),
+        "no stage of A follows, whose part is skipped"
     );
 }
 

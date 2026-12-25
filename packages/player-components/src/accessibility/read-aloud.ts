@@ -31,17 +31,32 @@ const SILENT = new Set([
   "video",
 ]);
 
-/** Whether `element` is laid out in the page, so that the candidate sees it. */
+/**
+ * Whether `element` is laid out in the page, by itself or as its children
+ * alone, and visible, so that the candidate sees it.
+ */
 function isShown(element: Element): boolean {
-  return element.getClientRects().length > 0;
+  const { display, visibility } = getComputedStyle(element);
+  return (
+    visibility === "visible" &&
+    (display === "contents" || element.getClientRects().length > 0)
+  );
+}
+
+/** What `element` shows of its children: of closed details, their summary. */
+function childrenShown(element: Element): Iterable<Node> {
+  return element.matches("details:not([open])")
+    ? element.querySelectorAll(":scope > summary")
+    : element.childNodes;
 }
 
 /**
- * The recording of the `spoken` card presented at `shown`, an element that
- * refers to a catalog, while the card shows: the card follows `shown`, or
- * is among its last children where `shown` holds its cards.
+ * The `spoken` card presented at `shown`, an element that refers to a catalog,
+ * while the card shows and holds a recording or a text, and not a file the
+ * player cannot play: the card follows `shown`, or is among its last children
+ * where `shown` holds its cards.
  */
-function spokenRecording(shown: Element): HTMLAudioElement | undefined {
+function spokenCard(shown: Element): Element | undefined {
   const cards: Element[] = [];
   for (
     let next = shown.nextElementSibling;
@@ -53,28 +68,29 @@ function spokenRecording(shown: Element): HTMLAudioElement | undefined {
     cards.push(next);
   }
   cards.push(...shown.querySelectorAll(":scope > [data-provatia-card]"));
-  return (
-    cards
-      .find(
-        (card) =>
-          card.getAttribute("data-provatia-card") === "spoken" && isShown(card),
-      )
-      ?.querySelector("audio") ?? undefined
+  return cards.find(
+    (card) =>
+      card.getAttribute("data-provatia-card") === "spoken" &&
+      isShown(card) &&
+      card.querySelector("[data-download]") === null,
   );
 }
 
 /**
  * Whether read-aloud passes over `element`, of content `spoken` reads:
- * content that suppresses computer read-aloud, MathML under the
- * restriction `skip-math-equations`, a portable custom interaction, whose
- * content its sandboxed frame holds, a `spoken` card, which is played in
- * place of what refers to it, and what is not shown or holds no text.
+ * content that suppresses computer read-aloud or hides itself from assistive
+ * technology, unless it is hidden as it suppresses screen readers alone,
+ * MathML under the restriction `skip-math-equations`, a portable custom
+ * interaction, whose content its sandboxed frame holds, a `spoken` card, which
+ * is read in place of what refers to it, and what is not shown or holds no
+ * text.
  */
 function isPassedOver(element: Element, spoken: SpokenSettings): boolean {
   const suppressed = element.getAttribute("data-qti-suppress-tts");
   return (
     suppressed === "computer-read-aloud" ||
     suppressed === "all" ||
+    (suppressed === null && element.ariaHidden === "true") ||
     (element.namespaceURI === MATHML_NAMESPACE &&
       element.localName === "math" &&
       spoken.restrictionTypes.includes("skip-math-equations")) ||
@@ -85,18 +101,49 @@ function isPassedOver(element: Element, spoken: SpokenSettings): boolean {
   );
 }
 
+/** The slots of the choices an interaction shows, each in a control. */
+const CHOICE_SLOT = /^(?:choice|source|target)-/;
+
 /**
- * Whether `element` is laid out on lines of its own, which ends the text
- * read before it and starts a block of its own. Text for a screen reader
- * alone, as the reading of ruby, belongs to the line it is written in, though
- * its position takes it out of that line.
+ * Whether `element` is laid out on lines of its own, or in the control of a
+ * choice, which ends the text read before it and starts a block of its own.
+ * Text for a screen reader alone, as the reading of ruby, belongs to the line
+ * it is written in, though its position takes it out of that line.
  */
 function isBlock(element: Element): boolean {
   if (element.classList.contains("qti-visually-hidden")) {
     return false;
   }
-  const display = getComputedStyle(element).display;
-  return !/^(?:inline|ruby|contents)/.test(display);
+  return (
+    CHOICE_SLOT.test(element.slot) ||
+    !/^(?:inline|ruby|contents)/.test(getComputedStyle(element).display)
+  );
+}
+
+/**
+ * What is read in place of what `element` holds: the alternative text of an
+ * image and of a formula, nothing for a line break, and the label content gives
+ * a part of a line. The label of a block names it beside its text, and that of
+ * a control, as of a highlight, or of an interaction is no part of the text.
+ */
+function alternativeOf(element: Element): string | undefined {
+  if (element instanceof HTMLImageElement) {
+    return element.alt;
+  }
+  if (element instanceof HTMLBRElement) {
+    return "";
+  }
+  const isPartOfLine =
+    element.shadowRoot === null &&
+    !element.matches("[slot], [role=button]") &&
+    !isBlock(element);
+  const given =
+    element.localName === "math"
+      ? element.getAttribute("alttext")
+      : isPartOfLine
+        ? element.ariaLabel
+        : null;
+  return given === null || given.trim() === "" ? undefined : given;
 }
 
 /**
@@ -113,14 +160,13 @@ function optionsOf(element: Element): string {
 }
 
 /**
- * The parts of the content of `roots` that read-aloud reads at the
- * settings of `spoken`, in reading order: the text of each block, in its
- * language, an
- * image's alternative text with it, the recording of the `spoken` card of
- * an element that refers to a catalog in place of the element's text, and
- * none of what {@link isPassedOver} passes over. Of a component, such as an
- * interaction's, the content it shows from its own children is read, and the
- * options of its list.
+ * The parts of the content of `roots` that read-aloud reads at the settings
+ * of `spoken`, in reading order: the text of each block, in its language, with
+ * what {@link alternativeOf} gives in place of a part of it, the recording or
+ * the text of the `spoken` card of an element that refers to a catalog in place
+ * of the element's text, and none of what {@link isPassedOver} passes over. Of
+ * a component, such as an interaction's, the content it shows from its own
+ * children is read, and the options of its list.
  */
 function readSegments(
   roots: readonly ParentNode[],
@@ -143,16 +189,23 @@ function readSegments(
     if (!(node instanceof Element) || isPassedOver(node, spoken)) {
       return;
     }
-    const recording = node.hasAttribute("data-catalog-idref")
-      ? spokenRecording(node)
+    const card = node.hasAttribute("data-catalog-idref")
+      ? spokenCard(node)
       : undefined;
-    if (recording !== undefined) {
-      flush(language);
-      segments.push({ recording });
+    if (card !== undefined) {
+      const recording = card.querySelector("audio");
+      if (recording !== null) {
+        flush(language);
+        segments.push({ recording });
+      }
+      for (const child of card.childNodes) {
+        read(child, language);
+      }
       return;
     }
-    if (node instanceof HTMLImageElement) {
-      text += ` ${node.alt} `;
+    const alternative = alternativeOf(node);
+    if (alternative !== undefined) {
+      text += ` ${alternative} `;
       return;
     }
     // An empty one, as of messages still to come, breaks no line.
@@ -161,7 +214,7 @@ function readSegments(
       flush(language);
     }
     const own = isOwnBlock ? languageOf(node) : language;
-    for (const child of node.childNodes) {
+    for (const child of childrenShown(node)) {
       read(child, own);
     }
     text += optionsOf(node);

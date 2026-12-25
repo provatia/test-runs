@@ -7,7 +7,7 @@ use quick_xml::escape::escape;
 use serde_json::{Map, Value, json};
 
 use super::media::OPTION_FIGURES;
-use super::scoring_rules::{map_response, match_all_correct, sum_of};
+use super::scoring_rules::{map_response, sum_of};
 use super::texts::{
     FIRST_SPEAKER, INCOMPLETE_WORDS, NOTES, REPLY, REPLY_WORDS, WRONG_PARTS, figure_shown, letter,
     material, sentence,
@@ -835,62 +835,6 @@ pub(super) fn wrong_part(number: usize, index: usize) -> Question {
     }
 }
 
-/// The parts marked in the sentence of a question of correction, one of
-/// which is wrong.
-const MARKED_PARTS: usize = 2;
-
-/// The corrections offered for the wrong part.
-const CORRECTIONS: usize = 4;
-
-/// A question of correction in two steps: the wrong one of the
-/// [`MARKED_PARTS`] of a sentence, found as a hottext, `A` in the first
-/// item, `B` in the second, and so on round, and its correction, one of
-/// [`CORRECTIONS`], `B` in the first item and the next label round in each
-/// after it; right only where both are, and scored as `scoring` says.
-pub(super) fn correction(number: usize, index: usize, scoring: &Scoring) -> Question {
-    let marked = &LABELS[..MARKED_PARTS];
-    let corrections = &LABELS[..CORRECTIONS];
-    let wrong = marked[index % MARKED_PARTS];
-    let fix = corrections[(index + 1) % CORRECTIONS];
-    let mut body = vec![
-        r#"    <qti-hottext-interaction response-identifier="PART" max-choices="1">"#.to_owned(),
-        format!(
-            "      <qti-prompt>Soal nomor {number}: pilih bagian kalimat yang salah.</qti-prompt>"
-        ),
-        "      <p>".to_owned(),
-    ];
-    body.extend(marked.iter().map(|label| {
-        format!(r#"        <qti-hottext identifier="{label}">Bagian {label}</qti-hottext>"#)
-    }));
-    body.extend([
-        "      </p>".to_owned(),
-        "    </qti-hottext-interaction>".to_owned(),
-        r#"    <qti-choice-interaction response-identifier="RESPONSE" max-choices="1" class="qti-labels-upper-alpha">"#.to_owned(),
-        "      <qti-prompt>Pilih perbaikannya.</qti-prompt>".to_owned(),
-    ]);
-    body.extend(corrections.iter().map(|label| {
-        format!(
-            r#"      <qti-simple-choice identifier="{label}">Perbaikan {label}</qti-simple-choice>"#
-        )
-    }));
-    body.push("    </qti-choice-interaction>".to_owned());
-    Question {
-        responses: vec![
-            Response::new("single", "identifier", vec![fix.to_string()]),
-            Response {
-                identifier: "PART".to_owned(),
-                ..Response::new("single", "identifier", vec![wrong.to_string()])
-            },
-        ],
-        body,
-        processing: Some(match_all_correct(
-            &["RESPONSE", "PART"],
-            scoring.correct.unwrap_or(1.0),
-            scoring.incorrect.unwrap_or_default(),
-        )),
-    }
-}
-
 /// The type identifier of the recording interaction the player ships.
 const RECORDING_INTERACTION: &str = "urn:provatia:interaction:recording";
 
@@ -1093,38 +1037,6 @@ mod tests {
       <qti-card support="keyword-translation">
         <qti-card-entry xml:lang="id">
           <qti-html-content>Soal nomor 3: pilih jawaban yang benar.</qti-html-content>"#
-                ),
-            "{item}"
-        );
-    }
-
-    #[test]
-    fn a_question_of_correction_is_right_only_where_its_wrong_part_and_its_correction_are() {
-        let mut format = programme().format;
-        format["parts"][0]["sections"][0]["questionKinds"][0] =
-            serde_json::json!({ "interaction": "correction", "demands": [] });
-        let item = written_file(&format, "items/listening1-02.xml");
-        assert!(
-            item.contains(
-                r#"  <qti-response-declaration identifier="PART" cardinality="single" base-type="identifier">
-    <qti-correct-response>
-      <qti-value>B</qti-value>"#
-            ) && item.contains(r#"<qti-hottext identifier="B">Bagian B</qti-hottext>"#)
-                && !item.contains("Bagian C")
-                && item.contains(
-                    r#"<qti-simple-choice identifier="D">Perbaikan D</qti-simple-choice>"#
-                )
-                && item.contains(
-                    r#"        <qti-and>
-          <qti-match>
-            <qti-variable identifier="RESPONSE"/>
-            <qti-correct identifier="RESPONSE"/>
-          </qti-match>
-          <qti-match>
-            <qti-variable identifier="PART"/>
-            <qti-correct identifier="PART"/>
-          </qti-match>
-        </qti-and>"#
                 ),
             "{item}"
         );

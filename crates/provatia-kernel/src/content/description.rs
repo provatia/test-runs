@@ -9,9 +9,9 @@ use axum::Json;
 use axum::extract::Path;
 use axum::extract::rejection::PathRejection;
 use provatia_qti::{
-    AssessmentSection, AssessmentTest, ContextVariable, Description, DocumentKind, Identifier,
-    MisfitRule, Outcome, PartStructure, SectionStructure, TestStructure, TimeLimitsDescription,
-    VendorExtension,
+    AssessmentItem, AssessmentSection, AssessmentTest, CompanionMaterialsInfo, ContextVariable,
+    Description, DocumentKind, Identifier, MisfitRule, Outcome, PartStructure, SectionStructure,
+    TestStructure, TimeLimitsDescription, VendorExtension,
 };
 use provatia_qti_package::resolve_href;
 use serde::{Serialize, Serializer};
@@ -20,6 +20,7 @@ use utoipa::openapi::RefOr;
 use utoipa::openapi::schema::{ObjectBuilder, Schema, Type};
 
 use super::documents::Document;
+use super::item_summary::KeyFault;
 use super::references::{self, Referenced};
 use super::versions::{self, VersionPath};
 use super::{Location, interactions, parts};
@@ -91,6 +92,11 @@ qti_token!(
     /// An element whose behaviour QTI leaves to a vendor, by its name.
     VendorExtensionKind
 );
+qti_token!(
+    /// A kind of companion material that an item declares: a calculator, a
+    /// ruler, a protractor, a file, or a thing that a candidate is handed.
+    CompanionMaterialKind
+);
 
 /// What a content version declares and uses, read without executing it.
 #[derive(Debug, Serialize, ToSchema)]
@@ -106,6 +112,15 @@ pub(crate) struct ContentDescription {
     root: RootId,
     /// The version's path within the root.
     path: String,
+    /// What is wrong with the key of an item; absent where nothing is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    key_fault: Option<KeyFault>,
+    /// Each response variable of an item whose key no candidate can give, in
+    /// document order.
+    unmatched_keys: Vec<UnmatchedKeyDescription>,
+    /// Each companion material an item declares, by kind.
+    companion_materials: Vec<CompanionMaterialDescription>,
     /// Its outcome variables, in the order declared.
     outcomes: Vec<OutcomeDescription>,
     /// Each kind of interaction it uses, in order of first use: the name of
@@ -121,6 +136,14 @@ pub(crate) struct ContentDescription {
     /// declared with another cardinality or base type elsewhere is listed
     /// with each.
     context_variables: Vec<ContextVariableDescription>,
+    /// Whether its content plays a sound: an `audio`, a `video`, or an
+    /// `object` whose media type is of either. That of a test counts the
+    /// items, the section documents, and the shared stimuli its version
+    /// pins, and that of a section document the items and section documents
+    /// its references name; an item leaves its shared stimuli to theirs. What
+    /// a portable custom interaction plays does not count, since its document
+    /// does not say.
+    plays_sound: bool,
     /// The sections whose items a CAT engine chooses, in document order,
     /// those of the section documents a test version pins or a section
     /// document's references name included; empty for an item or a
@@ -188,6 +211,9 @@ impl ContentDescription {
             title: description.title,
             root: location.root,
             path: location.path,
+            key_fault: None,
+            unmatched_keys: Vec::new(),
+            companion_materials: Vec::new(),
             outcomes: description
                 .outcomes
                 .into_iter()
@@ -199,6 +225,7 @@ impl ContentDescription {
                 .into_iter()
                 .map(ContextVariableDescription::from)
                 .collect(),
+            plays_sound: description.plays_sound,
             adaptive_sections,
             features: features.into_iter().map(Feature).collect(),
             // Every stored document was read from its text, which gives
@@ -270,14 +297,19 @@ pub(crate) async fn describe(
                     (item.conformance_features(), item.vendor_extensions());
                 let misfits = item.misfit_rules();
                 let description = item.describe();
-                Ok(ContentDescription::new(
-                    id.kind,
-                    location,
-                    description,
-                    features,
-                    extensions,
-                    misfits,
-                ))
+                Ok(ContentDescription {
+                    key_fault: KeyFault::of(&item),
+                    unmatched_keys: unmatched_keys(&item),
+                    companion_materials: companion_materials(&item),
+                    ..ContentDescription::new(
+                        id.kind,
+                        location,
+                        description,
+                        features,
+                        extensions,
+                        misfits,
+                    )
+                })
             })
             .await?
         }
@@ -332,6 +364,7 @@ async fn describe_test(
             .map(|item| &item.identifier)
             .collect();
         Ok(ContentDescription {
+            plays_sound: description.plays_sound || referenced.plays_sound,
             items: items.into_iter().cloned().collect(),
             ..ContentDescription::new(
                 ContentKind::Test,
@@ -375,6 +408,75 @@ async fn describe_section(
         ))
     })
     .await
+}
+
+/// A response variable whose key no candidate can give.
+#[derive(Debug, Serialize, ToSchema)]
+struct UnmatchedKeyDescription {
+    /// The response variable.
+    #[schema(value_type = String)]
+    variable: Identifier,
+    /// The values of its correct response, or of its mapping where that gives
+    /// points, that no candidate can give, in alphabetical order: an
+    /// identifier that is no option, or a pair that the interaction does not
+    /// make, such as `T1 G3`.
+    #[schema(value_type = Vec<String>)]
+    values: BTreeSet<String>,
+    /// How many values a candidate can give at most, where only the whole
+    /// correct response scores, and it holds more; absent otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    most: Option<u64>,
+    /// The identifiers of the options, in document order.
+    #[schema(value_type = Vec<String>)]
+    options: Vec<Identifier>,
+    /// The line its declaration begins on, counted from 1.
+    line: usize,
+    /// The column its declaration begins at, counted from 1.
+    column: usize,
+}
+
+/// The keys of `item` that no candidate can give.
+fn unmatched_keys(item: &AssessmentItem) -> Vec<UnmatchedKeyDescription> {
+    let keys = item.unmatched_keys().into_iter();
+    // Every stored document was read from its text, which gives each
+    // declaration the position it was read from.
+    keys.filter_map(|key| {
+        let position = key.location.position()?;
+        Some(UnmatchedKeyDescription {
+            variable: key.variable,
+            values: key.values,
+            most: key.most,
+            options: key.options,
+            line: position.line(),
+            column: position.column(),
+        })
+    })
+    .collect()
+}
+
+/// A material that an item declares for its candidates.
+#[derive(Debug, Serialize, ToSchema)]
+struct CompanionMaterialDescription {
+    /// Its kind.
+    kind: CompanionMaterialKind,
+    /// What its author calls it: the label of a file, and the description of
+    /// anything else; absent where there is none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    title: Option<String>,
+}
+
+/// The companion materials that `item` declares.
+fn companion_materials(item: &AssessmentItem) -> Vec<CompanionMaterialDescription> {
+    let declared = item.companion_materials_info.iter();
+    declared
+        .flat_map(CompanionMaterialsInfo::materials)
+        .map(|(kind, title)| CompanionMaterialDescription {
+            kind: CompanionMaterialKind(kind),
+            title: title.map(str::to_owned),
+        })
+        .collect()
 }
 
 /// A section whose items a CAT engine chooses.

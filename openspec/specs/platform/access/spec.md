@@ -159,18 +159,18 @@ Listing and reading the tests of the item bank, with their outlines, SHALL requi
 - **THEN** the test is returned with its title, its version, and its outline, as the list of tests shows it to an invigilator
 
 ### Requirement: Tests named without their content
-A request with `examinations:write` and without `content:read` SHALL be able to list the tests of the item bank by identifier, title, and version, each with the outcome variables its test declares at test level, with their identifiers, labels, base types, cardinalities, and maxima, the QTI identifiers and titles of its test parts and sections, and whether it declares context variables. It SHALL receive no item, no document, and no other part of a test's description.
+A request with `examinations:write` and without `content:read` SHALL list the tests of the item bank, newest first, by identifier, title, and version, each with the outcome variables declared at test level, with their identifiers, labels, base types, cardinalities, and maxima, the QTI identifiers and titles of its test parts and sections, whether it declares context variables, and which device check fits it. It SHALL receive no item, no document, and no other part of a test's description.
 
 #### Scenario: Invigilator choosing a test
 - **WHEN** a staff member holding only the invigilator role lists the tests available for an examination
-- **THEN** each test is returned with its identifier, title, and versions, and with no item reference
+- **THEN** each test is returned with its identifier, title, and versions, the one created last first, and with no item reference
 
 #### Scenario: Invigilator choosing the outcomes to rank by
 - **WHEN** a staff member holding only the invigilator role lists the tests, one of which declares the test outcomes `SCORE`, `TWK`, `TIU`, and `TKP` in one test part of three sections
 - **THEN** that test is returned with the four outcomes, the labels the test gives them, their base types and maxima, and the identifiers and titles of the part and the three sections, and with no item
 
 ### Requirement: Whether a test declares context variables
-What a test says of its context variables ("Tests named without their content") SHALL be one yes or no: whether it, or an item of it, declares one that the staff interface has a field for, which are a single string, integer, float, boolean, or identifier, and several identifiers. `QTI_CONTEXT`, which the kernel sets, SHALL NOT count. A request for one test SHALL be able to name a version, and SHALL then be told of that version, its outcomes, and its sections.
+What a test says of its context variables ("Tests named without their content") SHALL be one yes or no: whether it, or an item of it, declares one that the staff interface has a field for, which are a single string, integer, float, boolean, or identifier, and several identifiers. `QTI_CONTEXT`, which the kernel sets, SHALL NOT count. A request for one test SHALL be able to name a version, and SHALL then be told of that version, its title, its outcomes, and its sections.
 
 #### Scenario: Invigilator and the context variables of two tests
 - **WHEN** a staff member holding only the invigilator role lists two tests, one of which has an item that declares the context variable `COHORT`, a single string

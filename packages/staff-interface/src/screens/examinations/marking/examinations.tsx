@@ -1,8 +1,8 @@
 /**
- * The examinations that have responses to mark, the first screen of a marker
- * who does nothing else, which follows the responses candidates hand in while
- * it is shown (`specs/platform/staff-interface/examinations` "What needs
- * someone now stands first").
+ * The examinations that have responses the marker can mark, the first screen
+ * of one who does nothing else, which follows the responses candidates hand
+ * in while it is shown (`specs/platform/staff-interface/examinations` "What
+ * needs someone now stands first").
  */
 import type { ExaminationToMark } from "@provatia/platform-client";
 import type { ReactNode } from "react";

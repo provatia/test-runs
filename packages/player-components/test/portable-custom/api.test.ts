@@ -212,6 +212,7 @@ test("ondone reports the response and state it is given, then asks the host to s
   await submitted;
 });
 
+/** player/portable-custom-interactions#Item submitted */
 test("a change of the item's status is passed to setRenderingProperties", async () => {
   const item = await placeReady();
   const count = await reportCount();
@@ -334,7 +335,7 @@ test("a state an interaction changed without telling is reported when the item r
   );
   await item.readResponses();
   const event = await reported;
-  expect(event.value).toEqual({ base: null });
+  expect(event.value).toBeUndefined();
   expect(JSON.parse(event.state ?? "")).toMatchObject({ note: "Mars" });
 });
 
@@ -372,15 +373,26 @@ test("a change an interaction reports as it is removed names the item that showe
   expect(event.item).toBe("MOON");
 });
 
-test("the state onready gives is reported when it differs from the one the interaction was constructed with", async () => {
-  const item = placePortableItem(itemMarkup("api"), portableInteraction("api"));
-  const event = await nextEvent<ResponseChangedEvent>(
-    item,
-    ResponseChangedEvent.type,
-  );
-  expect(event.value).toEqual({ base: null });
-  expect(JSON.parse(event.state ?? "")).toMatchObject({ text: "", note: "" });
-});
+/** player/portable-custom-interactions#Default left as it is */
+test.each([
+  ["no response", {}],
+  ["a default of the content", { RESPONSE: { base: { string: "Phobos" } } }],
+])(
+  "the state onready gives with %s is reported without a response",
+  async (_, responses) => {
+    const item = placePortableItem(
+      itemMarkup("api"),
+      portableInteraction("api"),
+    );
+    item.responses = responses;
+    const event = await nextEvent<ResponseChangedEvent>(
+      item,
+      ResponseChangedEvent.type,
+    );
+    expect(event.value).toBeUndefined();
+    expect(JSON.parse(event.state ?? "")).toMatchObject({ note: "" });
+  },
+);
 
 test("a change dispatched on the interaction's element without bubbling is reported", async () => {
   const reported = placeModule(
@@ -437,10 +449,20 @@ test("an interaction whose frame does not answer the validity check within 1 sec
   const navigated = nextEvent(frame, "load");
   item.status = "closed";
   await navigated;
-  expect(await item.reportValidity()).toBe(false);
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const validAfterASecond = () => {
+    const isValid = item.reportValidity();
+    vi.advanceTimersByTime(1000);
+    expect(vi.getTimerCount()).toBe(0);
+    return isValid;
+  };
+  expect(await validAfterASecond()).toBe(false);
   await item.updateComplete;
   expect(messageOf(item)).toBe(ENGLISH.strings.portableCustom.unanswered);
-  expect(await item.reportValidity()).toBe(true);
+  expect(await validAfterASecond()).toBe(true);
 });
 
 test("an item that is left gives no answer that did not change while its interaction completes", async () => {

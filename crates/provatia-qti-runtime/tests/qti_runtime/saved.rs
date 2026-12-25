@@ -5,9 +5,9 @@ use std::time::Duration;
 
 use provatia_qti::{File, Identifier, Single, VariableValue};
 use provatia_qti_runtime::{
-    Context, ExternalScore, ItemKey, ItemSession, ItemState, Move, PartWindow, RestoreError,
-    Restored, SavedItem, SavedTestSession, StoppedProcessing, TestContent, TestInputError,
-    TestSession, TestSetup, TestState,
+    ExternalScore, ItemKey, ItemSession, ItemState, Move, PartWindow, RestoreError, Restored,
+    SavedItem, SavedTestSession, StoppedProcessing, TestContent, TestInputError, TestSession,
+    TestSetup, TestState,
 };
 use serde_json::{Value as Json, json};
 
@@ -16,14 +16,14 @@ use crate::support::{
     stored_session, test_part,
 };
 
-/// The item `reference` of section `S1`, with no category, saved in the form
-/// of version 1 with its `seed` and `session` part.
-fn item_of_section_1(reference: &'static str, seed: u64, session: Json) -> SavedItem {
+/// The item `reference`, saved in the form of version 1 with its `seed` and
+/// `session` part.
+fn saved_item(reference: &'static str, seed: u64, session: Json) -> SavedItem {
     SavedItem {
         reference: Identifier::from_static(reference),
         instance: json!({
             "version": 1,
-            "state": { "sections": ["S1"], "seed": seed },
+            "state": { "seed": seed },
         }),
         session: Some(session),
     }
@@ -119,7 +119,7 @@ fn a_saved_session_has_the_form_of_version_1() {
             .zip(sessions)
             .enumerate()
             .map(|(position, ((reference, seed), session))| {
-                (position, item_of_section_1(reference, seed, session))
+                (position, saved_item(reference, seed, session))
             })
             .collect(),
     };
@@ -192,18 +192,16 @@ fn a_scheduled_session_with_an_external_score_has_the_form_of_version_1() {
         closes: at(closes),
     };
     let setup = TestSetup {
-        seed: 3,
-        context: Context::default(),
-        additional_time: None,
         unit_additional_time: BTreeMap::from([(second.clone(), Duration::from_secs(30))]),
-        exposure: None,
         part_schedule: BTreeMap::from([
             (first, window(0, 60_000)),
             (second, window(90_000, 150_000)),
         ]),
+        ..TestSetup::new(3)
     };
     let mut session =
         TestSession::with_setup(&content, at(20_000), setup).expect("the setup is the test's");
+    let started = session.save_test()["state"].clone();
     session
         .end_test_part(&content, at(25_000))
         .expect("the candidate ends the part");
@@ -211,7 +209,7 @@ fn a_scheduled_session_with_an_external_score_has_the_form_of_version_1() {
     assert_eq!(
         json!([
             waiting["partSchedule"],
-            waiting["startedLate"],
+            started["closesInMilliseconds"],
             waiting["opening"],
             waiting["unitAdditionalMilliseconds"],
             waiting["outcomes"]["LINK"],
@@ -221,7 +219,7 @@ fn a_scheduled_session_with_an_external_score_has_the_form_of_version_1() {
                 "P1": { "opens": 1_767_603_600_000_i64, "closes": 1_767_603_660_000_i64 },
                 "P2": { "opens": 1_767_603_690_000_i64, "closes": 1_767_603_750_000_i64 },
             },
-            ["P1", 40_000],
+            40_000,
             [1, "P2"],
             { "P2": 30_000 },
             { "single": { "uri": "moons.html" } },
@@ -248,10 +246,10 @@ fn a_scheduled_session_with_an_external_score_has_the_form_of_version_1() {
     );
 }
 
-/// What of the form says that processing stopped, which no file of the
-/// corpus holds either.
+/// What of the form no file of the corpus holds either: that processing
+/// stopped, and the last submission of an answer changed since.
 #[test]
-fn a_session_whose_processing_stopped_has_the_form_of_version_1() {
+fn a_session_with_what_no_fixture_leaves_has_the_form_of_version_1() {
     let content = individual();
     let mut session = TestSession::new(&content, at(0), 3);
     session
@@ -265,6 +263,7 @@ fn a_session_whose_processing_stopped_has_the_form_of_version_1() {
         .and_then(|item| item.session.as_mut())
         .expect("the first item is saved");
     item["state"]["stoppedProcessing"] = json!("responseProcessing");
+    item["state"]["lastSubmission"] = json!({ "RESPONSE": { "single": { "identifier": "B" } } });
     let restored = TestSession::restore(&content, &form, Restored::All).expect("the form restores");
     assert!(restored.outcome_processing_stopped());
     assert_eq!(
@@ -309,7 +308,7 @@ fn a_session_after_one_choice_saves_in_as_many_bytes_as_were_measured() {
 fn the_test_level_part_does_not_grow_with_the_number_of_items() {
     let without_second = individual_with(|test| {
         test.replace(
-            r#"<qti-assessment-item-ref identifier="I2" href="item-2.xml"/>"#,
+            r#"<qti-assessment-item-ref identifier="I2" href="item.xml"/>"#,
             "",
         )
     });
@@ -449,41 +448,6 @@ fn a_session_restored_with_only_its_items_needs_the_item_at_its_position_while_t
     assert!(
         TestSession::restore_items(&content, &held(&session.save(), &[1])).is_ok(),
         "an ended test runs no timer"
-    );
-}
-
-/// qti/test-processing#Selection with replacement
-#[test]
-fn an_instance_of_a_reference_selected_with_replacement_restores_alone_by_its_key() {
-    let content = support::test("selection/with-replacement");
-    let third = key("I1[3]");
-    let mut created = TestSession::new(&content, at(0), 1);
-    created
-        .navigate(&content, at(0), Move::To(third.clone()))
-        .expect("the third instance is available");
-    created
-        .begin(&content, at(0))
-        .expect("the third instance begins");
-    let mut restored = TestSession::restore_items(&content, &held(&created.save(), &[2]))
-        .expect("the session restores with the third instance");
-    let response = || {
-        BTreeMap::from([(
-            Identifier::from_static("RESPONSE"),
-            VariableValue::Single(Single::Integer(12)),
-        )])
-    };
-    created
-        .respond(&content, at(5_000), &third, response())
-        .expect("the third instance takes a response");
-    restored
-        .respond(&content, at(5_000), &third, response())
-        .expect("the third instance takes a response");
-    assert_eq!(restored.save_item_session(2), created.save_item_session(2));
-    let second = key("I1[2]");
-    assert_eq!(
-        restored.respond(&content, at(6_000), &second, response()),
-        Err(TestInputError::NotRestored(second)),
-        "the session knows only the key of the instance it holds"
     );
 }
 

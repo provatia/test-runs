@@ -2,7 +2,7 @@
 //! names of their elements (QTI 3.0.1 information model, sections 2.5 and
 //! 2.9), and the conditions that template processing shares with them.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ops::ControlFlow;
 
 use provatia_qti::expression::Expression as Model;
@@ -72,6 +72,48 @@ impl Rule {
             }
         }
         ControlFlow::Continue(())
+    }
+
+    /// Adds to `awaited`, the outcomes that await a score, each that a run of
+    /// `rules` with that score may set to another value: one set to what is
+    /// read from an outcome there, and one set only where such an outcome
+    /// lets the rule run, as each is where `is_open`. Returns whether such an
+    /// outcome may end the run.
+    pub(crate) fn follow<'r>(
+        rules: &'r [Rule],
+        awaited: &mut BTreeSet<&'r Identifier>,
+        mut is_open: bool,
+    ) -> bool {
+        let mut may_end = false;
+        for rule in rules {
+            match rule {
+                Rule::Condition(Condition {
+                    branches,
+                    otherwise,
+                }) => {
+                    let is_open = is_open || branches.iter().any(|(it, _)| it.reads(awaited));
+                    for rules in branches.iter().map(|(_, rules)| rules).chain([otherwise]) {
+                        may_end |= Self::follow(rules, awaited, is_open);
+                    }
+                }
+                Rule::SetOutcomeValue {
+                    identifier,
+                    expression,
+                }
+                | Rule::LookupOutcomeValue {
+                    identifier,
+                    expression,
+                    ..
+                } => {
+                    if is_open || expression.reads(awaited) {
+                        awaited.insert(identifier);
+                    }
+                }
+                Rule::Exit => may_end |= is_open,
+            }
+            is_open |= may_end;
+        }
+        may_end
     }
 
     /// The most that running `rules` once evaluates, every branch of a
@@ -166,5 +208,68 @@ pub(crate) fn set_outcome(
             declaration.identifier.clone(),
             value.fitted(declaration.cardinality, declaration.base_type),
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use provatia_qti::AssessmentItem;
+
+    use super::*;
+    use crate::item_session::ItemContent;
+
+    /// The outcomes that await the score of `ESSAY` with it, after `rules`.
+    fn awaiting(rules: &str) -> Vec<String> {
+        let item = AssessmentItem::read(&format!(
+            r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="essay" title="Essay" time-dependent="false">
+                 <qti-outcome-declaration identifier="ESSAY" cardinality="single" base-type="integer" external-scored="human"/>
+                 <qti-outcome-declaration identifier="A" cardinality="single" base-type="integer"/>
+                 <qti-outcome-declaration identifier="B" cardinality="single" base-type="integer"/>
+                 <qti-response-processing>{rules}</qti-response-processing>
+               </qti-assessment-item>"#
+        ))
+        .expect("the item reads");
+        let content = ItemContent::new(item).expect("the runtime runs the item");
+        let essay = Identifier::from_static("ESSAY");
+        let mut awaited = BTreeSet::from([&essay]);
+        Rule::follow(content.rules(), &mut awaited, false);
+        awaited.remove(&essay);
+        awaited.into_iter().map(ToString::to_string).collect()
+    }
+
+    #[test]
+    fn an_outcome_awaits_a_score_that_its_rule_reads_or_that_decides_whether_it_runs() {
+        const ONE: &str = r#"<qti-base-value base-type="integer">1</qti-base-value>"#;
+        const EXIT: &str = "<qti-exit-response/>";
+        let read = |outcome: &str| format!(r#"<qti-variable identifier="{outcome}"/>"#);
+        let set = |outcome: &str, value: &str| {
+            format!(
+                r#"<qti-set-outcome-value identifier="{outcome}">{value}</qti-set-outcome-value>"#
+            )
+        };
+        let when = |outcome: &str, rules: &str, otherwise: &str| {
+            let read = read(outcome);
+            format!(
+                "<qti-response-condition><qti-response-if><qti-gt>{read}{ONE}</qti-gt>{rules}</qti-response-if><qti-response-else>{otherwise}</qti-response-else></qti-response-condition>"
+            )
+        };
+        let sum = format!("<qti-sum>{ONE}{}</qti-sum>", read("A"));
+        for (rules, expected) in [
+            ([set("A", ONE), set("B", &sum)], &[][..]),
+            ([set("A", &read("ESSAY")), set("B", &sum)], &["A", "B"]),
+            ([set("A", ONE), when("ESSAY", "", &set("B", ONE))], &["B"]),
+            (
+                [when("ESSAY", EXIT, &set("A", ONE)), set("B", ONE)],
+                &["A", "B"],
+            ),
+            ([when("A", EXIT, ""), set("B", ONE)], &[]),
+            (
+                [when("A", &set("B", &read("ESSAY")), ""), set("A", ONE)],
+                &["B"],
+            ),
+        ] {
+            let rules = rules.concat();
+            assert_eq!(awaiting(&rules), expected, "{rules}");
+        }
     }
 }

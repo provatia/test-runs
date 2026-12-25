@@ -1,7 +1,7 @@
 //! Which entries a list holds, and how many: by examination, candidate
 //! record, state, room, name, and standing.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::slice;
 
 use provatia_api::PageRequest;
@@ -170,6 +170,7 @@ fn push_standing(
     let state = match standing {
         EntryStanding::Waiting => EntryState::Waiting,
         EntryStanding::Absent => EntryState::Absent,
+        EntryStanding::Refused => EntryState::Refused,
         EntryStanding::Completed => EntryState::Completed,
         EntryStanding::Withdrawn => EntryState::Withdrawn,
         EntryStanding::Suspended
@@ -209,6 +210,7 @@ fn push_standing(
         }
         EntryStanding::Waiting
         | EntryStanding::Absent
+        | EntryStanding::Refused
         | EntryStanding::Completed
         | EntryStanding::Withdrawn => {}
     }
@@ -264,16 +266,40 @@ pub(crate) async fn count_awaiting(
         .collect())
 }
 
+/// Those of `examinations`, of the organisation `transaction` acts for, an
+/// access code of which was accepted for an entry that is not withdrawn.
+pub(crate) async fn list_used(
+    transaction: &mut PgConnection,
+    examinations: &[ExaminationId],
+) -> Result<HashSet<ExaminationId>, sqlx::Error> {
+    let used: Vec<ExaminationId> = sqlx::query_scalar(
+        "SELECT examination_id FROM unnest($1::uuid[]) AS listed (examination_id)
+         WHERE EXISTS (SELECT FROM entries
+                       WHERE entries.examination_id = listed.examination_id
+                         AND entries.state IN ('waiting', 'admitted', 'completed'))",
+    )
+    .bind(examinations)
+    .fetch_all(transaction)
+    .await?;
+    Ok(used.into_iter().collect())
+}
+
 /// How many entries the examination `examination`, of the organisation
-/// `transaction` acts for, has that are not withdrawn.
+/// `transaction` acts for, has that are not withdrawn, and how many of them,
+/// in `rooms` alone when given, are of candidates who are absent.
 pub(crate) async fn count(
     transaction: &mut PgConnection,
     examination: ExaminationId,
-) -> Result<i64, sqlx::Error> {
-    sqlx::query_scalar(
-        "SELECT count(*) FROM entries WHERE examination_id = $1 AND state <> 'withdrawn'",
+    rooms: Option<&[String]>,
+) -> Result<(i64, i64), sqlx::Error> {
+    sqlx::query_as(
+        "SELECT count(*),
+                count(*) FILTER (WHERE state = 'absent'
+                                   AND ($2::text[] IS NULL OR room = ANY($2)))
+         FROM entries WHERE examination_id = $1 AND state <> 'withdrawn'",
     )
     .bind(examination)
+    .bind(rooms)
     .fetch_one(transaction)
     .await
 }

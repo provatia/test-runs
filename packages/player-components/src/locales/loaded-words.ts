@@ -4,7 +4,7 @@ import type { Locale, Strings } from "./locale.js";
 import { type ShippedWords, shippedWords } from "./selection.js";
 
 /** The groups of words that a locale may leave to be loaded. */
-type LoadedGroup = {
+export type LoadedGroup = {
   [Group in keyof Strings]-?: undefined extends Strings[Group] ? Group : never;
 }[keyof Strings];
 

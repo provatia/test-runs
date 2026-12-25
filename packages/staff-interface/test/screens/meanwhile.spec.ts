@@ -762,7 +762,9 @@ test.describe("the screen is left half-way", () => {
       .getByRole("banner")
       .getByRole("link", { name: DISPLAY_NAME })
       .click();
-    await page.getByRole("button", { name: account.signOut }).click();
+    await page
+      .getByRole("button", { name: account.signOut, exact: true })
+      .click();
     const dialog = page.getByRole("alertdialog");
     await expect(dialog).toHaveAccessibleName(account.signOutTitle);
     await reach(page, dialog.getByRole("button", { name: ENGLISH.cancel }));
@@ -794,7 +796,9 @@ test.describe("the screen is left half-way", () => {
       .getByRole("banner")
       .getByRole("link", { name: DISPLAY_NAME })
       .click();
-    await page.getByRole("button", { name: account.signOut }).click();
+    await page
+      .getByRole("button", { name: account.signOut, exact: true })
+      .click();
     await page
       .getByRole("alertdialog")
       .getByRole("button", { name: account.signOut })

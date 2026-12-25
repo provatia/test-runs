@@ -151,8 +151,9 @@ mod tests {
     use axum::body::Body;
     use axum::http::{Request, StatusCode};
     use axum::routing::get;
-    use provatia_service_testing::{TestDatabase, free_address, http_client};
+    use provatia_service_testing::{FreezingProxy, TestDatabase, free_address, http_client};
     use reqwest::Url;
+    use tokio::time::timeout;
     use tower::ServiceExt as _;
 
     use crate::serve::tests::{TERMINATION, terminate};
@@ -167,15 +168,15 @@ mod tests {
     }
 
     impl Stand {
-        /// A service that depends on `databases`, and is `ready` besides.
-        fn on(databases: &[&TestDatabase], ready: bool) -> Self {
-            let pool = |database: &&TestDatabase| {
-                let options = connect_options(database.url()).expect("a URL");
-                let pool = pool_options().connect_lazy_with(options);
-                (database.name().to_owned(), pool)
+        /// A service that depends on the databases at `urls`, and is `ready`
+        /// besides.
+        fn on(urls: &[&str], ready: bool) -> Self {
+            let pool = |url: &&str| {
+                let options = connect_options(url).expect("a URL");
+                ((*url).to_owned(), pool_options().connect_lazy_with(options))
             };
             Self {
-                pools: databases.iter().map(pool).collect(),
+                pools: urls.iter().map(pool).collect(),
                 ready,
                 told: Arc::default(),
             }
@@ -229,22 +230,36 @@ mod tests {
         answered.expect("the router answers").status()
     }
 
+    /// A database whose host is gone refuses nothing: a request to it waits
+    /// for 10 s, which readiness does not.
+    ///
     /// services/operations#Database unreachable
+    /// services/operations#One of two databases unreachable
     #[tokio::test]
-    async fn an_instance_is_ready_while_each_database_and_the_service_say_so_and_live_throughout() {
+    async fn an_instance_is_ready_while_a_database_and_the_service_say_so_and_live_throughout() {
         let (one, other) = (TestDatabase::create().await, TestDatabase::create().await);
-        let service = Stand::on(&[&one, &other], true);
-        assert_eq!(status(&service, "/health/ready").await, StatusCode::OK);
-
-        other.allow_connections(false).await;
-        let unreachable = status(&service, "/health/ready").await;
+        let (proxy, through) = FreezingProxy::before(other.url()).await;
+        let databases = [one.url(), &through];
+        let service = Stand::on(&databases, true);
+        proxy.freeze();
+        let one_left = timeout(Duration::from_secs(5), status(&service, "/health/ready"))
+            .await
+            .expect("readiness waits for no other database");
+        proxy.thaw();
+        for database in [&one, &other] {
+            database.allow_connections(false).await;
+        }
+        let none_left = status(&service, "/health/ready").await;
         let live = status(&service, "/health/live").await;
-        other.allow_connections(true).await;
+        for database in [&one, &other] {
+            database.allow_connections(true).await;
+        }
 
-        assert_eq!(unreachable, StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(one_left, StatusCode::OK);
+        assert_eq!(none_left, StatusCode::SERVICE_UNAVAILABLE);
         assert_eq!(live, StatusCode::OK);
         assert_eq!(status(&service, "/health/ready").await, StatusCode::OK);
-        let unready = Stand::on(&[&one, &other], false);
+        let unready = Stand::on(&databases, false);
         let status = status(&unready, "/health/ready").await;
         assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
     }
@@ -262,7 +277,8 @@ mod tests {
                 .await;
             answered.map(|answer| answer.status())
         };
-        let service = Stand::on(&[], true);
+        let database = TestDatabase::create().await;
+        let service = Stand::on(&[database.url()], true);
         let process = Process::start("provatia-service", None).expect("no collector");
         let served = tokio::spawn(process.serve(service.clone(), address, []));
         while ask("health/ready").await.is_err() {

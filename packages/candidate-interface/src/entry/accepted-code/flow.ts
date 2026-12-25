@@ -125,15 +125,7 @@ export async function followOpening(
 
 /** The page of an attempt that came to the end `end`. */
 function endView(way: Way, end: End | undefined, allSaved: boolean): EndView {
-  return {
-    page: "end",
-    end,
-    allSaved,
-    candidatesRead: way.entry?.candidates_read,
-    ...(way.entry?.safe_exam_browser === true
-      ? { inSafeExamBrowser: true }
-      : {}),
-  };
+  return { page: "end", end, allSaved, entry: way.entry };
 }
 
 /** Whether `answer` refuses a request as the organisation is suspended. */
@@ -508,6 +500,7 @@ export async function showEntry(
       leave(way, endView(way, lastEndOf(entry), false));
       return;
     case "absent":
+    case "refused":
     case "withdrawn":
       leave(way, unadmitted(entry));
       return;
@@ -549,6 +542,9 @@ export async function startAttempt(
     show(way, { page: "attempt", access: started.value });
   } else if (code === "admission_closed") {
     leave(way, { page: "admissionOver" });
+  } else if (code === "examination_not_open") {
+    // The hours of the room were moved, or the candidate to another room.
+    askAnew(way, refusalOf(started));
   } else if (started.status === 401 || code === "entry_not_admitted") {
     await read(way, entryToken, signal);
   } else {
@@ -603,7 +599,10 @@ export async function complete(
 ): Promise<void> {
   const signal = begin(way);
   const entryToken = entryTokenOf(way);
-  const end = endView(way, endOf(change), allSaved);
+  const end = {
+    ...endView(way, endOf(change), allSaved),
+    endedAt: new Date().toISOString(),
+  };
   const entry = entryOf(way.entry);
   const hasResult =
     entry !== undefined &&

@@ -1,19 +1,165 @@
 //! Sessions re-evaluated against another version of an item, and the content
 //! that carries it.
 
-use provatia_qti::Identifier;
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+use provatia_qti::{AssessmentTest, Identifier, Single, VariableValue};
 use provatia_qti_runtime::{
-    ItemKey, ItemVersionError, Move, RestoreError, Restored, TestInputError, TestSession,
+    ItemKey, ItemVersionError, Move, RestoreError, Restored, TestContent, TestInputError,
+    TestSession,
 };
 
-use crate::support::{at, individual, key, test};
+use crate::support::{
+    at, choice, constant, individual, item_from, item_ref, key, rule, section, test, test_part,
+};
+
+/// An item whose correct response is `B`.
+const ITEM: &str = include_str!(
+    "../../../../conformance/fixtures/runtime/outcome-processing/total-score/item.xml"
+);
+
+/// A test that presents the item `I1`, which `item` writes, and then `I2`,
+/// the same with nothing changed: `rules` stands in the reference of the
+/// first, `condition` in that of the second, and the outcome `TOTAL` is the
+/// value of `total`.
+fn content_of(item: &str, [rules, condition, total]: [&str; 3]) -> TestContent {
+    let sections =
+        section("S1", &item_ref("I1", rules)) + &section("S2", &item_ref("I2", condition));
+    let part = test_part("P", ["linear", "individual"], &sections);
+    let test = format!(
+        r#"<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="T" title="T">
+             <qti-outcome-declaration identifier="TOTAL" cardinality="single" base-type="float"/>
+             {part}
+             <qti-outcome-processing>
+               <qti-set-outcome-value identifier="TOTAL">{total}</qti-set-outcome-value>
+             </qti-outcome-processing>
+           </qti-assessment-test>"#
+    );
+    let items = [("I1", item), ("I2", ITEM)].map(|(reference, item)| {
+        (
+            Identifier::from_static(reference),
+            Arc::new(item_from(item)),
+        )
+    });
+    let test = AssessmentTest::read(&test).expect("the test reads");
+    TestContent::with_items(test, &BTreeMap::new(), items.into())
+        .expect("the runtime runs the test")
+}
+
+/// The candidate answers `A` to `I1` alone.
+///
+/// qti/test-processing#Correct answers counted after the key is corrected
+/// qti/test-processing#Points of a response the test maps
+#[test]
+fn outcome_processing_after_a_re_evaluation_reads_what_the_version_declares() {
+    let correct = |choice: &str| {
+        let value = format!("<qti-value>{choice}</qti-value>");
+        ITEM.replace("<qti-value>B</qti-value>", &value)
+    };
+    let bounded = |maximum: &str| {
+        let bounds = format!(r#"base-type="float" normal-maximum="{maximum}"/>"#);
+        ITEM.replace(r#"base-type="float"/>"#, &bounds)
+    };
+    let mapped = |points: &str| {
+        let mapping = format!(
+            r#"</qti-correct-response><qti-mapping><qti-map-entry map-key="A" mapped-value="{points}"/></qti-mapping>"#
+        );
+        ITEM.replace("</qti-correct-response>", &mapping)
+    };
+    for (total, item, version, before, after) in [
+        (
+            r#"<qti-sum><qti-number-correct/><qti-base-value base-type="float">0</qti-base-value></qti-sum>"#,
+            correct("B"),
+            correct("A"),
+            0.0,
+            1.0,
+        ),
+        (
+            r#"<qti-sum><qti-outcome-maximum section-identifier="S1" outcome-identifier="SCORE"/></qti-sum>"#,
+            bounded("1"),
+            bounded("2"),
+            1.0,
+            2.0,
+        ),
+        (
+            r#"<qti-map-response identifier="I1.RESPONSE"/>"#,
+            mapped("1"),
+            mapped("2"),
+            1.0,
+            2.0,
+        ),
+    ] {
+        let content = content_of(&item, ["", "", total]);
+        let first = key("I1");
+        let mut session = TestSession::new(&content, at(0), 7);
+        session.begin(&content, at(0)).expect("I1 begins");
+        session
+            .respond(&content, at(0), &first, choice("A"))
+            .expect("I1 is open");
+        session.end_test(&content, at(0)).expect("the test ends");
+        let outcome = Identifier::from_static("TOTAL");
+        let points = |points| Some(VariableValue::Single(Single::Float(points)));
+        assert_eq!(
+            session.outcome(&outcome).cloned(),
+            points(before),
+            "{total}"
+        );
+        session
+            .reevaluate(&content, at(0), &first, &item_from(&version))
+            .expect("the version declares the same variables");
+        assert_eq!(session.outcome(&outcome).cloned(), points(after), "{total}");
+    }
+}
+
+/// qti/test-processing#Version that renames the score
+#[test]
+fn a_version_that_declares_an_outcome_otherwise_or_not_at_all_is_rejected() {
+    let sum = r#"<qti-sum><qti-test-variables variable-identifier="SCORE"/></qti-sum>"#;
+    let processing = r#"<qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/>"#;
+    let score = r#"identifier="SCORE" cardinality="single" base-type="float""#;
+    let points = r#"identifier="POINTS" cardinality="single" base-type="float""#;
+    let declaring = |other: &str| ITEM.replace(processing, "").replace(score, other);
+    let first = key("I1");
+    for (outcome, declared, other) in [
+        ("SCORE", score, points),
+        (
+            "POINTS",
+            points,
+            r#"identifier="POINTS" cardinality="single" base-type="integer""#,
+        ),
+        (
+            "POINTS",
+            points,
+            r#"identifier="POINTS" cardinality="multiple" base-type="float""#,
+        ),
+    ] {
+        let content = content_of(&declaring(declared), ["", "", sum]);
+        let mut session = TestSession::new(&content, at(0), 7);
+        session.end_test(&content, at(0)).expect("the test ends");
+        let before = session.clone();
+        let version = item_from(&declaring(other));
+        let rejection = ItemVersionError::Outcome {
+            reference: first.reference.clone(),
+            outcome: Identifier::from_static(outcome),
+        };
+        assert_eq!(
+            session.reevaluate(&content, at(0), &first, &version),
+            Err(TestInputError::ItemVersion(rejection.clone())),
+            "{other}"
+        );
+        assert_eq!(session, before, "{other}");
+        let carried = content.with_item_version(&first.reference, version);
+        assert_eq!(carried.map(drop), Err(rejection), "{other}");
+    }
+}
 
 #[test]
 fn a_session_reevaluated_against_a_version_with_another_outcome_runs_and_restores_with_it() {
     let content = individual();
     let first = key("I1");
-    let version = crate::support::item_from(
-        &include_str!("../../../../conformance/fixtures/runtime/submission/individual/item-1.xml")
+    let version = item_from(
+        &include_str!("../../../../conformance/fixtures/runtime/submission/individual/item.xml")
             .replacen(
                 "<qti-outcome-declaration",
                 r#"<qti-outcome-declaration identifier="BONUS" cardinality="single" base-type="float"/>
@@ -158,27 +304,45 @@ fn the_other_instances_of_an_item_reevaluated_once_run_and_restore_with_its_vers
     ));
 }
 
+/// A template default, a branch rule, a pre-condition, and outcome
+/// processing each read the template variable `N` of `I1`.
 #[test]
-fn a_version_must_declare_the_template_variables_its_reference_gives_defaults_of() {
-    let content = test("test-structure/template-default-nonlinear");
+fn a_version_must_declare_each_variable_that_a_rule_of_the_test_reads() {
+    let one = constant("float", "1");
+    let reading = r#"<qti-variable identifier="I1.N"/>"#;
+    let equal = format!("<qti-equal>{reading}{one}</qti-equal>");
+    let default = rule("qti-template-default", r#"template-identifier="N""#, &one);
+    let branch = rule("qti-branch-rule", r#"target="EXIT_TEST""#, &equal);
+    let condition = rule("qti-pre-condition", "", &equal);
+    let declaring = ITEM.replace(
+        "<qti-item-body>",
+        r#"<qti-template-declaration identifier="N" cardinality="single" base-type="float"/><qti-item-body>"#,
+    );
     let reference = Identifier::from_static("I1");
-    let declaring = content.item(&reference).expect("the test has I1").clone();
-    assert!(content.with_item_version(&reference, declaring).is_ok());
-    let lacking = individual()
-        .item(&reference)
-        .expect("the test has I1")
-        .clone();
+    for rules in [
+        [&*default, "", &*one],
+        [&branch, "", &one],
+        ["", &condition, &one],
+        ["", "", reading],
+    ] {
+        let content = content_of(&declaring, rules);
+        assert!(
+            content
+                .with_item_version(&reference, item_from(&declaring))
+                .is_ok()
+        );
+        let lacking = content.with_item_version(&reference, item_from(ITEM));
+        assert!(
+            matches!(lacking, Err(ItemVersionError::Test(_))),
+            "{rules:?}"
+        );
+    }
+    let absent = Identifier::from_static("I9");
+    let content = content_of(ITEM, ["", "", &one]);
     assert_eq!(
         content
-            .with_item_version(&reference, lacking.clone())
+            .with_item_version(&absent, item_from(ITEM))
             .map(drop),
-        Err(ItemVersionError::TemplateDefault(Identifier::from_static(
-            "POINTS"
-        )))
-    );
-    let absent = Identifier::from_static("I9");
-    assert_eq!(
-        content.with_item_version(&absent, lacking).map(drop),
         Err(ItemVersionError::UnknownReference(absent))
     );
 }

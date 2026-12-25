@@ -5,11 +5,11 @@ import { pairIcon } from "./icons.js";
 import type { InteractionElement } from "./interaction-element.js";
 
 /**
- * The styles of the list of the pairs made, which the associate and the
- * graphic associate interaction share: under its label, a pair to a row,
- * its two choices each in a box, joined by the icon of a pair, and then
- * the control that undoes it. A component that takes them takes
- * the part `ICON` too, for the icon.
+ * The styles of the list of the pairs made, which the associate and the graphic
+ * associate interaction share: under its label, a pair to a row, its two
+ * choices each in a box, joined by the icon of a pair, and then the control
+ * that undoes it. A component that takes them takes the part `ICON` too, for
+ * the icon.
  */
 export const PAIRING_STYLES = css`
   .label {
@@ -46,6 +46,7 @@ export const PAIRING_STYLES = css`
     border-radius: var(--provatia-semantic-radius-control);
     background: var(--provatia-semantic-color-surface-sunken);
     color: var(--provatia-semantic-color-text-default);
+    overflow-wrap: anywhere;
   }
   .joint {
     stroke: var(--provatia-semantic-color-text-muted);
@@ -57,30 +58,29 @@ export const PAIRING_STYLES = css`
  * What the associate and the graphic associate interaction share: the
  * candidate pairs their choices, pressing one and then another, up to
  * `max-associations` pairs, each choice in as many as its `match-max` and
- * only with those its match group names (INT-030). A pair the rules do not
- * allow is refused with the message of an unpairable choice, the choice
- * pressed first staying picked, and a press once `max-associations` pairs
- * are made with the message of the maximum. The pairs made are listed,
- * each with a control that undoes it.
+ * only with those its match group names (INT-030). A press that the rules do
+ * not allow is refused with the reason, the choice pressed first staying
+ * picked; where the interaction takes one pair in all, the next replaces it.
+ * The pairs made are listed, each with a control that undoes it.
  */
-export class Pairing<Choice extends Associable> {
+export class Pairing {
+  /** The choices, by identifier, in the order of the content. */
+  readonly choices: ReadonlyMap<string, Associable>;
   /** The choice pressed first, waiting for the second of a pair. */
-  picked: Choice | undefined;
+  picked: Associable | undefined;
 
   readonly #host: InteractionElement;
 
-  constructor(host: InteractionElement) {
+  constructor(host: InteractionElement, choices: readonly Associable[]) {
     this.#host = host;
+    this.choices = new Map(
+      choices.map((choice) => [choice.identifier, choice]),
+    );
   }
 
   /** The pairs made, in the order they were made. */
   get associations(): Associations {
-    return Associations.of(
-      this.#host.response,
-      this.#host.interaction,
-      this.#host.declaration?.cardinality,
-      false,
-    );
+    return Associations.of(this.#host, "pair", [...this.choices.values()]);
   }
 
   /**
@@ -88,59 +88,34 @@ export class Pairing<Choice extends Associable> {
    * picks it, puts it down when it is the one picked, or pairs it with the
    * one picked.
    */
-  press(choice: Choice): void {
-    const associations = this.associations;
+  press(choice: Associable): void {
     if (this.#host.readOnly) {
       return;
     }
-    if (associations.isFull) {
-      this.#host.refuse("max_associations");
-      return;
-    }
-    if (!associations.mayTakePart(choice)) {
-      this.#host.refuse("used_up");
-      return;
-    }
-    const picked = this.picked;
-    if (picked === undefined) {
-      this.picked = choice;
-    } else if (picked === choice) {
+    const { associations, picked } = this;
+    const refusal = associations.refusalOf(choice, picked);
+    if (picked === choice) {
       this.picked = undefined;
+    } else if (refusal !== undefined) {
+      this.#host.refuse(refusal);
+    } else if (picked === undefined) {
+      this.picked = choice;
     } else {
-      const paired = associations.with(picked, choice);
-      if (paired === undefined) {
-        this.#host.refuse("unpairable");
-      } else {
-        this.picked = undefined;
-        this.#host.respond(paired.response());
-      }
+      this.picked = undefined;
+      this.#host.respond(associations.with(picked, choice).response());
     }
     this.#host.requestUpdate();
-  }
-
-  /**
-   * Undoes the pair at `index`, unless the interaction is read-only;
-   * whether it did.
-   */
-  remove(index: number): boolean {
-    if (this.#host.readOnly) {
-      return false;
-    }
-    this.#host.respond(this.associations.withoutPair(index).response());
-    return true;
   }
 
   /**
    * The list of the pairs made, under its label `pairs-label`, each named
    * `pair-<index>` and showing `side` of each of its two choices, by the
    * choice's identifier, the pair's index, and the choice's place in it,
-   * with the control `remove-<index>` that `removed` answers, marked
-   * `aria-disabled` while the interaction is read-only; nothing while no
-   * pair is made.
+   * with the control `remove-<index>` that undoes it, marked `aria-disabled`
+   * while the interaction is read-only; nothing while no pair is made.
    */
   pairsTemplate(
     side: (identifier: string, index: number, place: 0 | 1) => unknown,
-    removed: (index: number) => void,
   ) {
     const { pairs } = this.associations;
     const { language, strings } = this.#host.locale;
@@ -164,12 +139,31 @@ export class Pairing<Choice extends Associable> {
                     aria-labelledby=${`remove-${String(index)} pair-${String(index)}`}
                     aria-disabled=${this.#host.readOnly ? "true" : nothing}
                     lang=${language}
-                    @click=${() => removed(index)}
+                    @click=${() => this.#remove(index)}
                   >
                     ${strings.association.remove}
                   </button>
                 </li>`,
             )}
           </ul>`;
+  }
+
+  /**
+   * Undoes the pair at `index`, unless the interaction is read-only, and
+   * focuses the control that takes the place of its own: that of the next
+   * pair, else that of the one before, else the first choice.
+   */
+  #remove(index: number): void {
+    if (this.#host.readOnly) {
+      return;
+    }
+    this.#host.respond(
+      this.associations.without((_, other) => other === index).response(),
+    );
+    this.#host.focusAfterUpdate(
+      `#remove-${String(index)}`,
+      `#remove-${String(index - 1)}`,
+      "[data-choice-identifier]",
+    );
   }
 }

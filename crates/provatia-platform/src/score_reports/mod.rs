@@ -129,6 +129,22 @@ pub async fn queue_examination(
     insert_due(transaction, &selected).await
 }
 
+/// How many reports the results of `examination`, of the organisation
+/// `transaction` acts for, are issued as, which its deletion erases.
+pub(crate) async fn count_issued(
+    transaction: &mut PgConnection,
+    examination: ExaminationId,
+) -> Result<i64, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT count(*) FROM entries AS entry
+         JOIN score_reports AS report USING (organization_id, entry_id)
+         WHERE entry.examination_id = $1 AND report.withdrawn_at IS NULL",
+    )
+    .bind(examination)
+    .fetch_one(transaction)
+    .await
+}
+
 /// Queues the check of the reports of each entry of `records` that has an
 /// issued report, as after a change of their names or references.
 pub(crate) async fn queue_records(

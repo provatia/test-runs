@@ -15,6 +15,7 @@ import {
 import { Button, TextField } from "../components/index.ts";
 import type { Strings } from "../locales/locale.ts";
 import { useStrings } from "../locales/localization.tsx";
+import { useRemoval } from "./form.tsx";
 
 /** The pointer of the credentials of every CAT engine. */
 const POINTER = "/cat_engine_credentials";
@@ -89,6 +90,7 @@ export function CatEngineFields({
   const words = strings.catEngines;
   // The API names each engine the credentials lack, by its address.
   const details = detailsAt(refusal, POINTER);
+  const [group, onRemoval] = useRemoval<HTMLFieldSetElement>();
   const labels = {
     engine: words.engine,
     tokenEndpoint: words.tokenEndpoint,
@@ -96,7 +98,7 @@ export function CatEngineFields({
     clientSecret: words.clientSecret,
   };
   return (
-    <fieldset className="staff-group">
+    <fieldset ref={group} className="staff-group">
       <legend>{words.title}</legend>
       <p>{words.description}</p>
       {details.length === 0 ? null : (
@@ -140,7 +142,9 @@ export function CatEngineFields({
           <Button
             label={words.removeEngine(engine.engine || String(index + 1))}
             onPress={() => {
-              onChange(engines.filter(({ key }) => key !== engine.key));
+              onRemoval(() => {
+                onChange(engines.filter(({ key }) => key !== engine.key));
+              });
             }}
           >
             {words.remove}

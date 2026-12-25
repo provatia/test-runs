@@ -60,6 +60,38 @@ test("a draft that nobody takes leads to adding candidates, and is published wit
     .toContain(`/v1/examinations/${DRAFT.id}/publication`);
 });
 
+/** platform/staff-interface/examinations#Practice test published while it is open */
+test("an open examination whose candidates enter alone leads to its codes until one of them has entered", async () => {
+  const open = {
+    ...DRAFT,
+    state: "published",
+    opens_at: "2026-01-11T08:00:00Z",
+    closes_at: "2099-01-11T10:00:00Z",
+    entries: 30,
+  } as const;
+  const { host, filled } = pageOf(open);
+  await expect
+    .poll(filled)
+    .toEqual([
+      [
+        WORDS.shareCodes,
+        expect.stringContaining(`/examinations/${DRAFT.id}/access-codes`),
+      ],
+    ]);
+  expect(host.textContent).toContain(WORDS.codesUnused(30));
+
+  const entered = pageOf({ ...open, codes_used: true });
+  await expect
+    .poll(entered.filled)
+    .toEqual([
+      [
+        WORDS.results,
+        expect.stringContaining(`/examinations/${DRAFT.id}/results`),
+      ],
+    ]);
+  expect(entered.host.textContent).toContain(WORDS.enterAlone);
+});
+
 /** platform/staff-interface/examinations#Open examination without a candidate */
 test.for([
   ["before it opens", "2099-01-11T08:00:00Z"],

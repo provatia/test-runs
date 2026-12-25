@@ -7,11 +7,13 @@ use uuid::Uuid;
 
 use crate::database::{Database, Transaction, tenant_transaction};
 use crate::id::{AttemptId, TenantId};
-use crate::queue::Lease;
+use crate::queue::{Lease, QueueTable};
 
-/// Extends a job's lease, as [`Lease::extend`] states.
-pub(crate) const EXTEND: &str = "UPDATE bulk_jobs SET claimed_until = now() + $3
-                      WHERE job_id = $1 AND claimed_until = $2 RETURNING claimed_until";
+/// The queue of the jobs.
+pub(crate) const QUEUE: QueueTable = QueueTable {
+    name: "bulk_jobs",
+    id: "job_id",
+};
 
 /// What a bulk job does.
 #[derive(Debug)]
@@ -117,25 +119,9 @@ pub(crate) async fn update_removed(
     Ok(())
 }
 
-/// Deletes the job `lease` holds, unless another claim holds it since the
-/// lease ended; returns whether it did.
-pub(crate) async fn delete(
-    transaction: &mut Transaction,
-    lease: &Lease,
-) -> Result<bool, sqlx::Error> {
-    let deleted = sqlx::query("DELETE FROM bulk_jobs WHERE job_id = $1 AND claimed_until = $2")
-        .bind(lease.row)
-        .bind(lease.held())
-        .execute(&mut **transaction)
-        .await?
-        .rows_affected();
-    Ok(deleted > 0)
-}
-
-/// Releases the job `lease` holds, queued again behind the jobs queued
-/// since and with no failure counted, unless another claim holds it since
-/// the lease ended.
-pub(crate) async fn release(database: &Database, lease: &Lease) -> Result<(), sqlx::Error> {
+/// Queues the job `lease` holds again behind the jobs queued since, with no
+/// failure counted, unless another claim holds it since the lease ended.
+pub(crate) async fn requeue(database: &Database, lease: &Lease) -> Result<(), sqlx::Error> {
     let mut transaction = tenant_transaction(database, lease.tenant).await?;
     sqlx::query(
         "UPDATE bulk_jobs SET claimed_until = NULL, queued_at = now(), processing_failures = 0

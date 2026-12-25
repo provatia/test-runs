@@ -86,27 +86,15 @@ struct SecuritySchemes;
 
 impl Modify for SecuritySchemes {
     fn modify(&self, description: &mut Description) {
-        description
-            .components
-            .get_or_insert_default()
-            .add_security_scheme(
-                API_CREDENTIAL_SCHEME,
-                SecurityScheme::Http(Http::new(HttpAuthScheme::Bearer)),
-            );
-        description
-            .components
-            .get_or_insert_default()
-            .add_security_scheme(
-                CANDIDATE_SESSION_TOKEN_SCHEME,
-                SecurityScheme::Http(Http::new(HttpAuthScheme::Bearer)),
-            );
-        description
-            .components
-            .get_or_insert_default()
-            .add_security_scheme(
-                OPERATOR_CREDENTIAL_SCHEME,
-                SecurityScheme::Http(Http::new(HttpAuthScheme::Bearer)),
-            );
+        let components = description.components.get_or_insert_default();
+        for scheme in [
+            API_CREDENTIAL_SCHEME,
+            CANDIDATE_SESSION_TOKEN_SCHEME,
+            OPERATOR_CREDENTIAL_SCHEME,
+        ] {
+            let bearer = Http::new(HttpAuthScheme::Bearer);
+            components.add_security_scheme(scheme, SecurityScheme::Http(bearer));
+        }
     }
 }
 
@@ -204,7 +192,7 @@ async fn openapi_document() -> impl IntoResponse {
 /// answer.
 async fn end_silence(request: Request, next: Next) -> Response {
     end_silent(request, next, || {
-        ApiError::database_unavailable().into_response()
+        ApiError::unavailable("database").into_response()
     })
     .await
 }
@@ -221,7 +209,7 @@ fn asset_endpoint() -> OpenApiRouter<Instance> {
 /// The request headers a page of any origin may send to a candidate
 /// endpoint.
 const CANDIDATE_REQUEST_HEADERS: &str = concat!(
-    "authorization, content-type, idempotency-key, ",
+    "authorization, content-type, ",
     "safe-exam-browser-page, safe-exam-browser-config-key-hash, safe-exam-browser-request-hash"
 );
 
@@ -244,8 +232,8 @@ fn candidate_endpoints() -> OpenApiRouter<Instance> {
         .routes(routes!(attempts::following::state))
         .route_layer(middleware::from_fn(end_silence))
         .route_layer(middleware::from_fn(refuse_null_characters::<ApiError>))
-        // A candidate endpoint may take a JSON body, an idempotency key, and
-        // the hashes of Safe Exam Browser a page read.
+        // A candidate endpoint may take a JSON body, and the hashes of Safe
+        // Exam Browser a page read.
         .route_layer(middleware::from_fn_with_state(
             HeaderValue::from_static(CANDIDATE_REQUEST_HEADERS),
             cors::answer_preflight,

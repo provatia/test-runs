@@ -93,8 +93,8 @@ Publishing an examination SHALL create a delivery of its test version in the ker
 - **THEN** the kernel returns the examination's delivery with `end_waits_for_answers` true and `time_warning_minutes` 1
 
 #### Scenario: Rules of an examination given to the delivery
-- **WHEN** an administrator publishes an examination whose answers are final when chosen, whose parts `math` and `english` are scheduled from 08:30 to 09:25 and from 09:25 to 09:55 WIB, and whose `exposure_limit_percent` is 40
-- **THEN** the kernel returns the examination's delivery with `answers_final_when_chosen` true, that `part_schedule`, and `exposure_limit_percent` 40
+- **WHEN** an administrator publishes an examination whose answers are final when chosen, and whose parts `math` and `english` are scheduled from 08:30 to 09:25 and from 09:25 to 09:55 WIB
+- **THEN** the kernel returns the examination's delivery with `answers_final_when_chosen` true and that `part_schedule`
 
 ### Requirement: Publication before the first candidate
 The assessment platform SHALL publish an examination that has no entry, as one whose candidates are entered one by one while it is open, and SHALL add entries to it until it closes as to any other.
@@ -130,7 +130,7 @@ The assessment platform SHALL delete a delivery that a publication created in th
 - **THEN** the examination names the second delivery, and 26 hours after the first publication the kernel holds that delivery alone
 
 ### Requirement: Changes to a published examination
-Once an examination is published, a request SHALL change its title, and turn its score board off, in any state; its window, entries, contexts, and `offered_supports` until the close; `candidates_read`, `rank`, and `cohort_scores` until the first release; and another member as its requirement allows. Any other change SHALL be refused with 409 and the code `examination_published`, or `examination_closed` once it is closed, or `results_released` after the first release.
+Once an examination is published, a request SHALL change its title, and turn its score board off, in any state; its window, the hours of its rooms, entries, contexts, and `offered_supports` until the close; `candidates_read`, `rank`, and `cohort_scores` until the first release; and another member as its requirement allows. Any other change SHALL be refused with 409 and the code `examination_published`, or `examination_closed` once it is closed, or `results_released` after the first release.
 
 #### Scenario: Window extended
 - **WHEN** an invigilator changes the `closes_at` of a published examination from 12:00 to 12:30 at 11:50
@@ -172,7 +172,7 @@ From `closes_at` the assessment platform SHALL start no attempt of the examinati
 
 #### Scenario: Waiting at the end of admission
 - **WHEN** an entry that has made no attempt has waited since 11:59 and the examination's `closes_at` is 12:00:00
-- **THEN** by 12:01:00 the entry is refused and `absent`, and no attempt started
+- **THEN** by 12:01:00 the entry is `refused`, and no attempt started
 
 #### Scenario: Admitted at the end of admission
 - **WHEN** an entry that has made no attempt was admitted at 11:58, its candidate has not pressed Start, and the examination's `closes_at` is 12:00:00
@@ -198,7 +198,7 @@ Closing SHALL refuse every waiting entry, SHALL make every entry admitted with n
 
 #### Scenario: Closed on request
 - **WHEN** an invigilator closes a published examination in which 2 attempts are in progress, 1 entry waits, and 1 entry is admitted without having started
-- **THEN** the examination is `closed`, the 2 attempts are completed, the waiting entry is refused, and the admitted one is `absent`
+- **THEN** the examination is `closed`, the 2 attempts are completed, the waiting entry is `refused`, and the admitted one is `absent`
 
 #### Scenario: Assessment platform's clock ahead of the kernel's
 - **WHEN** the assessment platform's clock reads 12:30:30 while the kernel's reads 12:29:50, and an examination's `ends_at` is 12:30:00
@@ -233,6 +233,13 @@ The assessment platform SHALL delete a draft examination at a request with `exam
 #### Scenario: Closed examination
 - **WHEN** an administrator deletes a closed examination with 30 results
 - **THEN** the examination and its entries are no longer retrievable, and the kernel no longer returns its delivery or the 30 results
+
+### Requirement: Score reports a deletion erases
+Where the results of a closed examination are issued as score reports, the assessment platform SHALL return with it, read alone by a request with `records:delete`, how many are issued and not withdrawn, since its deletion erases them (`specs/platform/score-reports` "Reports erased with their results").
+
+#### Scenario: Reports counted before the deletion
+- **WHEN** an administrator and an invigilator read a closed examination of 3 results issued as score reports, one of which was withdrawn since and issued again
+- **THEN** the administrator is told of 3 issued reports, and the invigilator of none
 
 ### Requirement: Retention of closed examinations
 Only a staff session of an administrator SHALL give the organisation's closed examinations a retention, of 30 to 3,650 days since their close, or take it away; without one they stay. Within 24 hours after the retention of an examination has passed, and no sooner than 7 days after an administrator last changed it, the assessment platform SHALL delete the examination as at a request ("Deleting an examination"). A draft and a published examination have none.
@@ -302,6 +309,27 @@ The assessment platform SHALL list an organisation's examinations, oldest or new
 - **WHEN** an invigilator lists an organisation's 3 examinations newest first, 2 a page
 - **THEN** the first page holds the two created last, the last one first, and the second page the one created first
 
+### Requirement: Test of a listed examination
+Each examination listed SHALL name the test it offers, with the title of its version once a list of the tests has shown that version, so that who chooses a make-up examination tells it from an examination of another test.
+
+#### Scenario: Make-up examination among others
+- **WHEN** an invigilator lists the published examinations, one of the test "Mathematics XI, form B", and one of a test that no list of the tests has shown
+- **THEN** each names its test, and the first alone the title "Mathematics XI, form B"
+
+### Requirement: Absent candidates
+With an examination read alone, the assessment platform SHALL return how many of its entries have a candidate who never entered their access code, who are absent once it is closed, of the entries that the reader's assignments cover (`specs/platform/assignments`).
+
+#### Scenario: Absent from two rooms
+- **WHEN** an examination is closed in which 2 candidates of "Lab 2" and 1 of "Lab 3" never entered their access code, and an administrator reads it, and then an invigilator assigned to "Lab 2"
+- **THEN** the administrator is told of 3 who are absent, and the invigilator of 2
+
+### Requirement: Access codes in use
+With each examination it lists, and with one read alone, the assessment platform SHALL return whether an access code of it was accepted for an entry that is not withdrawn, before which its codes are still to be handed out.
+
+#### Scenario: First candidate to enter
+- **WHEN** an invigilator lists an examination that is open before anybody has entered it, and again once the first candidate has entered their access code
+- **THEN** the first answer says that no access code of it was used, and the second that one was
+
 ### Requirement: What an examination awaits
 With each examination it lists, and with one read alone, the assessment platform SHALL return what it awaits of the staff: the number of its entries that wait for admission, the number of its responses that await a mark to a request that also has `marks:write`, and the number of its completed entries whose results are not released to one that also has `results:read`. With one read alone it SHALL return the number of its entries that are not withdrawn.
 
@@ -324,7 +352,7 @@ An examination SHALL list as `linking_items` the QTI identifiers, up to 1,000, o
 - **THEN** the assessment platform refuses with 403 and names `content:read`
 
 ### Requirement: Items shared with another examination
-With an examination read alone, the assessment platform SHALL return, for each other examination of the organisation, published or closed, whose test version can present an item of the same QTI identifier as this examination's, whatever its test, the number of those items that this examination does not list for linking, and their QTI identifiers only to a request that also has `content:read`. How often a delivery presents each item is bounded apart (`specs/kernel/deliveries` "Exposure limit").
+With an examination read alone, the assessment platform SHALL return, for each other examination of the organisation, published or closed, whose test version can present an item of the same QTI identifier as this examination's, whatever its test, the number of those items that this examination does not list for linking, and their QTI identifiers only to a request that also has `content:read`.
 
 #### Scenario: Morning and afternoon examinations
 - **WHEN** an administrator reads the draft of the afternoon examination, whose version of the test "UTBK" shares 6 items with the published morning examination's version, 4 of them listed as linking items

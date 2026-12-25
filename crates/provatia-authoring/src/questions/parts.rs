@@ -6,7 +6,7 @@ use serde::Serialize;
 use utoipa::ToSchema;
 
 use super::points::Points;
-use super::reading::{Interactions, Reading};
+use super::reading::{Layout, Reading};
 use super::scoring::Scoring;
 use super::tree::{Element, Node};
 use super::{Answers, Ask, Asked, Written};
@@ -122,7 +122,7 @@ pub(super) fn is_part(node: &Node) -> bool {
     node.element().is_some_and(|element| {
         element.name == PART
             && identifier(element)
-                .is_some_and(|id| Interactions::of(&element.content, id) != Interactions::None)
+                .is_some_and(|id| Layout::of(&element.content, id) != Layout::None)
     })
 }
 

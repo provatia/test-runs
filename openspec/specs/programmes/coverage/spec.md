@@ -25,7 +25,7 @@ Where the owner shows the tasks of its testing programme, the format sheet SHALL
 - **THEN** the reference simulation is not written, and the check fails, naming the section
 
 ### Requirement: Maxima follow from the questions
-The maximum that a format sheet states of a section SHALL be the most its questions can give, that of a score the most it can give a candidate who chose all its parts, and that of a total the most its rule can give, unless it is of parts that candidates choose. The check SHALL fail where a maximum is another, naming it with both numbers.
+The maximum that a format sheet states of a section SHALL be the most its questions can give, that of a score the most it can give a candidate who chose all its parts, and that of a total the most its rule can give in each form of the test, unless it sums every section and candidates choose among them. The check SHALL fail where a maximum is another, naming it with both numbers.
 
 #### Scenario: Number of questions copied wrongly
 - **WHEN** the format sheet of SKD CPNS states 34 questions of TIU, 5 points for a right answer, and a maximum of 175
@@ -129,6 +129,21 @@ A command SHALL write each reference simulation from its format sheet: a QTI 3.0
 #### Scenario: Part not chosen
 - **WHEN** a candidate of TOEIC chose Listening and Reading, and not Speaking and Writing
 - **THEN** the scores of Speaking and Writing are NULL, those of Listening and Reading and their total are set
+
+### Requirement: Total of the form a candidate chose
+A total that names scores of parts a candidate chooses SHALL be given only to one who chose all of these parts. Where a candidate takes one of several forms of the test, the format sheet SHALL name the scores of each, and the total SHALL be that of the form whose parts they chose. It SHALL be NULL for a candidate who chose no form whole, or a part of another besides.
+
+#### Scenario: One form chosen
+- **WHEN** a candidate of IELTS for UKVI took the Reading and Writing papers of General Training
+- **THEN** their overall band is the mean of the bands of Listening and of these two papers
+
+#### Scenario: No form chosen whole
+- **WHEN** no paper of Reading and Writing was entered for a candidate of IELTS for UKVI, or the name of one of the two is misspelt
+- **THEN** each paper they took has its band, and there is no overall band
+
+#### Scenario: Both forms chosen
+- **WHEN** the papers of both forms were entered for a candidate of IELTS for UKVI
+- **THEN** each paper has its band, and there is no overall band
 
 ### Requirement: Items that the owner does not count as questions
 What the owner of a testing programme counts among no questions, a page of instructions or an introduction of oneself, SHALL stand for none in the reference simulation (`specs/kernel/candidate-session` "Items that stand for no question"), so that the numbers of a test count its questions alone.

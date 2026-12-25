@@ -177,9 +177,8 @@ for (const { browserLocale, strings } of LANGUAGES) {
       await press(words.recordMark("3,5"));
       await expectSaid(words.recorded("3,5"));
       // It is left to another marker, whose mark is the second.
-      await expectSaid(strings.problems.no_response_to_mark);
       await expect(heading).toHaveText(title);
-      await expect(rowOf("DRAWING")).toContainText(words.left(1));
+      await expect(rowOf("DRAWING")).toContainText(words.awaitingOthers(1));
       const recorded = await asStaff("GET", `/v1/responses/${drawing}/marks`);
       expect(recorded).toMatchObject({
         state: "awaiting_second",

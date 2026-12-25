@@ -36,25 +36,12 @@ function accountOf(page: Page) {
   return page.getByRole("banner").getByRole("link", { name: DISPLAY_NAME });
 }
 
-/**
- * Ends the staff session of `page` by signing out in another tab, which asks
- * first when `isAsked`, as the browser then gives up what it keeps.
- */
-async function endSession(page: Page, isAsked = false): Promise<void> {
-  const other = await page.context().newPage();
-  await other.goto("/account");
-  const signOut = { name: ENGLISH.account.signOut };
-  await other.getByRole("button", signOut).press("Enter");
-  if (isAsked) {
-    await other
-      .getByRole("alertdialog")
-      .getByRole("button", signOut)
-      .press("Enter");
-  }
-  await expect(other.getByRole("heading", { level: 1 })).toHaveText(
-    ENGLISH.signIn.title,
+/** Ends the staff session of `page` without telling the interface. */
+async function endSession(page: Page): Promise<void> {
+  const status = await page.evaluate(
+    async () => (await fetch("/v1/sign-out", { method: "POST" })).status,
   );
-  await other.close();
+  expect(status).toBe(204);
 }
 
 /** Expects `page` to ask its staff member to sign in again. */
@@ -129,7 +116,7 @@ test("a marker whose staff session ends with a response open signs in again, and
     .click();
   await comment.fill("Names the oxide.");
 
-  await endSession(page, true);
+  await endSession(page);
   const record = page.getByRole("button", {
     name: EXAMINATIONS.marking.recordMark("4"),
   });

@@ -119,6 +119,19 @@ test("where the kernel gives 1 warning minute, hidden time comes back by itself,
   expect([shown(element), highlighted(element)]).toEqual(["01:00", ["01:00"]]);
 });
 
+test("a time hidden within its warning comes back with the next part, which begins within it", async () => {
+  const element = await placed([ofTest(3600), ofWarmUp(120)]);
+  element.shadowRoot?.querySelector("button")?.click();
+  await element.updateComplete;
+  expect(shown(element)).toBe("Show the time");
+  element.timers = [
+    ofTest(3590),
+    { unit: "section", identifier: "S2", title: "Warm-up", seconds: 60 },
+  ];
+  await element.updateComplete;
+  expect(shown(element)).toBe("Warm-up 01:00 In all 59:50");
+});
+
 test("the timers show nothing while no time limit is active", async () => {
   const element = await placed([]);
   expect(element.shadowRoot?.querySelector("button")).toBeNull();

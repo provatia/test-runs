@@ -283,6 +283,7 @@ export function endedBy(change: AttemptStatus["position_change"]): Answers {
 const REVIEW: AttemptReview = {
   ...completedBy("ended"),
   asset_urls_valid_seconds: 5400,
+  result_status: "final",
   review_policy: "responses",
   test_feedback: [],
   not_presented: [],

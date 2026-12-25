@@ -36,21 +36,6 @@
       "document": "QTI 3.0.1 information model",
       "section": "5.74.1 \"shuffle\" Characteristic Description",
       "quote": "If the shuffle characteristic is true then the delivery engine must randomize the order in which the choices are initially presented, subject to the value of the fixed attribute of each choice."
-    },
-    {
-      "document": "QTI 3.0.1 information model",
-      "section": "5.132.2 \"fixed\" Characteristic Description",
-      "quote": "If fixed is 'true' for a choice then the position of this choice within the interaction must not be changed by the delivery engine even if the immediately enclosing interaction supports the shuffling of choices. If no value is specified then the choice is free to be shuffled."
-    },
-    {
-      "document": "QTI 3.0.1 information model",
-      "section": "5.131.2 \"fixed\" Characteristic Description",
-      "quote": "If fixed is 'true' for a choice then the position of this choice within the interaction must not be changed by the delivery engine even if the immediately enclosing interaction supports the shuffling of choices."
-    },
-    {
-      "document": "QTI 3.0.1 information model",
-      "section": "5.73.2 \"fixed\" Characteristic Description",
-      "quote": "If fixed is true for a choice then the position of this choice within the interaction must not be changed by the delivery engine even if the immediately enclosing interaction supports the shuffling of choices."
     }
   ],
   "subject": {
@@ -79,46 +64,46 @@
           },
           "ORDER": {
             "$permutationOf": [
-              "One",
-              "Two",
-              "Three",
-              "Four",
-              "Five",
-              "Six",
-              "Seven",
-              "Eight",
-              "Nine",
-              "Ten"
+              "OrderOne",
+              "OrderTwo",
+              "OrderThree",
+              "OrderFour",
+              "OrderFive",
+              "OrderSix",
+              "OrderSeven",
+              "OrderEight",
+              "OrderNine",
+              "OrderTen"
             ],
             "$reordered": true
           },
           "ASSOCIATE": {
             "$permutationOf": [
-              "One",
-              "Two",
-              "Three",
-              "Four",
-              "Five",
-              "Six",
-              "Seven",
-              "Eight",
-              "Nine",
-              "Ten"
+              "PairOne",
+              "PairTwo",
+              "PairThree",
+              "PairFour",
+              "PairFive",
+              "PairSix",
+              "PairSeven",
+              "PairEight",
+              "PairNine",
+              "PairTen"
             ],
             "$reordered": true
           },
           "MATCH": {
             "$permutationOf": [
-              "One",
-              "Two",
-              "Three",
-              "Four",
-              "Five",
-              "Six",
-              "Seven",
-              "Eight",
-              "Nine",
-              "Ten",
+              "MatchOne",
+              "MatchTwo",
+              "MatchThree",
+              "MatchFour",
+              "MatchFive",
+              "MatchSix",
+              "MatchSeven",
+              "MatchEight",
+              "MatchNine",
+              "MatchTen",
               "Odd",
               "Even"
             ],
@@ -127,31 +112,31 @@
           },
           "GAPS": {
             "$permutationOf": [
-              "One",
-              "Two",
-              "Three",
-              "Four",
-              "Five",
-              "Six",
-              "Seven",
-              "Eight",
-              "Nine",
-              "Ten"
+              "GapOne",
+              "GapTwo",
+              "GapThree",
+              "GapFour",
+              "GapFive",
+              "GapSix",
+              "GapSeven",
+              "GapEight",
+              "GapNine",
+              "GapTen"
             ],
             "$reordered": true
           },
           "INLINE": {
             "$permutationOf": [
-              "One",
-              "Two",
-              "Three",
-              "Four",
-              "Five",
-              "Six",
-              "Seven",
-              "Eight",
-              "Nine",
-              "Ten"
+              "InlineOne",
+              "InlineTwo",
+              "InlineThree",
+              "InlineFour",
+              "InlineFive",
+              "InlineSix",
+              "InlineSeven",
+              "InlineEight",
+              "InlineNine",
+              "InlineTen"
             ],
             "$reordered": true
           }

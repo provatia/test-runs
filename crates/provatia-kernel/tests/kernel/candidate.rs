@@ -184,7 +184,7 @@ async fn the_current_item_is_json_with_markup_revision_responses_moves_and_asset
         .expect("the asset URLs' validity is a whole number of seconds");
     assert!(
         (3600..=7200).contains(&valid_seconds),
-        "more than the hour's window and at most two: {valid_seconds}"
+        "one hour to two: {valid_seconds}"
     );
 
     let markup = view["markup"].as_str().expect("the markup is given");
@@ -479,7 +479,8 @@ async fn an_item_presenting_a_stimulus_in_a_section_with_a_rubric_carries_both()
                     "planets",
                     &format!(
                         r#"<qti-rubric-block view="candidate" use="instructions">
-                             <qti-content-body><p>Read the passage first.</p></qti-content-body>
+                             <qti-content-body><p>Read the passage first.</p>Points so far: </qti-content-body>
+                             <qti-printed-variable identifier="POINTS"/>
                            </qti-rubric-block>
                            <qti-rubric-block view="scorer" use="scoring">
                              <qti-content-body><p>Accept only Mars.</p></qti-content-body>
@@ -487,6 +488,10 @@ async fn an_item_presenting_a_stimulus_in_a_section_with_a_rubric_carries_both()
                            {}"#,
                         item_ref("I1", "items/q1.xml")
                     ),
+                )
+                .replace(
+                    "<qti-test-part",
+                    r#"<qti-outcome-declaration identifier="POINTS" cardinality="single" base-type="integer"/><qti-test-part"#,
                 ),
             ),
         ];
@@ -516,7 +521,10 @@ async fn an_item_presenting_a_stimulus_in_a_section_with_a_rubric_carries_both()
         .expect("the view lists the rubric blocks");
     assert_eq!(rubric_blocks.len(), 1, "{view}");
     let rubric = rubric_blocks[0].as_str().expect("a rubric block is markup");
-    assert!(rubric.contains("Read the passage first."), "{rubric}");
+    assert!(
+        rubric.contains("<p>Read the passage first.</p>Points so far: 0</qti-content-body>"),
+        "{rubric}"
+    );
 }
 
 /// kernel/candidate-session#Rubric blocks of a section document

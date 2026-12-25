@@ -16,18 +16,6 @@ macro_rules! problem_codes {
         /// `docs/kernel-api/conventions.md` gives: one that a user of this
         /// client tells apart, or any other as [`ProblemCode::Other`], so
         /// that a refusal is read whatever its code.
-        ///
-        /// # Examples
-        ///
-        /// ```
-        /// use provatia_kernel_client::ProblemCode;
-        ///
-        /// let known: ProblemCode = serde_json::from_str(r#""not_found""#)?;
-        /// assert_eq!(known, ProblemCode::NotFound);
-        /// let added: ProblemCode = serde_json::from_str(r#""code_added_later""#)?;
-        /// assert_eq!(added.as_str(), "code_added_later");
-        /// # Ok::<(), serde_json::Error>(())
-        /// ```
         #[derive(Debug, Clone, PartialEq, Eq)]
         #[non_exhaustive]
         pub enum ProblemCode {
@@ -138,21 +126,6 @@ impl fmt::Display for ProblemCode {
 }
 
 /// An RFC 9457 problem details document, with the kernel's stable code.
-///
-/// # Examples
-///
-/// ```
-/// use provatia_kernel_client::{Problem, ProblemCode};
-/// use reqwest::StatusCode;
-///
-/// let problem: Problem = serde_json::from_str(
-///     r#"{ "type": "about:blank", "title": "Not Found", "status": 404, "code": "not_found",
-///          "detail": "no such delivery" }"#,
-/// )?;
-/// assert_eq!((problem.status, problem.code), (StatusCode::NOT_FOUND, ProblemCode::NotFound));
-/// assert!(problem.errors.is_empty());
-/// # Ok::<(), serde_json::Error>(())
-/// ```
 #[derive(Debug, Deserialize)]
 pub struct Problem {
     /// The HTTP status, a 4xx or 5xx.
@@ -220,24 +193,6 @@ pub struct PinningTestVersion {
 
 /// A request that did not succeed: refused by the kernel, or failed on the
 /// way to it or back.
-///
-/// # Examples
-///
-/// ```no_run
-/// use provatia_kernel_client::{AttemptId, Client, ProblemCode, RequestError};
-///
-/// # async fn example(client: &Client, attempt: &AttemptId) {
-/// match client.get_result(attempt).await {
-///     Ok(result) => println!("{:?}", result.test_outcomes),
-///     Err(RequestError::Problem(problem))
-///         if problem.code == ProblemCode::NotFound =>
-///     {
-///         println!("the attempt is not completed");
-///     }
-///     Err(error) => eprintln!("{error}"),
-/// }
-/// # }
-/// ```
 #[derive(Debug, Error)]
 pub enum RequestError {
     /// The kernel refused the request with a problem details document.

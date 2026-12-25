@@ -1,12 +1,12 @@
 //! The random source of a session: `SplitMix64`, seeded by the caller.
 //!
 //! The choices a session makes when it is created, the order of shuffled
-//! choices and the values template processing draws, come from the seed; a
-//! random expression of response processing draws on from where they
-//! stopped, a state saved with the session, so that a restored session
-//! draws as the one it was saved from would. The generator is defined here,
-//! not taken from a library, so that the same seed gives the same draws in
-//! every release.
+//! choices and the values template processing draws, come from the seed. The
+//! state they stop in is saved with the session, and a random expression of
+//! response processing draws from it, in each attempt otherwise, so that a
+//! session restored or evaluated again draws as it did. The generator is
+//! defined here, not taken from a library, so that the same seed gives the
+//! same draws in every release.
 
 use std::cell::Cell;
 
@@ -62,14 +62,8 @@ impl Random {
             .filter(|index| !fixed(&items[*index]))
             .collect();
         for last in (1..movable.len()).rev() {
-            // A position of a slice fits in a u64, and so does any number up
-            // to it, so neither conversion fails.
-            let Some(other) = u64::try_from(last)
-                .ok()
-                .and_then(|last| usize::try_from(self.at_most(last)).ok())
-            else {
-                continue;
-            };
+            // No more than `last`, so the conversion does not fail.
+            let other = usize::try_from(self.at_most(last as u64)).unwrap_or(last);
             items.swap(movable[last], movable[other]);
         }
     }

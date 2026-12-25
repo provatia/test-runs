@@ -6,8 +6,8 @@ use std::fmt::{self, Display, Formatter};
 use std::hash::Hash;
 use std::vec::IntoIter;
 
-use crate::content::BodyPart;
 use crate::content::interaction::InteractionKind;
+use crate::content::{BodyPart, Walk};
 use crate::item::{AssessmentItem, AssessmentStimulus};
 use crate::simple_types::{Identifier, Views};
 use crate::test::{
@@ -127,6 +127,27 @@ pub struct Description {
     /// well, after a test's own. A variable declared with another
     /// cardinality or base type elsewhere is listed with each.
     pub context_variables: Vec<ContextVariable>,
+    /// Whether its content plays a sound: an `audio`, a `video`, or an
+    /// `object` whose media type is of either; for a test or a section
+    /// document, whether that of an item its sections refer to does as well.
+    /// The shared stimuli of an item are left to their own descriptions, and
+    /// what a portable custom interaction plays, its document does not say.
+    pub plays_sound: bool,
+}
+
+/// Whether the content of `document` plays a sound.
+fn plays_sound(document: &impl Walk) -> bool {
+    let mut plays = false;
+    document.walk(&mut |part| {
+        plays |= match part {
+            BodyPart::Audio(_) | BodyPart::Video(_) => true,
+            BodyPart::Object(object) => ["audio/", "video/"]
+                .iter()
+                .any(|media| object.mime_type.as_str().starts_with(media)),
+            _ => false,
+        };
+    });
+    plays
 }
 
 /// What the sections of a test or a section document hold, those of the
@@ -265,6 +286,7 @@ impl AssessmentItem {
             outcomes: outcomes(&self.outcome_declarations),
             interactions: interactions.things,
             context_variables: context_variables.things,
+            plays_sound: plays_sound(self),
         }
     }
 }
@@ -280,6 +302,7 @@ impl AssessmentStimulus {
             outcomes: Vec::new(),
             interactions: Vec::new(),
             context_variables: Vec::new(),
+            plays_sound: plays_sound(self),
         }
     }
 }
@@ -306,6 +329,7 @@ impl AssessmentSection {
             outcomes: Vec::new(),
             interactions: walk.interactions.things,
             context_variables: walk.context_variables.things,
+            plays_sound: walk.plays_sound,
         }
     }
 }
@@ -411,6 +435,12 @@ impl AssessmentTest {
             time_limits: TimeLimitsDescription::of(self.time_limits.as_ref()),
             parts,
         };
+        let plays_itself = plays_sound(&self.rubric_blocks)
+            || plays_sound(&self.test_feedbacks)
+            || self
+                .test_parts
+                .iter()
+                .any(|part| plays_sound(&part.rubric_blocks) || plays_sound(&part.test_feedbacks));
         Description {
             kind: DocumentKind::Test(walk.described, structure),
             identifier: self.identifier.clone(),
@@ -418,6 +448,7 @@ impl AssessmentTest {
             outcomes: outcomes(&self.outcome_declarations),
             interactions: walk.interactions.things,
             context_variables: walk.context_variables.things,
+            plays_sound: walk.plays_sound || plays_itself,
         }
     }
 }
@@ -478,6 +509,8 @@ struct SectionWalk<'s, I, S> {
     met_sections: HashSet<&'s str>,
     interactions: Listed<UsedInteraction>,
     context_variables: Listed<ContextVariable>,
+    /// Whether a section or an item met plays a sound.
+    plays_sound: bool,
     described: SectionsDescription,
 }
 
@@ -523,6 +556,7 @@ where
             met_sections: HashSet::new(),
             interactions: Listed::default(),
             context_variables: Listed::default(),
+            plays_sound: false,
             described: SectionsDescription {
                 adaptive_sections: Vec::new(),
                 unresolved_items: Vec::new(),
@@ -577,8 +611,9 @@ where
         structure
     }
 
-    /// The members of `section`, whose CAT engine is described where it has
-    /// one, and whose structure at `depth` is added to `structure`.
+    /// The members of `section`, whose CAT engine and whose sounds are
+    /// described where it has any, and whose structure at `depth` is added to
+    /// `structure`.
     fn enter<'m>(
         &mut self,
         section: &'m AssessmentSection,
@@ -591,14 +626,15 @@ where
                 engine: adaptive.adaptive_engine_ref.href.clone(),
             });
         }
+        self.plays_sound |= plays_sound(&section.rubric_blocks);
         let members = section.members_with_fallbacks();
         structure.push(structure_of(section, &members, depth));
         members.into_iter()
     }
 
-    /// Adds the interactions and the context variables of the item that
-    /// `item_ref` of `document` names, unless a reference to it was met, and
-    /// its questions where it does not stand for one.
+    /// Adds the interactions, the context variables, and the sounds of the
+    /// item that `item_ref` of `document` names, unless a reference to it was
+    /// met, and its questions where it does not stand for one.
     fn item_ref(&mut self, document: Option<&'s str>, item_ref: &AssessmentItemRef) {
         let href = item_ref.href.as_str();
         let item = (self.items)(document, href);
@@ -617,6 +653,7 @@ where
                 self.interactions.add(item.interactions.iter().cloned());
                 self.context_variables
                     .add(item.context_variables.iter().cloned());
+                self.plays_sound |= item.plays_sound;
             }
             None => self.described.unresolved_items.push(href.to_owned()),
         }

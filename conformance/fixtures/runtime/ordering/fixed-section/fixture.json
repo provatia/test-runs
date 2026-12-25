@@ -1,6 +1,6 @@
 {
   "title": "A shuffle of six sections leaves each of the three that are fixed in its place",
-  "features": ["S-4"],
+  "features": ["S-4", "S-8"],
   "sources": [
     {
       "document": "QTI 3.0.1 information model",
@@ -13,7 +13,7 @@
   },
   "session": {
     "at": "2026-01-05T09:00:00Z",
-    "seed": 1,
+    "seed": 2,
     "expect": {
       "test": {
         "presented": {
