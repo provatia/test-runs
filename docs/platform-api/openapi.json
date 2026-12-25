@@ -16,7 +16,7 @@
           "results"
         ],
         "summary": "Download a file of a result",
-        "description": "A file the candidate uploaded as a response of the completed attempt, in the media type the upload declared, as a download. The operation needs `content:read` besides `results:read`.",
+        "description": "A file the candidate uploaded as a response of the completed attempt, in the media type the upload declared, as a download. The operation needs `content:read` or, once the examination is closed, `results:release` besides `results:read`.",
         "operationId": "get_result_file",
         "parameters": [
           {
@@ -82,7 +82,7 @@
             }
           },
           "403": {
-            "description": "The staff session or the platform credential lacks `results:read` or `content:read`: `missing_scope`; or the operator has suspended the organisation: `organization_suspended`",
+            "description": "The staff session or the platform credential lacks `results:read`, or both `content:read` and `results:release`: `missing_scope`; or the operator has suspended the organisation: `organization_suspended`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -93,6 +93,16 @@
           },
           "404": {
             "description": "No response of a completed attempt of the identifier, of an examination of the organisation, is the file, or a path member names another type: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The examination is not closed, and the request has no `content:read`: `examination_not_closed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -144,6 +154,18 @@
               "results:read",
               "content:read"
             ]
+          },
+          {
+            "staff_session": [
+              "results:read",
+              "results:release"
+            ]
+          },
+          {
+            "platform_credential": [
+              "results:read",
+              "results:release"
+            ]
           }
         ]
       }
@@ -154,7 +176,7 @@
           "results"
         ],
         "summary": "Retrieve the result of an attempt",
-        "description": "The result of a completed attempt, as the kernel holds it now: its status, the test's outcomes, when the entry's results were released and by whom, whether the entry is withdrawn, with each withdrawal and reinstatement, its revisions, and each item with its outcomes and the time spent on it. A request that also has `content:read` is given each item's responses and the candidate's comment, and one that also has `marks:read` what markers gave each response they marked.",
+        "description": "The result of a completed attempt, as the kernel holds it now: its status, the outcomes its candidate reads, its rank, all the test's outcomes, when the entry's results were released and by whom, whether the entry is withdrawn, with each withdrawal and reinstatement, its revisions, and each item the attempt was given, with whether it was opened and answered right, its outcomes, its greatest score, and the time spent on it. A request that also has `content:read` or, once the examination is closed, `results:release` is given each item's title, the responses, the correct ones, and the candidate's comment, and the audit trail holds that it read the test, as `content.read`; one that also has `marks:read` is given what markers gave each response they marked.",
         "operationId": "get_result",
         "parameters": [
           {
@@ -410,7 +432,7 @@
           "results"
         ],
         "summary": "Retrieve an item of a result as it was answered",
-        "description": "An item a completed attempt presented, as the candidate was asked it and answered it, with its scoring rubric, and its outcomes with their declared maxima. The operation needs `content:read` besides `results:read`, and the audit trail holds who read the question, as `content.read`.",
+        "description": "An item a completed attempt presented, as the candidate saw it and answered it, one that a person scores with its scoring rubric, and its outcomes with their declared maxima. The operation needs `content:read` or, once the examination is closed, `results:release` besides `results:read`, and the audit trail holds who read the question, as `content.read`.",
         "operationId": "get_result_item",
         "parameters": [
           {
@@ -472,7 +494,7 @@
             }
           },
           "403": {
-            "description": "The staff session or the platform credential lacks `results:read` or `content:read`: `missing_scope`; or the operator has suspended the organisation: `organization_suspended`",
+            "description": "The staff session or the platform credential lacks `results:read`, or both `content:read` and `results:release`: `missing_scope`; or the operator has suspended the organisation: `organization_suspended`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -483,6 +505,16 @@
           },
           "404": {
             "description": "No completed attempt of an examination of the organisation has the identifier, its result names no such item, or the identifier names another type: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The examination is not closed, and the request has no `content:read`: `examination_not_closed`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -534,6 +566,18 @@
               "results:read",
               "content:read"
             ]
+          },
+          {
+            "staff_session": [
+              "results:read",
+              "results:release"
+            ]
+          },
+          {
+            "platform_credential": [
+              "results:read",
+              "results:release"
+            ]
           }
         ]
       }
@@ -543,8 +587,8 @@
         "tags": [
           "results"
         ],
-        "summary": "Give an outcome a CAT engine left out",
-        "description": "Gives an outcome of the test, declared `externalMachine` and the target of no cohort score, a number, or `null`, by which the candidate has no such score and the result goes without it. A result lists these outcomes as `engine_outcomes`. One with the status `awaiting_outcome` is final once none of them is `awaited` and no response of it awaits a mark. A value given again, before a release or after it, replaces the earlier one, or the one the engine set, and the same value again changes nothing.",
+        "summary": "Give a score from outside the test",
+        "description": "Gives an outcome of the test, declared `externalMachine` and the target of no cohort score, a number, or `null`, by which the candidate has no such score and the result goes without it. A result lists these outcomes as `engine_outcomes`. One with the status `awaiting_outcome` is final once none of them is `awaited` and no response of it awaits a mark. A value given again replaces the earlier one, or the one the CAT engine set, which takes a `reason` once the entry's results are released, and the same value again changes nothing. The result's `revisions` hold each, with who gave it and why.",
         "operationId": "give_result_outcome",
         "parameters": [
           {
@@ -656,7 +700,7 @@
             }
           },
           "422": {
-            "description": "The value is neither a number of the outcome's type within its range nor `null`: `invalid_request`",
+            "description": "The value is neither a number of the outcome's type within its range nor `null`, the reason is of a length outside its bounds, or a value that changes a released result has none: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -23519,7 +23563,7 @@
           },
           "markup": {
             "type": "string",
-            "description": "The item, as QTI XML in the `scorer` view, with its scoring rubric."
+            "description": "The item, as QTI XML: as the candidate saw it, or, where a person\nscores it, in the `scorer` view, with its scoring rubric."
           },
           "outcomes": {
             "type": "array",
@@ -24699,7 +24743,7 @@
             "items": {
               "$ref": "#/components/schemas/MarkerComment"
             },
-            "description": "The comment of the mark that settled each response a person marked,\nin the order the attempt presented them, in an examination whose\ncandidates read them, and where its marker was told so; absent when\nthere is none, and in a result whose candidate chooses whether to\ncancel it."
+            "description": "The last comment of the marks that made the score of each response a\nperson marked, in the order the attempt presented them, in an\nexamination whose candidates read them, and where its marker was told\nso; absent when there is none, and in a result whose candidate chooses\nwhether to cancel it."
           },
           "outcomes": {
             "type": "array",
@@ -25437,7 +25481,7 @@
           },
           "marker_comments_shown": {
             "type": "boolean",
-            "description": "Whether its candidates read, with their released results, the comment\nof the mark that settled each response, which needs candidates who read\nsomething; not when omitted. A marker is told so as they take a\nresponse, and a comment written before never comes with a result."
+            "description": "Whether its candidates read, with their released results, the last\ncomment of the marks that made the score of each response, which needs\ncandidates who read something; not when omitted. A marker is told so as\nthey take a response, and a comment written before never comes with a\nresult."
           },
           "marking": {
             "$ref": "#/components/schemas/MarkingSettings",
@@ -25803,7 +25847,7 @@
       },
       "EngineOutcome": {
         "type": "object",
-        "description": "An outcome of the test that its CAT engine sets, and that staff may give.",
+        "description": "An outcome of the test given from outside it, which staff may give.",
         "required": [
           "identifier",
           "awaited"
@@ -26781,8 +26825,14 @@
       },
       "GiveOutcome": {
         "type": "object",
-        "description": "A value for an outcome a CAT engine left out.",
+        "description": "A value for an outcome given from outside the test.",
         "properties": {
+          "reason": {
+            "type": "string",
+            "description": "Why, of 1 to 2,000 characters, none a control character but tabs and\nline breaks; required for a change once the entry's results are\nreleased.",
+            "maxLength": 2000,
+            "minLength": 1
+          },
           "value": {
             "type": [
               "number",
@@ -27235,13 +27285,42 @@
           "key",
           "item",
           "version",
+          "opened",
           "outcomes",
           "duration"
         ],
         "properties": {
+          "chosen_labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The labels of the choices chosen, as the candidate saw them, of an\nitem opened whose only interaction is a choice with labels."
+          },
           "comment": {
             "type": "string",
-            "description": "The comment the candidate saved on the item, if any, with\n`content:read`."
+            "description": "The comment the candidate saved on the item, if any."
+          },
+          "correct": {
+            "type": "boolean",
+            "description": "Whether the answer is right; absent for an item without a correct\nresponse, which a person or nobody scores."
+          },
+          "correct_labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The labels of its right choices."
+          },
+          "correct_responses": {
+            "type": "object",
+            "description": "The correct responses of an item opened, by response identifier, each\nin the JSON binding of QTI values, NULL where it has none.",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/QtiValue"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
           },
           "duration": {
             "type": "number",
@@ -27257,9 +27336,20 @@
             "type": "string",
             "description": "The item's key, as the examination's test names it."
           },
+          "last_number": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The number of its last question, where it holds several.",
+            "minimum": 2
+          },
           "marks": {
             "$ref": "#/components/schemas/MarksOfResponse",
             "description": "What markers gave the response to mark, with `marks:read`."
+          },
+          "maximum": {
+            "type": "number",
+            "format": "double",
+            "description": "The greatest score the version declares that it normally gives, if it\ndoes."
           },
           "not_rescored": {
             "$ref": "#/components/schemas/NotRescored",
@@ -27268,8 +27358,12 @@
           "number": {
             "type": "integer",
             "format": "int32",
-            "description": "The item's number in the examination's test, unless each attempt may\nbe given its items in an order of its own.",
+            "description": "The number of the item's first question, as the candidate saw it;\nabsent for an item that holds none.",
             "minimum": 1
+          },
+          "opened": {
+            "type": "boolean",
+            "description": "Whether the candidate opened it. One they did not holds no outcome."
           },
           "outcomes": {
             "type": "object",
@@ -27287,7 +27381,7 @@
           },
           "responses": {
             "type": "object",
-            "description": "The candidate's responses, by response identifier, each in the JSON\nbinding of QTI values, with `content:read`; a file is named by its\n`id`.",
+            "description": "The candidate's responses to an item opened, by response identifier,\neach in the JSON binding of QTI values; a file is named by its `id`.",
             "additionalProperties": {
               "$ref": "#/components/schemas/QtiValue"
             },
@@ -27295,10 +27389,14 @@
               "type": "string"
             }
           },
+          "title": {
+            "type": "string",
+            "description": "Its title, for a request that reads the answers, as each member after\nthis one."
+          },
           "version": {
             "type": "integer",
             "format": "int32",
-            "description": "The version of the item that scored it.",
+            "description": "The version of the item that scored it, or would have.",
             "minimum": 1
           }
         }
@@ -28771,6 +28869,31 @@
               "type": "string"
             },
             "description": "What it states or names, each by the name of its element, that of a\nsetting after its support's and a slash, as\n`text-appearance/font-color`, and an element of another namespace as\n`ext:` and its name."
+          }
+        }
+      },
+      "OutcomeChange": {
+        "type": "object",
+        "description": "An outcome of the test whose value a revision changed.",
+        "required": [
+          "identifier"
+        ],
+        "properties": {
+          "after": {
+            "$ref": "#/components/schemas/QtiValue",
+            "description": "Its value after, as `before`."
+          },
+          "before": {
+            "$ref": "#/components/schemas/QtiValue",
+            "description": "Its value before, in the JSON binding of QTI values; absent where it\nhad none, or one that rested on a score still awaited."
+          },
+          "identifier": {
+            "type": "string",
+            "description": "The outcome's identifier, such as `SCORE`."
+          },
+          "label": {
+            "type": "string",
+            "description": "What the test says it means, its `interpretation`, when it does."
           }
         }
       },
@@ -31122,16 +31245,6 @@
           }
         }
       },
-      "Reason": {
-        "type": "string",
-        "description": "Why a revision of a result was made: the attempt completed, a score from outside the test, a mark or a cohort score, settled an outcome, an administrator corrected a score, or a rescoring changed an outcome.",
-        "enum": [
-          "completion",
-          "external_score",
-          "external_score_corrected",
-          "rescored"
-        ]
-      },
       "RecordIncident": {
         "type": "object",
         "description": "A request to record an incident.",
@@ -31788,6 +31901,8 @@
           "attempt",
           "examination",
           "examination_title",
+          "test_title",
+          "test_version",
           "entry",
           "name",
           "reference",
@@ -31795,6 +31910,7 @@
           "withdrawn",
           "withdrawals",
           "status",
+          "candidate_outcomes",
           "outcomes",
           "engine_outcomes",
           "sections_cut_short",
@@ -31806,6 +31922,13 @@
             "$ref": "#/components/schemas/AttemptId",
             "description": "The attempt."
           },
+          "candidate_outcomes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CandidateOutcome"
+            },
+            "description": "The outcomes that the candidate reads once the result is released, in\nan examination whose candidates read theirs, as\n`GET /v1/entry/results` gives them: without a value while one rests on\na score still awaited."
+          },
           "completed_at": {
             "type": "string",
             "format": "date-time",
@@ -31816,7 +31939,7 @@
             "items": {
               "$ref": "#/components/schemas/EngineOutcome"
             },
-            "description": "Each outcome of the test that its CAT engine sets, awaited or not,\nwhich `PUT /v1/attempts/{attempt}/result/outcomes/{outcome}` gives."
+            "description": "Each outcome of the test that is given from outside it, awaited or\nnot, by its CAT engine or by\n`PUT /v1/attempts/{attempt}/result/outcomes/{outcome}`."
           },
           "entry": {
             "$ref": "#/components/schemas/EntryId",
@@ -31835,7 +31958,7 @@
             "items": {
               "$ref": "#/components/schemas/ItemOfResult"
             },
-            "description": "Each item the attempt presented, in the test's order."
+            "description": "Each item the attempt was given, opened or not, in the order of the\nnumbers the candidate saw."
           },
           "name": {
             "type": "string",
@@ -31847,6 +31970,10 @@
               "$ref": "#/components/schemas/TestOutcome"
             },
             "description": "The test's outcomes."
+          },
+          "rank": {
+            "$ref": "#/components/schemas/RankOfEntry",
+            "description": "The entry's rank, in an examination that ranks its entries, where this\nattempt decides it."
           },
           "reference": {
             "type": "string",
@@ -31878,6 +32005,16 @@
           "status": {
             "$ref": "#/components/schemas/Standing",
             "description": "Where the result stands."
+          },
+          "test_title": {
+            "type": "string",
+            "description": "The title of the test it offers."
+          },
+          "test_version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The number of the version of the test it offers.",
+            "minimum": 1
           },
           "withdrawals": {
             "type": "array",
@@ -31986,15 +32123,51 @@
           "at_completion"
         ]
       },
+      "RevisionKind": {
+        "type": "string",
+        "description": "What made a revision of a result: the attempt completed, the marks of a response settled it, an administrator corrected a score of one, a score from outside the test was given, the cohort scores were computed, or a rescoring changed an outcome.",
+        "enum": [
+          "completion",
+          "mark",
+          "correction",
+          "outcome_given",
+          "cohort_scores",
+          "rescored"
+        ]
+      },
       "RevisionOfResult": {
         "type": "object",
         "description": "A revision of a result.",
         "required": [
           "number",
-          "reason",
-          "revised_at"
+          "kind",
+          "revised_at",
+          "given",
+          "changed"
         ],
         "properties": {
+          "changed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OutcomeChange"
+            },
+            "description": "Each other outcome candidates read whose value it changed; none of the\nfirst revision."
+          },
+          "given": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OutcomeChange"
+            },
+            "description": "Each outcome of the test it was given from outside."
+          },
+          "given_by": {
+            "type": "string",
+            "description": "Who gave the scores of one that is `outcome_given`: the identifier of\na staff member or of a platform credential, or what another client of\nthe kernel calls who gave them."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/RevisionKind",
+            "description": "What made it."
+          },
           "number": {
             "type": "integer",
             "format": "int32",
@@ -32002,8 +32175,8 @@
             "minimum": 1
           },
           "reason": {
-            "$ref": "#/components/schemas/Reason",
-            "description": "Why it was made."
+            "type": "string",
+            "description": "Why, as they wrote it."
           },
           "revised_at": {
             "type": "string",
@@ -32718,7 +32891,7 @@
       },
       "Standing": {
         "type": "string",
-        "description": "Where an attempt's result stands: the attempt in progress, the result awaiting a mark, awaiting only the cohort scores of its examination, awaiting an outcome of the test that its CAT engine left out, final, or cancelled by its candidate.",
+        "description": "Where an attempt's result stands: the attempt in progress, the result awaiting a mark, awaiting only the cohort scores of its examination, awaiting another score from outside the test, final, or cancelled by its candidate.",
         "enum": [
           "in_progress",
           "awaiting_marking",

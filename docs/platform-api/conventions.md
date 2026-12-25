@@ -79,7 +79,7 @@ The OpenAPI description names the scope of each operation in its security requir
 
 | Operation | Needs | Security requirements |
 |---|---|---|
-| Reading an item a candidate answered, or a file of their response | `results:read` and `content:read` | Both scopes in each |
+| Reading an item a candidate answered, or a file of their response | `results:read` and, besides, `content:read` or, once the examination is closed, `results:release` | Both scopes in each of the two |
 | Deleting an examination | `records:delete` for a closed one, `examinations:write` for any other | Each scope as an alternative |
 | Listing or reading the [tests](item-bank.md#the-tests) | `examinations:write` or `content:read`; a refusal names `examinations:write` | Each scope as an alternative |
 | [Withdrawing or reinstating](examinations.md#withdrawal) an entry | `results:release` in a closed examination, `examinations:write` in any other | Each scope as an alternative |

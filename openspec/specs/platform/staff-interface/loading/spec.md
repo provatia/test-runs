@@ -55,11 +55,11 @@ While a list that is limited in another way is awaited, by words, a topic, a roo
 - **THEN** the questions shown before are dimmed and cannot be added, one by one or all together, the screen says after a second that it is loading, and the questions of "Planets" can be added once they come
 
 ### Requirement: Questions asked for as they are looked at
-The staff interface SHALL ask for a question, a passage, or the document of one only when a staff member opens it, and for a question of a result only once it is within one height of the window of what the screen shows, so that the audit trail names the questions that were looked at (`specs/platform/audit` "Reading of questions recorded").
+The staff interface SHALL ask for a question, a passage, or the document of one only when a staff member opens it, in a result too, so that the audit trail names the questions that were looked at (`specs/platform/audit` "Reading of questions recorded").
 
 #### Scenario: Result of many questions opened
-- **WHEN** an administrator opens the result of an attempt of 40 questions, and later scrolls to the last
-- **THEN** the staff interface asks for the first question at once, and for the last once the administrator has scrolled to it
+- **WHEN** an administrator opens the result of an attempt of 40 questions, and later the last of them
+- **THEN** the staff interface asks for no question at first, and then for the last alone
 
 ### Requirement: Code loaded when it is first shown
 The staff interface SHALL load the code of an area, of the player for a preview and for a response to mark, of the screen of a sign-in link, and of a QR code, and its strings of a language, when each is first shown, the player with the strings of its elements, and SHALL hold no string of a language it does not offer. When a screen's code or the strings do not load, it SHALL say so in the language of the interface, with a control that loads the page again.

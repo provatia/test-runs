@@ -33,7 +33,7 @@ An audit record SHALL exist whenever the change it describes took effect, and no
 - **THEN** the examination is still published and the request is answered with an error
 
 ### Requirement: Imports, assemblies, and outcomes recorded first
-The assessment platform SHALL record an import, an assembly, and an outcome given for a CAT engine before asking the kernel, so that one whose answer is lost is in the audit trail within 3 minutes, with its actor and when it was asked, as `content.import_unconfirmed`, `content.assemble_unconfirmed`, or `outcome.supply_unconfirmed`, of the organisation, or of the test revised or the attempt. One whose outcome is learnt SHALL leave only that record; one the kernel refuses SHALL leave none.
+The assessment platform SHALL record an import, an assembly, and an outcome staff give before asking the kernel, so that one whose answer is lost is in the audit trail within 3 minutes, with its actor and when it was asked, as `content.import_unconfirmed`, `content.assemble_unconfirmed`, or `outcome.supply_unconfirmed`, of the organisation, or of the test revised or the attempt's outcome. One whose outcome is learnt SHALL leave only that record; one the kernel refuses SHALL leave none.
 
 #### Scenario: Import whose outcome is not known
 - **WHEN** the author `stf_02` imports a package at 2027-01-11T08:02:10Z, and the assessment platform's database fails once the kernel has the package
@@ -44,8 +44,8 @@ The assessment platform SHALL record an import, an assembly, and an outcome give
 - **THEN** the audit trail gains one record for both, of the action `content.import`
 
 #### Scenario: Outcome whose answer was lost
-- **WHEN** an administrator gives an outcome a CAT engine left out, and the assessment platform's database fails once the kernel has taken it
-- **THEN** the audit trail holds, within 3 minutes, a record of the attempt with the administrator and the action `outcome.supply_unconfirmed`, and the cohort scores of the closed examination are computed again
+- **WHEN** an administrator gives the outcome `THETA` of an attempt, and the assessment platform's database fails once the kernel has taken it
+- **THEN** the audit trail holds, within 3 minutes, a record of `THETA` of the attempt with the administrator and the action `outcome.supply_unconfirmed`, and the cohort scores of the closed examination are computed again
 
 ### Requirement: Questions recorded
 The assessment platform SHALL record each version of a question, a passage, or a question set it stores as `content.write`, of that version, and each change of a topic as `content.classify`, of that item. A write whose outcome it does not learn SHALL be in the audit trail within 3 minutes as `content.write_unconfirmed`, with its actor and the time it was asked, of the content a new version was asked for, otherwise of the organisation. An uploaded file SHALL leave no record.
@@ -101,7 +101,7 @@ The assessment platform SHALL record every export of results, disclosure of acce
 - **THEN** the audit trail holds a `content.export` record naming the author and the test version
 
 ### Requirement: Reading of questions recorded
-Before it answers with a version of a question and its key, or of a passage, the assessment platform SHALL record its actor and that version as `content.read`: for a question or a passage, the document of an item or a stimulus, an item of a result, a response to mark, and a stored version previewed. One record SHALL stand for that version and actor for an hour, but readings at the same moment MAY each leave one. A title, a description, a file, and the author's own write SHALL leave none.
+Before it answers with a version of a question and its key, or of a passage, the assessment platform SHALL record its actor and that version as `content.read`: for a question or a passage, its document, an item of a result, a response to mark, and a stored version previewed; and, for the answers of a result, the version of its test. One record SHALL stand for that version and actor for an hour, but readings at once MAY each leave one. A title, a file, and the author's own write SHALL leave none.
 
 #### Scenario: Question opened
 - **WHEN** the author `stf_02` opens version 3 of a question that `stf_03` wrote, again 20 minutes later, and once more after 2 hours
@@ -114,6 +114,10 @@ Before it answers with a version of a question and its key, or of a passage, the
 #### Scenario: Question read in a result
 - **WHEN** an administrator reads an item of the result of an attempt that was given version 1 of its question, and rescored with version 2
 - **THEN** the audit trail holds a `content.read` record naming the administrator and version 1 of the question
+
+#### Scenario: Answers of a result read
+- **WHEN** a staff member holding only the results role reads the results of two attempts of version 1 of a test within an hour, once their examination is closed, and opens one question of the first
+- **THEN** the audit trail holds two `content.read` records of them, one naming version 1 of the test and one the version of the question
 
 #### Scenario: Responses taken to mark
 - **WHEN** a marker takes three responses to one question within an hour, and reads the last again

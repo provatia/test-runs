@@ -30,7 +30,7 @@ use serde_json::{Map, Value, json};
 use zip::write::{SimpleFileOptions, StreamWriter};
 use zip::{CompressionMethod, ZipWriter};
 
-use super::endpoints::{completed, held_attempt, published_or_closed};
+use super::endpoints::{completed, held_attempt, is_cancelled, published_or_closed};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, authorized, change, held_scopes};
@@ -83,13 +83,13 @@ pub(crate) async fn get(
         Scope::ResultsRead,
     )
     .await?;
-    let (entry, examination, cancelled) = held_attempt(&mut transaction, &attempt)
+    let (entry, examination, admitted) = held_attempt(&mut transaction, &attempt)
         .await?
         .ok_or_else(unknown)?;
     let settled = marking::list_settled_items(&mut transaction, &[&attempt]).await?;
     let client = kernel::client_in(&state, &mut transaction, organization).await?;
     transaction.commit().await?;
-    if cancelled {
+    if is_cancelled(&admitted, &attempt) {
         let detail = format!("the result of {id} is cancelled, which the format cannot say");
         return Err(ApiError::new(Code::ResultCancelled, detail));
     }

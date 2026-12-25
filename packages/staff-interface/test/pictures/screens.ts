@@ -465,6 +465,69 @@ export function screens(
     },
     "/examinations/:examination/results/:attempt": {
       result: { at: AT.result },
+      "result, a question": {
+        at: AT.result,
+        then: open(strings.marking.question(12)),
+      },
+      "result, a score from outside the test": {
+        at: AT.result,
+        answers: {
+          [`GET /v1${AT.closed}`]: {
+            ...CLOSED,
+            rank: { outcomes: ["SCORE"], shown_to_candidates: true },
+          },
+          [RESULT_READ]: {
+            ...RESULT,
+            released_at: "2027-01-09T03:00:00Z",
+            released_by: ADMINISTRATOR.id,
+            rank: { rank: 12, ranked: 500 },
+            candidate_outcomes: [
+              ...RESULT.candidate_outcomes,
+              {
+                identifier: "SKD",
+                label: "First stage",
+                value: { base: { float: 450 } },
+                maximum: 550,
+              },
+            ],
+            engine_outcomes: [
+              {
+                identifier: "SKD",
+                label: "First stage",
+                awaited: false,
+                number_type: "float",
+                minimum: 0,
+                maximum: 550,
+              },
+            ],
+            revisions: [
+              ...RESULT.revisions,
+              {
+                number: 2,
+                kind: "outcome",
+                revised_at: "2027-01-10T07:20:00Z",
+                by: ADMINISTRATOR.id,
+                reason: "Misread. The announcement says 450.",
+                given: [
+                  {
+                    identifier: "SKD",
+                    label: "First stage",
+                    before: { base: { float: 350 } },
+                    after: { base: { float: 450 } },
+                  },
+                ],
+                changed: [
+                  {
+                    identifier: "SCORE",
+                    before: { base: { float: 62.5 } },
+                    after: { base: { float: 70 } },
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      },
       "result, a section cut short": {
         at: AT.result,
         answers: {
@@ -495,16 +558,16 @@ export function screens(
           [RESULT_READ]: {
             ...RESULT,
             // No marker scores a question that is tried more than once.
-            items: RESULT.items.map(
-              ({ item, key, number, version, duration, outcomes }) => ({
-                item,
-                key,
-                number,
-                version,
-                duration,
-                outcomes,
-                not_rescored: { version: 2, reason: "tried_more_than_once" },
-              }),
+            items: RESULT.items.map((item) =>
+              item.key === "I10"
+                ? {
+                    ...item,
+                    not_rescored: {
+                      version: 2,
+                      reason: "tried_more_than_once",
+                    },
+                  }
+                : item,
             ),
           },
         },

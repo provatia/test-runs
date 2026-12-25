@@ -337,6 +337,10 @@ async fn read_with_cut_short(sections: &[&str]) -> ([Value; 2], Answer) {
         )
         .route(&format!("/v1/attempts/{ATTEMPT}/result"), answered(result))
         .route(
+            &format!("/v1/attempts/{ATTEMPT}/result/answers"),
+            answered(json!({ "answers": [] })),
+        )
+        .route(
             &format!("/v1/deliveries/{DELIVERY}/results"),
             answered(listed),
         )

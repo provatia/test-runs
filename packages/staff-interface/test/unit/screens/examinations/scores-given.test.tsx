@@ -6,9 +6,10 @@ import type { ReactNode } from "react";
 import { expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
 
+import { ENGLISH as EXAMINATIONS } from "../../../../src/locales/examinations/english.ts";
 import { MarkForm } from "../../../../src/screens/examinations/marking/mark-form.tsx";
 import { CorrectionScreen } from "../../../../src/screens/examinations/results/correction.tsx";
-import { EngineOutcomes } from "../../../../src/screens/examinations/results/engine-outcomes.tsx";
+import { AwaitedScores } from "../../../../src/screens/examinations/results/engine-outcomes.tsx";
 import {
   answerRequests,
   drawn,
@@ -31,10 +32,12 @@ const MARKS = {
   corrections: [],
 };
 
-/** A result with a score of a CAT engine that has the range `range`. */
-function resultWith(range: object) {
+/** A result with a score from outside the test that has the range `range`. */
+function resultWith(range: object, released?: string) {
   return {
+    attempt: "att_1",
     status: "final",
+    released_at: released,
     name: "Budi Santoso",
     items: [{ key: "q1", number: 1, response: "rsp_1", outcomes: [] }],
     engine_outcomes: [
@@ -95,12 +98,14 @@ async function sentFrom(
   return bodies[0];
 }
 
-/** The form that gives a score of a CAT engine that has the range `range`. */
-function engineForm(range: object): ReactNode {
+/**
+ * The form that gives a score from outside the test that has the range
+ * `range`, of a result released at `released`, if it was.
+ */
+function engineForm(range: object, released?: string): ReactNode {
   return (
-    <EngineOutcomes
-      attempt="att_1"
-      result={resultWith(range)}
+    <AwaitedScores
+      result={resultWith(range, released)}
       scopes={["results:write"]}
       onGiven={() => undefined}
     />
@@ -126,6 +131,36 @@ test("a mark, a correction, and a score for a CAT engine that may be thousands a
   expect(
     await sentFrom(engineForm({ maximum: 1600 }), "SCORE", "1.200"),
   ).toEqual({ value: "1.200" });
+});
+
+test("a score from outside the test that changes a released result is sent with its reason, which the API asks for", async () => {
+  const { host, bodies, held } = await sending(
+    engineForm({ maximum: 4 }, "2027-02-03T08:00:00Z"),
+    "SCORE",
+    "3",
+  );
+
+  const reason = host.querySelector("textarea");
+  expect(bodies).toEqual([{ value: 3, reason: "" }]);
+  const refusal = {
+    status: 422,
+    code: "invalid_request",
+    title: "",
+    detail: "",
+    errors: [{ field: "/reason", detail: "is empty" }],
+  };
+  await held.give(refusal, {
+    status: 422,
+    headers: { "Content-Type": "application/problem+json" },
+  });
+  const said = () =>
+    reason
+      ?.getAttribute("aria-describedby")
+      ?.split(" ")
+      .map((id) => document.getElementById(id)?.textContent);
+  await expect
+    .poll(said)
+    .toContain(EXAMINATIONS.results.correctionRules["/reason"]);
 });
 
 /** platform/staff-interface/accessibility#Ability with 3 decimals */

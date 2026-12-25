@@ -194,9 +194,11 @@ pub(super) type Outcomes<'a> = (
 #[derive(Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub(super) enum StoredChange {
-    /// The scores `scorer` gave.
+    /// The scores `scorer` gave, with why, where they explained it.
     ExternalScore {
         scorer: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        explanation: Option<String>,
         scores: Vec<StoredScore>,
     },
     /// The item versions a rescoring re-evaluated the item sessions against.
@@ -206,8 +208,13 @@ pub(super) enum StoredChange {
 impl From<StoredChange> for RevisionChange {
     fn from(stored: StoredChange) -> Self {
         match stored {
-            StoredChange::ExternalScore { scorer, scores } => Self::ExternalScore {
+            StoredChange::ExternalScore {
                 scorer,
+                explanation,
+                scores,
+            } => Self::ExternalScore {
+                scorer,
+                explanation,
                 scores: scores.into_iter().map(OutcomeScore::from).collect(),
             },
             StoredChange::Rescoring { replacements } => Self::Rescoring {
@@ -430,6 +437,7 @@ mod tests {
     fn corrected_scores_are_stored_with_their_scorer_and_each_with_its_outcome() {
         let change = Change::ExternalScore {
             scorer: "rater-12".to_owned(),
+            explanation: Some("Typed wrong".to_owned()),
             scores: vec![
                 StoredScore {
                     key: Some("I1[2]".to_owned()),
@@ -450,6 +458,7 @@ mod tests {
             json!({
                 "kind": "external_score",
                 "scorer": "rater-12",
+                "explanation": "Typed wrong",
                 "scores": [
                     { "key": "I1[2]", "outcome": "SCORE", "value": { "base": { "float": 4.0 } } },
                     { "outcome": "PU_STD", "value": { "base": { "float": 541.29 } } }

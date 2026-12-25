@@ -588,7 +588,7 @@ Jawaban tetap pada Anda sampai waktu yang tertulis, "Untuk Anda sampai …". Nil
 
 Administrator dan peran **Hasil**. Di halaman ujian, tekan **Hasil**. Bagian atasnya menyebut berapa yang siap dirilis, berapa yang belum final, dan berapa yang sudah dirilis.
 
-Dengan peran **Hasil** saja, Anda membaca, mengunduh, merilis, dan [mengeluarkan peserta dari hasilnya](#mengeluarkan-peserta-dari-hasilnya). Anda melihat skor dan nilai setiap soal, tanpa soal dan jawabannya. Yang mengubah atau menghitung skor di bawah ini dikerjakan administrator.
+Dengan peran **Hasil** saja, Anda membaca, mengunduh, merilis, dan [mengeluarkan peserta dari hasilnya](#mengeluarkan-peserta-dari-hasilnya). Anda melihat skor dan nilai setiap soal dan, setelah ujian ditutup, soal dan jawaban di setiap hasil, tanpa kumpulan soalnya. Yang mengubah atau menghitung skor di bawah ini dikerjakan administrator.
 
 ### Merilis hasil
 
@@ -603,11 +603,17 @@ Bila pengaturannya **Begitu mereka selesai**, setiap hasil dirilis saat pesertan
 
 ### Membaca satu hasil
 
-Tekan nama seorang peserta. Hasilnya menampilkan setiap soal seperti yang diterima peserta, jawabannya, dan skornya, dengan **Bagaimana hasil ini terjadi**: kapan ia selesai, setiap nilai dari penilai, setiap koreksi, dan rilisnya.
+Tekan nama seorang peserta. Halamannya menjawab peserta yang bertanya tentang skornya, dari atas ke bawah:
+
+1. **Yang dibaca peserta**: skor-skornya, masing-masing dengan nilai penuhnya, dan peringkatnya, bila peserta melihatnya. Skor yang masih ditunggu tertulis begitu.
+2. **Bagaimana hasil ini terjadi**, yang terbaru di atas: siapa yang merilisnya, setiap nilai, koreksi, dan skor dari luar tes, dengan siapa yang mengisi atau mengubahnya, alasannya, dan perubahan skornya, lalu kapan peserta selesai, dan dengan versi tes yang mana.
+3. **Soal**: masing-masing dengan jawaban peserta, jawaban yang benar, dan poinnya. Soal yang tidak pernah dibuka juga ada di sana, sehingga poinnya pas dijumlahkan. Tekan sebuah soal untuk melihatnya seperti yang dilihat peserta.
 
 ### Mengisi skor yang belum masuk
 
-Mesin CAT dari tes adaptif bisa saja tidak memberikan skor yang seharusnya. Hasilnya lalu bertuliskan "Menunggu skor tes", dan tidak dirilis. Buka hasilnya. Di **Skor yang belum masuk**, isi skornya dan tekan **Isi skor ini**, atau tekan **Tiadakan** bila memang tidak ada. Setelah itu, **Ubah skor dari mesin CAT** memperbaiki yang salah.
+Mesin CAT dari tes adaptif bisa saja tidak memberikan skor yang seharusnya. Hasilnya lalu bertuliskan "Menunggu skor tes", dan tidak dirilis. Buka hasilnya. Di **Skor yang belum masuk**, isi skornya dan tekan **Isi skor ini**, atau tekan **Tiadakan** bila memang tidak ada.
+
+Setelah itu, **Ubah** di samping skornya memperbaiki yang salah. Bila hasilnya sudah dirilis, isi juga **Alasan**: yang mempertanggungjawabkan hasil itu membacanya di **Bagaimana hasil ini terjadi**.
 
 ### Bila satu subbagian terpotong
 
@@ -615,7 +621,7 @@ Mesin CAT yang gagal selama 10 menit mengakhiri subbagiannya lebih awal, dan pes
 
 ### Mengoreksi skor
 
-Untuk banding yang diterima, pada soal yang dinilai penilai. Di halaman hasil, tekan **Koreksi skor …** di bawah soalnya. Isi **Skor baru** dan **Alasan**, lalu tekan **Koreksi skornya**. Nilai dari penilai tetap tercatat. Hasil yang sudah dirilis langsung berubah.
+Untuk banding yang diterima, pada soal yang dinilai penilai. Di halaman hasil, tekan soalnya, lalu **Koreksi skor …**. Isi **Skor baru** dan **Alasan**, lalu tekan **Koreksi skornya**. Nilai dari penilai tetap tercatat. Hasil yang sudah dirilis langsung berubah.
 
 ### Mengeluarkan peserta dari hasilnya
 

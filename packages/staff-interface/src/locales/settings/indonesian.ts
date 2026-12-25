@@ -285,9 +285,9 @@ export const INDONESIAN: typeof ENGLISH = {
       "response.return": "Mengembalikan jawaban",
       "mark.record": "Mencatat nilai",
       "score.correct": "Mengoreksi skor",
-      "outcome.supply": "Mengisi skor yang tidak diberikan mesin CAT",
+      "outcome.supply": "Mengisi skor dari luar tes",
       "outcome.supply_unconfirmed":
-        "Meminta pengisian skor yang tidak diberikan mesin CAT, hasilnya tidak diketahui",
+        "Meminta pengisian skor dari luar tes, hasilnya tidak diketahui",
       "results.release": "Merilis hasil",
       "examination.export_results": "Mengunduh hasil",
       "examination.rescore": "Menghitung ulang ujian",

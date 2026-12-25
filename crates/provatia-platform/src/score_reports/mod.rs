@@ -363,7 +363,7 @@ async fn expect(client: &Client, queued: &[Queued], read: &Read) -> Result<Expec
                 reference: entry.reference.clone(),
                 entry_number,
                 completed_at: result.completed_at,
-                outcomes: outcomes_read(&described, &result),
+                outcomes: outcomes_read(&described, &result.outcomes, &result.unsettled),
             };
             let issued = read.issued.get(&attempt.id).map(|(_, issued)| issued);
             // A report names the organisation as it was when it was issued:

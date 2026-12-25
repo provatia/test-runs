@@ -29,7 +29,7 @@ stateDiagram-v2
 | `status` | `pending_external_scoring` while an item, or the test, awaits the score of an outcome it declares as externally scored, or its [processing stopped](#processing-that-stopped), and `final` otherwise |
 | `revision` | The number of the current revision. The first is written at completion; each later change adds one, and none ever changes |
 | `reason`, `revised_at` | Why the revision was made, and when: `completion` for the first, `external_score` and `external_score_corrected` for a [score](#external-scores), and `rescored` for outcomes a [rescoring](deliveries.md#rescoring-a-delivery) changed, an item it left out, or processing that stopped |
-| `change` | What the revision changed, null for the first, its `kind` naming what: `external_score`, with the `scorer` and the `scores`, each with the item's `key`, absent for an outcome of the test, the `outcome`, and the `value` as the outcome took it; or `rescoring`, with the `replacements` the item sessions were re-evaluated against, each an item and its version |
+| `change` | What the revision changed, null for the first, its `kind` naming what: `external_score`, with the `scorer`, the `explanation`, where they gave one, and the `scores`, each with the item's `key`, absent for an outcome of the test, the `outcome`, and the `value` as the outcome took it; or `rescoring`, with the `replacements` the item sessions were re-evaluated against, each an item and its version |
 | `test_outcomes` | The test's outcome variables, each in the JSON binding of QTI values |
 | `awaiting_scores` | The test's outcomes declared externally scored that await their [score](#external-scores), in the order declared |
 | `unsettled_outcomes` | The test's outcomes whose value rests on a score still awaited, of an item or of the test, in the order declared: those of `awaiting_scores`, and each that a rule of outcome processing reads from such a score, or sets where one decides whether it does. An item's score is 0 until its scorer gives it, so a total that counts it is no result yet. An item whose [processing stopped](#processing-that-stopped) awaits its scores too, and where the test's outcome processing stopped, every outcome of the test does |
@@ -73,13 +73,41 @@ api "$PROVATIA_URL/v1/deliveries/$delivery/results?candidate=candidate-7f3a" \
 [ { "attempt": "att_01m92qk88xekcvsskd1yrmwf1d", "candidate": "candidate-7f3a", "status": "final", "revision": 1, "test_outcomes": { "SCORE": { "base": { "float": 1.0 } } } } ]
 ```
 
-## An item in a role's view
+## The answers of an attempt
 
-`GET /v1/attempts/<attempt>/result/items/<item_key>?view=scorer` returns an item the attempt presented, in the QTI view of `author`, `proctor`, `scorer`, `testConstructor`, or `tutor`. The view `candidate` is refused with `invalid_request`, since the candidate endpoints give it:
+`GET /v1/attempts/<attempt>/result/answers` returns each item a completed attempt was given, in the order of the numbers its candidate saw, for a client that explains a score. The answer holds the answer key of the items opened, whatever the review policy shows the candidate:
+
+```sh
+answered=$(api "$PROVATIA_URL/v1/deliveries/$delivery/results?candidate=candidate-7f3a" \
+  --header "Authorization: Bearer $PROVATIA_CREDENTIAL" | jq --raw-output '.data[0].attempt')
+api "$PROVATIA_URL/v1/attempts/$answered/result/answers" \
+  --header "Authorization: Bearer $PROVATIA_CREDENTIAL" |
+  jq '.answers[0] | {key, number, version, opened, correct, correct_responses}'
+```
+
+```json
+{ "key": "I1", "number": 1, "version": 1, "opened": true, "correct": true, "correct_responses": { "RESPONSE": { "base": { "identifier": "ChoiceB" } } } }
+```
 
 | Member | Holds |
 |---|---|
-| `markup` | The item version the candidate was delivered, even after a rescoring replaced it, as the view shows it: with its rubric blocks, declarations, processing, and feedback, and asset URLs as in the [item view](candidate.md) |
+| `number`, `last_number` | The number of the item's first question, and of its last where it holds several, as the item view states them; absent for an item without a question |
+| `version` | The number of the item version that scored it or, of one not opened, would have |
+| `opened` | Whether the candidate opened it. The result lists an item opened, and no other |
+| `maximum_score` | The greatest value that version declares its `SCORE` normally takes, where it does |
+| `correct` | Whether the answer is right: its `SCORE` is the greatest or, where none is declared, its responses match the correct ones; absent for an item without a correct response |
+| `chosen_labels`, `correct_labels` | The labels of the choices chosen and of the right ones, as the candidate saw them, of an item opened whose only interaction is a choice with labels |
+| `correct_responses` | The correct response of each response variable of an item opened, NULL where it has none |
+
+An item that a pre-condition or a branch rule passed over is left out.
+
+## An item in a role's view
+
+`GET /v1/attempts/<attempt>/result/items/<item_key>?view=scorer` returns an item the attempt presented, in the QTI view of `author`, `proctor`, `scorer`, `testConstructor`, or `tutor`, or, with `view=candidate`, as the attempt presented it to its candidate, with its choices in their order, the values drawn for it in their places, and no feedback:
+
+| Member | Holds |
+|---|---|
+| `markup` | The item version the candidate was delivered, even after a rescoring replaced it, as the view shows it: with its rubric blocks, its asset URLs as in the [item view](candidate.md), and, in every view but `candidate`, its declarations, processing, and feedback |
 | `responses` | The candidate's responses |
 | `template_values` | The values template processing drew for the attempt |
 | `outcomes` | Those of the version that scored the item |
@@ -102,6 +130,7 @@ A client holding `results:score` supplies the scores one scorer gives outcomes d
 | Member | Holds |
 |---|---|
 | `scorer` | Who gave the scores: opaque to the kernel, of 1 to 255 characters |
+| `explanation` | Why, in their words, of 1 to 2,000 characters; absent where they give none |
 | `scores` | 1 to 100 scores, no two of one outcome. A client with more sends another request, which adds a revision |
 | `key` | The key of the item, as the result names it; absent for an outcome of the test, such as a score computed over every candidate's attempt |
 | `outcome` | The identifier of the outcome |

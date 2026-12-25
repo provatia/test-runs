@@ -6,7 +6,7 @@ use provatia_qti::AssessmentItem;
 use super::interactions;
 
 /// The outcome variable that holds the score of an item.
-const SCORE: &str = "SCORE";
+pub(crate) const SCORE: &str = "SCORE";
 
 /// What an item asks of a candidate, and what it gives for it.
 #[derive(Debug, Clone)]

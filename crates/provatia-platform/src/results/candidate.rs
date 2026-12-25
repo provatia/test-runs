@@ -15,7 +15,7 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 
 use super::ranks::{self, Placed};
-use super::{Standing, TestResult};
+use super::{Standing, Values};
 use crate::admission;
 use crate::admission::bearer::{Bearer, Presented};
 use crate::admission::candidate::AttemptAccess;
@@ -265,11 +265,11 @@ pub(crate) struct CandidateResult {
     /// awaited. Where the test declares none, its `SCORE`, if it declares
     /// one.
     outcomes: Vec<CandidateOutcome>,
-    /// The comment of the mark that settled each response a person marked,
-    /// in the order the attempt presented them, in an examination whose
-    /// candidates read them, and where its marker was told so; absent when
-    /// there is none, and in a result whose candidate chooses whether to
-    /// cancel it.
+    /// The last comment of the marks that made the score of each response a
+    /// person marked, in the order the attempt presented them, in an
+    /// examination whose candidates read them, and where its marker was told
+    /// so; absent when there is none, and in a result whose candidate chooses
+    /// whether to cancel it.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     #[schema(required = false)]
     marker_comments: Vec<MarkerComment>,
@@ -370,19 +370,20 @@ pub(crate) fn outcomes_for_candidates(
         .collect()
 }
 
-/// What a candidate reads of `result`, a result of the test `described`
+/// What a candidate reads of a result of the test `described` whose outcomes
+/// are `outcomes`, of which `unsettled` rest on a score still awaited
 /// (`specs/platform/results-release` "Scores without a value").
 pub(crate) fn outcomes_read(
     described: &ContentDescription,
-    result: &TestResult,
+    outcomes: &Values,
+    unsettled: &[QtiIdentifier],
 ) -> Vec<CandidateOutcome> {
+    let settled = |identifier: &_| super::settled(outcomes, unsettled, identifier);
     outcomes_for_candidates(described)
         .into_iter()
-        .filter(|(identifier, _)| {
-            result.unsettled.contains(identifier) || result.settled(identifier).is_some()
-        })
+        .filter(|(identifier, _)| unsettled.contains(identifier) || settled(identifier).is_some())
         .map(|(identifier, label)| CandidateOutcome {
-            value: result.settled(&identifier).map(|value| value.0.clone()),
+            value: settled(&identifier).map(|value| value.0.clone()),
             maximum: described
                 .outcome(identifier.as_str())
                 .and_then(|outcome| outcome.maximum),
@@ -429,7 +430,7 @@ pub(crate) async fn candidate_results(
                 Standing::AwaitingOutcome => Standing::AwaitingMarking,
                 standing => standing,
             },
-            outcomes: outcomes_read(&description, &result),
+            outcomes: outcomes_read(&description, &result.outcomes, &result.unsettled),
             marker_comments: Vec::new(),
         })
         .collect())

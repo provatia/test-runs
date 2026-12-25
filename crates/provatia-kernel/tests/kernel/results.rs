@@ -6,7 +6,8 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use crate::support::documents::{
-    ESSAY, ITEM_TYPE, PDF, TEST_TYPE, essays, item, item_ref, package, templated_item, test,
+    ESSAY, ITEM_TYPE, PDF, TEST_TYPE, essays, item, item_ref, package, processed_item_of,
+    templated_item, test,
 };
 use crate::support::{
     CANDIDATE, CandidateAttempt, Checked, SCOPES, Tenant, TenantClient, choice, float,
@@ -574,7 +575,7 @@ async fn a_scorer_reads_an_essay_with_its_rubric_the_candidates_text_and_the_sco
         )
     );
 
-    for query in ["view=candidate", ""] {
+    for query in ["view=teacher", ""] {
         let refused = client.get(&format!("{path}?{query}")).await;
         assert_eq!(
             (refused.status, refused.code()),
@@ -593,6 +594,125 @@ async fn a_scorer_reads_an_essay_with_its_rubric_the_candidates_text_and_the_sco
         (StatusCode::NOT_FOUND, json!("not_found")),
         "an item the attempt never presented is not in its result"
     );
+}
+
+/// kernel/results#Question as the candidate saw it
+#[tokio::test]
+async fn a_client_reads_a_shuffled_item_as_its_candidate_saw_it() {
+    let attempt = CandidateAttempt::start_of_package(&package(&[
+        (
+            TEST_TYPE,
+            "test.xml".to_owned(),
+            test("far", &item_ref("I1", "items/far.xml")),
+        ),
+        (ITEM_TYPE, "items/far.xml".to_owned(), templated_item("far")),
+    ]))
+    .await;
+    let seen = attempt.view().await;
+    attempt.end().await;
+
+    let path = format!("/v1/attempts/{}/result/items/I1?view=candidate", attempt.id);
+    let viewed = attempt.tenant.client.get(&path).await;
+    assert_eq!(viewed.status, StatusCode::OK, "{}", viewed.text());
+    let viewed = viewed.json();
+    assert_eq!(viewed["markup"], seen["markup"]);
+    assert!(!viewed.to_string().contains("qti-correct-response"));
+}
+
+/// Response processing that gives `SCORE` what the mapping of `RESPONSE` does.
+const MAPPED: &str = r#"<qti-set-outcome-value identifier="SCORE"><qti-map-response identifier="RESPONSE"/></qti-set-outcome-value>"#;
+
+/// A choice of Venus, Mars, and Jupiter, shown as A, B, and C, whose right one
+/// is Mars, which gives `points`.
+fn labelled_choice(identifier: &str, points: u32) -> String {
+    processed_item_of(
+        identifier,
+        &format!(
+            r#"<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"><qti-correct-response><qti-value>Mars</qti-value></qti-correct-response><qti-mapping default-value="0"><qti-map-entry map-key="Mars" mapped-value="{points}"/></qti-mapping></qti-response-declaration><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="{points}"/>"#
+        ),
+        r#"<qti-choice-interaction response-identifier="RESPONSE" max-choices="1" class="qti-labels-upper-alpha"><qti-simple-choice identifier="Venus">Venus</qti-simple-choice><qti-simple-choice identifier="Mars">Mars</qti-simple-choice><qti-simple-choice identifier="Jupiter">Jupiter</qti-simple-choice></qti-choice-interaction>"#,
+        MAPPED,
+    )
+}
+
+/// The answers of `attempt`, which it ends.
+async fn answers(attempt: &CandidateAttempt) -> Value {
+    attempt.end().await;
+    let path = format!("/v1/attempts/{}/result/answers", attempt.id);
+    let read = attempt.tenant.client.get(&path).await;
+    assert_eq!(read.status, StatusCode::OK, "{}", read.text());
+    let mut answers = read.json()["answers"].take();
+    for answer in answers.as_array_mut().expect("the answers") {
+        let answer = answer.as_object_mut().expect("an answer");
+        assert!(answer.remove("item").is_some_and(|item| item.is_string()));
+    }
+    answers
+}
+
+/// kernel/results#Wrong choice and a question never opened
+#[tokio::test]
+async fn the_answers_hold_the_label_chosen_the_right_one_and_the_items_never_opened() {
+    let members = [1, 2, 3].map(|number| item_ref(&format!("I{number}"), &format!("{number}.xml")));
+    let attempt = CandidateAttempt::start_of_package(&package(&[
+        (
+            TEST_TYPE,
+            "test.xml".to_owned(),
+            test("worth", &members.concat()),
+        ),
+        (ITEM_TYPE, "1.xml".to_owned(), labelled_choice("one", 1)),
+        (ITEM_TYPE, "2.xml".to_owned(), labelled_choice("two", 5)),
+        (ITEM_TYPE, "3.xml".to_owned(), ESSAY.to_owned()),
+    ]))
+    .await;
+    attempt.item().await;
+    let path = format!("/v1/attempts/{}/result/answers", attempt.id);
+    let open = attempt.tenant.client.get(&path).await;
+    assert_eq!(open.status, StatusCode::NOT_FOUND);
+    attempt.save("I1", "save-1", 0, "Venus").await;
+
+    let answers = answers(&attempt).await;
+
+    assert_eq!(
+        answers,
+        json!([
+            { "key": "I1", "number": 1, "title": "Planets", "version": 1, "opened": true,
+              "maximum_score": 1.0, "correct": false,
+              "chosen_labels": ["A"], "correct_labels": ["B"],
+              "correct_responses": { "RESPONSE": { "base": { "identifier": "Mars" } } } },
+            { "key": "I2", "number": 2, "title": "Planets", "version": 1, "opened": false,
+              "maximum_score": 5.0, "correct": false },
+            { "key": "I3", "number": 3, "title": "Red planet", "version": 1, "opened": false,
+              "maximum_score": 5.0 },
+        ])
+    );
+}
+
+/// kernel/results#Another spelling that earns every point
+#[tokio::test]
+async fn an_answer_that_earns_every_point_is_right_in_another_spelling() {
+    let written = processed_item_of(
+        "written",
+        r#"<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"><qti-correct-response><qti-value>Mars</qti-value></qti-correct-response><qti-mapping default-value="0"><qti-map-entry map-key="Mars" mapped-value="1" case-sensitive="false"/></qti-mapping></qti-response-declaration><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="1"/>"#,
+        r#"<p>Which planet is red? <qti-text-entry-interaction response-identifier="RESPONSE"/></p>"#,
+        MAPPED,
+    );
+    let attempt = CandidateAttempt::start_of_package(&package(&[
+        (
+            TEST_TYPE,
+            "test.xml".to_owned(),
+            test("written", &item_ref("I1", "written.xml")),
+        ),
+        (ITEM_TYPE, "written.xml".to_owned(), written),
+    ]))
+    .await;
+    attempt.item().await;
+    let response = json!({ "RESPONSE": { "base": { "string": "mars" } } });
+    attempt.save_responses("I1", "save-1", 0, &response).await;
+
+    let answers = answers(&attempt).await;
+
+    assert_eq!(answers[0]["correct"], true, "{answers}");
+    assert_eq!(answers[0].get("chosen_labels"), None);
 }
 
 /// kernel/results#Score accepted
@@ -1090,6 +1210,37 @@ async fn a_correction_beside_a_first_score_makes_a_revision_of_a_correction() {
             &json!("final")
         )
     );
+}
+
+/// kernel/results#Score explained
+#[tokio::test]
+async fn a_score_is_kept_with_the_explanation_of_who_gave_it() {
+    let attempt = cohort_scored().await;
+    let client = scorer(&attempt).await;
+    supply_test(&client, &attempt, "PU_STD", float(350.0)).await;
+    let result = format!("/v1/attempts/{}/result", attempt.id);
+    let explained = |explanation: &str| {
+        json!({
+            "scorer": "rater-12",
+            "explanation": explanation,
+            "scores": [{ "outcome": "PU_STD", "value": float(450.0) }],
+        })
+    };
+    let supply = async |explanation: &str| {
+        client
+            .post_json(&format!("{result}/scores"), &explained(explanation), None)
+            .await
+    };
+
+    let too_long = supply(&"x".repeat(2_001)).await;
+    let supplied = supply("Typed wrong: the announcement says 450").await;
+
+    assert_eq!(at_fault(&too_long), ["/explanation"]);
+    assert_eq!(supplied.status, StatusCode::OK, "{}", supplied.text());
+    let revision = client.get(&format!("{result}/revisions/3")).await.json();
+    let mut change = explained("Typed wrong: the announcement says 450");
+    change["kind"] = json!("external_score");
+    assert_eq!(revision["change"], change);
 }
 
 /// The scores of two items in one request are kept with each item: a later

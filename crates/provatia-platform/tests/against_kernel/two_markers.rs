@@ -2,7 +2,7 @@
 //! adjudication of the responses no resolution settles, and a settlement
 //! the kernel carried out whose commit was lost.
 
-use provatia_kernel_client::{QtiIdentifier, ResultStatus};
+use provatia_kernel_client::{QtiIdentifier, ResultStatus, RoleView};
 use provatia_kernel_testing::recording::RecordingProxy;
 use provatia_platform::access::Role;
 use provatia_platform::marking::settlements;
@@ -100,7 +100,7 @@ pub(crate) async fn result(published: &Published) -> (ResultStatus, u32, Option<
         .expect("the result");
     let essay = published
         .kernel
-        .get_result_item(&attempt, "ESSAY")
+        .get_result_item(&attempt, "ESSAY", RoleView::Scorer)
         .await
         .expect("the essay");
     let outcome: String = sqlx::query_scalar("SELECT outcomes[1] FROM responses")

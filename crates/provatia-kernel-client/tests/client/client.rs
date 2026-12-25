@@ -8,7 +8,7 @@ use provatia_kernel_client::{
     ANY_TAG, AttemptId, AttemptQuery, AttemptState, CandidateId, Client, CreateDelivery, Cursor,
     DeliveryEnd, DeliveryQuery, DeliveryState, EarlierTokens, EventPosition, EventQuery, EventType,
     EventWait, ItemId, OutcomeScore, ProblemCode, QtiValue, RequestError, ResultQuery,
-    ReviewPolicy, StartAttempt, SupplyScores, TestId, TestQuery, UpdateDelivery,
+    ReviewPolicy, RoleView, StartAttempt, SupplyScores, TestId, TestQuery, UpdateDelivery,
 };
 use provatia_service_testing::{LocalServer, StandIn, free_address};
 use reqwest::{StatusCode, Url};
@@ -146,6 +146,7 @@ async fn a_result_over_a_mebibyte_and_the_item_that_makes_it_so_are_read() {
     let value = QtiValue(json!({ "base": { "float": 4.0 } }));
     let scores = SupplyScores {
         scorer: "rsp_01",
+        explanation: None,
         scores: &[OutcomeScore {
             key: Some("I1"),
             outcome: "SCORE",
@@ -166,7 +167,7 @@ async fn a_result_over_a_mebibyte_and_the_item_that_makes_it_so_are_read() {
     );
     let kernel = StandIn::start(StatusCode::OK, "application/json", item.into_bytes()).await;
     let item = client_of(&kernel, "")
-        .get_result_item(&attempt(), "I1")
+        .get_result_item(&attempt(), "I1", RoleView::Scorer)
         .await
         .expect("an item");
     assert_eq!(item.key, "I1");

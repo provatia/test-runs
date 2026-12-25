@@ -380,6 +380,8 @@ Someone without `content:read` reads an item, as before candidates have taken it
 |---|---|
 | A staff member who chooses a test for an examination reads its items | `specs/platform/access` "Tests named without their content" |
 | The result of an attempt shows the responses, or a file, to a client that may read results alone | `specs/platform/results` "Outcomes without content" |
+| A staff member who releases results reads the questions and their key in a result while candidates still answer them, or reads the item bank | `specs/platform/results` "Answers of a result" |
+| Nobody knows which of them read the key of a test in a result | `specs/platform/audit` "Reading of questions recorded" |
 | The observation of an examination shows its invigilators the titles or the bodies of its items | `specs/platform/invigilation` "Observing an examination" |
 | A text of a question carries a script, an event handler, or a scripting URL to candidates | `specs/platform/questions` "Texts of a question" |
 | A drawing that can run a script is uploaded as a picture | `specs/platform/questions` "Files of a question" |

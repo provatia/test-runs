@@ -11,8 +11,8 @@ use axum::response::IntoResponse;
 use futures_util::{StreamExt, TryStreamExt, stream};
 use provatia_api::{InvalidField, Page, PageQuery, from_path, parameter};
 use provatia_kernel_client::{
-    Client, ContentDescription, DeliveryId, ProblemCode, QtiIdentifier, QtiValue, RecordedItem,
-    RequestError,
+    Client, ContentDescription, DeliveryId, ExternalScored, ItemAnswer, ProblemCode, QtiIdentifier,
+    QtiValue, RecordedItem, RequestError, RoleView,
 };
 use provatia_service::transactions::Transaction;
 use serde::{Deserialize, Serialize};
@@ -21,13 +21,15 @@ use sqlx::PgConnection;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 
+use super::candidate::{CandidateOutcome, outcomes_read};
 use super::outcomes::EngineOutcome;
 use super::ranks::{self, Placed};
 use super::rescorings::NotRescored;
-use super::{Results, Revision, Standing};
+use super::revisions::{self, Revision};
+use super::{Results, Standing};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
-use crate::api::change::{authorize, authorized};
+use crate::api::change::{authorized, authorized_either};
 use crate::api::filter_text;
 use crate::api::kernel::{self, ShownStimulus};
 use crate::api::path_id::{PathId, PathIds};
@@ -35,9 +37,9 @@ use crate::api::problem::{ApiError, Code, KernelProblems};
 use crate::candidates::{self, CandidateQuery, CandidateRecord};
 use crate::content::readings;
 use crate::examinations::entries::{self, AdmittedAttempt, Entry, EntryQuery, EntryState};
-use crate::examinations::offered_test::{described, numbering_of};
+use crate::examinations::offered_test::{described, tested};
 use crate::examinations::withdrawals::{self, Withdrawal};
-use crate::examinations::{self, Examination, ExaminationQuery};
+use crate::examinations::{self, Examination, ExaminationQuery, ExaminationState};
 use crate::id::{
     AttemptId, CandidateRecordId, EntryId, ExaminationId, FileId, ItemId, OrganizationId,
     ResponseToMarkId,
@@ -552,17 +554,33 @@ pub(crate) async fn list_of_candidate_record(
 struct ItemOfResult {
     /// The item's key, as the examination's test names it.
     key: String,
-    /// The item's number in the examination's test, unless each attempt may
-    /// be given its items in an order of its own.
+    /// The number of the item's first question, as the candidate saw it;
+    /// absent for an item that holds none.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false, minimum = 1)]
     number: Option<u32>,
+    /// The number of its last question, where it holds several.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false, minimum = 2)]
+    last_number: Option<u32>,
     /// The item.
     #[schema(value_type = ItemId)]
     item: provatia_kernel_client::ItemId,
-    /// The version of the item that scored it.
+    /// The version of the item that scored it, or would have.
     #[schema(minimum = 1)]
     version: u32,
+    /// Whether the candidate opened it. One they did not holds no outcome.
+    opened: bool,
+    /// The greatest score the version declares that it normally gives, if it
+    /// does.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    maximum: Option<f64>,
+    /// Whether the answer is right; absent for an item without a correct
+    /// response, which a person or nobody scores.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    correct: Option<bool>,
     /// The last rescoring of the item, where it left the score as it was.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
@@ -583,43 +601,82 @@ struct ItemOfResult {
     /// The time the candidate spent on it, in seconds.
     #[schema(minimum = 0)]
     duration: f64,
-    /// The candidate's responses, by response identifier, each in the JSON
-    /// binding of QTI values, with `content:read`; a file is named by its
-    /// `id`.
+    /// Its title, for a request that reads the answers, as each member after
+    /// this one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    title: Option<String>,
+    /// The labels of the choices chosen, as the candidate saw them, of an
+    /// item opened whose only interaction is a choice with labels.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    chosen_labels: Option<Vec<String>>,
+    /// The labels of its right choices.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    correct_labels: Option<Vec<String>>,
+    /// The correct responses of an item opened, by response identifier, each
+    /// in the JSON binding of QTI values, NULL where it has none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = BTreeMap<String, provatia_api::QtiValue>, required = false)]
+    correct_responses: Option<BTreeMap<String, Value>>,
+    /// The candidate's responses to an item opened, by response identifier,
+    /// each in the JSON binding of QTI values; a file is named by its `id`.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(value_type = BTreeMap<String, provatia_api::QtiValue>, required = false)]
     responses: Option<BTreeMap<String, Value>>,
-    /// The comment the candidate saved on the item, if any, with
-    /// `content:read`.
+    /// The comment the candidate saved on the item, if any.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
     comment: Option<String>,
 }
 
 impl ItemOfResult {
-    /// The item `recorded`, of the number `number`, whose response to mark is
-    /// `response`, when markers give its outcomes, with what they gave,
-    /// `marks`, and with what the candidate wrote when `with_content` holds.
+    /// The item `answer` tells of, which the result holds as `recorded` once
+    /// opened, whose response to mark is `response`, when markers give its
+    /// outcomes, with what they gave, `marks`, and with what it asked and how
+    /// it was answered when `with_answers` holds.
     fn new(
-        recorded: RecordedItem,
-        number: Option<u32>,
-        response: Option<ResponseToMarkId>,
-        marks: Option<MarksOfResponse>,
-        with_content: bool,
+        answer: ItemAnswer,
+        recorded: Option<RecordedItem>,
+        (response, marks): (Option<ResponseToMarkId>, Option<MarksOfResponse>),
+        with_answers: bool,
     ) -> Self {
-        Self {
+        let mut item = Self {
+            key: answer.key,
+            number: answer.number,
+            last_number: answer.last_number,
+            item: answer.item,
+            version: answer.version,
+            opened: answer.opened,
+            maximum: answer.maximum_score,
+            correct: answer.correct,
+            not_rescored: None,
+            outcomes: BTreeMap::new(),
             response,
             marks,
-            key: recorded.key,
-            number,
-            item: recorded.item,
-            version: recorded.scored_version,
-            not_rescored: recorded.left_out.map(NotRescored::from),
-            outcomes: by_identifier(recorded.outcomes),
-            duration: recorded.duration,
-            responses: with_content.then(|| by_identifier(recorded.responses)),
-            comment: recorded.comment.filter(|_| with_content),
+            duration: 0.0,
+            title: None,
+            chosen_labels: None,
+            correct_labels: None,
+            correct_responses: None,
+            responses: None,
+            comment: None,
+        };
+        if with_answers {
+            item.title = Some(answer.title);
+            item.chosen_labels = answer.chosen_labels;
+            item.correct_labels = answer.correct_labels;
+            item.correct_responses = answer.correct_responses.map(by_identifier);
         }
+        if let Some(recorded) = recorded {
+            item.not_rescored = recorded.left_out.map(NotRescored::from);
+            item.outcomes = by_identifier(recorded.outcomes);
+            item.duration = recorded.duration;
+            item.responses = with_answers.then(|| by_identifier(recorded.responses));
+            item.comment = recorded.comment.filter(|_| with_answers);
+        }
+        item
     }
 }
 
@@ -648,6 +705,11 @@ pub(crate) struct ResultOfOneAttempt {
     examination: ExaminationId,
     /// Its title.
     examination_title: String,
+    /// The title of the test it offers.
+    test_title: String,
+    /// The number of the version of the test it offers.
+    #[schema(minimum = 1)]
+    test_version: u32,
     /// The entry that made the attempt.
     entry: EntryId,
     /// The candidate's name.
@@ -677,10 +739,21 @@ pub(crate) struct ResultOfOneAttempt {
     withdrawals: Vec<Withdrawal>,
     /// Where the result stands.
     status: Standing,
+    /// The outcomes that the candidate reads once the result is released, in
+    /// an examination whose candidates read theirs, as
+    /// `GET /v1/entry/results` gives them: without a value while one rests on
+    /// a score still awaited.
+    candidate_outcomes: Vec<CandidateOutcome>,
+    /// The entry's rank, in an examination that ranks its entries, where this
+    /// attempt decides it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    rank: Option<Placed>,
     /// The test's outcomes.
     outcomes: Vec<TestOutcome>,
-    /// Each outcome of the test that its CAT engine sets, awaited or not,
-    /// which `PUT /v1/attempts/{attempt}/result/outcomes/{outcome}` gives.
+    /// Each outcome of the test that is given from outside it, awaited or
+    /// not, by its CAT engine or by
+    /// `PUT /v1/attempts/{attempt}/result/outcomes/{outcome}`.
     engine_outcomes: Vec<EngineOutcome>,
     /// The QTI identifier of each adaptive section that ended with the items
     /// presented so far, since its CAT engine failed for the whole retry
@@ -688,7 +761,8 @@ pub(crate) struct ResultOfOneAttempt {
     sections_cut_short: Vec<String>,
     /// Each revision of the result, the current one last.
     revisions: Vec<Revision>,
-    /// Each item the attempt presented, in the test's order.
+    /// Each item the attempt was given, opened or not, in the order of the
+    /// numbers the candidate saw.
     items: Vec<ItemOfResult>,
 }
 
@@ -698,11 +772,15 @@ pub(crate) struct ResultOfOneAttempt {
     operation_id = "get_result",
     tag = "results",
     summary = "Retrieve the result of an attempt",
-    description = "The result of a completed attempt, as the kernel holds it now: its status, the test's outcomes, \
-                   when the entry's results were released and by whom, whether the entry is withdrawn, with each \
-                   withdrawal and reinstatement, its revisions, and each item with its outcomes and the time spent on \
-                   it. A request that also has `content:read` is given each item's responses and the candidate's \
-                   comment, and one that also has `marks:read` what markers gave each response they marked.",
+    description = "The result of a completed attempt, as the kernel holds it now: its status, the outcomes its \
+                   candidate reads, its rank, all the test's outcomes, when the entry's results were released and by \
+                   whom, whether the entry is withdrawn, with each withdrawal and reinstatement, its revisions, and \
+                   each item the attempt was given, with whether it was opened and answered right, its outcomes, its \
+                   greatest score, and the time spent on it. A request that also has `content:read` or, once the \
+                   examination is closed, `results:release` is given each item's title, the responses, the correct \
+                   ones, and the candidate's comment, and the audit trail holds that it read the test, as \
+                   `content.read`; one that also has `marks:read` is given what markers gave each response they \
+                   marked.",
     params(("attempt" = AttemptId, Path, description = "The attempt, completed")),
     responses(
         (status = 200, description = "The result", body = ResultOfOneAttempt),
@@ -726,12 +804,16 @@ pub(crate) async fn get(
         Scope::ResultsRead,
     )
     .await?;
-    let (entry, examination, cancelled) = held_attempt(&mut transaction, &attempt)
+    let (entry, examination, admitted) = held_attempt(&mut transaction, &attempt)
         .await?
         .ok_or_else(unknown)?;
     let record = candidates::load(&mut transaction, entry.candidate_record)
         .await?
         .ok_or_else(unknown)?;
+    let rank = ranks::list(&mut transaction, [(entry.id, admitted.as_slice())])
+        .await?
+        .remove(&entry.id)
+        .filter(|placed| placed.attempt == attempt);
     let releaser = entries::load_releaser(&mut transaction, entry.id).await?;
     let withdrawals = withdrawals::list(&mut transaction, examination.id, Some(entry.id)).await?;
     let marked = marking::list_by_attempt(&mut transaction, &attempt).await?;
@@ -740,22 +822,31 @@ pub(crate) async fn get(
         .filter(|response| response.state != marking::ResponseState::Settled)
         .map(|response| response.attempt.clone())
         .collect();
-    let mut marks = if held.contains(&Scope::MarksRead) {
+    let marks = if held.contains(&Scope::MarksRead) {
         MarksOfResponse::load_of_each(&mut transaction, &marked).await?
     } else {
         HashMap::new()
     };
     let client = kernel::client_in(&state, &mut transaction, organization).await?;
     transaction.commit().await?;
-    let result = completed(client.get_result(&attempt).await)?.ok_or_else(unknown)?;
-    let (description, revisions) = tokio::try_join!(
+    let (result, answers) = tokio::join!(
+        client.get_result(&attempt),
+        client.get_result_answers(&attempt),
+    );
+    let result = completed(result)?.ok_or_else(unknown)?;
+    let answers = completed(answers)?.ok_or_else(unknown)?;
+    let (description, earlier) = tokio::try_join!(
         described(&state, &client, organization, &examination),
-        super::revisions_of(&client, &attempt, &result),
+        revisions::read_earlier(&client, &attempt, &result),
     )
     .map_err(|error| kernel::failure(&error))?;
-    let numbering = numbering_of(&state, &client, organization, &examination).await?;
-    let with_content = held.contains(&Scope::ContentRead);
-    let status = if cancelled {
+    let (test, test_version) = tested(&examination);
+    let with_answers = reads_answers(&held, &examination);
+    if with_answers {
+        let key = (&test, test_version);
+        readings::record(&state, &authenticated, Scope::ResultsRead, key).await?;
+    }
+    let status = if is_cancelled(&admitted, &attempt) {
         Standing::Cancelled
     } else {
         Standing::of(&result, &examination.settings.cohort_scores).with_cohort_scores(
@@ -764,14 +855,12 @@ pub(crate) async fn get(
             &awaiting_marks,
         )
     };
-    let responses: HashMap<String, ResponseToMarkId> = marked
-        .into_iter()
-        .map(|response| (response.key, response.id))
-        .collect();
     Ok(Json(ResultOfOneAttempt {
         attempt: id,
         examination: examination.id,
         examination_title: examination.settings.title.into(),
+        test_title: description.title.clone(),
+        test_version,
         entry: entry.id,
         name: record.name,
         reference: record.reference,
@@ -781,6 +870,12 @@ pub(crate) async fn get(
         withdrawn: entry.state == EntryState::Withdrawn,
         withdrawals,
         status,
+        candidate_outcomes: outcomes_read(
+            &description,
+            &result.test_outcomes,
+            &result.unsettled_outcomes,
+        ),
+        rank,
         outcomes: outcomes(&result.test_outcomes, &description),
         engine_outcomes: EngineOutcome::list(
             &result,
@@ -788,18 +883,48 @@ pub(crate) async fn get(
             &examination.settings.cohort_scores,
         ),
         sections_cut_short: identifiers(&result.sections_cut_short),
-        revisions,
-        items: result
-            .items
-            .into_iter()
-            .map(|item| {
-                let response = responses.get(&item.key).copied();
-                let given = response.and_then(|response| marks.remove(&response));
-                let number = numbering.get(&item.key);
-                ItemOfResult::new(item, number, response, given, with_content)
-            })
-            .collect(),
+        revisions: revisions::list(&earlier, &result, &description),
+        items: items(answers, result.items, (&marked, marks), with_answers),
     }))
+}
+
+/// The items of a result, each of `answers` with what the result `recorded`
+/// of it, its response among those `marked`, and the `marks` given to that.
+fn items(
+    answers: Vec<ItemAnswer>,
+    recorded: Vec<RecordedItem>,
+    (marked, mut marks): (
+        &[marking::HeldResponse],
+        HashMap<ResponseToMarkId, MarksOfResponse>,
+    ),
+    with_answers: bool,
+) -> Vec<ItemOfResult> {
+    let mut recorded: HashMap<String, RecordedItem> = recorded
+        .into_iter()
+        .map(|item| (item.key.clone(), item))
+        .collect();
+    let responses: HashMap<&str, ResponseToMarkId> = marked
+        .iter()
+        .map(|response| (response.key.as_str(), response.id))
+        .collect();
+    answers
+        .into_iter()
+        .map(|answer| {
+            let response = responses.get(answer.key.as_str()).copied();
+            let given = response.and_then(|response| marks.remove(&response));
+            let recorded = recorded.remove(&answer.key);
+            ItemOfResult::new(answer, recorded, (response, given), with_answers)
+        })
+        .collect()
+}
+
+/// Whether a request whose scopes are `held` reads what a result of
+/// `examination` asked and how it was answered, the answer key with it: with
+/// `content:read`, or as staff who release results, once no candidate can
+/// meet a question any more.
+fn reads_answers(held: &[Scope], examination: &Examination) -> bool {
+    held.contains(&Scope::ContentRead)
+        || held.contains(&Scope::ResultsRelease) && examination.state == ExaminationState::Closed
 }
 
 /// An item of a result as the candidate answered it.
@@ -810,7 +935,8 @@ pub(crate) struct AnsweredItem {
     /// The kernel's base URL, against which the item's asset URLs, such as
     /// `/v1/assets/<grant>/…`, resolve.
     kernel_url: String,
-    /// The item, as QTI XML in the `scorer` view, with its scoring rubric.
+    /// The item, as QTI XML: as the candidate saw it, or, where a person
+    /// scores it, in the `scorer` view, with its scoring rubric.
     markup: String,
     /// The shared stimuli the item presents.
     stimuli: Vec<ShownStimulus>,
@@ -829,19 +955,25 @@ pub(crate) struct AnsweredItem {
     operation_id = "get_result_item",
     tag = "results",
     summary = "Retrieve an item of a result as it was answered",
-    description = "An item a completed attempt presented, as the candidate was asked it and answered it, with its \
-                   scoring rubric, and its outcomes with their declared maxima. The operation needs `content:read` \
-                   besides `results:read`, and the audit trail holds who read the question, as `content.read`.",
+    description = "An item a completed attempt presented, as the candidate saw it and answered it, one that a \
+                   person scores with its scoring rubric, and its outcomes with their declared maxima. The operation \
+                   needs `content:read` or, once the examination is closed, `results:release` besides \
+                   `results:read`, and the audit trail holds who read the question, as `content.read`.",
     params(
         ("attempt" = AttemptId, Path, description = "The attempt, completed"),
         ("item_key" = String, Path, description = "The item's key, as the attempt's result names it"),
     ),
     responses(
         (status = 200, description = "The item", body = AnsweredItem),
+        (status = 403, description = "the staff session or the platform credential lacks `results:read`, or both `content:read` and `results:release`: `missing_scope`"),
         (status = 404, description = "No completed attempt of an examination of the organisation has the identifier, its result names no such item, or the identifier names another type: `not_found`"),
+        (status = 409, description = "The examination is not closed, and the request has no `content:read`: `examination_not_closed`"),
         KernelProblems,
     ),
-    security(("staff_session" = ["results:read", "content:read"]), ("platform_credential" = ["results:read", "content:read"])),
+    security(
+        ("staff_session" = ["results:read", "content:read"]), ("platform_credential" = ["results:read", "content:read"]),
+        ("staff_session" = ["results:read", "results:release"]), ("platform_credential" = ["results:read", "results:release"]),
+    ),
 )]
 pub(crate) async fn get_item(
     State(state): State<ApiState>,
@@ -854,18 +986,29 @@ pub(crate) async fn get_item(
         || ApiError::not_found(format!("no item of a completed attempt {attempt} is {key}"));
     let organization = authenticated.organization();
     let attempt = provatia_kernel_client::AttemptId::from(attempt.to_string());
-    let client = with_content(&state, &authenticated, &attempt, unknown).await?;
+    let client = with_answers(&state, &authenticated, &attempt, unknown).await?;
     let recorded = completed(client.get_result_scores(&attempt).await)?
         .and_then(|result| result.items.into_iter().find(|item| item.key == key))
         .ok_or_else(unknown)?;
     let version = (&recorded.item, recorded.scored_version);
-    let (item, described) = tokio::try_join!(
-        client.get_result_item(&attempt, &key),
-        state.descriptions.of_item(&client, organization, version),
-    )
-    .map_err(|error| kernel::failure(&error))?;
+    let described = state
+        .descriptions
+        .of_item(&client, organization, version)
+        .await
+        .map_err(|error| kernel::failure(&error))?;
+    let by_a_person = Some(ExternalScored::Human);
+    let is_marked = (described.outcomes.iter()).any(|o| o.external_scored == by_a_person);
+    let view = if is_marked {
+        RoleView::Scorer
+    } else {
+        RoleView::Candidate
+    };
+    let item = client
+        .get_result_item(&attempt, &key, view)
+        .await
+        .map_err(|error| kernel::failure(&error))?;
     let shown = (&recorded.item, recorded.delivered_version);
-    readings::record(&state, &authenticated, Scope::ContentRead, shown).await?;
+    readings::record(&state, &authenticated, Scope::ResultsRead, shown).await?;
     Ok(Json(AnsweredItem {
         title: described.title.clone(),
         kernel_url: state.kernel.url().as_url().to_string(),
@@ -883,7 +1026,8 @@ pub(crate) async fn get_item(
     tag = "results",
     summary = "Download a file of a result",
     description = "A file the candidate uploaded as a response of the completed attempt, in the media type the upload \
-                   declared, as a download. The operation needs `content:read` besides `results:read`.",
+                   declared, as a download. The operation needs `content:read` or, once the examination is closed, \
+                   `results:release` besides `results:read`.",
     params(
         ("attempt" = AttemptId, Path, description = "The attempt, completed"),
         ("file" = FileId, Path, description = "The file, as a response of the attempt's result names it"),
@@ -892,10 +1036,15 @@ pub(crate) async fn get_item(
         (status = 200, description = "The file, as a download", content(("*/*")), headers(
             ("Content-Disposition" = String, description = "`attachment`"),
         )),
+        (status = 403, description = "the staff session or the platform credential lacks `results:read`, or both `content:read` and `results:release`: `missing_scope`"),
         (status = 404, description = "No response of a completed attempt of the identifier, of an examination of the organisation, is the file, or a path member names another type: `not_found`"),
+        (status = 409, description = "The examination is not closed, and the request has no `content:read`: `examination_not_closed`"),
         KernelProblems,
     ),
-    security(("staff_session" = ["results:read", "content:read"]), ("platform_credential" = ["results:read", "content:read"])),
+    security(
+        ("staff_session" = ["results:read", "content:read"]), ("platform_credential" = ["results:read", "content:read"]),
+        ("staff_session" = ["results:read", "results:release"]), ("platform_credential" = ["results:read", "results:release"]),
+    ),
 )]
 pub(crate) async fn get_file(
     State(state): State<ApiState>,
@@ -905,7 +1054,7 @@ pub(crate) async fn get_file(
     let unknown = || ApiError::not_found(format!("no file of the attempt {attempt} is {file}"));
     let attempt = provatia_kernel_client::AttemptId::from(attempt.to_string());
     let file = provatia_kernel_client::FileId::from(file.to_string());
-    let client = with_content(&state, &authenticated, &attempt, unknown).await?;
+    let client = with_answers(&state, &authenticated, &attempt, unknown).await?;
     let result = completed(client.get_result(&attempt).await)?.ok_or_else(unknown)?;
     if !result
         .items
@@ -920,44 +1069,60 @@ pub(crate) async fn get_file(
 }
 
 /// A client of the kernel for a request of `authenticated` that reads what
-/// the candidate of `attempt` wrote: refused unless it holds `results:read`
-/// and `content:read`, and answered with `unknown` unless an entry of its
-/// organisation made `attempt`.
-async fn with_content(
+/// `attempt` asked and what its candidate wrote: refused unless
+/// [`reads_answers`] holds of it, and answered with `unknown` unless an entry
+/// of its organisation made `attempt`.
+async fn with_answers(
     state: &ApiState,
     authenticated: &Authenticated,
     attempt: &provatia_kernel_client::AttemptId,
     unknown: impl FnOnce() -> ApiError,
 ) -> Result<Client, ApiError> {
     let (organization, actor) = (authenticated.organization(), authenticated.actor());
-    authorize(state.pool(), organization, actor, Scope::ResultsRead).await?;
-    let (mut transaction, _) =
-        authorized(state.pool(), organization, actor, Scope::ContentRead).await?;
-    entries::load_by_attempt(&mut transaction, attempt)
+    let (_, held) = authorized(state.pool(), organization, actor, Scope::ResultsRead).await?;
+    let either = [Scope::ContentRead, Scope::ResultsRelease];
+    let mut transaction = authorized_either(state.pool(), organization, actor, either).await?;
+    let (_, examination, _) = held_attempt(&mut transaction, attempt)
         .await?
         .ok_or_else(unknown)?;
+    if !reads_answers(&held, &examination) {
+        return Err(ApiError::new(
+            Code::ExaminationNotClosed,
+            "until the examination is closed, its questions are read with `content:read`",
+        ));
+    }
     let client = kernel::client_in(state, &mut transaction, organization).await?;
     transaction.commit().await?;
     Ok(client)
 }
 
 /// The entry that made `attempt`, of the organisation `transaction` acts for,
-/// its examination, and whether the attempt's result is cancelled; `None` for
-/// an attempt of no entry.
+/// its examination, and the entry's attempts, in the order they started;
+/// `None` for an attempt of no entry.
 pub(super) async fn held_attempt(
     transaction: &mut PgConnection,
     attempt: &provatia_kernel_client::AttemptId,
-) -> Result<Option<(Entry, Examination, bool)>, sqlx::Error> {
+) -> Result<Option<(Entry, Examination, Vec<AdmittedAttempt>)>, sqlx::Error> {
     let Some(entry) = entries::load_by_attempt(transaction, attempt).await? else {
         return Ok(None);
     };
     let Some(examination) = examinations::load(transaction, entry.examination).await? else {
         return Ok(None);
     };
-    let admitted = entries::list_attempts_of_each(transaction, &[entry.id]).await?;
-    let cancelled = (admitted.values().flatten())
-        .any(|admitted| admitted.id == *attempt && admitted.cancelled());
-    Ok(Some((entry, examination, cancelled)))
+    let admitted = entries::list_attempts_of_each(transaction, &[entry.id])
+        .await?
+        .remove(&entry.id)
+        .unwrap_or_default();
+    Ok(Some((entry, examination, admitted)))
+}
+
+/// Whether the candidate cancelled the result of `attempt`, one of
+/// `admitted`.
+pub(super) fn is_cancelled(
+    admitted: &[AdmittedAttempt],
+    attempt: &provatia_kernel_client::AttemptId,
+) -> bool {
+    (admitted.iter()).any(|admitted| admitted.id == *attempt && admitted.cancelled())
 }
 
 /// The result `read` of an attempt, or `None` when the kernel holds none, as

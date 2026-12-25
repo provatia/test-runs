@@ -10,16 +10,14 @@ pub(crate) mod outcomes;
 pub mod ranks;
 pub(crate) mod releases;
 pub mod rescorings;
+mod revisions;
+
+use std::collections::{BTreeMap, BTreeSet};
 
 use provatia_authoring::CohortScore;
-use serde::Serialize;
-use std::collections::{BTreeMap, BTreeSet};
-use utoipa::ToSchema;
-
-use futures_util::{StreamExt, TryStreamExt, stream};
 use provatia_kernel_client::{
     AttemptId, AttemptResult, Client, DeliveryId, ProblemCode, QtiIdentifier, QtiValue,
-    RequestError, ResultQuery, ResultStatus, RevisionReason,
+    RequestError, ResultQuery, ResultStatus,
 };
 use time::OffsetDateTime;
 
@@ -27,7 +25,7 @@ use crate::api::problem::ApiError;
 use crate::examinations::Examination;
 use crate::examinations::entries::AdmittedAttempt;
 use crate::id::OrganizationId;
-use crate::kernel::{ATTEMPTS_A_REQUEST, REQUESTS_AT_ONCE};
+use crate::kernel::ATTEMPTS_A_REQUEST;
 use crate::state::ApiState;
 use crate::turns::{SharedTurn, SharedTurns, TURN_WAIT};
 
@@ -37,8 +35,8 @@ provatia_api::named_values! {
     pub enum Standing(
         "a status of a result",
         "Where an attempt's result stands: the attempt in progress, the result awaiting a mark, \
-         awaiting only the cohort scores of its examination, awaiting an outcome of the test that \
-         its CAT engine left out, final, or cancelled by its candidate."
+         awaiting only the cohort scores of its examination, awaiting another score from outside \
+         the test, final, or cancelled by its candidate."
     ) {
         /// The attempt is not completed.
         InProgress = "in_progress",
@@ -46,8 +44,8 @@ provatia_api::named_values! {
         AwaitingMarking = "awaiting_marking",
         /// The result awaits only the cohort scores of its examination.
         AwaitingCohortScores = "awaiting_cohort_scores",
-        /// The result awaits an outcome of the test that its CAT engine left
-        /// out, and that staff give in its place.
+        /// The result awaits another score from outside the test, as one its
+        /// CAT engine left out, which staff give.
         AwaitingOutcome = "awaiting_outcome",
         /// The result is final.
         Final = "final",
@@ -90,7 +88,7 @@ impl Standing {
 }
 
 /// The test outcomes `result` awaits that none of `scores`, the cohort scores
-/// of its examination, targets, as those its CAT engine left out.
+/// of its examination, targets, as one its CAT engine left out.
 pub(crate) fn left_out<'r, Items>(
     result: &'r AttemptResult<Items>,
     scores: &[CohortScore],
@@ -144,10 +142,21 @@ impl TestResult {
     /// The value of `outcome` where it holds one that stands: none while it
     /// rests on a score still awaited, which counts as 0 until it is given.
     pub(crate) fn settled(&self, outcome: &QtiIdentifier) -> Option<&QtiValue> {
-        self.outcomes
-            .get(outcome)
-            .filter(|value| !value.is_null() && !self.unsettled.contains(outcome))
+        settled(&self.outcomes, &self.unsettled, outcome)
     }
+}
+
+/// The value of `outcome` among `outcomes` where it holds one that stands, as
+/// [`TestResult::settled`] gives it, of a result in which `unsettled` rest on
+/// a score still awaited.
+fn settled<'v>(
+    outcomes: &'v Values,
+    unsettled: &[QtiIdentifier],
+    outcome: &QtiIdentifier,
+) -> Option<&'v QtiValue> {
+    outcomes
+        .get(outcome)
+        .filter(|value| !value.is_null() && !unsettled.contains(outcome))
 }
 
 /// Results by attempt.
@@ -190,63 +199,6 @@ pub(crate) fn numbered<Outcomes>(
             })
         })
         .collect()
-}
-
-provatia_api::named_values! {
-    /// Why a revision of a result was made.
-    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    pub(crate) enum Reason(
-        "a reason of a revision",
-        "Why a revision of a result was made: the attempt completed, a score from outside the \
-         test, a mark or a cohort score, settled an outcome, an administrator corrected a score, \
-         or a rescoring changed an outcome."
-    ) {
-        /// The attempt completed.
-        Completion = "completion",
-        /// A score from outside the test, a mark or a cohort score, settled
-        /// an outcome.
-        ExternalScore = "external_score",
-        /// An administrator corrected a score.
-        ExternalScoreCorrected = "external_score_corrected",
-        /// A rescoring changed an outcome.
-        Rescored = "rescored",
-    }
-}
-
-impl From<RevisionReason> for Reason {
-    fn from(reason: RevisionReason) -> Self {
-        match reason {
-            RevisionReason::Completion => Self::Completion,
-            RevisionReason::ExternalScore => Self::ExternalScore,
-            RevisionReason::ExternalScoreCorrected => Self::ExternalScoreCorrected,
-            RevisionReason::Rescored => Self::Rescored,
-        }
-    }
-}
-
-/// A revision of a result.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
-#[schema(as = RevisionOfResult)]
-pub(crate) struct Revision {
-    /// Its number, counted from 1.
-    #[schema(minimum = 1)]
-    pub(crate) number: u32,
-    /// Why it was made.
-    pub(crate) reason: Reason,
-    /// When it was made.
-    #[serde(with = "time::serde::rfc3339")]
-    pub(crate) revised_at: OffsetDateTime,
-}
-
-impl<Items> From<&AttemptResult<Items>> for Revision {
-    /// The revision `result` is as of.
-    fn from(result: &AttemptResult<Items>) -> Self {
-        Self {
-            number: result.revision,
-            reason: result.reason.into(),
-            revised_at: result.revised_at,
-        }
-    }
 }
 
 /// How many readings of results an instance answers at once: lists of an
@@ -361,24 +313,6 @@ async fn read_pages<Outcomes>(
             return Ok(results);
         }
     }
-}
-
-/// Every revision of `result`, the current result of `attempt`, in order.
-pub(crate) async fn revisions_of(
-    client: &Client,
-    attempt: &AttemptId,
-    result: &AttemptResult,
-) -> Result<Vec<Revision>, RequestError> {
-    let mut revisions: Vec<Revision> = stream::iter(1..result.revision)
-        .map(async |number| {
-            let earlier = client.get_result_revision(attempt, number).await?;
-            Ok::<_, RequestError>(Revision::from(&earlier))
-        })
-        .buffered(REQUESTS_AT_ONCE)
-        .try_collect()
-        .await?;
-    revisions.push(Revision::from(result));
-    Ok(revisions)
 }
 
 #[cfg(test)]

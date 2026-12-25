@@ -103,11 +103,26 @@ The kernel SHALL return the current revision of an attempt's result, and SHALL l
 - **THEN** two results are returned
 
 ### Requirement: Content for scorers and other roles
-The kernel SHALL return to a client any item of a result in a requested QTI view other than `candidate`, with the candidate's response and the values of that attempt's template variables.
+The kernel SHALL return to a client any item of a result in a requested QTI view, with the candidate's response and the values of that attempt's template variables. In the view `candidate` it SHALL be the item as the attempt presented it, its choices in their order and the values drawn for it in their places, without its feedback.
 
 #### Scenario: Scoring an essay
 - **WHEN** a client requests the `scorer` view of an extended text item in a result
 - **THEN** the kernel returns the item with its scorer rubric, the candidate's text, and the outcome awaiting a score
+
+#### Scenario: Question as the candidate saw it
+- **WHEN** a client requests the `candidate` view of an item whose choices the attempt shuffled
+- **THEN** the kernel returns the item with its choices in the order the candidate saw, and without its correct response
+
+### Requirement: Answers of an attempt
+The kernel SHALL return to a client each item a completed attempt was given, in the order of their numbers, whether the candidate opened it, the greatest score it declares, and, of one opened with a declared correct response, that response, whether the answer was right, and the labels of the choices chosen and of the right ones as the candidate saw them. An answer is right when its score is the greatest declared or, where none is, when it matches. An item a rule passed over SHALL be left out.
+
+#### Scenario: Wrong choice and a question never opened
+- **WHEN** a candidate chooses the choice shown as A of the first of three questions, whose right choice is shown as B and which is worth 1 point, and the attempt ends before they open the others
+- **THEN** the first is opened and not right, with the label A chosen and B right, and the others are not opened, each with the greatest score it declares
+
+#### Scenario: Another spelling that earns every point
+- **WHEN** a candidate answers `mars` to a question whose correct response is `Mars` and whose scoring gives `mars` its greatest score
+- **THEN** the answer is right
 
 ### Requirement: External scoring
 The kernel SHALL accept from a client, in one request, the values one scorer, named by an opaque identifier, gives 1 to 100 outcomes of a result, each of an item or of the test, declared `human` or `externalMachine`, and named once. It SHALL refuse a value for any other outcome, one that does not match the outcome's base type, a float that is not finite (`NaN`, `INF`, `-INF`), and one outside its declared minimum and maximum.
@@ -145,7 +160,7 @@ The kernel SHALL accept from a client, in one request, the values one scorer, na
 - **THEN** the kernel refuses the request, naming the second
 
 ### Requirement: Scores taken together
-The kernel SHALL take the scores of a request all or none. Taken, they SHALL create one result revision, which names each of them and their scorer, with recomputed test outcomes, and record the one event "Result status" shows. Where it refuses one, it SHALL name each it refuses and leave the result unchanged. A request repeated with its idempotency key SHALL add no revision.
+The kernel SHALL take the scores of a request all or none. Taken, they SHALL create one result revision, which names each of them, their scorer, and the explanation the request may give, with recomputed test outcomes, and record the one event "Result status" shows. Where it refuses one, it SHALL name each it refuses and leave the result unchanged. A request repeated with its idempotency key SHALL add no revision.
 
 #### Scenario: Two scores in one request
 - **WHEN** a client supplies 541.29 for `PU_STD` and 612.40 for `PK_STD`, the two outcomes a result awaits, in one request
@@ -158,6 +173,10 @@ The kernel SHALL take the scores of a request all or none. Taken, they SHALL cre
 #### Scenario: Correction beside a first score
 - **WHEN** a client supplies 550 for `PU_STD`, which holds 541.29, and 612.40 for `PK_STD`, which awaits its score, in one request
 - **THEN** the result gains one revision, with the reason `external_score_corrected`
+
+#### Scenario: Score explained
+- **WHEN** a client supplies 450 for the test outcome `PU_STD`, which holds 350, with the explanation `Typed wrong: the announcement says 450`
+- **THEN** the revision names 450, the scorer, and that explanation
 
 #### Scenario: Scores sent twice
 - **WHEN** a client sends a request of two scores again with its idempotency key

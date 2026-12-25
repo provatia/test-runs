@@ -1,8 +1,8 @@
 /**
- * The scores of the test that its CAT engine sets: what each is, those the
- * result awaits since the engine left them out, and, for who may change
- * results, the form that gives one a value or says that there is none
- * (`specs/platform/results` "Giving an outcome a CAT engine left out").
+ * The scores of the test that are given from outside it: those the result
+ * awaits, and, for who may change results, the form that gives one a value or
+ * says that there is none (`specs/platform/results` "Giving a score from
+ * outside the test").
  */
 import type { ResultOfOneAttempt, Scope } from "@provatia/platform-client";
 import type { ReactNode } from "react";
@@ -15,13 +15,13 @@ import {
   enteredDecimal,
   enteredPoints,
 } from "../../../language/entered-number.ts";
-import { useLanguage } from "../../../locales/localization.tsx";
+import { useLanguage, useStrings } from "../../../locales/localization.tsx";
 import { examinationsStrings } from "../../../locales/part-strings.ts";
 import { useToast } from "../../../toast.tsx";
 import { SavedForm } from "../saved-form.tsx";
 
-/** A score of the test that its CAT engine sets. */
-type EngineOutcome = ResultOfOneAttempt["engine_outcomes"][number];
+/** A score of the test that is given from outside it. */
+export type EngineOutcome = ResultOfOneAttempt["engine_outcomes"][number];
 
 /** What a score of `outcome` must be, as far as the test declares it. */
 function useRule({ number_type: type, minimum, maximum }: EngineOutcome) {
@@ -39,41 +39,54 @@ function useRule({ number_type: type, minimum, maximum }: EngineOutcome) {
 /** The least number that is written with a mark between its thousands. */
 const THOUSAND = 1000;
 
-/** The form that gives `outcome` of the attempt `attempt` a value, or none. */
-function OutcomeForm({
+/** The lines a reason starts with. */
+const REASON_LINES = 3;
+
+/**
+ * The form that gives `outcome` of the attempt `attempt` a value, or none,
+ * with the reason where the candidate has the result.
+ */
+export function OutcomeForm({
   attempt,
   outcome,
   name,
+  isReleased,
   onGiven,
+  onCancel,
 }: {
   readonly attempt: string;
   readonly outcome: EngineOutcome;
   /** What the score is called. */
   readonly name: string;
+  readonly isReleased: boolean;
   readonly onGiven: () => void;
+  /** Leaves the form without a change, where it stands over the page. */
+  readonly onCancel?: () => void;
 }): ReactNode {
+  const { cancel } = useStrings();
   const areaStrings = examinationsStrings.useStrings();
-  const words = areaStrings.results.engine;
+  const { results } = areaStrings;
+  const words = results.engine;
   const say = useToast();
   const giving = useOperation();
   const { identifier, number_type: type, maximum = THOUSAND } = outcome;
   // An ability may have more decimals than a score.
   const mayBeThousands = maximum >= THOUSAND;
-  const {
-    draft: value,
-    setDraft: setValue,
-    isSaving,
-    save,
-  } = useSentDraft(`outcome ${attempt} ${identifier}`, "");
+  const { draft, setDraft, isSaving, save } = useSentDraft(
+    `outcome ${attempt} ${identifier}`,
+    { value: "", reason: "" },
+  );
+  const { value, reason } = draft;
   const rule = useRule(outcome);
   const rules = {
     "/value": mayBeThousands ? areaStrings.marking.typedValueRule : rule,
+    "/reason": results.correctionRules["/reason"],
   };
   const give = async (given: unknown) => {
     const answer = await giving.send(
       "PUT",
       `/v1/attempts/${attempt}/result/outcomes/${encodeURIComponent(identifier)}`,
-      { body: { value: given } },
+      { body: { value: given, ...(isReleased ? { reason } : {}) } },
     );
     if (answer !== undefined) {
       say(given === null ? words.isLeftOut(name) : words.isGiven(name));
@@ -101,6 +114,9 @@ function OutcomeForm({
           >
             {words.leaveOut}
           </Button>
+          {onCancel === undefined ? null : (
+            <Button onPress={onCancel}>{cancel}</Button>
+          )}
         </div>
       }
       onSubmit={() => {
@@ -121,60 +137,56 @@ function OutcomeForm({
           name={identifier}
           autoComplete="off"
           value={value}
-          onChange={setValue}
+          onChange={(entered) => setDraft({ value: entered, reason })}
           {...errorAt(giving.refusal, rules, "/value")}
         />
       )}
+      {isReleased ? (
+        <TextField
+          label={results.reason}
+          description={results.correctionReasonDescription}
+          name="reason"
+          lines={REASON_LINES}
+          isRequired
+          value={reason}
+          onChange={(written) => setDraft({ value, reason: written })}
+          {...errorAt(giving.refusal, rules, "/reason")}
+        />
+      ) : null}
     </SavedForm>
   );
 }
 
-/** The scores of `result` that the CAT engine sets, where it has any. */
-export function EngineOutcomes({
-  attempt,
+/** The scores from outside the test that `result` awaits, where it does. */
+export function AwaitedScores({
   result,
   scopes,
   onGiven,
 }: {
-  readonly attempt: string;
   readonly result: ResultOfOneAttempt;
   readonly scopes: readonly Scope[];
   readonly onGiven: () => void;
 }): ReactNode {
   const words = examinationsStrings.useStrings().results.engine;
   const list = new Intl.ListFormat(useLanguage());
-  const outcomes = result.engine_outcomes;
-  const awaited = outcomes.filter((outcome) => outcome.awaited);
+  const awaited = result.engine_outcomes.filter((outcome) => outcome.awaited);
   const nameOf = ({ identifier, label }: EngineOutcome) => label ?? identifier;
-  const isGiver =
-    scopes.includes("results:write") && result.status !== "cancelled";
-  if (outcomes.length === 0 || (awaited.length === 0 && !isGiver)) {
-    return null;
-  }
-  const forms = (given: readonly EngineOutcome[]) =>
-    given.map((outcome) => (
-      <OutcomeForm
-        key={outcome.identifier}
-        attempt={attempt}
-        outcome={outcome}
-        name={nameOf(outcome)}
-        onGiven={onGiven}
-      />
-    ));
-  if (awaited.length === 0) {
-    return (
-      <details className="staff-details">
-        <summary>{words.change}</summary>
-        <p>{words.changeConsequence}</p>
-        {forms(outcomes)}
-      </details>
-    );
-  }
-  return (
+  return awaited.length === 0 ? null : (
     <section className="staff-section">
       <h2>{words.heading}</h2>
       <p>{words.awaited(list.format(awaited.map(nameOf)))}</p>
-      {isGiver ? forms(awaited) : null}
+      {!scopes.includes("results:write") || result.status === "cancelled"
+        ? null
+        : awaited.map((outcome) => (
+            <OutcomeForm
+              key={outcome.identifier}
+              attempt={result.attempt}
+              outcome={outcome}
+              name={nameOf(outcome)}
+              isReleased={result.released_at !== undefined}
+              onGiven={onGiven}
+            />
+          ))}
     </section>
   );
 }

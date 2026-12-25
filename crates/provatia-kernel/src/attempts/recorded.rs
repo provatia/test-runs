@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use provatia_qti::binding::to_json;
 use provatia_qti::{AssessmentItem, BaseType, Cardinality, Identifier, Single, VariableValue};
-use provatia_qti_runtime::ItemSession;
+use provatia_qti_runtime::{ItemContent, ItemSession};
 use serde_json::Value;
 
 /// The responses recorded in `session` of `item`, by response identifier,
@@ -54,6 +54,26 @@ pub(super) fn declared_outcomes(
         item.outcome_declarations
             .iter()
             .map(|declaration| (&declaration.identifier, declaration.cardinality)),
+    )
+}
+
+/// The correct responses of `session` of `content`, by response identifier,
+/// each in the JSON binding of QTI values, NULL where a response has none;
+/// `None` before the session is closed.
+pub(super) fn correct_responses(
+    content: &ItemContent,
+    session: &ItemSession,
+) -> Option<BTreeMap<Identifier, Value>> {
+    let solution = session.solution(content)?;
+    let declared = content.item().response_declarations.iter();
+    Some(
+        declared
+            .filter_map(|declaration| {
+                let correct = solution.get(&declaration.identifier)?;
+                let bound = to_json(correct, declaration.cardinality);
+                Some((declaration.identifier.clone(), bound))
+            })
+            .collect(),
     )
 }
 

@@ -2677,13 +2677,139 @@
         ]
       }
     },
+    "/v1/attempts/{attempt}/result/answers": {
+      "get": {
+        "tags": [
+          "results"
+        ],
+        "summary": "Retrieve what a completed attempt answered, and what was right",
+        "description": "Each item the completed attempt was given, in the order of its number, whether the candidate opened it, the greatest score it declares, and, of one opened, whether the answer is right and the correct response. The answer holds the answer key of each item opened, whatever the review policy shows the candidate.",
+        "operationId": "get_result_answers",
+        "parameters": [
+          {
+            "name": "attempt",
+            "in": "path",
+            "description": "The attempt",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AttemptId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttemptAnswers"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The path cannot be decoded: `malformed_request`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid API credential: `unauthenticated`",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The `Bearer` challenge of RFC 6750, section 3: its realm names the credential the endpoint takes, and its error is `invalid_token` when the request carried a bearer token"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The credential lacks the scope the operation's security requirement names: `missing_scope`; or its tenant is suspended: `tenant_suspended`",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The `Bearer` challenge of RFC 6750, section 3, whose realm is `api_credential`; for `missing_scope`, its error is `insufficient_scope` and its scope the one the operation needs"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such attempt, an identifier of another type, or an attempt not completed: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The kernel failed; the request may be repeated: `internal_error`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The kernel instance cannot tell whether the tenant is suspended, did not record within 15 minutes what the request stored, or the database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0
+                },
+                "description": "The seconds after which to repeat the request"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "api_credential": [
+              "results:read"
+            ]
+          }
+        ]
+      }
+    },
     "/v1/attempts/{attempt}/result/items/{item_key}": {
       "get": {
         "tags": [
           "results"
         ],
         "summary": "Retrieve an item of a result in a role's view",
-        "description": "An item the completed attempt presented, as the version the candidate was delivered, in the QTI view the query names, which is not the candidate's: the rubric blocks of that view, and the item's declarations, processing, and feedback; with the candidate's responses, the values template processing drew for the attempt, the item's outcomes, and those awaiting an external score.",
+        "description": "An item the completed attempt presented, as the version the candidate was delivered, in the QTI view the query names: the rubric blocks of that view, and the item's declarations, processing, and feedback, or, in the view `candidate`, the item as the attempt presented it; with the candidate's responses, the values template processing drew for the attempt, the item's outcomes, and those awaiting an external score.",
         "operationId": "get_result_item",
         "parameters": [
           {
@@ -2707,7 +2833,7 @@
           {
             "name": "view",
             "in": "query",
-            "description": "The QTI view: `author`, `proctor`, `scorer`, `testConstructor`, or\n`tutor`.",
+            "description": "The QTI view: `author`, `candidate`, `proctor`, `scorer`,\n`testConstructor`, or `tutor`.",
             "required": true,
             "schema": {
               "$ref": "#/components/schemas/RoleView"
@@ -2782,7 +2908,7 @@
             }
           },
           "422": {
-            "description": "The view is missing, or is not one of a role other than the candidate: `invalid_request`",
+            "description": "The view is missing, or is not a QTI view: `invalid_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2974,7 +3100,7 @@
           "results"
         ],
         "summary": "Supply external scores",
-        "description": "Takes the scores a person or another program gave outcomes that items of the result, or its test where a score names no item, declare externally scored, `human` or `externalMachine`, with who gave them, all or none; NULL settles an outcome of the test with no value. The test's outcomes are processed again, and the result gains one revision, `external_score`, or `external_score_corrected` when one of the outcomes had a score supplied before; the revision that supplies the last missing score makes the result final.",
+        "description": "Takes the scores a person or another program gave outcomes that items of the result, or its test where a score names no item, declare externally scored, `human` or `externalMachine`, with who gave them and, where the request says it, why, all or none; NULL settles an outcome of the test with no value. The test's outcomes are processed again, and the result gains one revision, `external_score`, or `external_score_corrected` when one of the outcomes had a score supplied before; the revision that supplies the last missing score makes the result final.",
         "operationId": "supply_external_scores",
         "parameters": [
           {
@@ -10649,6 +10775,83 @@
           }
         }
       },
+      "Answer": {
+        "type": "object",
+        "description": "An item a completed attempt was given, as it was answered.",
+        "required": [
+          "key",
+          "title",
+          "item",
+          "version",
+          "opened"
+        ],
+        "properties": {
+          "chosen_labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The labels of the choices chosen, as the candidate saw them, of an\nitem opened whose only interaction is a choice with labels."
+          },
+          "correct": {
+            "type": "boolean",
+            "description": "Whether the answer is right: the item's `SCORE` is `maximum_score` or,\nwhere the item declares none, its responses match the correct ones.\nAbsent for an item without a correct response."
+          },
+          "correct_labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The labels of the right choices, where `chosen_labels` is given."
+          },
+          "correct_responses": {
+            "type": "object",
+            "description": "The correct response of each response variable of an item opened, in\nthe JSON binding of QTI values, NULL where it has none.",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/QtiValue"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "item": {
+            "$ref": "#/components/schemas/ItemId"
+          },
+          "key": {
+            "type": "string",
+            "description": "The item's key, as the result names it."
+          },
+          "last_number": {
+            "type": "integer",
+            "description": "The number of its last question, where the item stands for several.",
+            "minimum": 2
+          },
+          "maximum_score": {
+            "type": "number",
+            "format": "double",
+            "description": "The greatest value that version declares its `SCORE` normally takes,\nwhere it does."
+          },
+          "number": {
+            "type": "integer",
+            "description": "The number of the item's first question, which the item view stated;\nabsent for an item that holds none.",
+            "minimum": 1
+          },
+          "opened": {
+            "type": "boolean",
+            "description": "Whether the candidate opened it. The result lists an item opened, and\nno other."
+          },
+          "title": {
+            "type": "string",
+            "description": "The item's title."
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The number of the item version that scored it or, of an item not\nopened, that would have.",
+            "minimum": 1
+          }
+        }
+      },
       "ApiCredential": {
         "type": "object",
         "description": "An API credential of a tenant, without its secret, which is shown only\nwhen it is issued.",
@@ -10754,6 +10957,22 @@
           }
         ],
         "description": "An attempt, as it stands."
+      },
+      "AttemptAnswers": {
+        "type": "object",
+        "description": "The answers of a completed attempt.",
+        "required": [
+          "answers"
+        ],
+        "properties": {
+          "answers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Answer"
+            },
+            "description": "Each item the candidate was given, in the order of its number, and\nthen each presented that holds no question. One that a pre-condition\nor a branch rule passed over is left out."
+          }
+        }
       },
       "AttemptId": {
         "type": "string",
@@ -14763,7 +14982,7 @@
           },
           "markup": {
             "type": "string",
-            "description": "The item version the candidate was delivered, as QTI XML, as the\nview shows it: the rubric blocks of the view, and its declarations,\nprocessing, and feedback, with path-absolute asset URLs. Template\nprocessing is not applied; `template_values` holds what it drew for\nthe attempt."
+            "description": "The item version the candidate was delivered, as QTI XML, as the\nview shows it: the rubric blocks of the view, and its declarations,\nprocessing, and feedback, with path-absolute asset URLs. Template\nprocessing is not applied; `template_values` holds what it drew for\nthe attempt. In the view `candidate`, the item as the attempt\npresented it, its choices in their order and those values in their\nplaces, without feedback."
           },
           "outcomes": {
             "type": "object",
@@ -14934,6 +15153,10 @@
               "kind"
             ],
             "properties": {
+              "explanation": {
+                "type": "string",
+                "description": "Why, as the client explained it."
+              },
               "kind": {
                 "type": "string",
                 "enum": [
@@ -14991,9 +15214,10 @@
       },
       "RoleView": {
         "type": "string",
-        "description": "A QTI view other than the candidate's, which selects the rubric blocks\nan item shows.",
+        "description": "A QTI view, which selects the rubric blocks an item shows.",
         "enum": [
           "author",
+          "candidate",
           "proctor",
           "scorer",
           "testConstructor",
@@ -15495,6 +15719,12 @@
           "scores"
         ],
         "properties": {
+          "explanation": {
+            "type": "string",
+            "description": "Why, in the words of who gave them, of 1 to 2,000 characters.",
+            "maxLength": 2000,
+            "minLength": 1
+          },
           "scorer": {
             "type": "string",
             "description": "Who gave the scores: opaque to the kernel, from 1 to 255 characters.",

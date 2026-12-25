@@ -7,7 +7,7 @@ Defines who may act on what in the assessment platform: the scopes, the six role
 ## Requirements
 
 ### Requirement: Scopes
-Every operation on an organisation's data, except those of "Administration of staff and platform credentials", "A staff member's own operations", and the public endpoints of `specs/platform/api-conventions`, SHALL require a scope that this spec names for it, and reading a file of a result `content:read` besides `results:read`. The assessment platform SHALL refuse with 403, naming the scope required, a request whose staff session or platform credential lacks it.
+Every operation on an organisation's data, except those of "Administration of staff and platform credentials", "A staff member's own operations", and the public endpoints of `specs/platform/api-conventions`, SHALL require a scope that this spec names for it, and reading the answers of a result those of `specs/platform/results` "Answers of a result". The assessment platform SHALL refuse with 403, naming the scope required, a request whose staff session or platform credential lacks it.
 
 #### Scenario: Missing scope
 - **WHEN** a platform credential with only `results:read` lists candidate records

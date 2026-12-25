@@ -520,11 +520,14 @@ fn the_cards_of_a_catalog_hold_the_template_content_the_variables_show() {
 }
 
 /// An item whose body is `interaction`, bound to `RESPONSE` of
-/// `cardinality`, and whose template processing sets `MOON` to `Phobos`.
+/// `cardinality`, whose correct response is `C1`, and whose template
+/// processing sets `MOON` to `Phobos`.
 fn labelled(cardinality: &str, interaction: &str) -> ItemContent {
     item_from(&format!(
         r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="moons" title="Moons" time-dependent="false">
-             <qti-response-declaration identifier="RESPONSE" cardinality="{cardinality}" base-type="identifier"/>
+             <qti-response-declaration identifier="RESPONSE" cardinality="{cardinality}" base-type="identifier">
+               <qti-correct-response><qti-value>C1</qti-value></qti-correct-response>
+             </qti-response-declaration>
              <qti-template-declaration identifier="MOON" cardinality="single" base-type="identifier"/>
              <qti-template-processing>
                <qti-set-template-value identifier="MOON"><qti-base-value base-type="identifier">Phobos</qti-base-value></qti-set-template-value>
@@ -535,7 +538,7 @@ fn labelled(cardinality: &str, interaction: &str) -> ItemContent {
 }
 
 #[test]
-fn the_chosen_labels_follow_the_order_the_session_presents_the_choices_in() {
+fn the_chosen_and_the_correct_labels_follow_the_order_the_session_presents_the_choices_in() {
     let item = labelled(
         "multiple",
         r#"<qti-choice-interaction response-identifier="RESPONSE" max-choices="2" shuffle="true" class="qti-labels-upper-alpha qti-labels-suffix-period">
@@ -550,12 +553,14 @@ fn the_chosen_labels_follow_the_order_the_session_presents_the_choices_in() {
         panic!("the item has one choice interaction")
     };
     let letters = ["A", "B", "C", "D"];
-    let expected: Vec<String> = order
-        .iter()
-        .zip(letters)
-        .filter(|(choice, _)| ["C1", "C3"].contains(&choice.as_str()))
-        .map(|(_, letter)| letter.to_owned())
-        .collect();
+    let of = |held: &[&str]| -> Vec<String> {
+        let shown = order.iter().zip(letters);
+        shown
+            .filter(|(choice, _)| held.contains(&choice.as_str()))
+            .map(|(_, letter)| letter.to_owned())
+            .collect()
+    };
+    let (chosen, correct) = (of(&["C1", "C3"]), of(&["C1"]));
     assert_ne!(
         order,
         ["C1", "C2", "C3", "C4"].map(Identifier::from_static),
@@ -566,7 +571,10 @@ fn the_chosen_labels_follow_the_order_the_session_presents_the_choices_in() {
     session
         .respond(&item, choices(&["C3", "C1"]))
         .expect("the choices are offered");
-    assert_eq!(session.chosen_labels(&item), Some(expected));
+    assert_eq!(session.chosen_labels(&item), Some(chosen));
+    assert_eq!(session.correct_labels(&item), None, "the session is open");
+    session.submit(&item, at(1)).expect("the attempt ends");
+    assert_eq!(session.correct_labels(&item), Some(correct));
 }
 
 #[test]

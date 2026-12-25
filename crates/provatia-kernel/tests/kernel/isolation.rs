@@ -250,6 +250,7 @@ fn attempt_call(operation: &str, ids: &Identifiers) -> Option<Call> {
         "get_attempt_trail" => (Method::GET, attempt("/trail")),
         "get_result" => (Method::GET, attempt("/result")),
         "get_result_revision" => (Method::GET, attempt("/result/revisions/1")),
+        "get_result_answers" => (Method::GET, attempt("/result/answers")),
         "get_result_item" => {
             return Some(
                 Call::new(Method::GET, attempt("/result/items/I1"), Sender::Credential)

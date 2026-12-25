@@ -251,6 +251,12 @@ pub(crate) const OPERATIONS: &[Operation] = &[
         false,
     ),
     operation(
+        "get_result_answers",
+        Kind::Management("results:read"),
+        Body::Empty,
+        false,
+    ),
+    operation(
         "get_result_item",
         Kind::Management("results:read"),
         Body::Empty,

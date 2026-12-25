@@ -401,10 +401,11 @@ struct CreateExamination {
     /// not when omitted.
     #[schema(required = false)]
     score_reports: bool,
-    /// Whether its candidates read, with their released results, the comment
-    /// of the mark that settled each response, which needs candidates who read
-    /// something; not when omitted. A marker is told so as they take a
-    /// response, and a comment written before never comes with a result.
+    /// Whether its candidates read, with their released results, the last
+    /// comment of the marks that made the score of each response, which needs
+    /// candidates who read something; not when omitted. A marker is told so as
+    /// they take a response, and a comment written before never comes with a
+    /// result.
     #[schema(required = false)]
     marker_comments_shown: bool,
     /// Whether its attempts are taken in Safe Exam Browser, which needs

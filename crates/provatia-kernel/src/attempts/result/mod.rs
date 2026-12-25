@@ -21,6 +21,7 @@ macro_rules! select_results {
     };
 }
 
+pub(crate) mod answers;
 pub(crate) mod listing;
 pub(crate) mod scoring;
 mod stored;
@@ -169,6 +170,10 @@ enum RevisionChange {
     ExternalScore {
         /// Who gave them, as the client named them.
         scorer: String,
+        /// Why, as the client explained it.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[schema(required = false, nullable = false)]
+        explanation: Option<String>,
         /// The scores, in the order supplied.
         scores: Vec<OutcomeScore>,
     },
@@ -263,6 +268,7 @@ pub(super) enum Change {
     /// them in the place of a score supplied before when `corrected` holds.
     ExternalScore {
         scorer: String,
+        explanation: Option<String>,
         scores: Vec<StoredScore>,
         corrected: bool,
     },
@@ -291,9 +297,14 @@ impl Change {
         match self {
             Change::ExternalScore {
                 scorer,
+                explanation,
                 scores,
                 corrected: _,
-            } => StoredChange::ExternalScore { scorer, scores },
+            } => StoredChange::ExternalScore {
+                scorer,
+                explanation,
+                scores,
+            },
             Change::Rescoring { items } => StoredChange::Rescoring {
                 replacements: items
                     .into_iter()

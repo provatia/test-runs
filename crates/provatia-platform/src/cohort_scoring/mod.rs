@@ -42,7 +42,7 @@ use crate::marking;
 use crate::queue::{self, Kind};
 
 /// The scorer identifier of every cohort score the kernel takes.
-const SCORER: &str = "cohort-scoring";
+pub(crate) const SCORER: &str = "cohort-scoring";
 
 /// How long a computation holds its examination, past which a request may
 /// ask for another: longer than the 50 seconds after which the queue cuts
@@ -518,6 +518,7 @@ async fn supply(
     let key = format!("{SCORER}-{}", base16ct::lower::encode_string(&key));
     let supplied = SupplyScores {
         scorer: SCORER,
+        explanation: None,
         scores: &scores,
     };
     match client

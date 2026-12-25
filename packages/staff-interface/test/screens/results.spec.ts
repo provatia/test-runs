@@ -173,28 +173,28 @@ for (const { browserLocale, strings } of LANGUAGES) {
       await follow(first?.name ?? "");
       await expect(heading).toHaveText(first?.name ?? "");
       // Who gave the mark, and who released the result, each with the time.
-      await hands.open(words.history);
       const history = main
         .getByRole("list", { name: words.history })
         .getByRole("listitem");
       await expect(history).toContainText([
-        words.reasons.completion,
-        `${words.markedAs("4", strings.marking.question(3))}${DISPLAY_NAME}`,
         `${words.wasReleased}${DISPLAY_NAME}`,
+        `${words.markedAs("4", strings.marking.question(3))}${DISPLAY_NAME}`,
+        words.revisions.completion,
       ]);
-      // Each question stands as it was asked, with the answer and its score.
-      const questions = main.locator(".staff-questions > section");
-      await expect(questions.locator("h3")).toHaveText(
-        [1, 3].map((number) => strings.marking.question(number)),
-      );
-      await expect(main).toContainText(words.notOpened);
-      const essay = questions.nth(1);
-      await essay.scrollIntoViewIfNeeded();
+      // Each question is a row with its answer and points, one never opened
+      // too, and opens to the question as it was asked.
+      const rowOfQuestion = (number: number) =>
+        main.locator(".staff-setting", {
+          hasText: strings.marking.question(number),
+        });
+      await expect(rowOfQuestion(2)).toContainText(words.neverOpened);
+      await expect(rowOfQuestion(3)).toContainText(words.scoreOf("4", "5"));
+      await hands.open(strings.marking.question(3));
+      const essay = rowOfQuestion(3);
       await expect(essay).toContainText("Why is Mars red?");
       await expect(
         essay.getByRole("group", { name: "Why is Mars red?" }),
       ).toHaveText(ESSAY.ESSAY.base.string);
-      await expect(essay).toContainText(words.score(words.scoreOf("4", "5")));
       await expect(page.getByText(strings.unscannedFiles)).toHaveCount(0);
       // The item's key stands with what traces the score, which is closed.
       await expect(essay.getByText(words.key, { exact: true })).toBeHidden();
@@ -231,7 +231,7 @@ for (const { browserLocale, strings } of LANGUAGES) {
       );
       const essay = strings.marking.question(3);
       await signInAs(page, baseURL ?? "", await enrolledMember("results"));
-      const { heading, main, press, follow, confirm, check, expectSaid } =
+      const { heading, main, press, follow, open, confirm, check, expectSaid } =
         handsOn(page, strings, shown);
       const links = main.getByRole("link");
 
@@ -262,6 +262,7 @@ for (const { browserLocale, strings } of LANGUAGES) {
       await expectSaid(words.releasedNow(2));
       await check();
       await follow(candidates[0]?.name ?? "");
+      await open(essay);
       await expect(
         main
           .getByRole("table", { name: words.marksOf(essay) })
@@ -299,6 +300,7 @@ for (const { browserLocale, strings } of LANGUAGES) {
       await page.goto(`/examinations/${id}/results`);
       await follow(name);
       await expect(heading).toHaveText(name);
+      await open(essay);
       await expect(marks).toHaveCount(1);
       await expect(marks).toContainText(`${DISPLAY_NAME}4`);
       await check();
@@ -323,17 +325,17 @@ for (const { browserLocale, strings } of LANGUAGES) {
       // The result has the score, and the marks stay.
       await expect(heading).toHaveText(name);
       await expectSaid(words.corrected);
-      await open(words.history);
       await expect(
         main.getByRole("list", { name: words.history }).getByRole("listitem"),
       ).toContainText([
-        words.reasons.completion,
-        `${words.markedAs("4", essay)}${DISPLAY_NAME}`,
         `${words.correctedTo("5", essay)}${DISPLAY_NAME}${reason}`,
+        `${words.markedAs("4", essay)}${DISPLAY_NAME}`,
+        words.revisions.completion,
       ]);
       await expect(
-        page.getByText(words.score(words.scoreOf("5", "12"))),
-      ).toBeVisible();
+        main.getByRole("list", { name: words.candidateReads }),
+      ).toContainText(words.scoreOf("5", "12"));
+      await open(essay);
       await expect(marks).toHaveCount(1);
       await expect(marks).toContainText(`${DISPLAY_NAME}4`);
       await expect(
@@ -390,10 +392,9 @@ for (const { browserLocale, strings } of LANGUAGES) {
       await expect(row).toContainText(words.scoreOf("5", "12"));
       await check();
       await follow(first?.name ?? "");
-      await hands.open(words.history);
       await expect(
         main.getByRole("list", { name: words.history }),
-      ).toContainText(words.reasons.rescored);
+      ).toContainText(words.revisions.rescored);
     });
   });
 }

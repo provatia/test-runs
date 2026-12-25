@@ -42,19 +42,49 @@ Where a staff member can save files a candidate gave, the staff interface SHALL 
 - **WHEN** an administrator opens the result of a candidate who uploaded nothing
 - **THEN** nothing is said of viruses
 
+### Requirement: Results counted by what is left to do
+The results of an examination SHALL say how many are to release, how many are not final, and how many are released, and, while it is open and staff release its results, that they can be released once it is closed.
+
+#### Scenario: Results released as each candidate ends
+- **WHEN** an administrator opens the results of an open examination that releases each result as its candidate ends, 3 of which are released
+- **THEN** the screen says that 3 are released, and nothing of a release once the examination is closed
+
+### Requirement: What the candidate reads comes first
+The result of an attempt SHALL first show what its candidate reads of it: each score with its greatest value, one still awaited said to be so, and the rank where candidates read theirs. A staff member with `results:write` SHALL be able to change a score from outside the test there. The scores of the test that candidates do not read SHALL stand last, apart from these.
+
+#### Scenario: Candidate who asks what they scored
+- **WHEN** an administrator opens the released result of a candidate who has 360 of 500 in `SKB`, 450 of 550 in `SKD`, given from outside the test, and the rank 12 of 500, which candidates read
+- **THEN** "360 of 500", "450 of 550" with the control that changes it, and "12 of 500" stand first
+
 ### Requirement: Results are read by a person
-The result of an attempt SHALL show each question as the candidate was asked it, with the answer they gave, what it earned of the greatest score where one is declared, and, where a person marked it, the marks. A question SHALL be named by its number in the test, or by its title in a test that may give each candidate its questions in an order of its own, wherever the staff interface names one; its identifiers SHALL be shown only where a score is traced.
+The result of an attempt SHALL list each question it was given under the number the candidate saw, with their answer, the right one, and what it earned of the greatest score, one never opened too, so that the points add up. Above them it SHALL say how many are right and how many were never opened, with what those were worth. A question opened SHALL lead to it as the candidate saw it, with the marks where a person gave them. Identifiers SHALL be shown only where a score is traced.
+
+#### Scenario: Points that add up
+- **WHEN** an administrator opens the result of a candidate who answered the first of three questions, worth 5 points each, right, chose B in the second, where C is right, and never opened the third
+- **THEN** "1 of 3 right. 1 was never opened, worth 5 points." stands above "5 of 5", "Answered B. C is right." with "0 of 5", and "Never opened." with "0 of 5"
+
+#### Scenario: Results role before the close
+- **WHEN** a staff member holding only the results role opens a result before its examination is closed
+- **THEN** each question says what it earned, none its answer, and the screen says that the answers can be read once the examination is closed
 
 #### Scenario: Parent who asks about a score
 - **WHEN** an administrator opens the result of a candidate whose essay, the third question, was marked 4 of 5
 - **THEN** "Question 3" stands with the essay's question, the candidate's text, and the score 4 of 5, without the item's key
 
 ### Requirement: How a result came about
-The result of an attempt SHALL say how it came about, in order of time: when the attempt was completed, who gave each mark and who corrected it, with the reason, when it was rescored, and who released it; and SHALL lead a staff member with `invigilation:read` to what happened while the candidate wrote.
+The result of an attempt SHALL say how it came about, the latest first: when it was completed, and with which version of a test, who gave each mark and who corrected it, who gave or changed each score from outside the test, each with the reason, when it was rescored, and who released it; and SHALL lead who has `invigilation:read` to what happened while the candidate wrote. A change of a score SHALL name the value before and after, and those of the scores candidates read that it changed.
 
 #### Scenario: Parent who asks who decided
 - **WHEN** an administrator opens how a result came about, whose essay a marker marked 4 and a colleague corrected to 5, and which is released
-- **THEN** the marker stands with the mark 4, and the colleague after them with the score 5 and the reason, and who released it, each with the time
+- **THEN** who released it stands first, then the colleague with the score 5 and the reason, then the marker with the mark 4, and last the end of the attempt with "Biology XII, version 4", each with the time
+
+#### Scenario: Score changed after the release
+- **WHEN** an administrator opens how a result came about, whose score "SKD" a colleague gave as 350 and, after the release, as 450 with the reason "Typed wrong"
+- **THEN** the change from 350 to 450 stands first, with the colleague, the reason, and the final score from 28.455 to 35.727, then who released the result, and then the score 350 with the colleague
+
+#### Scenario: Scores over all candidates computed again
+- **WHEN** an administrator opens how a result came about, whose cohort scores were computed twice, the second time after another candidate was withdrawn
+- **THEN** both stand with their time, the second with "Penalaran Umum" from 541.29 to 548.02
 
 ### Requirement: Terminated attempts are said
 Each list of results SHALL say of an attempt that a request terminated that it was ended for misconduct, which is why its entry has no rank (`specs/platform/ranks` "No rank of a terminated attempt") and no score report.
@@ -88,8 +118,8 @@ The results of an examination SHALL say in how many of them a rescoring left a s
 - **WHEN** a rescoring left the score of one of two candidates, and an administrator opens the results of the examination and chooses those that kept a score
 - **THEN** the results say that 1 kept a score, the row of that candidate alone says so, and it alone is shown once chosen
 
-### Requirement: Score a CAT engine left out
-The result of an attempt that awaits a score its CAT engine left out SHALL name the score, and SHALL offer a staff member who may release results to give it a value, for which it says the range, or to go without it. Each such score SHALL stay to be changed there.
+### Requirement: Score from outside the test
+The result of an attempt that awaits a score from outside the test, as one its CAT engine left out, SHALL name the score, and SHALL offer a staff member with `results:write` to give it a value, for which it says the range, or to go without it. Each such score SHALL stay to be changed there, for which it SHALL ask the reason once the result is released.
 
 #### Scenario: Ability the CAT engine left out
 - **WHEN** an administrator opens a result that awaits "Ability", from -4 to 4, enters 5, then 0.7, and later goes without it

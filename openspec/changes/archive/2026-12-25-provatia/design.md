@@ -820,7 +820,7 @@ An item is read as a question, written back, and the two models are compared. Wh
 | A text carries a script, an event handler, or a scripting URL to candidates | The library refuses them in every document (`specs/qti/content-model` "Markup restricted to the QTI HTML subset"), and the question admits less still |
 | A picture is a document that runs | Files are recognised by their bytes; pictures are JPEG or PNG and are encoded anew, one at a time in an instance and within 96 MiB, by the size their header states; the kernel sends files with a sandbox policy |
 | A photograph tells where it was taken | Encoding anew leaves the metadata out. Of a sound and a video it is kept, and the staff guide says so |
-| Questions are read before the examination | `content:read` is held by authors and administrators alone; a preview is opened by a token given to whoever started it; the browser forgets unsent questions at the sign-out |
+| Questions are read before the examination | `content:read` is held by authors and administrators alone, and staff who release results read the questions of a result once its examination is closed; a preview is opened by a token given to whoever started it; the browser forgets unsent questions at the sign-out |
 | A question is changed under an examination | Examinations pin versions; a correction reaches one only by a rescoring, which needs `results:write` |
 | Nobody knows who changed a right answer | `content.write` names the actor and the version, and versions are immutable |
 
@@ -1207,7 +1207,7 @@ stateDiagram-v2
 - A taken response is reserved for 30 minutes, a time chosen, so two markers never hold one, and an abandoned one returns to the queue.
 - Marks stay in the assessment platform until a response is settled; the kernel then receives one score per outcome, with the response's identifier as the scorer identifier, and its result stays `pending_external_scoring` meanwhile, which is true for every other client.
 - With two marks, the tolerance and the resolution of `specs/platform/marking` "Resolution of two marks" settle what they can; a mean an integer outcome cannot hold goes to adjudication, since the kernel refuses a value of another base type. Any marker who gave neither mark adjudicates.
-- Whether a candidate reads the comment of the mark that settled their response is the examination's choice, off at first, and may change at any time. The response keeps what its marker was told as they took it, and the mark keeps it after them, so a comment written before the choice never comes with a result, whatever the examination states later.
+- Whether a candidate reads the last comment of the marks that made their score is the examination's choice, off at first, and may change at any time. Of two markers who agree, the second often writes nothing, and the comment of the first is then the one read; beside an adjudicator's score, the comments of the marks it replaced would mislead, so none of them is. The response keeps what its marker was told as they took it, and the mark keeps it after them, so a comment written before the choice never comes with a result, whatever the examination states later.
 
 *Alternative: every difference goes to adjudication.* On a scale of 0 to 10, marks a point apart would send much of an examination to a third marker.
 
@@ -1264,6 +1264,24 @@ It writes to a test outcome declared `externalMachine`, which QTI 3.0.1 allows, 
 An attempt outside the part or section a score names is written NULL, so that its result does not wait for a score it will never get. A standardised score is computed over the last completed attempt of each entry, so that a candidate counts once, and writes the scale's mean where every candidate has the same source, so that a tryout taken by one candidate can still be released. Neither owner publishes its method in full; the format sheets of UTBK SNBT and TKA mark the method each reference simulation uses as a placeholder (`specs/programmes/coverage` "Placeholder values").
 
 *Alternative: fit the item parameters from the cohort.* It needs a cohort far larger than a simulation has, and the owners do not publish how they fit theirs.
+
+#### A result says how it came about from the kernel's revisions
+
+Whoever defends a result reads each thing that made it: the end of the attempt, the marks and their corrections, a score from outside the test and each change of it, a computation of the cohort scores, a rescoring, and the release (`specs/platform/results` "What a revision changed"). The kernel keeps each revision of a result whole, and with a score from outside it who gave it and why (`specs/kernel/results` "Scores taken together"). So the assessment platform stores nothing of its own about a change: it reads the earlier revisions and tells the values before and after by comparing them, and one it did not make, such as a cohort score, is told of alike. The audit trail names the outcome that was changed and neither value, since it is read by staff who may read no result.
+
+A result has as many revisions as it had marks, corrections, and changes, and each is a request to the kernel: an examination with 40 essays gives 41. They are read as one result is opened, 8 at a time, and by no list.
+
+*Alternative: a table of the changes in the assessment platform.* It would say the same thing twice, and be empty for what another client of the kernel changed.
+
+#### Who releases results reads the questions of a result once the examination is closed
+
+A candidate who doubts a score asks whoever released it, who needs the question, the answer, and the right one to reply. So `results:release` reads them in the result of one attempt (`specs/platform/results` "Answers of a result"), from the close on, when no candidate can meet a question any more; it reads nothing of the item bank, and the audit trail names the version of the test whose key it read. The result lists every item the attempt was given, one never opened too, with its greatest score, so that the points add up to the score.
+
+The kernel gives the answers of an attempt in one request (`specs/kernel/results` "Answers of an attempt"): it alone holds the order in which a candidate saw the questions and the choices, and the items that a selection gave them and they never opened.
+
+*Alternative: `content:read` for the role Results.* It would read the questions of examinations still to come.
+
+*Alternative: the questions as the item bank holds them.* A shuffled choice has another letter there, and a question drawn from a template other numbers, than the candidate answered.
 
 #### A candidate may cancel a result, once, after seeing it
 

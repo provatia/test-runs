@@ -186,7 +186,7 @@ An examination SHALL state as `marker_comments_shown` whether its candidates rea
 - **THEN** the candidate reads the result without the comment
 
 ### Requirement: Comment of a marker
-In an examination whose `marker_comments_shown` is true, a released result SHALL give its candidate, in the order of the questions, the comment of the last mark of each settled response, where its marker was told so (`specs/platform/marking` "Marker told who reads the comment"), with the question's number where every attempt has one order, and whether a score of the response was corrected since. It SHALL give no marker, no other mark, and no reason of a correction.
+In an examination whose `marker_comments_shown` is true, a released result SHALL give its candidate, for each settled response in the order of the questions, the last comment of its marks, or the adjudicator's alone where there is one, if its marker was told so (`specs/platform/marking` "Marker told who reads the comment"), with the question's number where every attempt has one order, and whether the score was corrected since. It SHALL give no marker, other mark, or reason of a correction.
 
 #### Scenario: Essay with a comment
 - **WHEN** a marker records 4 for an essay, the third question, with the comment "Names the oxide, not how it formed.", and the result is released
@@ -195,6 +195,10 @@ In an examination whose `marker_comments_shown` is true, a released result SHALL
 #### Scenario: Comments of two markers and an adjudicator
 - **WHEN** two markers record 2 and 5 for a response, a third settles it with 4, and each writes a comment
 - **THEN** the candidate reads the third comment alone
+
+#### Scenario: Comment of the first marker alone
+- **WHEN** two markers record 4 and 4 for a response, and only the first writes a comment
+- **THEN** the candidate reads it
 
 #### Scenario: Score corrected after the comment
 - **WHEN** an administrator corrects the score 3 of a released result to 4, with a reason

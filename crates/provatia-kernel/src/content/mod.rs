@@ -64,6 +64,8 @@ use uuid::Uuid;
 use crate::api::problem::{ApiError, Invalid};
 use crate::id::{ContentId, RootId};
 
+pub(crate) use item_summary::SCORE;
+
 /// A root and a path within it.
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub(crate) struct Location {

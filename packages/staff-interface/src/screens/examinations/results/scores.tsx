@@ -1,0 +1,136 @@
+/**
+ * The scores of a result. Those the candidate reads come first, with their
+ * rank, since who answers a candidate looks for them; the others of the test
+ * stand apart. A score from outside the test is changed beside it.
+ */
+import type {
+  CandidateOutcome,
+  Examination,
+  ResultOfOneAttempt,
+  Scope,
+} from "@provatia/platform-client";
+import { type ReactNode, useState } from "react";
+
+import { Button, Modal, Row, Rows } from "../../../components/index.ts";
+import { useLanguage } from "../../../locales/localization.tsx";
+import { examinationsStrings } from "../../../locales/part-strings.ts";
+import { type EngineOutcome, OutcomeForm } from "./engine-outcomes.tsx";
+import { shownValue } from "./values.tsx";
+
+/** A line of the list: a score, or the rank. */
+interface Line {
+  readonly id: string;
+  readonly name: string;
+  readonly value: string;
+  /** The score from outside the test it is, where it may be changed. */
+  readonly changeable?: EngineOutcome | undefined;
+}
+
+/** The scores of `result`, those its candidate reads or the others. */
+export function Scores({
+  areRead,
+  result,
+  examination,
+  scopes,
+  onChanged,
+}: {
+  readonly areRead: boolean;
+  readonly result: ResultOfOneAttempt;
+  /** The examination, once it is read. */
+  readonly examination: Examination | undefined;
+  readonly scopes: readonly Scope[];
+  readonly onChanged: () => void;
+}): ReactNode {
+  const words = examinationsStrings.useStrings().results;
+  const language = useLanguage();
+  const number = new Intl.NumberFormat(language);
+  const [changing, setChanging] = useState<Line>();
+  const { candidate_outcomes: read, engine_outcomes: fromOutside } = result;
+  const mayChange =
+    scopes.includes("results:write") && result.status !== "cancelled";
+  const scores: readonly CandidateOutcome[] = areRead
+    ? read
+    : result.outcomes.filter(
+        ({ identifier }) => !read.some((one) => one.identifier === identifier),
+      );
+  const lines = scores.map(({ identifier, label, value, maximum }): Line => {
+    const outside = fromOutside.find((one) => one.identifier === identifier);
+    const shown = shownValue(value, language, words);
+    return {
+      id: identifier,
+      name:
+        label ??
+        outside?.label ??
+        (identifier === "SCORE" ? words.total : identifier),
+      value:
+        shown === undefined
+          ? outside === undefined || outside.awaited
+            ? words.awaited
+            : words.noValue
+          : maximum === undefined
+            ? shown
+            : words.scoreOf(shown, number.format(maximum)),
+      changeable: mayChange && outside?.awaited === false ? outside : undefined,
+    };
+  });
+  const { rank } = result;
+  if (rank && examination?.rank?.shown_to_candidates === areRead) {
+    lines.push({
+      id: "rank",
+      name: words.rank,
+      value: words.scoreOf(
+        number.format(rank.rank),
+        number.format(rank.ranked),
+      ),
+    });
+  }
+  if (lines.length === 0) {
+    return null;
+  }
+  const label = !areRead
+    ? words.otherScores
+    : examination?.candidates_read === "nothing"
+      ? words.scores
+      : words.candidateReads;
+  const close = () => setChanging(undefined);
+  return (
+    <section className="staff-section">
+      <h2>{label}</h2>
+      <Rows<Line> label={label} rows={lines} rowKey={({ id }) => id}>
+        {(line) => (
+          <Row
+            title={line.name}
+            value={line.value}
+            actions={
+              line.changeable === undefined ? undefined : (
+                <Button
+                  variant="text"
+                  label={words.engine.changeOf(line.name)}
+                  onPress={() => setChanging(line)}
+                >
+                  {words.engine.change}
+                </Button>
+              )
+            }
+          />
+        )}
+      </Rows>
+      {changing?.changeable === undefined ? null : (
+        <Modal title={words.engine.changeOf(changing.name)} onCancel={close}>
+          <p>{words.engine.changeConsequence}</p>
+          <OutcomeForm
+            attempt={result.attempt}
+            outcome={changing.changeable}
+            name={changing.name}
+            isReleased={result.released_at !== undefined}
+            onGiven={() => {
+              close();
+              onChanged();
+            }}
+            onCancel={close}
+          />
+        </Modal>
+      )}
+    </section>
+  );
+}

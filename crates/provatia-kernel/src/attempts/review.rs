@@ -11,7 +11,6 @@ use axum::extract::rejection::PathRejection;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use provatia_api::member;
-use provatia_qti::binding::to_json;
 use provatia_qti::pnp::PnpDocument;
 use provatia_qti::{Identifier, TestFeedbackAccess};
 use provatia_qti_runtime::{Feedback, ItemControl};
@@ -342,23 +341,9 @@ impl Reviewed<'_> {
         catalogs: Catalogs<'_>,
     ) -> Result<ReviewedItem, ApiError> {
         let (content, session) = self.attempt.item(&planned.key)?;
-        let solution = (self.solutions && control.show_solution)
-            .then(|| session.solution(content))
+        let correct_responses = (self.solutions && control.show_solution)
+            .then(|| recorded::correct_responses(content, &session))
             .flatten();
-        let correct_responses = solution.map(|solution| {
-            content
-                .item()
-                .response_declarations
-                .iter()
-                .filter_map(|declaration| {
-                    let value = solution.get(&declaration.identifier)?;
-                    Some((
-                        declaration.identifier.clone(),
-                        to_json(value, declaration.cardinality),
-                    ))
-                })
-                .collect()
-        });
         Ok(ReviewedItem {
             item: planned.key.to_string(),
             number: *numbers.start(),

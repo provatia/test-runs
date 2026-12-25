@@ -255,7 +255,7 @@ export const INDONESIAN: typeof ENGLISH = {
       "Siapa pun yang tahu alamatnya dapat membaca hasil yang sudah dirilis menurut nomor ujian, tanpa nama. Baris yang muncul tak lama setelah orang yang dikenal selesai dapat menunjukkan milik siapa baris itu.",
     commentsShown: "Peserta membaca komentar penilai",
     commentsDescription:
-      "Bersama hasil yang sudah dirilis: komentar dari nilai yang menentukan tiap jawaban. Penilai diberi tahu di samping kolom komentarnya. Komentar yang ditulis saat pilihan ini mati tidak pernah menyertai hasil.",
+      "Bersama hasil yang sudah dirilis: komentar terakhir dari nilai yang menentukan tiap skor. Penilai diberi tahu di samping kolom komentarnya. Komentar yang ditulis saat pilihan ini mati tidak pernah menyertai hasil.",
     scoreReports: "Laporan skor",
     reportsIssued: "Terbitkan setiap hasil final sebagai laporan skor",
     reportsDescription:
@@ -464,6 +464,7 @@ export const INDONESIAN: typeof ENGLISH = {
       "Belum ada jawaban untuk dinilai di sini. Jawaban masuk setelah peserta selesai.",
     items: "Soal",
     question: (number) => `Soal ${String(number)}`,
+    questions: (first, last) => `Soal ${String(first)} sampai ${String(last)}`,
     ofItem: (action, question) => `${action}: ${question}`,
     takes: { mark: "Nilai", adjudication: "Putuskan" },
     left: (count) => `Tinggal ${shown(count)}.`,
@@ -829,6 +830,13 @@ export const INDONESIAN: typeof ENGLISH = {
     completed: (time) => `Selesai: ${time}.`,
     releasedAt: (time) => `Dirilis: ${time}.`,
     notReleased: "Belum dirilis.",
+    candidateReads: "Yang dibaca peserta",
+    scores: "Skor",
+    otherScores: "Skor yang tidak dibaca peserta",
+    awaited: "Menunggu skor",
+    rank: "Peringkat",
+    yes: "Ya",
+    no: "Tidak",
     outcomes: "Variabel",
     history: "Bagaimana hasil ini terjadi",
     markedAs: (mark, question) =>
@@ -839,18 +847,47 @@ export const INDONESIAN: typeof ENGLISH = {
         : `${question} dikoreksi menjadi ${score}`,
     wasReleased: "Dirilis",
     whileWriting: "Yang terjadi selama mengerjakan",
-    reasons: {
+    revisions: {
       completion: "Selesai mengerjakan",
-      external_score: "Skor ditambahkan",
-      external_score_corrected: "Skornya dikoreksi",
+      cohort_scores: "Skor kohort dihitung",
       rescored: "Ujiannya dihitung ulang",
     },
+    scoreGiven: (name, before, after) =>
+      after === undefined
+        ? `${name} ditiadakan`
+        : before === undefined
+          ? `${name} ${after} dimasukkan`
+          : `${name} diubah dari ${before} menjadi ${after}`,
+    scoreBecame: (name, before, after) =>
+      after === undefined
+        ? `${name} tidak ada lagi`
+        : before === undefined
+          ? `${name} ${after}`
+          : `${name} ${before} menjadi ${after}`,
+    total: "Total",
+    withTest: (title, version) =>
+      `Dengan tes ${title}, versi ${String(version)}`,
     items: "Soal",
-    noItems: "Tidak ada soal yang dilihat.",
-    notOpened: "Soal yang nomornya tidak ada di sini tidak dibuka peserta.",
-    item: "Soal",
+    noItems: "Tidak ada soal yang dibuka.",
+    rightCount: (right, count) => `${shown(right)} dari ${shown(count)} benar.`,
+    neverOpenedCount: (count, points) =>
+      `${shown(count)} tidak pernah dibuka${points === 0 ? "" : `, seharga ${shown(points)} poin`}.`,
+    answersAfterClose: "Soal dan jawabannya bisa dibaca setelah ujian ditutup.",
+    answered: (isRight, given, right) =>
+      given === undefined || right === undefined
+        ? isRight
+          ? "Benar."
+          : "Tidak benar."
+        : isRight
+          ? `Jawabannya ${given}, benar.`
+          : `${given === "" ? "Tidak dijawab" : `Jawabannya ${given}`}, yang benar ${right}.`,
+    neverOpened: "Tidak pernah dibuka.",
+    points: (points) => `${shown(points)} poin`,
+    rightAnswer: "Jawaban yang benar",
+    inItemBank: (version) =>
+      `Soal ini di kumpulan soal, versi ${String(version)}`,
     trace: "Cara skornya dihitung",
-    key: "Kunci di tes",
+    key: "Pengenal di tes",
     duration: "Lamanya",
     responses: "Jawaban",
     comment: "Catatan peserta",
@@ -886,7 +923,7 @@ export const INDONESIAN: typeof ENGLISH = {
     engine: {
       heading: "Skor yang belum masuk",
       awaited: (names) =>
-        `Mesin CAT tidak memberikan ${names}. Hasil ini belum final sampai semuanya diisi atau ditiadakan.`,
+        `Hasil ini menunggu ${names}, dan belum final sampai semuanya diisi atau ditiadakan.`,
       rule: (isWhole, minimum, maximum) =>
         `Isi ${isWhole ? "bilangan bulat" : "angka"}${
           minimum === undefined
@@ -903,7 +940,8 @@ export const INDONESIAN: typeof ENGLISH = {
       leaveOutOf: (name) => `Tiadakan, ${name}`,
       isGiven: (name) => `${name} sudah punya skor.`,
       isLeftOut: (name) => `Hasil ini tanpa ${name}.`,
-      change: "Ubah skor dari mesin CAT",
+      change: "Ubah",
+      changeOf: (name) => `Ubah ${name}`,
       changeConsequence:
         "Skor baru menggantikan yang sekarang. Bila hasilnya sudah dirilis, peserta langsung melihatnya.",
     },

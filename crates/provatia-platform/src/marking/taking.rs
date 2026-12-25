@@ -10,7 +10,7 @@ use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use provatia_api::text::check_one_line;
 use provatia_api::{fingerprint, from_path};
-use provatia_kernel_client::{BaseType, ContentDescription, QtiValue};
+use provatia_kernel_client::{BaseType, ContentDescription, QtiValue, RoleView};
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 use sqlx::PgConnection;
@@ -199,7 +199,7 @@ async fn shown(
     let client = kernel::client_in(state, &mut transaction, organization).await?;
     transaction.commit().await?;
     let item = client
-        .get_result_item(&held.attempt, &held.key)
+        .get_result_item(&held.attempt, &held.key, RoleView::Scorer)
         .await
         .map_err(|error| kernel::failure(&error))?;
     let (scored, described) = scored_item(state, &client, organization, held).await?;
@@ -448,7 +448,7 @@ pub(crate) async fn get_file(
     let marker = authenticated.staff_actor();
     let held = taken_by(&state, organization, response, marker).await?;
     let item = client
-        .get_result_item(&held.attempt, &held.key)
+        .get_result_item(&held.attempt, &held.key, RoleView::Scorer)
         .await
         .map_err(|error| kernel::failure(&error))?;
     let named = provatia_kernel_client::FileId::from(file.to_string());

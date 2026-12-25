@@ -34,7 +34,7 @@ export function Marks({
   /** The names of those who act, by identifier, as far as they are known. */
   readonly names: ReadonlyMap<string, string>;
   /** The level of the headings, one below that of what holds them. */
-  readonly heading: "h2" | "h4";
+  readonly heading: "h2" | "h3";
 }): ReactNode {
   const words = examinationsStrings.useStrings().results;
   const language = useLanguage();

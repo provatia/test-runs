@@ -5,7 +5,7 @@
 
 use std::fmt::Write as _;
 
-use provatia_kernel_client::{AttemptId, QtiValue};
+use provatia_kernel_client::{AttemptId, QtiValue, RoleView};
 use provatia_platform::id::{EntryId, OrganizationId};
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
@@ -172,7 +172,7 @@ async fn outcomes_of(published: &Published, entry: EntryId) -> [Option<QtiValue>
     as_candidate(Method::POST, &["end"], None).await;
     let read = published
         .kernel
-        .get_result_item(&AttemptId::from(attempt.to_owned()), "I1")
+        .get_result_item(&AttemptId::from(attempt.to_owned()), "I1", RoleView::Scorer)
         .await
         .expect("the item's result");
     ["ROOM", "GROUP"].map(|outcome| read.outcomes.get(outcome).cloned())

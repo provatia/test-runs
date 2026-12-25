@@ -208,7 +208,7 @@ export function ExaminationResults({
       />
     );
   }
-  const { state, title } = examination.value;
+  const { state, title, results_released: releasedBy } = examination.value;
   const { not_final: notFinal, released, results: resultCount } = counts.value;
   const releases = scopes.includes("results:release") && state === "closed";
   const toRelease = isChoosing
@@ -225,7 +225,9 @@ export function ExaminationResults({
             ...(final.length === 0 ? [] : [words.readyCount(final.length)]),
             ...(notFinal === 0 ? [] : [words.notFinalCount(notFinal)]),
             ...(released === 0 ? [] : [words.releasedCount(released)]),
-            ...(state === "published" ? [words.releasedOnceClosed] : []),
+            ...(state === "published" && releasedBy === "by_staff"
+              ? [words.releasedOnceClosed]
+              : []),
           ].join(" ")}
         </p>
       }

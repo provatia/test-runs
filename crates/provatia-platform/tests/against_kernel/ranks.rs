@@ -109,6 +109,9 @@ async fn a_result_final_while_the_rank_is_being_changed_is_ranked() {
         .map(|entry| &entry["rank"]["ranked"])
         .collect();
     assert_eq!(ranked, [&json!(2), &json!(2)]);
+    let path = format!("/v1/attempts/{}/result", sessions[0].1);
+    let result = published.instance.read(&path, &administrator).await;
+    assert_eq!(result["rank"], of_entry(&published, &listed, 0)["rank"]);
 }
 
 /// The results of the entry at `position` among `listed`, those of

@@ -35,6 +35,7 @@ pub(crate) use visibility::Visibility;
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
+use labels::LabelledChoice;
 use provatia_qti::{
     AssessmentItem, BaseType, Cardinality, ExternalScored, Identifier, InteractionKind, Single,
     VariableValue, enumeration,
@@ -495,12 +496,33 @@ impl ItemSession {
     #[must_use]
     pub fn chosen_labels(&self, content: &ItemContent) -> Option<Vec<String>> {
         let labelled = content.labelled_choice()?;
+        self.labels(content, labelled, self.responses.get(&labelled.response))
+    }
+
+    /// The labels of the choices of the correct response, as
+    /// [`ItemSession::chosen_labels`] gives those chosen; `None` also for an
+    /// item without a correct response, and before the session is closed.
+    #[must_use]
+    pub fn correct_labels(&self, content: &ItemContent) -> Option<Vec<String>> {
+        let labelled = content.labelled_choice()?;
+        let correct = self.solution(content)?.remove(&labelled.response)?;
+        (!correct.is_null())
+            .then(|| self.labels(content, labelled, Some(&correct)))
+            .flatten()
+    }
+
+    /// The labels of the choices `value` holds, of the choice interaction
+    /// `labelled` of `content`, in the order the session presents them.
+    fn labels(
+        &self,
+        content: &ItemContent,
+        labelled: &LabelledChoice,
+        value: Option<&VariableValue>,
+    ) -> Option<Vec<String>> {
         let order = self.choice_orders.get(&labelled.response)?;
         let hidden = self.hidden_choices(content);
         let hidden = hidden.get(&labelled.response);
-        let chosen: BTreeSet<&Identifier> = self
-            .responses
-            .get(&labelled.response)
+        let held: BTreeSet<&Identifier> = value
             .into_iter()
             .flat_map(VariableValue::singles)
             .filter_map(|single| match single {
@@ -513,7 +535,7 @@ impl ItemSession {
                 .iter()
                 .filter(|choice| hidden.is_none_or(|hidden| !hidden.contains(*choice)))
                 .enumerate()
-                .filter(|(_, choice)| chosen.contains(choice))
+                .filter(|(_, choice)| held.contains(choice))
                 .map(|(place, _)| labelled.label(place))
                 .collect(),
         )

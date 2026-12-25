@@ -271,7 +271,7 @@ export const ENGLISH = {
       "Anyone with the address reads the released results by entry number, without names. A row that appears soon after a known person finishes can tell whose it is.",
     commentsShown: "Candidates read the marker's comment",
     commentsDescription:
-      "With their released result: that of the mark which settled each response. The marker is told so beside the comment. One written while this is off never comes with a result.",
+      "With their released result: the last comment of the marks that made each score. The marker is told so beside the comment. One written while this is off never comes with a result.",
     scoreReports: "Score reports",
     reportsIssued: "Issue each final result as a score report",
     reportsDescription:
@@ -483,6 +483,8 @@ export const ENGLISH = {
       "No answer is here to mark. Answers come once candidates have finished.",
     items: "Questions",
     question: (number: number) => `Question ${String(number)}`,
+    questions: (first: number, last: number) =>
+      `Questions ${String(first)} to ${String(last)}`,
     ofItem: (action: string, question: string) => `${action}: ${question}`,
     takes: { mark: "Mark", adjudication: "Decide" },
     left: (count: number) => `${shown(count)} left.`,
@@ -855,6 +857,13 @@ export const ENGLISH = {
     completed: (time: string) => `Finished: ${time}.`,
     releasedAt: (time: string) => `Released: ${time}.`,
     notReleased: "Not released.",
+    candidateReads: "What the candidate reads",
+    scores: "Scores",
+    otherScores: "Scores the candidate does not read",
+    awaited: "Waits for a score",
+    rank: "Rank",
+    yes: "Yes",
+    no: "No",
     outcomes: "Variables",
     history: "How this result came about",
     markedAs: (mark: string, question: string) =>
@@ -865,18 +874,49 @@ export const ENGLISH = {
         : `${question} corrected to ${score}`,
     wasReleased: "Released",
     whileWriting: "What happened while they wrote",
-    reasons: {
+    revisions: {
       completion: "Finished",
-      external_score: "A score was added",
-      external_score_corrected: "A score was corrected",
+      cohort_scores: "Cohort scores computed",
       rescored: "The examination was rescored",
     },
+    scoreGiven: (name: string, before?: string, after?: string) =>
+      after === undefined
+        ? `${name} left out`
+        : before === undefined
+          ? `${name} entered: ${after}`
+          : `${name} changed from ${before} to ${after}`,
+    scoreBecame: (name: string, before?: string, after?: string) =>
+      after === undefined
+        ? `${name}: no value any more`
+        : before === undefined
+          ? `${name}: ${after}`
+          : `${name}: from ${before} to ${after}`,
+    total: "Total",
+    withTest: (title: string, version: number) =>
+      `With the test ${title}, version ${String(version)}`,
     items: "Questions",
-    noItems: "They saw no question.",
-    notOpened: "They did not open the questions whose numbers are missing.",
-    item: "Question",
+    noItems: "They opened no question.",
+    rightCount: (right: number, count: number) =>
+      `${shown(right)} of ${shown(count)} right.`,
+    neverOpenedCount: (count: number, points: number) =>
+      `${count === 1 ? "1 was" : `${shown(count)} were`} never opened${points === 0 ? "" : `, worth ${counted(points, "point")}`}.`,
+    answersAfterClose:
+      "The questions and their answers can be read once the examination is closed.",
+    answered: (isRight: boolean, given?: string, right?: string) =>
+      given === undefined || right === undefined
+        ? isRight
+          ? "Right."
+          : "Not right."
+        : isRight
+          ? `Answered ${given}, right.`
+          : `${given === "" ? "Not answered" : `Answered ${given}`}. ${right} is right.`,
+    neverOpened: "Never opened.",
+    points: (points: number) => counted(points, "point"),
+    rightAnswer: "The right answer",
+    inItemBank: (version: number) =>
+      `This question in the item bank, version ${String(version)}`,
     trace: "How it was scored",
-    key: "Key in the test",
+    key: "Identifier in the test",
     duration: "Time spent",
     responses: "Answer",
     comment: "What the candidate noted",
@@ -912,7 +952,7 @@ export const ENGLISH = {
     engine: {
       heading: "Score that did not arrive",
       awaited: (names: string) =>
-        `The CAT engine did not give ${names}. The result is not final until each has a value, or is left out.`,
+        `The result waits for ${names}. It is not final until each has a value, or is left out.`,
       rule: (isWhole: boolean, minimum?: string, maximum?: string) =>
         `Enter ${isWhole ? "a whole number" : "a number"}${
           minimum === undefined
@@ -929,7 +969,8 @@ export const ENGLISH = {
       leaveOutOf: (name: string) => `Go without it, ${name}`,
       isGiven: (name: string) => `${name} has its score.`,
       isLeftOut: (name: string) => `The result goes without ${name}.`,
-      change: "Change a score of the CAT engine",
+      change: "Change",
+      changeOf: (name: string) => `Change ${name}`,
       changeConsequence:
         "The new score takes the place of the one now. If the result is released, the candidate sees it at once.",
     },

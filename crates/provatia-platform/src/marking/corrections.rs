@@ -40,7 +40,7 @@ use crate::records::{self, Actor, AuditRecord, StaffActor};
 use crate::state::ApiState;
 
 /// The characters a correction's reason holds at most.
-pub(crate) const MAX_REASON_CHARACTERS: usize = 2_000;
+const MAX_REASON_CHARACTERS: usize = 2_000;
 
 /// A correction to insert.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -231,6 +231,7 @@ pub(crate) async fn supply(
             &response.attempt,
             &SupplyScores {
                 scorer: &response.id.to_string(),
+                explanation: None,
                 scores: &[OutcomeScore {
                     key: Some(&response.key),
                     outcome,
@@ -364,14 +365,17 @@ struct CorrectScore {
     reason: String,
 }
 
+/// Reads why a score is changed.
+pub(crate) fn reason(value: &Value) -> Result<String, String> {
+    member::lines(value, MAX_REASON_CHARACTERS)
+}
+
 impl CorrectScore {
     /// The request `members` hold.
     fn read(mut members: Members<ApiError>) -> Result<Self, ApiError> {
         let outcome = members.required("outcome", member::string);
         let value = members.required("value", |value| Ok(value.clone()));
-        let reason = members.required("reason", |value| {
-            member::lines(value, MAX_REASON_CHARACTERS)
-        });
+        let reason = members.required("reason", reason);
         members.finish(
             outcome
                 .zip(value)

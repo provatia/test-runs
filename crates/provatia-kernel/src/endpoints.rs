@@ -166,6 +166,7 @@ fn endpoints() -> OpenApiRouter<Instance> {
         .routes(routes!(attempts::result::get_revision))
         .routes(routes!(attempts::result::listing::list))
         .routes(routes!(attempts::result::views::get_item))
+        .routes(routes!(attempts::result::answers::get))
         .routes(routes!(attempts::files::download))
         .routes(routes!(events::list))
         .routes(routes!(tenancy::tenants::get_tenant))

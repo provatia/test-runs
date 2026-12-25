@@ -588,7 +588,7 @@ A response stays yours until the time shown, "Yours until …". A mark recorded 
 
 Administrators and the role **Results**. On the examination's page, press **Results**. The lead says how many are to release, how many are not final yet, and how many are released.
 
-With the role **Results** alone you read, download, release, and [withdraw](#withdraw-a-result). You see the score and the marks of each question, and neither the question nor the answer. What changes or computes a score below is an administrator's.
+With the role **Results** alone you read, download, release, and [withdraw](#withdraw-a-result). You see the score and the marks of each question and, once the examination is closed, the questions of a result with their answers, without the item bank. What changes or computes a score below is an administrator's.
 
 ### Release
 
@@ -603,11 +603,17 @@ Where the settings say **As soon as they end**, each result is released as its c
 
 ### Read one result
 
-Press a candidate's name. The result shows each question as the candidate was asked it, their answer, and its score, with **How this result came about**: when they finished, each mark, each correction, and the release.
+Press a candidate's name. The page answers a candidate who asks about their score, from the top down:
+
+1. **What the candidate reads**: their scores, each with its greatest value, and their rank, where candidates read it. A score that is still awaited says so.
+2. **How this result came about**, the latest first: who released it, each mark, each correction, and each score from outside the test, with who gave or changed it, why, and what became of the scores, and when the candidate finished, with which version of the test.
+3. **Questions**: each with the answer given, the right one, and its points. A question the candidate never opened stands there too, so that the points add up. Press a question to see it as the candidate saw it.
 
 ### Give a score that did not arrive
 
-The CAT engine of an adaptive test may leave out a score it should give. The result then says "Waits for a score of the test", and is not released. Open the result. Under **Score that did not arrive**, enter it, and press **Give this score**, or press **Go without it** when there is none. Later, **Change a score of the CAT engine** puts a wrong one right.
+The CAT engine of an adaptive test may leave out a score it should give. The result then says "Waits for a score of the test", and is not released. Open the result. Under **Score that did not arrive**, enter it, and press **Give this score**, or press **Go without it** when there is none.
+
+Later, **Change** beside the score puts a wrong one right. Once the result is released, enter **Why** too: whoever defends the result reads it under **How this result came about**.
 
 ### When a section was cut short
 
@@ -615,7 +621,7 @@ A CAT engine that fails for 10 minutes ends its section early, and the candidate
 
 ### Correct a score
 
-For an appeal that is upheld, of a question a marker marked. On the result, press **Correct the score of …** under the question. Enter the **New score** and **Why**, and press **Correct the score**. The marks stay. A released result changes at once.
+For an appeal that is upheld, of a question a marker marked. On the result, press the question, and then **Correct the score of …**. Enter the **New score** and **Why**, and press **Correct the score**. The marks stay. A released result changes at once.
 
 ### Withdraw a result
 

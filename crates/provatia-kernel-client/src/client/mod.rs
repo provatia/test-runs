@@ -58,9 +58,9 @@ pub use self::events::{
 };
 use self::repeats::Repeats;
 pub use self::results::{
-    AttemptResult, ItemProcessing, ItemScores, LeftOut, LeftOutReason, OutcomeScore,
+    AttemptResult, ItemAnswer, ItemProcessing, ItemScores, LeftOut, LeftOutReason, OutcomeScore,
     PresentedStimulus, QtiValue, RecordedItem, ResultItem, ResultQuery, ResultStatus,
-    RevisionReason, ScoredItem, SupplyScores,
+    RevisionChange, RevisionReason, RoleView, ScoredItem, ScoredOutcome, SupplyScores,
 };
 use crate::connection::{ApiCredential, KernelUrl};
 use crate::error::{Problem, RequestError};

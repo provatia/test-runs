@@ -135,7 +135,7 @@ Not in this change:
 | `platform/admission` | Entry by access code, waiting, admission and readmission, the start and its start code, and the one usable candidate session token |
 | `platform/invigilation` | Observing and intervening in the attempts of an examination and their breaks, incidents, and the report of an examination |
 | `platform/marking` | Marking by item, blind, with one or two markers, tolerance, and adjudication |
-| `platform/results` | Results as staff read them, an outcome that a CAT engine left out, and the export |
+| `platform/results` | Results as staff read them, a score from outside the test, and the export |
 | `platform/results-release` | When results reach the candidates, what a candidate reads, and cancelling a result |
 | `platform/rescoring` | An examination scored again with another version of a question |
 | `platform/ranks` | The ranks of an examination's entries, and their cut |

@@ -620,6 +620,7 @@ async fn a_score_corrected_in_an_event_deleted_since_is_kept() {
         let value = QtiValue(json!({ "base": { "float": score } }));
         let supplied = SupplyScores {
             scorer: "another client",
+            explanation: None,
             scores: &[OutcomeScore {
                 key: Some("ESSAY"),
                 outcome: "SCORE",

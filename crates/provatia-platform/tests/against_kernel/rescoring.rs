@@ -4,6 +4,7 @@
 
 use std::time::Duration;
 
+use provatia_kernel_client::RoleView;
 use provatia_platform::access::Role;
 use provatia_platform::id::EntryId;
 use provatia_platform::results::rescorings;
@@ -394,7 +395,7 @@ pub(crate) async fn rescore_with(
 async fn essay_score(published: &Published) -> Option<f64> {
     let essay = published
         .kernel
-        .get_result_item(&the_attempt(published).await, "ESSAY")
+        .get_result_item(&the_attempt(published).await, "ESSAY", RoleView::Scorer)
         .await
         .expect("the essay");
     essay

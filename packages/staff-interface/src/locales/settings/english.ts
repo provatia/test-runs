@@ -287,9 +287,9 @@ export const ENGLISH = {
       "response.return": "Returned a response",
       "mark.record": "Recorded a mark",
       "score.correct": "Corrected a score",
-      "outcome.supply": "Gave a score the CAT engine left out",
+      "outcome.supply": "Gave a score from outside the test",
       "outcome.supply_unconfirmed":
-        "Asked to give a score the CAT engine left out, outcome unknown",
+        "Asked to give a score from outside the test, outcome unknown",
       "results.release": "Released results",
       "examination.export_results": "Downloaded the results",
       "examination.rescore": "Rescored an examination",

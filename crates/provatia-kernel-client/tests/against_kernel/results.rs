@@ -5,7 +5,8 @@
 use axum::body::{Body, to_bytes};
 use provatia_kernel_client::{
     AttemptId, Client, EventQuery, EventType, EventWait, FileId, OutcomeScore, ProblemCode,
-    QtiIdentifier, QtiValue, RequestError, ResultQuery, ResultStatus, StartAttempt, SupplyScores,
+    QtiIdentifier, QtiValue, RequestError, ResultQuery, ResultStatus, RoleView, StartAttempt,
+    SupplyScores,
 };
 use reqwest::Method;
 use serde_json::json;
@@ -167,7 +168,7 @@ async fn an_essay_and_an_upload_are_read_by_their_scorer_and_scored() {
     let attempt = &written_attempt(&client, image.clone()).await;
 
     let essay = client
-        .get_result_item(attempt, "ESSAY")
+        .get_result_item(attempt, "ESSAY", RoleView::Scorer)
         .await
         .expect("the essay in the scorer's view");
     assert!(
@@ -185,7 +186,7 @@ async fn an_essay_and_an_upload_are_read_by_their_scorer_and_scored() {
     );
 
     let drawing = client
-        .get_result_item(attempt, "DRAWING")
+        .get_result_item(attempt, "DRAWING", RoleView::Scorer)
         .await
         .expect("the upload in the scorer's view");
     let file =
@@ -210,6 +211,7 @@ async fn an_essay_and_an_upload_are_read_by_their_scorer_and_scored() {
     let supply = async |scores: &[OutcomeScore<'_>], key: &str| {
         let supplied = SupplyScores {
             scorer: "marker-1",
+            explanation: None,
             scores,
         };
         client

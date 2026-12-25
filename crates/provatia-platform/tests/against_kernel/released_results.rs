@@ -142,6 +142,7 @@ async fn a_released_candidate_reads_the_title_the_completion_and_the_score_of_it
             &attempt,
             &SupplyScores {
                 scorer: "stf_01m9tjr2q8e4yv5s0w7n3xkc6b",
+                explanation: None,
                 scores: &[OutcomeScore {
                     key: Some("ESSAY"),
                     outcome: "SCORE",
