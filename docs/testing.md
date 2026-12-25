@@ -27,7 +27,6 @@ On macOS, Chromium asks the system for a microphone even for its fake one, which
 | `cargo test --workspace` | The Rust tests, but those against a running kernel |
 | `pnpm -r test` | The npm packages' tests, but those against a running kernel |
 | `pnpm test-with-kernel` | Every suite [against a kernel](#suites-against-a-kernel), which it builds and serves; or those named after it, such as `pnpm test-with-kernel packages/player tools/end-to-end/launch`; or a command, such as `pnpm test-with-kernel bash`, a shell in which `PROVATIA_URL` names the kernel and `PROVATIA_CREDENTIAL` holds a credential with every scope |
-| `pnpm test-public-api` | The same suites, or those named after it, against the kernel's release image, whose database no address of the host reaches. Docker needs host networking |
 | `pnpm test-installation` | The three services installed from their release images, a learner's launch, the first sign-in of an administrator, the bounds of the proxy, and an upgrade and the loss of a database server while candidates answer ([On one machine](installing.md#on-one-machine), [Losing a machine](operating.md#losing-a-machine)). Docker needs host networking |
 | `pnpm test-local-start` | `pnpm serve-local` from a clean checkout, and what it prints, used in a browser |
 | `scripts/test-gallery.sh packages/player-components` | The [visual tests](../packages/player-components/README.md#tests) of a gallery, after `build-gallery` of the package, in the container image that took its screenshots, `scripts/gallery-image`; also of `packages/staff-interface`, with its [screens](../packages/staff-interface/README.md#tests), and of the [candidate pages](../packages/candidate-interface/README.md#tests), `packages/candidate-interface` |
@@ -64,13 +63,13 @@ The screenshots of a visual test are taken in the container alone, since each sy
 | `PROPTEST_CASES` | How many cases each property test runs: 256 when not set; 60 of the kernel's sequences of requests, each checked against a [model of an attempt](../crates/provatia-kernel/tests/kernel/attempt_model.rs); and 2 of its `adaptive_sequences`, whose CAT engines fail, and `rescoring_sequences`, each case up to 16 attempts or 12 deliveries at once. A longer search names one of them, as in `PROPTEST_CASES=40 cargo test --package provatia-kernel --test kernel adaptive_sequences`, which takes some minutes |
 | `PROVATIA_TEST_SEQUENCES` | How many sequences of steps the [attempt controller's test over an unreliable network](../packages/attempt-controller/test/unreliable-network.test.ts) draws: 500 when not set |
 
-`pnpm test-with-kernel` needs none of these, and sets the variables its suites read, which `scripts/test-with-kernel.sh` holds.
+`pnpm test-with-kernel` needs none of these, and sets the variables its suites read, which `scripts/test-with-kernel.sh` holds. It tells the kernel alone where the kernel's database is, which lets no other role in, and where its objects are: a service that would read them itself fails its suite.
 
 Runs against a kernel go on at once, each with a kernel, databases whose owners are no superusers, as in an installation, and a [test CAT engine](../tools/provatia-test-cat-engine/README.md) of its own, on ports the system assigns. The adaptive content names the engine at its default address, and the suites import it with the base URL of their run's engine, `PROVATIA_TEST_CAT_ENGINE_URL`, in its place. The kernel's log is in a temporary directory of the run, removed when the run ends; a run that fails prints the log's last 50 lines first. A run that is killed leaves its databases and their owners, whose names begin with `provatia_test_` or `provatia_run_`, and the next run of the same kind removes them: each run holds an advisory lock on its name while it goes on, so a run whose lock is free has ended. The local services let the server take 1,000 connections: a kernel test holds 45 at most, and as many tests run at once as the computer has processors.
 
 ## In CI
 
-CI runs the same commands (`.github/workflows/ci.yml`). `scripts/changed-parts.ts` names what each job runs, from the files that changed. What needs a crate or an npm package is read from the manifests, and what else a job reads stands in the script. A file that nothing there holds, such as `Cargo.lock`, runs everything. A job whose browser tests failed keeps their pictures and traces, and the logs of the services, as an artifact for 7 days.
+CI runs the same commands (`.github/workflows/ci.yml`). `scripts/changed-parts.ts` names what each job runs, from the files that changed. What needs a crate or an npm package is read from the manifests, what reads a file of `conformance/`, `content/`, `docs/`, or `programmes/` from the paths in its text, and what else a job reads stands in the script. A file that nothing there holds, such as `Cargo.lock`, runs everything. A job whose browser tests failed keeps their pictures, the [traces of their steps](../tools/end-to-end/README.md#commands), and the logs of the services, as an artifact for 7 days.
 
 | Change | Runs |
 |---|---|
@@ -80,21 +79,22 @@ CI runs the same commands (`.github/workflows/ci.yml`). `scripts/changed-parts.t
 | The kernel | Its tests, on an S3 store too, and everything that runs a kernel |
 | An npm package | The same as of a crate, and the galleries that show it |
 | Tests alone, or their screenshots | These tests |
-| A document that a test reads, such as an API guide | That test |
+| A crate or a package that tests alone need | The tests of each that has it |
+| A fixture, a content package, or a document | The tests that name it, or a directory that holds it: of a README, who names it itself |
 
-The suites against a kernel are shared among as few machines as keep each under about 30 minutes, by the minutes that `scripts/lib/suites.sh` gives each: correct these when a suite grows. Those of the LTI tool and the assessment platform run against the release image, since they are what shows that a service reaches the kernel through its API alone.
+The suites against a kernel are shared among as few machines as keep each at about 16 minutes, by the minutes that `scripts/test-with-kernel.sh` gives each: correct these when a suite grows.
 
 The advisories and the licences of the dependencies, and the layers of the crates, are read when a manifest changes, and once a day besides (`.github/workflows/dependencies.yml`); GitHub ends the daily runs of a public repository in which nothing has happened for 60 days, and tells whoever last changed their time when one fails ([Events that trigger workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)).
 
 ## Suites against a kernel
 
-`scripts/lib/suites.sh` lists them, each by its path.
+`scripts/test-with-kernel.sh` lists them, each by its path.
 
 | Suite | Checks |
 |---|---|
 | `scripts/test-kernel-api-guide.ts`, `scripts/test-platform-api-guide.ts` | Every shell block of the two API guides, in order, each printing the output its page shows after it |
 | `test-kernel` of the [npm packages](../packages/) | The client, the attempt controller, the components, the player, and the pages of both interfaces, in a browser whose page has another origin than the kernel |
-| [`tools/end-to-end`](../tools/end-to-end/README.md) | A launch through the LTI tool, answered and scored; attempts through the API alone, with templates, adaptive sections, interventions, rescoring, and erasure; an examination held through both interfaces, from its content to its released results; and each reference simulation of `programmes/` taken as its candidates take it, with every verdict judged against its runs |
+| [`tools/end-to-end`](../tools/end-to-end/README.md) | A launch through the LTI tool, answered and scored; attempts through the API alone, with templates, adaptive sections, interventions, rescoring, and erasure; an examination held through both interfaces, from its content to its released results; each reference simulation of `programmes/` taken as its candidates take it, with every verdict judged against its runs; and each taken again with the keyboard alone and by touch on a small screen |
 | `against_kernel` of `provatia-kernel-client`, `provatia-lti-tool`, and `provatia-platform` | What each does with a real kernel, and that it sends only requests the API description documents |
 
 ## Screen reader run

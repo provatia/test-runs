@@ -1,8 +1,8 @@
 # What the shell scripts that start services of their own share, by sourcing
-# this file: the secrets, a port, and an image for a service, a command and a
-# condition given up once their seconds have passed, requests with the timeouts
-# every request of the repository has, a credential's scopes, and a test
-# delivered through a kernel.
+# this file: secrets and a port for a service, a command and a condition given
+# up once their seconds have passed, requests with the timeouts every request
+# of the repository has, a credential's scopes, and a test delivered through a
+# kernel.
 # shellcheck shell=bash
 
 # Prints 32 bytes of /dev/urandom as 64 hexadecimal digits.
@@ -16,30 +16,10 @@ sealing_key() {
   node --eval 'process.stdout.write(crypto.randomBytes(32).toString("base64"))'
 }
 
-# Exports the secrets that installation/compose.yaml requires, new on each run.
-installation_secrets() {
-  PROVATIA_POSTGRES_PASSWORD=$(secret)
-  PROVATIA_KERNEL_DATABASE_PASSWORD=$(secret)
-  PROVATIA_LTI_DATABASE_PASSWORD=$(secret)
-  PROVATIA_PLATFORM_DATABASE_PASSWORD=$(secret)
-  PROVATIA_LTI_SECRET_KEY=$(sealing_key)
-  PROVATIA_PLATFORM_SECRET_KEY=$(sealing_key)
-  export PROVATIA_POSTGRES_PASSWORD PROVATIA_KERNEL_DATABASE_PASSWORD PROVATIA_LTI_DATABASE_PASSWORD \
-    PROVATIA_PLATFORM_DATABASE_PASSWORD PROVATIA_LTI_SECRET_KEY PROVATIA_PLATFORM_SECRET_KEY
-}
-
 # A port of 127.0.0.1 on which nothing listens, kept for the service that is
 # started on it. It is asked for from the root of the repository.
 free_port() {
   node --input-type=module --eval 'import { freePort } from "./tools/browser-testing/src/ports.ts"; console.log(await freePort());'
-}
-
-# Builds the release images of the services named, by the script's own
-# `installation`, which runs Compose. The variables that Dockerfile takes,
-# when they are set, say how it compiles them.
-build_images() {
-  bounded 3600 installation build --quiet --build-arg CARGO_PROFILE_RELEASE_LTO \
-    --build-arg CARGO_PROFILE_RELEASE_CODEGEN_UNITS --build-arg CARGO_PROFILE_RELEASE_OPT_LEVEL "$@" </dev/null
 }
 
 # Runs its arguments from the second, with this shell's standard input,

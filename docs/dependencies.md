@@ -62,7 +62,7 @@ flowchart TD
 | Need | Taken | Because |
 |---|---|---|
 | Packages, builds, formats, and lints | pnpm, Node.js, Vite, TypeScript, ESLint with `typescript-eslint`, Prettier | TypeScript stays at 6.0 until `typescript-eslint` supports 7 |
-| Tests in a browser | Vitest, Playwright, `axe-core` with `@axe-core/playwright` | |
+| Tests in a browser | Vitest, Playwright, `axe-core` | |
 | Sequences of steps drawn at random | `fast-check` | It shrinks a failing sequence to its shortest, as `proptest` does for the crates |
 | Galleries of components | Storybook | Built with its telemetry off. The install script of its esbuild only checks a binary, and is not run |
 | Specs and the changes that plan them | `@fission-ai/openspec` | `pnpm check-specs` validates them, with its telemetry and its check for updates off |

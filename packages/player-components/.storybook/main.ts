@@ -45,6 +45,13 @@ const CONFIG: StorybookConfig = {
     { from: "../gallery/sounds", to: "/sounds" },
     { from: "../../../content/moons/modules", to: `${GALLERY_ASSETS}modules` },
   ],
+  // The table of a component's members, which takes 1 to 2 minutes of a build
+  // on CI, stands in the gallery a developer serves: the build is for the tests,
+  // which do not read it.
+  features: (features, { configType }) => ({
+    ...features,
+    docgenServer: configType === "DEVELOPMENT",
+  }),
   // The gallery is built and viewed locally; it reports nothing to Storybook.
   core: { disableTelemetry: true },
 };

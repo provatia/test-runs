@@ -7,10 +7,11 @@ import { defineConfig } from "@playwright/test";
 
 /**
  * A test that fails leaves a picture of each of its open pages and a trace of
- * its steps and requests in `test-results/`, and a run that fails prints what
- * its services logged. Three runs of one simulation with a trace took 35 to
- * 36 s and three without 35 to 44 s, at a load of about 30 on 10 processors;
- * the runner's processor time rose from 5.7 to 7.9 s.
+ * its steps, requests, and console in `test-results/`, and a run that fails
+ * prints what its services logged. The trace holds the page at each step too
+ * for a test run alone with `--trace on`: on a machine of CI, a film of the
+ * page took the staff interface's tests 50 s of 342, its snapshots 34 s, and
+ * the rest of the trace 10 s.
  *
  * Four tests run at once, also on the 4 processors of a machine of CI, where
  * Playwright would run two: the 213 tests of the staff interface took 14.4
@@ -22,7 +23,10 @@ export const SUITE_CONFIGURATION = defineConfig({
     ["list"],
     [fileURLToPath(new URL("service-logs.ts", import.meta.url))],
   ],
-  use: { screenshot: "only-on-failure", trace: "retain-on-failure" },
+  use: {
+    screenshot: "only-on-failure",
+    trace: { mode: "retain-on-failure", screenshots: false, snapshots: false },
+  },
 });
 
 /**

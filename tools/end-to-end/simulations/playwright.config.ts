@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "@playwright/test";
 import { fakeMicrophone } from "@provatia/browser-testing/microphone";
 import { runPort } from "@provatia/browser-testing/ports";
@@ -15,13 +16,10 @@ const port = await runPort("PROVATIA_PLATFORM_TEST_PORT");
 const SCREEN_MILLISECONDS = 30_000;
 
 /**
- * The runs of the simulations: each reference simulation taken as a
- * candidate does, in Chromium against a running kernel and the assessment
- * platform `setup.ts` serves, and then every script, judged with the runs in
- * the browser against the verdicts; and each taken with the keyboard alone
- * and by touch on a small screen.
+ * A reference simulation taken in Chromium against a running kernel and the
+ * assessment platform `setup.ts` serves.
  */
-export default defineConfig(SUITE_CONFIGURATION, {
+export const SIMULATION_CONFIGURATION = defineConfig(SUITE_CONFIGURATION, {
   // A candidate answers every question of a test, and the 20 of EPS-TOPIK's
   // Listening hold them for at least 20 s each.
   timeout: 600_000,
@@ -29,13 +27,20 @@ export default defineConfig(SUITE_CONFIGURATION, {
   // each waiting for a screen that does not come, says nothing more.
   maxFailures: 10,
   expect: { timeout: SCREEN_MILLISECONDS },
-  globalSetup: "./setup.ts",
+  globalSetup: fileURLToPath(new URL("setup.ts", import.meta.url)),
   use: {
     browserName: "chromium",
     baseURL: `http://127.0.0.1:${port}`,
     actionTimeout: SCREEN_MILLISECONDS,
     launchOptions: fakeMicrophone(true),
   },
+});
+
+/**
+ * Each reference simulation taken as its candidates take it, and then every
+ * script, judged with the runs in the browser against the verdicts.
+ */
+export default defineConfig(SIMULATION_CONFIGURATION, {
   projects: [
     {
       name: "candidates",
@@ -46,6 +51,5 @@ export default defineConfig(SUITE_CONFIGURATION, {
       testMatch: "verdicts.spec.ts",
       dependencies: ["candidates"],
     },
-    { name: "access", testMatch: "access.spec.ts" },
   ],
 });

@@ -128,8 +128,8 @@ export interface Presentation {
   readonly base: string;
 }
 
-/** The fixtures directory, relative to this file. */
-const ROOT = "../../../../conformance/fixtures/";
+/** The directory of the rendering fixtures, relative to this file. */
+const ROOT = "../../../../conformance/fixtures/rendering/";
 
 /**
  * The kernel's code of the constraint each attribute of QTI a refusal of a
@@ -188,7 +188,7 @@ export const RENDERING_FIXTURES: readonly IdentifiedFixture[] = Object.entries(
   FIXTURES,
 )
   .map(([path, fixture]) => ({
-    id: path.slice(ROOT.length, path.lastIndexOf("/")),
+    id: `rendering/${path.slice(ROOT.length, path.lastIndexOf("/"))}`,
     fixture,
   }))
   .sort((first, second) => first.id.localeCompare(second.id));
@@ -199,7 +199,8 @@ export const RENDERING_FIXTURES: readonly IdentifiedFixture[] = Object.entries(
  * path resolves as a relative reference does.
  */
 function fixturePath(id: string, path: string): string {
-  return ROOT + new URL(path, `https://fixtures/${id}/`).pathname.slice(1);
+  const { pathname } = new URL(path, `https://fixtures/${id}/`);
+  return ROOT + pathname.slice("/rendering/".length);
 }
 
 /** The text of the document at `path`, relative to the fixture `id`. */

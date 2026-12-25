@@ -11,7 +11,7 @@ import {
   test,
 } from "@playwright/test";
 
-import { chooseFor } from "../steps/staff.ts";
+import { type Hand, keyboard, touch } from "../steps/hands.ts";
 import {
   givePnp,
   KEYWORDS_IN_INDONESIAN,
@@ -19,8 +19,8 @@ import {
   publishExamination,
   TIME_ZONE,
 } from "../steps/simulation.ts";
-import { type Hand, keyboard, touch } from "./steps/hands.ts";
-import { kindsOfPackage, take } from "./steps/take.ts";
+import { chooseFor } from "../steps/staff.ts";
+import { kindsOfPackage, take } from "../steps/take.ts";
 
 test.use({ timezoneId: TIME_ZONE });
 test.describe.configure({ mode: "parallel" });

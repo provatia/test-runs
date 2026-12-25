@@ -4,16 +4,15 @@
  * level AA on each, and each entry's page of its documentation and every
  * story.
  */
-import { AxeBuilder } from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { type Variant, VARIANTS } from "@provatia/tokens";
 
 import type { BuiltGallery } from "./gallery.ts";
 import {
   type AcceptedIncomplete,
-  WCAG_TAGS,
   type WcagFinding,
   wcagFindings,
+  wcagResults,
 } from "./wcag.ts";
 
 /** Shows the story `id` in `variant` on `page`, once it has rendered. */
@@ -83,7 +82,7 @@ export async function wcagFailures(
   accepted: readonly AcceptedIncomplete[],
 ): Promise<WcagFinding[]> {
   return wcagFindings(
-    await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze(),
+    await wcagResults(page),
     accepted,
     await shownParts(page),
   );

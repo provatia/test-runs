@@ -48,8 +48,8 @@ const OF_STAFF = [
   "tools/end-to-end/attempts",
   "tools/end-to-end/examination",
   "tools/end-to-end/simulations",
+  "tools/end-to-end/access",
 ];
-const OF_PUBLIC_API = ["crates/provatia-lti-tool", "crates/provatia-platform"];
 
 test.each([
   [[], EVERYTHING],
@@ -58,6 +58,11 @@ test.each([
   [["scripts/check-pins.ts"], { code: true }],
   [["docs/player.md"], { suites: ["packages/player"] }],
   [["crates/provatia-api/README.md"], { crates: ["crates/provatia-api"] }],
+  [["programmes/README.md"], {}],
+  [
+    ["programmes/coverage-matrix.md"],
+    { crates: ["tools/provatia-programmes"] },
+  ],
   [
     ["crates/provatia-lti/src/lib.rs"],
     {
@@ -94,6 +99,33 @@ test.each([
     },
   ],
   [
+    ["tools/provatia-runtime-adapter/src/session.rs"],
+    {
+      code: true,
+      crates: [
+        "crates/provatia-qti-runtime",
+        "tools/provatia-runtime-adapter",
+        "tools/provatia-conformance",
+        "tools/provatia-programmes",
+      ],
+      packages: ["packages/player-components"],
+      suites: ["tools/end-to-end/simulations"],
+    },
+  ],
+  [
+    ["conformance/fixtures/runtime/time-limits/section-maximum/fixture.json"],
+    {
+      code: true,
+      crates: [
+        "crates/provatia-qti",
+        "crates/provatia-qti-runtime",
+        "tools/provatia-runtime-adapter",
+        "tools/provatia-conformance",
+      ],
+      packages: ["packages/player-components"],
+    },
+  ],
+  [
     ["crates/provatia-kernel/tests/kernel/events.rs"],
     { code: true, kernel: ["filesystem", "s3"] },
   ],
@@ -121,7 +153,10 @@ test.each([
     { code: true, suites: ["packages/staff-interface"] },
   ],
   [
-    ["packages/staff-interface/test/gallery/stories.ts"],
+    [
+      "packages/staff-interface/test/gallery/stories.ts",
+      "packages/staff-interface/.storybook/main.ts",
+    ],
     { code: true, galleries: ["packages/staff-interface"] },
   ],
   [
@@ -145,19 +180,12 @@ test.each([
         "scripts/test-platform-api-guide.ts",
         "tools/end-to-end/examination",
         "tools/end-to-end/simulations",
+        "tools/end-to-end/access",
       ],
     },
   ],
   [["Dockerfile"], { code: true, installation: true }],
   [["installation/proxy/nginx.conf"], { code: true, installation: true }],
-  [
-    ["installation/compose.yaml"],
-    { code: true, suites: OF_PUBLIC_API, installation: true },
-  ],
-  [
-    ["installation/test/compose.public-api.yaml"],
-    { code: true, suites: OF_PUBLIC_API },
-  ],
 ])("a change to %j needs %j", (paths, needed) => {
   expect(changed(...paths)).toEqual(needed);
 });
@@ -167,6 +195,18 @@ test.each([
   ["docs/platform-api/openapi.json", "packages/platform-client"],
 ])("a change to %s needs %s, whose build reads it", (description, client) => {
   expect(changedParts([description]).packages).toContain(client);
+});
+
+test.each([
+  "content/adaptive/test.xml",
+  "tools/provatia-test-cat-engine/src/engine.rs",
+])("a change to %s needs every suite that takes it", (path) => {
+  expect(changed(path)).toMatchObject({
+    suites: expect.arrayContaining([
+      "scripts/test-kernel-api-guide.ts",
+      "packages/player",
+    ]) as unknown,
+  });
 });
 
 test("the platform's guide is run again for a change of what gives its administrator and codes", () => {
@@ -184,7 +224,7 @@ test("a plugin of the bundles' builds needs what the player does, and no kernel 
 });
 
 /** What the suites are of, as the repository holds them. */
-test("scripts/lib/suites.sh lists every suite against a kernel", () => {
+test("scripts/test-with-kernel.sh lists every suite against a kernel", () => {
   const packages = trackedFiles(/^packages\/[^/]+\/package\.json$/)
     .filter(({ text }) => text.includes('"test-kernel":'))
     .map(({ path }) => dirname(path));
@@ -209,10 +249,10 @@ test("every path that decides what CI runs is one of the repository", () => {
 
 test("each suite is on one machine, and the longest has the least beside it", () => {
   const suites = [
-    { name: "a", minutes: 3 },
-    { name: "b", minutes: 20 },
-    { name: "c", minutes: 9 },
-    { name: "d", minutes: 7 },
+    { name: "a", minutes: 2 },
+    { name: "b", minutes: 12 },
+    { name: "c", minutes: 6 },
+    { name: "d", minutes: 4 },
   ];
   expect(shared(suites)).toEqual(["b", "c d a"]);
   expect(shared([])).toEqual([]);

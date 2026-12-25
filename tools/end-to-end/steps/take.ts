@@ -8,8 +8,8 @@ import { readdirSync, readFileSync } from "node:fs";
 
 import { expect, type Locator, type Page } from "@playwright/test";
 
-import { writeSimulation } from "../../steps/written-simulations.ts";
 import type { Hand } from "./hands.ts";
+import { writeSimulation } from "./written-simulations.ts";
 
 /**
  * The longest a move takes: a question holds the candidate by its least

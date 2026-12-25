@@ -26,7 +26,6 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "@axe-core/playwright": "catalog:",
     "@playwright/test": "catalog:",
     "@provatia/kernel-testing": "workspace:*",
     "@provatia/tokens": "workspace:*",

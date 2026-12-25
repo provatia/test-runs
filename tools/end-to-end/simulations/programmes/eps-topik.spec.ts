@@ -2,8 +2,8 @@ import { expect, type Page, test } from "@playwright/test";
 import { checkAnswers } from "@provatia/player-testing/end-test";
 
 import { enterCode, expectResult } from "../../steps/candidate.ts";
+import { touch } from "../../steps/hands.ts";
 import { closeExamination, releaseOthers } from "../../steps/staff.ts";
-import { admissionRuns } from "../steps/delivery.ts";
 import {
   answer,
   endControl,
@@ -14,10 +14,10 @@ import {
   publishExamination,
   TIME_ZONE,
 } from "../../steps/simulation.ts";
-import { touch } from "../steps/hands.ts";
+import { kindsOfPackage, take } from "../../steps/take.ts";
+import { admissionRuns } from "../steps/delivery.ts";
 import { detailsRun, expectOptions } from "../steps/question-screen.ts";
 import { Runs } from "../steps/runs.ts";
-import { kindsOfPackage, take } from "../steps/take.ts";
 
 test.use({ timezoneId: TIME_ZONE });
 

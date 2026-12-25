@@ -37,7 +37,6 @@
     "test": "vitest run",
     "test-installation": "installation/test/test.sh",
     "test-local-start": "scripts/test-local-start.sh",
-    "test-public-api": "scripts/test-public-api.sh",
     "test-with-kernel": "scripts/test-with-kernel.sh"
   },
   "devDependencies": {

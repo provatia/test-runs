@@ -8,13 +8,12 @@
  * description.
  */
 import { readFileSync } from "node:fs";
-import { AxeBuilder } from "@axe-core/playwright";
 import { expect, type Locator, type Page } from "@playwright/test";
 import {
   type AcceptedIncomplete,
-  WCAG_TAGS,
   type WcagFinding,
   wcagFindings,
+  wcagResults,
 } from "@provatia/browser-testing/wcag";
 import { kernelUrl } from "@provatia/kernel-testing/environment";
 import { type Variant, VARIANTS } from "@provatia/tokens";
@@ -185,10 +184,7 @@ export async function wcagFailures(
   const failures: Partial<Record<Variant, WcagFinding[]>> = {};
   for (const variant of VARIANTS) {
     await showVariant(page, variant);
-    const found = wcagFindings(
-      await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze(),
-      accepted,
-    );
+    const found = wcagFindings(await wcagResults(page), accepted);
     if (found.length > 0) {
       failures[variant] = found;
     }
