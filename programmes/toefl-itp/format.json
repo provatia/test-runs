@@ -10,32 +10,32 @@
     "TC": {
       "title": "Test Content I The TOEFL ITP Assessment Series",
       "address": "https://www.ets.org/toefl/itp/test-content.html",
-      "read": "2026-12-22"
+      "read": "2026-12-25"
     },
     "SC": {
       "title": "Scoring I The TOEFL ITP Assessment Series",
       "address": "https://www.ets.org/toefl/itp/scoring.html",
-      "read": "2026-12-22"
+      "read": "2026-12-25"
     },
     "HB": {
       "title": "TOEFL ITP Test Taker Handbook",
-      "address": "https://www.ets.org/content/dam/ets-org/pdfs/toefl-itp-test-taker-handbook.pdf",
-      "read": "2026-12-22"
+      "address": "https://www.ets.org/pdfs/toefl-itp-test-taker-handbook.pdf",
+      "read": "2026-12-25"
     },
     "PT": {
       "title": "TOEFL ITP Practice Tests, Level 1, Volume 3",
       "address": "https://www.ets.org/s/toefl-itp/l1v3_ebook/itp-practice-test-level-1-volume-3-ebook.pdf",
-      "read": "2026-12-22"
+      "read": "2026-12-25"
     },
     "SQ": {
       "title": "TOEFL ITP interactive sample questions, Level 1, Section 1, Listening Comprehension",
       "address": "https://rt.ets.org/toefl_www/toefl_itp/test_preparation/sample_questions/level1_section1_listening_comprehension.html",
-      "read": "2026-12-22"
+      "read": "2026-12-25"
     },
     "TS": {
       "title": "TOEFL ITP Test and Score Data Summary, January–December 2025",
-      "address": "https://www.ets.org/content/dam/ets-org/pdfs/toefl/toefl-itp-test-score-data-2025.pdf",
-      "read": "2026-12-22"
+      "address": "https://www.ets.org/pdfs/toefl/toefl-itp-test-score-data-2025.pdf",
+      "read": "2026-12-25"
     }
   },
   "edition": {
@@ -51,7 +51,7 @@
       }
     ],
     "demands": [],
-    "note": "Level 2, of 95 questions in 70 minutes, and the Speaking test have no sheet. The Speaking test is a test of its own, taken only with the digital test and reported apart: HB p. 6, \"The Speaking score is not reported as a sub score to the Level 1/Level 2 test.\""
+    "note": "Level 2, of 95 questions in 70 minutes, and the Speaking test have no sheet. The Speaking test is a test of its own, taken only with the digital test and reported apart: HB p. 6, \"The Speaking score is not reported as a sub score to the Level 1/Level 2 test.\" HB pp. 5 and 11 say that some questions of the test may not count, and not how many; in the reference simulation all 140 do."
   },
   "total": {
     "rule": "sum",
@@ -168,6 +168,10 @@
                   "document": "SQ",
                   "at": "directions",
                   "quote": "After you hear a question, read the 4 possible answers on the screen and select the best answer by clicking on it."
+                },
+                {
+                  "document": "PT",
+                  "at": "pp. 17 to 21"
                 }
               ],
               "demands": ["kinds-of-question"]
@@ -185,7 +189,7 @@
                 },
                 {
                   "document": "PT",
-                  "at": "Practice Test A, Part B"
+                  "at": "p. 23"
                 }
               ],
               "demands": ["kinds-of-question"]
@@ -203,7 +207,7 @@
                 },
                 {
                   "document": "PT",
-                  "at": "Practice Test A, Part C"
+                  "at": "pp. 25 to 27"
                 }
               ],
               "demands": ["kinds-of-question"]
@@ -215,7 +219,7 @@
               "cites": [
                 {
                   "document": "PT",
-                  "at": "Practice Test A, Part A"
+                  "at": "pp. 17 to 21"
                 }
               ],
               "demands": []
@@ -226,7 +230,7 @@
               "cites": [
                 {
                   "document": "PT",
-                  "at": "Practice Test A, script of Parts B and C",
+                  "at": "p. 112",
                   "quote": "Questions 31 through 34: Listen to a conversation between two students."
                 }
               ],
@@ -274,47 +278,8 @@
             "demands": ["part-scores-shown-to-candidate"]
           },
           "conversion": {
-            "table": [
-              [50, 68],
-              [48, 67],
-              [47, 66],
-              [46, 65],
-              [44, 64],
-              [43, 63],
-              [42, 62],
-              [40, 61],
-              [39, 60],
-              [38, 59],
-              [36, 58],
-              [35, 57],
-              [34, 56],
-              [32, 55],
-              [31, 54],
-              [30, 53],
-              [28, 52],
-              [27, 51],
-              [25, 50],
-              [24, 49],
-              [23, 48],
-              [21, 47],
-              [20, 46],
-              [19, 45],
-              [17, 44],
-              [16, 43],
-              [15, 42],
-              [13, 41],
-              [12, 40],
-              [11, 39],
-              [9, 38],
-              [8, 37],
-              [7, 36],
-              [5, 35],
-              [4, 34],
-              [3, 33],
-              [1, 32],
-              [0, 31]
-            ],
-            "placeholder": "ETS converts the points of each form to the scale by equating based on item response theory, and publishes no table of a form it sets; the reference simulation converts the points linearly, 0 to 31 and 50 to 68, rounded half up.",
+            "roundTo": 1,
+            "placeholder": "ETS converts the points of each form to the scale by equating based on item response theory, and publishes no table of a form it sets; the reference simulation draws a straight line over the scale, from its least score for no points to its greatest for all, each rounded to the nearest whole number, the half up.",
             "demands": ["scaled-score-from-a-table"],
             "note": "HB p. 11: \"The process used to convert your raw scores to scaled scores is called 'score equating.'\" PT p. 141 gives ranges of scaled scores for its two practice forms alone."
           }
@@ -373,7 +338,7 @@
                 },
                 {
                   "document": "PT",
-                  "at": "Practice Test A, directions of Structure",
+                  "at": "p. 29",
                   "quote": "Questions 1-15 are incomplete sentences."
                 }
               ],
@@ -392,24 +357,17 @@
                 {
                   "document": "HB",
                   "at": "p. 26"
+                },
+                {
+                  "document": "PT",
+                  "at": "p. 32",
+                  "quote": "In questions 16-40, each sentence has 4 underlined words or phrases."
                 }
               ],
               "demands": ["kinds-of-question"]
             }
           ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "cites": [
-              {
-                "document": "HB",
-                "at": "p. 11",
-                "quote": "Each correct answer counts equally toward the score for that section. There is no penalty for wrong answers."
-              }
-            ],
-            "demands": ["part-score"]
-          },
+          "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
           "maximum": {
             "points": 40,
             "cites": [
@@ -421,66 +379,8 @@
             ],
             "demands": []
           },
-          "scale": {
-            "minimum": 31,
-            "maximum": 68,
-            "cites": [
-              {
-                "document": "TC",
-                "at": "table of Level 1"
-              },
-              {
-                "document": "HB",
-                "at": "p. 6"
-              }
-            ],
-            "demands": ["part-scores-shown-to-candidate"]
-          },
-          "conversion": {
-            "table": [
-              [40, 68],
-              [39, 67],
-              [38, 66],
-              [37, 65],
-              [36, 64],
-              [35, 63],
-              [33, 62],
-              [32, 61],
-              [31, 60],
-              [30, 59],
-              [29, 58],
-              [28, 57],
-              [27, 56],
-              [26, 55],
-              [25, 54],
-              [24, 53],
-              [23, 52],
-              [22, 51],
-              [20, 50],
-              [19, 49],
-              [18, 48],
-              [17, 47],
-              [16, 46],
-              [15, 45],
-              [14, 44],
-              [13, 43],
-              [12, 42],
-              [11, 41],
-              [10, 40],
-              [9, 39],
-              [8, 38],
-              [6, 37],
-              [5, 36],
-              [4, 35],
-              [3, 34],
-              [2, 33],
-              [1, 32],
-              [0, 31]
-            ],
-            "placeholder": "ETS converts the points of each form to the scale by equating based on item response theory, and publishes no table of a form it sets; the reference simulation converts the points linearly, 0 to 31 and 40 to 68, rounded half up.",
-            "demands": ["scaled-score-from-a-table"],
-            "note": "HB p. 11: \"The process used to convert your raw scores to scaled scores is called 'score equating.'\" PT p. 141 gives ranges of scaled scores for its two practice forms alone."
-          }
+          "scale": { "$ref": "#/parts/0/sections/0/scale" },
+          "conversion": { "$ref": "#/parts/0/sections/0/conversion" }
         }
       ]
     },
@@ -547,7 +447,7 @@
               "cites": [
                 {
                   "document": "PT",
-                  "at": "Practice Test A, Reading Comprehension",
+                  "at": "p. 40",
                   "quote": "Questions 1-10"
                 }
               ],
@@ -555,19 +455,7 @@
               "note": "The numbers are those of Practice Test A; the length of a passage is the reference simulation's own."
             }
           ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "cites": [
-              {
-                "document": "HB",
-                "at": "p. 11",
-                "quote": "Each correct answer counts equally toward the score for that section. There is no penalty for wrong answers."
-              }
-            ],
-            "demands": ["part-score"]
-          },
+          "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
           "maximum": {
             "points": 50,
             "cites": [
@@ -594,50 +482,7 @@
             ],
             "demands": ["part-scores-shown-to-candidate"]
           },
-          "conversion": {
-            "table": [
-              [50, 67],
-              [48, 66],
-              [47, 65],
-              [46, 64],
-              [44, 63],
-              [43, 62],
-              [41, 61],
-              [40, 60],
-              [39, 59],
-              [37, 58],
-              [36, 57],
-              [35, 56],
-              [33, 55],
-              [32, 54],
-              [30, 53],
-              [29, 52],
-              [28, 51],
-              [26, 50],
-              [25, 49],
-              [23, 48],
-              [22, 47],
-              [21, 46],
-              [19, 45],
-              [18, 44],
-              [16, 43],
-              [15, 42],
-              [14, 41],
-              [12, 40],
-              [11, 39],
-              [10, 38],
-              [8, 37],
-              [7, 36],
-              [5, 35],
-              [4, 34],
-              [3, 33],
-              [1, 32],
-              [0, 31]
-            ],
-            "placeholder": "ETS converts the points of each form to the scale by equating based on item response theory, and publishes no table of a form it sets; the reference simulation converts the points linearly, 0 to 31 and 50 to 67, rounded half up.",
-            "demands": ["scaled-score-from-a-table"],
-            "note": "HB p. 11: \"The process used to convert your raw scores to scaled scores is called 'score equating.'\" PT p. 141 gives ranges of scaled scores for its two practice forms alone."
-          }
+          "conversion": { "$ref": "#/parts/0/sections/0/conversion" }
         }
       ]
     }

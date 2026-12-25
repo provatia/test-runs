@@ -30,6 +30,7 @@ use self::media::{
     FIGURE, OPTION_FIGURES, RECORDING_MODULE, RECORDING_MODULE_SCRIPT, figure, option_figure,
     recording, recording_path, shared_recording, stimulus,
 };
+pub(crate) use self::question::chosen;
 pub(crate) use self::scores::{LEVEL, SCALED};
 pub(crate) use self::test_document::{CHOSEN, test};
 use self::texts::{passage, schedule};
@@ -220,7 +221,7 @@ fn shared_identifier(section: &Section, group: &Group<'_>) -> String {
 
 /// The identifier of the item of `section` whose first question is at
 /// `index`, from 0.
-fn item_identifier(section: &Section, index: usize) -> String {
+pub(crate) fn item_identifier(section: &Section, index: usize) -> String {
     let width = section.questions.count.to_string().len().max(2);
     format!("{}-{:0width$}", section.identifier, index + 1)
 }

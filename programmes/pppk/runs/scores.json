@@ -1,170 +1,31 @@
 {
-  "title": "Each option scores its weight, an unanswered question 0, each section and Manajerial with Sosial Kultural the sums of their questions, and the total the sum of the sections, with answers changed, questions opened in any order, and the interview after the first part",
+  "title": "A right answer of Teknis scores 5 and a wrong one 0, an option of Manajerial, Sosial Kultural, and the interview 4, 3, 2, or 1, and an unanswered question 0; each section, and Manajerial with Sosial Kultural, scores the sum of its questions, and the total that of the sections, with an answer of Teknis changed after the other sections were answered, and the interview after the first part",
   "session": {
     "at": "2024-12-02T08:00:00+07:00",
     "seed": 1
   },
   "steps": [
     {
-      "at": "2024-12-02T08:00:05+07:00",
-      "input": {
-        "type": "begin"
+      "at": "2024-12-02T08:10:00+07:00",
+      "answers": {
+        "TEKNIS": "AAA..A....................................................................................",
+        "MANAJERIAL": "AAAAA....................",
+        "SOSIAL_KULTURAL": "AAAA................"
       }
     },
     {
-      "at": "2024-12-02T08:00:10+07:00",
-      "input": {
-        "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "A"
-            }
-          }
-        }
+      "at": "2024-12-02T08:10:05+07:00",
+      "answers": {
+        "TEKNIS": ".B........................................................................................"
       }
     },
     {
-      "at": "2024-12-02T08:00:15+07:00",
-      "input": {
-        "type": "navigate",
-        "target": {
-          "item": "MANAJERIAL-02"
-        }
-      }
-    },
-    {
-      "at": "2024-12-02T08:00:20+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
-      "at": "2024-12-02T08:00:25+07:00",
-      "input": {
-        "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "A"
-            }
-          }
-        }
-      }
-    },
-    {
-      "at": "2024-12-02T08:00:30+07:00",
-      "input": {
-        "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "C"
-            }
-          }
-        }
-      }
-    },
-    {
-      "at": "2024-12-02T08:00:35+07:00",
-      "input": {
-        "type": "navigate",
-        "target": {
-          "item": "SOSIAL_KULTURAL-01"
-        }
-      }
-    },
-    {
-      "at": "2024-12-02T08:00:40+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
-      "at": "2024-12-02T08:00:45+07:00",
-      "input": {
-        "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "D"
-            }
-          }
-        }
-      }
-    },
-    {
-      "at": "2024-12-02T08:00:50+07:00",
-      "input": {
-        "type": "navigate",
-        "target": {
-          "item": "TEKNIS-02"
-        }
-      }
-    },
-    {
-      "at": "2024-12-02T08:00:55+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
-      "at": "2024-12-02T08:01:00+07:00",
-      "input": {
-        "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "A"
-            }
-          }
-        }
-      }
-    },
-    {
-      "at": "2024-12-02T08:01:05+07:00",
-      "input": {
-        "type": "navigate",
-        "target": {
-          "item": "MANAJERIAL-01"
-        }
-      },
-      "expect": {
-        "test": {
-          "position": {
-            "testPart": "SELEKSI_KOMPETENSI",
-            "item": "MANAJERIAL-01"
-          }
-        }
-      }
-    },
-    {
-      "at": "2024-12-02T08:01:10+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
-      "at": "2024-12-02T08:01:15+07:00",
-      "input": {
-        "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "A"
-            }
-          }
-        }
-      }
-    },
-    {
-      "at": "2024-12-02T08:01:20+07:00",
+      "at": "2024-12-02T08:10:15+07:00",
       "input": {
         "type": "endTestPart"
       },
       "expect": {
         "test": {
-          "state": "interacting",
           "position": {
             "testPart": "SELEKSI_WAWANCARA",
             "item": "WAWANCARA-01"
@@ -172,22 +33,22 @@
           "variables": {
             "TEKNIS": {
               "base": {
-                "float": 5
+                "float": 15
               }
             },
             "MANAJERIAL": {
               "base": {
-                "float": 7
+                "float": 14
               }
             },
             "SOSIAL_KULTURAL": {
               "base": {
-                "float": 1
+                "float": 10
               }
             },
             "MSK": {
               "base": {
-                "float": 8
+                "float": 24
               }
             },
             "WAWANCARA": {
@@ -197,7 +58,7 @@
             },
             "SCORE": {
               "base": {
-                "float": 13
+                "float": 39
               }
             }
           }
@@ -205,126 +66,33 @@
       }
     },
     {
-      "at": "2024-12-02T08:01:25+07:00",
-      "input": {
-        "type": "begin"
+      "at": "2024-12-02T08:15:00+07:00",
+      "answers": {
+        "WAWANCARA": "AAAAAAAA.."
       }
     },
     {
-      "at": "2024-12-02T08:01:30+07:00",
+      "at": "2024-12-02T08:15:05+07:00",
       "input": {
-        "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "B"
-            }
-          }
-        }
-      }
-    },
-    {
-      "at": "2024-12-02T08:01:35+07:00",
-      "input": {
-        "type": "endTest"
+        "type": "endTestPart"
       },
       "expect": {
         "test": {
           "state": "closed",
           "variables": {
-            "TEKNIS": {
-              "base": {
-                "float": 5
-              }
-            },
-            "MANAJERIAL": {
-              "base": {
-                "float": 7
-              }
-            },
-            "SOSIAL_KULTURAL": {
-              "base": {
-                "float": 1
-              }
-            },
             "MSK": {
               "base": {
-                "float": 8
+                "float": 24
               }
             },
             "WAWANCARA": {
               "base": {
-                "float": 3
+                "float": 20
               }
             },
             "SCORE": {
               "base": {
-                "float": 16
-              }
-            }
-          },
-          "items": {
-            "TEKNIS-01": {
-              "variables": {
-                "SCORE": {
-                  "base": {
-                    "float": 5
-                  }
-                }
-              }
-            },
-            "TEKNIS-02": {
-              "variables": {
-                "SCORE": {
-                  "base": {
-                    "float": 0
-                  }
-                }
-              }
-            },
-            "MANAJERIAL-01": {
-              "variables": {
-                "SCORE": {
-                  "base": {
-                    "float": 4
-                  }
-                }
-              }
-            },
-            "MANAJERIAL-02": {
-              "variables": {
-                "SCORE": {
-                  "base": {
-                    "float": 3
-                  }
-                }
-              }
-            },
-            "SOSIAL_KULTURAL-01": {
-              "variables": {
-                "SCORE": {
-                  "base": {
-                    "float": 1
-                  }
-                }
-              }
-            },
-            "WAWANCARA-01": {
-              "variables": {
-                "SCORE": {
-                  "base": {
-                    "float": 3
-                  }
-                }
-              }
-            },
-            "TEKNIS-03": {
-              "variables": {
-                "SCORE": {
-                  "base": {
-                    "float": 0
-                  }
-                }
+                "float": 59
               }
             }
           }

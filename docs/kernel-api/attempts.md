@@ -267,7 +267,7 @@ The answer is `202 Accepted`, with the identifier of the erasure:
 { "id": "ers_01m92r3fq8e1ab6n6ekr2wq0vd" }
 ```
 
-From then on no request retrieves the attempts, their trails, results, or files, and their candidate session tokens are refused; `candidate.erased` records it. A bulk job removes their data in the background, in a time that grows with the number of attempts and files; the kernel guide's [Bulk jobs](../kernel.md#bulk-jobs) describes it. `candidate.removed` records when it has, and both [events](events.md#event-types) name the erasure and list the attempts erased, without the candidate's identifier; a client that must know when the data is gone reads the log for it:
+From then on no request retrieves the attempts, their trails, results, or files, and their candidate session tokens are refused; `candidate.erased` records it. A bulk job removes their data in the background, in a time that grows with the number of attempts and files; the kernel guide's [Bulk jobs](../kernel.md#bulk-jobs) describes it. `candidate.removed` records when it has, and both [events](events.md#event-types) name the erasure and list the attempts erased, without the candidate's identifier. An empty `attempts` says that the tenant held no attempt of that identifier: look for a mistake in it before telling anyone that their data is gone. A client that must know when the data is gone reads the log for it:
 
 ```sh
 erasure=$(api "$PROVATIA_URL/v1/erasures" --header "Authorization: Bearer $PROVATIA_CREDENTIAL" \

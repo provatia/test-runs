@@ -200,11 +200,7 @@ pub(crate) async fn get_item(
         responses: recorded::responses(content.item(), &session),
         template_values: recorded::template_values(content.item(), &session),
         outcomes: recorded::outcomes(content.item(), &session),
-        awaiting_scores: session
-            .awaiting_external_scores(content)
-            .into_iter()
-            .map(|(outcome, _)| outcome.clone())
-            .collect(),
+        awaiting_scores: recorded::awaiting_scores(content, &session),
         asset_urls_valid_seconds: grant.seconds_valid(&asset_urls, attempt.record.now),
     }))
 }

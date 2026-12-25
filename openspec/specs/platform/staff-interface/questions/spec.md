@@ -261,22 +261,83 @@ The page of a version of a content object SHALL name its kinds of question in pl
 - **THEN** the page names both kinds under its title, in the words the list of questions names them by
 
 ### Requirement: Pasted questions
-The interface SHALL read from a pasted text the questions of up to 200 blocks, each a text with an optional number, 2 to 20 options that begin with a letter and a full stop or a closing parenthesis, and a line with the letter of the right one after "Answer", "Jawaban", or "Kunci"; or the cells of a spreadsheet, one question to a row, of the text, the options, and the letter.
+The interface SHALL read from a pasted text the questions of up to 200 blocks, each a text with an optional number, 2 to 20 options that begin with a letter and a full stop or a closing parenthesis, and a line with the letter of the right one; or the cells of a spreadsheet, one question to a row, of the text, the options, and the letter.
 
 #### Scenario: Rows of a spreadsheet
 - **WHEN** an author pastes two rows of the cells question, four options, and `B`
 - **THEN** the interface shows two questions, each with its second option as the right one
 
+### Requirement: Answers of pasted questions
+The page of pasted questions SHALL read as the answer of a question a line after its options in which "Answer", "Ans", "Key", "Jawaban", "Jawab", or "Kunci" stands before a colon or the letter, or that names the letter in a sentence, and SHALL keep it out of the options. What it says behind the letter SHALL be of the explanation, unless it repeats the option. An answer that names no one option SHALL be shown beside its question.
+
+#### Scenario: Answer in a short word or in a sentence
+- **WHEN** an author pastes four questions of the options A and B, whose last lines are "Jawab: B", "Key: B", "Ans: B", and "Jawaban yang benar adalah B"
+- **THEN** B is right in each of them, and reads as it was written
+
+#### Scenario: Instruction that begins as an answer does
+- **WHEN** the line "Jawab soal berikut:" stands between the answer B of question 1 and question 2
+- **THEN** B stays the right option of question 1, and the line is named as not read as a question
+
+#### Scenario: Answer that names two letters
+- **WHEN** the answer of a pasted question reads "Answer: A and B"
+- **THEN** the page says beside it that the answer "A and B" is not clear, and saves the question once its right option is chosen
+
+#### Scenario: Reason on the line of the answer
+- **WHEN** the answer of a pasted question reads "Jawaban: B. Its dust is rust."
+- **THEN** B is right, and "Its dust is rust." is its explanation
+
+### Requirement: Keys at the end of pasted questions
+Where answers stand together after pasted questions, each behind the number of its question, such as `1. A 2. C` or a row of a table for each, the interface SHALL read each as the answer line of the question with that number, among those that follow the keys before. It SHALL name as not read a key whose number none of these questions has, or more than one, and SHALL match none by its place.
+
+#### Scenario: Keys at the end of a document
+- **WHEN** an author pastes questions 1 to 3 without a line for their answers, and after them "Kunci: 1. B 2. A 3. A"
+- **THEN** B, A, and A are right in these questions, and none lacks an answer
+
+#### Scenario: Key that differs from the answer line
+- **WHEN** question 3 has the line "Jawab: B", and the keys at the end hold "3. A"
+- **THEN** the page says beside question 3 that the answer "B, A" is not clear
+
+#### Scenario: Key of a question that is not there
+- **WHEN** an author pastes questions 1 to 3 and "Kunci: 1. B 2. A 4. A"
+- **THEN** the page says that question 3 has no answer, and names "Kunci: 4. A" as not read
+
+#### Scenario: Two parts, each with its keys
+- **WHEN** a pasted text holds two parts whose questions each count from 1, each part followed by its keys
+- **THEN** the keys of a part are the answers of its own questions
+
+#### Scenario: Statements that look like keys
+- **WHEN** a pasted question lists "1. C", "2. N", and "3. O" before it asks which of them are gases
+- **THEN** the three lines are of its text
+
 ### Requirement: Pasted questions are checked first
-The interface SHALL show what it read of a pasted text before anything is saved, name each block it could not read by its first words, let the author mark a right option that is missing, and save each question on its own.
+The interface SHALL show each question it read of a pasted text before anything is saved, once its row is opened, as candidates will see it, with its right option and its explanation. It SHALL name each block it could not read by its first words, say of a question that the text holds more than once that it is saved once, let the author mark a right option that is missing, and save each question on its own. It SHALL save none while two options of one read the same, and SHALL name both.
 
 #### Scenario: Three questions, one without an answer
 - **WHEN** an author pastes three numbered questions with lettered options, the third without an answer line
 - **THEN** the interface shows three questions, marks the third as without an answer, and saves the three once its right option is chosen
 
+#### Scenario: Question opened before it is saved
+- **WHEN** an author pastes questions 7 and 8, the second with the options "a) Mars" and "b) Venus", the answer `b`, and an explanation, and opens "Question 8"
+- **THEN** the page shows its text, "a." and "b." before its options, the second of them chosen, and its explanation
+
+#### Scenario: Pasted options that read the same
+- **WHEN** the second of two pasted questions has the options "A. Mars", "B. Venus", and "C. Mars", and the author presses Save
+- **THEN** nothing is saved, and the page says at the text that options A and C of question 2 read the same, until one is changed
+
+#### Scenario: Question that stands twice
+- **WHEN** an author pastes a text that holds the same three questions twice
+- **THEN** the page shows three questions, says of each that it is saved once, and saves three
+
 #### Scenario: Saving interrupted
 - **WHEN** the network fails after 40 of 100 pasted questions are saved, and the author saves again once it is back
 - **THEN** the item bank holds the 100 questions once each
+
+### Requirement: Letters of pasted options
+The options of a pasted question SHALL keep the kind of letters they were written with, capital or small, and those of a spreadsheet's row SHALL have capital ones, so that candidates find the option that an explanation names by its letter.
+
+#### Scenario: Explanation that names a letter
+- **WHEN** an author pastes and saves a question with the options "A. evaluasi", "B. formulasi", and "C. agenda", the answer C, and the explanation "B baru dikerjakan setelah masalahnya masuk agenda."
+- **THEN** candidates read the letters A, B, and C before the options of the saved question
 
 ### Requirement: Explanations of pasted questions
 The page of pasted questions SHALL read as the explanation of a question the lines from one that begins with "Pembahasan", "Penjelasan", or "Explanation", before or after the line of the answer, up to the next number, or up to an empty line where questions have none. It SHALL read a column beside that of the answer in a spreadsheet as the explanations, and no question from a row of headings, and SHALL show each explanation before anything is saved.
@@ -326,11 +387,49 @@ The page of a passage SHALL offer to paste questions beside adding one. The page
 - **WHEN** an author opens the passage "The rivers of Mars", presses Paste questions, pastes seven questions, and saves them
 - **THEN** the page names "The rivers of Mars" before anything is pasted, and each of the seven is about that passage
 
-### Requirement: What pasting cannot take
-The page of pasted questions SHALL say before anything is pasted that it takes text alone, and SHALL name after it each question from which a picture, a formula, or a table was left out, with what was left out. Each such question SHALL lead, once saved, to its editor, where it can be added. It SHALL stay in a list on the page, also after the browser was closed, until the author has opened it or put it aside.
+### Requirement: Pasted essays
+The page of pasted questions SHALL read a question without options as an essay where the line or the cell of its answer states words in place of a letter, or where it has an explanation. Those words, with the lines after them up to the explanation or the next question, SHALL be its guide for markers, which no candidate reads. The page SHALL say of each that it is an essay, and SHALL name as not read one that has neither, or whose answer is a letter or the number of a line in its text.
 
-#### Scenario: Question with a picture
+#### Scenario: Essays with a model answer
+- **WHEN** an author pastes "1. Why is Mars red?", "Answer: Its dust is iron oxide.", "Explanation: Iron rusts.", "2. Why is it cold?", and "Answer: It is far from the Sun."
+- **THEN** the page shows two essays, and the first is saved with "Its dust is iron oxide." as its guide for markers and "Iron rusts." as its explanation
+
+#### Scenario: Model answer that lists
+- **WHEN** the line "Answer:" of the first of two pasted essays is followed by "1. Iron" and "2. Oxygen", or by "a. Iron" and "b. Oxygen", and the second essay begins with "2."
+- **THEN** both lines are of the guide of the first essay, and the second essay is a question of its own
+
+#### Scenario: Essay in a spreadsheet
+- **WHEN** a pasted row holds "Why is Mars red?", no options, and "Its dust is iron oxide." where the other rows hold a letter
+- **THEN** it is an essay, with those words as its guide for markers
+
+#### Scenario: Question that lost its options
+- **WHEN** a pasted question has no options and its answer reads "Answer: B", or it lists "1. Iron" and "2. Gold" and its answer reads "Answer: 1"
+- **THEN** the page names it as not read
+
+### Requirement: Pictures of pasted questions
+The page of pasted questions SHALL take a JPEG or PNG picture that comes with a text, and one pasted on its own, as the editor takes one from a file, and SHALL show it with its question where the document has it, or where the cursor was. In the text a mark with its number SHALL stand for it. The page SHALL ask what each picture shows, beginning with what the document says of it, and SHALL save no question while one has no description.
+
+#### Scenario: Picture between a question and its options
 - **WHEN** an author pastes from a word processor three questions, the second with a picture between its text and its options
+- **THEN** `[picture 1]` stands there on a line of its own, and the second question shows the picture between its text and its options and is saved with it
+
+#### Scenario: Options that are pictures
+- **WHEN** each option of a pasted question holds a picture and no word
+- **THEN** each picture stands behind the letter of its option
+
+#### Scenario: Picture pasted on its own
+- **WHEN** an author copies a picture alone and pastes it behind the words "1. Which is this?"
+- **THEN** its mark stands behind these words, and the rest of the text stays as it was
+
+#### Scenario: Picture that nobody described
+- **WHEN** an author saves pasted questions, one of them with a picture of which the document says nothing
+- **THEN** none is saved, and the field for the description of that picture has the focus and says what to enter
+
+### Requirement: What pasting cannot take
+The page of pasted questions SHALL name each question from which a formula, a table, or a picture that it cannot read was left out, with what was left out. Each such question SHALL lead, once saved, to its editor, where it can be added. It SHALL stay in a list on the page, also after the browser was closed, until the author has opened it or put it aside.
+
+#### Scenario: Picture that cannot be read
+- **WHEN** the second of three pasted questions has a picture of which the clipboard holds the address alone
 - **THEN** the page shows three questions and says beside the second that a picture was left out
 
 #### Scenario: Formula of a word processor

@@ -286,9 +286,8 @@ async fn completed(app: Router) -> (LocalServer, Instance) {
 
     completed.store(true, Ordering::Relaxed);
 
-    // An instance looks for new organisations every 10 seconds, and an
-    // unoptimised build takes up to 22 more to read an item of 65 MiB.
-    tokio::time::timeout(Duration::from_secs(120), async {
+    // An instance looks for new organisations every 10 seconds.
+    tokio::time::timeout(Duration::from_secs(60), async {
         loop {
             let state: String = sqlx::query_scalar("SELECT state FROM entries")
                 .fetch_one(&instance.database.pool)
@@ -549,7 +548,8 @@ async fn readings_beyond_two_of_an_organisation_wait_and_keep_nobody_else_waitin
 
 /// A package can bring a test and an item of more than the 2 MiB the kernel
 /// takes of a document alone, such as an item that holds its pictures, or one
-/// that declares thousands of outcomes.
+/// that declares thousands of outcomes. The kernel has no item to give here:
+/// none is asked for.
 ///
 /// platform/operations#Long responses to a long item
 #[tokio::test]
@@ -571,16 +571,11 @@ async fn responses_an_item_and_a_test_of_any_length_leave_a_response_to_mark() {
                 "delivered_version": 1,
                 "scored_version": 1,
                 "outcomes": {},
+                "awaiting_scores": ["SCORE"],
                 "responses": { "RESPONSE": { "base": { "string": "x".repeat(4 * 1024 * 1024) } } },
                 "comment": null,
                 "duration": 42.5,
             }],
-        }))
-    };
-    let item = async || {
-        Json(json!({
-            "key": "ESSAY", "markup": "x".repeat(65 * 1024 * 1024), "stimuli": [], "responses": {}, "outcomes": {},
-            "awaiting_scores": ["SCORE"],
         }))
     };
     let description = async || {
@@ -603,10 +598,6 @@ async fn responses_an_item_and_a_test_of_any_length_leave_a_response_to_mark() {
             revoked,
         )
         .route(&format!("/v1/attempts/{ATTEMPT}/result"), get(result))
-        .route(
-            &format!("/v1/attempts/{ATTEMPT}/result/items/ESSAY"),
-            get(item),
-        )
         .route(
             "/v1/content/{content}/versions/1",
             get(async || " ".repeat(2 * 1024 * 1024 + 1)),

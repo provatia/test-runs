@@ -40,7 +40,10 @@ pub(crate) fn examination_package(replacements: &[(&str, &str)]) -> Vec<(String,
 
 /// `files` with the document of their test, `test.xml`, as `edit` writes it
 /// from theirs.
-fn with_test(files: &[(String, Vec<u8>)], edit: impl Fn(&str) -> String) -> Vec<(String, Vec<u8>)> {
+pub(crate) fn with_test(
+    files: &[(String, Vec<u8>)],
+    edit: impl Fn(&str) -> String,
+) -> Vec<(String, Vec<u8>)> {
     files
         .iter()
         .map(|(path, bytes)| {

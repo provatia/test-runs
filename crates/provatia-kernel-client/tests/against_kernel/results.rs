@@ -179,10 +179,14 @@ async fn an_essay_and_an_upload_are_read_by_their_scorer_and_scored() {
         essay.responses[&QtiIdentifier::from("RESPONSE".to_owned())],
         QtiValue(json!({ "base": { "string": "Iron oxide in its dust" } }))
     );
-    assert_eq!(
-        essay.awaiting_scores,
-        [QtiIdentifier::from("SCORE".to_owned())]
-    );
+    let recorded = client
+        .get_result_scores(attempt)
+        .await
+        .expect("the result without its responses");
+    let recorded = recorded.items.iter().find(|item| item.key == "ESSAY");
+    let awaiting = &recorded.expect("the essay in the result").awaiting_scores;
+    assert_eq!(*awaiting, [QtiIdentifier::from("SCORE".to_owned())]);
+    assert_eq!(*awaiting, essay.awaiting_scores);
 
     let drawing = client
         .get_result_item(attempt, "DRAWING")

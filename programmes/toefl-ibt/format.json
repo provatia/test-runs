@@ -9,43 +9,43 @@
   "documents": {
     "BP": {
       "title": "TOEFL iBT Test: 2026 Update Test Blueprint and Specifications Document",
-      "address": "https://www.ets.org/content/dam/ets-org/pdfs/toefl/toefl-ibt-test-specifications-2026.pdf",
-      "read": "2026-12-22"
+      "address": "https://www.ets.org/pdfs/toefl/toefl-ibt-test-specifications-2026.pdf",
+      "read": "2026-12-25"
     },
     "OV": {
       "title": "Updated TOEFL iBT Test Overview",
       "address": "https://www.ets.org/pdfs/toefl/toefl-ibt-test-overview.pdf",
-      "read": "2026-12-22"
+      "read": "2026-12-25"
     },
     "TM": {
       "title": "TOEFL iBT Technical Manual, ETS RR-25-12",
       "address": "https://rr.ets.org/index.php/etsrr/article/download/28/17/34",
-      "read": "2026-12-22"
+      "read": "2026-12-25"
     },
     "CS": {
       "title": "Test Content and Structure",
-      "address": "https://www.ets.org/toefl/institutions/ibt/about/content-structure.html",
-      "read": "2026-12-22"
+      "address": "https://www.ets.org/toefl/test-takers/ibt/about/content.html",
+      "read": "2026-12-25"
     },
     "US": {
       "title": "Understanding TOEFL Scores",
       "address": "https://www.ets.org/toefl/test-takers/ibt/scores/understand-scores.html",
-      "read": "2026-12-22"
+      "read": "2026-12-25"
     },
     "PT1": {
       "title": "TOEFL iBT Practice Test 1",
       "address": "https://www.ets.org/pdfs/toefl/toefl-ibt-full-length-practice-test-1.pdf",
-      "read": "2026-12-22"
+      "read": "2026-12-25"
     },
     "TF": {
       "title": "Teacher Frequently Asked Questions for TOEFL iBT Enhancements",
       "address": "https://www.in.ets.org/content/dam/ets-org/pdfs/toefl/teacher-faq.pdf",
-      "read": "2026-12-22"
+      "read": "2026-12-25"
     },
     "BU": {
       "title": "TOEFL iBT Information Bulletin 2026–27",
-      "address": "https://www.ets.org/content/dam/ets-org/pdfs/toefl/toefl-ibt-bulletin.pdf",
-      "read": "2026-12-22"
+      "address": "https://www.ets.org/pdfs/toefl/toefl-ibt-bulletin.pdf",
+      "read": "2026-12-25"
     }
   },
   "edition": {
@@ -67,7 +67,7 @@
       }
     ],
     "demands": [],
-    "note": "BP says it is \"subject to minor revisions … until the official launch\"; no later revision was found. The online practice tests open with an agreement not to disclose their questions, and were not taken."
+    "note": "BP says it is \"subject to minor revisions … until the official launch\"; no later revision was found. ETS's modules of Reading and Listening also hold questions that count for nothing (TM, II-7), which the reference simulation leaves out. The online practice tests open with an agreement not to disclose their questions, and were not taken."
   },
   "total": {
     "rule": "mean",
@@ -92,7 +92,7 @@
       }
     ],
     "demands": ["overall-from-part-scores"],
-    "note": "ETS gives no example of an average ending in .75; the rule taken, the half up, agrees with both examples."
+    "note": "ETS gives no example of an average ending in .75; the rule taken, the half up, agrees with both examples. ETS gives no scores to a candidate who answers nothing in one of the sections (BU p. 11); the reference simulation gives them its least band, 1, for that section."
   },
   "reported": [
     {
@@ -192,20 +192,8 @@
         "demands": ["part-scores-shown-to-candidate"]
       },
       "conversion": {
-        "table": [
-          [34, 6],
-          [30, 5.5],
-          [27, 5],
-          [23, 4.5],
-          [20, 4],
-          [16, 3.5],
-          [13, 3],
-          [9, 2.5],
-          [6, 2],
-          [2, 1.5],
-          [0, 1]
-        ],
-        "placeholder": "ETS converts the points of both modules, weighing the difficulty of the second, by equating based on item response theory (TF Q11), and publishes no table; the reference simulation converts the points linearly, 0 to band 1 and 35 to band 6, each rounded to the nearest half, the half up.",
+        "roundTo": 0.5,
+        "placeholder": "ETS converts the points of both modules, weighing the difficulty of the second, by equating based on item response theory (TF Q11), and publishes no table; the reference simulation draws a straight line, from band 1 for no points to band 6 for all, each rounded to the nearest half band, the half up.",
         "demands": ["scaled-score-from-a-table"]
       }
     },
@@ -221,35 +209,8 @@
         }
       ],
       "demands": ["part-score"],
-      "scale": {
-        "minimum": 1,
-        "maximum": 6,
-        "cites": [
-          {
-            "document": "OV",
-            "at": "p. 21",
-            "quote": "Performance on each of the four sections and the overall test are reported in the form of band scores from 1 to 6, in increments of 0.5, rounded to the nearest whole or half band."
-          }
-        ],
-        "demands": ["part-scores-shown-to-candidate"]
-      },
-      "conversion": {
-        "table": [
-          [34, 6],
-          [30, 5.5],
-          [27, 5],
-          [23, 4.5],
-          [20, 4],
-          [16, 3.5],
-          [13, 3],
-          [9, 2.5],
-          [6, 2],
-          [2, 1.5],
-          [0, 1]
-        ],
-        "placeholder": "ETS converts the points of both modules, weighing the difficulty of the second, by equating based on item response theory (TF Q11), and publishes no table; the reference simulation converts the points linearly, 0 to band 1 and 35 to band 6, each rounded to the nearest half, the half up.",
-        "demands": ["scaled-score-from-a-table"]
-      }
+      "scale": { "$ref": "#/scores/0/scale" },
+      "conversion": { "$ref": "#/scores/0/conversion" }
     },
     {
       "identifier": "WRITING",
@@ -263,33 +224,10 @@
         }
       ],
       "demands": ["part-score"],
-      "scale": {
-        "minimum": 1,
-        "maximum": 6,
-        "cites": [
-          {
-            "document": "OV",
-            "at": "p. 21",
-            "quote": "Performance on each of the four sections and the overall test are reported in the form of band scores from 1 to 6, in increments of 0.5, rounded to the nearest whole or half band."
-          }
-        ],
-        "demands": ["part-scores-shown-to-candidate"]
-      },
+      "scale": { "$ref": "#/scores/0/scale" },
       "conversion": {
-        "table": [
-          [19, 6],
-          [17, 5.5],
-          [15, 5],
-          [13, 4.5],
-          [11, 4],
-          [9, 3.5],
-          [7, 3],
-          [5, 2.5],
-          [3, 2],
-          [1, 1.5],
-          [0, 1]
-        ],
-        "placeholder": "ETS converts the raw points of Writing by weighted equipercentile linking (TF Q11) and publishes no table; the reference simulation converts the points linearly, 0 to band 1 and 20 to band 6, each rounded to the nearest half, the half up.",
+        "roundTo": 0.5,
+        "placeholder": "ETS converts the raw points of Writing and of Speaking by weighted equipercentile linking (TF Q11) and publishes no table; the reference simulation draws a straight line, from band 1 for no points to band 6 for all, each rounded to the nearest half band, the half up.",
         "demands": ["scaled-score-from-a-table"]
       }
     },
@@ -305,35 +243,8 @@
         }
       ],
       "demands": ["part-score"],
-      "scale": {
-        "minimum": 1,
-        "maximum": 6,
-        "cites": [
-          {
-            "document": "OV",
-            "at": "p. 21",
-            "quote": "Performance on each of the four sections and the overall test are reported in the form of band scores from 1 to 6, in increments of 0.5, rounded to the nearest whole or half band."
-          }
-        ],
-        "demands": ["part-scores-shown-to-candidate"]
-      },
-      "conversion": {
-        "table": [
-          [53, 6],
-          [47, 5.5],
-          [42, 5],
-          [36, 4.5],
-          [31, 4],
-          [25, 3.5],
-          [20, 3],
-          [14, 2.5],
-          [9, 2],
-          [3, 1.5],
-          [0, 1]
-        ],
-        "placeholder": "ETS converts the raw points of Speaking by weighted equipercentile linking (TF Q11) and publishes no table; the reference simulation converts the points linearly, 0 to band 1 and 55 to band 6, each rounded to the nearest half, the half up.",
-        "demands": ["scaled-score-from-a-table"]
-      }
+      "scale": { "$ref": "#/scores/0/scale" },
+      "conversion": { "$ref": "#/scores/2/conversion" }
     }
   ],
   "parts": [
@@ -371,8 +282,7 @@
                 "at": "Table 1"
               }
             ],
-            "demands": [],
-            "note": "The scored questions; ETS's modules also hold questions that count for nothing, which the reference simulation leaves out."
+            "demands": []
           },
           "questionKinds": [
             {
@@ -411,7 +321,7 @@
                 {
                   "document": "BP",
                   "at": "p. 8",
-                  "quote": "All texts remain visible throughout the task."
+                  "quote": "All texts remain visible throughout the task"
                 }
               ],
               "demands": ["kinds-of-question"]
@@ -530,8 +440,7 @@
                 "at": "Table 1"
               }
             ],
-            "demands": [],
-            "note": "The scored questions; ETS's modules also hold questions that count for nothing, which the reference simulation leaves out."
+            "demands": []
           },
           "questionKinds": [
             {
@@ -539,40 +448,15 @@
               "interaction": "completeWords",
               "count": 10,
               "together": 10,
-              "cites": [
-                {
-                  "document": "OV",
-                  "at": "p. 5",
-                  "quote": "Following an intact first sentence, the second half of every second word is deleted"
-                },
-                {
-                  "document": "TM",
-                  "at": "Table 1"
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "The field of each word shows a dash for each missing letter until the candidate types."
+              "cites": { "$ref": "#/parts/0/sections/0/questionKinds/0/cites" },
+              "demands": ["kinds-of-question"]
             },
             {
               "task": "Read in Daily Life",
               "interaction": "choice",
               "count": 5,
               "choices": 4,
-              "cites": [
-                {
-                  "document": "OV",
-                  "at": "p. 6"
-                },
-                {
-                  "document": "TM",
-                  "at": "Table 1"
-                },
-                {
-                  "document": "BP",
-                  "at": "p. 8",
-                  "quote": "All texts remain visible throughout the task."
-                }
-              ],
+              "cites": { "$ref": "#/parts/0/sections/0/questionKinds/1/cites" },
               "demands": ["kinds-of-question"]
             }
           ],
@@ -592,33 +476,11 @@
               "shares": "passage",
               "length": 100,
               "text": "en",
-              "cites": [
-                {
-                  "document": "OV",
-                  "at": "p. 6"
-                },
-                {
-                  "document": "PT1",
-                  "at": "Reading, Read in Daily Life"
-                }
-              ],
-              "demands": [],
-              "note": "OV gives the texts 15 to 150 words."
+              "cites": { "$ref": "#/parts/0/sections/0/sharing/1/cites" },
+              "demands": []
             }
           ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "cites": [
-              {
-                "document": "BP",
-                "at": "note 4",
-                "quote": "Machine Scored task types use rule-based algorithms"
-              }
-            ],
-            "demands": ["part-score"]
-          }
+          "scoring": { "$ref": "#/parts/0/sections/0/scoring" }
         }
       ]
     },
@@ -648,8 +510,7 @@
                 "at": "Table 1"
               }
             ],
-            "demands": [],
-            "note": "The scored questions; ETS's modules also hold questions that count for nothing, which the reference simulation leaves out."
+            "demands": []
           },
           "questionKinds": [
             {
@@ -657,36 +518,15 @@
               "interaction": "completeWords",
               "count": 10,
               "together": 10,
-              "cites": [
-                {
-                  "document": "OV",
-                  "at": "p. 5",
-                  "quote": "Following an intact first sentence, the second half of every second word is deleted"
-                },
-                {
-                  "document": "TM",
-                  "at": "Table 1"
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "The field of each word shows a dash for each missing letter until the candidate types."
+              "cites": { "$ref": "#/parts/0/sections/0/questionKinds/0/cites" },
+              "demands": ["kinds-of-question"]
             },
             {
               "task": "Read an Academic Passage",
               "interaction": "choice",
               "count": 5,
               "choices": 4,
-              "cites": [
-                {
-                  "document": "OV",
-                  "at": "p. 7",
-                  "quote": "The texts are approximately 200 words long and are followed by five questions"
-                },
-                {
-                  "document": "TM",
-                  "at": "Table 1"
-                }
-              ],
+              "cites": { "$ref": "#/parts/0/sections/0/questionKinds/2/cites" },
               "demands": ["kinds-of-question"]
             }
           ],
@@ -715,19 +555,7 @@
               "demands": []
             }
           ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "cites": [
-              {
-                "document": "BP",
-                "at": "note 4",
-                "quote": "Machine Scored task types use rule-based algorithms"
-              }
-            ],
-            "demands": ["part-score"]
-          }
+          "scoring": { "$ref": "#/parts/0/sections/0/scoring" }
         }
       ]
     },
@@ -757,10 +585,10 @@
         "demands": ["no-return-to-previous-question"]
       },
       "routing": {
-        "atLeast": 12,
+        "atLeast": { "$ref": "#/parts/0/routing/atLeast" },
         "upper": "listening-upper",
         "lower": "listening-lower",
-        "placeholder": "ETS does not publish the points of the first module that lead to the upper second module; the reference simulation routes a candidate with 12 of its 20 points, 60%, to the upper module.",
+        "placeholder": { "$ref": "#/parts/0/routing/placeholder" },
         "demands": ["two-stage-adaptive"]
       },
       "sections": [
@@ -775,8 +603,7 @@
                 "at": "Table 1"
               }
             ],
-            "demands": [],
-            "note": "The scored questions; ETS's modules also hold questions that count for nothing, which the reference simulation leaves out."
+            "demands": []
           },
           "questionKinds": [
             {
@@ -789,7 +616,7 @@
                 {
                   "document": "OV",
                   "at": "Listen and Choose a Response",
-                  "quote": "The question or statement is only heard, and it is not written on the screen. The test taker then reads four possible responses."
+                  "quote": "The question or statement is only heard, and it is not written on the screen. The test taker then reads four possible responses"
                 },
                 {
                   "document": "TM",
@@ -798,7 +625,7 @@
                 {
                   "document": "BP",
                   "at": "p. 11",
-                  "quote": "Recordings are played once."
+                  "quote": "Recordings are played once"
                 }
               ],
               "demands": ["kinds-of-question"]
@@ -820,7 +647,7 @@
                 {
                   "document": "BP",
                   "at": "p. 11",
-                  "quote": "Recordings are played once."
+                  "quote": "Recordings are played once"
                 }
               ],
               "demands": ["kinds-of-question"]
@@ -842,7 +669,7 @@
                 {
                   "document": "BP",
                   "at": "p. 11",
-                  "quote": "Recordings are played once."
+                  "quote": "Recordings are played once"
                 }
               ],
               "demands": ["kinds-of-question"]
@@ -864,7 +691,7 @@
                 {
                   "document": "BP",
                   "at": "p. 11",
-                  "quote": "Recordings are played once."
+                  "quote": "Recordings are played once"
                 }
               ],
               "demands": ["kinds-of-question"]
@@ -906,22 +733,10 @@
               "demands": []
             }
           ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "cites": [
-              {
-                "document": "BP",
-                "at": "note 4",
-                "quote": "Machine Scored task types use rule-based algorithms"
-              }
-            ],
-            "demands": ["part-score"]
-          },
+          "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
           "questionTimeLimit": {
-            "seconds": 54,
-            "placeholder": "ETS says that a clock shows the time of each question of Listening, and not how long it is; the reference simulation gives each question the module's time shared among its 20 questions.",
+            "seconds": 150,
+            "placeholder": "ETS says that a clock shows the time of each question of Listening, and not how long it is; the reference simulation gives 150 seconds, in which the longest recording that ETS describes, a talk of 250 words, is heard at 150 words a minute and 50 seconds are left to answer.",
             "demands": ["time-limit-per-question"]
           },
           "maximum": {
@@ -951,17 +766,7 @@
         ],
         "demands": ["time-limit-of-a-part"]
       },
-      "navigation": {
-        "mode": "linear",
-        "cites": [
-          {
-            "document": "PT1",
-            "at": "p. 15",
-            "quote": "You WILL NOT be able to return to previous questions."
-          }
-        ],
-        "demands": ["no-return-to-previous-question"]
-      },
+      "navigation": { "$ref": "#/parts/3/navigation" },
       "sections": [
         {
           "identifier": "LISTENING2L",
@@ -974,8 +779,7 @@
                 "at": "Table 1"
               }
             ],
-            "demands": [],
-            "note": "The scored questions; ETS's modules also hold questions that count for nothing, which the reference simulation leaves out."
+            "demands": []
           },
           "questionKinds": [
             {
@@ -984,22 +788,7 @@
               "count": 7,
               "choices": 4,
               "recording": true,
-              "cites": [
-                {
-                  "document": "OV",
-                  "at": "Listen and Choose a Response",
-                  "quote": "The question or statement is only heard, and it is not written on the screen. The test taker then reads four possible responses."
-                },
-                {
-                  "document": "TM",
-                  "at": "Table 1"
-                },
-                {
-                  "document": "BP",
-                  "at": "p. 11",
-                  "quote": "Recordings are played once."
-                }
-              ],
+              "cites": { "$ref": "#/parts/3/sections/0/questionKinds/0/cites" },
               "demands": ["kinds-of-question"]
             },
             {
@@ -1007,21 +796,7 @@
               "interaction": "choice",
               "count": 4,
               "choices": 4,
-              "cites": [
-                {
-                  "document": "OV",
-                  "at": "p. 9"
-                },
-                {
-                  "document": "TM",
-                  "at": "Table 1"
-                },
-                {
-                  "document": "BP",
-                  "at": "p. 11",
-                  "quote": "Recordings are played once."
-                }
-              ],
+              "cites": { "$ref": "#/parts/3/sections/0/questionKinds/1/cites" },
               "demands": ["kinds-of-question"]
             },
             {
@@ -1029,21 +804,7 @@
               "interaction": "choice",
               "count": 4,
               "choices": 4,
-              "cites": [
-                {
-                  "document": "OV",
-                  "at": "Listen to an Announcement"
-                },
-                {
-                  "document": "TM",
-                  "at": "Table 1"
-                },
-                {
-                  "document": "BP",
-                  "at": "p. 11",
-                  "quote": "Recordings are played once."
-                }
-              ],
+              "cites": { "$ref": "#/parts/3/sections/0/questionKinds/2/cites" },
               "demands": ["kinds-of-question"]
             }
           ],
@@ -1071,23 +832,9 @@
               "demands": []
             }
           ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "cites": [
-              {
-                "document": "BP",
-                "at": "note 4",
-                "quote": "Machine Scored task types use rule-based algorithms"
-              }
-            ],
-            "demands": ["part-score"]
-          },
+          "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
           "questionTimeLimit": {
-            "seconds": 28,
-            "placeholder": "ETS says that a clock shows the time of each question of Listening, and not how long it is; the reference simulation gives each question the module's time shared among its 15 questions.",
-            "demands": ["time-limit-per-question"]
+            "$ref": "#/parts/3/sections/0/questionTimeLimit"
           }
         }
       ]
@@ -1106,17 +853,7 @@
         ],
         "demands": ["time-limit-of-a-part"]
       },
-      "navigation": {
-        "mode": "linear",
-        "cites": [
-          {
-            "document": "PT1",
-            "at": "p. 15",
-            "quote": "You WILL NOT be able to return to previous questions."
-          }
-        ],
-        "demands": ["no-return-to-previous-question"]
-      },
+      "navigation": { "$ref": "#/parts/3/navigation" },
       "sections": [
         {
           "identifier": "LISTENING2U",
@@ -1129,8 +866,7 @@
                 "at": "Table 1"
               }
             ],
-            "demands": [],
-            "note": "The scored questions; ETS's modules also hold questions that count for nothing, which the reference simulation leaves out."
+            "demands": []
           },
           "questionKinds": [
             {
@@ -1139,22 +875,7 @@
               "count": 3,
               "choices": 4,
               "recording": true,
-              "cites": [
-                {
-                  "document": "OV",
-                  "at": "Listen and Choose a Response",
-                  "quote": "The question or statement is only heard, and it is not written on the screen. The test taker then reads four possible responses."
-                },
-                {
-                  "document": "TM",
-                  "at": "Table 1"
-                },
-                {
-                  "document": "BP",
-                  "at": "p. 11",
-                  "quote": "Recordings are played once."
-                }
-              ],
+              "cites": { "$ref": "#/parts/3/sections/0/questionKinds/0/cites" },
               "demands": ["kinds-of-question"]
             },
             {
@@ -1162,21 +883,7 @@
               "interaction": "choice",
               "count": 4,
               "choices": 4,
-              "cites": [
-                {
-                  "document": "OV",
-                  "at": "p. 9"
-                },
-                {
-                  "document": "TM",
-                  "at": "Table 1"
-                },
-                {
-                  "document": "BP",
-                  "at": "p. 11",
-                  "quote": "Recordings are played once."
-                }
-              ],
+              "cites": { "$ref": "#/parts/3/sections/0/questionKinds/1/cites" },
               "demands": ["kinds-of-question"]
             },
             {
@@ -1184,21 +891,7 @@
               "interaction": "choice",
               "count": 8,
               "choices": 4,
-              "cites": [
-                {
-                  "document": "OV",
-                  "at": "p. 12"
-                },
-                {
-                  "document": "TM",
-                  "at": "Table 1"
-                },
-                {
-                  "document": "BP",
-                  "at": "p. 11",
-                  "quote": "Recordings are played once."
-                }
-              ],
+              "cites": { "$ref": "#/parts/3/sections/0/questionKinds/3/cites" },
               "demands": ["kinds-of-question"]
             }
           ],
@@ -1238,23 +931,9 @@
               "demands": []
             }
           ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "cites": [
-              {
-                "document": "BP",
-                "at": "note 4",
-                "quote": "Machine Scored task types use rule-based algorithms"
-              }
-            ],
-            "demands": ["part-score"]
-          },
+          "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
           "questionTimeLimit": {
-            "seconds": 44,
-            "placeholder": "ETS says that a clock shows the time of each question of Listening, and not how long it is; the reference simulation gives each question the module's time shared among its 15 questions.",
-            "demands": ["time-limit-per-question"]
+            "$ref": "#/parts/3/sections/0/questionTimeLimit"
           }
         }
       ]
@@ -1449,8 +1128,7 @@
                 "kinds-of-question",
                 "word-count-shown",
                 "writing-box-keeps-text-in"
-              ],
-              "note": "The editor of TM's figure counts the words, with a control that hides the count, and offers its own Cut, Paste, Undo, and Redo."
+              ]
             }
           ],
           "scoring": {

@@ -12855,12 +12855,20 @@
           "delivered_version",
           "scored_version",
           "outcomes",
+          "awaiting_scores",
           "responses",
           "template_values",
           "num_attempts",
           "duration"
         ],
         "properties": {
+          "awaiting_scores": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The item's outcomes declared externally scored that await their\nscore, in the order declared."
+          },
           "comment": {
             "type": [
               "string",

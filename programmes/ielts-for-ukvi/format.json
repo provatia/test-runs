@@ -1,97 +1,40 @@
 {
   "programme": "IELTS for UKVI",
-  "owners": [
-    {
-      "name": "The IELTS partners: British Council, IDP IELTS, and Cambridge University Press & Assessment",
-      "hosts": ["ielts.org", "britishcouncil.org", "idp.com"]
-    }
-  ],
+  "owners": { "$ref": "../ielts-academic/format.json#/owners" },
   "documents": {
-    "FL": {
-      "title": "IELTS Academic: Listening test format",
-      "address": "https://ielts.org/take-a-test/test-types/ielts-academic-test/ielts-academic-format-listening",
-      "read": "2026-12-22"
-    },
-    "FR": {
-      "title": "IELTS Academic: Reading test format",
-      "address": "https://ielts.org/take-a-test/test-types/ielts-academic-test/ielts-academic-format-reading",
-      "read": "2026-12-22"
-    },
-    "FW": {
-      "title": "IELTS Academic: Writing test format",
-      "address": "https://ielts.org/take-a-test/test-types/ielts-academic-test/ielts-academic-format-writing",
-      "read": "2026-12-22"
-    },
-    "FS": {
-      "title": "IELTS Academic: Speaking test format",
-      "address": "https://ielts.org/take-a-test/test-types/ielts-academic-test/ielts-academic-format-speaking",
-      "read": "2026-12-22"
-    },
-    "SD": {
-      "title": "IELTS scoring in detail",
-      "address": "https://ielts.org/take-a-test/your-results/ielts-scoring-in-detail",
-      "read": "2026-12-22"
-    },
-    "ST": {
-      "title": "IELTS Academic sample test questions, and the IELTS practice experience it links to",
-      "address": "https://ielts.org/take-a-test/preparation-resources/sample-test-questions/academic-test",
-      "read": "2026-12-22"
-    },
-    "WT": {
-      "title": "Ways to take IELTS",
-      "address": "https://ielts.org/take-a-test/why-choose-ielts/ways-to-take-ielts",
-      "read": "2026-12-22"
-    },
-    "BC": {
-      "title": "IELTS on computer test (British Council), and the video \"IELTS on computer - Quick Guide | IELTS Official\" it shows",
-      "address": "https://takeielts.britishcouncil.org/what-is-ielts/how-it-works/test-modes/ielts-on-computer",
-      "read": "2026-12-22"
-    },
-    "IC": {
-      "title": "IELTS on computer (IDP)",
-      "address": "https://ielts.idp.com/canada/about/which-test-do-i-take/computer-based-ielts",
-      "read": "2026-12-22"
-    },
-    "VER": {
-      "title": "Verifying IELTS results",
-      "address": "https://ielts.org/organisations/ielts-for-organisations/verifying-ielts-results",
-      "read": "2026-12-22"
-    },
-    "GTR": {
-      "title": "IELTS General Training: Reading test format",
-      "address": "https://ielts.org/take-a-test/test-types/ielts-general-training-test/ielts-general-training-format-reading",
-      "read": "2026-12-22"
-    },
-    "GTW": {
-      "title": "IELTS General Training: Writing test format",
-      "address": "https://ielts.org/take-a-test/test-types/ielts-general-training-test/ielts-general-training-format-writing",
-      "read": "2026-12-22"
-    },
-    "UPD": {
-      "title": "Updates to IELTS test delivery, 5 March 2026",
-      "address": "https://ielts.org/news-and-insights/updates-to-ielts-test-delivery",
-      "read": "2026-12-22"
-    },
     "UKVI": {
       "title": "IELTS for UKVI",
       "address": "https://ielts.org/take-a-test/test-types/ielts-tests-for-uk-visas-and-immigration",
-      "read": "2026-12-22"
+      "read": "2026-12-25"
     },
     "IGT": {
       "title": "IELTS General Training for UKVI",
       "address": "https://ielts.idp.com/about/which-test-do-i-take/general-training-ukvi",
-      "read": "2026-12-22"
+      "read": "2026-12-25"
     },
     "IHK": {
       "title": "IELTS UKVI Academic, IDP Hong Kong",
       "address": "https://ielts.idp.com/hongkong/about/which-test-do-i-take/academic-ukvi/en-gb",
-      "read": "2026-12-22"
+      "read": "2026-12-25"
     },
     "IREG": {
       "title": "IELTS for UKVI registration method and process, IDP Hong Kong",
       "address": "https://ielts.idp.com/prepare/article-how-to-register-ukvi",
-      "read": "2026-12-22"
-    }
+      "read": "2026-12-25"
+    },
+    "FL": { "$ref": "../ielts-academic/format.json#/documents/FL" },
+    "FR": { "$ref": "../ielts-academic/format.json#/documents/FR" },
+    "FW": { "$ref": "../ielts-academic/format.json#/documents/FW" },
+    "FS": { "$ref": "../ielts-academic/format.json#/documents/FS" },
+    "SD": { "$ref": "../ielts-academic/format.json#/documents/SD" },
+    "ST": { "$ref": "../ielts-academic/format.json#/documents/ST" },
+    "WT": { "$ref": "../ielts-academic/format.json#/documents/WT" },
+    "BC": { "$ref": "../ielts-academic/format.json#/documents/BC" },
+    "IC": { "$ref": "../ielts-academic/format.json#/documents/IC" },
+    "UPD": { "$ref": "../ielts-academic/format.json#/documents/UPD" },
+    "VER": { "$ref": "../ielts-academic/format.json#/documents/VER" },
+    "GTR": { "$ref": "../ielts-general-training/format.json#/documents/GTR" },
+    "GTW": { "$ref": "../ielts-general-training/format.json#/documents/GTW" }
   },
   "edition": {
     "edition": "IELTS for UKVI on computer, in its Academic and General Training forms, as the partners state it in December 2026",
@@ -122,45 +65,12 @@
     "divide": 3,
     "roundTo": 0.5,
     "maximum": 9,
-    "cites": [
-      {
-        "document": "SD",
-        "at": "Overall band score",
-        "quote": "The overall band score is the average of the four section band scores rounded to the nearest half band."
-      },
-      {
-        "document": "SD",
-        "at": "Overall band score",
-        "quote": "If the average of the four sections ends in .25, the overall band score is rounded up to the next half band, and if it ends in .75, the overall band score is rounded up to the next whole band."
-      }
-    ],
+    "cites": { "$ref": "../ielts-academic/format.json#/total/cites" },
     "demands": ["overall-from-part-scores"],
     "note": "The partners average four bands; the reference simulation, which leaves out Speaking, sums the bands of the papers it holds, each of the form not taken being 0, and divides by the three a candidate takes, rounding by the same rule."
   },
   "reported": [
-    {
-      "score": "The overall band score",
-      "read": [
-        {
-          "outcome": "SCORE",
-          "label": "Rata-rata tanpa Speaking (mean without Speaking), perkiraan simulasi (simulation estimate)"
-        }
-      ],
-      "cites": [
-        {
-          "document": "SD",
-          "at": "Understanding IELTS test scores",
-          "quote": "When you receive a Test Report Form you will see your overall test score as well as your scores for the Listening, Reading, Writing, and Speaking sections of the test."
-        },
-        {
-          "document": "SD",
-          "at": "Overall band score",
-          "quote": "The overall band score is the average of the four section band scores rounded to the nearest half band."
-        }
-      ],
-      "demands": [],
-      "note": "The simulation holds no Speaking, so the label names the mean for what it is."
-    },
+    { "$ref": "../ielts-academic/format.json#/reported/0" },
     {
       "score": "The band scores of Listening, Reading, and Writing",
       "read": [
@@ -185,600 +95,44 @@
           "label": "Writing, perkiraan simulasi (simulation estimate)"
         }
       ],
-      "cites": [
-        {
-          "document": "SD",
-          "at": "Understanding IELTS test scores",
-          "quote": "When you receive a Test Report Form you will see your overall test score as well as your scores for the Listening, Reading, Writing, and Speaking sections of the test."
-        },
-        {
-          "document": "WT",
-          "at": "IELTS on computer",
-          "quote": "Results for IELTS on computer are available 1–5 days after test completion."
-        }
-      ],
+      "cites": { "$ref": "../ielts-academic/format.json#/reported/1/cites" },
       "demands": []
     },
-    {
-      "score": "The band score of Speaking",
-      "leftOut": "The simulation holds no Speaking, which an examiner hears in an interview.",
-      "cites": [
-        {
-          "document": "SD",
-          "at": "Understanding IELTS test scores",
-          "quote": "When you receive a Test Report Form you will see your overall test score as well as your scores for the Listening, Reading, Writing, and Speaking sections of the test."
-        }
-      ],
-      "demands": []
-    }
+    { "$ref": "../ielts-academic/format.json#/reported/2" }
   ],
-  "scores": [
-    {
-      "identifier": "LISTENING",
-      "title": "Listening",
-      "sections": ["LISTENING1", "LISTENING2", "LISTENING3", "LISTENING4"],
-      "maximum": 40,
-      "cites": [
-        {
-          "document": "SD",
-          "at": "Listening and Reading",
-          "quote": "Each correct answer is awarded 1 mark. Scores out of 40 are converted to the IELTS 9-band scale. Scores are reported in whole and half bands."
-        }
-      ],
-      "demands": ["part-score"],
-      "scale": {
-        "minimum": 0,
-        "maximum": 9,
-        "cites": [
-          {
-            "document": "SD",
-            "at": "Listening and Reading",
-            "quote": "Each correct answer is awarded 1 mark. Scores out of 40 are converted to the IELTS 9-band scale. Scores are reported in whole and half bands."
-          },
-          {
-            "document": "SD",
-            "at": "IELTS band scores"
-          }
-        ],
-        "demands": ["part-scores-shown-to-candidate"],
-        "note": "SD gives band 0 to a candidate who did not attempt the test."
-      },
-      "conversion": {
-        "table": [
-          [39, 9],
-          [37, 8.5],
-          [34, 8],
-          [32, 7.5],
-          [29, 7],
-          [25, 6.5],
-          [22, 6],
-          [18, 5.5],
-          [16, 5],
-          [14, 4.5],
-          [12, 4],
-          [11, 3.5],
-          [9, 3],
-          [8, 2.5],
-          [6, 2],
-          [4, 1.5],
-          [3, 1],
-          [1, 0.5],
-          [0, 0]
-        ],
-        "placeholder": "The table of Listening of IELTS Academic, which IELTS for UKVI shares; the partners publish none of a test version.",
-        "demands": ["scaled-score-from-a-table"]
-      }
-    }
-  ],
+  "scores": { "$ref": "../ielts-academic/format.json#/scores" },
   "parts": [
-    {
-      "identifier": "listening",
-      "title": "Listening",
-      "timeLimit": {
-        "seconds": 1800,
-        "cites": [
-          {
-            "document": "FL",
-            "at": "Summary",
-            "quote": "Approximately 30 minutes"
-          },
-          {
-            "document": "IC",
-            "at": "IELTS on computer test format",
-            "quote": "At the end of the Listening test, you will have 2 minutes to check your answers."
-          }
-        ],
-        "demands": ["time-limit-of-a-part"],
-        "note": "IC gives the Listening test between 30 and 34 minutes on computer, with time to read the questions before each part and 2 minutes to check the answers at its end."
-      },
-      "recording": {
-        "cites": [
-          {
-            "document": "FL",
-            "at": "What's in the IELTS Listening section?",
-            "quote": "You will hear the recordings once only."
-          },
-          {
-            "document": "ST",
-            "at": "IELTS practice experience, Listening, linked from the page"
-          }
-        ],
-        "demands": ["recording-continues-across-questions"],
-        "note": "In the practice experience the candidate presses Play once, and the recording runs on while they move to Part 2. The reference simulation's one recording, a tone of 10 seconds, starts by itself when Listening opens, where the browser lets it, or at the player's start control, and offers no control to pause it or play it again."
-      },
-      "sections": [
-        {
-          "identifier": "LISTENING1",
-          "title": "Listening, Part 1",
-          "questions": {
-            "count": 10,
-            "cites": [
-              {
-                "document": "FL",
-                "at": "What's in the IELTS Listening section?"
-              }
-            ],
-            "demands": []
-          },
-          "questionKinds": [
-            {
-              "task": "Note completion",
-              "interaction": "completeText",
-              "count": 10,
-              "together": 10,
-              "wordLimit": 2,
-              "cites": [
-                {
-                  "document": "FL",
-                  "at": "question types, Form/note/table/flow chart completion",
-                  "quote": "NO MORE THAN TWO WORDS AND/OR A NUMBER"
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "The partners publish no number of questions for a kind; the division of the ten is the reference simulation's own."
-            }
-          ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "cites": [
-              {
-                "document": "SD",
-                "at": "Listening and Reading",
-                "quote": "Each correct answer is awarded 1 mark. Scores out of 40 are converted to the IELTS 9-band scale. Scores are reported in whole and half bands."
-              }
-            ],
-            "demands": ["part-score"]
-          }
-        },
-        {
-          "identifier": "LISTENING2",
-          "title": "Listening, Part 2",
-          "questions": {
-            "count": 10,
-            "cites": [
-              {
-                "document": "FL",
-                "at": "What's in the IELTS Listening section?"
-              }
-            ],
-            "demands": []
-          },
-          "questionKinds": [
-            {
-              "task": "Multiple choice",
-              "interaction": "choice",
-              "count": 4,
-              "choices": 3,
-              "cites": [
-                {
-                  "document": "FL",
-                  "at": "question types, Multiple choice"
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "The partners publish no number of questions for a kind; the division of the ten is the reference simulation's own."
-            },
-            {
-              "task": "Multiple choice, several answers",
-              "interaction": "multipleChoice",
-              "count": 2,
-              "together": 2,
-              "choices": 5,
-              "cites": [
-                {
-                  "document": "FL",
-                  "at": "question types, Multiple choice"
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "Each right answer of the list is worth a point."
-            },
-            {
-              "task": "Plan, map, or diagram labelling",
-              "interaction": "matching",
-              "count": 4,
-              "together": 4,
-              "choices": 6,
-              "figure": true,
-              "cites": [
-                {
-                  "document": "FL",
-                  "at": "question types, Plan/map/diagram labelling"
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "The partners publish no number of questions for a kind; the division of the ten is the reference simulation's own."
-            }
-          ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "cites": [
-              {
-                "document": "SD",
-                "at": "Listening and Reading",
-                "quote": "Each correct answer is awarded 1 mark. Scores out of 40 are converted to the IELTS 9-band scale. Scores are reported in whole and half bands."
-              }
-            ],
-            "demands": ["part-score"]
-          }
-        },
-        {
-          "identifier": "LISTENING3",
-          "title": "Listening, Part 3",
-          "questions": {
-            "count": 10,
-            "cites": [
-              {
-                "document": "FL",
-                "at": "What's in the IELTS Listening section?"
-              }
-            ],
-            "demands": []
-          },
-          "questionKinds": [
-            {
-              "task": "Multiple choice",
-              "interaction": "choice",
-              "count": 5,
-              "choices": 3,
-              "cites": [
-                {
-                  "document": "FL",
-                  "at": "question types, Multiple choice"
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "The partners publish no number of questions for a kind; the division of the ten is the reference simulation's own."
-            },
-            {
-              "task": "Matching",
-              "interaction": "matching",
-              "count": 5,
-              "together": 5,
-              "choices": 7,
-              "cites": [
-                {
-                  "document": "FL",
-                  "at": "question types, Matching"
-                },
-                {
-                  "document": "ST",
-                  "at": "Listening sample tasks",
-                  "quote": "For each question, click on the correct space in the table."
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "The partners publish no number of questions for a kind; the division of the ten is the reference simulation's own."
-            }
-          ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "cites": [
-              {
-                "document": "SD",
-                "at": "Listening and Reading",
-                "quote": "Each correct answer is awarded 1 mark. Scores out of 40 are converted to the IELTS 9-band scale. Scores are reported in whole and half bands."
-              }
-            ],
-            "demands": ["part-score"]
-          }
-        },
-        {
-          "identifier": "LISTENING4",
-          "title": "Listening, Part 4",
-          "questions": {
-            "count": 10,
-            "cites": [
-              {
-                "document": "FL",
-                "at": "What's in the IELTS Listening section?"
-              }
-            ],
-            "demands": []
-          },
-          "questionKinds": [
-            {
-              "task": "Note completion",
-              "interaction": "completeText",
-              "count": 10,
-              "together": 10,
-              "wordLimit": 2,
-              "cites": [
-                {
-                  "document": "FL",
-                  "at": "question types, Form/note/table/flow chart completion",
-                  "quote": "NO MORE THAN TWO WORDS AND/OR A NUMBER"
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "The partners publish no number of questions for a kind; the division of the ten is the reference simulation's own."
-            }
-          ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "cites": [
-              {
-                "document": "SD",
-                "at": "Listening and Reading",
-                "quote": "Each correct answer is awarded 1 mark. Scores out of 40 are converted to the IELTS 9-band scale. Scores are reported in whole and half bands."
-              }
-            ],
-            "demands": ["part-score"]
-          }
-        }
-      ]
-    },
+    { "$ref": "../ielts-academic/format.json#/parts/0" },
     {
       "identifier": "reading-academic",
       "title": "Reading, Academic",
       "timeLimit": {
-        "seconds": 3600,
-        "cites": [
-          {
-            "document": "FR",
-            "at": "Summary",
-            "quote": "Time allowed: 60 minutes"
-          }
-        ],
-        "demands": ["time-limit-of-a-part"]
+        "$ref": "../ielts-academic/format.json#/parts/1/timeLimit"
       },
       "sections": [
         {
           "identifier": "READING_ACADEMIC",
           "title": "Reading",
           "questions": {
-            "count": 40,
-            "cites": [
-              {
-                "document": "FR",
-                "at": "Summary"
-              }
-            ],
-            "demands": [],
-            "note": "The practice experience splits the 40 questions 13, 13, and 14 over three passages; the partners do not publish the split as fixed."
+            "$ref": "../ielts-academic/format.json#/parts/1/sections/0/questions"
           },
-          "questionKinds": [
-            {
-              "task": "Identifying information",
-              "interaction": "choice",
-              "count": 6,
-              "options": ["True", "False", "Not given"],
-              "cites": [
-                {
-                  "document": "FR",
-                  "at": "question types, Identifying information (True/False/Not given)",
-                  "quote": "You have to choose ‘True’, ‘False’ or ‘Not given’"
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "The partners publish no number of questions for a kind; the division of the 40 is the reference simulation's own."
-            },
-            {
-              "task": "Summary, note, or table completion",
-              "interaction": "completeText",
-              "count": 7,
-              "together": 7,
-              "wordLimit": 2,
-              "cites": [
-                {
-                  "document": "FR",
-                  "at": "question types, Summary/note/table/flow chart completion",
-                  "quote": "NO MORE THAN TWO WORDS AND/OR A NUMBER"
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "The partners publish no number of questions for a kind; the division of the 40 is the reference simulation's own."
-            },
-            {
-              "task": "Matching headings",
-              "interaction": "headings",
-              "count": 6,
-              "together": 6,
-              "choices": 8,
-              "cites": [
-                {
-                  "document": "FR",
-                  "at": "question types, Matching headings",
-                  "quote": "There will always be more headings than paragraphs"
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "The partners publish no number of questions for a kind; the division of the 40 is the reference simulation's own."
-            },
-            {
-              "task": "Matching features",
-              "interaction": "matching",
-              "count": 4,
-              "together": 4,
-              "choices": 5,
-              "cites": [
-                {
-                  "document": "FR",
-                  "at": "question types, Matching features"
-                },
-                {
-                  "document": "ST",
-                  "at": "Academic Reading sample tasks, Matching Features",
-                  "quote": "For each question, click on the correct space in the table."
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "The partners publish no number of questions for a kind; the division of the 40 is the reference simulation's own."
-            },
-            {
-              "task": "Multiple choice",
-              "interaction": "choice",
-              "count": 3,
-              "choices": 4,
-              "cites": [
-                {
-                  "document": "FR",
-                  "at": "question types, Multiple choice"
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "The partners publish no number of questions for a kind; the division of the 40 is the reference simulation's own."
-            },
-            {
-              "task": "Multiple choice",
-              "interaction": "choice",
-              "count": 4,
-              "choices": 4,
-              "cites": [
-                {
-                  "document": "FR",
-                  "at": "question types, Multiple choice"
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "The partners publish no number of questions for a kind; the division of the 40 is the reference simulation's own."
-            },
-            {
-              "task": "Identifying the writer’s views",
-              "interaction": "choice",
-              "count": 5,
-              "options": ["Yes", "No", "Not given"],
-              "cites": [
-                {
-                  "document": "FR",
-                  "at": "question types, Identifying writer’s views/claims (Yes/No/Not given)"
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "The partners publish no number of questions for a kind; the division of the 40 is the reference simulation's own."
-            },
-            {
-              "task": "Summary, note, or table completion",
-              "interaction": "completeText",
-              "count": 5,
-              "together": 5,
-              "wordLimit": 2,
-              "cites": [
-                {
-                  "document": "FR",
-                  "at": "question types, Summary/note/table/flow chart completion",
-                  "quote": "NO MORE THAN TWO WORDS AND/OR A NUMBER"
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "The partners publish no number of questions for a kind; the division of the 40 is the reference simulation's own."
-            }
-          ],
-          "sharing": [
-            {
-              "questions": [13, 13, 14],
-              "shares": "passage",
-              "length": 800,
-              "paragraphs": 6,
-              "text": "en",
-              "cites": [
-                {
-                  "document": "FR",
-                  "at": "Summary",
-                  "quote": "Number of sections: 3; the total text length is 2150–2750 words"
-                },
-                {
-                  "document": "ST",
-                  "at": "IELTS practice experience, Academic Reading, linked from the page"
-                }
-              ],
-              "demands": [],
-              "note": "The split of the questions is that of the practice experience."
-            }
-          ],
+          "questionKinds": {
+            "$ref": "../ielts-academic/format.json#/parts/1/sections/0/questionKinds"
+          },
+          "sharing": {
+            "$ref": "../ielts-academic/format.json#/parts/1/sections/0/sharing"
+          },
           "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "cites": [
-              {
-                "document": "SD",
-                "at": "Listening and Reading",
-                "quote": "Each correct answer is awarded 1 mark. Scores out of 40 are converted to the IELTS 9-band scale. Scores are reported in whole and half bands."
-              }
-            ],
-            "demands": ["part-score"]
+            "$ref": "../ielts-academic/format.json#/parts/1/sections/0/scoring"
           },
           "maximum": {
-            "points": 40,
-            "cites": [
-              {
-                "document": "SD",
-                "at": "Listening and Reading",
-                "quote": "Each correct answer is awarded 1 mark. Scores out of 40 are converted to the IELTS 9-band scale. Scores are reported in whole and half bands."
-              }
-            ],
-            "demands": ["part-score"]
+            "$ref": "../ielts-academic/format.json#/parts/1/sections/0/maximum"
           },
           "scale": {
-            "minimum": 0,
-            "maximum": 9,
-            "cites": [
-              {
-                "document": "SD",
-                "at": "Listening and Reading",
-                "quote": "Each correct answer is awarded 1 mark. Scores out of 40 are converted to the IELTS 9-band scale. Scores are reported in whole and half bands."
-              },
-              {
-                "document": "SD",
-                "at": "IELTS band scores"
-              }
-            ],
-            "demands": ["part-scores-shown-to-candidate"],
-            "note": "SD gives band 0 to a candidate who did not attempt the test."
+            "$ref": "../ielts-academic/format.json#/parts/1/sections/0/scale"
           },
           "conversion": {
-            "table": [
-              [39, 9],
-              [37, 8.5],
-              [34, 8],
-              [32, 7.5],
-              [29, 7],
-              [25, 6.5],
-              [21, 6],
-              [17, 5.5],
-              [15, 5],
-              [13, 4.5],
-              [12, 4],
-              [10, 3.5],
-              [9, 3],
-              [7, 2.5],
-              [6, 2],
-              [4, 1.5],
-              [3, 1],
-              [1, 0.5],
-              [0, 0]
-            ],
-            "placeholder": "The table of Reading of IELTS Academic, the form a candidate of IELTS for UKVI takes there; the partners publish none of a test version.",
-            "demands": ["scaled-score-from-a-table"]
+            "$ref": "../ielts-academic/format.json#/parts/1/sections/0/conversion"
           }
         }
       ],
@@ -796,272 +150,32 @@
       "identifier": "reading-general",
       "title": "Reading, General Training",
       "timeLimit": {
-        "seconds": 3600,
-        "cites": [
-          {
-            "document": "GTR",
-            "at": "Summary",
-            "quote": "Time allowed: 60 minutes"
-          }
-        ],
-        "demands": ["time-limit-of-a-part"]
+        "$ref": "../ielts-general-training/format.json#/parts/1/timeLimit"
       },
       "sections": [
         {
           "identifier": "READING_GENERAL",
           "title": "Reading",
           "questions": {
-            "count": 40,
-            "cites": [
-              {
-                "document": "GTR",
-                "at": "Summary",
-                "quote": "Number of questions: 40"
-              }
-            ],
-            "demands": []
+            "$ref": "../ielts-general-training/format.json#/parts/1/sections/0/questions"
           },
-          "questionKinds": [
-            {
-              "task": "Identifying information",
-              "interaction": "choice",
-              "count": 7,
-              "options": ["True", "False", "Not given"],
-              "cites": [
-                {
-                  "document": "GTR",
-                  "at": "question types, Identifying information (True/False/Not given)",
-                  "quote": "You have to choose ‘True’, ‘False’ or ‘Not given’"
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "The partners publish no number of questions for a kind; the division of the 40 is the reference simulation's own."
-            },
-            {
-              "task": "Matching features",
-              "interaction": "matching",
-              "count": 7,
-              "together": 7,
-              "choices": 5,
-              "cites": [
-                {
-                  "document": "GTR",
-                  "at": "question types, Matching features"
-                },
-                {
-                  "document": "ST",
-                  "at": "Academic Reading sample tasks, Matching Features",
-                  "quote": "For each question, click on the correct space in the table."
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "The partners publish no number of questions for a kind; the division of the 40 is the reference simulation's own."
-            },
-            {
-              "task": "Summary, note, or table completion",
-              "interaction": "completeText",
-              "count": 6,
-              "together": 6,
-              "wordLimit": 2,
-              "cites": [
-                {
-                  "document": "GTR",
-                  "at": "question types, Summary/note/sentence/table/flow chart completion",
-                  "quote": "NO MORE THAN TWO WORDS AND/OR A NUMBER"
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "The partners publish no number of questions for a kind; the division of the 40 is the reference simulation's own."
-            },
-            {
-              "task": "Multiple choice",
-              "interaction": "choice",
-              "count": 3,
-              "choices": 4,
-              "cites": [
-                {
-                  "document": "GTR",
-                  "at": "question types, Multiple choice"
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "The partners publish no number of questions for a kind; the division of the 40 is the reference simulation's own."
-            },
-            {
-              "task": "Summary, note, or table completion",
-              "interaction": "completeText",
-              "count": 4,
-              "together": 4,
-              "wordLimit": 2,
-              "cites": [
-                {
-                  "document": "GTR",
-                  "at": "question types, Summary/note/sentence/table/flow chart completion",
-                  "quote": "NO MORE THAN TWO WORDS AND/OR A NUMBER"
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "The partners publish no number of questions for a kind; the division of the 40 is the reference simulation's own."
-            },
-            {
-              "task": "Matching headings",
-              "interaction": "headings",
-              "count": 6,
-              "together": 6,
-              "choices": 8,
-              "cites": [
-                {
-                  "document": "GTR",
-                  "at": "question types, Matching headings",
-                  "quote": "There will always be more headings than paragraphs"
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "The partners publish no number of questions for a kind; the division of the 40 is the reference simulation's own."
-            },
-            {
-              "task": "Multiple choice",
-              "interaction": "choice",
-              "count": 4,
-              "choices": 4,
-              "cites": [
-                {
-                  "document": "GTR",
-                  "at": "question types, Multiple choice"
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "The partners publish no number of questions for a kind; the division of the 40 is the reference simulation's own."
-            },
-            {
-              "task": "Summary, note, or table completion",
-              "interaction": "completeText",
-              "count": 3,
-              "together": 3,
-              "wordLimit": 2,
-              "cites": [
-                {
-                  "document": "GTR",
-                  "at": "question types, Summary/note/sentence/table/flow chart completion",
-                  "quote": "NO MORE THAN TWO WORDS AND/OR A NUMBER"
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "The partners publish no number of questions for a kind; the division of the 40 is the reference simulation's own."
-            }
-          ],
-          "sharing": [
-            {
-              "questions": [7, 7],
-              "shares": "passage",
-              "length": 200,
-              "text": "en",
-              "cites": [
-                {
-                  "document": "GTR",
-                  "at": "Section 1",
-                  "quote": "Section 1 may contain two or three short texts or several shorter texts."
-                }
-              ],
-              "demands": [],
-              "note": "The numbers of questions and of words of a text are the reference simulation's own."
-            },
-            {
-              "questions": [6, 7],
-              "shares": "passage",
-              "length": 350,
-              "text": "en",
-              "cites": [
-                {
-                  "document": "GTR",
-                  "at": "Section 2",
-                  "quote": "Section 2 contains two texts."
-                }
-              ],
-              "demands": [],
-              "note": "The numbers of questions and of words of a text are the reference simulation's own."
-            },
-            {
-              "questions": [13],
-              "shares": "passage",
-              "length": 800,
-              "paragraphs": 6,
-              "text": "en",
-              "cites": [
-                {
-                  "document": "GTR",
-                  "at": "Section 3",
-                  "quote": "In Section 3, there is one long text."
-                }
-              ],
-              "demands": []
-            }
-          ],
+          "questionKinds": {
+            "$ref": "../ielts-general-training/format.json#/parts/1/sections/0/questionKinds"
+          },
+          "sharing": {
+            "$ref": "../ielts-general-training/format.json#/parts/1/sections/0/sharing"
+          },
           "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "cites": [
-              {
-                "document": "GTR",
-                "at": "Summary",
-                "quote": "Each correct answer receives 1 mark."
-              }
-            ],
-            "demands": ["part-score"]
+            "$ref": "../ielts-general-training/format.json#/parts/1/sections/0/scoring"
           },
           "maximum": {
-            "points": 40,
-            "cites": [
-              {
-                "document": "SD",
-                "at": "Listening and Reading",
-                "quote": "Each correct answer is awarded 1 mark. Scores out of 40 are converted to the IELTS 9-band scale. Scores are reported in whole and half bands."
-              }
-            ],
-            "demands": ["part-score"]
+            "$ref": "../ielts-general-training/format.json#/parts/1/sections/0/maximum"
           },
           "scale": {
-            "minimum": 0,
-            "maximum": 9,
-            "cites": [
-              {
-                "document": "SD",
-                "at": "Listening and Reading",
-                "quote": "Each correct answer is awarded 1 mark. Scores out of 40 are converted to the IELTS 9-band scale. Scores are reported in whole and half bands."
-              },
-              {
-                "document": "SD",
-                "at": "IELTS band scores"
-              }
-            ],
-            "demands": ["part-scores-shown-to-candidate"],
-            "note": "SD gives band 0 to a candidate who did not attempt the test."
+            "$ref": "../ielts-general-training/format.json#/parts/1/sections/0/scale"
           },
           "conversion": {
-            "table": [
-              [40, 9.0],
-              [39, 8.5],
-              [37, 8.0],
-              [36, 7.5],
-              [34, 7.0],
-              [32, 6.5],
-              [29, 6.0],
-              [25, 5.5],
-              [21, 5.0],
-              [17, 4.5],
-              [15, 4.0],
-              [13, 3.5],
-              [11, 3.0],
-              [9, 2.5],
-              [7, 2.0],
-              [5, 1.5],
-              [3, 1.0],
-              [1, 0.5],
-              [0, 0.0]
-            ],
-            "placeholder": "The table of Reading of IELTS General Training, the form a candidate of IELTS for UKVI takes there; the partners publish none of a test version.",
-            "demands": ["scaled-score-from-a-table"]
+            "$ref": "../ielts-general-training/format.json#/parts/1/sections/0/conversion"
           }
         }
       ],
@@ -1080,307 +194,71 @@
       "identifier": "writing-academic",
       "title": "Writing, Academic",
       "timeLimit": {
-        "seconds": 3600,
-        "cites": [
-          {
-            "document": "FW",
-            "at": "Summary"
-          }
-        ],
-        "demands": ["time-limit-of-a-part"]
+        "$ref": "../ielts-academic/format.json#/parts/2/timeLimit"
       },
       "sections": [
         {
           "identifier": "WRITING_ACADEMIC",
           "title": "Writing",
           "questions": {
-            "count": 2,
-            "cites": [
-              {
-                "document": "FW",
-                "at": "What's in the IELTS Academic Writing section?",
-                "quote": "There are two Writing tasks and BOTH must be completed."
-              }
-            ],
-            "demands": []
+            "$ref": "../ielts-academic/format.json#/parts/2/sections/0/questions"
           },
-          "questionKinds": [
-            {
-              "task": "Task 1",
-              "interaction": "extendedText",
-              "count": 1,
-              "figure": true,
-              "counter": "words",
-              "cites": [
-                {
-                  "document": "FW",
-                  "at": "Task 1",
-                  "quote": "one or more graphs, charts or tables"
-                },
-                {
-                  "document": "ST",
-                  "at": "IELTS practice experience, Academic Writing, linked from the page"
-                }
-              ],
-              "demands": ["kinds-of-question", "word-count-shown"],
-              "note": "At least 150 words in about 20 minutes. The practice experience counts the words under the text as the candidate types."
-            },
-            {
-              "task": "Task 2",
-              "interaction": "extendedText",
-              "count": 1,
-              "material": "question",
-              "counter": "words",
-              "cites": [
-                {
-                  "document": "FW",
-                  "at": "Task 2"
-                },
-                {
-                  "document": "ST",
-                  "at": "IELTS practice experience, Academic Writing, linked from the page"
-                }
-              ],
-              "demands": ["kinds-of-question", "word-count-shown"],
-              "note": "At least 250 words in about 40 minutes."
-            }
-          ],
+          "questionKinds": {
+            "$ref": "../ielts-academic/format.json#/parts/2/sections/0/questionKinds"
+          },
           "scoring": {
-            "markedOutOf": 9,
-            "cites": [
-              {
-                "document": "SD",
-                "at": "Writing",
-                "quote": "Each task is assessed independently. The criteria are weighted equally and the score on the task is the average."
-              }
-            ],
-            "demands": ["marker-scored-response"],
-            "note": "A marker gives each task its band from 0 to 9, the mean of the four criteria that SD names."
+            "$ref": "../ielts-academic/format.json#/parts/2/sections/0/scoring"
           },
           "questionWeights": {
-            "weights": [1, 2],
-            "cites": [
-              {
-                "document": "FW",
-                "at": "Summary",
-                "quote": "Task 2 contributes twice as much as Task 1 to the Writing score"
-              }
-            ],
-            "demands": ["part-score"]
+            "$ref": "../ielts-academic/format.json#/parts/2/sections/0/questionWeights"
           },
           "maximum": {
-            "points": 27,
-            "cites": [
-              {
-                "document": "FW",
-                "at": "Summary",
-                "quote": "Task 2 contributes twice as much as Task 1 to the Writing score"
-              }
-            ],
-            "demands": [],
-            "note": "9 for Task 1 and twice 9 for Task 2."
+            "$ref": "../ielts-academic/format.json#/parts/2/sections/0/maximum"
           },
           "scale": {
-            "minimum": 0,
-            "maximum": 9,
-            "cites": [
-              {
-                "document": "SD",
-                "at": "IELTS band scores"
-              }
-            ],
-            "demands": ["part-scores-shown-to-candidate"]
+            "$ref": "../ielts-academic/format.json#/parts/2/sections/0/scale"
           },
           "conversion": {
-            "table": [
-              [26.25, 9],
-              [24.75, 8.5],
-              [23.25, 8],
-              [21.75, 7.5],
-              [20.25, 7],
-              [18.75, 6.5],
-              [17.25, 6],
-              [15.75, 5.5],
-              [14.25, 5],
-              [12.75, 4.5],
-              [11.25, 4],
-              [9.75, 3.5],
-              [8.25, 3],
-              [6.75, 2.5],
-              [5.25, 2],
-              [3.75, 1.5],
-              [2.25, 1],
-              [0.75, 0.5],
-              [0, 0]
-            ],
-            "placeholder": "The rounding of Writing of IELTS Academic, which both forms of IELTS for UKVI score alike; the partners do not say how the Writing band is rounded.",
-            "demands": ["scaled-score-from-a-table"]
+            "$ref": "../ielts-academic/format.json#/parts/2/sections/0/conversion"
           }
         }
       ],
-      "chosen": {
-        "cites": [
-          {
-            "document": "IHK",
-            "at": "What's the difference between IELTS and IELTS UKVI"
-          }
-        ],
-        "demands": ["chosen-subjects-per-candidate"]
-      }
+      "chosen": { "$ref": "#/parts/1/chosen" }
     },
     {
       "identifier": "writing-general",
       "title": "Writing, General Training",
       "timeLimit": {
-        "seconds": 3600,
-        "cites": [
-          {
-            "document": "GTW",
-            "at": "Summary",
-            "quote": "Time allowed: 60 minutes"
-          }
-        ],
-        "demands": ["time-limit-of-a-part"]
+        "$ref": "../ielts-general-training/format.json#/parts/2/timeLimit"
       },
       "sections": [
         {
           "identifier": "WRITING_GENERAL",
           "title": "Writing",
           "questions": {
-            "count": 2,
-            "cites": [
-              {
-                "document": "GTW",
-                "at": "Summary",
-                "quote": "Number of tasks: 2"
-              }
-            ],
-            "demands": []
+            "$ref": "../ielts-general-training/format.json#/parts/2/sections/0/questions"
           },
-          "questionKinds": [
-            {
-              "task": "Task 1",
-              "interaction": "extendedText",
-              "count": 1,
-              "material": "letterTask",
-              "counter": "words",
-              "cites": [
-                {
-                  "document": "GTW",
-                  "at": "What's in the IELTS General Training Writing section?",
-                  "quote": "In Task 1, you have to respond to a situation by writing a letter"
-                },
-                {
-                  "document": "ST",
-                  "at": "IELTS practice experience, Academic Writing, linked from the page"
-                }
-              ],
-              "demands": ["kinds-of-question", "word-count-shown"],
-              "note": "At least 150 words in about 20 minutes."
-            },
-            {
-              "task": "Task 2",
-              "interaction": "extendedText",
-              "count": 1,
-              "material": "question",
-              "counter": "words",
-              "cites": [
-                {
-                  "document": "GTW",
-                  "at": "Task 2"
-                },
-                {
-                  "document": "ST",
-                  "at": "IELTS practice experience, Academic Writing, linked from the page"
-                }
-              ],
-              "demands": ["kinds-of-question", "word-count-shown"],
-              "note": "At least 250 words in about 40 minutes."
-            }
-          ],
+          "questionKinds": {
+            "$ref": "../ielts-general-training/format.json#/parts/2/sections/0/questionKinds"
+          },
           "scoring": {
-            "markedOutOf": 9,
-            "cites": [
-              {
-                "document": "SD",
-                "at": "Writing",
-                "quote": "Each task is assessed independently. The criteria are weighted equally and the score on the task is the average."
-              }
-            ],
-            "demands": ["marker-scored-response"],
-            "note": "A marker gives each task its band from 0 to 9, the mean of the four criteria that SD names."
+            "$ref": "../ielts-general-training/format.json#/parts/2/sections/0/scoring"
           },
           "questionWeights": {
-            "weights": [1, 2],
-            "cites": [
-              {
-                "document": "GTW",
-                "at": "Summary",
-                "quote": "Task 2 contributes twice as much as Task 1 to the Writing score."
-              }
-            ],
-            "demands": ["part-score"]
+            "$ref": "../ielts-general-training/format.json#/parts/2/sections/0/questionWeights"
           },
           "maximum": {
-            "points": 27,
-            "cites": [
-              {
-                "document": "GTW",
-                "at": "Summary",
-                "quote": "Task 2 contributes twice as much as Task 1 to the Writing score."
-              }
-            ],
-            "demands": [],
-            "note": "9 for Task 1 and twice 9 for Task 2."
+            "$ref": "../ielts-general-training/format.json#/parts/2/sections/0/maximum"
           },
           "scale": {
-            "minimum": 0,
-            "maximum": 9,
-            "cites": [
-              {
-                "document": "SD",
-                "at": "IELTS band scores"
-              }
-            ],
-            "demands": ["part-scores-shown-to-candidate"]
+            "$ref": "../ielts-general-training/format.json#/parts/2/sections/0/scale"
           },
           "conversion": {
-            "table": [
-              [26.25, 9],
-              [24.75, 8.5],
-              [23.25, 8],
-              [21.75, 7.5],
-              [20.25, 7],
-              [18.75, 6.5],
-              [17.25, 6],
-              [15.75, 5.5],
-              [14.25, 5],
-              [12.75, 4.5],
-              [11.25, 4],
-              [9.75, 3.5],
-              [8.25, 3],
-              [6.75, 2.5],
-              [5.25, 2],
-              [3.75, 1.5],
-              [2.25, 1],
-              [0.75, 0.5],
-              [0, 0]
-            ],
-            "placeholder": "The rounding of Writing of IELTS Academic, which both forms of IELTS for UKVI score alike; the partners do not say how the Writing band is rounded.",
-            "demands": ["scaled-score-from-a-table"]
+            "$ref": "../ielts-general-training/format.json#/parts/2/sections/0/conversion"
           }
         }
       ],
-      "chosen": {
-        "cites": [
-          {
-            "document": "IGT",
-            "at": "intro",
-            "quote": "The IELTS for UKVI General Training test is the same as the IELTS General Training test in terms of content, format, scoring and the level of difficulty."
-          }
-        ],
-        "demands": ["chosen-subjects-per-candidate"]
-      }
+      "chosen": { "$ref": "#/parts/2/chosen" }
     }
   ]
 }

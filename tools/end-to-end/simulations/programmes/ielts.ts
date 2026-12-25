@@ -28,8 +28,12 @@ import {
   place,
   publishExamination,
 } from "../../steps/simulation.ts";
-import { identityRuns } from "../steps/delivery.ts";
-import { reportRuns, scoresReadRun } from "../steps/results.ts";
+import {
+  admissionRuns,
+  exposureLimitRun,
+  identityRuns,
+} from "../steps/delivery.ts";
+import { reportRuns, resultLaterRun, scoresReadRun } from "../steps/results.ts";
 import { timeLeftRun } from "../steps/question-screen.ts";
 import { Runs } from "../steps/runs.ts";
 
@@ -54,8 +58,6 @@ export interface IeltsTest {
   readonly lastTask: number;
   /** The parts the candidate chooses, where the test offers two forms. */
   readonly chosen?: readonly string[];
-  /** The runs of the programme's own. */
-  readonly ownRuns: (runs: Runs) => Promise<void>;
 }
 
 /** The recording shared by the question shown, and whether it plays. */
@@ -70,14 +72,13 @@ async function playing(page: Page): Promise<{ at: number; paused: boolean }> {
 }
 
 /**
- * Takes `ielts` as a candidate, from the entry to the result, as the
- * journey sheet of its programme says.
+ * Takes a test of IELTS as a candidate, from the entry to the result, as
+ * the journey sheet of its programme says.
  */
 export async function takeIelts(
   browser: Browser,
-  ielts: IeltsTest,
+  { programme, test, lastTask, chosen }: IeltsTest,
 ): Promise<void> {
-  const { programme, test, lastTask, chosen } = ielts;
   const mark = crypto.randomUUID().slice(0, 8);
   const ani = { name: "Ani Wulandari", reference: `${mark}-1` };
   const runs = new Runs(programme);
@@ -258,8 +259,8 @@ export async function takeIelts(
     await endPartOrTest(candidate);
   }
   await expectPage(candidate, "Done. All your answers are saved.");
+  await resultLaterRun(runs, candidate);
   runs.write();
-  const scoresAtEnd = await candidate.getByText(/\b2\.5\b/).count();
 
   // Two markers give each task band 6: Writing (6 + 2 × 6) / 3 is 6, and
   // with Listening's 3 points, band 1, and Reading's 1, band 0.5, the
@@ -274,7 +275,6 @@ export async function takeIelts(
   await closeExamination(administrator, id);
   await releaseOthers(administrator, id, 1);
   await runs.run("result after release", async () => {
-    expect(scoresAtEnd, "scores shown on the end page").toBe(0);
     await expectResult(candidate, codeOf(ani), "2.5 of 9");
   });
   await scoresReadRun(
@@ -297,9 +297,13 @@ export async function takeIelts(
     { page: candidate, code: codeOf(ani), candidate: ani.name },
     ["report looked up by number"],
   );
-  await ielts.ownRuns(runs);
+  await admissionRuns(runs, browser, { programme, test });
   await identityRuns(runs, browser, { programme, test }, [
     "photo beside the waiting entry",
   ]);
+  if (chosen === undefined) {
+    const section = "READING";
+    await exposureLimitRun(runs, browser, { programme, test, section });
+  }
   runs.write();
 }

@@ -30,8 +30,8 @@ use std::time::Duration;
 use futures_util::{StreamExt, stream};
 use provatia_kernel_client::{
     ANY_TAG, Attempt, AttemptId, AttemptResult, Client, DeliveryId, ErasureId, Event, EventActor,
-    EventPosition, EventQuery, EventType, EventWait, ProblemCode, RequestError, ResultStatus,
-    ReviewPolicy, ScoredItem,
+    EventPosition, EventQuery, EventType, EventWait, ProblemCode, QtiIdentifier, RequestError,
+    ResultStatus, ReviewPolicy, ScoredItem,
 };
 use provatia_service::log;
 use serde_json::json;
@@ -578,16 +578,20 @@ impl From<&AttemptResult<Vec<ScoredItem>>> for ReadOutcomes {
             revision: result.revision,
             is_final: result.status == ResultStatus::Final,
             numeric: ranks::numeric(&result.test_outcomes),
-            awaiting: result
-                .awaiting_scores
-                .iter()
-                .map(|outcome| outcome.as_str().to_owned())
-                .collect(),
+            awaiting: names(&result.awaiting_scores),
             processing_stopped: result.outcome_processing_stopped
                 || (result.items.iter()).any(|item| item.stopped_processing.is_some()),
             not_rescored: result.items.iter().any(|item| item.left_out.is_some()),
         }
     }
+}
+
+/// The identifiers `outcomes`, as text.
+fn names(outcomes: &[QtiIdentifier]) -> Vec<String> {
+    outcomes
+        .iter()
+        .map(|outcome| outcome.as_str().to_owned())
+        .collect()
 }
 
 /// The effects of `events` on `tenant`, in order, up to the first that
@@ -965,25 +969,20 @@ async fn revision(
 /// "Abilities at completion", "Abilities after a changed score"). The
 /// revision that an ability itself makes finds the result holding it, and
 /// writes none.
-async fn revised_abilities<Items>(
+async fn revised_abilities(
     asking: &Asking<'_>,
     named: &Named,
     (entry, attempt): (&Entry, &AttemptId),
-    result: &AttemptResult<Items>,
+    result: &AttemptResult<Vec<ScoredItem>>,
 ) -> Result<(), RequestError> {
     let Some(delivered) = named.examinations.get(&result.delivery) else {
         return Ok(());
     };
     if delivered.results_released != ResultsReleased::AtCompletion
         || delivered.cohort_scores.is_empty()
+        || (result.items.iter()).any(|item| !item.awaiting_scores.is_empty())
     {
         return Ok(());
-    }
-    if result.status == ResultStatus::PendingExternalScoring {
-        let (awaiting, _) = items_awaiting_scores(asking, named, attempt).await?;
-        if !awaiting.is_empty() {
-            return Ok(());
-        }
     }
     cohort_scoring::write_abilities(
         asking.client,
@@ -1050,38 +1049,22 @@ async fn items_awaiting_scores(
 ) -> Result<(Vec<Awaiting>, ReadOutcomes), RequestError> {
     let client = asking.client;
     let result = client.get_result_scores(attempt).await?;
-    let read = ReadOutcomes::from(&result);
-    if result.status != ResultStatus::PendingExternalScoring {
-        return Ok((Vec::new(), read));
-    }
     let mut awaiting = Vec::new();
     for item in &result.items {
+        if item.awaiting_scores.is_empty() {
+            continue;
+        }
         let version = (&item.item, item.scored_version);
         let described = asking
             .descriptions
             .of_item(client, asking.tenant.organization, version)
             .await?;
-        if described
-            .outcomes
-            .iter()
-            .all(|outcome| outcome.external_scored.is_none())
-        {
-            continue;
-        }
-        let read = client.get_item_scores(attempt, &item.key).await?;
-        if !read.awaiting_scores.is_empty() {
-            let outcomes = read
-                .awaiting_scores
-                .iter()
-                .map(|outcome| outcome.as_str().to_owned())
-                .collect();
-            awaiting.push(Awaiting {
-                key: read.key,
-                title: described.title.clone(),
-                number: None,
-                outcomes,
-            });
-        }
+        awaiting.push(Awaiting {
+            key: item.key.clone(),
+            title: described.title.clone(),
+            number: None,
+            outcomes: names(&item.awaiting_scores),
+        });
     }
     if !awaiting.is_empty()
         && let Some(delivered) = named.examinations.get(&result.delivery)
@@ -1100,7 +1083,7 @@ async fn items_awaiting_scores(
             item.number = numbering.get(&item.key);
         }
     }
-    Ok((awaiting, read))
+    Ok((awaiting, ReadOutcomes::from(&result)))
 }
 
 /// Carries out each completion among `effects`: makes its entry completed

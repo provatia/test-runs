@@ -177,7 +177,7 @@ async fn results_as_qti_documents() {
         "created_at": "2027-01-11T09:41:07Z", "test_outcomes": {},
         "items": [{
             "key": "ESSAY", "item": "itm_01m92px12qfcma3avvey6jgs5a", "delivered_version": 1,
-            "scored_version": 1, "outcomes": {}, "template_values": {}, "num_attempts": 1,
+            "scored_version": 1, "outcomes": {}, "awaiting_scores": [], "template_values": {}, "num_attempts": 1,
             "duration": 60.0, "responses": { "RESPONSE": { "base": { "string": answer } } },
         }],
     });

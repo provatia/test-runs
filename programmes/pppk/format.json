@@ -1,15 +1,6 @@
 {
   "programme": "PPPK",
-  "owners": [
-    {
-      "name": "Kementerian PANRB",
-      "hosts": ["menpan.go.id"]
-    },
-    {
-      "name": "BKN",
-      "hosts": ["bkn.go.id"]
-    }
-  ],
+  "owners": { "$ref": "../skd-cpns/format.json#/owners" },
   "documents": {
     "K347": {
       "title": "Keputusan Menteri PANRB Nomor 347 Tahun 2024 tentang Mekanisme Seleksi Pegawai Pemerintah dengan Perjanjian Kerja Tahun Anggaran 2024",
@@ -21,11 +12,7 @@
       "address": "https://data-jdih.menpan.go.id/dokumen/2024kepmenpanrb348.pdf",
       "read": "2026-12-22"
     },
-    "P18": {
-      "title": "Peraturan Menteri PANRB Nomor 18 Tahun 2026 tentang Pengadaan Pegawai ASN",
-      "address": "https://data-jdih.menpan.go.id/dokumen/2026permenpanrb018.pdf",
-      "read": "2026-12-22"
-    },
+    "P18": { "$ref": "../skd-cpns/format.json#/documents/P18" },
     "M2021": {
       "title": "Inilah Nilai Ambang Batas bagi PPPK JF",
       "address": "https://menpan.go.id/site/berita-terkini/inilah-nilai-ambang-batas-bagi-pppk-jf",
@@ -36,11 +23,7 @@
       "address": "https://www.menpan.go.id/api/posts/motivasi-menteri-panrb-untuk-peserta-seleksi-pppk-di-yogyakarta",
       "read": "2026-12-22"
     },
-    "PB5": {
-      "title": "Peraturan BKN Nomor 5 Tahun 2024 tentang Prosedur Penyelenggaraan Seleksi dengan Metode CAT BKN",
-      "address": "https://jdih.bkn.go.id/common/dokumen/2024peraturanlembagapemerintahnonkementerian5-2584.pdf",
-      "read": "2026-12-22"
-    },
+    "PB5": { "$ref": "../skd-cpns/format.json#/documents/PB5" },
     "J05": {
       "title": "Pengumuman 05/PANPEL.BKN/PPPK.TEKNIS/XI/2024, Jadwal Seleksi Kompetensi PPPK BKN TA 2024 Periode I",
       "address": "https://www.bkn.go.id/storage/2024/11/Pengumuman-Jadwal-Seleksi-Kompetensi-Periode-I-PPPK-BKN-TA-2024.pdf",
@@ -51,26 +34,10 @@
       "address": "https://www.bkn.go.id/seleksi-kompetensi-pppk-tahap-ii-dimulai-kepala-bkn-minta-petugas-cat-pastikan-kelancaran-ujian-863-993-pelamar-lewat-pelayanan-maksimal/",
       "read": "2026-12-22"
     },
-    "G2018": {
-      "title": "Buku Panduan untuk Panitia Instansi v2",
-      "address": "https://www.bkn.go.id/wp-content/uploads/2020/05/2.-Buku-Panduan-utk-Panitia-Instansi-v2.pdf",
-      "read": "2026-12-22"
-    },
-    "PORTAL": {
-      "title": "Portal CAT BKN",
-      "address": "https://cat.bkn.go.id/",
-      "read": "2026-12-22"
-    },
-    "SERT": {
-      "title": "Sertifikat SKD dan Seleksi Kompetensi PPPK dengan CAT BKN",
-      "address": "https://sertificat.bkn.go.id/",
-      "read": "2026-12-22"
-    },
-    "FAQ10": {
-      "title": "Portal CAT BKN, FAQ, page 10",
-      "address": "https://cat.bkn.go.id/faq?page=10",
-      "read": "2026-12-22"
-    }
+    "G2018": { "$ref": "../skd-cpns/format.json#/documents/G2018" },
+    "PORTAL": { "$ref": "../skd-cpns/format.json#/documents/PORTAL" },
+    "SERT": { "$ref": "../skd-cpns/format.json#/documents/SERT" },
+    "FAQ10": { "$ref": "../skd-cpns/format.json#/documents/FAQ10" }
   },
   "edition": {
     "edition": "Tahun Anggaran 2024, for general and technical jobs, from Keputusan Menteri PANRB Nomor 347 Tahun 2024; its Seleksi Kompetensi ran from December 2024 to May 2025",
@@ -129,7 +96,7 @@
       }
     ],
     "demands": ["rank-among-candidates"],
-    "note": "P18 breaks a tie of Wawancara by the older applicant, whose age an examination does not hold."
+    "note": "P18 breaks a tie of Wawancara by the older applicant, whose age an examination does not hold. K347 fills the places from one group of applicants after another, former THK-II first (Diktum KETIGA PULUH, p. 8), and the rank of an examination knows no groups."
   },
   "reported": [
     {
@@ -235,7 +202,8 @@
                 "quote": "seleksi kompetensi teknis sejumlah 90 (sembilan puluh) butir soal"
               }
             ],
-            "demands": []
+            "demands": [],
+            "note": "An applicant for the job Pengelola Umum Operasional has 45, for 225 points at most and 445 in all (Diktum KEDUA PULUH ENAM to KEDUA PULUH DELAPAN, pp. 7 and 8)."
           },
           "questionKinds": [
             {
@@ -274,7 +242,8 @@
                 "quote": "450 (empat ratus lima puluh) untuk seleksi kompetensi teknis"
               }
             ],
-            "demands": ["part-score"]
+            "demands": ["part-score"],
+            "note": "A certified teacher of a central agency is given up to the whole of it for the certificate (Diktum KEDUA PULUH LIMA, p. 7), which the reference simulation does not add."
           }
         },
         {
@@ -350,38 +319,8 @@
             ],
             "demands": []
           },
-          "questionKinds": [
-            {
-              "interaction": "choice",
-              "choices": 4,
-              "cites": [
-                {
-                  "document": "G2018",
-                  "at": "p. 18",
-                  "quote": "peserta cukup memilih satu opsi jawaban yang dianggap paling tepat"
-                },
-                {
-                  "document": "K347",
-                  "at": "Diktum KEDUA PULUH TIGA, pp. 6 and 7",
-                  "quote": "bobot jawaban benar paling rendah 1 (satu) dan nilai paling tinggi 4 (empat)"
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "Four options carry the weights from 1 to 4; no document of the owners states the number of options of a PPPK question."
-            }
-          ],
-          "scoring": {
-            "weights": [4, 3, 2, 1],
-            "unanswered": 0,
-            "cites": [
-              {
-                "document": "K347",
-                "at": "Diktum KEDUA PULUH TIGA, pp. 6 and 7",
-                "quote": "untuk materi soal seleksi kompetensi manajerial, sosial kultural, dan wawancara, bobot jawaban benar paling rendah 1 (satu) dan nilai paling tinggi 4 (empat), serta tidak menjawab bernilai 0 (nol)"
-              }
-            ],
-            "demands": ["score-by-option-weight"]
-          },
+          "questionKinds": { "$ref": "#/parts/0/sections/1/questionKinds" },
+          "scoring": { "$ref": "#/parts/0/sections/1/scoring" },
           "maximum": {
             "points": 80,
             "cites": [
@@ -459,18 +398,7 @@
               "note": "The interview is a set of questions on the computer, and four options carry the weights from 1 to 4; no document of the owners states the number of options."
             }
           ],
-          "scoring": {
-            "weights": [4, 3, 2, 1],
-            "unanswered": 0,
-            "cites": [
-              {
-                "document": "K347",
-                "at": "Diktum KEDUA PULUH TIGA, pp. 6 and 7",
-                "quote": "untuk materi soal seleksi kompetensi manajerial, sosial kultural, dan wawancara, bobot jawaban benar paling rendah 1 (satu) dan nilai paling tinggi 4 (empat), serta tidak menjawab bernilai 0 (nol)"
-              }
-            ],
-            "demands": ["score-by-option-weight"]
-          },
+          "scoring": { "$ref": "#/parts/0/sections/1/scoring" },
           "maximum": {
             "points": 40,
             "cites": [

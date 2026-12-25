@@ -26,14 +26,14 @@ import {
   through,
   TIME_ZONE,
 } from "../../steps/simulation.ts";
-import { admissionRuns } from "../steps/delivery.ts";
+import { admissionRuns, identityRuns } from "../steps/delivery.ts";
 import {
   deviceCheckRun,
   playsOnceRun,
   timeLeftRun,
   writingBoxRun,
 } from "../steps/question-screen.ts";
-import { reportRuns, scoresReadRun } from "../steps/results.ts";
+import { reportRuns, resultLaterRun, scoresReadRun } from "../steps/results.ts";
 import { Runs } from "../steps/runs.ts";
 
 test.use({ timezoneId: TIME_ZONE });
@@ -268,7 +268,7 @@ test("a candidate of PTE Academic checks their microphone, speaks, writes, reads
   });
   await endTest(ani);
   await expectPage(ani, "Done. All your answers are saved.");
-  const scoresAtEnd = await ani.locator(".score").count();
+  await resultLaterRun(runs, ani);
 
   // What Ani reached of the spoken and the written answers awaits a mark:
   // the 32 questions of Speaking, a summary of a text, and that of a
@@ -310,9 +310,9 @@ test("a candidate of PTE Academic checks their microphone, speaks, writes, reads
     ).toBeVisible();
     await expect(marker.getByText(marking.keysOn)).toBeVisible();
     for (const [trait, mark] of [
-      ["CONTENT", 1],
+      ["CONTENT", 2],
       ["PRONUNCIATION", 1],
-      ["ORAL_FLUENCY", 0],
+      ["ORAL_FLUENCY", 1],
     ] as const) {
       await expect(marker.getByRole("group", { name: trait })).toBeVisible();
       await marker.keyboard.press(String(mark));
@@ -320,35 +320,34 @@ test("a candidate of PTE Academic checks their microphone, speaks, writes, reads
     }
     await marker.keyboard.press("Enter");
     await expect(marker.locator(".staff-toast")).toContainText(
-      marking.recorded("1 + 1 + 0"),
+      marking.recorded("2 + 1 + 1"),
     );
   });
 
   await closeExamination(administrator, id);
   await releaseOthers(administrator, id, 1);
   await runs.run("result after release", async () => {
-    expect(scoresAtEnd, "scores shown on the end page").toBe(0);
-    await expectResult(ani, codeOf(ANI), "65 of 90");
+    await expectResult(ani, codeOf(ANI), "70 of 90");
   });
-  // Each skill has the fewest points of its score, so that one point lost
-  // anywhere lowers one of them. Speaking's 372: 90 of the texts read aloud,
-  // 106 of the sentences, 2 of them the marker's and none of the one without
+  // Each score has the fewest points that give it, so that one point lost
+  // anywhere lowers one of them. Speaking's 374: 90 of the texts read aloud,
+  // 108 of the sentences, 4 of them the marker's and none of the one without
   // content, 80 of the images, 32 of the lectures, 32 of the discussions, and
   // 32 of the situations. Writing's 25: 9 of the summary of a text, 12 of
-  // that of a recording, and 4 of the sentence typed. Listening's 198: the
-  // 106, both 32s of what is heard, 5 of the short questions, the 12, and its
-  // own 11. Reading's 23: the 9, its own 13, and the wrong word. Overall, 422:
-  // the 10 for the sounds of the sentence without content would make it 70 of
+  // that of a recording, and 4 of the sentence typed. Listening's 200: the
+  // 108, both 32s of what is heard, 5 of the short questions, the 12, and its
+  // own 11. Reading's 23: the 9, its own 13, and the wrong word. Overall, 424:
+  // the 10 for the sounds of the sentence without content would make it 71 of
   // 90.
   await scoresReadRun(
     runs,
     "all scores read",
     { page: ani, code: codeOf(ANI) },
     [
-      [estimate("Overall"), "65 of 90"],
-      [estimate("Listening"), "70 of 90"],
-      [estimate("Reading"), "30 of 90"],
-      [estimate("Speaking"), "85 of 90"],
+      [estimate("Overall"), "70 of 90"],
+      [estimate("Listening"), "71 of 90"],
+      [estimate("Reading"), "31 of 90"],
+      [estimate("Speaking"), "86 of 90"],
       [estimate("Writing"), "35 of 90"],
     ],
   );
@@ -359,5 +358,8 @@ test("a candidate of PTE Academic checks their microphone, speaks, writes, reads
     ["report downloaded", "report verified by code"],
   );
   await admissionRuns(runs, browser, simulation);
+  await identityRuns(runs, browser, simulation, [
+    "photo beside the waiting entry",
+  ]);
   runs.write();
 });

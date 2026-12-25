@@ -10,37 +10,37 @@
     "FL": {
       "title": "IELTS Academic: Listening test format",
       "address": "https://ielts.org/take-a-test/test-types/ielts-academic-test/ielts-academic-format-listening",
-      "read": "2026-12-22"
+      "read": "2026-12-25"
     },
     "FR": {
       "title": "IELTS Academic: Reading test format",
       "address": "https://ielts.org/take-a-test/test-types/ielts-academic-test/ielts-academic-format-reading",
-      "read": "2026-12-22"
+      "read": "2026-12-25"
     },
     "FW": {
       "title": "IELTS Academic: Writing test format",
       "address": "https://ielts.org/take-a-test/test-types/ielts-academic-test/ielts-academic-format-writing",
-      "read": "2026-12-22"
+      "read": "2026-12-25"
     },
     "FS": {
       "title": "IELTS Academic: Speaking test format",
       "address": "https://ielts.org/take-a-test/test-types/ielts-academic-test/ielts-academic-format-speaking",
-      "read": "2026-12-22"
+      "read": "2026-12-25"
     },
     "SD": {
       "title": "IELTS scoring in detail",
       "address": "https://ielts.org/take-a-test/your-results/ielts-scoring-in-detail",
-      "read": "2026-12-22"
+      "read": "2026-12-25"
     },
     "ST": {
       "title": "IELTS Academic sample test questions, and the IELTS practice experience it links to",
       "address": "https://ielts.org/take-a-test/preparation-resources/sample-test-questions/academic-test",
-      "read": "2026-12-22"
+      "read": "2026-12-25"
     },
     "WT": {
       "title": "Ways to take IELTS",
       "address": "https://ielts.org/take-a-test/why-choose-ielts/ways-to-take-ielts",
-      "read": "2026-12-22"
+      "read": "2026-12-25"
     },
     "BC": {
       "title": "IELTS on computer test (British Council), and the video \"IELTS on computer - Quick Guide | IELTS Official\" it shows",
@@ -50,22 +50,22 @@
     "IC": {
       "title": "IELTS on computer (IDP)",
       "address": "https://ielts.idp.com/canada/about/which-test-do-i-take/computer-based-ielts",
-      "read": "2026-12-22"
+      "read": "2026-12-25"
     },
     "SEC": {
       "title": "How secure is your English test?",
       "address": "https://ielts.org/news-and-insights/how-secure-is-your-english-test",
-      "read": "2026-12-22"
+      "read": "2026-12-25"
     },
     "UPD": {
       "title": "Updates to IELTS test delivery, 5 March 2026",
       "address": "https://ielts.org/news-and-insights/updates-to-ielts-test-delivery",
-      "read": "2026-12-22"
+      "read": "2026-12-25"
     },
     "VER": {
       "title": "Verifying IELTS results",
       "address": "https://ielts.org/organisations/ielts-for-organisations/verifying-ielts-results",
-      "read": "2026-12-22"
+      "read": "2026-12-25"
     }
   },
   "edition": {
@@ -83,7 +83,7 @@
       }
     ],
     "demands": [],
-    "note": "The Speaking test, a conversation with an examiner that may be taken on another day (BC), is outside a simulation; the sheet states Listening, Reading, and Writing, which a candidate takes in one session. In selected markets a candidate may choose to write the Writing answers on paper (UPD); the sheet states the test wholly on computer."
+    "note": "The Speaking test, a conversation with an examiner that may be taken on another day (BC), is outside a simulation; the sheet states Listening, Reading, and Writing, which a candidate takes in one session. In selected markets a candidate may choose to write the Writing answers on paper (UPD); the sheet states the test wholly on computer. The partners publish no number of questions for a kind; how the 40 of Listening and the 40 of Reading divide is the reference simulation's own."
   },
   "total": {
     "rule": "mean",
@@ -294,8 +294,7 @@
                   "quote": "NO MORE THAN TWO WORDS AND/OR A NUMBER"
                 }
               ],
-              "demands": ["kinds-of-question"],
-              "note": "The partners publish no number of questions for a kind; the division of the ten is the reference simulation's own."
+              "demands": ["kinds-of-question"]
             }
           ],
           "scoring": {
@@ -337,8 +336,7 @@
                   "at": "question types, Multiple choice"
                 }
               ],
-              "demands": ["kinds-of-question"],
-              "note": "The partners publish no number of questions for a kind; the division of the ten is the reference simulation's own."
+              "demands": ["kinds-of-question"]
             },
             {
               "task": "Multiple choice, several answers",
@@ -368,23 +366,10 @@
                   "at": "question types, Plan/map/diagram labelling"
                 }
               ],
-              "demands": ["kinds-of-question"],
-              "note": "The partners publish no number of questions for a kind; the division of the ten is the reference simulation's own."
+              "demands": ["kinds-of-question"]
             }
           ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "cites": [
-              {
-                "document": "SD",
-                "at": "Listening and Reading",
-                "quote": "Each correct answer is awarded 1 mark. Scores out of 40 are converted to the IELTS 9-band scale. Scores are reported in whole and half bands."
-              }
-            ],
-            "demands": ["part-score"]
-          }
+          "scoring": { "$ref": "#/parts/0/sections/0/scoring" }
         },
         {
           "identifier": "LISTENING3",
@@ -411,8 +396,7 @@
                   "at": "question types, Multiple choice"
                 }
               ],
-              "demands": ["kinds-of-question"],
-              "note": "The partners publish no number of questions for a kind; the division of the ten is the reference simulation's own."
+              "demands": ["kinds-of-question"]
             },
             {
               "task": "Matching",
@@ -431,23 +415,10 @@
                   "quote": "For each question, click on the correct space in the table."
                 }
               ],
-              "demands": ["kinds-of-question"],
-              "note": "The partners publish no number of questions for a kind; the division of the ten is the reference simulation's own."
+              "demands": ["kinds-of-question"]
             }
           ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "cites": [
-              {
-                "document": "SD",
-                "at": "Listening and Reading",
-                "quote": "Each correct answer is awarded 1 mark. Scores out of 40 are converted to the IELTS 9-band scale. Scores are reported in whole and half bands."
-              }
-            ],
-            "demands": ["part-score"]
-          }
+          "scoring": { "$ref": "#/parts/0/sections/0/scoring" }
         },
         {
           "identifier": "LISTENING4",
@@ -462,37 +433,8 @@
             ],
             "demands": []
           },
-          "questionKinds": [
-            {
-              "task": "Note completion",
-              "interaction": "completeText",
-              "count": 10,
-              "together": 10,
-              "wordLimit": 2,
-              "cites": [
-                {
-                  "document": "FL",
-                  "at": "question types, Form/note/table/flow chart completion",
-                  "quote": "NO MORE THAN TWO WORDS AND/OR A NUMBER"
-                }
-              ],
-              "demands": ["kinds-of-question"],
-              "note": "The partners publish no number of questions for a kind; the division of the ten is the reference simulation's own."
-            }
-          ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "cites": [
-              {
-                "document": "SD",
-                "at": "Listening and Reading",
-                "quote": "Each correct answer is awarded 1 mark. Scores out of 40 are converted to the IELTS 9-band scale. Scores are reported in whole and half bands."
-              }
-            ],
-            "demands": ["part-score"]
-          }
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "scoring": { "$ref": "#/parts/0/sections/0/scoring" }
         }
       ]
     },
@@ -543,8 +485,7 @@
                   "quote": "You have to choose ‘True’, ‘False’ or ‘Not given’"
                 }
               ],
-              "demands": ["kinds-of-question"],
-              "note": "The partners publish no number of questions for a kind; the division of the 40 is the reference simulation's own."
+              "demands": ["kinds-of-question"]
             },
             {
               "task": "Summary, note, or table completion",
@@ -559,8 +500,7 @@
                   "quote": "NO MORE THAN TWO WORDS AND/OR A NUMBER"
                 }
               ],
-              "demands": ["kinds-of-question"],
-              "note": "The partners publish no number of questions for a kind; the division of the 40 is the reference simulation's own."
+              "demands": ["kinds-of-question"]
             },
             {
               "task": "Matching headings",
@@ -575,8 +515,7 @@
                   "quote": "There will always be more headings than paragraphs"
                 }
               ],
-              "demands": ["kinds-of-question"],
-              "note": "The partners publish no number of questions for a kind; the division of the 40 is the reference simulation's own."
+              "demands": ["kinds-of-question"]
             },
             {
               "task": "Matching features",
@@ -595,8 +534,7 @@
                   "quote": "For each question, click on the correct space in the table."
                 }
               ],
-              "demands": ["kinds-of-question"],
-              "note": "The partners publish no number of questions for a kind; the division of the 40 is the reference simulation's own."
+              "demands": ["kinds-of-question"]
             },
             {
               "task": "Multiple choice",
@@ -609,8 +547,7 @@
                   "at": "question types, Multiple choice"
                 }
               ],
-              "demands": ["kinds-of-question"],
-              "note": "The partners publish no number of questions for a kind; the division of the 40 is the reference simulation's own."
+              "demands": ["kinds-of-question"]
             },
             {
               "task": "Multiple choice",
@@ -623,8 +560,7 @@
                   "at": "question types, Multiple choice"
                 }
               ],
-              "demands": ["kinds-of-question"],
-              "note": "The partners publish no number of questions for a kind; the division of the 40 is the reference simulation's own."
+              "demands": ["kinds-of-question"]
             },
             {
               "task": "Identifying the writer’s views",
@@ -637,8 +573,7 @@
                   "at": "question types, Identifying writer’s views/claims (Yes/No/Not given)"
                 }
               ],
-              "demands": ["kinds-of-question"],
-              "note": "The partners publish no number of questions for a kind; the division of the 40 is the reference simulation's own."
+              "demands": ["kinds-of-question"]
             },
             {
               "task": "Summary, note, or table completion",
@@ -653,8 +588,7 @@
                   "quote": "NO MORE THAN TWO WORDS AND/OR A NUMBER"
                 }
               ],
-              "demands": ["kinds-of-question"],
-              "note": "The partners publish no number of questions for a kind; the division of the 40 is the reference simulation's own."
+              "demands": ["kinds-of-question"]
             }
           ],
           "sharing": [
@@ -679,19 +613,7 @@
               "note": "The split of the questions is that of the practice experience."
             }
           ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "cites": [
-              {
-                "document": "SD",
-                "at": "Listening and Reading",
-                "quote": "Each correct answer is awarded 1 mark. Scores out of 40 are converted to the IELTS 9-band scale. Scores are reported in whole and half bands."
-              }
-            ],
-            "demands": ["part-score"]
-          },
+          "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
           "maximum": {
             "points": 40,
             "cites": [
@@ -703,23 +625,7 @@
             ],
             "demands": ["part-score"]
           },
-          "scale": {
-            "minimum": 0,
-            "maximum": 9,
-            "cites": [
-              {
-                "document": "SD",
-                "at": "Listening and Reading",
-                "quote": "Each correct answer is awarded 1 mark. Scores out of 40 are converted to the IELTS 9-band scale. Scores are reported in whole and half bands."
-              },
-              {
-                "document": "SD",
-                "at": "IELTS band scores"
-              }
-            ],
-            "demands": ["part-scores-shown-to-candidate"],
-            "note": "SD gives band 0 to a candidate who did not attempt the test."
-          },
+          "scale": { "$ref": "#/scores/0/scale" },
           "conversion": {
             "table": [
               [39, 9],
@@ -864,27 +770,7 @@
             "demands": ["part-scores-shown-to-candidate"]
           },
           "conversion": {
-            "table": [
-              [26.25, 9],
-              [24.75, 8.5],
-              [23.25, 8],
-              [21.75, 7.5],
-              [20.25, 7],
-              [18.75, 6.5],
-              [17.25, 6],
-              [15.75, 5.5],
-              [14.25, 5],
-              [12.75, 4.5],
-              [11.25, 4],
-              [9.75, 3.5],
-              [8.25, 3],
-              [6.75, 2.5],
-              [5.25, 2],
-              [3.75, 1.5],
-              [2.25, 1],
-              [0.75, 0.5],
-              [0, 0]
-            ],
+            "roundTo": 0.5,
             "placeholder": "The partners state that Task 2 counts twice as much as Task 1, and not how the Writing band is rounded; the reference simulation rounds (Task 1 + 2 × Task 2) / 3 to the nearest half band, the half up.",
             "demands": ["scaled-score-from-a-table"]
           }

@@ -316,15 +316,12 @@ fn scored(sheet: &FormatSheet) -> BTreeSet<String> {
 
 /// The points that the sections of `sheet` give together.
 fn sections_points(sheet: &FormatSheet) -> Result<f64> {
-    let points: Result<Vec<f64>> = sections(sheet)
-        .map(|section| Ok(points(&places(section)?)))
-        .collect();
+    let points: Result<Vec<f64>> = sections(sheet).map(Section::most).collect();
     Ok(decimal::sum(&points?))
 }
 
 /// What an author reads of `section`.
 fn section(section: &Section) -> Result<TemplateSection> {
-    let places = places(section)?;
     let mut question_kinds = Vec::new();
     for kind in &section.question_kinds {
         if let Some(kind) = question_kind(kind.interaction)
@@ -339,10 +336,10 @@ fn section(section: &Section) -> Result<TemplateSection> {
         time_limit_seconds: section.time_limit.as_ref().map(|limit| limit.seconds),
         question_count: u32::try_from(section.numbered_questions())?,
         question_kinds,
-        points: points(&places),
+        points: section.most()?,
         wrong_costs: section.scoring.incorrect.map_or(0.0, f64::abs),
         places: if has_places(section) {
-            places
+            places(section)?
         } else {
             Vec::new()
         },
@@ -359,13 +356,10 @@ fn has_places(section: &Section) -> bool {
 /// The places of the items of `section`, in order.
 fn places(section: &Section) -> Result<Vec<TemplatePlace>> {
     let place = |item: Item<'_>| {
-        let most = section.scoring.most(item.kind);
+        let (points, weight) = section.most_of(item)?;
         Ok(TemplatePlace {
-            points: decimal::product(&[most, f64::from(u32::try_from(item.questions)?)]),
-            weight: section
-                .question_weights
-                .as_ref()
-                .map_or(1.0, |of| of.weights[item.first % of.weights.len()]),
+            points,
+            weight,
             time_limit_seconds: section
                 .question_time_limit
                 .as_ref()
@@ -373,12 +367,6 @@ fn places(section: &Section) -> Result<Vec<TemplatePlace>> {
         })
     };
     section.items()?.into_iter().map(place).collect()
-}
-
-/// The points that `places` give together.
-fn points(places: &[TemplatePlace]) -> f64 {
-    let weighted = places.iter().map(|place| place.points * place.weight);
-    decimal::sum(&weighted.collect::<Vec<_>>())
 }
 
 /// The kind under which the item bank lists a question answered by

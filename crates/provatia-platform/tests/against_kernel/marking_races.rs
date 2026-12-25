@@ -2,7 +2,7 @@
 //! queue, while the kernel's answer to one of them is late or lost: the
 //! response has one score, the kernel's, recorded once for who gave it.
 
-use provatia_kernel_client::{ItemScores, ResultStatus};
+use provatia_kernel_client::{RecordedItem, ResultStatus};
 use provatia_kernel_testing::recording::RecordingProxy;
 use provatia_platform::access::Role;
 use reqwest::StatusCode;
@@ -227,12 +227,11 @@ async fn a_mark_cut_off_between_its_two_requests_is_completed_by_the_queue() {
 }
 
 /// The essay as the kernel holds it scored.
-async fn essay(published: &Published) -> ItemScores {
-    published
-        .kernel
-        .get_item_scores(&the_attempt(published).await, "ESSAY")
-        .await
-        .expect("the essay")
+async fn essay(published: &Published) -> RecordedItem {
+    let attempt = the_attempt(published).await;
+    let result = published.kernel.get_result(&attempt).await;
+    let mut items = result.expect("the result").items.into_iter();
+    items.find(|item| item.key == "ESSAY").expect("the essay")
 }
 
 /// A first mark waits for the kernel while its marker returns the response,

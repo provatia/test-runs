@@ -1,5 +1,7 @@
 //! What the commands read of a format sheet.
 
+use std::iter;
+
 use provatia_qti::decimal;
 use serde::Deserialize;
 use serde_json::Value;
@@ -161,6 +163,18 @@ pub(crate) struct Part {
     pub(crate) navigation: Option<Navigation>,
     pub(crate) routing: Option<Routing>,
     pub(crate) sections: Vec<Section>,
+}
+
+impl Part {
+    /// Whether a candidate only goes forward in it.
+    pub(crate) fn is_linear(&self) -> bool {
+        matches!(
+            self.navigation,
+            Some(Navigation {
+                mode: NavigationMode::Linear
+            })
+        )
+    }
 }
 
 /// How a candidate moves within a part, where not freely.
@@ -584,14 +598,65 @@ pub(crate) struct Scale {
 /// The table that converts points into a score on the scale: each row the
 /// least points and the score they give.
 #[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct Conversion {
+    #[serde(default)]
     pub(crate) table: Vec<(f64, f64)>,
+    /// The step of the scores of a straight line, where the sheet states one
+    /// in place of a table.
+    round_to: Option<f64>,
+}
+
+impl Conversion {
+    /// Writes the table of the straight line, where the sheet states one: no
+    /// points give the least score of `scale` and `most` points its greatest,
+    /// and each score begins at the points, in hundredths, that round to it,
+    /// the half up.
+    fn draw(&mut self, most: f64, scale: &Scale) {
+        let Some(step) = self.round_to else { return };
+        let steps = ((scale.maximum - scale.minimum) / step).ceil();
+        let least = |at: f64| ((at - 0.5) * most * 100.0 / steps).ceil() / 100.0;
+        self.table = iter::successors(Some(steps), |at| Some(at - 1.0))
+            .take_while(|at| *at > 0.0)
+            .map(|at| (least(at), scale.minimum + at * step))
+            .chain([(0.0, scale.minimum)])
+            .collect();
+    }
 }
 
 impl FormatSheet {
     /// The format sheet `sheet`, which its schema has accepted.
     pub(crate) fn new(sheet: &Value) -> Result<Self> {
-        Ok(Self::deserialize(sheet)?)
+        let mut sheet = Self::deserialize(sheet)?;
+        let sections = sheet.parts.iter_mut().flat_map(|part| &mut part.sections);
+        let sections = sections.map(|section| {
+            let most = section.maximum.as_ref().map(|maximum| maximum.points);
+            (&mut section.conversion, most, &section.scale)
+        });
+        let scores = sheet.scores.iter_mut();
+        let scores = scores.map(|score| (&mut score.conversion, Some(score.maximum), &score.scale));
+        for converted in sections.chain(scores) {
+            if let (Some(conversion), Some(most), Some(scale)) = converted {
+                conversion.draw(most, scale);
+            }
+        }
+        Ok(sheet)
+    }
+
+    /// The parts that route to the part `part`.
+    pub(crate) fn routers_to(&self, part: &str) -> Vec<&Part> {
+        let leads =
+            |routing: &Routing| routing.upper == part || routing.lower.as_deref() == Some(part);
+        let parts = self.parts.iter();
+        parts
+            .filter(|router| router.routing.as_ref().is_some_and(leads))
+            .collect()
+    }
+
+    /// Whether every candidate is given `part`: nobody chooses it, and no
+    /// part routes to it.
+    pub(crate) fn is_given_to_all(&self, part: &Part) -> bool {
+        part.chosen.is_none() && self.routers_to(&part.identifier).is_empty()
     }
 
     /// Puts one score, out of their points together, in the place of the
@@ -602,6 +667,42 @@ impl FormatSheet {
             if !scoring.traits.is_empty() {
                 scoring.marked_out_of = Some(scoring.most_of_traits());
                 scoring.traits.clear();
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::FormatSheet;
+    use crate::test_material::programme;
+
+    #[test]
+    fn a_straight_line_gives_each_number_of_points_the_score_nearest_to_its_share() {
+        // programmes/coverage#Neighbouring numbers of right answers
+        let mut format = programme().format;
+        let scale = json!({ "minimum": 5, "maximum": 495, "demands": [] });
+        let line = json!({ "roundTo": 5, "demands": [] });
+        let section = &mut format["parts"][0]["sections"][0];
+        section["maximum"]["points"] = json!(100);
+        section["scale"] = scale.clone();
+        section["conversion"] = line.clone();
+        format["scores"] = json!([{
+            "identifier": "BOTH", "sections": ["listening1", "reading1"], "maximum": 100,
+            "scale": scale, "conversion": line,
+        }]);
+        let sheet = FormatSheet::new(&format).expect("the sheet is read");
+        for conversion in [
+            &sheet.parts[0].sections[0].conversion,
+            &sheet.scores[0].conversion,
+        ] {
+            let table = &conversion.as_ref().expect("a conversion").table;
+            for points in 0..=100_u32 {
+                let row = table.iter().find(|(least, _)| *least <= f64::from(points));
+                let nearest = 5 + 5 * ((98 * points + 50) / 100);
+                assert_eq!(row.expect("a row").1, f64::from(nearest), "{points} points");
             }
         }
     }

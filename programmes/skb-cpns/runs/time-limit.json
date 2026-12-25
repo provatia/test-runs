@@ -6,31 +6,9 @@
   },
   "steps": [
     {
-      "at": "2027-01-11T08:00:03+07:00",
-      "input": {
-        "type": "navigate",
-        "target": {
-          "item": "BIDANG-001"
-        }
-      }
-    },
-    {
-      "at": "2027-01-11T08:00:05+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
       "at": "2027-01-11T08:00:10+07:00",
-      "input": {
-        "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "A"
-            }
-          }
-        }
+      "answers": {
+        "BIDANG": "A..................................................................................................."
       }
     },
     {
@@ -67,11 +45,6 @@
         "test": {
           "state": "closed",
           "variables": {
-            "BIDANG": {
-              "base": {
-                "float": 5
-              }
-            },
             "SCORE": {
               "base": {
                 "float": 5

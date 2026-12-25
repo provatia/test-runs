@@ -17,9 +17,9 @@ use tempfile::TempDir;
 
 use super::{questions, section_named};
 use crate::format_sheet::{FormatSheet, Trait};
-use crate::sheets::{self, Programme};
+use crate::sheets::Programme;
 use crate::templates::{self, Template, Templates};
-use crate::{package, verdicts};
+use crate::{package, scripts};
 
 /// A template filled with the questions of a reference simulation.
 struct Filled {
@@ -367,11 +367,9 @@ fn of_programme(root: &Path, programme: &Programme, templates: &Templates) -> Ve
         })
         .collect();
     let left_out = templates::total_of_choices(&sheet).then_some("SCORE");
-    let runs = root.join(&programme.name).join(verdicts::RUNS);
-    let scripts = crate::scripts(root, programme).expect("the scripts");
+    let scripts = scripts::read(root, programme, &sheet).expect("the scripts");
     let mut found = Vec::new();
-    for name in scripts {
-        let script = sheets::parse(&runs.join(&name)).expect("a script");
+    for (name, script) in scripts {
         let chosen = &script["session"]["context"]["variables"][package::CHOSEN];
         let chosen = chosen["list"]["identifier"]
             .as_array()

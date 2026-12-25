@@ -4,25 +4,55 @@
     identifier="workplace-english-speaking-and-writing" title="English at work: speaking and writing">
   <qti-outcome-declaration identifier="SPEAKING_SCALED" view="candidate" interpretation="Speaking, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-minimum="0" normal-maximum="200">
     <qti-interpolation-table>
-      <qti-interpolation-table-entry source-value="33" target-value="200"/>
-      <qti-interpolation-table-entry source-value="27" target-value="160"/>
-      <qti-interpolation-table-entry source-value="21" target-value="120"/>
-      <qti-interpolation-table-entry source-value="14" target-value="90"/>
-      <qti-interpolation-table-entry source-value="7" target-value="50"/>
+      <qti-interpolation-table-entry source-value="39.98" target-value="200"/>
+      <qti-interpolation-table-entry source-value="37.93" target-value="190"/>
+      <qti-interpolation-table-entry source-value="35.88" target-value="180"/>
+      <qti-interpolation-table-entry source-value="33.83" target-value="170"/>
+      <qti-interpolation-table-entry source-value="31.78" target-value="160"/>
+      <qti-interpolation-table-entry source-value="29.73" target-value="150"/>
+      <qti-interpolation-table-entry source-value="27.68" target-value="140"/>
+      <qti-interpolation-table-entry source-value="25.63" target-value="130"/>
+      <qti-interpolation-table-entry source-value="23.58" target-value="120"/>
+      <qti-interpolation-table-entry source-value="21.53" target-value="110"/>
+      <qti-interpolation-table-entry source-value="19.48" target-value="100"/>
+      <qti-interpolation-table-entry source-value="17.43" target-value="90"/>
+      <qti-interpolation-table-entry source-value="15.38" target-value="80"/>
+      <qti-interpolation-table-entry source-value="13.33" target-value="70"/>
+      <qti-interpolation-table-entry source-value="11.28" target-value="60"/>
+      <qti-interpolation-table-entry source-value="9.23" target-value="50"/>
+      <qti-interpolation-table-entry source-value="7.18" target-value="40"/>
+      <qti-interpolation-table-entry source-value="5.13" target-value="30"/>
+      <qti-interpolation-table-entry source-value="3.08" target-value="20"/>
+      <qti-interpolation-table-entry source-value="1.03" target-value="10"/>
       <qti-interpolation-table-entry source-value="0" target-value="0"/>
     </qti-interpolation-table>
   </qti-outcome-declaration>
   <qti-outcome-declaration identifier="WRITING_SCALED" view="candidate" interpretation="Writing, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-minimum="0" normal-maximum="200">
     <qti-interpolation-table>
-      <qti-interpolation-table-entry source-value="26" target-value="200"/>
-      <qti-interpolation-table-entry source-value="21" target-value="150"/>
-      <qti-interpolation-table-entry source-value="16" target-value="120"/>
-      <qti-interpolation-table-entry source-value="10" target-value="70"/>
-      <qti-interpolation-table-entry source-value="5" target-value="30"/>
+      <qti-interpolation-table-entry source-value="27.3" target-value="200"/>
+      <qti-interpolation-table-entry source-value="25.9" target-value="190"/>
+      <qti-interpolation-table-entry source-value="24.5" target-value="180"/>
+      <qti-interpolation-table-entry source-value="23.1" target-value="170"/>
+      <qti-interpolation-table-entry source-value="21.7" target-value="160"/>
+      <qti-interpolation-table-entry source-value="20.3" target-value="150"/>
+      <qti-interpolation-table-entry source-value="18.9" target-value="140"/>
+      <qti-interpolation-table-entry source-value="17.5" target-value="130"/>
+      <qti-interpolation-table-entry source-value="16.1" target-value="120"/>
+      <qti-interpolation-table-entry source-value="14.7" target-value="110"/>
+      <qti-interpolation-table-entry source-value="13.3" target-value="100"/>
+      <qti-interpolation-table-entry source-value="11.9" target-value="90"/>
+      <qti-interpolation-table-entry source-value="10.5" target-value="80"/>
+      <qti-interpolation-table-entry source-value="9.1" target-value="70"/>
+      <qti-interpolation-table-entry source-value="7.7" target-value="60"/>
+      <qti-interpolation-table-entry source-value="6.3" target-value="50"/>
+      <qti-interpolation-table-entry source-value="4.9" target-value="40"/>
+      <qti-interpolation-table-entry source-value="3.5" target-value="30"/>
+      <qti-interpolation-table-entry source-value="2.1" target-value="20"/>
+      <qti-interpolation-table-entry source-value="0.7" target-value="10"/>
       <qti-interpolation-table-entry source-value="0" target-value="0"/>
     </qti-interpolation-table>
   </qti-outcome-declaration>
-  <qti-outcome-declaration identifier="SPEAKING" cardinality="single" base-type="float" normal-maximum="35"/>
+  <qti-outcome-declaration identifier="SPEAKING" cardinality="single" base-type="float" normal-maximum="41"/>
   <qti-outcome-declaration identifier="WRITING" cardinality="single" base-type="float" normal-maximum="28"/>
   <qti-test-part identifier="speaking" title="Speaking" navigation-mode="linear" submission-mode="simultaneous">
     <qti-item-session-control show-feedback="true" show-solution="true"/>

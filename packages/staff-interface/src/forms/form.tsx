@@ -14,11 +14,7 @@ import {
 } from "react";
 
 import type { Operation } from "../api/operation.ts";
-import {
-  type FieldRules,
-  type Refusal,
-  RefusalNotice,
-} from "../api/refusal.tsx";
+import { type FieldRules, RefusalNotice } from "../api/refusal.tsx";
 import type { Act } from "../components/index.ts";
 
 /** Whether `one` and `other` hold the same JSON. */
@@ -212,10 +208,11 @@ export function Details({
   /** What they are. */
   readonly label: string;
   /** What they hold in a word, shown beside the label of a setting. */
-  readonly value?: string;
+  readonly value?: ReactNode;
   /** Whether the value says what they lack. */
   readonly isLacking?: boolean;
-  readonly refusal: Refusal | undefined;
+  /** What refused the form: another object each time. */
+  readonly refusal: object | undefined;
   /** Whether they hold something as the form is shown, as one returned to. */
   readonly isFilled?: boolean;
   /** `section` for what is as wide as the screen, such as a list. */

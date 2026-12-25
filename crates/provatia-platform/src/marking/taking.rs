@@ -17,7 +17,7 @@ use sqlx::PgConnection;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 
-use super::marks::endpoints::{markable, not_reserved, numbers, scored_item};
+use super::marks::endpoints::{described_item, markable, not_reserved, numbers};
 use super::{HeldResponse, RESERVATION, ResponseState, TakenFor, marks};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
@@ -202,7 +202,7 @@ async fn shown(
         .get_result_item(&held.attempt, &held.key)
         .await
         .map_err(|error| kernel::failure(&error))?;
-    let (scored, described) = scored_item(state, &client, organization, held).await?;
+    let (scored, described) = described_item(state, &client, organization, held).await?;
     let version = (&scored.item, scored.delivered_version);
     readings::record(state, authenticated, Scope::MarksWrite, version).await?;
     Ok(TakenResponse {

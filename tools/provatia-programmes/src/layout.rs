@@ -1,6 +1,8 @@
 //! The items of a section of a format sheet: which questions each holds,
 //! of which kind, and what it shares with those beside it.
 
+use provatia_qti::decimal;
+
 use crate::Result;
 use crate::format_sheet::{QuestionKind, Section, Shared, Sharing};
 
@@ -80,6 +82,25 @@ impl Section {
             }
         }
         Ok(items)
+    }
+
+    /// The most points that its questions give together.
+    pub(crate) fn most(&self) -> Result<f64> {
+        let points = self.items()?.into_iter().map(|item| {
+            let (points, weight) = self.most_of(item)?;
+            Ok(decimal::product(&[points, weight]))
+        });
+        Ok(decimal::sum(&points.collect::<Result<Vec<_>>>()?))
+    }
+
+    /// The most points of its item `item`, and what they count for.
+    pub(crate) fn most_of(&self, item: Item<'_>) -> Result<(f64, f64)> {
+        let questions = f64::from(u32::try_from(item.questions)?);
+        let weights = self.question_weights.as_ref().map(|of| &of.weights);
+        Ok((
+            decimal::product(&[self.scoring.most(item.kind), questions]),
+            weights.map_or(1.0, |weights| weights[item.first % weights.len()]),
+        ))
     }
 
     /// Its groups of questions that share something, in order.

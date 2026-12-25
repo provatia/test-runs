@@ -327,7 +327,7 @@ mod tests {
             "test_outcomes": test_outcomes,
             "awaiting_scores": ["PU_STD"],
             "items": items.iter().map(|(key, outcomes)| json!({
-                "key": key, "item": format!("itm_{key}"), "delivered_version": 1, "scored_version": 1, "outcomes": outcomes,
+                "key": key, "item": format!("itm_{key}"), "delivered_version": 1, "scored_version": 1, "outcomes": outcomes, "awaiting_scores": [],
             })).collect::<Vec<_>>(),
         });
         Completed {
@@ -431,7 +431,7 @@ mod tests {
             let outcomes =
                 json!({ "IRT_A": float(1.0), "IRT_B": float(0.0), "SCORE": float(score) });
             let item: ScoredItem = serde_json::from_value(json!({
-                "key": "i1", "item": "itm_i1", "delivered_version": 1, "scored_version": 1, "outcomes": outcomes,
+                "key": "i1", "item": "itm_i1", "delivered_version": 1, "scored_version": 1, "outcomes": outcomes, "awaiting_scores": [],
             }))
             .expect("an item");
             let read = parameters(&item, ("IRT_A", "IRT_B")).expect("its parameters");

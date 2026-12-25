@@ -9,7 +9,7 @@ cargo run --package provatia-lti-tool -- migrate
 cargo run --package provatia-lti-tool -- serve
 ```
 
-[LTI tool](../../docs/lti-tool.md) gives the configuration, the commands, and the behaviour.
+[Installing](../../docs/installing.md#configuration) gives the configuration, [Operating](../../docs/operating.md#commands) the commands, and [LTI tool](../../docs/lti-tool.md) how it works.
 
 ## How it works
 

@@ -1,7 +1,7 @@
 /** The page of pasted questions. */
 import { useState } from "react";
 import { expect, onTestFinished, test, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 
 import { ENGLISH as COMMON } from "../../../../../../src/locales/english.ts";
 import { INDONESIAN as COMMON_IN_INDONESIAN } from "../../../../../../src/locales/indonesian.ts";
@@ -10,9 +10,11 @@ import {
   itemBankStrings,
   newTestStrings,
   questionStrings,
+  textEditorStrings,
 } from "../../../../../../src/locales/part-strings.ts";
 import { ENGLISH } from "../../../../../../src/locales/question/english.ts";
 import { INDONESIAN } from "../../../../../../src/locales/question/indonesian.ts";
+import { ENGLISH as TEXT_EDITOR } from "../../../../../../src/locales/text-editor/english.ts";
 import { usePath } from "../../../../../../src/navigation/routing.tsx";
 import { PasteQuestions } from "../../../../../../src/screens/item-bank/question/paste/paste-questions.tsx";
 import {
@@ -25,6 +27,8 @@ import {
 
 await questionStrings.load("en");
 await questionStrings.load("id");
+await textEditorStrings.load("en");
+await textEditorStrings.load("id");
 await itemBankStrings.load("id");
 await newTestStrings.load("id");
 
@@ -63,12 +67,18 @@ function open(language: "en" | "id" = "en") {
   return { host, field, show };
 }
 
-/** Pastes `text`, copied beside `html`, into `field`. */
-function paste(field: HTMLTextAreaElement, text: string, html = ""): void {
+/** Pastes `text`, copied beside `html` and `files`, into `field`. */
+function paste(
+  field: HTMLTextAreaElement,
+  text: string,
+  html = "",
+  ...files: readonly File[]
+): void {
   field.focus();
   const clipboardData = new DataTransfer();
   clipboardData.setData("text/plain", text);
   clipboardData.setData("text/html", html);
+  files.forEach((file) => clipboardData.items.add(file));
   const isLeft = field.dispatchEvent(
     new ClipboardEvent("paste", {
       clipboardData,
@@ -83,23 +93,74 @@ function paste(field: HTMLTextAreaElement, text: string, html = ""): void {
   }
 }
 
-/** The titles of the rows of `host`, each with what is said of it. */
+/** The questions found, by their names in `host`, each with what is said of it. */
 function rowsOf(host: HTMLElement): readonly (readonly string[])[] {
-  return [...host.querySelectorAll(".provatia-row")].map((row) => [
-    row.querySelector(".provatia-row-title")?.textContent ?? "",
-    row.querySelector(".provatia-row-note")?.textContent ?? "",
+  return [...host.querySelectorAll("section summary")].map((summary) => [
+    summary.firstChild?.textContent ?? "",
+    summary.lastChild?.textContent ?? "",
   ]);
+}
+
+/** The row in `host` of the question that is named `name`. */
+function rowOf(host: HTMLElement, name: string): HTMLDetailsElement {
+  const row = [...host.querySelectorAll("details")].find(
+    (each) => each.querySelector("summary")?.firstChild?.textContent === name,
+  );
+  if (row === undefined) {
+    throw new Error(`the page has no row "${name}"`);
+  }
+  return row;
+}
+
+/** The field of `host` whose accessible name is `label`. */
+function fieldOf(host: HTMLElement, label: string): HTMLInputElement {
+  const named = [...host.querySelectorAll("label")].find(
+    ({ textContent }) => textContent === label,
+  );
+  if (!(named?.control instanceof HTMLInputElement)) {
+    throw new Error(`the page has no field "${label}"`);
+  }
+  return named.control;
 }
 
 /**
  * Answers each question sent with the item it is stored as, once each key,
- * and keeps what each item is filed under.
+ * and each picture with its place, and keeps what each item is filed under.
  */
-function bank(fails: (count: number) => boolean = () => false) {
+function bank(
+  fails: (count: number) => boolean = () => false,
+  refuses: (picture: number) => boolean = () => false,
+) {
   const stored = new Map<string, unknown>();
   const filed: unknown[] = [];
+  const pictures: string[] = [];
   let count = 0;
   answerRequests((path, body) => {
+    if (path.startsWith("/v1/question-files")) {
+      pictures.push(path);
+      const { length } = pictures;
+      return refuses(length)
+        ? Response.json(
+            {
+              status: 422,
+              code: "invalid_request",
+              detail: "the picture is too large",
+              errors: [{ field: "/file", detail: "is too large" }],
+            },
+            {
+              status: 422,
+              headers: { "Content-Type": "application/problem+json" },
+            },
+          )
+        : Response.json(
+            {
+              root:
+                new URLSearchParams(path.split("?")[1]).get("root") ?? "root_1",
+              path: `file-${String(length)}.png`,
+            },
+            { status: 201 },
+          );
+    }
     if (path === "/v1/topics") {
       return { data: [] };
     }
@@ -128,7 +189,7 @@ function bank(fails: (count: number) => boolean = () => false) {
       { status: 201 },
     );
   });
-  return { stored, filed, count: () => count };
+  return { stored, filed, pictures, count: () => count };
 }
 
 const THREE = [
@@ -154,9 +215,9 @@ test("three questions are shown as they were read, and saved once the right opti
   await expect
     .poll(() => rowsOf(host))
     .toEqual([
-      ["Which planet is red?", "2 options \u00b7 B is right: Mars"],
-      ["Which is this?", "2 options \u00b7 B is right: Saturn"],
-      ["Which is nearest the Sun?", `2 options \u00b7 ${words.noAnswer}`],
+      [words.numbered(1), words.isRight("B")],
+      [words.numbered(2), words.isRight("B")],
+      [words.numbered(3), words.noAnswer],
     ]);
 
   expect(host.querySelector("[role=status]")?.textContent).toBe(words.found(3));
@@ -185,6 +246,85 @@ test("three questions are shown as they were read, and saved once the right opti
   await expect.poll(() => Object.keys(localStorage)).toEqual([]);
 });
 
+/**
+ * platform/staff-interface/questions#Question opened before it is saved
+ * platform/staff-interface/questions#Explanation that names a letter
+ */
+test("a question is shown as candidates will see it once its row is opened, with its letters and its right option chosen", async () => {
+  const { stored } = bank();
+  const { host, field } = open();
+  paste(
+    field,
+    [
+      ...["7. Which is red?", "A. Venus", "B. Mars", "Answer: B"],
+      ...["8. Look up.", "Which is nearer?", "a) Mars", "b) Venus"],
+      ...["Answer: b", "Explanation: Not a, by far."],
+    ].join("\n"),
+  );
+  await expect
+    .poll(() => rowsOf(host))
+    .toEqual([
+      [words.numbered(7), words.isRight("B")],
+      [words.numbered(8), words.isRight("B") + words.withExplanation],
+    ]);
+  const [first, second] = [7, 8].map((number) =>
+    rowOf(host, words.numbered(number)),
+  );
+  expect([first?.open, second?.open]).toEqual([true, false]);
+  expect(host.querySelectorAll("provatia-item")).toHaveLength(1);
+  await userEvent.click(second?.querySelector("summary") ?? host);
+  const shown = page.elementLocator(second ?? host);
+  await expect.element(shown.getByText("Which is nearer?")).toBeVisible();
+  const choices = shown.getByRole("radio");
+  await expect
+    .poll(() =>
+      choices.elements().map((each) => (each as HTMLInputElement).checked),
+    )
+    .toEqual([false, true]);
+  await expect
+    .element(shown.getByRole("radio", { name: "Venus" }))
+    .toBeChecked();
+  await expect.element(shown.getByText("Not a, by far.")).toBeVisible();
+  press(buttonOf(host, words.save(2)));
+  await expect.poll(() => host.textContent).toContain(words.done(2));
+  expect([...stored.values()]).toMatchObject([
+    { look: { labels: "capital_letters" } },
+    { look: { labels: "small_letters" } },
+  ]);
+});
+
+/** platform/staff-interface/questions#Question that stands twice */
+test("a question that stands twice is said to be saved once", async () => {
+  const { stored } = bank();
+  const { host, field } = open();
+  paste(field, `${THREE}\nAnswer: A\n${THREE.replace("1.", "4.")}\nAnswer: A`);
+  await expect.poll(() => rowsOf(host)).toHaveLength(3);
+  expect(
+    rowsOf(host).every(([, said]) => said?.includes(words.isRepeated)),
+  ).toBe(true);
+  press(buttonOf(host, words.save(3)));
+  await expect.poll(() => host.textContent).toContain(words.done(3));
+  expect(stored.size).toBe(3);
+});
+
+/** platform/staff-interface/questions#Answer that names two letters */
+test("an answer that names two letters is said beside its question, which is saved once one is chosen", async () => {
+  const { stored } = bank();
+  const { host, field } = open();
+  paste(field, "1. Which is red?\nA. Venus\nB. Mars\nAnswer: A and B");
+  await expect
+    .poll(() => rowsOf(host)[0]?.[1])
+    .toContain(words.unclearAnswer("A and B"));
+  await userEvent.selectOptions(
+    host.querySelector("section select") ?? host,
+    "B",
+  );
+  expect(host.textContent).not.toContain(words.unclearAnswer("A and B"));
+  press(buttonOf(host, words.save(1)));
+  await expect.poll(() => host.textContent).toContain(words.done(1));
+  expect([...stored.values()]).toMatchObject([{ right: "B" }]);
+});
+
 /** platform/staff-interface/questions#Explanation of a question without an answer line */
 test("an explanation is shown with its question before that is saved, and saved with it", async () => {
   const { stored } = bank();
@@ -198,19 +338,17 @@ test("an explanation is shown with its question before that is saved, and saved 
       ...["Answer: A5 B1", "Explanation: By far."],
     ].join("\n"),
   );
-  const explained = (text: string) => `${ENGLISH.explanation}: ${text}`;
   await expect
-    .poll(() =>
-      [...host.querySelectorAll(".provatia-row-note p")].map(
-        ({ textContent }) => textContent,
-      ),
-    )
+    .poll(() => rowsOf(host).map(([, said]) => said))
     .toEqual([
-      explained("Its dust is <rust>,\nand much of it."),
-      explained("By far."),
+      words.noAnswer + words.withExplanation,
+      words.optionPoints("A 5, B 1") + words.withExplanation,
     ]);
+  const inFirst = page.elementLocator(rowOf(host, words.numbered(1)));
+  await expect.element(inFirst.getByText("Its dust is <rust>,")).toBeVisible();
+  await expect.element(inFirst.getByText("and much of it.")).toBeVisible();
   await userEvent.selectOptions(
-    host.querySelector(".provatia-row select") ?? host,
+    host.querySelector("section select") ?? host,
     "B",
   );
   press(buttonOf(host, words.save(2)));
@@ -265,10 +403,154 @@ test("what a paste leaves out stands in the text, and beside its question", asyn
     THREE,
     `<p>1. Which planet is red?</p><p>A. Venus</p><p>B. Mars</p><p>Answer: B</p><p>2. Which is this?</p><p><img src="file:///a.png"></p><p>A. Earth</p>`,
   );
-  await expect.poll(() => field.value).toContain("Which is this? [picture]\n");
+  await expect.poll(() => field.value).toContain("Which is this?\n[picture]\n");
   await expect
     .poll(() => rowsOf(host)[1]?.[1])
     .toContain(words.leftOut.picture);
+});
+
+/** A picture of one pixel, in base 64. */
+const PIXEL =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR42mM4oSECAALAAQU6AZO3AAAAAElFTkSuQmCC";
+
+/** The HTML of that picture, of which the document says `alt`. */
+const pictured = (alt = "") =>
+  `<p><img src="data:image/png;base64,${PIXEL}" alt="${alt}"></p>`;
+
+/**
+ * platform/staff-interface/questions#Picture between a question and its options
+ * platform/staff-interface/questions#Picture that nobody described
+ */
+test("a picture that comes with a question is stored, shown in its place, and saved with it once it is described", async () => {
+  const { stored, pictures } = bank();
+  const { host, field } = open();
+  paste(
+    field,
+    `${THREE}\nAnswer: A`,
+    `<p>1. Which planet is red?</p>${pictured("A red dot")}<p>A. Venus</p><p>B. Mars</p><p>Answer: B</p><p>2. Which is this?</p>${pictured()}<p>A. Earth</p>`,
+  );
+  await expect
+    .poll(() => field.value)
+    .toContain("1. Which planet is red?\n[picture 1]\nA. Venus");
+  expect(field.value).toContain("2. Which is this?\n[picture 2]\nA. Earth");
+  await expect
+    .poll(() => rowsOf(host))
+    .toEqual([
+      [words.numbered(1), words.isRight("B")],
+      [
+        words.numbered(2),
+        `${words.isRight("B")} \u00b7 ${words.isUndescribed}`,
+      ],
+      [words.numbered(3), words.isRight("A")],
+    ]);
+  await expect
+    .poll(() => (buttonOf(host, words.save(3)) as HTMLButtonElement).disabled)
+    .toBe(false);
+  expect(pictures).toEqual([
+    "/v1/question-files",
+    "/v1/question-files?root=root_1",
+  ]);
+  const [first, second] = [1, 2].map((number) =>
+    rowOf(host, words.numbered(number)),
+  ) as [HTMLDetailsElement, HTMLDetailsElement];
+  await expect
+    .element(page.elementLocator(first).getByRole("img", { name: "A red dot" }))
+    .toHaveAttribute(
+      "src",
+      expect.stringContaining("/v1/question-files/root_1/file-1.png"),
+    );
+  expect(second.open).toBe(true);
+
+  press(buttonOf(host, words.save(3)));
+  await drawn();
+  const description = fieldOf(second, TEXT_EDITOR.describe(1, 1));
+  expect(document.activeElement).toBe(description);
+  expect(second.textContent).toContain(TEXT_EDITOR.describeRule);
+  expect(stored.size).toBe(0);
+  await userEvent.type(description, 'A "ringed" planet');
+  press(buttonOf(host, words.save(3)));
+  await expect.poll(() => host.textContent).toContain(words.done(3));
+  expect([...stored.values()]).toMatchObject([
+    {
+      text: '<p>Which planet is red?</p><p><img src="file-1.png" alt="A red dot"/></p>',
+      root: "root_1",
+    },
+    {
+      text: '<p>Which is this?</p><p><img src="file-2.png" alt="A &quot;ringed&quot; planet"/></p>',
+      root: "root_1",
+    },
+    { text: "<p>Which is nearest the Sun?</p>" },
+  ]);
+  expect([...stored.values()][2]).not.toHaveProperty("root");
+});
+
+/** platform/staff-interface/questions#Picture pasted on its own */
+test("a picture pasted on its own stands where the cursor is, and one beside the words of a spreadsheet is none", async () => {
+  bank();
+  const { host, field } = open();
+  const picture = new File([PIXEL], "image.png", { type: "image/png" });
+  paste(field, "1. Which is this?\nA. Venus\nB. Mars\nAnswer: B", "", picture);
+  await expect.poll(() => rowsOf(host)).toHaveLength(1);
+  expect(field.value).not.toContain("[picture");
+  field.setSelectionRange(17, 17);
+  paste(field, "", `<img src="https://pictures.example/a.png">`, picture);
+  await expect
+    .poll(() => field.value)
+    .toBe("1. Which is this?[picture 1]\nA. Venus\nB. Mars\nAnswer: B");
+  field.setSelectionRange(field.value.length, field.value.length);
+  paste(field, "image.png", "", picture);
+  await expect.poll(() => field.value).toMatch(/B\[picture 2\]$/);
+  // Neither is on its way when the next test begins.
+  await expect
+    .poll(() => (buttonOf(host, words.save(1)) as HTMLButtonElement).disabled)
+    .toBe(false);
+});
+
+test("a paste sends each picture and each question once, however many there are", async () => {
+  const { pictures, count } = bank();
+  const requests = async (questions: number) => {
+    const before = pictures.length + count();
+    const { host, field } = open();
+    const numbers = Array.from({ length: questions }, (_, index) => index + 1);
+    const asked = (number: number, picture = "") =>
+      `<p>${String(number)}. Which is this?</p>${picture}<p>A. Mars ${String(number)}</p><p>B. Venus</p><p>Answer: A</p>`;
+    paste(
+      field,
+      numbers.map((each) => asked(each).replaceAll(/<\/?p>/g, "\n")).join("\n"),
+      numbers.map((each) => asked(each, pictured("A planet"))).join(""),
+    );
+    const save = () =>
+      buttonOf(host, words.save(questions)) as HTMLButtonElement;
+    await expect.poll(() => host.textContent).toContain(words.save(questions));
+    await expect.poll(() => save().disabled).toBe(false);
+    press(save());
+    await expect.poll(() => host.textContent).toContain(words.done(questions));
+    return pictures.length + count() - before;
+  };
+  expect(await requests(2)).toBe(4);
+  expect(await requests(20)).toBe(40);
+});
+
+/** platform/staff-interface/questions#Picture that cannot be read */
+test("a picture that the platform refuses is said to be left out, and its question keeps the others", async () => {
+  const { stored } = bank(undefined, (picture) => picture === 2);
+  const { host, field } = open();
+  paste(
+    field,
+    "1. Which is this?\nA. Venus\nB. Mars\nAnswer: B",
+    `<p>1. Which is this?</p>${pictured("A dot")}${pictured("Another")}<p>A. Venus</p>`,
+  );
+  await expect
+    .poll(() => rowsOf(host)[0]?.[1])
+    .toContain(words.leftOut.picture);
+  await expect
+    .poll(() => host.querySelector("[role=alert]")?.textContent)
+    .toContain(TEXT_EDITOR.fileRule);
+  press(buttonOf(host, words.save(1)));
+  await expect.poll(() => host.textContent).toContain(words.losses);
+  expect([...stored.values()]).toMatchObject([
+    { text: '<p>Which is this?</p><p><img src="file-1.png" alt="A dot"/></p>' },
+  ]);
 });
 
 /** {@link THREE} as a word processor copies it with a picture and a formula. */
@@ -462,17 +744,6 @@ test("questions pasted under a topic are each filed there, and one whose topic w
   expect(new Set(keys).size).toBe(2);
 });
 
-/** The field of `host` whose accessible name is `label`. */
-function fieldOf(host: HTMLElement, label: string): HTMLInputElement {
-  const named = [...host.querySelectorAll("label")].find(
-    ({ textContent }) => textContent === label,
-  );
-  if (!(named?.control instanceof HTMLInputElement)) {
-    throw new Error(`the page has no field "${label}"`);
-  }
-  return named.control;
-}
-
 /** platform/staff-interface/questions#Thirty questions of five points */
 test("the points and the topic entered once are those of every question", async () => {
   const { stored, filed } = bank();
@@ -502,7 +773,9 @@ test("one question keeps the points entered for it, and none is saved while the 
   const { host, field } = open();
   paste(field, `${THREE}\nAnswer: A`);
   await expect.poll(() => host.textContent).toContain(words.found(3));
-  const second = fieldOf(host, words.pointsOf("Which is this?"));
+  const row = rowOf(host, words.numbered(2));
+  await userEvent.click(row.querySelector("summary") ?? host);
+  const second = fieldOf(row, ENGLISH.points);
   expect(second.value).toBe("1");
   await userEvent.clear(second);
   await userEvent.fill(fieldOf(host, words.points), "2");
@@ -551,9 +824,58 @@ test("the page opened with points and a cost of a wrong answer shows both, and k
   expect([...stored.values()]).toMatchObject([{ points: 4, wrong_costs: 1 }]);
 });
 
+/** platform/staff-interface/questions#Essays with a model answer */
+test("an essay is shown with what its markers read, and saved without a right option or a cost of a wrong answer", async () => {
+  const { stored } = bank();
+  window.history.replaceState(null, "", "?points=4&wrong_costs=1");
+  onTestFinished(() => {
+    window.history.replaceState(null, "", window.location.pathname);
+  });
+  const { host, field } = open();
+  paste(
+    field,
+    [
+      ...["1. Why is Mars red?", "Answer: Its dust is iron oxide."],
+      ...["Explanation: Iron rusts.", "2. Which is red?"],
+      ...["A. Venus", "B. Mars", "Answer: B"],
+    ].join("\n"),
+  );
+  const { essay } = COMMON.content.questionKinds;
+  await expect
+    .poll(() => rowsOf(host))
+    .toEqual([
+      [words.numbered(1), essay + words.withGuide + words.withExplanation],
+      [words.numbered(2), words.isRight("B")],
+    ]);
+  const first = page.elementLocator(rowOf(host, words.numbered(1)));
+  for (const shown of [
+    first.getByText("Why is Mars red?"),
+    first.getByRole("heading", { name: ENGLISH.guide }),
+    first.getByText("Its dust is iron oxide."),
+    first.getByRole("heading", { name: ENGLISH.explanation }),
+    first.getByText("Iron rusts."),
+  ]) {
+    await expect.element(shown).toBeVisible();
+  }
+  press(buttonOf(host, words.save(2)));
+  await expect
+    .poll(() => [...stored.values()])
+    .toEqual([
+      {
+        kind: "essay",
+        language: "en",
+        text: "<p>Why is Mars red?</p>",
+        guide: "<p>Its dust is iron oxide.</p>",
+        explanation: "<p>Iron rusts.</p>",
+        points: 4,
+      },
+      expect.objectContaining({ kind: "one_answer", wrong_costs: 1 }),
+    ]);
+});
+
 /** platform/staff-interface/questions#Seven questions about a passage */
 test("questions pasted from the page of a passage are each saved as one about it, and the page names it and leads back to it", async () => {
-  const { stored } = bank();
+  const { stored, pictures } = bank();
   paste(open().field, THREE);
   window.history.replaceState(null, "", "?passage=stm_1");
   onTestFinished(() => {
@@ -574,8 +896,17 @@ test("questions pasted from the page of a passage are each saved as one about it
       "\n",
     ),
   );
-  paste(field, `${seven.join("\nAnswer: A\n")}\nAnswer: A`);
+  paste(
+    field,
+    `${seven.join("\nAnswer: A\n")}\nAnswer: A`,
+    `<p>1. River 0?</p>${pictured("A river")}<p>A. Yes</p>`,
+  );
   await expect.poll(() => host.textContent).toContain(words.found(7));
+  // A question about a passage lies where that does, and so do its pictures.
+  await expect.poll(() => pictures).toEqual(["/v1/question-files?root=root_7"]);
+  await expect
+    .poll(() => (buttonOf(host, words.save(7)) as HTMLButtonElement).disabled)
+    .toBe(false);
   press(buttonOf(host, words.save(7)));
   await expect
     .poll(() => host.querySelector("h1")?.textContent)
@@ -583,6 +914,7 @@ test("questions pasted from the page of a passage are each saved as one about it
   expect([...stored.values()]).toEqual(
     Array(7).fill(expect.objectContaining({ passage: "stm_1" })),
   );
+  expect([...stored.keys()].join("")).not.toContain("root_7");
   expect(
     [...host.querySelectorAll("a")]
       .filter((link) => link.getAttribute("href") === "/item-bank/stm_1")
@@ -613,10 +945,8 @@ test("a question whose options each give points is saved with those, the most of
   paste(field, ofFive("Jawaban: A5 B4 C3 D2 E1"));
   await expect
     .poll(() => rowsOf(host))
-    .toEqual([
-      ["How do you begin?", "5 options \u00b7 Points: A 5, B 4, C 3, D 2, E 1"],
-    ]);
-  expect(host.querySelector(".provatia-row input")).toBeNull();
+    .toEqual([[words.numbered(1), "Points: A 5, B 4, C 3, D 2, E 1"]]);
+  expect(host.querySelector("section input")).toBeNull();
   press(buttonOf(host, words.save(1)));
   await expect.poll(() => host.textContent).toContain(words.done(1));
   const [question] = stored.values();
@@ -640,7 +970,7 @@ test("an option left out of the points is named, and the question is saved once 
     .toContain("Belum ada poin untuk D");
   press(buttonOf(host, inIndonesian.save(1)));
   await drawn();
-  const left = fieldOf(host, inIndonesian.pointsOf("D. I go"));
+  const left = fieldOf(host, inIndonesian.pointsFor("D"));
   expect(document.activeElement).toBe(left);
   expect(host.textContent).toContain(rules.points);
   expect(count()).toBe(0);
@@ -674,11 +1004,26 @@ test("the first 200 questions of a paste are read, and the page says that the re
   expect(rowsOf(host)).toHaveLength(200);
 });
 
-test("a pasted question with two options that read the same says so before it is saved", async () => {
-  answerRequests(() => ({ data: [] }));
+/** platform/staff-interface/questions#Pasted options that read the same */
+test("two options that read the same keep the questions from being saved until the text has one changed", async () => {
+  const { count } = bank();
   const { host, field } = open();
-  paste(field, "1. Which is red?\nA. Mars\nB. Venus\nC. Mars\nAnswer: A");
+  const asked = (third: string) =>
+    `1. Is it dry?\nA. Yes\nB. No\nAnswer: A\n2. Which is red?\nA. Mars\nB. Venus\nC. ${third}\nAnswer: A`;
+  paste(field, asked("Mars"));
   await expect
-    .poll(() => rowsOf(host)[0]?.[1])
+    .poll(() => rowsOf(host)[1]?.[1])
     .toContain(words.readsAs("C", "A"));
+  expect(host.querySelectorAll("section details[open]")).toHaveLength(2);
+  press(buttonOf(host, words.save(2)));
+  await drawn();
+  expect(document.activeElement).toBe(field);
+  const fault = words.twinRule(2, "A", "C");
+  expect(host.textContent).toContain(fault);
+  expect(count()).toBe(0);
+  field.select();
+  paste(field, asked("Earth"));
+  await expect.poll(() => host.textContent).not.toContain(fault);
+  press(buttonOf(host, words.save(2)));
+  await expect.poll(() => host.textContent).toContain(words.done(2));
 });

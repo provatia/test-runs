@@ -23,7 +23,7 @@ use crate::pass_marks::scored_package;
 use crate::score_board::{board, started, with_board};
 use crate::support::{
     EXECUTABLE, Published, Unserved, attempts, end, essay_package, hold_next_page, import_package,
-    numbered_package, open_window, publish, taken_attempt, within, write_essay_and_end,
+    numbered_package, open_window, package_of, publish, taken_attempt, with_test, within,
 };
 use crate::tests_from_templates::{WITH_PAGES, filled, made};
 
@@ -884,13 +884,43 @@ async fn a_rank_is_read_and_computed_by_the_same_for_one_entry_as_for_a_hundred_
     assert_eq!(computation.requests, [""; 0]);
 }
 
+/// The files of a package of a test of `essays` essays, from `I1` on, which
+/// declares the score `SCORE`.
+fn package_of_essays(essays: usize) -> Vec<(String, Vec<u8>)> {
+    let mut files = essay_package().into_iter();
+    let essay = files.find(|(path, _)| path == "items/essay.xml");
+    let (_, essay) = essay.expect("the essay");
+    let essay = String::from_utf8(essay).expect("the essay is UTF-8");
+    let items: Vec<_> = (1..=essays)
+        .map(|number| {
+            let item = essay.replace("examination-essay", &format!("essay-{number}"));
+            (format!("items/essay-{number}.xml"), item)
+        })
+        .collect();
+    let declared = r#"<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/><qti-test-part"#;
+    with_test(&package_of("essays", &items), |test| {
+        test.replacen("<qti-test-part", declared, 1)
+    })
+}
+
+/// The candidate of the admitted entry of `entry_token` sees each of the
+/// `essays` essays of the test, and ends the attempt.
+async fn see_essays_and_end(published: &Published, entry_token: &str, essays: usize) {
+    let (token, attempt) = taken_attempt(published, entry_token).await;
+    for number in 1..=essays {
+        provatia_kernel_testing::move_to_item(&token, &attempt, &format!("I{number}")).await;
+    }
+    end(&token, &attempt).await;
+}
+
 /// The statements with which the follower applies a page of `completions`
-/// completed attempts of an examination with `members`, each with an essay
-/// to mark, and its requests to the kernel for them.
-async fn page_applied(completions: usize, members: &Value) -> Cost {
+/// completed attempts of an examination with `members`, each with `essays`
+/// essays to mark, and its requests to the kernel for them.
+async fn page_applied(completions: usize, essays: usize, members: &Value) -> Cost {
     // The first completion has the follower ask for the page that follows it,
     // which the proxy holds until the others are recorded.
-    let counted = Counted::of_members(&essay_package(), completions + 1, members).await;
+    let files = package_of_essays(essays);
+    let counted = Counted::of_members(&files, completions + 1, members).await;
     let Counted {
         proxy, published, ..
     } = &counted;
@@ -900,16 +930,16 @@ async fn page_applied(completions: usize, members: &Value) -> Cost {
         assert_eq!(published.admit(*entry).await.status(), StatusCode::OK);
     }
     let page = hold_next_page(proxy).await;
-    write_essay_and_end(published, &tokens[0]).await;
+    see_essays_and_end(published, &tokens[0], essays).await;
     page.arrived().await;
     for token in &tokens[1..] {
-        write_essay_and_end(published, token).await;
+        see_essays_and_end(published, token, essays).await;
     }
     // None is due, whether or not the queue's worker has computed those the
     // first completion made due.
     published.compute_ranks().await;
     let before = proxy.recorded().len();
-    let responses = i64::try_from(completions + 1).expect("a count");
+    let responses = i64::try_from((completions + 1) * essays).expect("a count");
     let database = &published.instance.database;
     let ((), mut transactions) = database
         .transactions_of(async {
@@ -941,24 +971,33 @@ async fn a_page_of_completions_is_applied_by_the_statements_of_one() {
     const COMPLETIONS: usize = 10;
     let members = open_window();
     let [one, page] = [
-        page_applied(1, &members).await,
-        page_applied(COMPLETIONS, &members).await,
+        page_applied(1, 1, &members).await,
+        page_applied(COMPLETIONS, 1, &members).await,
     ];
     assert_eq!(one.statements, page.statements);
-    // For each completion its tokens, its result, and its essay, the one item
-    // that declares an outcome no machine scores; the descriptions that say
-    // so were read for the completion before.
+    // For each completion its tokens and its result, which says what it
+    // awaits; the essay's description was read for the completion before.
     let of_each = |completions: usize| {
         [
             "DELETE /v1/attempts/att/candidate-session-tokens",
             "GET /v1/attempts/att/result",
-            "GET /v1/attempts/att/result/items/ESSAY",
         ]
         .map(|request| vec![request; completions])
         .concat()
     };
     assert_eq!(one.requests, of_each(1));
     assert_eq!(page.requests, of_each(COMPLETIONS));
+}
+
+/// platform/performance#Attempt of 36 responses to mark
+#[tokio::test]
+async fn a_completion_with_36_essays_is_applied_by_what_applies_one_with_a_single_essay() {
+    let members = open_window();
+    let [one, many] = [
+        page_applied(1, 1, &members).await,
+        page_applied(1, 36, &members).await,
+    ];
+    assert_eq!(one, many);
 }
 
 /// A computation of ranks reads the outcomes kept of every attempt of the
@@ -971,8 +1010,8 @@ async fn a_page_of_completions_reads_the_outcomes_of_no_attempt_where_the_examin
     let mut members = open_window();
     members["rank"] = json!({ "outcomes": ["SCORE"], "shown_to_candidates": false });
     let [one, page] = [
-        page_applied(1, &members).await,
-        page_applied(COMPLETIONS, &members).await,
+        page_applied(1, 1, &members).await,
+        page_applied(COMPLETIONS, 1, &members).await,
     ];
     assert_eq!(one.statements, page.statements);
     assert!(

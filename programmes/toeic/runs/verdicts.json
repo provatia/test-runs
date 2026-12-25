@@ -1,4 +1,12 @@
 {
+  "admission-closes-before-start": {
+    "verdict": "met",
+    "runs": ["browser: no start after admission closes"]
+  },
+  "candidate-photo-at-check-in": {
+    "verdict": "met",
+    "runs": ["browser: photo beside the waiting entry"]
+  },
   "chosen-subjects-per-candidate": {
     "verdict": "met",
     "runs": ["listening-reading.json", "speaking-writing.json"]
@@ -10,6 +18,10 @@
   "free-movement-within-a-part": {
     "verdict": "met",
     "runs": ["time-limit.json"]
+  },
+  "identity-check-before-start": {
+    "verdict": "met",
+    "runs": ["browser: refused at the check"]
   },
   "kinds-of-question": {
     "verdict": "met",
@@ -65,15 +77,11 @@
   },
   "results-released-later": {
     "verdict": "met",
-    "runs": ["browser: result after release"]
+    "runs": ["browser: result comes later", "browser: result after release"]
   },
   "scaled-score-from-a-table": {
     "verdict": "met",
     "runs": ["listening-reading.json", "speaking-writing.json"]
-  },
-  "score-by-option-weight": {
-    "verdict": "met",
-    "runs": ["listening-reading.json"]
   },
   "spoken-response-recorded": {
     "verdict": "met",
@@ -90,6 +98,10 @@
   "timer-hidden-by-candidate": {
     "verdict": "met",
     "runs": ["browser: time hidden and shown"]
+  },
+  "traits-of-one-response": {
+    "verdict": "met",
+    "runs": ["speaking-writing.json"]
   },
   "word-count-shown": {
     "verdict": "met",

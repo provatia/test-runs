@@ -95,31 +95,15 @@ pub(crate) fn markable<'d>(
 /// scores against: the one a rescoring of the delivery put in its place, or
 /// else the one that gave its outcomes. The result names the replacement only
 /// once an outcome has changed since, so the delivery is asked.
-pub(crate) async fn scored_item(
+pub(crate) async fn described_item(
     state: &ApiState,
     client: &Client,
     organization: OrganizationId,
     held: &HeldResponse,
 ) -> Result<(ScoredItem, Arc<ContentDescription>), ApiError> {
     let failed = |error| kernel::failure(&error);
-    let result = client
-        .get_result_scores(&held.attempt)
-        .await
-        .map_err(failed)?;
-    let item = result
-        .items
-        .into_iter()
-        .find(|item| item.key == held.key)
-        .ok_or_else(|| {
-            ApiError::internal(
-                "the kernel's result holds no item of a response",
-                [("item", json!(held.key)), ("response", json!(held.id))],
-            )
-        })?;
-    let delivery = client
-        .get_delivery(&result.delivery)
-        .await
-        .map_err(failed)?;
+    let (delivery, item) = marking::scored_item(client, held).await.map_err(failed)?;
+    let delivery = client.get_delivery(&delivery).await.map_err(failed)?;
     let version = delivery
         .replacements
         .iter()
@@ -342,7 +326,7 @@ async fn give(
         marks,
         pending,
     } = reserved(state, organization, response, marker).await?;
-    let (_, described) = scored_item(state, client, organization, &held).await?;
+    let (_, described) = described_item(state, client, organization, &held).await?;
     let values = checked_values(&held, &described, &request.values)?;
     let effect = settlements::effect_of(settings, &held, &marks, &values);
     let mark = NewMark {

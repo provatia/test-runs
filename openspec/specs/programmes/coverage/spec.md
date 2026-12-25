@@ -24,6 +24,17 @@ Where the owner shows the tasks of its testing programme, the format sheet SHALL
 - **WHEN** a format sheet states 50 questions for a section and groups of 10, 11, 11, 10, and 7 that each share a passage
 - **THEN** the reference simulation is not written, and the check fails, naming the section
 
+### Requirement: Maxima follow from the questions
+The maximum that a format sheet states of a section SHALL be the most its questions can give, and that of a score or a total of sections that every candidate is given SHALL be the most that these give by its rule. The check SHALL fail where a maximum is another, naming it with both numbers.
+
+#### Scenario: Number of questions copied wrongly
+- **WHEN** the format sheet of SKD CPNS states 34 questions of TIU, 5 points for a right answer, and a maximum of 175
+- **THEN** the check fails, naming the maximum of TIU and the 170 that its questions give
+
+#### Scenario: Total that its sections do not reach
+- **WHEN** the format sheet of SKD CPNS states maxima of 150, 175, and 225 for its three sections, and one of 560 for their total
+- **THEN** the check fails, naming the maximum of the total and the 550 that the sections give
+
 ### Requirement: Placeholder values
 A value that a reference simulation needs and that the owner keeps to itself, such as a table of scaled scores or a routing cut, SHALL be marked in its format sheet as a placeholder, with the reason and no citation, and the coverage matrix SHALL list each placeholder under its testing programme. A fact found only outside the owner's documents SHALL be recorded in `programmes/README.md` as unconfirmed, and SHALL be no value of a sheet and make no demand.
 
@@ -34,6 +45,13 @@ A value that a reference simulation needs and that the owner keeps to itself, su
 #### Scenario: Placeholder without a reason
 - **WHEN** a format sheet marks a value as a placeholder and gives no reason
 - **THEN** the check fails, naming the sheet and the value
+
+### Requirement: Placeholder for a table of scaled scores
+A placeholder for a table of scaled scores of which the owner says nothing further SHALL be the straight line over the scale, in the steps the owner reports.
+
+#### Scenario: Neighbouring numbers of right answers
+- **WHEN** ETS reports Listening of TOEIC on a scale of 5 to 495 in steps of 5, for 100 questions, and publishes no table, and one candidate answers nine of them right and another ten
+- **THEN** the reference simulation gives the first 50 and the second 55, each the step nearest to the share of the scale that its right answers are of the 100
 
 ### Requirement: Scores estimated from placeholders
 A score a candidate reads that is computed from a placeholder SHALL be labelled as the simulation's estimate, in Indonesian and in English, and the check SHALL fail where its label does not say so.

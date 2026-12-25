@@ -104,6 +104,10 @@ struct ItemResult {
     /// binding of QTI values.
     #[schema(value_type = BTreeMap<String, QtiValue>)]
     outcomes: BTreeMap<Identifier, Value>,
+    /// The item's outcomes declared externally scored that await their
+    /// score, in the order declared.
+    #[schema(value_type = Vec<String>)]
+    awaiting_scores: Vec<Identifier>,
     /// The candidate's responses, by response identifier, each in the JSON
     /// binding of QTI values; a file also carries the `id` of the candidate
     /// file, which `GET /v1/files/{file}` downloads.

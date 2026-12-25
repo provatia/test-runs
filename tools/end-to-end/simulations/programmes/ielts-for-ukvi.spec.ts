@@ -1,6 +1,5 @@
 import { test } from "@playwright/test";
 
-import { admissionRuns } from "../steps/delivery.ts";
 import { TIME_ZONE } from "../../steps/simulation.ts";
 import { takeIelts } from "./ielts.ts";
 
@@ -16,10 +15,5 @@ test("a candidate of IELTS for UKVI in its Academic form takes Listening, Readin
     // the Academic form does not meet.
     lastTask: 122,
     chosen: ["reading-academic", "writing-academic"],
-    ownRuns: (runs) =>
-      admissionRuns(runs, browser, {
-        programme: "ielts-for-ukvi",
-        test: "IELTS for UKVI",
-      }),
   });
 });

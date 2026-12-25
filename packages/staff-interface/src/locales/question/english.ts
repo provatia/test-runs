@@ -465,7 +465,7 @@ export const ENGLISH = {
     about: (passage: string) =>
       `All of these questions are about the passage ${passage}.`,
     purpose:
-      "Copy them from a document or a spreadsheet. Each has options with letters, and a line with its answer. Only text is taken: a picture, a formula, or a table is added to its question afterwards.",
+      "Copy them from a document or a spreadsheet. Each has options with letters, and a line with its answer. A picture is pasted in its place.",
     field: "Your questions",
     exampleTitle: "For example",
     example:
@@ -474,21 +474,35 @@ export const ENGLISH = {
       "From a spreadsheet, each row holds a question, its options, the letter of the right one, and an explanation if you have one.",
     exampleOfExplanation:
       "An explanation may be left out, stand before the answer, and take several lines. It ends at the next number, or at an empty line where questions have no numbers.",
+    exampleOfKeys:
+      'The answers may also stand together after the questions, each with its number, such as "Answers: 1. B 2. A".',
     exampleOfPoints:
       'Where each option gives points of its own, end with a line such as "Answer: A5 B4 C3".',
+    exampleOfEssay:
+      'A question without options is an essay. Write its model answer in place of the letter, such as "Answer: Its dust is iron oxide." Only markers read it.',
     points: "Points for each question",
-    pointsOf: (text: string) => `The points of: ${text}`,
-    /** What stands in the text for what was left out of it. */
+    /**
+     * What stands in the text for what was left out of it, and, with a number,
+     * for a picture that came along.
+     */
     marks: { picture: "[picture]", formula: "[formula]", table: "[table]" },
     found: (count: number) => `${counted(count, "question")} found`,
-    options: (count: number) => counted(count, "option"),
-    isRight: (letter: string, text: string) => `${letter} is right: ${text}`,
+    asSeen: "As candidates see them.",
+    numbered: (number: number) => `Question ${String(number)}`,
+    isRight: (letter: string) => `${letter} is right`,
+    withGuide: ", with a guide for markers",
+    withExplanation: ", with an explanation",
+    isUndescribed: "A picture has no description",
+    isRepeated: "Stands more than once in the text, and is saved once",
     noAnswer: "No answer line",
+    unclearAnswer: (stated: string) => `Answer not clear: ${stated}`,
     optionPoints: (given: string) => `Points: ${given}`,
     lacksPoints: (letter: string) => `No points for ${letter}`,
     pointsFor: (letter: string) => `Points for ${letter}`,
     readsAs: (letter: string, other: string) =>
       `${letter} reads the same as ${other}`,
+    twinRule: (number: number, letter: string, other: string) =>
+      `Options ${letter} and ${other} of question ${String(number)} read the same. Change one of them.`,
     leftOut: {
       picture: "A picture was left out",
       formula: "A formula was left out",
@@ -500,14 +514,14 @@ export const ENGLISH = {
     putAside: "Put aside",
     putAsideOf: (text: string) => `Put aside: ${text}`,
     choose: "Choose the right one",
-    rightOf: (text: string) => `The right option of: ${text}`,
+    right: "The right option",
     chooseRule: "Choose the right option.",
     unread: "Not read as questions",
     unreadPurpose:
-      "These are not saved. A question has a text and 2 to 20 options, none empty, that begin with A, B, and so on.",
+      "These are not saved. A question has a text, and 2 to 20 options that begin with A, B, and so on, none empty; an essay has a model answer or an explanation instead. An answer at the end has the number of one question above it.",
     tooMany: (count: number) =>
       `Only the first ${String(count)} are read at once. Paste the rest once these are saved.`,
-    kept: "Nothing is saved yet. Your text is kept in this browser.",
+    kept: "Nothing is saved yet.",
     keptOf: (saved: number, all: number) =>
       `${String(saved)} of ${String(all)} are saved.`,
     save: (count: number) => `Save ${counted(count, "question")}`,

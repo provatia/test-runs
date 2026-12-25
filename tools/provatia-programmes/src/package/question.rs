@@ -4,6 +4,7 @@
 use std::ops::Range;
 
 use quick_xml::escape::escape;
+use serde_json::{Map, Value, json};
 
 use super::media::OPTION_FIGURES;
 use super::scoring_rules::{map_response, match_all_correct, sum_of};
@@ -13,7 +14,7 @@ use super::texts::{
 };
 use crate::Result;
 use crate::format_sheet::{
-    Clipboard, Counter, OptionForm, Options, QuestionKind, Scoring, Sentence, Shared,
+    Clipboard, Counter, Interaction, OptionForm, Options, QuestionKind, Scoring, Sentence, Shared,
 };
 use crate::layout::Item;
 
@@ -113,11 +114,7 @@ pub(super) fn choice(
         processing: None,
     };
     for place in 0..item.questions {
-        let response = if item.questions == 1 {
-            RESPONSE.to_owned()
-        } else {
-            format!("{RESPONSE}_{}", place + 1)
-        };
+        let response = choice_response(item, place);
         let number = number + place;
         let labels = choice_labels(identifier, kind)?;
         let best = (item.first + place) % labels.len();
@@ -147,6 +144,39 @@ pub(super) fn choice(
         sum_of(&question.responses, scoring.correct.unwrap_or(1.0))
     });
     Ok(question)
+}
+
+/// The identifier of the response to the question at `place`, from 0, of the
+/// choices that `item` holds.
+fn choice_response(item: &Item<'_>, place: usize) -> String {
+    if item.questions == 1 {
+        RESPONSE.to_owned()
+    } else {
+        format!("{RESPONSE}_{}", place + 1)
+    }
+}
+
+/// The responses to `item` that choose `letters`, for each of its questions
+/// in turn the label of an option, or none for one left unanswered.
+pub(crate) fn chosen(
+    item: &Item<'_>,
+    letters: impl Iterator<Item = Option<char>>,
+) -> Result<Map<String, Value>> {
+    let mut responses = Map::new();
+    for (place, letter) in letters.enumerate() {
+        let Some(letter) = letter else { continue };
+        let question = format!("question {}", item.first + place + 1);
+        if item.kind.interaction != Interaction::Choice
+            || !choice_labels(&question, item.kind)?.contains(&letter)
+        {
+            return Err(format!("{question} has no option {letter}").into());
+        }
+        responses.insert(
+            choice_response(item, place),
+            json!({ "base": { "identifier": letter } }),
+        );
+    }
+    Ok(responses)
 }
 
 /// The labels of the options of `kind`.

@@ -500,6 +500,13 @@
       "input": {
         "type": "navigate",
         "target": "next"
+      },
+      "expect": {
+        "test": {
+          "remaining": {
+            "ESSAY-01": 1200
+          }
+        }
       }
     },
     {
@@ -845,7 +852,7 @@
         "responses": {
           "RESPONSE": {
             "list": {
-              "identifier": ["A", "E"]
+              "identifier": ["A", "E", "B"]
             }
           }
         }
@@ -942,51 +949,37 @@
     {
       "at": "2027-04-10T09:01:44+07:00",
       "input": {
-        "type": "navigate",
-        "target": "next"
+        "type": "begin"
       }
     },
     {
       "at": "2027-04-10T09:01:45+07:00",
       "input": {
-        "type": "begin"
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
       }
     },
     {
       "at": "2027-04-10T09:01:46+07:00",
       "input": {
-        "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "A"
-            }
-          }
-        }
+        "type": "navigate",
+        "target": "next"
       }
     },
     {
       "at": "2027-04-10T09:01:47+07:00",
       "input": {
-        "type": "navigate",
-        "target": "next"
-      }
-    },
-    {
-      "at": "2027-04-10T09:01:48+07:00",
-      "input": {
-        "type": "navigate",
-        "target": "next"
-      }
-    },
-    {
-      "at": "2027-04-10T09:01:49+07:00",
-      "input": {
         "type": "begin"
       }
     },
     {
-      "at": "2027-04-10T09:01:50+07:00",
+      "at": "2027-04-10T09:01:48+07:00",
       "input": {
         "type": "respond",
         "responses": {
@@ -999,20 +992,53 @@
       }
     },
     {
-      "at": "2027-04-10T09:01:51+07:00",
+      "at": "2027-04-10T09:01:49+07:00",
       "input": {
         "type": "navigate",
         "target": "next"
       }
     },
     {
-      "at": "2027-04-10T09:01:52+07:00",
+      "at": "2027-04-10T09:01:50+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:51+07:00",
       "input": {
         "type": "begin"
       }
     },
     {
+      "at": "2027-04-10T09:01:52+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
       "at": "2027-04-10T09:01:53+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:54+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:55+07:00",
       "input": {
         "type": "respond",
         "responses": {
@@ -1025,27 +1051,27 @@
       }
     },
     {
-      "at": "2027-04-10T09:01:54+07:00",
-      "input": {
-        "type": "navigate",
-        "target": "next"
-      }
-    },
-    {
-      "at": "2027-04-10T09:01:55+07:00",
-      "input": {
-        "type": "navigate",
-        "target": "next"
-      }
-    },
-    {
       "at": "2027-04-10T09:01:56+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:57+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:58+07:00",
       "input": {
         "type": "begin"
       }
     },
     {
-      "at": "2027-04-10T09:01:57+07:00",
+      "at": "2027-04-10T09:01:59+07:00",
       "input": {
         "type": "respond",
         "responses": {
@@ -1058,7 +1084,7 @@
       }
     },
     {
-      "at": "2027-04-10T09:01:58+07:00",
+      "at": "2027-04-10T09:02:00+07:00",
       "input": {
         "type": "endTestPart"
       },
@@ -1068,7 +1094,7 @@
           "variables": {
             "OVERALL": {
               "base": {
-                "float": 29
+                "float": 28.0
               }
             }
           },
@@ -1301,7 +1327,7 @@
         "outcome": "CONTENT",
         "value": {
           "base": {
-            "float": 4
+            "float": 0
           }
         }
       }
@@ -1340,7 +1366,7 @@
         "outcome": "CONTENT",
         "value": {
           "base": {
-            "float": 2
+            "float": 0
           }
         }
       }
@@ -1375,7 +1401,7 @@
       "at": "2027-04-10T10:02:04+07:00",
       "input": {
         "type": "externalScore",
-        "item": "REPEAT_SENTENCE-02",
+        "item": "DESCRIBE_IMAGE-01",
         "outcome": "CONTENT",
         "value": {
           "base": {
@@ -1388,11 +1414,11 @@
       "at": "2027-04-10T10:02:05+07:00",
       "input": {
         "type": "externalScore",
-        "item": "REPEAT_SENTENCE-02",
+        "item": "DESCRIBE_IMAGE-01",
         "outcome": "PRONUNCIATION",
         "value": {
           "base": {
-            "float": 5
+            "float": 4
           }
         }
       }
@@ -1401,7 +1427,7 @@
       "at": "2027-04-10T10:02:06+07:00",
       "input": {
         "type": "externalScore",
-        "item": "REPEAT_SENTENCE-02",
+        "item": "DESCRIBE_IMAGE-01",
         "outcome": "ORAL_FLUENCY",
         "value": {
           "base": {
@@ -1414,11 +1440,11 @@
       "at": "2027-04-10T10:02:07+07:00",
       "input": {
         "type": "externalScore",
-        "item": "DESCRIBE_IMAGE-01",
+        "item": "RETELL_LECTURE-01",
         "outcome": "CONTENT",
         "value": {
           "base": {
-            "float": 5
+            "float": 0
           }
         }
       }
@@ -1427,11 +1453,11 @@
       "at": "2027-04-10T10:02:08+07:00",
       "input": {
         "type": "externalScore",
-        "item": "DESCRIBE_IMAGE-01",
+        "item": "RETELL_LECTURE-01",
         "outcome": "PRONUNCIATION",
         "value": {
           "base": {
-            "float": 4
+            "float": 3
           }
         }
       }
@@ -1440,56 +1466,17 @@
       "at": "2027-04-10T10:02:09+07:00",
       "input": {
         "type": "externalScore",
-        "item": "DESCRIBE_IMAGE-01",
+        "item": "RETELL_LECTURE-01",
         "outcome": "ORAL_FLUENCY",
         "value": {
           "base": {
-            "float": 4
+            "float": 3
           }
         }
       }
     },
     {
       "at": "2027-04-10T10:02:10+07:00",
-      "input": {
-        "type": "externalScore",
-        "item": "RETELL_LECTURE-01",
-        "outcome": "CONTENT",
-        "value": {
-          "base": {
-            "float": 4
-          }
-        }
-      }
-    },
-    {
-      "at": "2027-04-10T10:02:11+07:00",
-      "input": {
-        "type": "externalScore",
-        "item": "RETELL_LECTURE-01",
-        "outcome": "PRONUNCIATION",
-        "value": {
-          "base": {
-            "float": 3
-          }
-        }
-      }
-    },
-    {
-      "at": "2027-04-10T10:02:12+07:00",
-      "input": {
-        "type": "externalScore",
-        "item": "RETELL_LECTURE-01",
-        "outcome": "ORAL_FLUENCY",
-        "value": {
-          "base": {
-            "float": 3
-          }
-        }
-      }
-    },
-    {
-      "at": "2027-04-10T10:02:13+07:00",
       "input": {
         "type": "externalScore",
         "item": "SHORT_QUESTION-01",
@@ -1502,14 +1489,53 @@
       }
     },
     {
-      "at": "2027-04-10T10:02:14+07:00",
+      "at": "2027-04-10T10:02:11+07:00",
       "input": {
         "type": "externalScore",
         "item": "GROUP_DISCUSSION-01",
         "outcome": "CONTENT",
         "value": {
           "base": {
-            "float": 5
+            "float": 0
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:12+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "GROUP_DISCUSSION-01",
+        "outcome": "PRONUNCIATION",
+        "value": {
+          "base": {
+            "float": 4
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:13+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "GROUP_DISCUSSION-01",
+        "outcome": "ORAL_FLUENCY",
+        "value": {
+          "base": {
+            "float": 3
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:14+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "SITUATION-01",
+        "outcome": "CONTENT",
+        "value": {
+          "base": {
+            "float": 0
           }
         }
       }
@@ -1518,7 +1544,7 @@
       "at": "2027-04-10T10:02:15+07:00",
       "input": {
         "type": "externalScore",
-        "item": "GROUP_DISCUSSION-01",
+        "item": "SITUATION-01",
         "outcome": "PRONUNCIATION",
         "value": {
           "base": {
@@ -1531,11 +1557,11 @@
       "at": "2027-04-10T10:02:16+07:00",
       "input": {
         "type": "externalScore",
-        "item": "GROUP_DISCUSSION-01",
+        "item": "SITUATION-01",
         "outcome": "ORAL_FLUENCY",
         "value": {
           "base": {
-            "float": 3
+            "float": 4
           }
         }
       }
@@ -1544,11 +1570,11 @@
       "at": "2027-04-10T10:02:17+07:00",
       "input": {
         "type": "externalScore",
-        "item": "SITUATION-01",
+        "item": "SUMMARIZE_TEXT-01",
         "outcome": "CONTENT",
         "value": {
           "base": {
-            "float": 3
+            "float": 0
           }
         }
       }
@@ -1557,11 +1583,11 @@
       "at": "2027-04-10T10:02:18+07:00",
       "input": {
         "type": "externalScore",
-        "item": "SITUATION-01",
-        "outcome": "PRONUNCIATION",
+        "item": "SUMMARIZE_TEXT-01",
+        "outcome": "FORM",
         "value": {
           "base": {
-            "float": 4
+            "float": 1
           }
         }
       }
@@ -1570,11 +1596,11 @@
       "at": "2027-04-10T10:02:19+07:00",
       "input": {
         "type": "externalScore",
-        "item": "SITUATION-01",
-        "outcome": "ORAL_FLUENCY",
+        "item": "SUMMARIZE_TEXT-01",
+        "outcome": "GRAMMAR",
         "value": {
           "base": {
-            "float": 4
+            "float": 2
           }
         }
       }
@@ -1584,20 +1610,7 @@
       "input": {
         "type": "externalScore",
         "item": "SUMMARIZE_TEXT-01",
-        "outcome": "CONTENT",
-        "value": {
-          "base": {
-            "float": 3
-          }
-        }
-      }
-    },
-    {
-      "at": "2027-04-10T10:02:21+07:00",
-      "input": {
-        "type": "externalScore",
-        "item": "SUMMARIZE_TEXT-01",
-        "outcome": "FORM",
+        "outcome": "VOCABULARY",
         "value": {
           "base": {
             "float": 1
@@ -1606,11 +1619,24 @@
       }
     },
     {
+      "at": "2027-04-10T10:02:21+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "ESSAY-01",
+        "outcome": "CONTENT",
+        "value": {
+          "base": {
+            "float": 0
+          }
+        }
+      }
+    },
+    {
       "at": "2027-04-10T10:02:22+07:00",
       "input": {
         "type": "externalScore",
-        "item": "SUMMARIZE_TEXT-01",
-        "outcome": "GRAMMAR",
+        "item": "ESSAY-01",
+        "outcome": "FORM",
         "value": {
           "base": {
             "float": 2
@@ -1620,97 +1646,6 @@
     },
     {
       "at": "2027-04-10T10:02:23+07:00",
-      "input": {
-        "type": "externalScore",
-        "item": "SUMMARIZE_TEXT-01",
-        "outcome": "VOCABULARY",
-        "value": {
-          "base": {
-            "float": 1
-          }
-        }
-      }
-    },
-    {
-      "at": "2027-04-10T10:02:24+07:00",
-      "input": {
-        "type": "externalScore",
-        "item": "SUMMARIZE_TEXT-02",
-        "outcome": "CONTENT",
-        "value": {
-          "base": {
-            "float": 4
-          }
-        }
-      }
-    },
-    {
-      "at": "2027-04-10T10:02:25+07:00",
-      "input": {
-        "type": "externalScore",
-        "item": "SUMMARIZE_TEXT-02",
-        "outcome": "FORM",
-        "value": {
-          "base": {
-            "float": 0
-          }
-        }
-      }
-    },
-    {
-      "at": "2027-04-10T10:02:26+07:00",
-      "input": {
-        "type": "externalScore",
-        "item": "SUMMARIZE_TEXT-02",
-        "outcome": "GRAMMAR",
-        "value": {
-          "base": {
-            "float": 2
-          }
-        }
-      }
-    },
-    {
-      "at": "2027-04-10T10:02:27+07:00",
-      "input": {
-        "type": "externalScore",
-        "item": "SUMMARIZE_TEXT-02",
-        "outcome": "VOCABULARY",
-        "value": {
-          "base": {
-            "float": 2
-          }
-        }
-      }
-    },
-    {
-      "at": "2027-04-10T10:02:28+07:00",
-      "input": {
-        "type": "externalScore",
-        "item": "ESSAY-01",
-        "outcome": "CONTENT",
-        "value": {
-          "base": {
-            "float": 5
-          }
-        }
-      }
-    },
-    {
-      "at": "2027-04-10T10:02:29+07:00",
-      "input": {
-        "type": "externalScore",
-        "item": "ESSAY-01",
-        "outcome": "FORM",
-        "value": {
-          "base": {
-            "float": 2
-          }
-        }
-      }
-    },
-    {
-      "at": "2027-04-10T10:02:30+07:00",
       "input": {
         "type": "externalScore",
         "item": "ESSAY-01",
@@ -1723,7 +1658,7 @@
       }
     },
     {
-      "at": "2027-04-10T10:02:31+07:00",
+      "at": "2027-04-10T10:02:24+07:00",
       "input": {
         "type": "externalScore",
         "item": "ESSAY-01",
@@ -1736,7 +1671,7 @@
       }
     },
     {
-      "at": "2027-04-10T10:02:32+07:00",
+      "at": "2027-04-10T10:02:25+07:00",
       "input": {
         "type": "externalScore",
         "item": "ESSAY-01",
@@ -1749,7 +1684,7 @@
       }
     },
     {
-      "at": "2027-04-10T10:02:33+07:00",
+      "at": "2027-04-10T10:02:26+07:00",
       "input": {
         "type": "externalScore",
         "item": "ESSAY-01",
@@ -1762,7 +1697,7 @@
       }
     },
     {
-      "at": "2027-04-10T10:02:34+07:00",
+      "at": "2027-04-10T10:02:27+07:00",
       "input": {
         "type": "externalScore",
         "item": "ESSAY-01",
@@ -1775,20 +1710,20 @@
       }
     },
     {
-      "at": "2027-04-10T10:02:35+07:00",
+      "at": "2027-04-10T10:02:28+07:00",
       "input": {
         "type": "externalScore",
         "item": "SUMMARIZE_SPOKEN-01",
         "outcome": "CONTENT",
         "value": {
           "base": {
-            "float": 3
+            "float": 0
           }
         }
       }
     },
     {
-      "at": "2027-04-10T10:02:36+07:00",
+      "at": "2027-04-10T10:02:29+07:00",
       "input": {
         "type": "externalScore",
         "item": "SUMMARIZE_SPOKEN-01",
@@ -1801,7 +1736,7 @@
       }
     },
     {
-      "at": "2027-04-10T10:02:37+07:00",
+      "at": "2027-04-10T10:02:30+07:00",
       "input": {
         "type": "externalScore",
         "item": "SUMMARIZE_SPOKEN-01",
@@ -1814,7 +1749,7 @@
       }
     },
     {
-      "at": "2027-04-10T10:02:38+07:00",
+      "at": "2027-04-10T10:02:31+07:00",
       "input": {
         "type": "externalScore",
         "item": "SUMMARIZE_SPOKEN-01",
@@ -1827,11 +1762,228 @@
       }
     },
     {
-      "at": "2027-04-10T10:02:39+07:00",
+      "at": "2027-04-10T10:02:32+07:00",
       "input": {
         "type": "externalScore",
         "item": "SUMMARIZE_SPOKEN-01",
         "outcome": "SPELLING",
+        "value": {
+          "base": {
+            "float": 2
+          }
+        }
+      },
+      "expect": {
+        "test": {
+          "variables": {
+            "OVERALL": {
+              "base": {
+                "float": 29.0
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:33+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "SUMMARIZE_TEXT-01",
+        "outcome": "FORM",
+        "value": {
+          "base": {
+            "float": 0
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:34+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "ESSAY-01",
+        "outcome": "FORM",
+        "value": {
+          "base": {
+            "float": 0
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:35+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "SUMMARIZE_SPOKEN-01",
+        "outcome": "FORM",
+        "value": {
+          "base": {
+            "float": 0
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:36+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "READ_ALOUD-01",
+        "outcome": "CONTENT",
+        "value": {
+          "base": {
+            "float": 4
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:37+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "REPEAT_SENTENCE-01",
+        "outcome": "CONTENT",
+        "value": {
+          "base": {
+            "float": 2
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:38+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "DESCRIBE_IMAGE-01",
+        "outcome": "CONTENT",
+        "value": {
+          "base": {
+            "float": 5
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:39+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "RETELL_LECTURE-01",
+        "outcome": "CONTENT",
+        "value": {
+          "base": {
+            "float": 4
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:40+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "GROUP_DISCUSSION-01",
+        "outcome": "CONTENT",
+        "value": {
+          "base": {
+            "float": 5
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:41+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "SITUATION-01",
+        "outcome": "CONTENT",
+        "value": {
+          "base": {
+            "float": 3
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:42+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "SUMMARIZE_TEXT-01",
+        "outcome": "CONTENT",
+        "value": {
+          "base": {
+            "float": 3
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:43+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "ESSAY-01",
+        "outcome": "CONTENT",
+        "value": {
+          "base": {
+            "float": 5
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:44+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "SUMMARIZE_SPOKEN-01",
+        "outcome": "CONTENT",
+        "value": {
+          "base": {
+            "float": 3
+          }
+        }
+      },
+      "expect": {
+        "test": {
+          "variables": {
+            "OVERALL": {
+              "base": {
+                "float": 96.0
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:45+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "SUMMARIZE_TEXT-01",
+        "outcome": "FORM",
+        "value": {
+          "base": {
+            "float": 1
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:46+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "ESSAY-01",
+        "outcome": "FORM",
+        "value": {
+          "base": {
+            "float": 2
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:47+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "SUMMARIZE_SPOKEN-01",
+        "outcome": "FORM",
         "value": {
           "base": {
             "float": 2
@@ -1849,17 +2001,17 @@
             },
             "READING_SCALED": {
               "base": {
-                "float": 30
+                "float": 32
               }
             },
             "LISTENING": {
               "base": {
-                "float": 58
+                "float": 57.0
               }
             },
             "LISTENING_SCALED": {
               "base": {
-                "float": 25
+                "float": 27.0
               }
             },
             "SPEAKING": {
@@ -1869,7 +2021,7 @@
             },
             "SPEAKING_SCALED": {
               "base": {
-                "float": 20
+                "float": 24
               }
             },
             "WRITING": {
@@ -1879,22 +2031,22 @@
             },
             "WRITING_SCALED": {
               "base": {
-                "float": 50
+                "float": 53
               }
             },
             "OVERALL": {
               "base": {
-                "float": 135
+                "float": 134.0
               }
             },
             "OVERALL_SCALED": {
               "base": {
-                "float": 25
+                "float": 29.0
               }
             },
             "SCORE": {
               "base": {
-                "float": 25
+                "float": 29.0
               }
             },
             "READ_ALOUD": {
@@ -2011,7 +2163,7 @@
               "variables": {
                 "SCORE": {
                   "base": {
-                    "float": 2
+                    "float": 1
                   }
                 }
               }

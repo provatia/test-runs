@@ -125,8 +125,8 @@ pub(super) fn recorded_of(
         let (content, session) = attempt.item(&planned.key)?;
         let item = content.item();
         let stopped_processing = session.stopped_processing().map(ItemProcessing::from);
-        pending |=
-            !session.awaiting_external_scores(content).is_empty() || stopped_processing.is_some();
+        let awaiting_scores = recorded::awaiting_scores(content, &session);
+        pending |= !awaiting_scores.is_empty() || stopped_processing.is_some();
         items.push(StoredItem {
             key: planned.key.to_string(),
             item: planned.item.uuid(),
@@ -135,6 +135,7 @@ pub(super) fn recorded_of(
             left_out: attempt.left_out(planned),
             stopped_processing,
             outcomes: recorded::outcomes(item, &session),
+            awaiting_scores,
             responses: recorded::responses(item, &session),
             template_values: recorded::template_values(item, &session),
             comment: session.comment().map(str::to_owned),
@@ -261,6 +262,9 @@ pub(super) struct StoredItem {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     stopped_processing: Option<ItemProcessing>,
     outcomes: BTreeMap<Identifier, Value>,
+    /// The outcomes that await an external score, absent when none does.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    awaiting_scores: Vec<Identifier>,
     responses: BTreeMap<Identifier, Value>,
     template_values: BTreeMap<Identifier, Value>,
     comment: Option<String>,
@@ -278,6 +282,7 @@ impl From<StoredItem> for ItemResult {
             left_out: stored.left_out,
             stopped_processing: stored.stopped_processing,
             outcomes: stored.outcomes,
+            awaiting_scores: stored.awaiting_scores,
             responses: stored.responses,
             template_values: stored.template_values,
             comment: stored.comment,
@@ -384,6 +389,7 @@ mod tests {
             }),
             stopped_processing: Some(ItemProcessing::Response),
             outcomes: score(),
+            awaiting_scores: vec![Identifier::from_static("STYLE")],
             responses: BTreeMap::from([(
                 Identifier::from_static("RESPONSE"),
                 json!({ "base": { "identifier": "ChoiceA" } }),
@@ -410,6 +416,7 @@ mod tests {
             "left_out": { "version": 4, "reason": "several_adaptive_attempts" },
             "stopped_processing": "response",
             "outcomes": { "SCORE": { "base": { "float": 1.0 } } },
+            "awaiting_scores": ["STYLE"],
             "responses": { "RESPONSE": { "base": { "identifier": "ChoiceA" } } },
             "template_values": { "DISTANCE": { "base": { "integer": 228 } } },
             "comment": "Check units",

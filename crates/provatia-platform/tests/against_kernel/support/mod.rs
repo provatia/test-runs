@@ -36,7 +36,8 @@ use crate::instance::{Answer, Instance, PlatformDatabase, SendChecked, kernel_at
 
 pub(crate) use packages::{
     SUBJECTS_TAKEN, adaptive_package, chosen_subjects, essay_package, examination_package,
-    numbered_package, package_of, section_scores, sectioned, timed_package, with_test_parts,
+    numbered_package, package_of, section_scores, sectioned, timed_package, with_test,
+    with_test_parts,
 };
 pub(crate) use preview_attempt::{PreviewAttempt, respond, respond_to_each, title};
 pub(crate) use published::Published;

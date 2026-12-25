@@ -1,5 +1,5 @@
 {
-  "title": "The raters' marks make Speaking and Writing, each converted to 0 to 200: 14 points of Speaking give 90, and full marks of Writing 200; Listening, Reading, and their total, not taken, have no score",
+  "title": "The raters' marks make Speaking and Writing, a text read aloud having one for its pronunciation and one for its intonation and stress, each score converted to 0 to 200: 15 points of Speaking give 70 and, once a rater raises a mark, 16 give 80, and full marks of Writing 200; Listening, Reading, and their total, not taken, have no score",
   "session": {
     "at": "2026-12-12T09:00:00+07:00",
     "seed": 1,
@@ -18,6 +18,16 @@
       "at": "2026-12-12T09:00:05+07:00",
       "input": {
         "type": "begin"
+      },
+      "expect": {
+        "test": {
+          "remaining": {
+            "speaking": 1195
+          },
+          "moves": {
+            "items": []
+          }
+        }
       }
     },
     {
@@ -168,7 +178,7 @@
       "input": {
         "type": "externalScore",
         "item": "READ_ALOUD-01",
-        "outcome": "SCORE",
+        "outcome": "PRONUNCIATION",
         "value": {
           "base": {
             "float": 3
@@ -180,8 +190,21 @@
       "at": "2026-12-12T09:01:10+07:00",
       "input": {
         "type": "externalScore",
+        "item": "READ_ALOUD-01",
+        "outcome": "INTONATION_AND_STRESS",
+        "value": {
+          "base": {
+            "float": 2
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-12T09:01:15+07:00",
+      "input": {
+        "type": "externalScore",
         "item": "READ_ALOUD-02",
-        "outcome": "SCORE",
+        "outcome": "PRONUNCIATION",
         "value": {
           "base": {
             "float": 0
@@ -190,7 +213,20 @@
       }
     },
     {
-      "at": "2026-12-12T09:01:15+07:00",
+      "at": "2026-12-12T09:01:20+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "READ_ALOUD-02",
+        "outcome": "INTONATION_AND_STRESS",
+        "value": {
+          "base": {
+            "float": 0
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-12T09:01:25+07:00",
       "input": {
         "type": "externalScore",
         "item": "PICTURE-01",
@@ -203,7 +239,7 @@
       }
     },
     {
-      "at": "2026-12-12T09:01:20+07:00",
+      "at": "2026-12-12T09:01:30+07:00",
       "input": {
         "type": "externalScore",
         "item": "RESPOND-01",
@@ -216,7 +252,36 @@
       }
     },
     {
-      "at": "2026-12-12T09:01:25+07:00",
+      "at": "2026-12-12T09:01:35+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "OPINION-01",
+        "outcome": "SCORE",
+        "value": {
+          "base": {
+            "float": 4
+          }
+        }
+      },
+      "expect": {
+        "test": {
+          "variables": {
+            "SPEAKING": {
+              "base": {
+                "float": 15
+              }
+            },
+            "SPEAKING_SCALED": {
+              "base": {
+                "float": 70
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-12T09:01:40+07:00",
       "input": {
         "type": "externalScore",
         "item": "OPINION-01",
@@ -242,12 +307,12 @@
             },
             "SPEAKING": {
               "base": {
-                "float": 14
+                "float": 16
               }
             },
             "SPEAKING_SCALED": {
               "base": {
-                "float": 90
+                "float": 80
               }
             },
             "LISTENING": {

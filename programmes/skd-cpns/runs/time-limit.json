@@ -13,22 +13,9 @@
   },
   "steps": [
     {
-      "at": "2027-01-11T08:00:05+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
       "at": "2027-01-11T08:00:10+07:00",
-      "input": {
-        "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "A"
-            }
-          }
-        }
+      "answers": {
+        "TWK": "A............................."
       }
     },
     {
@@ -65,11 +52,6 @@
         "test": {
           "state": "closed",
           "variables": {
-            "TWK": {
-              "base": {
-                "float": 5
-              }
-            },
             "SCORE": {
               "base": {
                 "float": 5

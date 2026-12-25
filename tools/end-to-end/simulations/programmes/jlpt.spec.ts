@@ -12,7 +12,11 @@ import {
   TIME_ZONE,
 } from "../../steps/simulation.ts";
 import { expectOptions } from "../steps/question-screen.ts";
-import { scoresReadRun, type ShownScore } from "../steps/results.ts";
+import {
+  resultLaterRun,
+  scoresReadRun,
+  type ShownScore,
+} from "../steps/results.ts";
 import { Runs } from "../steps/runs.ts";
 
 test.use({ timezoneId: TIME_ZONE });
@@ -60,12 +64,11 @@ test("a candidate of JLPT N5 reads kanji with their readings, takes the three pa
   await endPart(ani);
   await endTest(ani);
   await expectPage(ani, "Done. All your answers are saved.");
-  const scoresAtEnd = await ani.locator(".score").count();
+  await resultLaterRun(runs, ani);
 
   await closeExamination(administrator, id);
   await releaseOthers(administrator, id, 1);
   await runs.run("result after release", async () => {
-    expect(scoresAtEnd, "scores shown on the end page").toBe(0);
     await expectResult(ani, codeOf(ANI), "0 of 180");
   });
   // One right answer of Vocabulary's 21, and none of the other areas.

@@ -92,9 +92,7 @@
         ]
       }
     ],
-    "estimated_scores": [
-      "Nilai akhir, perkiraan simulasi (simulation estimate)"
-    ],
+    "estimated_scores": [],
     "cohort_scores": []
   },
   {
@@ -148,9 +146,7 @@
         ]
       }
     ],
-    "estimated_scores": [
-      "Nilai akhir, perkiraan simulasi (simulation estimate)"
-    ],
+    "estimated_scores": [],
     "cohort_scores": []
   },
   {
@@ -2319,102 +2315,102 @@
               {
                 "points": 1.0,
                 "weight": 1.0,
-                "time_limit_seconds": 54
+                "time_limit_seconds": 150
               },
               {
                 "points": 1.0,
                 "weight": 1.0,
-                "time_limit_seconds": 54
+                "time_limit_seconds": 150
               },
               {
                 "points": 1.0,
                 "weight": 1.0,
-                "time_limit_seconds": 54
+                "time_limit_seconds": 150
               },
               {
                 "points": 1.0,
                 "weight": 1.0,
-                "time_limit_seconds": 54
+                "time_limit_seconds": 150
               },
               {
                 "points": 1.0,
                 "weight": 1.0,
-                "time_limit_seconds": 54
+                "time_limit_seconds": 150
               },
               {
                 "points": 1.0,
                 "weight": 1.0,
-                "time_limit_seconds": 54
+                "time_limit_seconds": 150
               },
               {
                 "points": 1.0,
                 "weight": 1.0,
-                "time_limit_seconds": 54
+                "time_limit_seconds": 150
               },
               {
                 "points": 1.0,
                 "weight": 1.0,
-                "time_limit_seconds": 54
+                "time_limit_seconds": 150
               },
               {
                 "points": 1.0,
                 "weight": 1.0,
-                "time_limit_seconds": 54
+                "time_limit_seconds": 150
               },
               {
                 "points": 1.0,
                 "weight": 1.0,
-                "time_limit_seconds": 54
+                "time_limit_seconds": 150
               },
               {
                 "points": 1.0,
                 "weight": 1.0,
-                "time_limit_seconds": 54
+                "time_limit_seconds": 150
               },
               {
                 "points": 1.0,
                 "weight": 1.0,
-                "time_limit_seconds": 54
+                "time_limit_seconds": 150
               },
               {
                 "points": 1.0,
                 "weight": 1.0,
-                "time_limit_seconds": 54
+                "time_limit_seconds": 150
               },
               {
                 "points": 1.0,
                 "weight": 1.0,
-                "time_limit_seconds": 54
+                "time_limit_seconds": 150
               },
               {
                 "points": 1.0,
                 "weight": 1.0,
-                "time_limit_seconds": 54
+                "time_limit_seconds": 150
               },
               {
                 "points": 1.0,
                 "weight": 1.0,
-                "time_limit_seconds": 54
+                "time_limit_seconds": 150
               },
               {
                 "points": 1.0,
                 "weight": 1.0,
-                "time_limit_seconds": 54
+                "time_limit_seconds": 150
               },
               {
                 "points": 1.0,
                 "weight": 1.0,
-                "time_limit_seconds": 54
+                "time_limit_seconds": 150
               },
               {
                 "points": 1.0,
                 "weight": 1.0,
-                "time_limit_seconds": 54
+                "time_limit_seconds": 150
               },
               {
                 "points": 1.0,
                 "weight": 1.0,
-                "time_limit_seconds": 54
+                "time_limit_seconds": 150
               }
             ]
           }
@@ -2437,77 +2433,77 @@
               {
                 "points": 1.0,
                 "weight": 1.0,
-                "time_limit_seconds": 28
+                "time_limit_seconds": 150
               },
               {
                 "points": 1.0,
                 "weight": 1.0,
-                "time_limit_seconds": 28
+                "time_limit_seconds": 150
               },
               {
                 "points": 1.0,
                 "weight": 1.0,
-                "time_limit_seconds": 28
+                "time_limit_seconds": 150
               },
               {
                 "points": 1.0,
                 "weight": 1.0,
-                "time_limit_seconds": 28
+                "time_limit_seconds": 150
               },
               {
                 "points": 1.0,
                 "weight": 1.0,
-                "time_limit_seconds": 28
+                "time_limit_seconds": 150
               },
               {
                 "points": 1.0,
                 "weight": 1.0,
-                "time_limit_seconds": 28
+                "time_limit_seconds": 150
               },
               {
                 "points": 1.0,
                 "weight": 1.0,
-                "time_limit_seconds": 28
+                "time_limit_seconds": 150
               },
               {
                 "points": 1.0,
                 "weight": 1.0,
-                "time_limit_seconds": 28
+                "time_limit_seconds": 150
               },
               {
                 "points": 1.0,
                 "weight": 1.0,
-                "time_limit_seconds": 28
+                "time_limit_seconds": 150
               },
               {
                 "points": 1.0,
                 "weight": 1.0,
-                "time_limit_seconds": 28
+                "time_limit_seconds": 150
               },
               {
                 "points": 1.0,
                 "weight": 1.0,
-                "time_limit_seconds": 28
+                "time_limit_seconds": 150
               },
               {
                 "points": 1.0,
                 "weight": 1.0,
-                "time_limit_seconds": 28
+                "time_limit_seconds": 150
               },
               {
                 "points": 1.0,
                 "weight": 1.0,
-                "time_limit_seconds": 28
+                "time_limit_seconds": 150
               },
               {
                 "points": 1.0,
                 "weight": 1.0,
-                "time_limit_seconds": 28
+                "time_limit_seconds": 150
               },
               {
                 "points": 1.0,
                 "weight": 1.0,
-                "time_limit_seconds": 28
+                "time_limit_seconds": 150
               }
             ]
           }
@@ -2530,77 +2526,77 @@
               {
                 "points": 1.0,
                 "weight": 1.0,
-                "time_limit_seconds": 44
+                "time_limit_seconds": 150
               },
               {
                 "points": 1.0,
                 "weight": 1.0,
-                "time_limit_seconds": 44
+                "time_limit_seconds": 150
               },
               {
                 "points": 1.0,
                 "weight": 1.0,
-                "time_limit_seconds": 44
+                "time_limit_seconds": 150
               },
               {
                 "points": 1.0,
                 "weight": 1.0,
-                "time_limit_seconds": 44
+                "time_limit_seconds": 150
               },
               {
                 "points": 1.0,
                 "weight": 1.0,
-                "time_limit_seconds": 44
+                "time_limit_seconds": 150
               },
               {
                 "points": 1.0,
                 "weight": 1.0,
-                "time_limit_seconds": 44
+                "time_limit_seconds": 150
               },
               {
                 "points": 1.0,
                 "weight": 1.0,
-                "time_limit_seconds": 44
+                "time_limit_seconds": 150
               },
               {
                 "points": 1.0,
                 "weight": 1.0,
-                "time_limit_seconds": 44
+                "time_limit_seconds": 150
               },
               {
                 "points": 1.0,
                 "weight": 1.0,
-                "time_limit_seconds": 44
+                "time_limit_seconds": 150
               },
               {
                 "points": 1.0,
                 "weight": 1.0,
-                "time_limit_seconds": 44
+                "time_limit_seconds": 150
               },
               {
                 "points": 1.0,
                 "weight": 1.0,
-                "time_limit_seconds": 44
+                "time_limit_seconds": 150
               },
               {
                 "points": 1.0,
                 "weight": 1.0,
-                "time_limit_seconds": 44
+                "time_limit_seconds": 150
               },
               {
                 "points": 1.0,
                 "weight": 1.0,
-                "time_limit_seconds": 44
+                "time_limit_seconds": 150
               },
               {
                 "points": 1.0,
                 "weight": 1.0,
-                "time_limit_seconds": 44
+                "time_limit_seconds": 150
               },
               {
                 "points": 1.0,
                 "weight": 1.0,
-                "time_limit_seconds": 44
+                "time_limit_seconds": 150
               }
             ]
           }
@@ -3202,7 +3198,7 @@
             "question_kinds": [
               "spoken"
             ],
-            "points": 6.0,
+            "points": 12.0,
             "wrong_costs": 0.0
           },
           {

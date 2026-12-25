@@ -94,6 +94,31 @@ const fill =
   (page) =>
     page.getByLabel(label, { exact: true }).first().fill(value);
 
+/** Pastes `text`, copied beside `html`, into the field `label`. */
+const paste =
+  (label: string, text: string, html: string): Step =>
+  (page) =>
+    page
+      .getByLabel(label, { exact: true })
+      .first()
+      .evaluate(
+        (field, copied) => {
+          const clipboardData = new DataTransfer();
+          for (const [type, data] of Object.entries(copied)) {
+            clipboardData.setData(type, data);
+          }
+          field.focus();
+          field.dispatchEvent(
+            new ClipboardEvent("paste", {
+              clipboardData,
+              bubbles: true,
+              cancelable: true,
+            }),
+          );
+        },
+        { "text/plain": text, "text/html": html },
+      );
+
 const select =
   (label: string, option: string): Step =>
   async (page) => {
@@ -778,8 +803,9 @@ export function screens(
       "questions to paste, none": { at: "/item-bank/questions/paste" },
       "questions to paste, read": {
         at: "/item-bank/questions/paste?points=4&wrong_costs=1",
+        answers: PICTURE_STORED,
         then: each(
-          fill(
+          paste(
             question.paste.field,
             [
               "Science, year 7",
@@ -790,7 +816,7 @@ export function screens(
               "C. Jupiter",
               "Answer: B",
               "Explanation: The rust in its soil is red.",
-              `2. Which planet is this? ${question.paste.marks.picture}`,
+              "2. Which planet is this?",
               "A. Saturn",
               "B. Neptune",
               "Answer: A",
@@ -803,6 +829,8 @@ export function screens(
               "C. By a book",
               "Answer: A5 C3",
             ].join("\n"),
+            // The stand-in answers with a picture, whatever these bytes are.
+            `<p>2. Which planet is this?</p><p><img src="data:image/png;base64,AAAA"></p><p>A. Saturn</p>`,
           ),
           press(question.paste.save(4)),
         ),

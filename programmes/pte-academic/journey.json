@@ -4,6 +4,17 @@
       "screen": "Before the test",
       "statements": [
         {
+          "statement": "Nobody who arrives late takes the test.",
+          "cites": [
+            {
+              "document": "HB",
+              "at": "p. 10",
+              "quote": "If you arrive late you will not be allowed to take the test and you will lose your test fee."
+            }
+          ],
+          "demands": ["admission-closes-before-start"]
+        },
+        {
           "statement": "The Test Administrator checks who the candidate is, photographs them, and scans their palm before they sit down.",
           "cites": [
             {
@@ -17,7 +28,11 @@
               "quote": "take a digital photograph, signature and palm scan"
             }
           ],
-          "demands": ["identity-check-before-start", "biometric-identity"]
+          "demands": [
+            "identity-check-before-start",
+            "candidate-photo-at-check-in",
+            "biometric-identity"
+          ]
         },
         {
           "statement": "The candidate checks that their headphones and their microphone work, and the test begins after that.",
@@ -142,7 +157,7 @@
             {
               "document": "FS",
               "at": "Personal Introduction",
-              "quote": "This question does not contribute to your score."
+              "quote": "This question does not contribute to your score"
             }
           ],
           "demands": ["unscored-items"]

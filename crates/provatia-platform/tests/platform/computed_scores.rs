@@ -96,7 +96,7 @@ fn abilities_agree_with_the_estimates_of_catr() {
                     float(f64::from(correct))
                 };
                 json!({ "key": format!("I{index}"), "item": format!("itm_{index}"),
-                    "delivered_version": 1, "scored_version": 1, "outcomes": outcomes })
+                    "delivered_version": 1, "scored_version": 1, "outcomes": outcomes, "awaiting_scores": [] })
             })
             .collect();
         // A deviation of 10,000 keeps the 4 decimals of the ability.

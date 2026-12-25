@@ -29,7 +29,7 @@
   },
   "free-movement-within-a-part": {
     "verdict": "met",
-    "runs": ["scores.json", "browser: any question in any order"]
+    "runs": ["browser: any question in any order"]
   },
   "identity-check-before-start": {
     "verdict": "met",
@@ -49,7 +49,7 @@
   },
   "overall-from-part-scores": {
     "verdict": "met",
-    "runs": ["scores.json", "threshold-met.json"]
+    "runs": ["scores.json"]
   },
   "part-score": {
     "verdict": "met",
@@ -108,7 +108,12 @@
   },
   "threshold-per-part": {
     "verdict": "met",
-    "runs": ["threshold-met.json", "threshold-missed.json"]
+    "runs": [
+      "threshold-met.json",
+      "threshold-missed-twk.json",
+      "threshold-missed-tiu.json",
+      "threshold-missed-tkp.json"
+    ]
   },
   "time-limit-of-a-part": {
     "verdict": "met",

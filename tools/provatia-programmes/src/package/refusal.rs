@@ -147,7 +147,8 @@ fn routing_refusal(sheet: &FormatSheet) -> Result<()> {
 
 /// Refuses the conversion of the score `identifier` where it has no
 /// maximum or no scale, where its least points do not fall from row to row
-/// to 0, or where it gives a score outside the scale.
+/// to 0, or where it gives a score outside the scale, as a line does whose
+/// step does not divide it.
 fn conversion_refusal(
     identifier: &str,
     maximum: bool,
@@ -186,12 +187,13 @@ mod tests {
         assert_eq!(files_error(&format), refusal);
         let section = &mut format["parts"][0]["sections"][0];
         section["scale"] = serde_json::json!({ "minimum": 31, "maximum": 68, "demands": [] });
-        for table in [
-            serde_json::json!([[10, 40], [20, 50], [0, 31]]),
-            serde_json::json!([[20, 50], [10, 40]]),
-            serde_json::json!([[20, 70], [0, 31]]),
+        for conversion in [
+            serde_json::json!({ "table": [[10, 40], [20, 50], [0, 31]] }),
+            serde_json::json!({ "table": [[20, 50], [10, 40]] }),
+            serde_json::json!({ "table": [[20, 70], [0, 31]] }),
+            serde_json::json!({ "roundTo": 2 }),
         ] {
-            format["parts"][0]["sections"][0]["conversion"]["table"] = table;
+            format["parts"][0]["sections"][0]["conversion"] = conversion;
             assert_eq!(
                 files_error(&format),
                 "listening1: a conversion's least points fall from row to row to 0, and its scores lie on the scale"

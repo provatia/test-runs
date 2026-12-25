@@ -2,17 +2,24 @@
  * The questions that a text holds, written as teachers write them in a
  * document: a text with an optional number, options that begin with a letter,
  * a line with the letter of the right one, or with each letter and its
- * points, and before or after that line an explanation; or the rows of a
+ * points, and before or after that line an explanation; or without options and
+ * with a model answer or an explanation, as an essay; or with the answers of
+ * all behind them, each by the number of its question; or the rows of a
  * spreadsheet, each of the text, the options, what such a line states, and
- * the explanation.
+ * the explanation. Each picture stands in it as a mark with its number.
  */
 import { isPoints, MAX_OPTIONS } from "../answers/asked.ts";
-import { isBlank, type PlainQuestion } from "./plain-question.ts";
+import {
+  isBlank,
+  lettersOf,
+  PICTURE,
+  type PlainQuestion,
+} from "./plain-question.ts";
 
 /** The most blocks of a text that are read. */
 export const MAX_BLOCKS = 200;
 
-/** What a paste into a field of plain text leaves out. */
+/** What a paste may leave out of a question. */
 export type LeftOut = "picture" | "formula" | "table";
 
 /**
@@ -28,11 +35,18 @@ const MARKS: Readonly<Record<string, LeftOut>> = {
   "[tabel]": "table",
 };
 
+/** What stands for a picture that was left out, in either language. */
+const LOST_PICTURE = "[picture]";
+
 /** What a block of a text was read as. */
 export type Block =
   | {
       readonly kind: "question";
+      /** The number before it, if it has one. */
+      readonly number?: number | undefined;
       readonly question: PlainQuestion;
+      /** What is stated as its answer, where that names no one option. */
+      readonly unclear?: string | undefined;
       readonly leftOut: readonly LeftOut[];
     }
   /** One that is no question, by its first words. */
@@ -48,7 +62,7 @@ export const NUMBERED = /^\(?(\d{1,3})[.)]\s*(?=\D|$)/;
 export const LETTERED = /^\(?([A-Za-z])[.)](?:\s+|(?![A-Za-z][.)])|$)/;
 
 /** An option's letter and its points, such as `A5`, `A=5`, or `A 5`. */
-const GIVEN = String.raw`([a-z])\s*(?:=\s*)?(\d+(?:[.,]\d+)?)`;
+const GIVEN = String.raw`([a-z])\s*(?:=\s*)?(\d+(?:[.,]\d+)?)(?!\d)`;
 
 /** Nothing but such letters, each with its points. */
 const ALL_GIVEN = String.raw`(?:${GIVEN}[\s,;]*)+$`;
@@ -56,15 +70,35 @@ const ALL_GIVEN = String.raw`(?:${GIVEN}[\s,;]*)+$`;
 /** Nothing but the letter of an option, such as `B`, `(b)`, or `B.`. */
 const ONE_LETTER = String.raw`\(?[a-z][.)]*$`;
 
+/** The words that name an answer. */
+const NAME = String.raw`(?:answer|ans\.?|jawab(?:an)?|key|kunci)`;
+
+/** What stands between the words that name an answer and what they state. */
+const STATES = String.raw`(?:\s*[:=]\s*|\s+)`;
+
 /**
- * What names an answer before it is stated. A line that begins so and then
- * states no letter is of the answer too, since it must not be read to
- * candidates as the end of the last option.
+ * An answer with a colon, whatever stands behind it: a line that states no
+ * letter there is of the answer too, since it must not be read to candidates
+ * as the end of the last option. Behind a shorter word stands the colon, as
+ * an instruction may begin with one: "Jawab soal berikut:".
  */
+const WITH_COLON = String.raw`(?:(?:answer|jawaban|kunci)(?:\s+\p{L}+){0,2}?|ans\.?|jawab|key)\s*[:=]\s*`;
+
+/** An answer that is stated and nothing else. */
+const ALONE = String.raw`${NAME}(?:\s+\p{L}+){0,2}?${STATES}(?=${ONE_LETTER}|${ALL_GIVEN})`;
+
+/** An answer in a sentence, which may go on from the letter. */
+const IN_SENTENCE = String.raw`${NAME}(?:\s+\p{L}+){0,8}?\s+(?:adalah|ialah|yaitu|is)${STATES}(?=\(?[a-z](?:[.,;)]|$|\s+(?:dan|atau|karena|sebab|and|or|because)\b))`;
+
+/** What names an answer before it is stated. */
 export const ANSWER = new RegExp(
-  String.raw`^(?:\p{L}+\s+){0,2}(?:answer|jawaban|kunci)(?:\s+\p{L}+){0,2}?(?:\s*[:=]\s*|\s+(?=${ONE_LETTER}|${ALL_GIVEN}))`,
+  String.raw`^(?:\p{L}+,?\s+){0,2}(?:${WITH_COLON}|${ALONE}|${IN_SENTENCE})`,
   "iu",
 );
+
+/** An answer named by no more than its kind, which no text of a question is. */
+const NAME_ALONE =
+  /^(?:(?:contoh|kunci|model|sample)\s+){0,2}(?:answer(?:\s+key)?|ans\.?|jawab(?:an)?|key|kunci)\s*[:=]/i;
 
 /** What states an answer and nothing else: a letter, or the points. */
 const STATED = new RegExp(`^(?:${ONE_LETTER}|${ALL_GIVEN})`, "i");
@@ -78,19 +112,60 @@ export const EXPLANATION =
   /^(?:pembahasan|penjelasan|explanation)(?![\p{L}\p{N}])(?:(?:\s+(?:soal|jawaban|nomor|no\.?|for|question|answer|\d{1,3}))*\s*([:=.]|[\u2013\u2014-](?=\s)|$))?\s*/iu;
 
 /** What heads the column of the answer in a spreadsheet. */
-const ANSWER_COLUMN =
-  /^(?:\p{L}+\s+){0,2}(?:answer|key|jawaban|kunci)(?:\s+\p{L}+){0,2}$/iu;
+const ANSWER_COLUMN = new RegExp(
+  String.raw`^(?:\p{L}+\s+){0,2}${NAME}(?:\s+\p{L}+){0,2}$`,
+  "iu",
+);
+
+/** The letter that an answer begins with, and what it says behind it. */
+const LETTER_FIRST =
+  /^\(?([a-z])(?:[.,;)]+\s*|\s+(?=(?:karena|sebab|because)\b)|$)(.*)$/i;
+
+/** The number that an answer begins with, where options are counted. */
+const NUMBER_FIRST = /^\(?(\d{1,3})(?:[.)]|$)/;
+
+/** Letters of options, such as `C`, or `C, dan D`. */
+const LETTERS = String.raw`\(?[a-z](?:[\s.,;&/)]+(?:(?:dan|and|atau|or)\s+)?\(?[a-z](?![a-z]))*[.)]*`;
+
+/** Such letters and nothing else. */
+const ALL_LETTERS = new RegExp(`^${LETTERS}$`, "i");
+
+/**
+ * The number of a question and what states its answer, such as `1. A`, `1-A`,
+ * or `1. A5 B4`. The number of the next is not the points of a letter.
+ */
+const KEY = new RegExp(
+  String.raw`(?<![\p{L}\p{N}])\(?(\d{1,3})(?:\s*[.):=\u2013-])?\s*((?:${GIVEN}[\s,;]*){1,${String(MAX_OPTIONS)}}(?=\(?\d|$)|${LETTERS}(?![\p{L}\p{N}]))[\s,;|]*`,
+  "giu",
+);
+
+/** What heads keys that stand together, such as `Kunci jawaban paket 2:`. */
+const HEADING =
+  /^(?:[\p{L}\p{N}.]+\s+){0,3}(?:answers?|jawaban|keys?|kunci)(?:\s+[\p{L}\p{N}/&-]+){0,6}\s*:?$/iu;
 
 /** What stands between two options on one line, or before an explanation. */
-const BETWEEN =
+export const BETWEEN =
   /(?:\t|(?<=\s)\s)(?=\(?[A-Za-z][.)])|\s(?=(?:Pembahasan|Penjelasan|Explanation)\s*:)/;
 
 /** The asterisks that stand for bold where a line begins with it. */
 const BOLD = /^(\*{1,2})(?=\S)(.+?)\1/;
 
+/** Keys that stand together: answers, each of the question with its number. */
+interface Keys {
+  /** What stands before them, empty for nothing. */
+  readonly heading: string;
+  readonly keys: readonly {
+    readonly number: number;
+    readonly stated: string;
+    readonly words: string;
+  }[];
+}
+
 /** A line that holds something, and what its first words say it is. */
 interface Line {
   readonly words: string;
+  /** The keys it holds, if it holds nothing else. */
+  readonly keyed?: Keys | undefined;
   /** Whether an empty line stands before it. */
   readonly followsBlank: boolean;
   /** The number it begins with. */
@@ -103,17 +178,31 @@ interface Line {
   readonly answer?: string | undefined;
 }
 
-/** A block as it is being read. */
-interface Reading {
+/** A block as it is written. */
+interface Written {
   /** The number before it, if it has one. */
-  readonly number: number | undefined;
+  readonly number?: number | undefined;
+  /** The lines of its text. */
+  readonly text: readonly string[];
+  readonly options: readonly string[];
+  /** Whether small letters stand before its options. */
+  readonly isSmall?: boolean;
+  /** What each line of its answer states, or the lines of a model answer. */
+  readonly answers: readonly string[];
+  /** The lines of its explanation, if it has one. */
+  readonly explanation?: readonly string[];
+}
+
+/** A block as it is being read. */
+interface Reading extends Written {
   readonly text: string[];
   readonly options: string[];
-  /** The letter of its answer, or else what the line of the answer states. */
-  answer?: string;
-  /** The lines of its explanation, once that has begun. */
+  isSmall: boolean;
+  readonly answers: string[];
   explanation?: string[];
-  /** The last number before a line of its explanation. */
+  /** The model answer or the explanation, whichever its last lines are of. */
+  ending?: string[];
+  /** The last number before a line of those. */
   step?: number | undefined;
   /** Whether its text counts anew, as one that lists statements does. */
   isCounting: boolean;
@@ -152,20 +241,75 @@ function pointsIn(answer: string): ReadonlyMap<string, string> {
   );
 }
 
+/** What the line of an answer says. */
+interface Said {
+  /** The capital letter of one option, or else the whole. */
+  readonly stated: string;
+  /** What it says behind that letter. */
+  readonly reason: string;
+}
+
+/** What `answer` says; one that states several letters states no one. */
+function saidIn(answer: string): Said {
+  const [, letter = "", reason = ""] = LETTER_FIRST.exec(answer) ?? [];
+  return letter === "" || ALL_LETTERS.test(reason)
+    ? { stated: answer, reason: "" }
+    : { stated: letter.toUpperCase(), reason };
+}
+
+/** Whether `answer` states an option, whatever it says behind that. */
+function isStated(answer: string): boolean {
+  return STATED.test(saidIn(answer).stated);
+}
+
+/** The block of `lines` that are no question. */
+function unreadOf(lines: readonly string[]): Block {
+  const words = lines.join(" ").trim().split(/\s+/);
+  return { kind: "unread", start: words.slice(0, START_WORDS).join(" ") };
+}
+
 /**
- * The block of `lines`, `options`, what is stated as the `answer`, and the
- * lines of its `explanation`.
+ * Whether what is written so is an essay: it has no options, and a model
+ * answer or an explanation. One whose answer is a letter, or the number of a
+ * line in its text, has options that are not read, and one that states an
+ * answer in its text is of a list of answers.
  */
-function blockOf(
-  lines: readonly string[],
-  options: readonly string[],
-  answer = "",
-  explanation: readonly string[] = [],
-): Block {
+function isWrittenAsEssay({
+  text,
+  options,
+  answers,
+  explanation = [],
+}: Written): boolean {
+  const [first = ""] = answers;
+  const [, number] = NUMBER_FIRST.exec(first) ?? [];
+  return (
+    options.length === 0 &&
+    !isBlank([...answers, ...explanation].join("")) &&
+    !isStated(first) &&
+    (number === undefined ||
+      text.every((line) => NUMBERED.exec(line)?.[1] !== number)) &&
+    !text
+      .map((line) => line.replace(NUMBERED, ""))
+      .some((line) => ANSWER.test(line) || isStated(line))
+  );
+}
+
+/**
+ * The block that is written so. What its answer says behind the letter is of
+ * the explanation, unless it repeats the option.
+ */
+function blockOf(written: Written): Block {
+  const { number, options, isSmall = false, answers } = written;
+  const { text: lines, explanation = [] } = written;
+  const guide = isWrittenAsEssay(written) ? answers : undefined;
   const leftOut = new Set<LeftOut>();
-  const points = pointsIn(answer);
-  const paragraphs = (written: readonly string[]) =>
-    written
+  const said = (guide === undefined ? answers : [])
+    .filter((answer) => !isBlank(answer))
+    .map(saidIn);
+  const stated = [...new Set(said.map((each) => each.stated))].join(", ");
+  const points = pointsIn(stated);
+  const paragraphs = (each: readonly string[]) =>
+    each
       .map((line) => unmarked(line, leftOut))
       .filter((line) => line !== "")
       .join("\n");
@@ -177,33 +321,48 @@ function blockOf(
   }));
   if (
     isBlank(text) ||
-    texts.length < 2 ||
+    (texts.length < 2 && guide === undefined) ||
     texts.length > MAX_OPTIONS ||
     texts.some((option) => isBlank(option.text))
   ) {
-    const words = [...lines, ...options].join(" ").trim().split(/\s+/);
-    return {
-      kind: "unread",
-      start: words.slice(0, START_WORDS).join(" "),
-    };
+    return unreadOf([...lines, ...options]);
   }
-  const right = texts.find(({ id }) => id === answer.toUpperCase())?.id;
-  const explained = paragraphs(explanation);
+  const right = texts.find(({ id }) => id === stated);
+  const reasons = said.flatMap(({ reason }) =>
+    lettersOf(reason) === lettersOf(right?.text ?? "") ? [] : [reason],
+  );
+  const guided = paragraphs(guide ?? []);
+  const explained = paragraphs([...reasons, ...explanation]);
   return {
     kind: "question",
+    number,
     question: {
       text,
       options: texts,
-      ...(right && { right }),
+      labels: isSmall ? "small_letters" : "capital_letters",
+      ...(right && { right: right.id }),
+      ...(guided && { guide: guided }),
       ...(explained && { explanation: explained }),
     },
+    ...(right === undefined &&
+      points.size === 0 &&
+      stated !== "" && { unclear: stated }),
     leftOut: [...leftOut],
   };
 }
 
-/** The letter that `stated` is or begins with, or else `stated`. */
-function letterIn(stated: string): string {
-  return /^\(?([a-z])\)?(?:[.)].*)?$/i.exec(stated)?.[1] ?? stated;
+/** The keys that `words` hold, if they hold nothing else but a heading. */
+function keyedOf(words: string): Keys | undefined {
+  const bare = unmarked(words, new Set());
+  const heading = bare.replaceAll(KEY, "").trim();
+  const keys = [...bare.matchAll(KEY)].map(([key, number, stated = ""]) => ({
+    number: Number(number),
+    stated,
+    words: key.trim(),
+  }));
+  return keys.length > 0 && (heading === "" || HEADING.test(heading))
+    ? { heading, keys }
+    : undefined;
 }
 
 /** The line of `words`, which stand in one, are trimmed, and are not empty. */
@@ -213,6 +372,7 @@ function lineOf(words: string, followsBlank: boolean): Line {
   const answered = ANSWER.exec(words);
   return {
     words,
+    keyed: keyedOf(words),
     followsBlank,
     number: counted === null ? undefined : Number(counted[1]),
     letter: lettered?.[1]?.toUpperCase(),
@@ -226,7 +386,10 @@ function linesOf(text: string): readonly Line[] {
   let followsBlank = false;
   return text
     .split(/\r?\n/)
-    .flatMap((line) => line.trim().replace(BOLD, "$2").split(BETWEEN))
+    .flatMap((line) => {
+      const words = line.trim().replace(BOLD, "$2");
+      return keyedOf(words) === undefined ? words.split(BETWEEN) : [words];
+    })
     .flatMap((piece) => {
       const words = piece.trim();
       const read = words === "" ? [] : [lineOf(words, followsBlank)];
@@ -254,6 +417,8 @@ function endOfOptions(
     next += 1;
     if (letter === letterOf(options)) {
       options += 1;
+    } else if (answer === "" && options === 0) {
+      // It heads the options, or what the question asks to look at.
     } else if (answer !== undefined || EXPLANATION.test(words)) {
       end = answer === undefined ? "explanation" : "answer";
       break;
@@ -266,28 +431,137 @@ function endOfOptions(
   return options > 1 ? end : undefined;
 }
 
+/** The first of `lines` from the one at `index` that `isIt`, if one is. */
+function nextOf(
+  lines: readonly Line[],
+  index: number,
+  isIt: (line: Line) => boolean,
+): Line | undefined {
+  let next = index;
+  for (let line = lines[next]; line && !isIt(line); line = lines[next]) {
+    next += 1;
+  }
+  return lines[next];
+}
+
+/** Whether `line` names an explanation, and not as the first word of a text. */
+function isExplanation({ words }: Line): boolean {
+  return EXPLANATION.exec(words)?.[1] !== undefined;
+}
+
+/**
+ * Whether the line `index` of `lines` gives the answer or the explanation of a
+ * question whose options have not been read. What only sounds like the name of
+ * an answer is of its text where they follow, such as "Jawaban yang benar:".
+ */
+function closes(lines: readonly Line[], index: number): boolean {
+  const line = lines[index];
+  return line?.answer === undefined
+    ? line !== undefined && isExplanation(line)
+    : NAME_ALONE.test(line.words) || endOfOptions(lines, index) === undefined;
+}
+
+/**
+ * The line that shows the line `index` of `lines` to begin an essay, if it
+ * does: that of a model answer or an explanation, before which stand no option
+ * and no number but those of statements counted from 1.
+ */
+function closingAt(lines: readonly Line[], index: number): Line | undefined {
+  let statements = 0;
+  let next = index + 1;
+  for (let line = lines[next]; line !== undefined; line = lines[next]) {
+    if (closes(lines, next)) {
+      return isStated(line.answer ?? "") ? undefined : line;
+    }
+    if (line.number === statements + 1) {
+      statements += 1;
+    } else if (line.number !== undefined || line.letter === letterOf(0)) {
+      return undefined;
+    }
+    next += 1;
+  }
+  return undefined;
+}
+
+/** Whether `words` head the answers of the questions before them. */
+function headsAnswers(words: string): boolean {
+  return /^\p{Lu}/u.test(words) && HEADING.test(words);
+}
+
+/**
+ * The keys that begin at `index` of `lines`, and where they end: two or more,
+ * and before them their heading, which another line may follow. What stands
+ * before the options of a question is of its text.
+ */
+function keysAt(
+  lines: readonly Line[],
+  index: number,
+): (Keys & { readonly end: number }) | undefined {
+  const [first, second] = lines.slice(index, index + 2);
+  if (first === undefined) {
+    return undefined;
+  }
+  const { words, keyed, number, answer = "" } = first;
+  let end = index;
+  if (keyed === undefined) {
+    if (number !== undefined || answer !== "" || !headsAnswers(words)) {
+      return undefined;
+    }
+    const isOfHeading =
+      second !== undefined &&
+      [second.keyed, second.number, second.letter, second.answer].every(
+        (each) => each === undefined,
+      );
+    end += isOfHeading ? 2 : 1;
+  }
+  const keys = [];
+  for (let line = lines[end]; line?.keyed; line = lines[end]) {
+    keys.push(...line.keyed.keys);
+    end += 1;
+  }
+  if (keys.length < 2) {
+    return undefined;
+  }
+  const next = nextOf(
+    lines,
+    end,
+    (line) => line.number !== undefined || line.letter !== undefined,
+  );
+  return next?.letter === letterOf(0)
+    ? undefined
+    : { heading: keyed?.heading ?? words, keys, end };
+}
+
 /** The blocks of `text`, written in lines. */
 function blocksOfLines(text: string): readonly Block[] {
   const lines = linesOf(text);
-  const blocks: Block[] = [];
+  const read: (Reading | Block)[] = [];
   let reading: Reading | undefined;
+  /** The questions whose keys may follow, and whether some have. */
+  let asked: Reading[] = [];
+  let areKeyed = false;
   const end = () => {
     if (reading !== undefined) {
-      const { text: asked, options, answer, explanation } = reading;
-      blocks.push(
-        blockOf(asked, options, answer && letterIn(answer), explanation),
-      );
+      read.push(reading);
+      if (reading.options.length > 0) {
+        asked = areKeyed ? [] : asked;
+        asked.push(reading);
+        areKeyed = false;
+      }
     }
     reading = undefined;
   };
+  /** Whether `current` follows keys as the heading of another part does. */
+  const isBetween = (current: Reading | undefined): boolean =>
+    areKeyed && current?.number === undefined;
   /** The number of the last question that had one. */
   let last: number | undefined;
   /**
-   * Whether the line at `index` ends the explanation of `current` as another
-   * question. What stands there may itself be counted, or go through the
-   * options by their letters. So a question that has a number is followed by
-   * the next number, but for a step of the explanation; by another, only
-   * where an answer or an explanation of its own shows it to be a question.
+   * Whether the line at `index` ends the explanation or the model answer of
+   * `current` as another question. What stands there may itself be counted, or
+   * go through the options by their letters. So a question that has a number is
+   * followed by the next number, but for a step of the explanation; by another,
+   * only where an answer or an explanation of its own shows it to be a question.
    * One without a number is followed by what stands after an empty line, but
    * for the line of its answer, or by the line before the next options.
    */
@@ -299,40 +573,63 @@ function blocksOfLines(text: string): readonly Block[] {
     if (letter !== undefined) {
       return false;
     }
+    const isAnswered =
+      current.options.length === 0 || current.answers.length > 0;
+    const begins = () => {
+      const closing = isAnswered ? closingAt(lines, index) : undefined;
+      if (
+        closing === undefined ||
+        closing.answer !== undefined ||
+        current.explanation !== undefined
+      ) {
+        return closing !== undefined;
+      }
+      // The line may be the last of a list in the model answer, and the
+      // explanation that of `current`: the number after it is the same then.
+      const next = nextOf(
+        lines,
+        index + 1,
+        (line) => line.number !== undefined,
+      );
+      return next !== undefined && next.number !== number;
+    };
     const isOwn = () => {
       const closed = endOfOptions(lines, index);
-      return (
-        closed === "explanation" ||
-        (closed === "answer" && current.answer !== undefined)
-      );
+      return closed === "explanation" || (closed === "answer" && isAnswered);
     };
     if (number === undefined) {
       return (
         current.number === undefined &&
         ((followsBlank &&
           answer === undefined &&
-          current.explanation !== undefined &&
-          current.explanation.length > 0) ||
+          current.ending !== undefined &&
+          current.ending.length > 0) ||
           (lines[index + 1]?.letter === letterOf(0) && isOwn()))
       );
     }
-    return number === (current.number ?? NaN) + 1
-      ? current.step !== current.number ||
-          endOfOptions(lines, index) !== undefined
-      : isOwn();
+    if (number === (current.number ?? NaN) + 1) {
+      return (
+        current.step !== current.number ||
+        endOfOptions(lines, index) !== undefined ||
+        begins()
+      );
+    }
+    const isStep = number > 1 && number === (current.step ?? NaN) + 1;
+    return isOwn() || (!isStep && begins());
   };
   /** Whether `line`, at `index`, begins another question after `current`. */
   const isNext = (current: Reading, line: Line, index: number): boolean => {
-    const { number, followsBlank } = line;
-    if (current.explanation !== undefined) {
+    const { words, number, followsBlank } = line;
+    if (current.ending !== undefined) {
       return endsExplanation(current, line, index);
     }
-    if (current.answer !== undefined) {
+    if (current.answers.length > 0) {
       return true;
     }
     if (current.options.length > 0) {
       return (
-        number !== undefined || (followsBlank && current.options.length > 1)
+        number !== undefined ||
+        (current.options.length > 1 && (followsBlank || headsAnswers(words)))
       );
     }
     // A question without options lets the next begin, but one that lists
@@ -341,49 +638,106 @@ function blocksOfLines(text: string): readonly Block[] {
     return (
       number !== undefined &&
       !current.isCounting &&
-      (number === next || (followsBlank && (current.number ?? 0) < number))
+      (number === next ||
+        isBetween(current) ||
+        (followsBlank && (current.number ?? 0) < number) ||
+        closingAt(lines, index) !== undefined)
     );
   };
-  /** Takes `line` as one of the explanation of `current`. */
+  /** Takes `line` as one of what `current` ends in. */
   const explain = (current: Reading, { words, number, answer }: Line): void => {
-    if (current.answer === undefined && answer !== undefined) {
-      const letter = letterIn(answer);
-      if (STATED.test(letter)) {
-        current.answer = letter;
+    if (current.answers.length === 0 && answer !== undefined) {
+      const { stated } = saidIn(answer);
+      if (STATED.test(stated)) {
+        current.answers.push(stated);
         if (STATED.test(answer)) {
           return;
         }
       }
     }
     current.step = number ?? current.step;
-    (current.explanation ??= []).push(words);
+    current.ending?.push(words);
   };
+  /**
+   * Takes each of `keys` as the answer of the question with its number. One
+   * that is of none of them, or of two, is not matched by its place, since
+   * that is of another question where one was not read.
+   */
+  const answerBy = ({ heading, keys }: Keys): void => {
+    const left = keys.filter(({ number, stated }) => {
+      const [question, ...others] = asked.filter(
+        (each) => each.number === number,
+      );
+      if (question === undefined || others.length > 0) {
+        return true;
+      }
+      question.answers.push(stated);
+      return false;
+    });
+    if (left.length > 0) {
+      read.push(unreadOf([heading, ...left.map(({ words }) => words)]));
+    }
+  };
+  /** Whether an answer or an explanation at `index` would be of `current`. */
+  const isOpenAt = (
+    current: Reading,
+    { answer }: Line,
+    index: number,
+  ): boolean =>
+    current.options.length > 0
+      ? current.explanation === undefined
+      : (answer !== undefined && current.ending !== undefined) ||
+        closes(lines, index);
+  /** Where the lines begin that are not yet read. */
+  let from = 0;
   for (const [index, line] of lines.entries()) {
+    if (index < from) {
+      continue;
+    }
     const { words, number, letter, rest, answer } = line;
-    const isOpen =
+    const isOpen = reading !== undefined && isOpenAt(reading, line, index);
+    const isOption =
+      reading?.answers.length === 0 &&
+      reading.ending === undefined &&
+      letter === letterOf(reading.options.length);
+    const keys =
+      !isOption && (line.keyed?.heading !== "" || isOpen || isBetween(reading))
+        ? keysAt(lines, index)
+        : undefined;
+    if (keys !== undefined) {
+      end();
+      areKeyed = true;
+      answerBy(keys);
+      from = keys.end;
+      continue;
+    }
+    const named =
+      isOpen && reading?.explanation === undefined
+        ? EXPLANATION.exec(words)
+        : null;
+    if (
       reading !== undefined &&
-      reading.options.length > 0 &&
-      reading.explanation === undefined;
-    const named = isOpen ? EXPLANATION.exec(words) : null;
-    if (reading !== undefined && isOpen && answer !== undefined) {
-      reading.answer = answer;
+      isOpen &&
+      answer !== undefined &&
+      (reading.options.length > 0 || reading.answers.length === 0)
+    ) {
+      reading.answers.push(answer);
+      if (reading.options.length === 0 && !isStated(answer)) {
+        reading.ending = reading.answers;
+      }
     } else if (
       reading !== undefined &&
       named !== null &&
       (named[1] !== undefined ||
         (/^\p{Lu}/u.test(words) && !endsExplanation(reading, line, index)))
     ) {
-      reading.explanation = [];
+      reading.ending = reading.explanation = [];
       const explained = words.slice(named[0].length);
       if (explained !== "") {
         explain(reading, lineOf(explained, false));
       }
-    } else if (
-      reading !== undefined &&
-      reading.answer === undefined &&
-      reading.explanation === undefined &&
-      letter === letterOf(reading.options.length)
-    ) {
+    } else if (reading !== undefined && isOption) {
+      reading.isSmall ||= /^\(?[a-z]/.test(words);
       reading.options.push(rest);
     } else if (reading === undefined || isNext(reading, line, index)) {
       end();
@@ -391,10 +745,12 @@ function blocksOfLines(text: string): readonly Block[] {
         number,
         text: [number === undefined ? words : rest],
         options: [],
+        isSmall: false,
+        answers: [],
         isCounting: false,
       };
       last = number ?? last;
-    } else if (reading.explanation !== undefined) {
+    } else if (reading.ending !== undefined) {
       explain(reading, line);
     } else if (reading.options.length > 0) {
       reading.options.push(`${reading.options.pop() ?? ""} ${words}`);
@@ -404,7 +760,7 @@ function blocksOfLines(text: string): readonly Block[] {
     }
   }
   end();
-  return blocks;
+  return read.map((each) => ("kind" in each ? each : blockOf(each)));
 }
 
 /**
@@ -426,30 +782,28 @@ function rowsOf(text: string): readonly (readonly string[])[] {
 
 /** The block of a row of `cells`, whose first may be its number. */
 function blockOfRow(cells: readonly string[], explanation: string): Block {
-  const [asked = "", ...options] = /^\d+[.)]?$/.test(cells[0] ?? "")
-    ? cells.slice(1)
-    : cells;
+  const counted = /^(\d+)[.)]?$/.exec(cells[0] ?? "");
+  const [asked = "", ...options] = counted === null ? cells : cells.slice(1);
   const answer = options.pop() ?? "";
-  if (answer !== "" && !STATED.test(answer)) {
-    return blockOf([cells.join(" ")], []);
-  }
   // An empty cell between two options would give those after it the letters
   // of others; the ones at the end are of rows with more options.
   const count = options.findLastIndex((cell) => cell !== "") + 1;
+  if (count > 0 && answer !== "" && !STATED.test(answer)) {
+    return blockOf({ text: [cells.join(" ")], options: [], answers: [] });
+  }
   const named = EXPLANATION.exec(explanation);
-  return blockOf(
-    asked.split("\n"),
-    options.slice(0, count).map((cell, index) => {
-      const lettered = LETTERED.exec(cell);
-      return lettered?.[1]?.toUpperCase() === letterOf(index)
-        ? cell.slice(lettered[0].length)
-        : cell;
+  return blockOf({
+    number: counted === null ? undefined : Number(counted[1]),
+    text: asked.split("\n"),
+    options: options.slice(0, count).map((cell, index) => {
+      const { letter, rest } = lineOf(cell, false);
+      return letter === letterOf(index) ? rest : cell;
     }),
-    letterIn(answer),
-    explanation
+    answers: answer.split("\n"),
+    explanation: explanation
       .slice(named?.[1] === undefined ? 0 : named[0].length)
       .split("\n"),
-  );
+  });
 }
 
 /** Whether `cell` names a column of explanations. */
@@ -490,8 +844,17 @@ function blocksOfRows(rows: readonly (readonly string[])[]): readonly Block[] {
   );
 }
 
-/** The blocks of `text`, in their order. */
-export function blocksOf(text: string): readonly Block[] {
+/**
+ * The blocks of `pasted`, in their order. A picture whose number `isHeld`
+ * does not know was left out.
+ */
+export function blocksOf(
+  pasted: string,
+  isHeld: (number: string) => boolean = () => false,
+): readonly Block[] {
+  const text = pasted.replaceAll(PICTURE, (mark, number: string) =>
+    isHeld(number) ? mark : LOST_PICTURE,
+  );
   const rows = rowsOf(text);
   const isSpreadsheet = rows.every(
     ([first = "", ...others]) => others.length > 2 && !LETTERED.test(first),

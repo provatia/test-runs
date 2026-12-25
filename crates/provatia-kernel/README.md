@@ -9,7 +9,7 @@ cargo run --package provatia-kernel -- migrate
 cargo run --package provatia-kernel -- serve
 ```
 
-[Kernel](../../docs/kernel.md) gives the configuration and commands, and the [API guide](../../docs/kernel-api/README.md) the endpoints.
+[Installing](../../docs/installing.md#configuration) gives the configuration, [Operating](../../docs/operating.md#commands) the commands, [Kernel](../../docs/kernel.md) how it works, and the [API guide](../../docs/kernel-api/README.md) the endpoints.
 
 ## How it works
 
