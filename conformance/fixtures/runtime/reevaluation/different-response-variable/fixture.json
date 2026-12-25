@@ -1,0 +1,87 @@
+{
+  "title": "Re-evaluating a closed session against a version that declares its response variable with another base type is rejected and leaves the session as it was",
+  "features": ["I-1"],
+  "sources": [
+    {
+      "document": "QTI 3 standard response processing templates",
+      "section": "match_correct.xml"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.2.1 The Item Session Lifecycle",
+      "quote": "Once in the closed state the values of the response variables are fixed."
+    }
+  ],
+  "scenarios": ["qti/item-processing#Different response variable"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "integer": 6
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "item": {
+          "state": "closed",
+          "variables": {
+            "SCORE": {
+              "base": {
+                "float": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T10:00:00Z",
+      "input": {
+        "type": "reevaluate",
+        "document": "item-string.xml"
+      },
+      "expect": {
+        "rejected": true,
+        "item": {
+          "state": "closed",
+          "variables": {
+            "RESPONSE": {
+              "base": {
+                "integer": 6
+              }
+            },
+            "SCORE": {
+              "base": {
+                "float": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

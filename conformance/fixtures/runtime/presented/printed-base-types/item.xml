@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="presented-printed-base-types" title="Facts" adaptive="false" time-dependent="false">
+  <qti-template-declaration identifier="NAME" cardinality="single" base-type="string">
+    <qti-default-value>
+      <qti-value>Phobos</qti-value>
+    </qti-default-value>
+  </qti-template-declaration>
+  <qti-template-declaration identifier="TIME" cardinality="single" base-type="duration">
+    <qti-default-value>
+      <qti-value>90</qti-value>
+    </qti-default-value>
+  </qti-template-declaration>
+  <qti-template-declaration identifier="TRUTH" cardinality="single" base-type="boolean">
+    <qti-default-value>
+      <qti-value>true</qti-value>
+    </qti-default-value>
+  </qti-template-declaration>
+  <qti-template-declaration identifier="SPOT" cardinality="single" base-type="point">
+    <qti-default-value>
+      <qti-value>3 4</qti-value>
+    </qti-default-value>
+  </qti-template-declaration>
+  <qti-template-declaration identifier="ORBIT" cardinality="single" base-type="directedPair">
+    <qti-default-value>
+      <qti-value>Phobos Mars</qti-value>
+    </qti-default-value>
+  </qti-template-declaration>
+  <qti-template-declaration identifier="NONE" cardinality="single" base-type="string"/>
+  <qti-template-declaration identifier="MOONS" cardinality="ordered" base-type="string">
+    <qti-default-value>
+      <qti-value>Phobos</qti-value>
+      <qti-value>Deimos</qti-value>
+    </qti-default-value>
+  </qti-template-declaration>
+  <qti-item-body>
+    <p id="string">[<qti-printed-variable identifier="NAME"/>]</p>
+    <p id="duration">[<qti-printed-variable identifier="TIME" format="%.1f"/>]</p>
+    <p id="boolean">[<qti-printed-variable identifier="TRUTH"/>]</p>
+    <p id="point">[<qti-printed-variable identifier="SPOT"/>]</p>
+    <p id="pair">[<qti-printed-variable identifier="ORBIT"/>]</p>
+    <p id="null">[<qti-printed-variable identifier="NONE"/>]</p>
+    <p id="second">[<qti-printed-variable identifier="MOONS" index="2"/>]</p>
+    <p id="third">[<qti-printed-variable identifier="MOONS" index="3"/>]</p>
+  </qti-item-body>
+</qti-assessment-item>

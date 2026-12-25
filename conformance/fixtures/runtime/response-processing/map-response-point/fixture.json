@@ -1,0 +1,67 @@
+{
+  "title": "map_response_point gives a point inside a mapped area that area's value",
+  "features": ["I-9b"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.1.6 Map Response Point Expression",
+      "quote": "The transformation is similar to qti-map-response except that the points are tested against each area in turn."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.4 AreaMapEntry Class Description",
+      "quote": "The map is defined by a set of qti-area-map-entry objects, each of which maps an area of the coordinate space onto a single float."
+    },
+    {
+      "document": "QTI 3 standard response processing templates",
+      "section": "map_response_point.xml"
+    }
+  ],
+  "scenarios": ["qti/item-processing#map_response_point"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "point": [125, 85]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "item": {
+          "state": "closed",
+          "variables": {
+            "SCORE": {
+              "base": {
+                "float": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

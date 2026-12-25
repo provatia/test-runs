@@ -1,0 +1,39 @@
+-- Cohort scoring: the computations of the cohort scores an examination
+-- states, which its own row holds.
+
+-- The computations of an examination's cohort scores, from the first that
+-- was due. One is due from due_at, and at work until running_until, which
+-- ends it for whoever asks for another when its instance stopped half-way.
+-- The last ended at ended_at, and wrote every score unless it was refused,
+-- with the code refusal and the item or the attempt the refusal names. A
+-- change of the cohort scores deletes the row, so that the results await
+-- a computation of the new ones.
+CREATE TABLE cohort_computations (
+    organization_id uuid        NOT NULL,
+    examination_id  uuid        NOT NULL,
+    due_at          timestamptz,
+    running_until   timestamptz,
+    ended_at        timestamptz,
+    refusal         text        CHECK (refusal IN (
+                                    'no_completed_attempts', 'item_parameters_missing',
+                                    'source_missing', 'score_out_of_range')),
+    refused_item    text,
+    refused_attempt text,
+    PRIMARY KEY (organization_id, examination_id),
+    FOREIGN KEY (organization_id, examination_id) REFERENCES examinations ON DELETE CASCADE,
+    CHECK (refusal IS NULL OR ended_at IS NOT NULL),
+    CHECK (refusal IS NOT NULL OR num_nulls(refused_item, refused_attempt) = 2)
+);
+
+-- The queue looks for the computations due, and the examinations awaiting
+-- the staff for those refused.
+CREATE INDEX cohort_computations_due ON cohort_computations (organization_id, due_at)
+    WHERE due_at IS NOT NULL;
+CREATE INDEX cohort_computations_refused ON cohort_computations (organization_id, examination_id)
+    WHERE refusal IS NOT NULL;
+
+CALL provatia_isolate('cohort_computations');
+
+GRANT SELECT, INSERT, DELETE,
+      UPDATE (due_at, running_until, ended_at, refusal, refused_item, refused_attempt)
+    ON cohort_computations TO provatia_platform_organization;

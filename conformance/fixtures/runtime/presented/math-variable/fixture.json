@@ -1,0 +1,54 @@
+{
+  "title": "A MathML identifier naming a template variable declared with math-variable becomes a number holding its value, and one naming another variable is left as written",
+  "features": ["I-3"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-3 Template Declaration"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.3.3 MathML",
+      "quote": "If mathVariable is set in a template variable's declaration then all instances of 'mi' and 'ci' that match the name of the template variable must be replaced by 'mn' and 'cn' respectively with the template variable's value as their content."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.151.5 \"math-variable\" Characteristic Description",
+      "quote": "This characteristic determines whether or not the template variable's value should be substituted for identifiers that match its name in MathML expressions."
+    }
+  ],
+  "interpretations": ["INT-048"],
+  "scenarios": ["qti/item-processing#Template variable in MathML"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "expect": {
+      "item": {
+        "presented": {
+          "velocity": {
+            "text": "5.03=N"
+          },
+          "v": {
+            "element": "mn",
+            "text": "5.03"
+          },
+          "n": {
+            "element": "mi",
+            "text": "N"
+          }
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    }
+  ]
+}

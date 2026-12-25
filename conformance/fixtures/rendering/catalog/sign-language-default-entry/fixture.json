@@ -1,0 +1,40 @@
+{
+  "title": "An active sign-language support for British Sign Language offers, at the prompt, the video of the card entry marked default, in American Sign Language, since no entry is in British Sign Language",
+  "features": ["I-14", "A-36"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.5 QTI 3.0 Accessibility, A-36 sign-language",
+      "quote": "When content contains sign-language within a catalog, that content is presented to candidates who have the support listed in their PNP, in the sign language specified. In the context of a web-based presentation of content, sign language is generally presented as simultaneous content in a video alongside the default visually presented content (including text in a written language). The video playback must be controlled by the user."
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "3.7.10 PNP Activated Content and the Use of Catalogs for Resource Storage",
+      "quote": "Catalog content in a QTI 3 Item is considered \"dormant\" because it is only presented to candidates if their PNP information or their program's business rules indicate that the delivery system should provide them with the support-specific content within the catalog."
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "3.7.10.2 How to Reference Catalog Content",
+      "quote": "A reference is made to the catalog using the attribute \"data-catalog-idref\" from within an element in the qti-item-body - or on the qti-item-body element itself - where the value of the attribute is the id of the catalog you are referencing."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.27.2 \"default\" Characteristic Description",
+      "quote": "If the CardEntry attribute values do not identify the proper content for a candidate, use the content designated as default."
+    }
+  ],
+  "scenarios": ["player/accessibility#Default card entry"],
+  "subject": {
+    "item": "item.xml",
+    "pnp": "pnp.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "media": "video",
+        "controls": true,
+        "source": "sign-language.webm"
+      }
+    ]
+  }
+}

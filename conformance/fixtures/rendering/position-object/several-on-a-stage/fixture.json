@@ -1,0 +1,58 @@
+{
+  "title": "Two position object interactions on one stage each record the place of their own object",
+  "features": ["Q-17"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.108.4 \"qti-position-object-interaction\" Attribute Description",
+      "quote": "The set of ordered positionObjectInteractions that are used to create the item."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.108.3 \"imageSelection\" Attribute Description",
+      "quote": "The image to be used as a stage onto which individual positionObjectInteractions allow the candidate to place their objects."
+    }
+  ],
+  "interpretations": ["INT-061"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "actions": [
+    {
+      "type": "point",
+      "interaction": "ROVER",
+      "point": [100, 100]
+    },
+    {
+      "type": "point",
+      "interaction": "LANDER",
+      "point": [300, 200]
+    }
+  ],
+  "expect": {
+    "responses": {
+      "ROVER": {
+        "base": {
+          "point": [100, 100]
+        }
+      },
+      "LANDER": {
+        "base": {
+          "point": [300, 200]
+        }
+      }
+    },
+    "shown": [
+      {
+        "role": "img",
+        "name": "A rover",
+        "at": [80, 80]
+      },
+      {
+        "role": "img",
+        "name": "A lander",
+        "at": [280, 180]
+      }
+    ]
+  }
+}

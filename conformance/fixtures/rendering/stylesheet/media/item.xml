@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="rendering-stylesheet-media" title="Orbits" adaptive="false" time-dependent="false">
+  <qti-stylesheet href="screen.css" type="text/css" media="screen" title="On screen"/>
+  <qti-stylesheet href="print.css" type="text/css" media="print" title="On paper"/>
+  <qti-item-body>
+    <p class="orbit">Mars takes 687 days to orbit the Sun.</p>
+  </qti-item-body>
+</qti-assessment-item>

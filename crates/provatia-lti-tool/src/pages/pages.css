@@ -1,0 +1,40 @@
+/* The layout of the tool's pages, in the tokens of the player's
+ * stylesheet, tokens.css, which each page loads first. */
+
+main,
+[role="alert"]:not([hidden]) {
+  display: grid;
+  gap: var(--provatia-semantic-space-gap-large);
+}
+main {
+  box-sizing: border-box;
+  max-width: var(--provatia-semantic-size-page);
+  margin-inline: auto;
+  padding: var(--provatia-semantic-space-inset-region);
+}
+form {
+  display: grid;
+  gap: var(--provatia-semantic-space-gap-medium);
+}
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+label.choice {
+  display: flex;
+  gap: var(--provatia-semantic-space-inset-control);
+  align-items: center;
+  min-height: var(--provatia-semantic-size-target);
+  cursor: pointer;
+}
+dt {
+  color: var(--provatia-semantic-color-text-muted);
+}
+dd {
+  margin: 0;
+}
+dd + dt {
+  margin-block-start: var(--provatia-semantic-space-gap-medium);
+}

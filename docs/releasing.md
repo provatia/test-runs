@@ -1,0 +1,97 @@
+# Releasing
+
+How Provatia is versioned, what a release may change in each surface clients depend on, and how a release is built, checked, and tagged. A release is an annotated git tag and a set of built artefacts; nothing is published to a package registry or an image registry.
+
+## Commands
+
+| Command | Does |
+|---|---|
+| `pnpm build-release` | Writes the artefacts of the current version to `target/release-artifacts/<version>/`. Fails before building anything if the crates and packages do not share [one version](#one-version), or if the host's target is not one `deny.toml` lists. Needs Docker with Buildx for the images |
+
+## Artefacts
+
+| Artefact | Holds |
+|---|---|
+| `provatia-kernel-<version>-<target>.tar.gz` | The kernel binary, built in release mode for the host's target, one of those `deny.toml` lists, with the licence and the notices of the crates it is built from |
+| `provatia-lti-tool-<version>-<target>.tar.gz` | The LTI tool binary, likewise |
+| `provatia-platform-<version>-<target>.tar.gz` | The assessment platform binary, likewise |
+| `provatia-kernel-<version>-<platform>.oci.tar` | The kernel's [release image](kernel.md#installation), the root `Dockerfile`'s target `kernel` tagged `provatia-kernel:<version>`, as an OCI image layout archive built for the Docker server's platform, such as `linux-amd64`; `docker load --input` loads it |
+| `provatia-lti-tool-<version>-<platform>.oci.tar` | The LTI tool's image, its target `lti-tool` tagged `provatia-lti-tool:<version>`, likewise |
+| `provatia-platform-<version>-<platform>.oci.tar` | The [assessment platform's image](platform.md#installation), its target `platform` tagged `provatia-platform:<version>`, likewise |
+| `provatia-<package>-<version>.tgz` | Each npm package, as `pnpm pack` makes it |
+| `provatia-<name>-<version>.cdx.json` | The software bill of materials of each executable and npm package, in the CycloneDX 1.6 form: what it is built from, with versions and licences. Those of an image are the ones of its executable and of the bundles it serves |
+| `SHA256SUMS` | The SHA-256 checksum of every other file |
+
+## Release state
+
+Nothing is released. Every crate and npm package is marked private, so a registry refuses it.
+
+## Licences
+
+| What | Licence |
+|---|---|
+| What others build into their own product: the QTI libraries, the player with its components and tokens, and the clients of both APIs | [Apache-2.0](../packages/player/LICENSE) |
+| Everything else: the kernel, the LTI tool, the assessment platform, and its two interfaces | [AGPL-3.0-only](../LICENSE) |
+
+What carries Apache-2.0 depends on nothing under AGPL-3.0, its tests aside; `pnpm check-licences` fails otherwise.
+
+Each executable is released with the notices of the crates it is built from, which `scripts/crate-notices.sh` gathers, and each bundle for browsers with `third-party-notices.md`, which Vite writes, and beside it the licence of what the bundle holds as text and Vite does not see: a font, and in `requirejs-MIT.txt` RequireJS, which the frame of a portable custom interaction runs. An image holds them in `/usr/share/doc/`; that of the assessment platform holds there too the SIL Open Font License 1.1 of the fonts it draws score reports in, `OFL-Noto.txt` and `OFL-Noto-CJK.txt`, which stand too beside the fonts, unmodified, in `/usr/share/provatia-platform/fonts/`.
+
+Before the first release, a lawyer reads:
+
+| What | The question |
+|---|---|
+| The division of the licences above, and the agreement contributors sign | Whether they hold |
+| The `allow` list of `deny.toml`, and the notices above | Whether a released executable or bundle may carry these licences from its dependencies, and the notices meet their conditions |
+| The style values of `packages/player-components/src/item/shared-css.ts`, from Section 2 of the QTI shared vocabulary | Whether they need more than the licence of the 1EdTech specification |
+| The passages quoted from the standards, most of them 1EdTech's: a sentence or a few for each reading of `conformance/interpretations.md`, and for each source of the information model that a fixture of `conformance/fixtures/` cites | Whether the licences of the standards allow this much to be quoted |
+| What an [operator tells its customers](data-protection.md#what-an-operator-tells-its-customers) | Which of its answers need an agreement, and whether its customers may name a test after a testing programme |
+| The names of the testing programmes, as their owners give them, in the directories, sheets, and matrix of `programmes/`: SKD CPNS, PPPK, UTBK SNBT, TKA, TOEFL ITP, IELTS Academic, TOEFL iBT, Seleksi Kedinasan, SKB CPNS, SIMAK UI, TBS LPDP, UKBI Adaptif, JFT-Basic, JLPT, EPS-TOPIK, TOEIC, PTE Academic, IELTS General Training, and IELTS for UKVI | Whether Provatia may use them so |
+| The names of the [test templates](../programmes/README.md#test-templates), which the staff interface offers with the sentence "Provatia is not connected with the organisers of the original tests." They say what a test is for, such as "Entry to state universities: reasoning and literacy", and `programmes/templates.json` lists the marks that none of them holds. The titles of parts and sections, and the labels of scores, are those of the original test, such as "Penalaran Umum" | Whether the names, the titles, and the sentence keep clear of the owners' rights, whether the list of marks is whole, and whether a template may show the name of its testing programme |
+| The fonts that the assessment platform's image holds and score reports embed subsets of: Noto Sans and Noto Sans Arabic, of the Noto Project Authors, and Noto Sans JP and Noto Sans KR, of Adobe, "Noto" being a trademark of Google | Whether the conditions of the SIL Open Font License 1.1 are met as [Dependencies](dependencies.md#in-the-services) says |
+| The font of formulas, cut from Noto Sans Math of the Noto Project Authors, which each bundle for browsers holds within a script, with the licence beside it as `formulas-OFL.txt` | Whether the conditions of the SIL Open Font License 1.1 are met so |
+| The fonts of KaTeX, of Design Science and the Khan Academy, which the staff interface's bundle holds unmodified, with the licence beside them as `katex-fonts-OFL.txt`; the repository they are built in gives the MIT License, and the notice within each font the SIL Open Font License 1.1 | Whether the conditions of the SIL Open Font License 1.1 are met so |
+
+## One version
+
+Every crate and npm package carries the same version, set in `Cargo.toml` under `[workspace.package]` and in each `packages/*/package.json`, numbered by Semantic Versioning 2.0.0. It is `0.0.0` until the first release.
+
+## Compatibility
+
+Before the first release there is no installed base to upgrade, so every surface changes whenever a better design is found, and migrations and the stored forms of attempt state and results are edited in place: each stored form stays at version 1, which the first release is the first to read, and a test pins its JSON as it now is.
+
+| Surface | What a release may change, from the first release |
+|---|---|
+| HTTP API under `/v1` | Frozen. A release may add endpoints, optional request members, response members, event types, and error codes. A change that would make a working client fail is made under a new path prefix. Clients ignore response members and event types they do not know |
+| Database schema and stored attempt state | The upgrade rules of the [design](../openspec/changes/archive/2026-12-25-provatia/design.md), "Upgrades replace instances one at a time", which keep attempts running while instances are replaced (`specs/kernel/operations`) |
+| JSON the assessment platform stores in the form its API returns, such as the assembly of a test | It may gain an optional member. It never loses or renames one, since what customers have stored holds it |
+| [Test templates](platform.md#test-templates) | It may add one, and change the parts, times, points, and scoring of one. It never drops or renames one, nor changes which outcomes its cohort scores name: an examination of a test made from it by an earlier release takes these scores, whose outcomes that test must have. Another form is another template |
+| Crates and npm packages | Semantic Versioning, applied to their documented public items |
+
+## Making a release
+
+1. Set the new version where [One version](#one-version) says, then run `cargo build --workspace` to update `Cargo.lock`.
+2. Commit the change as `Release <version>`.
+3. Run `act push --concurrent-jobs 1`, since the jobs share one set of local services on one computer, and confirm every job passes. Then run `pnpm test-installation`, which installs the images compiled as they are released: CI compiles them in less time.
+4. Build the artefacts and check them:
+
+   ```sh
+   pnpm build-release
+   (cd target/release-artifacts/<version> && shasum -a 256 -c SHA256SUMS)
+   ```
+
+5. Tag the release commit:
+
+   ```sh
+   git tag --annotate v<version> --message "Provatia <version>"
+   ```
+
+6. Push the tag:
+
+   ```sh
+   git push origin v<version>
+   ```
+
+7. Create the tag's release on GitHub, and attach the files of `target/release-artifacts/<version>/` to it.
+
+A dry run is steps 3 and 4 on the current version, without committing or tagging.

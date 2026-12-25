@@ -1,0 +1,51 @@
+/*
+ * The frame of a dropdown, a native `select` that wears
+ * `provatia-field-control`: it draws the chevron that the browsers each draw
+ * in a way of their own.
+ */
+.provatia-select {
+  display: inline-grid;
+  align-items: center;
+  max-inline-size: 100%;
+}
+
+.provatia-select > select,
+.provatia-select::after {
+  grid-area: 1 / 1;
+}
+
+.provatia-select > select {
+  appearance: none;
+  padding-inline-end: calc(
+    var(--provatia-semantic-space-inset-control) +
+      var(--provatia-semantic-size-icon) +
+      var(--provatia-semantic-space-gap-small)
+  );
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.provatia-select::after {
+  justify-self: end;
+  width: var(--provatia-semantic-size-icon);
+  height: var(--provatia-semantic-size-icon);
+  margin-inline-end: var(--provatia-semantic-space-inset-control);
+  background: var(--provatia-semantic-color-text-default);
+  clip-path: polygon(28% 34%, 50% 56%, 72% 34%, 78% 40%, 50% 68%, 22% 40%);
+  content: "";
+  pointer-events: none;
+}
+
+.provatia-select:has(:disabled, [aria-disabled="true"])::after {
+  background: var(--provatia-semantic-color-text-disabled);
+}
+
+@media (forced-colors: active) {
+  .provatia-select::after {
+    background: ButtonText;
+  }
+
+  .provatia-select:has(:disabled, [aria-disabled="true"])::after {
+    background: GrayText;
+  }
+}

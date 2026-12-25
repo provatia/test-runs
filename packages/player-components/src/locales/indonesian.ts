@@ -1,0 +1,268 @@
+import type { Locale, QuestionNumbers, TimeUnit } from "./locale.js";
+
+const TIME_UNITS: Readonly<Record<TimeUnit, string>> = {
+  minute: "menit",
+  second: "detik",
+};
+
+/** The numbers of a question, or of the questions of an item. */
+function numbers({ first, last }: QuestionNumbers): string {
+  return first === last
+    ? String(first)
+    : `${String(first)} sampai ${String(last)}`;
+}
+
+/** The question of the numbers `place`, or one the page does not know. */
+function question(place: QuestionNumbers | undefined): string {
+  return place === undefined ? "soal sebelumnya" : `soal ${numbers(place)}`;
+}
+
+/**
+ * The Indonesian locale, which `loadLocale` loads with a part of its own; a
+ * module of the host's build takes it from
+ * `@provatia/player-components/locales`.
+ *
+ * @example
+ * ```ts
+ * import "@provatia/player-components";
+ * import { INDONESIAN } from "@provatia/player-components/locales";
+ *
+ * const navigation = document.createElement("provatia-navigation");
+ * navigation.locale = INDONESIAN;
+ * ```
+ */
+export const INDONESIAN: Locale = {
+  language: "id",
+  strings: {
+    navigation: {
+      label: "Pindah soal",
+      previous: "Kembali",
+      next: "Lanjut",
+      check: "Periksa",
+      endTestPart: "Lanjut ke bagian berikutnya",
+      endTest: "Akhiri tes",
+    },
+    save: {
+      saving: "Menyimpan",
+      kept: "Di perangkat ini",
+      saved: "Tersimpan",
+      unsaved: "Tidak tersimpan",
+    },
+    notices: {
+      noReturn:
+        "Setelah lanjut dari sebuah soal, Anda tidak bisa kembali ke soal itu.",
+      offline:
+        "Jaringan terputus. Teruskan menjawab soal ini: jawaban Anda disimpan di perangkat ini, dan dikirim begitu jaringan kembali.",
+      offlineUnstored:
+        "Jaringan terputus, dan perangkat ini tidak bisa menyimpan jawaban terakhir Anda. Jangan tutup halaman ini sampai jawaban itu tersimpan.",
+      offlineMove:
+        "Jaringan terputus. Soalnya terbuka sendiri begitu jaringan kembali. Jawaban Anda disimpan di perangkat ini.",
+      offlineEnd:
+        "Jaringan terputus. Pengerjaan diakhiri begitu jaringan kembali: jangan tutup halaman ini sampai saat itu. Jawaban Anda disimpan di perangkat ini.",
+      slow: "Ini lebih lama dari biasanya. Jangan tutup halaman ini: prosesnya berlanjut sendiri.",
+      unloaded:
+        "Halaman berikutnya tidak termuat. Periksa jaringan Anda, lalu muat ulang halaman ini: jawaban Anda disimpan di perangkat ini.",
+      unavailable:
+        "Tes sedang sibuk sebentar. Jangan tutup halaman ini: jawaban Anda disimpan di perangkat ini, dan semuanya berlanjut sendiri sebentar lagi.",
+      tenantSuspended:
+        "Layanan tes ini sedang dihentikan sementara, sedangkan batas waktu tetap berjalan. Jangan tutup halaman ini: jawaban Anda disimpan di perangkat ini, dan dikirim begitu layanannya kembali. Tanyakan kepada pemberi tes apa yang harus dilakukan.",
+      online: "Jaringan sudah kembali, dan semuanya tersimpan.",
+      onlineUnsaved: "Jaringan sudah kembali.",
+      minutesLeft: (minutes) =>
+        `Tinggal ${String(minutes)} menit. Saat waktu habis, Anda tidak perlu menekan apa pun: semua jawaban yang sudah tersimpan tetap ada.`,
+      minutesLeftFor: (minutes, units) =>
+        `Tinggal ${String(minutes)} menit untuk ${units}.`,
+      ended: (units) =>
+        `Waktu untuk ${units} habis. Jawaban Anda yang sudah tersimpan di sana tetap ada.`,
+      unsaved: {
+        closed: (place) =>
+          `Perubahan terakhir Anda pada ${question(place)} tidak tersimpan, karena soalnya sudah ditutup. Yang tersimpan sebelumnya tetap ada.`,
+        ended: (place) =>
+          `Perubahan terakhir Anda pada ${question(place)} baru sampai setelah semuanya berakhir, jadi tidak tersimpan. Yang tersimpan sebelumnya tetap ada.`,
+        other: (place) =>
+          `Perubahan terakhir Anda pada ${question(place)} tidak tersimpan. Jawab sekali lagi.`,
+        comment: (place) =>
+          `Yang terakhir Anda tulis di komentar untuk ${question(place)} tidak tersimpan.`,
+      },
+      invalid:
+        "Jawaban ini perlu diubah dulu sebelum lanjut. Yang perlu diubah tertulis di dekatnya.",
+      held: "Belum bisa lanjut. Jawab dulu soal ini.",
+      endAfterMinimumTime: (count, unit) =>
+        `Tes baru bisa diakhiri ${String(count)} ${TIME_UNITS[unit]} lagi. Sampai saat itu, Anda bisa melanjutkan menjawab.`,
+      partAfterMinimumTime: (count, unit) =>
+        `Bagian berikutnya baru bisa dibuka ${String(count)} ${TIME_UNITS[unit]} lagi. Sampai saat itu, Anda bisa melanjutkan menjawab.`,
+      moveAfterMinimumTime: (count, unit) =>
+        `Anda baru bisa lanjut ${String(count)} ${TIME_UNITS[unit]} lagi.`,
+      unsent:
+        "Jawaban terakhir Anda tidak bisa dikirim. Jawab sekali lagi sebelum melanjutkan.",
+      suspended:
+        "Sedang dijeda. Jawaban Anda aman, dan Anda bisa melanjutkan di sini begitu jeda selesai.",
+    },
+    item: {
+      unloaded:
+        "Sebagian soal ini tidak bisa ditampilkan. Periksa jaringan Anda, lalu coba lagi. Jika tetap begitu, lanjutkan saja, dan beri tahu pemberi tes.",
+      retry: "Coba lagi",
+      formulaLoading: "(rumus sedang dimuat…)",
+    },
+    answer: {
+      label: "Jawaban",
+      place: (place, count) => `Jawaban ${String(place)} dari ${String(count)}`,
+      choose: "Pilih jawaban",
+      none: "Belum dijawab",
+      notNumber:
+        "Ini bukan angka, jadi tidak tersimpan. Tulis desimal dengan titik, seperti 3.7.",
+      notWhole: "Ini bukan bilangan bulat, jadi tidak tersimpan.",
+    },
+    constraints: {
+      min_choices: "Pilih lebih banyak jawaban.",
+      max_choices: "Tidak ada lagi jawaban yang dapat dipilih.",
+      min_associations: "Cocokkan lebih banyak pilihan.",
+      max_associations: "Tidak ada lagi pilihan yang dapat dicocokkan.",
+      match_min: "Beberapa pilihan perlu dicocokkan lebih banyak.",
+      match_max:
+        "Sebuah pilihan dicocokkan lebih sering daripada yang diizinkan.",
+      required_gap: "Isi setiap bagian kosong yang wajib dijawab.",
+      min_strings: "Tulis lebih banyak jawaban.",
+      max_strings: "Tulis lebih sedikit jawaban.",
+      pattern_mask: "Jawaban ini tidak sesuai dengan bentuk yang diminta.",
+      min_plays: "Putar media ini dulu sebelum melanjutkan.",
+    },
+    choice: {
+      place: (place, count) => `${String(place)} dari ${String(count)}`,
+    },
+    order: {
+      up: "Naik",
+      down: "Turun",
+      add: "Tambah",
+      remove: "Hapus",
+      choices: "Pilihan",
+      answer: "Urutan Anda",
+    },
+    association: {
+      pairs: "Pasangan Anda",
+      joint: "dengan",
+      remove: "Hapus",
+      unpairable: "Keduanya tidak dapat dipasangkan.",
+      usedUp: "Pilihan ini sudah terpakai.",
+    },
+    gapMatch: {
+      choices: "Pilihan",
+      empty: "Isian kosong",
+    },
+    point: {
+      label: "Titik",
+      remove: "Hapus",
+      keys: "Tombol panah menggerakkan kursor, sepuluh langkah dengan Shift; Enter atau spasi menempatkan titik di kursor, atau menghapus titik di sana.",
+    },
+    upload: {
+      choose: "Pilih berkas",
+      reading: "Membaca berkas",
+      chosen: "Terpilih:",
+      refused: "Jenis berkas ini tidak diterima.",
+      tooLarge: (megabytes) =>
+        `Berkas ini lebih besar dari ${String(megabytes)} MB, ukuran terbesar yang bisa dikirim.`,
+      unreadable: "Berkas ini tidak dapat dibaca.",
+    },
+    drawing: {
+      keys: "Tombol panah menggerakkan pena, sepuluh langkah dengan Shift; spasi menambahkan titik pada garis, dan Escape mengakhirinya.",
+      endLine: "Akhiri garis",
+      clear: "Hapus semua",
+      restore: "Kembalikan gambarnya",
+    },
+    endAttempt: {
+      label: "Kirim jawaban ini",
+    },
+    counter: {
+      left: (count) => `Sisa ${String(count)} karakter`,
+      over: (count) => `Lebih ${String(count)} karakter`,
+      characters: (count) => `${String(count)} karakter`,
+      words: (count) => `${String(count)} kata`,
+      hide: "Sembunyikan hitungan",
+      show: "Tampilkan hitungan",
+    },
+    media: {
+      play: "Putar",
+      pause: "Jeda",
+      rewind: "Putar ulang",
+      plays: "Diputar",
+      captions: "Takarir",
+      captionsOff: "Tanpa takarir",
+      audioDescription: "Deskripsi",
+      unloaded:
+        "Media ini tidak bisa dimuat. Periksa jaringan Anda, lalu tekan Putar lagi.",
+      volume: "Volume suara",
+    },
+    portableCustom: {
+      frame: (place) => `Jawaban ${String(place)}`,
+      invalid: "Jawaban ini tidak valid.",
+      unanswered:
+        "Jawaban ini tidak dapat diperiksa. Lihat sekali lagi, lalu lanjutkan.",
+      unreadable:
+        "Jawaban ini tidak bisa dibaca, jadi tidak tersimpan. Jawab sekali lagi. Jika tetap begitu, lanjutkan saja, dan beri tahu pemberi tes.",
+      silent:
+        "Bagian soal ini belum berjalan. Tunggu sebentar. Jika tetap begitu, lanjutkan saja, dan beri tahu pemberi tes.",
+    },
+    progress: {
+      place: (place, last) => `Soal ${numbers(place)} dari ${String(last)}`,
+      numbers,
+      shortPlace: (place, last) => `${numbers(place)} dari ${String(last)}`,
+      list: "Daftar soal",
+      loading: "Daftar soal sedang dimuat.",
+      unloaded: "Daftar soal tidak termuat. Periksa koneksi, lalu tekan lagi.",
+      unanswered:
+        "Daftar soal tidak termuat. Periksa jaringan Anda, lalu muat ulang halaman ini: jawaban Anda disimpan di perangkat ini.",
+      answered: (answered, count) =>
+        `${String(answered)} dari ${String(count)} sudah dijawab`,
+      tally: (answered, unanswered) =>
+        `${String(answered)} dijawab, ${String(unanswered)} belum`,
+      question: (place) => `Soal ${numbers(place)}`,
+      answeredWith: (labels) => `sudah dijawab dengan ${labels}`,
+      states: {
+        answered: "sudah dijawab",
+        unanswered: "belum dijawab",
+        flagged: "ditandai",
+      },
+      flag: "Tandai",
+    },
+    timers: {
+      label: (times) => `Sisa waktu: ${times}`,
+      whole: "Seluruhnya",
+      hide: "Sembunyikan waktu",
+      show: "Tampilkan waktu",
+      separator: ".",
+    },
+    toolbar: {
+      label: "Alat bantu",
+      highlight: "Sorot",
+    },
+    readAloud: {
+      start: "Bacakan soal",
+      startFeedback: "Bacakan umpan balik",
+      stop: "Berhenti membacakan",
+    },
+    masking: {
+      masked: (place) => `Pilihan ${String(place)}, tersembunyi`,
+      reveal: (place) => `Tampilkan pilihan ${String(place)}`,
+    },
+    cards: {
+      download: (file) => `Unduh ${file}`,
+      downloadFailed: (file) => `${file} tidak dapat diunduh. Coba lagi.`,
+      glossary: (term) => ["Definisi ", term],
+    },
+    player: {
+      noAttempt: "Tidak ada tes untuk ditampilkan di sini.",
+      awaitingStage:
+        "Soal berikutnya sedang dipilih, dan akan muncul sendiri di sini.",
+      opening:
+        "Tes Anda sedang dibuka. Jika lama, periksa jaringan Anda: tes terbuka sendiri begitu jaringan kembali.",
+      over: {
+        ended: "Selesai.",
+        time_limit_elapsed: "Waktu Anda habis.",
+        terminated: "Pengerjaan Anda dihentikan.",
+        delivery_ended: "Waktu untuk semua peserta habis.",
+      },
+      allSaved: "Semua jawaban Anda tersimpan.",
+      sending: "Jawaban terakhir Anda masih dikirim. Jangan tutup halaman ini.",
+    },
+  },
+};

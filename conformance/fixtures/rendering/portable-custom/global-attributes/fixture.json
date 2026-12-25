@@ -1,0 +1,89 @@
+{
+  "title": "A portable custom interaction keeps its id, the language and direction it declares, and its role and ARIA states and properties",
+  "features": ["A-2a", "A-2b", "Q-16"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.5 QTI 3.0 Accessibility, A-2b ARIA Full",
+      "quote": "Support for all the ARIA 1.0, 1.1 and 1.2 features for all content that could be delivered to candidates, proctors, scorers, and tutors."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.13 The Accessibility Features",
+      "quote": "WAI-ARIA - allows the ARIA annotations to be used on the HTML and interaction tags."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.15.3 \"lang\" Characteristic Description",
+      "quote": "This is the preferred approach for identifying the primary language for an element."
+    }
+  ],
+  "scenarios": [
+    "player/accessibility#Alternative text and labels from content"
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "id": "portable-custom-xml",
+        "language": "id",
+        "direction": "rtl",
+        "attributes": {
+          "role": "note",
+          "aria-activedescendant": "planet-note",
+          "aria-atomic": "true",
+          "aria-autocomplete": "list",
+          "aria-busy": "false",
+          "aria-checked": "mixed",
+          "aria-colcount": "4",
+          "aria-colindex": "2",
+          "aria-colspan": "1",
+          "aria-controls": "planet-note",
+          "aria-current": "step",
+          "aria-describedby": "planet-note",
+          "aria-details": "planet-note",
+          "aria-disabled": "false",
+          "aria-errormessage": "planet-note",
+          "aria-expanded": "true",
+          "aria-flowto": "planet-note",
+          "aria-haspopup": "false",
+          "aria-hidden": "false",
+          "aria-invalid": "spelling",
+          "aria-keyshortcuts": "Alt+M",
+          "aria-label": "The portable custom interaction",
+          "aria-labelledby": "planet-note",
+          "aria-level": "2",
+          "aria-live": "polite",
+          "aria-modal": "false",
+          "aria-multiline": "false",
+          "aria-multiselectable": "false",
+          "aria-orientation": "vertical",
+          "aria-owns": "planet-note",
+          "aria-placeholder": "Planet",
+          "aria-posinset": "3",
+          "aria-pressed": "false",
+          "aria-readonly": "true",
+          "aria-relevant": "additions text",
+          "aria-required": "false",
+          "aria-roledescription": "planet fact",
+          "aria-rowcount": "8",
+          "aria-rowindex": "3",
+          "aria-rowspan": "1",
+          "aria-selected": "false",
+          "aria-setsize": "8",
+          "aria-sort": "ascending",
+          "aria-valuemax": "8",
+          "aria-valuemin": "1",
+          "aria-valuenow": "3",
+          "aria-valuetext": "third planet"
+        }
+      },
+      {
+        "id": "portable-custom-lang",
+        "language": "id"
+      }
+    ]
+  }
+}

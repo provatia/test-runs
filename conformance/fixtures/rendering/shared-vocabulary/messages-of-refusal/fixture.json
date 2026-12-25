@@ -1,0 +1,113 @@
+{
+  "title": "Where the delivery system refuses the submission of an item for the constraints its responses break, each interaction shows the message it declares for its constraint, data-min-selections-message or data-patternmask-message",
+  "features": [
+    "I-19",
+    "Q-2",
+    "Q-5",
+    "Q-6",
+    "Q-8",
+    "Q-10",
+    "Q-11",
+    "Q-12",
+    "Q-13",
+    "Q-15",
+    "Q-20"
+  ],
+  "sources": [
+    {
+      "document": "QTI 3 shared vocabulary and CSS classes",
+      "section": "1.2.1.8 Choice Interaction Custom max|min-choices Messages",
+      "quote": "Custom message to be rendered by the delivery platform upon violation of the min-choices constraint."
+    },
+    {
+      "document": "QTI 3 shared vocabulary and CSS classes",
+      "section": "1.2.2.2 Custom Pattern Mask Message",
+      "quote": "Custom message to be rendered by the delivery platform upon violation of the pattern mask constraints."
+    },
+    {
+      "document": "QTI 3 shared vocabulary and CSS classes",
+      "section": "1.2.4.4 Gap Match Custom max|min-associations Messages",
+      "quote": "Custom message to be rendered by the delivery platform upon violation of the min-associations constraint."
+    }
+  ],
+  "scenarios": ["player/shell#Author's message for a broken constraint"],
+  "subject": {
+    "item": "item.xml",
+    "refusal": {
+      "CHOICE": ["min-choices"],
+      "EXTENDED": ["pattern-mask"],
+      "GAPS": ["min-associations"],
+      "GRAPHIC_GAPS": ["min-associations"],
+      "HOTSPOT": ["min-choices"],
+      "HOTTEXT": ["min-choices"],
+      "INLINE": ["min-choices"],
+      "MATCH": ["min-associations"],
+      "ORDER": ["min-choices"],
+      "TEXT": ["pattern-mask"]
+    }
+  },
+  "expect": {
+    "shown": [
+      {
+        "text": "Choose two answers",
+        "within": {
+          "interaction": "CHOICE"
+        }
+      },
+      {
+        "text": "Write a number of up to three digits",
+        "within": {
+          "interaction": "EXTENDED"
+        }
+      },
+      {
+        "text": "Fill both gaps",
+        "within": {
+          "interaction": "GAPS"
+        }
+      },
+      {
+        "text": "Name both planets",
+        "within": {
+          "interaction": "GRAPHIC_GAPS"
+        }
+      },
+      {
+        "text": "Select two planets",
+        "within": {
+          "interaction": "HOTSPOT"
+        }
+      },
+      {
+        "text": "Select two words",
+        "within": {
+          "interaction": "HOTTEXT"
+        }
+      },
+      {
+        "text": "Choose a planet",
+        "within": {
+          "interaction": "INLINE"
+        }
+      },
+      {
+        "text": "Make two matches",
+        "within": {
+          "interaction": "MATCH"
+        }
+      },
+      {
+        "text": "Order two planets",
+        "within": {
+          "interaction": "ORDER"
+        }
+      },
+      {
+        "text": "Write a number of two digits",
+        "within": {
+          "interaction": "TEXT"
+        }
+      }
+    ]
+  }
+}

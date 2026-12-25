@@ -1,0 +1,267 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="simak-ui" title="SIMAK UI">
+  <qti-outcome-declaration identifier="SCORE" view="candidate" interpretation="Total, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-maximum="490"/>
+  <qti-outcome-declaration identifier="VERBAL" cardinality="single" base-type="float" normal-maximum="160"/>
+  <qti-outcome-declaration identifier="KUANTITATIF" cardinality="single" base-type="float" normal-maximum="140"/>
+  <qti-outcome-declaration identifier="LOGIKA" cardinality="single" base-type="float" normal-maximum="100"/>
+  <qti-outcome-declaration identifier="STRUCTURE" cardinality="single" base-type="float" normal-maximum="40"/>
+  <qti-outcome-declaration identifier="READING" cardinality="single" base-type="float" normal-maximum="50"/>
+  <qti-test-part identifier="verbal" title="Kemampuan Verbal" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="1800"/>
+    <qti-assessment-section identifier="VERBAL" title="Kemampuan Verbal" visible="true">
+      <qti-assessment-item-ref identifier="VERBAL-01" href="items/VERBAL-01.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-02" href="items/VERBAL-02.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-03" href="items/VERBAL-03.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-04" href="items/VERBAL-04.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-05" href="items/VERBAL-05.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-06" href="items/VERBAL-06.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-07" href="items/VERBAL-07.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-08" href="items/VERBAL-08.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-09" href="items/VERBAL-09.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-10" href="items/VERBAL-10.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-11" href="items/VERBAL-11.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-12" href="items/VERBAL-12.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-13" href="items/VERBAL-13.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-14" href="items/VERBAL-14.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-15" href="items/VERBAL-15.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-16" href="items/VERBAL-16.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-17" href="items/VERBAL-17.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-18" href="items/VERBAL-18.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-19" href="items/VERBAL-19.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-20" href="items/VERBAL-20.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-21" href="items/VERBAL-21.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-22" href="items/VERBAL-22.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-23" href="items/VERBAL-23.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-24" href="items/VERBAL-24.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-25" href="items/VERBAL-25.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-26" href="items/VERBAL-26.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-27" href="items/VERBAL-27.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-28" href="items/VERBAL-28.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-29" href="items/VERBAL-29.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-30" href="items/VERBAL-30.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-31" href="items/VERBAL-31.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-32" href="items/VERBAL-32.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-33" href="items/VERBAL-33.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-34" href="items/VERBAL-34.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-35" href="items/VERBAL-35.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-36" href="items/VERBAL-36.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-37" href="items/VERBAL-37.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-38" href="items/VERBAL-38.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-39" href="items/VERBAL-39.xml"/>
+      <qti-assessment-item-ref identifier="VERBAL-40" href="items/VERBAL-40.xml"/>
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-test-part identifier="kuantitatif" title="Kemampuan Kuantitatif" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="3000"/>
+    <qti-assessment-section identifier="KUANTITATIF" title="Kemampuan Kuantitatif" visible="true">
+      <qti-assessment-item-ref identifier="KUANTITATIF-01" href="items/KUANTITATIF-01.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-02" href="items/KUANTITATIF-02.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-03" href="items/KUANTITATIF-03.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-04" href="items/KUANTITATIF-04.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-05" href="items/KUANTITATIF-05.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-06" href="items/KUANTITATIF-06.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-07" href="items/KUANTITATIF-07.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-08" href="items/KUANTITATIF-08.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-09" href="items/KUANTITATIF-09.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-10" href="items/KUANTITATIF-10.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-11" href="items/KUANTITATIF-11.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-12" href="items/KUANTITATIF-12.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-13" href="items/KUANTITATIF-13.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-14" href="items/KUANTITATIF-14.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-15" href="items/KUANTITATIF-15.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-16" href="items/KUANTITATIF-16.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-17" href="items/KUANTITATIF-17.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-18" href="items/KUANTITATIF-18.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-19" href="items/KUANTITATIF-19.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-20" href="items/KUANTITATIF-20.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-21" href="items/KUANTITATIF-21.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-22" href="items/KUANTITATIF-22.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-23" href="items/KUANTITATIF-23.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-24" href="items/KUANTITATIF-24.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-25" href="items/KUANTITATIF-25.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-26" href="items/KUANTITATIF-26.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-27" href="items/KUANTITATIF-27.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-28" href="items/KUANTITATIF-28.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-29" href="items/KUANTITATIF-29.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-30" href="items/KUANTITATIF-30.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-31" href="items/KUANTITATIF-31.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-32" href="items/KUANTITATIF-32.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-33" href="items/KUANTITATIF-33.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-34" href="items/KUANTITATIF-34.xml"/>
+      <qti-assessment-item-ref identifier="KUANTITATIF-35" href="items/KUANTITATIF-35.xml"/>
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-test-part identifier="logika" title="Kemampuan Logika" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="2400"/>
+    <qti-assessment-section identifier="LOGIKA" title="Kemampuan Logika" visible="true">
+      <qti-assessment-item-ref identifier="LOGIKA-01" href="items/LOGIKA-01.xml"/>
+      <qti-assessment-item-ref identifier="LOGIKA-02" href="items/LOGIKA-02.xml"/>
+      <qti-assessment-item-ref identifier="LOGIKA-03" href="items/LOGIKA-03.xml"/>
+      <qti-assessment-item-ref identifier="LOGIKA-04" href="items/LOGIKA-04.xml"/>
+      <qti-assessment-item-ref identifier="LOGIKA-05" href="items/LOGIKA-05.xml"/>
+      <qti-assessment-item-ref identifier="LOGIKA-06" href="items/LOGIKA-06.xml"/>
+      <qti-assessment-item-ref identifier="LOGIKA-07" href="items/LOGIKA-07.xml"/>
+      <qti-assessment-item-ref identifier="LOGIKA-08" href="items/LOGIKA-08.xml"/>
+      <qti-assessment-item-ref identifier="LOGIKA-09" href="items/LOGIKA-09.xml"/>
+      <qti-assessment-item-ref identifier="LOGIKA-10" href="items/LOGIKA-10.xml"/>
+      <qti-assessment-item-ref identifier="LOGIKA-11" href="items/LOGIKA-11.xml"/>
+      <qti-assessment-item-ref identifier="LOGIKA-12" href="items/LOGIKA-12.xml"/>
+      <qti-assessment-item-ref identifier="LOGIKA-13" href="items/LOGIKA-13.xml"/>
+      <qti-assessment-item-ref identifier="LOGIKA-14" href="items/LOGIKA-14.xml"/>
+      <qti-assessment-item-ref identifier="LOGIKA-15" href="items/LOGIKA-15.xml"/>
+      <qti-assessment-item-ref identifier="LOGIKA-16" href="items/LOGIKA-16.xml"/>
+      <qti-assessment-item-ref identifier="LOGIKA-17" href="items/LOGIKA-17.xml"/>
+      <qti-assessment-item-ref identifier="LOGIKA-18" href="items/LOGIKA-18.xml"/>
+      <qti-assessment-item-ref identifier="LOGIKA-19" href="items/LOGIKA-19.xml"/>
+      <qti-assessment-item-ref identifier="LOGIKA-20" href="items/LOGIKA-20.xml"/>
+      <qti-assessment-item-ref identifier="LOGIKA-21" href="items/LOGIKA-21.xml"/>
+      <qti-assessment-item-ref identifier="LOGIKA-22" href="items/LOGIKA-22.xml"/>
+      <qti-assessment-item-ref identifier="LOGIKA-23" href="items/LOGIKA-23.xml"/>
+      <qti-assessment-item-ref identifier="LOGIKA-24" href="items/LOGIKA-24.xml"/>
+      <qti-assessment-item-ref identifier="LOGIKA-25" href="items/LOGIKA-25.xml"/>
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-test-part identifier="structure" title="Structure and Written Expression" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="1800"/>
+    <qti-assessment-section identifier="STRUCTURE" title="Structure and Written Expression" visible="true">
+      <qti-assessment-item-ref identifier="STRUCTURE-01" href="items/STRUCTURE-01.xml"/>
+      <qti-assessment-item-ref identifier="STRUCTURE-02" href="items/STRUCTURE-02.xml"/>
+      <qti-assessment-item-ref identifier="STRUCTURE-03" href="items/STRUCTURE-03.xml"/>
+      <qti-assessment-item-ref identifier="STRUCTURE-04" href="items/STRUCTURE-04.xml"/>
+      <qti-assessment-item-ref identifier="STRUCTURE-05" href="items/STRUCTURE-05.xml"/>
+      <qti-assessment-item-ref identifier="STRUCTURE-06" href="items/STRUCTURE-06.xml"/>
+      <qti-assessment-item-ref identifier="STRUCTURE-07" href="items/STRUCTURE-07.xml"/>
+      <qti-assessment-item-ref identifier="STRUCTURE-08" href="items/STRUCTURE-08.xml"/>
+      <qti-assessment-item-ref identifier="STRUCTURE-09" href="items/STRUCTURE-09.xml"/>
+      <qti-assessment-item-ref identifier="STRUCTURE-10" href="items/STRUCTURE-10.xml"/>
+      <qti-assessment-item-ref identifier="STRUCTURE-11" href="items/STRUCTURE-11.xml"/>
+      <qti-assessment-item-ref identifier="STRUCTURE-12" href="items/STRUCTURE-12.xml"/>
+      <qti-assessment-item-ref identifier="STRUCTURE-13" href="items/STRUCTURE-13.xml"/>
+      <qti-assessment-item-ref identifier="STRUCTURE-14" href="items/STRUCTURE-14.xml"/>
+      <qti-assessment-item-ref identifier="STRUCTURE-15" href="items/STRUCTURE-15.xml"/>
+      <qti-assessment-item-ref identifier="STRUCTURE-16" href="items/STRUCTURE-16.xml"/>
+      <qti-assessment-item-ref identifier="STRUCTURE-17" href="items/STRUCTURE-17.xml"/>
+      <qti-assessment-item-ref identifier="STRUCTURE-18" href="items/STRUCTURE-18.xml"/>
+      <qti-assessment-item-ref identifier="STRUCTURE-19" href="items/STRUCTURE-19.xml"/>
+      <qti-assessment-item-ref identifier="STRUCTURE-20" href="items/STRUCTURE-20.xml"/>
+      <qti-assessment-item-ref identifier="STRUCTURE-21" href="items/STRUCTURE-21.xml"/>
+      <qti-assessment-item-ref identifier="STRUCTURE-22" href="items/STRUCTURE-22.xml"/>
+      <qti-assessment-item-ref identifier="STRUCTURE-23" href="items/STRUCTURE-23.xml"/>
+      <qti-assessment-item-ref identifier="STRUCTURE-24" href="items/STRUCTURE-24.xml"/>
+      <qti-assessment-item-ref identifier="STRUCTURE-25" href="items/STRUCTURE-25.xml"/>
+      <qti-assessment-item-ref identifier="STRUCTURE-26" href="items/STRUCTURE-26.xml"/>
+      <qti-assessment-item-ref identifier="STRUCTURE-27" href="items/STRUCTURE-27.xml"/>
+      <qti-assessment-item-ref identifier="STRUCTURE-28" href="items/STRUCTURE-28.xml"/>
+      <qti-assessment-item-ref identifier="STRUCTURE-29" href="items/STRUCTURE-29.xml"/>
+      <qti-assessment-item-ref identifier="STRUCTURE-30" href="items/STRUCTURE-30.xml"/>
+      <qti-assessment-item-ref identifier="STRUCTURE-31" href="items/STRUCTURE-31.xml"/>
+      <qti-assessment-item-ref identifier="STRUCTURE-32" href="items/STRUCTURE-32.xml"/>
+      <qti-assessment-item-ref identifier="STRUCTURE-33" href="items/STRUCTURE-33.xml"/>
+      <qti-assessment-item-ref identifier="STRUCTURE-34" href="items/STRUCTURE-34.xml"/>
+      <qti-assessment-item-ref identifier="STRUCTURE-35" href="items/STRUCTURE-35.xml"/>
+      <qti-assessment-item-ref identifier="STRUCTURE-36" href="items/STRUCTURE-36.xml"/>
+      <qti-assessment-item-ref identifier="STRUCTURE-37" href="items/STRUCTURE-37.xml"/>
+      <qti-assessment-item-ref identifier="STRUCTURE-38" href="items/STRUCTURE-38.xml"/>
+      <qti-assessment-item-ref identifier="STRUCTURE-39" href="items/STRUCTURE-39.xml"/>
+      <qti-assessment-item-ref identifier="STRUCTURE-40" href="items/STRUCTURE-40.xml"/>
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-test-part identifier="reading" title="Vocabulary and Reading Comprehension" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="3600"/>
+    <qti-assessment-section identifier="READING" title="Vocabulary and Reading Comprehension" visible="true">
+      <qti-assessment-item-ref identifier="READING-01" href="items/READING-01.xml"/>
+      <qti-assessment-item-ref identifier="READING-02" href="items/READING-02.xml"/>
+      <qti-assessment-item-ref identifier="READING-03" href="items/READING-03.xml"/>
+      <qti-assessment-item-ref identifier="READING-04" href="items/READING-04.xml"/>
+      <qti-assessment-item-ref identifier="READING-05" href="items/READING-05.xml"/>
+      <qti-assessment-item-ref identifier="READING-06" href="items/READING-06.xml"/>
+      <qti-assessment-item-ref identifier="READING-07" href="items/READING-07.xml"/>
+      <qti-assessment-item-ref identifier="READING-08" href="items/READING-08.xml"/>
+      <qti-assessment-item-ref identifier="READING-09" href="items/READING-09.xml"/>
+      <qti-assessment-item-ref identifier="READING-10" href="items/READING-10.xml"/>
+      <qti-assessment-item-ref identifier="READING-11" href="items/READING-11.xml"/>
+      <qti-assessment-item-ref identifier="READING-12" href="items/READING-12.xml"/>
+      <qti-assessment-item-ref identifier="READING-13" href="items/READING-13.xml"/>
+      <qti-assessment-item-ref identifier="READING-14" href="items/READING-14.xml"/>
+      <qti-assessment-item-ref identifier="READING-15" href="items/READING-15.xml"/>
+      <qti-assessment-item-ref identifier="READING-16" href="items/READING-16.xml"/>
+      <qti-assessment-item-ref identifier="READING-17" href="items/READING-17.xml"/>
+      <qti-assessment-item-ref identifier="READING-18" href="items/READING-18.xml"/>
+      <qti-assessment-item-ref identifier="READING-19" href="items/READING-19.xml"/>
+      <qti-assessment-item-ref identifier="READING-20" href="items/READING-20.xml"/>
+      <qti-assessment-item-ref identifier="READING-21" href="items/READING-21.xml"/>
+      <qti-assessment-item-ref identifier="READING-22" href="items/READING-22.xml"/>
+      <qti-assessment-item-ref identifier="READING-23" href="items/READING-23.xml"/>
+      <qti-assessment-item-ref identifier="READING-24" href="items/READING-24.xml"/>
+      <qti-assessment-item-ref identifier="READING-25" href="items/READING-25.xml"/>
+      <qti-assessment-item-ref identifier="READING-26" href="items/READING-26.xml"/>
+      <qti-assessment-item-ref identifier="READING-27" href="items/READING-27.xml"/>
+      <qti-assessment-item-ref identifier="READING-28" href="items/READING-28.xml"/>
+      <qti-assessment-item-ref identifier="READING-29" href="items/READING-29.xml"/>
+      <qti-assessment-item-ref identifier="READING-30" href="items/READING-30.xml"/>
+      <qti-assessment-item-ref identifier="READING-31" href="items/READING-31.xml"/>
+      <qti-assessment-item-ref identifier="READING-32" href="items/READING-32.xml"/>
+      <qti-assessment-item-ref identifier="READING-33" href="items/READING-33.xml"/>
+      <qti-assessment-item-ref identifier="READING-34" href="items/READING-34.xml"/>
+      <qti-assessment-item-ref identifier="READING-35" href="items/READING-35.xml"/>
+      <qti-assessment-item-ref identifier="READING-36" href="items/READING-36.xml"/>
+      <qti-assessment-item-ref identifier="READING-37" href="items/READING-37.xml"/>
+      <qti-assessment-item-ref identifier="READING-38" href="items/READING-38.xml"/>
+      <qti-assessment-item-ref identifier="READING-39" href="items/READING-39.xml"/>
+      <qti-assessment-item-ref identifier="READING-40" href="items/READING-40.xml"/>
+      <qti-assessment-item-ref identifier="READING-41" href="items/READING-41.xml"/>
+      <qti-assessment-item-ref identifier="READING-42" href="items/READING-42.xml"/>
+      <qti-assessment-item-ref identifier="READING-43" href="items/READING-43.xml"/>
+      <qti-assessment-item-ref identifier="READING-44" href="items/READING-44.xml"/>
+      <qti-assessment-item-ref identifier="READING-45" href="items/READING-45.xml"/>
+      <qti-assessment-item-ref identifier="READING-46" href="items/READING-46.xml"/>
+      <qti-assessment-item-ref identifier="READING-47" href="items/READING-47.xml"/>
+      <qti-assessment-item-ref identifier="READING-48" href="items/READING-48.xml"/>
+      <qti-assessment-item-ref identifier="READING-49" href="items/READING-49.xml"/>
+      <qti-assessment-item-ref identifier="READING-50" href="items/READING-50.xml"/>
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-outcome-processing>
+    <qti-set-outcome-value identifier="VERBAL">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="VERBAL"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="KUANTITATIF">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="KUANTITATIF"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="LOGIKA">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="LOGIKA"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="STRUCTURE">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="STRUCTURE"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="READING">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="READING"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="SCORE">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="VERBAL"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="KUANTITATIF"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="LOGIKA"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="STRUCTURE"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="READING"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+  </qti-outcome-processing>
+</qti-assessment-test>

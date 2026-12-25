@@ -1,0 +1,338 @@
+//! Access tokens for a learning platform's services: the OAuth 2.0 client
+//! credentials grant with a JSON Web Token client assertion, 1EdTech
+//! Security Framework, section 4.1.
+
+use std::collections::HashMap;
+use std::fmt;
+use std::sync::{Mutex, PoisonError};
+use std::time::{Duration, Instant};
+
+use reqwest::{StatusCode, Url};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use thiserror::Error;
+use time::OffsetDateTime;
+
+use crate::body;
+use crate::platform::Platform;
+use crate::random::random_hex;
+use crate::signing::{MESSAGE_LIFETIME, SigningError, SigningKey};
+use crate::trace::trace_headers;
+
+/// The client assertion type of the Security Framework, section 4.1.1,
+/// which RFC 7523, section 2.2, defines.
+pub const JWT_BEARER_ASSERTION: &str = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer";
+
+/// The maximum size of a token response read, in bytes: a learning
+/// platform may issue a JSON Web Token of a few kilobytes as its access
+/// token.
+const MAX_TOKEN_RESPONSE_BYTES: usize = 16 * 1024;
+
+/// The maximum size of an error response read, in bytes: room for the
+/// error object of RFC 6749, section 5.2, whose `error` is all that is kept.
+const MAX_ERROR_RESPONSE_BYTES: usize = 1024;
+
+/// How long before its stated expiry a kept access token is no longer
+/// used, for the clock skew between the tool and the learning platform that
+/// section 4.1.1 tells a consumer to allow for, as the 60 seconds of leeway
+/// of an ID token's `exp`.
+const EXPIRY_MARGIN: Duration = Duration::from_secs(60);
+
+/// The access tokens granted to a tool, each kept for its token endpoint,
+/// client identifier, deployment, and scope until 60 seconds before the `expires_in`
+/// of its response, so that a token is requested once in its lifetime: the
+/// Security Framework, section 4.1, lets a consumer "freely re-use the
+/// access token up until the token's expiry time". The token of a response
+/// that states no `expires_in`, or one past the range of the clock, serves
+/// one request.
+#[derive(Debug, Default)]
+pub struct AccessTokenCache {
+    tokens: Mutex<HashMap<TokenKey, KeptToken>>,
+}
+
+/// What a token is granted for: the token endpoint, the client
+/// identifier, the deployment, and the scope.
+type TokenKey = (Url, String, String, String);
+
+/// A kept access token and when it stops being used.
+struct KeptToken {
+    value: String,
+    until: Instant,
+}
+
+impl fmt::Debug for KeptToken {
+    /// Writes when the token stops being used, and not the token.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("KeptToken")
+            .field("until", &self.until)
+            .finish_non_exhaustive()
+    }
+}
+
+impl AccessTokenCache {
+    /// Creates an empty cache.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// The kept token for `scope` in `deployment_id` of `platform`, if it is
+    /// still used.
+    fn kept(&self, platform: &Platform, deployment_id: &str, scope: &str) -> Option<String> {
+        let tokens = self.tokens.lock().unwrap_or_else(PoisonError::into_inner);
+        tokens
+            .get(&token_key(platform, deployment_id, scope))
+            .filter(|kept| Instant::now() < kept.until)
+            .map(|kept| kept.value.clone())
+    }
+
+    /// An access token for `scope` in `deployment_id` of `platform`: the kept
+    /// one, or one requested with a client assertion signed with `key` and
+    /// kept, and whether it was kept.
+    pub(crate) async fn token(
+        &self,
+        http: &reqwest::Client,
+        platform: &Platform,
+        deployment_id: &str,
+        key: &SigningKey,
+        scope: &str,
+    ) -> Result<(String, bool), AccessTokenError> {
+        if let Some(kept) = self.kept(platform, deployment_id, scope) {
+            return Ok((kept, true));
+        }
+        self.renew(http, platform, deployment_id, key, scope)
+            .await
+            .map(|value| (value, false))
+    }
+
+    /// A new access token for `scope` in `deployment_id` of `platform`, kept
+    /// in place of the one before, as when the learning platform refused that
+    /// one.
+    pub(crate) async fn renew(
+        &self,
+        http: &reqwest::Client,
+        platform: &Platform,
+        deployment_id: &str,
+        key: &SigningKey,
+        scope: &str,
+    ) -> Result<String, AccessTokenError> {
+        let granted = request(http, platform, deployment_id, key, scope).await?;
+        let until = granted
+            .expires_in
+            .map(Duration::from_secs)
+            .and_then(|lifetime| lifetime.checked_sub(EXPIRY_MARGIN))
+            .and_then(|kept| Instant::now().checked_add(kept));
+        if let Some(until) = until {
+            let kept = KeptToken {
+                value: granted.access_token.clone(),
+                until,
+            };
+            self.tokens
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .insert(token_key(platform, deployment_id, scope), kept);
+        }
+        Ok(granted.access_token)
+    }
+}
+
+/// The key a token for `scope` in `deployment_id` of `platform` is kept under.
+fn token_key(platform: &Platform, deployment_id: &str, scope: &str) -> TokenKey {
+    (
+        platform.token_url.clone(),
+        platform.client_id.clone(),
+        deployment_id.to_owned(),
+        scope.to_owned(),
+    )
+}
+
+/// An error code of the token endpoint, RFC 6749, section 5.2.
+#[derive(Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum OAuthError {
+    /// The request lacks a parameter, or is otherwise malformed.
+    InvalidRequest,
+    /// The client assertion did not authenticate the tool.
+    InvalidClient,
+    /// The grant is invalid, expired, or revoked.
+    InvalidGrant,
+    /// The tool may not use this grant type.
+    UnauthorizedClient,
+    /// The token endpoint does not support the grant type.
+    UnsupportedGrantType,
+    /// The scope is invalid, unknown, or beyond what the tool may ask for.
+    InvalidScope,
+}
+
+impl fmt::Display for OAuthError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.serialize(f)
+    }
+}
+
+/// The client credentials grant did not yield a bearer token. No variant
+/// keeps the token endpoint's body: a success's may hold an access token,
+/// and an error's is the learning platform's text.
+#[derive(Debug, Error)]
+pub enum AccessTokenError {
+    /// The client assertion could not be signed.
+    #[error("the client assertion cannot be signed")]
+    Signing(#[source] SigningError),
+    /// The token endpoint answered with an error status.
+    #[error(
+        "the token endpoint refused the grant ({status}{})",
+        .error.as_ref().map_or_default(|error| format!(", {error}"))
+    )]
+    Refused {
+        /// The error status.
+        status: StatusCode,
+        /// The error code of RFC 6749, section 5.2, when the body is an
+        /// error response naming one that section defines.
+        error: Option<OAuthError>,
+    },
+    /// The token endpoint answered with a success status, but its body is
+    /// larger than 16 KiB, is not a token response, or names a token type
+    /// other than bearer.
+    #[error("the token endpoint's answer ({0}) is not a bearer token response")]
+    NotBearerToken(StatusCode),
+    /// The request could not be sent or its response read.
+    #[error("the request failed")]
+    Transport(#[source] reqwest::Error),
+}
+
+/// An access token for `scope` in `deployment_id` from `platform`'s token
+/// endpoint, obtained with a client assertion signed with `key` (section
+/// 4.1.1).
+async fn request(
+    http: &reqwest::Client,
+    platform: &Platform,
+    deployment_id: &str,
+    key: &SigningKey,
+    scope: &str,
+) -> Result<AccessTokenResponse, AccessTokenError> {
+    let claims = assertion_claims(platform, deployment_id, OffsetDateTime::now_utc());
+    let assertion = key.sign(&claims).map_err(AccessTokenError::Signing)?;
+    let response = http
+        .post(platform.token_url.clone())
+        .form(&[
+            ("grant_type", "client_credentials"),
+            ("client_assertion_type", JWT_BEARER_ASSERTION),
+            ("client_assertion", &assertion),
+            ("scope", scope),
+        ])
+        .headers(trace_headers())
+        .send()
+        .await
+        .map_err(AccessTokenError::Transport)?;
+    let status = response.status();
+    if !status.is_success() {
+        let body = body::read(response, MAX_ERROR_RESPONSE_BYTES)
+            .await
+            .map_err(AccessTokenError::Transport)?;
+        // A body that is not an error response naming a code of section 5.2
+        // states no reason the error may keep; its parse error, which can
+        // quote the body, is not kept either.
+        let error = serde_json::from_slice::<ErrorResponse>(&body.bytes)
+            .ok()
+            .map(|response| response.error);
+        return Err(AccessTokenError::Refused { status, error });
+    }
+    let body = body::read(response, MAX_TOKEN_RESPONSE_BYTES)
+        .await
+        .map_err(AccessTokenError::Transport)?;
+    // A body that is not a bearer token response is reported by its status
+    // alone, since it may hold an access token; its parse error, which can
+    // quote the body, is not kept.
+    Some(&body)
+        .filter(|body| !body.truncated)
+        .and_then(|body| serde_json::from_slice::<AccessTokenResponse>(&body.bytes).ok())
+        .filter(|granted| granted.token_type.eq_ignore_ascii_case("bearer"))
+        .ok_or_else(|| AccessTokenError::NotBearerToken(status))
+}
+
+/// The members of an access token response, RFC 6749, section 5.1, that
+/// [`request`] reads.
+#[derive(Deserialize)]
+struct AccessTokenResponse {
+    access_token: String,
+    token_type: String,
+    /// The token's lifetime in seconds, which RFC 6749 recommends and a
+    /// token endpoint may leave out.
+    expires_in: Option<u64>,
+}
+
+/// The member of an error response, RFC 6749, section 5.2, that
+/// [`request`] reads.
+#[derive(Deserialize)]
+struct ErrorResponse {
+    error: OAuthError,
+}
+
+/// The claims of a client assertion to `platform` issued at `issued`
+/// (section 4.1.1), for a token of `deployment_id`, which some learning
+/// platforms require (LTI Core 1.3, section 6.2.1).
+fn assertion_claims(platform: &Platform, deployment_id: &str, issued: OffsetDateTime) -> Value {
+    json!({
+        "iss": platform.client_id,
+        "sub": platform.client_id,
+        "aud": platform.token_audience.as_deref().unwrap_or(platform.token_url.as_str()),
+        "iat": issued.unix_timestamp(),
+        "exp": (issued + MESSAGE_LIFETIME).unix_timestamp(),
+        "jti": random_hex(),
+        "https://purl.imsglobal.org/spec/lti/claim/deployment_id": deployment_id,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    use reqwest::Url;
+    use time::macros::datetime;
+
+    #[test]
+    fn a_refusal_names_the_error_code_of_the_token_endpoint() {
+        let refused = AccessTokenError::Refused {
+            status: StatusCode::UNAUTHORIZED,
+            error: Some(OAuthError::InvalidClient),
+        };
+        assert_eq!(
+            refused.to_string(),
+            "the token endpoint refused the grant (401 Unauthorized, invalid_client)"
+        );
+    }
+
+    #[test]
+    fn a_kept_token_is_not_written_for_debugging() {
+        let kept = KeptToken {
+            value: "secret-token".to_owned(),
+            until: Instant::now(),
+        };
+        assert!(!format!("{kept:?}").contains("secret-token"));
+    }
+
+    /// lti/tool#Client assertion
+    #[test]
+    fn a_client_assertion_expires_5_minutes_after_it_is_issued() {
+        let url =
+            |path: &str| Url::parse(&format!("https://platform.example/{path}")).expect("a URL");
+        let platform = Platform {
+            issuer: "https://platform.example".to_owned(),
+            client_id: "tool-1".to_owned(),
+            deployment_ids: vec!["deployment-1".to_owned()],
+            key_set_url: url("jwks"),
+            authorization_url: url("authorize"),
+            token_url: url("token"),
+            token_audience: None,
+        };
+        let issued = datetime!(2026-12-07 10:00:00 UTC);
+        let claims = assertion_claims(&platform, "deployment-1", issued);
+        let claim = |name: &str| claims[name].as_i64().expect("a time in seconds");
+        assert_eq!(claim("exp") - claim("iat"), 300);
+        assert_eq!(
+            (&claims["iss"], &claims["sub"]),
+            (&json!("tool-1"), &json!("tool-1"))
+        );
+        assert_eq!(claims["aud"], "https://platform.example/token");
+    }
+}

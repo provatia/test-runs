@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="context-default-not-supplied" title="Regions" adaptive="false" time-dependent="false">
+  <qti-context-declaration identifier="REGION" cardinality="single" base-type="string">
+    <qti-default-value>
+      <qti-value>EU</qti-value>
+    </qti-default-value>
+  </qti-context-declaration>
+  <qti-context-declaration identifier="LEVEL" cardinality="single" base-type="string">
+    <qti-default-value>
+      <qti-value>basic</qti-value>
+    </qti-default-value>
+  </qti-context-declaration>
+  <qti-outcome-declaration identifier="REGION_SEEN" cardinality="single" base-type="string"/>
+  <qti-outcome-declaration identifier="LEVEL_SEEN" cardinality="single" base-type="string"/>
+  <qti-item-body>
+    <p>Continue when you are ready.</p>
+  </qti-item-body>
+  <qti-response-processing>
+    <qti-set-outcome-value identifier="REGION_SEEN">
+      <qti-variable identifier="REGION"/>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="LEVEL_SEEN">
+      <qti-variable identifier="LEVEL"/>
+    </qti-set-outcome-value>
+  </qti-response-processing>
+</qti-assessment-item>

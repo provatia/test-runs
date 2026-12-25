@@ -1,0 +1,62 @@
+{
+  "title": "The choices of a gap match, a graphic gap match, and an order interaction stand in a container as wide as its data-choices-container-width",
+  "features": ["I-19", "Q-6", "Q-8", "Q-15"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-19 QTI Shared Interaction Vocabulary Subset"
+    },
+    {
+      "document": "QTI 3 shared vocabulary and CSS classes",
+      "section": "1.2.4.2 Gap Choices Container Width",
+      "quote": "The gap choices container width in pixels."
+    },
+    {
+      "document": "QTI 3 shared vocabulary and CSS classes",
+      "section": "1.2.9.4 Ordering Choices Container Width",
+      "quote": "The ordering choices container width in pixels."
+    },
+    {
+      "document": "QTI 3 shared vocabulary and CSS classes",
+      "section": "1.2.10.2 Choices Container Width",
+      "quote": "The gap choices container width in pixels."
+    }
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "text": "Deimos",
+        "within": {
+          "interaction": "GAPS"
+        },
+        "container": {
+          "with": "Phobos",
+          "width": 120
+        }
+      },
+      {
+        "text": "Mercury",
+        "within": {
+          "interaction": "GRAPHIC_GAPS"
+        },
+        "container": {
+          "with": "Earth",
+          "width": 120
+        }
+      },
+      {
+        "text": "Saturn",
+        "within": {
+          "interaction": "ORDER"
+        },
+        "container": {
+          "with": "Jupiter",
+          "width": 120
+        }
+      }
+    ]
+  }
+}

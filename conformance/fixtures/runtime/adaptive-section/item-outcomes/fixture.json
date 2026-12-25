@@ -1,0 +1,218 @@
+{
+  "title": "The outcomes a CAT engine reports for an item join those of the item, but for one the item declares without external-scored, and hold through a later attempt, whose response processing reads them",
+  "sources": [
+    {
+      "document": "CAT 1.0 implementation guide",
+      "section": "4.3.2 CAT Engine Result Reports",
+      "quote": "The assessment platform must process the result reported by the CAT engine by merging the CAT engine's reported outcome variables with the test- and item-level outcome variables declared in the XML source or built-in to the delivery engine"
+    },
+    {
+      "document": "CAT 1.0 implementation guide",
+      "section": "4.3.2 CAT Engine Result Reports",
+      "quote": "Subsequent processing in the delivery engine, such as response processing, outcome processing, template processing, template default processing, printed variable and parameter substitution, precondition and branch rule evaluation, and feedback show/hide processing may refer to the outcome variables reported by the CAT engine."
+    },
+    {
+      "document": "CAT 1.0 implementation guide",
+      "section": "4.3.2 CAT Engine Result Reports",
+      "quote": "If a CAT engine reports an outcome variable with the same identifier as a context, template, or response variable, or a declared outcome variable which does not have the external-scored=externalMachine attribute, that CAT engine-provided result value should be ignored."
+    }
+  ],
+  "interpretations": ["INT-043", "INT-059"],
+  "scenarios": ["qti/test-processing#Outcome of an item"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "stage",
+        "section": "A",
+        "items": ["Q1"]
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:40Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "Q1": {
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 0
+                  }
+                },
+                "POINTS": {
+                  "base": {
+                    "float": 0
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:50Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "state": "awaitingStage"
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:00Z",
+      "input": {
+        "type": "stage",
+        "section": "A",
+        "items": ["Q2"],
+        "itemOutcomes": {
+          "Q1": {
+            "WEIGHT": {
+              "base": {
+                "float": 2.5
+              }
+            },
+            "EXPOSURE": {
+              "base": {
+                "float": 0.2
+              }
+            },
+            "SCORE": {
+              "base": {
+                "float": 9
+              }
+            },
+            "RESPONSE": {
+              "base": {
+                "identifier": "B"
+              }
+            }
+          }
+        }
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "Q2"
+          },
+          "items": {
+            "Q1": {
+              "variables": {
+                "WEIGHT": {
+                  "base": {
+                    "float": 2.5
+                  }
+                },
+                "EXPOSURE": {
+                  "base": {
+                    "float": 0.2
+                  }
+                },
+                "SCORE": {
+                  "base": {
+                    "float": 0
+                  }
+                },
+                "RESPONSE": {
+                  "base": {
+                    "identifier": "A"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:10Z",
+      "input": {
+        "type": "navigate",
+        "target": "previous"
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:30Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "Q1": {
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 1
+                  }
+                },
+                "WEIGHT": {
+                  "base": {
+                    "float": 2.5
+                  }
+                },
+                "POINTS": {
+                  "base": {
+                    "float": 2.5
+                  }
+                },
+                "EXPOSURE": {
+                  "base": {
+                    "float": 0.2
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

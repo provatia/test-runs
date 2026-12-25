@@ -1,0 +1,156 @@
+{
+  "title": "Penalaran Verbal cannot be ended 50 seconds after it started, and can be after 60; the instructions of Penalaran Kuantitatif then hold the candidate for 60 seconds of their own, and its 2,400 seconds start only after them",
+  "subject": {
+    "test": "../package/test.xml"
+  },
+  "session": {
+    "at": "2026-05-04T08:30:00+07:00",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-05-04T08:30:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-05-04T08:30:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-05-04T08:30:50+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "position": {
+            "testPart": "verbal",
+            "item": "VERBAL-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-05-04T08:31:01+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "petunjuk-kuantitatif",
+            "item": "PETUNJUK_KUANTITATIF-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-05-04T08:31:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-05-04T08:31:10+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "VERBAL-02"
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "position": {
+            "testPart": "petunjuk-kuantitatif",
+            "item": "PETUNJUK_KUANTITATIF-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-05-04T08:31:50+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "position": {
+            "testPart": "petunjuk-kuantitatif",
+            "item": "PETUNJUK_KUANTITATIF-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-05-04T08:33:01+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "kuantitatif",
+            "item": "KUANTITATIF-01"
+          },
+          "remaining": {
+            "kuantitatif": 2400
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-05-04T08:33:06+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-05-04T08:33:51+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "position": {
+            "testPart": "kuantitatif",
+            "item": "KUANTITATIF-01"
+          },
+          "remaining": {
+            "kuantitatif": 2350
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-05-04T08:34:02+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "petunjuk-masalah",
+            "item": "PETUNJUK_MASALAH-01"
+          }
+        }
+      }
+    }
+  ]
+}

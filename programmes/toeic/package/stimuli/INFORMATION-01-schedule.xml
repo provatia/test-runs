@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-stimulus xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="INFORMATION-01-schedule" title="Respond to questions using information provided" xml:lang="id">
+  <qti-stimulus-body>
+    <div xml:lang="en">
+      <h3>Open day at the village library</h3>
+      <table>
+        <thead><tr><th>Time</th><th>Event</th></tr></thead>
+        <tbody>
+          <tr><td>9:00</td><td>Welcome and coffee</td></tr>
+          <tr><td>9:30</td><td>Tour of the library</td></tr>
+          <tr><td>10:30</td><td>How books are mended</td></tr>
+          <tr><td>12:00</td><td>Lunch in the garden</td></tr>
+          <tr><td>13:00</td><td>Reading aloud to children</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </qti-stimulus-body>
+</qti-assessment-stimulus>

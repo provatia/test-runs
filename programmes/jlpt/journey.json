@@ -1,0 +1,108 @@
+{
+  "screens": [
+    {
+      "screen": "The test",
+      "statements": [
+        {
+          "statement": "The candidate takes Language Knowledge (Vocabulary), then Language Knowledge (Grammar)・Reading, then Listening, each in its own time.",
+          "cites": [
+            {
+              "document": "TEST",
+              "at": "2. Levels, Test Sections and Test Hours"
+            }
+          ],
+          "demands": ["time-limit-of-a-part"]
+        },
+        {
+          "statement": "Each question is answered by choosing one of four options, some questions of Listening one of three.",
+          "cites": [
+            {
+              "document": "FAQ",
+              "at": "Are all JLPT answers computer scored?",
+              "quote": "There are four choices for most questions, although some \"Listening\" questions have only three choices."
+            }
+          ],
+          "demands": ["kinds-of-question"]
+        },
+        {
+          "statement": "The questions are in Japanese; at N5 those of Language Knowledge (Grammar)・Reading print the reading over each kanji, and those of Language Knowledge (Vocabulary) do not.",
+          "cites": [
+            {
+              "document": "N5G",
+              "at": "PDF pp. 3 to 7"
+            },
+            {
+              "document": "N5V",
+              "at": "PDF p. 3"
+            }
+          ],
+          "demands": ["non-latin-scripts-shown", "furigana-shown"]
+        }
+      ]
+    },
+    {
+      "screen": "Results",
+      "statements": [
+        {
+          "statement": "Scores are scaled by equating, not counted from right answers.",
+          "cites": [
+            {
+              "document": "KEY",
+              "at": "More accurately measures",
+              "quote": "Instead of raw scores, the JLPT has adopted \"scaled scores.\" Scaled scores are based on the equalization method"
+            }
+          ],
+          "demands": ["scaled-score-from-a-table"]
+        },
+        {
+          "statement": "A candidate passes with at least the overall pass mark and the sectional pass mark of every scoring section.",
+          "cites": [
+            {
+              "document": "RES",
+              "at": "3. Determination of pass/fail",
+              "quote": "If there is even one scoring section where the score is below the sectional pass mark, examinees are determined to have failed, no matter how high the total score he/she might have."
+            }
+          ],
+          "demands": ["threshold-per-part"]
+        },
+        {
+          "statement": "Every candidate receives a score report with the score of each scoring section and the total.",
+          "cites": [
+            {
+              "document": "RES",
+              "at": "1. Scoring sections and range of scores for each level",
+              "quote": "Test results are given according to scoring sections in the table below."
+            },
+            {
+              "document": "RES",
+              "at": "4. Notification of test results",
+              "quote": "All examinees in each level will receive a Score Report."
+            }
+          ],
+          "demands": ["part-scores-shown-to-candidate"]
+        },
+        {
+          "statement": "The score report also tells whether the candidate passed, gives A, B, or C for the share of right answers in each area of a scoring section, at N5 vocabulary, grammar, and reading, and, to a candidate who passed, the CEFR level and, where they took the test overseas, a percentile rank.",
+          "cites": [
+            {
+              "document": "USR",
+              "at": "3. Reference Information"
+            }
+          ],
+          "demands": ["level-from-score"]
+        },
+        {
+          "statement": "Results come weeks after the test, and in Japan are viewed online from late January and sent with the certificate in late February.",
+          "cites": [
+            {
+              "document": "TEST",
+              "at": "6. Announcement of Test Results",
+              "quote": "Official test results as well as the Certificate of Japanese-Language Proficiency will be sent in late February, 2027."
+            }
+          ],
+          "demands": ["results-released-later"]
+        }
+      ]
+    }
+  ]
+}

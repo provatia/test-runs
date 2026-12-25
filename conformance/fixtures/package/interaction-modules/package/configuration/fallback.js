@@ -1,0 +1,5 @@
+{
+  "paths": {
+    "orbit": "modules/orbit"
+  }
+}

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="rendering-graphic-order" title="Sizes of planets" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="RESPONSE" cardinality="ordered" base-type="identifier"/>
+  <qti-item-body>
+    <qti-graphic-order-interaction response-identifier="RESPONSE">
+      <qti-prompt>Order the planets from the largest to the smallest.</qti-prompt>
+      <img src="orbits.svg" alt="The Sun and three planets in a row" width="400" height="200"/>
+      <qti-hotspot-choice identifier="H1" shape="circle" coords="140,100,30" hotspot-label="Mercury"/>
+      <qti-hotspot-choice identifier="H2" shape="circle" coords="240,100,30" hotspot-label="Earth"/>
+      <qti-hotspot-choice identifier="H3" shape="circle" coords="340,100,30" hotspot-label="Mars"/>
+    </qti-graphic-order-interaction>
+  </qti-item-body>
+</qti-assessment-item>

@@ -1,0 +1,97 @@
+{
+  "title": "A choice interaction holding fewer choices than its min-choices keeps the attempt open under validate-responses, and one holding enough lets it end",
+  "features": ["Q-2", "T-5"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.19.7 \"validate-responses\" Characteristic Description",
+      "quote": "When validate-responses is turned on (true) then the candidates are not allowed to submit the item until they have provided valid responses for all interactions."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.30.3 \"min-choices\" Characteristic Description",
+      "quote": "The minimum number of choices that the candidate is required to select to form a valid response."
+    }
+  ],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "I1": {
+              "state": "interacting"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "identifier": ["Red"]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "items": {
+            "I1": {
+              "state": "interacting"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "identifier": ["Red", "Blue"]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "I1": {
+              "state": "closed"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

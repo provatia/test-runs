@@ -1,0 +1,97 @@
+{
+  "title": "An extended text interaction holding fewer strings than its min-strings keeps the attempt open under validate-responses, and one holding enough lets it end",
+  "features": ["Q-5", "T-5"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.19.7 \"validate-responses\" Characteristic Description",
+      "quote": "When validate-responses is turned on (true) then the candidates are not allowed to submit the item until they have provided valid responses for all interactions."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.48.7 \"min-strings\" Characteristic Description",
+      "quote": "The min-strings attribute specifies the minimum number separate (non-empty) strings required from the candidate to form a valid response."
+    }
+  ],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "I1": {
+              "state": "interacting"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "string": ["Less daylight"]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "items": {
+            "I1": {
+              "state": "interacting"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "string": ["Less daylight", "Chlorophyll breaks down"]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "I1": {
+              "state": "closed"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

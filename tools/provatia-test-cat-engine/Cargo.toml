@@ -1,0 +1,29 @@
+[package]
+name = "provatia-test-cat-engine"
+description = "A CAT engine for the kernel's tests: the six operations of the CAT 1.0 REST binding behind the OAuth 2.0 client credentials grant, answering with scripted stages."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+axum = { workspace = true, features = ["json"] }
+base16ct.workspace = true
+base64.workspace = true
+clap.workspace = true
+form_urlencoded.workspace = true
+getrandom.workspace = true
+provatia-service-testing.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+time = { workspace = true, features = ["formatting"] }
+tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+
+[dev-dependencies]
+reqwest = { workspace = true, features = ["json"] }
+tokio = { workspace = true, features = ["macros", "rt"] }
+
+[lints]
+workspace = true

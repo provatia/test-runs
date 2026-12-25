@@ -1,0 +1,69 @@
+/*
+ * A check box or a radio button, a native `input`: round where one is
+ * chosen, with corners where several are, and filled with ink once chosen.
+ * Forced colours take the browser's own.
+ */
+@media (forced-colors: none) {
+  .provatia-check {
+    appearance: none;
+    border: var(--provatia-component-check-border-width) solid
+      var(--provatia-semantic-color-border-default);
+    border-radius: var(--provatia-component-check-radius);
+    background: var(--provatia-semantic-color-surface-default);
+    transition-property: background-color, border-color;
+    transition-duration: var(--provatia-semantic-motion-duration-short);
+    transition-timing-function: var(--provatia-semantic-motion-easing-standard);
+  }
+
+  .provatia-check[type="radio"] {
+    border-radius: 50%;
+  }
+
+  .provatia-check:is([aria-invalid="true"], [aria-invalid="true"] *) {
+    border-color: var(--provatia-semantic-color-status-error);
+  }
+
+  .provatia-check:checked {
+    border-color: var(--provatia-semantic-color-action-default);
+  }
+
+  .provatia-check[type="radio"]:checked {
+    border-width: var(--provatia-component-check-dot-border-width);
+  }
+
+  .provatia-check[type="checkbox"]:checked {
+    background: var(--provatia-semantic-color-action-default);
+  }
+
+  .provatia-check[type="checkbox"]:checked::before {
+    display: block;
+    height: 100%;
+    background: var(--provatia-semantic-color-text-on-action);
+    clip-path: polygon(22% 47%, 42% 66%, 78% 26%, 87% 35%, 42% 84%, 13% 56%);
+    content: "";
+  }
+
+  .provatia-check:is(:disabled, [aria-disabled="true"]) {
+    border-color: var(--provatia-semantic-color-text-disabled);
+  }
+
+  .provatia-check[type="checkbox"]:checked:is(
+      :disabled,
+      [aria-disabled="true"]
+    ) {
+    background: var(--provatia-semantic-color-text-disabled);
+  }
+}
+
+.provatia-check {
+  flex: none;
+  box-sizing: border-box;
+  width: var(--provatia-component-check-size);
+  height: var(--provatia-component-check-size);
+  margin: 0;
+  cursor: pointer;
+}
+
+.provatia-check:is(:disabled, [aria-disabled="true"]) {
+  cursor: not-allowed;
+}

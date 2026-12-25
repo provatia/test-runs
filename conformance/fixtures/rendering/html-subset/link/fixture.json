@@ -1,0 +1,31 @@
+{
+  "title": "A link of content is shown as its text, with its classes",
+  "features": ["I-8"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-8 HTML5 (QTI Subset)",
+      "quote": "Support for all the HTML 5 elements as detailed within the QTI 3.0 Schema."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.1.1 \"href\" Characteristic Description",
+      "quote": "The URL for the hyperlink."
+    }
+  ],
+  "interpretations": ["INT-106"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "id": "mercury-link",
+        "text": "Mercury",
+        "attributes": {
+          "class": "source"
+        }
+      }
+    ]
+  }
+}

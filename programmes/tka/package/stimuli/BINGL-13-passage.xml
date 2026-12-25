@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-stimulus xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="BINGL-13-passage" title="Bahasa Inggris lanjutan" xml:lang="id">
+  <qti-stimulus-body>
+    <div xml:lang="en">
+      <h3>The village library</h3>
+      <p>The village library opens at eight every working day. The building is small, but its shelves are always in good order. Many children come after school to read with their friends. A librarian writes down which books leave and which come back. Each family may borrow three books for two weeks.</p>
+      <p>Volunteers mend the damaged books on Saturday mornings. Last year, a new reading room was built beside the garden. Wide windows fill the room with light until the evening. In the afternoon, a teacher reads stories aloud there. As a result, the number of visitors has grown every month.</p>
+      <p>The village library opens at eight every working day. The building is small, but its shelves are always in good order. Many children come after school to read with their friends. A librarian writes down which books leave and which come back. Each family may borrow three books for two weeks.</p>
+      <p>Volunteers mend the damaged books on Saturday mornings. Last year, a new reading room was built beside the garden. Wide windows fill the room with light until the evening. In the afternoon, a teacher reads stories aloud there. As a result, the number of visitors has grown every month.</p>
+    </div>
+  </qti-stimulus-body>
+</qti-assessment-stimulus>

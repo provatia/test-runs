@@ -1,0 +1,274 @@
+/*
+ * The styles of the components: the parts every interface wears, and here
+ * the layout of what is this interface's alone, every value a token of
+ * @provatia/tokens. A component that the first screens do without has its
+ * styles beside it, which load with it.
+ */
+@import "@provatia/tokens/parts/page.css";
+@import "@provatia/tokens/parts/focus.css";
+@import "@provatia/tokens/parts/frame.css";
+@import "@provatia/tokens/parts/button.css";
+@import "@provatia/tokens/parts/icon.css";
+@import "@provatia/tokens/parts/field.css";
+@import "@provatia/tokens/parts/check.css";
+@import "@provatia/tokens/parts/notice.css";
+@import "@provatia/tokens/parts/floating.css";
+@import "@provatia/tokens/parts/dialog.css";
+@import "@provatia/tokens/parts/highlight.css";
+
+/*
+ * With text at 200%, a word or a name is longer than a line of a phone. It
+ * breaks, and no part gets wider than the page. A part laid out by its
+ * longest word takes `break-word`, with which that word keeps its width.
+ */
+body {
+  margin: 0;
+  background: var(--provatia-semantic-color-surface-default);
+  overflow-wrap: anywhere;
+}
+
+/*
+ * The headings of a screen of the staff interface, each level smaller than
+ * the one it is under, and the last heavier than a field's label, in the
+ * place of the page's, whose h2 is a caption; the screen's own, the h1, is
+ * the page's.
+ */
+h2 {
+  color: var(--provatia-semantic-color-text-default);
+  font-size: var(--provatia-semantic-font-size-question);
+  font-weight: var(--provatia-semantic-font-weight-heading);
+  line-height: var(--provatia-semantic-font-line-height-heading);
+}
+
+h3 {
+  margin: 0;
+  font-size: var(--provatia-semantic-font-size-subheading);
+  font-weight: var(--provatia-semantic-font-weight-heading);
+  line-height: var(--provatia-semantic-font-line-height-heading);
+}
+
+h4 {
+  margin: 0;
+  font-size: var(--provatia-semantic-font-size-minor-heading);
+  font-weight: var(--provatia-semantic-font-weight-heading);
+  line-height: var(--provatia-semantic-font-line-height-heading);
+}
+
+h5 {
+  margin: 0;
+  font-size: var(--provatia-semantic-font-size-body);
+  font-weight: var(--provatia-semantic-font-weight-heading);
+}
+
+/* The box stands at the middle of its label, whose lines stand apart from
+   those of the next. */
+.provatia-choice {
+  display: inline-flex;
+  box-sizing: border-box;
+  align-items: center;
+  align-self: flex-start;
+  position: relative;
+  gap: var(--provatia-semantic-space-inset-control);
+  min-width: var(--provatia-semantic-size-target);
+  min-height: var(--provatia-semantic-size-target);
+  padding-block: calc(var(--provatia-semantic-space-gap-small) / 2);
+  cursor: pointer;
+}
+
+.provatia-choice:has(:disabled) {
+  color: var(--provatia-semantic-color-text-disabled);
+  cursor: not-allowed;
+}
+
+/* Choices of a word or two, as many beside each other as fit. */
+.provatia-choice-row {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--provatia-semantic-space-inset-region);
+}
+
+/* What a choice means, in line with the label beside its box. */
+.provatia-choice ~ .provatia-field-description {
+  display: block;
+  padding-block-end: var(--provatia-semantic-space-gap-small);
+  padding-inline-start: calc(
+    var(--provatia-component-check-size) +
+      var(--provatia-semantic-space-inset-control)
+  );
+}
+
+/* The box of the choice is taller than its text, and room enough above it. */
+.provatia-field > .provatia-choice + .provatia-field-description {
+  margin-block-start: calc(-1 * var(--provatia-semantic-space-gap-small));
+}
+
+/* A text beside a button stands as far from it as in a row. */
+.provatia-file-field-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--provatia-semantic-space-gap-medium);
+}
+
+/* Announced and not shown, as a label whose place says what it is of. */
+.provatia-visually-hidden {
+  position: absolute;
+  width: var(--provatia-semantic-size-border-default);
+  height: var(--provatia-semantic-size-border-default);
+  overflow: hidden;
+  opacity: 0;
+  white-space: nowrap;
+}
+
+.provatia-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--provatia-semantic-space-gap-medium);
+}
+
+/* A list: rows divided by lines, each followed by a press anywhere on it. */
+.provatia-rows {
+  margin: 0;
+  padding: 0;
+  list-style-type: none;
+}
+
+/*
+ * Rows of what was asked for before, with which nothing is done. They fade,
+ * so that a quick answer does not make them blink.
+ */
+.provatia-rows[inert],
+.staff-options[aria-busy="true"] {
+  opacity: 0.4;
+  transition: opacity var(--provatia-semantic-motion-duration-arrival)
+    var(--provatia-semantic-motion-easing-standard);
+}
+
+/*
+ * A row: what stands before the rest, then the rest, whose actions stand
+ * at its end, or under its text where it is too narrow for both, at its
+ * end there too, so that the filled one is the outermost.
+ */
+.provatia-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--provatia-semantic-space-gap-medium);
+  min-height: var(--provatia-semantic-size-target);
+  padding-block: var(--provatia-semantic-space-gap-small);
+}
+
+.provatia-row:has(.provatia-row-note) {
+  padding-block: var(--provatia-semantic-space-inset-control-wide);
+}
+
+.provatia-row + .provatia-row {
+  border-block-start: var(--provatia-semantic-size-border-default) solid
+    var(--provatia-semantic-color-border-subtle);
+}
+
+.provatia-row-body {
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--provatia-semantic-space-gap-small)
+    var(--provatia-semantic-space-gap-medium);
+  min-width: 0;
+}
+
+.provatia-row-text {
+  flex: 1 1 calc(var(--provatia-semantic-size-column) / 2);
+  min-width: 0;
+}
+
+/* What has a value and something to do stays on one line as long as it can. */
+.provatia-row-body:has(.provatia-row-value):has(.provatia-row-actions)
+  > .provatia-row-text {
+  flex-basis: calc(var(--provatia-semantic-size-column) / 4);
+}
+
+.provatia-row-title {
+  font-weight: var(--provatia-semantic-font-weight-strong);
+}
+
+.provatia-row-title > a {
+  color: var(--provatia-semantic-color-text-default);
+  text-decoration-line: none;
+}
+
+/* A row that opens something says so, after what it is called. */
+.provatia-row-title:has(> a)::after {
+  color: var(--provatia-semantic-color-text-muted);
+  content: "\a0›" / "";
+}
+
+.provatia-row-title:has(> a):dir(rtl)::after {
+  content: "\a0‹" / "";
+}
+
+@media (hover: hover) {
+  .provatia-row-title > a:hover {
+    text-decoration-line: underline;
+  }
+}
+
+.provatia-row-note {
+  color: var(--provatia-semantic-color-text-muted);
+  font-size: var(--provatia-semantic-font-size-small);
+}
+
+/* It breaks only where the line is too short for the whole of it. */
+.provatia-row-note > .provatia-highlight {
+  display: inline-block;
+  max-width: 100%;
+}
+
+.provatia-row-value {
+  margin-inline-start: auto;
+  color: var(--provatia-semantic-color-text-muted);
+}
+
+/* Above the link that the rest of the row follows. */
+.provatia-row-note a,
+.provatia-row-actions {
+  position: relative;
+}
+
+.provatia-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin-inline-start: auto;
+  gap: var(--provatia-semantic-space-gap-small);
+}
+
+/* The text of the last button of each line stands at the end of the row. */
+.provatia-row-actions > .provatia-button[data-variant="text"] {
+  margin-inline: 0;
+}
+
+@media (forced-colors: none) {
+  .provatia-row-actions:has(
+    > .provatia-button[data-variant="text"]:last-of-type
+  ) {
+    margin-inline-end: calc(-1 * var(--provatia-semantic-space-inset-control));
+  }
+}
+
+.provatia-button > kbd {
+  padding-inline: var(--provatia-semantic-space-gap-small);
+  border: var(--provatia-semantic-size-border-default) solid;
+  border-radius: var(--provatia-component-check-radius);
+  font: inherit;
+  font-size: var(--provatia-semantic-font-size-small);
+  overflow-wrap: break-word;
+}
+
+/* A key is of no use to a thumb. */
+@media (hover: none) {
+  .provatia-button > kbd {
+    display: none;
+  }
+}

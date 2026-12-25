@@ -1,0 +1,46 @@
+{
+  "title": "A text entry interaction with expected-length of 10 is sized for ten characters and records the text typed",
+  "features": ["Q-20"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.4 QTI 3.0 Interactions, Q-20 Text Entry Interaction"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.4.2.2 Text Interaction",
+      "quote": "A text-entry interaction is an inline-interaction that obtains a simple piece of text from the candidate."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.162.4 \"expected-length\" Characteristic Description",
+      "quote": "A Delivery Engine should use the value of this attribute to set the size of the response box, where applicable."
+    }
+  ],
+  "scenarios": ["player/rendering#Text entry"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "actions": [
+    {
+      "type": "type",
+      "interaction": "RESPONSE",
+      "text": "Olympus Mons"
+    }
+  ],
+  "expect": {
+    "responses": {
+      "RESPONSE": {
+        "base": {
+          "string": "Olympus Mons"
+        }
+      }
+    },
+    "shown": [
+      {
+        "role": "textbox",
+        "characters": 10
+      }
+    ]
+  }
+}

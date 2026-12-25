@@ -1,0 +1,43 @@
+<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1" identifier="planets">
+  <metadata>
+    <schema>QTI Package</schema>
+    <schemaversion>3.0.0</schemaversion>
+  </metadata>
+  <organizations/>
+  <resources>
+    <resource identifier="test" type="imsqti_test_xmlv3p0" href="test.xml">
+      <file href="test.xml"/>
+      <dependency identifierref="mars"/>
+      <dependency identifierref="moons"/>
+    </resource>
+    <resource identifier="moons" type="imsqti_section_xmlv3p0" href="sections/moons.xml">
+      <file href="sections/moons.xml"/>
+      <dependency identifierref="phobos"/>
+      <dependency identifierref="deimos"/>
+    </resource>
+    <resource identifier="mars" type="imsqti_item_xmlv3p0" href="items/mars.xml">
+      <file href="items/mars.xml"/>
+      <dependency identifierref="red-planet"/>
+      <dependency identifierref="half-credit"/>
+      <dependency identifierref="mars-metadata"/>
+    </resource>
+    <resource identifier="phobos" type="imsqti_item_xmlv3p0">
+      <file href="items/phobos.xml"/>
+    </resource>
+    <resource identifier="deimos" type="imsbasiclti_xmlv1p3" href="links/deimos.lti">
+      <file href="links/deimos.lti"/>
+    </resource>
+    <resource identifier="red-planet" type="imsqti_stimulus_xmlv3p0" href="stimuli/red-planet.xml">
+      <file href="stimuli/red-planet.xml"/>
+    </resource>
+    <resource identifier="half-credit" type="imsqti_rptemplate_xmlv3p0" href="rptemplates/half-credit.xml">
+      <file href="rptemplates/half-credit.xml"/>
+    </resource>
+    <resource identifier="score" type="imsqti_outcomes_xmlv3p0" href="outcomes/score.xml">
+      <file href="outcomes/score.xml"/>
+    </resource>
+    <resource identifier="mars-metadata" type="resourcemetadata/xml" href="metadata/mars.lom">
+      <file href="metadata/mars.lom"/>
+    </resource>
+  </resources>
+</manifest>

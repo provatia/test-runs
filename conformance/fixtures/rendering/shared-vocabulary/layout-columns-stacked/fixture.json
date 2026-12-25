@@ -1,0 +1,38 @@
+{
+  "title": "The columns of a layout row take its whole width, one below the other and without their offsets, in a window 600 CSS pixels wide",
+  "features": ["I-20"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-20 QTI Shared CSS Classes"
+    },
+    {
+      "document": "QTI 3 shared vocabulary and CSS classes",
+      "section": "2.11 Layout"
+    }
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "viewportWidth": 600,
+  "expect": {
+    "shown": [
+      {
+        "id": "first",
+        "style": {
+          "float": "none",
+          "width": "384px",
+          "margin-left": "0px"
+        }
+      },
+      {
+        "id": "second",
+        "style": {
+          "float": "none",
+          "width": "384px",
+          "margin-left": "0px"
+        }
+      }
+    ]
+  }
+}

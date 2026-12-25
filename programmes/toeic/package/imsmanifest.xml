@@ -1,0 +1,1257 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqtiv3p0_imscpv1p2_v1p0.xsd"
+    identifier="toeic-package">
+  <metadata>
+    <schema>QTI Package</schema>
+    <schemaversion>3.0.0</schemaversion>
+  </metadata>
+  <organizations/>
+  <resources>
+    <resource identifier="test" type="imsqti_test_xmlv3p0" href="test.xml">
+      <file href="test.xml"/>
+      <dependency identifierref="PHOTOGRAPHS-01"/>
+      <dependency identifierref="PHOTOGRAPHS-02"/>
+      <dependency identifierref="PHOTOGRAPHS-03"/>
+      <dependency identifierref="PHOTOGRAPHS-04"/>
+      <dependency identifierref="PHOTOGRAPHS-05"/>
+      <dependency identifierref="PHOTOGRAPHS-06"/>
+      <dependency identifierref="QUESTION_RESPONSE-01"/>
+      <dependency identifierref="QUESTION_RESPONSE-02"/>
+      <dependency identifierref="QUESTION_RESPONSE-03"/>
+      <dependency identifierref="QUESTION_RESPONSE-04"/>
+      <dependency identifierref="QUESTION_RESPONSE-05"/>
+      <dependency identifierref="QUESTION_RESPONSE-06"/>
+      <dependency identifierref="QUESTION_RESPONSE-07"/>
+      <dependency identifierref="QUESTION_RESPONSE-08"/>
+      <dependency identifierref="QUESTION_RESPONSE-09"/>
+      <dependency identifierref="QUESTION_RESPONSE-10"/>
+      <dependency identifierref="QUESTION_RESPONSE-11"/>
+      <dependency identifierref="QUESTION_RESPONSE-12"/>
+      <dependency identifierref="QUESTION_RESPONSE-13"/>
+      <dependency identifierref="QUESTION_RESPONSE-14"/>
+      <dependency identifierref="QUESTION_RESPONSE-15"/>
+      <dependency identifierref="QUESTION_RESPONSE-16"/>
+      <dependency identifierref="QUESTION_RESPONSE-17"/>
+      <dependency identifierref="QUESTION_RESPONSE-18"/>
+      <dependency identifierref="QUESTION_RESPONSE-19"/>
+      <dependency identifierref="QUESTION_RESPONSE-20"/>
+      <dependency identifierref="QUESTION_RESPONSE-21"/>
+      <dependency identifierref="QUESTION_RESPONSE-22"/>
+      <dependency identifierref="QUESTION_RESPONSE-23"/>
+      <dependency identifierref="QUESTION_RESPONSE-24"/>
+      <dependency identifierref="QUESTION_RESPONSE-25"/>
+      <dependency identifierref="CONVERSATIONS-01"/>
+      <dependency identifierref="CONVERSATIONS-02"/>
+      <dependency identifierref="CONVERSATIONS-03"/>
+      <dependency identifierref="CONVERSATIONS-04"/>
+      <dependency identifierref="CONVERSATIONS-05"/>
+      <dependency identifierref="CONVERSATIONS-06"/>
+      <dependency identifierref="CONVERSATIONS-07"/>
+      <dependency identifierref="CONVERSATIONS-08"/>
+      <dependency identifierref="CONVERSATIONS-09"/>
+      <dependency identifierref="CONVERSATIONS-10"/>
+      <dependency identifierref="CONVERSATIONS-11"/>
+      <dependency identifierref="CONVERSATIONS-12"/>
+      <dependency identifierref="CONVERSATIONS-13"/>
+      <dependency identifierref="CONVERSATIONS-14"/>
+      <dependency identifierref="CONVERSATIONS-15"/>
+      <dependency identifierref="CONVERSATIONS-16"/>
+      <dependency identifierref="CONVERSATIONS-17"/>
+      <dependency identifierref="CONVERSATIONS-18"/>
+      <dependency identifierref="CONVERSATIONS-19"/>
+      <dependency identifierref="CONVERSATIONS-20"/>
+      <dependency identifierref="CONVERSATIONS-21"/>
+      <dependency identifierref="CONVERSATIONS-22"/>
+      <dependency identifierref="CONVERSATIONS-23"/>
+      <dependency identifierref="CONVERSATIONS-24"/>
+      <dependency identifierref="CONVERSATIONS-25"/>
+      <dependency identifierref="CONVERSATIONS-26"/>
+      <dependency identifierref="CONVERSATIONS-27"/>
+      <dependency identifierref="CONVERSATIONS-28"/>
+      <dependency identifierref="CONVERSATIONS-29"/>
+      <dependency identifierref="CONVERSATIONS-30"/>
+      <dependency identifierref="CONVERSATIONS-31"/>
+      <dependency identifierref="CONVERSATIONS-32"/>
+      <dependency identifierref="CONVERSATIONS-33"/>
+      <dependency identifierref="CONVERSATIONS-34"/>
+      <dependency identifierref="CONVERSATIONS-35"/>
+      <dependency identifierref="CONVERSATIONS-36"/>
+      <dependency identifierref="CONVERSATIONS-37"/>
+      <dependency identifierref="CONVERSATIONS-38"/>
+      <dependency identifierref="CONVERSATIONS-39"/>
+      <dependency identifierref="TALKS-01"/>
+      <dependency identifierref="TALKS-02"/>
+      <dependency identifierref="TALKS-03"/>
+      <dependency identifierref="TALKS-04"/>
+      <dependency identifierref="TALKS-05"/>
+      <dependency identifierref="TALKS-06"/>
+      <dependency identifierref="TALKS-07"/>
+      <dependency identifierref="TALKS-08"/>
+      <dependency identifierref="TALKS-09"/>
+      <dependency identifierref="TALKS-10"/>
+      <dependency identifierref="TALKS-11"/>
+      <dependency identifierref="TALKS-12"/>
+      <dependency identifierref="TALKS-13"/>
+      <dependency identifierref="TALKS-14"/>
+      <dependency identifierref="TALKS-15"/>
+      <dependency identifierref="TALKS-16"/>
+      <dependency identifierref="TALKS-17"/>
+      <dependency identifierref="TALKS-18"/>
+      <dependency identifierref="TALKS-19"/>
+      <dependency identifierref="TALKS-20"/>
+      <dependency identifierref="TALKS-21"/>
+      <dependency identifierref="TALKS-22"/>
+      <dependency identifierref="TALKS-23"/>
+      <dependency identifierref="TALKS-24"/>
+      <dependency identifierref="TALKS-25"/>
+      <dependency identifierref="TALKS-26"/>
+      <dependency identifierref="TALKS-27"/>
+      <dependency identifierref="TALKS-28"/>
+      <dependency identifierref="TALKS-29"/>
+      <dependency identifierref="TALKS-30"/>
+      <dependency identifierref="INCOMPLETE_SENTENCES-01"/>
+      <dependency identifierref="INCOMPLETE_SENTENCES-02"/>
+      <dependency identifierref="INCOMPLETE_SENTENCES-03"/>
+      <dependency identifierref="INCOMPLETE_SENTENCES-04"/>
+      <dependency identifierref="INCOMPLETE_SENTENCES-05"/>
+      <dependency identifierref="INCOMPLETE_SENTENCES-06"/>
+      <dependency identifierref="INCOMPLETE_SENTENCES-07"/>
+      <dependency identifierref="INCOMPLETE_SENTENCES-08"/>
+      <dependency identifierref="INCOMPLETE_SENTENCES-09"/>
+      <dependency identifierref="INCOMPLETE_SENTENCES-10"/>
+      <dependency identifierref="INCOMPLETE_SENTENCES-11"/>
+      <dependency identifierref="INCOMPLETE_SENTENCES-12"/>
+      <dependency identifierref="INCOMPLETE_SENTENCES-13"/>
+      <dependency identifierref="INCOMPLETE_SENTENCES-14"/>
+      <dependency identifierref="INCOMPLETE_SENTENCES-15"/>
+      <dependency identifierref="INCOMPLETE_SENTENCES-16"/>
+      <dependency identifierref="INCOMPLETE_SENTENCES-17"/>
+      <dependency identifierref="INCOMPLETE_SENTENCES-18"/>
+      <dependency identifierref="INCOMPLETE_SENTENCES-19"/>
+      <dependency identifierref="INCOMPLETE_SENTENCES-20"/>
+      <dependency identifierref="INCOMPLETE_SENTENCES-21"/>
+      <dependency identifierref="INCOMPLETE_SENTENCES-22"/>
+      <dependency identifierref="INCOMPLETE_SENTENCES-23"/>
+      <dependency identifierref="INCOMPLETE_SENTENCES-24"/>
+      <dependency identifierref="INCOMPLETE_SENTENCES-25"/>
+      <dependency identifierref="INCOMPLETE_SENTENCES-26"/>
+      <dependency identifierref="INCOMPLETE_SENTENCES-27"/>
+      <dependency identifierref="INCOMPLETE_SENTENCES-28"/>
+      <dependency identifierref="INCOMPLETE_SENTENCES-29"/>
+      <dependency identifierref="INCOMPLETE_SENTENCES-30"/>
+      <dependency identifierref="TEXT_COMPLETION-01"/>
+      <dependency identifierref="TEXT_COMPLETION-02"/>
+      <dependency identifierref="TEXT_COMPLETION-03"/>
+      <dependency identifierref="TEXT_COMPLETION-04"/>
+      <dependency identifierref="TEXT_COMPLETION-05"/>
+      <dependency identifierref="TEXT_COMPLETION-06"/>
+      <dependency identifierref="TEXT_COMPLETION-07"/>
+      <dependency identifierref="TEXT_COMPLETION-08"/>
+      <dependency identifierref="TEXT_COMPLETION-09"/>
+      <dependency identifierref="TEXT_COMPLETION-10"/>
+      <dependency identifierref="TEXT_COMPLETION-11"/>
+      <dependency identifierref="TEXT_COMPLETION-12"/>
+      <dependency identifierref="TEXT_COMPLETION-13"/>
+      <dependency identifierref="TEXT_COMPLETION-14"/>
+      <dependency identifierref="TEXT_COMPLETION-15"/>
+      <dependency identifierref="TEXT_COMPLETION-16"/>
+      <dependency identifierref="SINGLE_PASSAGES-01"/>
+      <dependency identifierref="SINGLE_PASSAGES-02"/>
+      <dependency identifierref="SINGLE_PASSAGES-03"/>
+      <dependency identifierref="SINGLE_PASSAGES-04"/>
+      <dependency identifierref="SINGLE_PASSAGES-05"/>
+      <dependency identifierref="SINGLE_PASSAGES-06"/>
+      <dependency identifierref="SINGLE_PASSAGES-07"/>
+      <dependency identifierref="SINGLE_PASSAGES-08"/>
+      <dependency identifierref="SINGLE_PASSAGES-09"/>
+      <dependency identifierref="SINGLE_PASSAGES-10"/>
+      <dependency identifierref="SINGLE_PASSAGES-11"/>
+      <dependency identifierref="SINGLE_PASSAGES-12"/>
+      <dependency identifierref="SINGLE_PASSAGES-13"/>
+      <dependency identifierref="SINGLE_PASSAGES-14"/>
+      <dependency identifierref="SINGLE_PASSAGES-15"/>
+      <dependency identifierref="SINGLE_PASSAGES-16"/>
+      <dependency identifierref="SINGLE_PASSAGES-17"/>
+      <dependency identifierref="SINGLE_PASSAGES-18"/>
+      <dependency identifierref="SINGLE_PASSAGES-19"/>
+      <dependency identifierref="SINGLE_PASSAGES-20"/>
+      <dependency identifierref="SINGLE_PASSAGES-21"/>
+      <dependency identifierref="SINGLE_PASSAGES-22"/>
+      <dependency identifierref="SINGLE_PASSAGES-23"/>
+      <dependency identifierref="SINGLE_PASSAGES-24"/>
+      <dependency identifierref="SINGLE_PASSAGES-25"/>
+      <dependency identifierref="SINGLE_PASSAGES-26"/>
+      <dependency identifierref="SINGLE_PASSAGES-27"/>
+      <dependency identifierref="SINGLE_PASSAGES-28"/>
+      <dependency identifierref="SINGLE_PASSAGES-29"/>
+      <dependency identifierref="MULTIPLE_PASSAGES-01"/>
+      <dependency identifierref="MULTIPLE_PASSAGES-02"/>
+      <dependency identifierref="MULTIPLE_PASSAGES-03"/>
+      <dependency identifierref="MULTIPLE_PASSAGES-04"/>
+      <dependency identifierref="MULTIPLE_PASSAGES-05"/>
+      <dependency identifierref="MULTIPLE_PASSAGES-06"/>
+      <dependency identifierref="MULTIPLE_PASSAGES-07"/>
+      <dependency identifierref="MULTIPLE_PASSAGES-08"/>
+      <dependency identifierref="MULTIPLE_PASSAGES-09"/>
+      <dependency identifierref="MULTIPLE_PASSAGES-10"/>
+      <dependency identifierref="MULTIPLE_PASSAGES-11"/>
+      <dependency identifierref="MULTIPLE_PASSAGES-12"/>
+      <dependency identifierref="MULTIPLE_PASSAGES-13"/>
+      <dependency identifierref="MULTIPLE_PASSAGES-14"/>
+      <dependency identifierref="MULTIPLE_PASSAGES-15"/>
+      <dependency identifierref="MULTIPLE_PASSAGES-16"/>
+      <dependency identifierref="MULTIPLE_PASSAGES-17"/>
+      <dependency identifierref="MULTIPLE_PASSAGES-18"/>
+      <dependency identifierref="MULTIPLE_PASSAGES-19"/>
+      <dependency identifierref="MULTIPLE_PASSAGES-20"/>
+      <dependency identifierref="MULTIPLE_PASSAGES-21"/>
+      <dependency identifierref="MULTIPLE_PASSAGES-22"/>
+      <dependency identifierref="MULTIPLE_PASSAGES-23"/>
+      <dependency identifierref="MULTIPLE_PASSAGES-24"/>
+      <dependency identifierref="MULTIPLE_PASSAGES-25"/>
+      <dependency identifierref="READ_ALOUD-01"/>
+      <dependency identifierref="READ_ALOUD-02"/>
+      <dependency identifierref="PICTURE-01"/>
+      <dependency identifierref="PICTURE-02"/>
+      <dependency identifierref="RESPOND-01"/>
+      <dependency identifierref="RESPOND-02"/>
+      <dependency identifierref="RESPOND-03"/>
+      <dependency identifierref="INFORMATION-01"/>
+      <dependency identifierref="INFORMATION-02"/>
+      <dependency identifierref="INFORMATION-03"/>
+      <dependency identifierref="OPINION-01"/>
+      <dependency identifierref="SENTENCES-01"/>
+      <dependency identifierref="SENTENCES-02"/>
+      <dependency identifierref="SENTENCES-03"/>
+      <dependency identifierref="SENTENCES-04"/>
+      <dependency identifierref="SENTENCES-05"/>
+      <dependency identifierref="EMAIL-01"/>
+      <dependency identifierref="EMAIL-02"/>
+      <dependency identifierref="ESSAY-01"/>
+    </resource>
+    <resource identifier="PHOTOGRAPHS-01" type="imsqti_item_xmlv3p0" href="items/PHOTOGRAPHS-01.xml">
+      <file href="items/PHOTOGRAPHS-01.xml"/>
+      <dependency identifierref="figure"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="PHOTOGRAPHS-02" type="imsqti_item_xmlv3p0" href="items/PHOTOGRAPHS-02.xml">
+      <file href="items/PHOTOGRAPHS-02.xml"/>
+      <dependency identifierref="figure"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="PHOTOGRAPHS-03" type="imsqti_item_xmlv3p0" href="items/PHOTOGRAPHS-03.xml">
+      <file href="items/PHOTOGRAPHS-03.xml"/>
+      <dependency identifierref="figure"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="PHOTOGRAPHS-04" type="imsqti_item_xmlv3p0" href="items/PHOTOGRAPHS-04.xml">
+      <file href="items/PHOTOGRAPHS-04.xml"/>
+      <dependency identifierref="figure"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="PHOTOGRAPHS-05" type="imsqti_item_xmlv3p0" href="items/PHOTOGRAPHS-05.xml">
+      <file href="items/PHOTOGRAPHS-05.xml"/>
+      <dependency identifierref="figure"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="PHOTOGRAPHS-06" type="imsqti_item_xmlv3p0" href="items/PHOTOGRAPHS-06.xml">
+      <file href="items/PHOTOGRAPHS-06.xml"/>
+      <dependency identifierref="figure"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="QUESTION_RESPONSE-01" type="imsqti_item_xmlv3p0" href="items/QUESTION_RESPONSE-01.xml">
+      <file href="items/QUESTION_RESPONSE-01.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="QUESTION_RESPONSE-02" type="imsqti_item_xmlv3p0" href="items/QUESTION_RESPONSE-02.xml">
+      <file href="items/QUESTION_RESPONSE-02.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="QUESTION_RESPONSE-03" type="imsqti_item_xmlv3p0" href="items/QUESTION_RESPONSE-03.xml">
+      <file href="items/QUESTION_RESPONSE-03.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="QUESTION_RESPONSE-04" type="imsqti_item_xmlv3p0" href="items/QUESTION_RESPONSE-04.xml">
+      <file href="items/QUESTION_RESPONSE-04.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="QUESTION_RESPONSE-05" type="imsqti_item_xmlv3p0" href="items/QUESTION_RESPONSE-05.xml">
+      <file href="items/QUESTION_RESPONSE-05.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="QUESTION_RESPONSE-06" type="imsqti_item_xmlv3p0" href="items/QUESTION_RESPONSE-06.xml">
+      <file href="items/QUESTION_RESPONSE-06.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="QUESTION_RESPONSE-07" type="imsqti_item_xmlv3p0" href="items/QUESTION_RESPONSE-07.xml">
+      <file href="items/QUESTION_RESPONSE-07.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="QUESTION_RESPONSE-08" type="imsqti_item_xmlv3p0" href="items/QUESTION_RESPONSE-08.xml">
+      <file href="items/QUESTION_RESPONSE-08.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="QUESTION_RESPONSE-09" type="imsqti_item_xmlv3p0" href="items/QUESTION_RESPONSE-09.xml">
+      <file href="items/QUESTION_RESPONSE-09.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="QUESTION_RESPONSE-10" type="imsqti_item_xmlv3p0" href="items/QUESTION_RESPONSE-10.xml">
+      <file href="items/QUESTION_RESPONSE-10.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="QUESTION_RESPONSE-11" type="imsqti_item_xmlv3p0" href="items/QUESTION_RESPONSE-11.xml">
+      <file href="items/QUESTION_RESPONSE-11.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="QUESTION_RESPONSE-12" type="imsqti_item_xmlv3p0" href="items/QUESTION_RESPONSE-12.xml">
+      <file href="items/QUESTION_RESPONSE-12.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="QUESTION_RESPONSE-13" type="imsqti_item_xmlv3p0" href="items/QUESTION_RESPONSE-13.xml">
+      <file href="items/QUESTION_RESPONSE-13.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="QUESTION_RESPONSE-14" type="imsqti_item_xmlv3p0" href="items/QUESTION_RESPONSE-14.xml">
+      <file href="items/QUESTION_RESPONSE-14.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="QUESTION_RESPONSE-15" type="imsqti_item_xmlv3p0" href="items/QUESTION_RESPONSE-15.xml">
+      <file href="items/QUESTION_RESPONSE-15.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="QUESTION_RESPONSE-16" type="imsqti_item_xmlv3p0" href="items/QUESTION_RESPONSE-16.xml">
+      <file href="items/QUESTION_RESPONSE-16.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="QUESTION_RESPONSE-17" type="imsqti_item_xmlv3p0" href="items/QUESTION_RESPONSE-17.xml">
+      <file href="items/QUESTION_RESPONSE-17.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="QUESTION_RESPONSE-18" type="imsqti_item_xmlv3p0" href="items/QUESTION_RESPONSE-18.xml">
+      <file href="items/QUESTION_RESPONSE-18.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="QUESTION_RESPONSE-19" type="imsqti_item_xmlv3p0" href="items/QUESTION_RESPONSE-19.xml">
+      <file href="items/QUESTION_RESPONSE-19.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="QUESTION_RESPONSE-20" type="imsqti_item_xmlv3p0" href="items/QUESTION_RESPONSE-20.xml">
+      <file href="items/QUESTION_RESPONSE-20.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="QUESTION_RESPONSE-21" type="imsqti_item_xmlv3p0" href="items/QUESTION_RESPONSE-21.xml">
+      <file href="items/QUESTION_RESPONSE-21.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="QUESTION_RESPONSE-22" type="imsqti_item_xmlv3p0" href="items/QUESTION_RESPONSE-22.xml">
+      <file href="items/QUESTION_RESPONSE-22.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="QUESTION_RESPONSE-23" type="imsqti_item_xmlv3p0" href="items/QUESTION_RESPONSE-23.xml">
+      <file href="items/QUESTION_RESPONSE-23.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="QUESTION_RESPONSE-24" type="imsqti_item_xmlv3p0" href="items/QUESTION_RESPONSE-24.xml">
+      <file href="items/QUESTION_RESPONSE-24.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="QUESTION_RESPONSE-25" type="imsqti_item_xmlv3p0" href="items/QUESTION_RESPONSE-25.xml">
+      <file href="items/QUESTION_RESPONSE-25.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="CONVERSATIONS-01" type="imsqti_item_xmlv3p0" href="items/CONVERSATIONS-01.xml">
+      <file href="items/CONVERSATIONS-01.xml"/>
+      <dependency identifierref="CONVERSATIONS-01-recording"/>
+    </resource>
+    <resource identifier="CONVERSATIONS-02" type="imsqti_item_xmlv3p0" href="items/CONVERSATIONS-02.xml">
+      <file href="items/CONVERSATIONS-02.xml"/>
+      <dependency identifierref="CONVERSATIONS-01-recording"/>
+    </resource>
+    <resource identifier="CONVERSATIONS-03" type="imsqti_item_xmlv3p0" href="items/CONVERSATIONS-03.xml">
+      <file href="items/CONVERSATIONS-03.xml"/>
+      <dependency identifierref="CONVERSATIONS-01-recording"/>
+    </resource>
+    <resource identifier="CONVERSATIONS-04" type="imsqti_item_xmlv3p0" href="items/CONVERSATIONS-04.xml">
+      <file href="items/CONVERSATIONS-04.xml"/>
+      <dependency identifierref="CONVERSATIONS-04-recording"/>
+    </resource>
+    <resource identifier="CONVERSATIONS-05" type="imsqti_item_xmlv3p0" href="items/CONVERSATIONS-05.xml">
+      <file href="items/CONVERSATIONS-05.xml"/>
+      <dependency identifierref="CONVERSATIONS-04-recording"/>
+    </resource>
+    <resource identifier="CONVERSATIONS-06" type="imsqti_item_xmlv3p0" href="items/CONVERSATIONS-06.xml">
+      <file href="items/CONVERSATIONS-06.xml"/>
+      <dependency identifierref="CONVERSATIONS-04-recording"/>
+    </resource>
+    <resource identifier="CONVERSATIONS-07" type="imsqti_item_xmlv3p0" href="items/CONVERSATIONS-07.xml">
+      <file href="items/CONVERSATIONS-07.xml"/>
+      <dependency identifierref="CONVERSATIONS-07-recording"/>
+    </resource>
+    <resource identifier="CONVERSATIONS-08" type="imsqti_item_xmlv3p0" href="items/CONVERSATIONS-08.xml">
+      <file href="items/CONVERSATIONS-08.xml"/>
+      <dependency identifierref="CONVERSATIONS-07-recording"/>
+    </resource>
+    <resource identifier="CONVERSATIONS-09" type="imsqti_item_xmlv3p0" href="items/CONVERSATIONS-09.xml">
+      <file href="items/CONVERSATIONS-09.xml"/>
+      <dependency identifierref="CONVERSATIONS-07-recording"/>
+    </resource>
+    <resource identifier="CONVERSATIONS-10" type="imsqti_item_xmlv3p0" href="items/CONVERSATIONS-10.xml">
+      <file href="items/CONVERSATIONS-10.xml"/>
+      <dependency identifierref="CONVERSATIONS-10-recording"/>
+    </resource>
+    <resource identifier="CONVERSATIONS-11" type="imsqti_item_xmlv3p0" href="items/CONVERSATIONS-11.xml">
+      <file href="items/CONVERSATIONS-11.xml"/>
+      <dependency identifierref="CONVERSATIONS-10-recording"/>
+    </resource>
+    <resource identifier="CONVERSATIONS-12" type="imsqti_item_xmlv3p0" href="items/CONVERSATIONS-12.xml">
+      <file href="items/CONVERSATIONS-12.xml"/>
+      <dependency identifierref="CONVERSATIONS-10-recording"/>
+    </resource>
+    <resource identifier="CONVERSATIONS-13" type="imsqti_item_xmlv3p0" href="items/CONVERSATIONS-13.xml">
+      <file href="items/CONVERSATIONS-13.xml"/>
+      <dependency identifierref="CONVERSATIONS-13-recording"/>
+    </resource>
+    <resource identifier="CONVERSATIONS-14" type="imsqti_item_xmlv3p0" href="items/CONVERSATIONS-14.xml">
+      <file href="items/CONVERSATIONS-14.xml"/>
+      <dependency identifierref="CONVERSATIONS-13-recording"/>
+    </resource>
+    <resource identifier="CONVERSATIONS-15" type="imsqti_item_xmlv3p0" href="items/CONVERSATIONS-15.xml">
+      <file href="items/CONVERSATIONS-15.xml"/>
+      <dependency identifierref="CONVERSATIONS-13-recording"/>
+    </resource>
+    <resource identifier="CONVERSATIONS-16" type="imsqti_item_xmlv3p0" href="items/CONVERSATIONS-16.xml">
+      <file href="items/CONVERSATIONS-16.xml"/>
+      <dependency identifierref="CONVERSATIONS-16-recording"/>
+    </resource>
+    <resource identifier="CONVERSATIONS-17" type="imsqti_item_xmlv3p0" href="items/CONVERSATIONS-17.xml">
+      <file href="items/CONVERSATIONS-17.xml"/>
+      <dependency identifierref="CONVERSATIONS-16-recording"/>
+    </resource>
+    <resource identifier="CONVERSATIONS-18" type="imsqti_item_xmlv3p0" href="items/CONVERSATIONS-18.xml">
+      <file href="items/CONVERSATIONS-18.xml"/>
+      <dependency identifierref="CONVERSATIONS-16-recording"/>
+    </resource>
+    <resource identifier="CONVERSATIONS-19" type="imsqti_item_xmlv3p0" href="items/CONVERSATIONS-19.xml">
+      <file href="items/CONVERSATIONS-19.xml"/>
+      <dependency identifierref="CONVERSATIONS-19-recording"/>
+    </resource>
+    <resource identifier="CONVERSATIONS-20" type="imsqti_item_xmlv3p0" href="items/CONVERSATIONS-20.xml">
+      <file href="items/CONVERSATIONS-20.xml"/>
+      <dependency identifierref="CONVERSATIONS-19-recording"/>
+    </resource>
+    <resource identifier="CONVERSATIONS-21" type="imsqti_item_xmlv3p0" href="items/CONVERSATIONS-21.xml">
+      <file href="items/CONVERSATIONS-21.xml"/>
+      <dependency identifierref="CONVERSATIONS-19-recording"/>
+    </resource>
+    <resource identifier="CONVERSATIONS-22" type="imsqti_item_xmlv3p0" href="items/CONVERSATIONS-22.xml">
+      <file href="items/CONVERSATIONS-22.xml"/>
+      <dependency identifierref="CONVERSATIONS-22-recording"/>
+    </resource>
+    <resource identifier="CONVERSATIONS-23" type="imsqti_item_xmlv3p0" href="items/CONVERSATIONS-23.xml">
+      <file href="items/CONVERSATIONS-23.xml"/>
+      <dependency identifierref="CONVERSATIONS-22-recording"/>
+    </resource>
+    <resource identifier="CONVERSATIONS-24" type="imsqti_item_xmlv3p0" href="items/CONVERSATIONS-24.xml">
+      <file href="items/CONVERSATIONS-24.xml"/>
+      <dependency identifierref="CONVERSATIONS-22-recording"/>
+    </resource>
+    <resource identifier="CONVERSATIONS-25" type="imsqti_item_xmlv3p0" href="items/CONVERSATIONS-25.xml">
+      <file href="items/CONVERSATIONS-25.xml"/>
+      <dependency identifierref="CONVERSATIONS-25-recording"/>
+    </resource>
+    <resource identifier="CONVERSATIONS-26" type="imsqti_item_xmlv3p0" href="items/CONVERSATIONS-26.xml">
+      <file href="items/CONVERSATIONS-26.xml"/>
+      <dependency identifierref="CONVERSATIONS-25-recording"/>
+    </resource>
+    <resource identifier="CONVERSATIONS-27" type="imsqti_item_xmlv3p0" href="items/CONVERSATIONS-27.xml">
+      <file href="items/CONVERSATIONS-27.xml"/>
+      <dependency identifierref="CONVERSATIONS-25-recording"/>
+    </resource>
+    <resource identifier="CONVERSATIONS-28" type="imsqti_item_xmlv3p0" href="items/CONVERSATIONS-28.xml">
+      <file href="items/CONVERSATIONS-28.xml"/>
+      <dependency identifierref="CONVERSATIONS-28-recording"/>
+    </resource>
+    <resource identifier="CONVERSATIONS-29" type="imsqti_item_xmlv3p0" href="items/CONVERSATIONS-29.xml">
+      <file href="items/CONVERSATIONS-29.xml"/>
+      <dependency identifierref="CONVERSATIONS-28-recording"/>
+    </resource>
+    <resource identifier="CONVERSATIONS-30" type="imsqti_item_xmlv3p0" href="items/CONVERSATIONS-30.xml">
+      <file href="items/CONVERSATIONS-30.xml"/>
+      <dependency identifierref="CONVERSATIONS-28-recording"/>
+    </resource>
+    <resource identifier="CONVERSATIONS-31" type="imsqti_item_xmlv3p0" href="items/CONVERSATIONS-31.xml">
+      <file href="items/CONVERSATIONS-31.xml"/>
+      <dependency identifierref="CONVERSATIONS-31-recording"/>
+    </resource>
+    <resource identifier="CONVERSATIONS-32" type="imsqti_item_xmlv3p0" href="items/CONVERSATIONS-32.xml">
+      <file href="items/CONVERSATIONS-32.xml"/>
+      <dependency identifierref="CONVERSATIONS-31-recording"/>
+    </resource>
+    <resource identifier="CONVERSATIONS-33" type="imsqti_item_xmlv3p0" href="items/CONVERSATIONS-33.xml">
+      <file href="items/CONVERSATIONS-33.xml"/>
+      <dependency identifierref="CONVERSATIONS-31-recording"/>
+    </resource>
+    <resource identifier="CONVERSATIONS-34" type="imsqti_item_xmlv3p0" href="items/CONVERSATIONS-34.xml">
+      <file href="items/CONVERSATIONS-34.xml"/>
+      <dependency identifierref="CONVERSATIONS-34-recording"/>
+    </resource>
+    <resource identifier="CONVERSATIONS-35" type="imsqti_item_xmlv3p0" href="items/CONVERSATIONS-35.xml">
+      <file href="items/CONVERSATIONS-35.xml"/>
+      <dependency identifierref="CONVERSATIONS-34-recording"/>
+    </resource>
+    <resource identifier="CONVERSATIONS-36" type="imsqti_item_xmlv3p0" href="items/CONVERSATIONS-36.xml">
+      <file href="items/CONVERSATIONS-36.xml"/>
+      <dependency identifierref="CONVERSATIONS-34-recording"/>
+    </resource>
+    <resource identifier="CONVERSATIONS-37" type="imsqti_item_xmlv3p0" href="items/CONVERSATIONS-37.xml">
+      <file href="items/CONVERSATIONS-37.xml"/>
+      <dependency identifierref="CONVERSATIONS-37-recording"/>
+    </resource>
+    <resource identifier="CONVERSATIONS-38" type="imsqti_item_xmlv3p0" href="items/CONVERSATIONS-38.xml">
+      <file href="items/CONVERSATIONS-38.xml"/>
+      <dependency identifierref="CONVERSATIONS-37-recording"/>
+    </resource>
+    <resource identifier="CONVERSATIONS-39" type="imsqti_item_xmlv3p0" href="items/CONVERSATIONS-39.xml">
+      <file href="items/CONVERSATIONS-39.xml"/>
+      <dependency identifierref="CONVERSATIONS-37-recording"/>
+    </resource>
+    <resource identifier="TALKS-01" type="imsqti_item_xmlv3p0" href="items/TALKS-01.xml">
+      <file href="items/TALKS-01.xml"/>
+      <dependency identifierref="TALKS-01-recording"/>
+    </resource>
+    <resource identifier="TALKS-02" type="imsqti_item_xmlv3p0" href="items/TALKS-02.xml">
+      <file href="items/TALKS-02.xml"/>
+      <dependency identifierref="TALKS-01-recording"/>
+    </resource>
+    <resource identifier="TALKS-03" type="imsqti_item_xmlv3p0" href="items/TALKS-03.xml">
+      <file href="items/TALKS-03.xml"/>
+      <dependency identifierref="TALKS-01-recording"/>
+    </resource>
+    <resource identifier="TALKS-04" type="imsqti_item_xmlv3p0" href="items/TALKS-04.xml">
+      <file href="items/TALKS-04.xml"/>
+      <dependency identifierref="TALKS-04-recording"/>
+    </resource>
+    <resource identifier="TALKS-05" type="imsqti_item_xmlv3p0" href="items/TALKS-05.xml">
+      <file href="items/TALKS-05.xml"/>
+      <dependency identifierref="TALKS-04-recording"/>
+    </resource>
+    <resource identifier="TALKS-06" type="imsqti_item_xmlv3p0" href="items/TALKS-06.xml">
+      <file href="items/TALKS-06.xml"/>
+      <dependency identifierref="TALKS-04-recording"/>
+    </resource>
+    <resource identifier="TALKS-07" type="imsqti_item_xmlv3p0" href="items/TALKS-07.xml">
+      <file href="items/TALKS-07.xml"/>
+      <dependency identifierref="TALKS-07-recording"/>
+    </resource>
+    <resource identifier="TALKS-08" type="imsqti_item_xmlv3p0" href="items/TALKS-08.xml">
+      <file href="items/TALKS-08.xml"/>
+      <dependency identifierref="TALKS-07-recording"/>
+    </resource>
+    <resource identifier="TALKS-09" type="imsqti_item_xmlv3p0" href="items/TALKS-09.xml">
+      <file href="items/TALKS-09.xml"/>
+      <dependency identifierref="TALKS-07-recording"/>
+    </resource>
+    <resource identifier="TALKS-10" type="imsqti_item_xmlv3p0" href="items/TALKS-10.xml">
+      <file href="items/TALKS-10.xml"/>
+      <dependency identifierref="TALKS-10-recording"/>
+    </resource>
+    <resource identifier="TALKS-11" type="imsqti_item_xmlv3p0" href="items/TALKS-11.xml">
+      <file href="items/TALKS-11.xml"/>
+      <dependency identifierref="TALKS-10-recording"/>
+    </resource>
+    <resource identifier="TALKS-12" type="imsqti_item_xmlv3p0" href="items/TALKS-12.xml">
+      <file href="items/TALKS-12.xml"/>
+      <dependency identifierref="TALKS-10-recording"/>
+    </resource>
+    <resource identifier="TALKS-13" type="imsqti_item_xmlv3p0" href="items/TALKS-13.xml">
+      <file href="items/TALKS-13.xml"/>
+      <dependency identifierref="TALKS-13-recording"/>
+    </resource>
+    <resource identifier="TALKS-14" type="imsqti_item_xmlv3p0" href="items/TALKS-14.xml">
+      <file href="items/TALKS-14.xml"/>
+      <dependency identifierref="TALKS-13-recording"/>
+    </resource>
+    <resource identifier="TALKS-15" type="imsqti_item_xmlv3p0" href="items/TALKS-15.xml">
+      <file href="items/TALKS-15.xml"/>
+      <dependency identifierref="TALKS-13-recording"/>
+    </resource>
+    <resource identifier="TALKS-16" type="imsqti_item_xmlv3p0" href="items/TALKS-16.xml">
+      <file href="items/TALKS-16.xml"/>
+      <dependency identifierref="TALKS-16-recording"/>
+    </resource>
+    <resource identifier="TALKS-17" type="imsqti_item_xmlv3p0" href="items/TALKS-17.xml">
+      <file href="items/TALKS-17.xml"/>
+      <dependency identifierref="TALKS-16-recording"/>
+    </resource>
+    <resource identifier="TALKS-18" type="imsqti_item_xmlv3p0" href="items/TALKS-18.xml">
+      <file href="items/TALKS-18.xml"/>
+      <dependency identifierref="TALKS-16-recording"/>
+    </resource>
+    <resource identifier="TALKS-19" type="imsqti_item_xmlv3p0" href="items/TALKS-19.xml">
+      <file href="items/TALKS-19.xml"/>
+      <dependency identifierref="TALKS-19-recording"/>
+    </resource>
+    <resource identifier="TALKS-20" type="imsqti_item_xmlv3p0" href="items/TALKS-20.xml">
+      <file href="items/TALKS-20.xml"/>
+      <dependency identifierref="TALKS-19-recording"/>
+    </resource>
+    <resource identifier="TALKS-21" type="imsqti_item_xmlv3p0" href="items/TALKS-21.xml">
+      <file href="items/TALKS-21.xml"/>
+      <dependency identifierref="TALKS-19-recording"/>
+    </resource>
+    <resource identifier="TALKS-22" type="imsqti_item_xmlv3p0" href="items/TALKS-22.xml">
+      <file href="items/TALKS-22.xml"/>
+      <dependency identifierref="TALKS-22-recording"/>
+    </resource>
+    <resource identifier="TALKS-23" type="imsqti_item_xmlv3p0" href="items/TALKS-23.xml">
+      <file href="items/TALKS-23.xml"/>
+      <dependency identifierref="TALKS-22-recording"/>
+    </resource>
+    <resource identifier="TALKS-24" type="imsqti_item_xmlv3p0" href="items/TALKS-24.xml">
+      <file href="items/TALKS-24.xml"/>
+      <dependency identifierref="TALKS-22-recording"/>
+    </resource>
+    <resource identifier="TALKS-25" type="imsqti_item_xmlv3p0" href="items/TALKS-25.xml">
+      <file href="items/TALKS-25.xml"/>
+      <dependency identifierref="TALKS-25-recording"/>
+    </resource>
+    <resource identifier="TALKS-26" type="imsqti_item_xmlv3p0" href="items/TALKS-26.xml">
+      <file href="items/TALKS-26.xml"/>
+      <dependency identifierref="TALKS-25-recording"/>
+    </resource>
+    <resource identifier="TALKS-27" type="imsqti_item_xmlv3p0" href="items/TALKS-27.xml">
+      <file href="items/TALKS-27.xml"/>
+      <dependency identifierref="TALKS-25-recording"/>
+    </resource>
+    <resource identifier="TALKS-28" type="imsqti_item_xmlv3p0" href="items/TALKS-28.xml">
+      <file href="items/TALKS-28.xml"/>
+      <dependency identifierref="TALKS-28-recording"/>
+    </resource>
+    <resource identifier="TALKS-29" type="imsqti_item_xmlv3p0" href="items/TALKS-29.xml">
+      <file href="items/TALKS-29.xml"/>
+      <dependency identifierref="TALKS-28-recording"/>
+    </resource>
+    <resource identifier="TALKS-30" type="imsqti_item_xmlv3p0" href="items/TALKS-30.xml">
+      <file href="items/TALKS-30.xml"/>
+      <dependency identifierref="TALKS-28-recording"/>
+    </resource>
+    <resource identifier="INCOMPLETE_SENTENCES-01" type="imsqti_item_xmlv3p0" href="items/INCOMPLETE_SENTENCES-01.xml">
+      <file href="items/INCOMPLETE_SENTENCES-01.xml"/>
+    </resource>
+    <resource identifier="INCOMPLETE_SENTENCES-02" type="imsqti_item_xmlv3p0" href="items/INCOMPLETE_SENTENCES-02.xml">
+      <file href="items/INCOMPLETE_SENTENCES-02.xml"/>
+    </resource>
+    <resource identifier="INCOMPLETE_SENTENCES-03" type="imsqti_item_xmlv3p0" href="items/INCOMPLETE_SENTENCES-03.xml">
+      <file href="items/INCOMPLETE_SENTENCES-03.xml"/>
+    </resource>
+    <resource identifier="INCOMPLETE_SENTENCES-04" type="imsqti_item_xmlv3p0" href="items/INCOMPLETE_SENTENCES-04.xml">
+      <file href="items/INCOMPLETE_SENTENCES-04.xml"/>
+    </resource>
+    <resource identifier="INCOMPLETE_SENTENCES-05" type="imsqti_item_xmlv3p0" href="items/INCOMPLETE_SENTENCES-05.xml">
+      <file href="items/INCOMPLETE_SENTENCES-05.xml"/>
+    </resource>
+    <resource identifier="INCOMPLETE_SENTENCES-06" type="imsqti_item_xmlv3p0" href="items/INCOMPLETE_SENTENCES-06.xml">
+      <file href="items/INCOMPLETE_SENTENCES-06.xml"/>
+    </resource>
+    <resource identifier="INCOMPLETE_SENTENCES-07" type="imsqti_item_xmlv3p0" href="items/INCOMPLETE_SENTENCES-07.xml">
+      <file href="items/INCOMPLETE_SENTENCES-07.xml"/>
+    </resource>
+    <resource identifier="INCOMPLETE_SENTENCES-08" type="imsqti_item_xmlv3p0" href="items/INCOMPLETE_SENTENCES-08.xml">
+      <file href="items/INCOMPLETE_SENTENCES-08.xml"/>
+    </resource>
+    <resource identifier="INCOMPLETE_SENTENCES-09" type="imsqti_item_xmlv3p0" href="items/INCOMPLETE_SENTENCES-09.xml">
+      <file href="items/INCOMPLETE_SENTENCES-09.xml"/>
+    </resource>
+    <resource identifier="INCOMPLETE_SENTENCES-10" type="imsqti_item_xmlv3p0" href="items/INCOMPLETE_SENTENCES-10.xml">
+      <file href="items/INCOMPLETE_SENTENCES-10.xml"/>
+    </resource>
+    <resource identifier="INCOMPLETE_SENTENCES-11" type="imsqti_item_xmlv3p0" href="items/INCOMPLETE_SENTENCES-11.xml">
+      <file href="items/INCOMPLETE_SENTENCES-11.xml"/>
+    </resource>
+    <resource identifier="INCOMPLETE_SENTENCES-12" type="imsqti_item_xmlv3p0" href="items/INCOMPLETE_SENTENCES-12.xml">
+      <file href="items/INCOMPLETE_SENTENCES-12.xml"/>
+    </resource>
+    <resource identifier="INCOMPLETE_SENTENCES-13" type="imsqti_item_xmlv3p0" href="items/INCOMPLETE_SENTENCES-13.xml">
+      <file href="items/INCOMPLETE_SENTENCES-13.xml"/>
+    </resource>
+    <resource identifier="INCOMPLETE_SENTENCES-14" type="imsqti_item_xmlv3p0" href="items/INCOMPLETE_SENTENCES-14.xml">
+      <file href="items/INCOMPLETE_SENTENCES-14.xml"/>
+    </resource>
+    <resource identifier="INCOMPLETE_SENTENCES-15" type="imsqti_item_xmlv3p0" href="items/INCOMPLETE_SENTENCES-15.xml">
+      <file href="items/INCOMPLETE_SENTENCES-15.xml"/>
+    </resource>
+    <resource identifier="INCOMPLETE_SENTENCES-16" type="imsqti_item_xmlv3p0" href="items/INCOMPLETE_SENTENCES-16.xml">
+      <file href="items/INCOMPLETE_SENTENCES-16.xml"/>
+    </resource>
+    <resource identifier="INCOMPLETE_SENTENCES-17" type="imsqti_item_xmlv3p0" href="items/INCOMPLETE_SENTENCES-17.xml">
+      <file href="items/INCOMPLETE_SENTENCES-17.xml"/>
+    </resource>
+    <resource identifier="INCOMPLETE_SENTENCES-18" type="imsqti_item_xmlv3p0" href="items/INCOMPLETE_SENTENCES-18.xml">
+      <file href="items/INCOMPLETE_SENTENCES-18.xml"/>
+    </resource>
+    <resource identifier="INCOMPLETE_SENTENCES-19" type="imsqti_item_xmlv3p0" href="items/INCOMPLETE_SENTENCES-19.xml">
+      <file href="items/INCOMPLETE_SENTENCES-19.xml"/>
+    </resource>
+    <resource identifier="INCOMPLETE_SENTENCES-20" type="imsqti_item_xmlv3p0" href="items/INCOMPLETE_SENTENCES-20.xml">
+      <file href="items/INCOMPLETE_SENTENCES-20.xml"/>
+    </resource>
+    <resource identifier="INCOMPLETE_SENTENCES-21" type="imsqti_item_xmlv3p0" href="items/INCOMPLETE_SENTENCES-21.xml">
+      <file href="items/INCOMPLETE_SENTENCES-21.xml"/>
+    </resource>
+    <resource identifier="INCOMPLETE_SENTENCES-22" type="imsqti_item_xmlv3p0" href="items/INCOMPLETE_SENTENCES-22.xml">
+      <file href="items/INCOMPLETE_SENTENCES-22.xml"/>
+    </resource>
+    <resource identifier="INCOMPLETE_SENTENCES-23" type="imsqti_item_xmlv3p0" href="items/INCOMPLETE_SENTENCES-23.xml">
+      <file href="items/INCOMPLETE_SENTENCES-23.xml"/>
+    </resource>
+    <resource identifier="INCOMPLETE_SENTENCES-24" type="imsqti_item_xmlv3p0" href="items/INCOMPLETE_SENTENCES-24.xml">
+      <file href="items/INCOMPLETE_SENTENCES-24.xml"/>
+    </resource>
+    <resource identifier="INCOMPLETE_SENTENCES-25" type="imsqti_item_xmlv3p0" href="items/INCOMPLETE_SENTENCES-25.xml">
+      <file href="items/INCOMPLETE_SENTENCES-25.xml"/>
+    </resource>
+    <resource identifier="INCOMPLETE_SENTENCES-26" type="imsqti_item_xmlv3p0" href="items/INCOMPLETE_SENTENCES-26.xml">
+      <file href="items/INCOMPLETE_SENTENCES-26.xml"/>
+    </resource>
+    <resource identifier="INCOMPLETE_SENTENCES-27" type="imsqti_item_xmlv3p0" href="items/INCOMPLETE_SENTENCES-27.xml">
+      <file href="items/INCOMPLETE_SENTENCES-27.xml"/>
+    </resource>
+    <resource identifier="INCOMPLETE_SENTENCES-28" type="imsqti_item_xmlv3p0" href="items/INCOMPLETE_SENTENCES-28.xml">
+      <file href="items/INCOMPLETE_SENTENCES-28.xml"/>
+    </resource>
+    <resource identifier="INCOMPLETE_SENTENCES-29" type="imsqti_item_xmlv3p0" href="items/INCOMPLETE_SENTENCES-29.xml">
+      <file href="items/INCOMPLETE_SENTENCES-29.xml"/>
+    </resource>
+    <resource identifier="INCOMPLETE_SENTENCES-30" type="imsqti_item_xmlv3p0" href="items/INCOMPLETE_SENTENCES-30.xml">
+      <file href="items/INCOMPLETE_SENTENCES-30.xml"/>
+    </resource>
+    <resource identifier="TEXT_COMPLETION-01" type="imsqti_item_xmlv3p0" href="items/TEXT_COMPLETION-01.xml">
+      <file href="items/TEXT_COMPLETION-01.xml"/>
+      <dependency identifierref="TEXT_COMPLETION-01-passage"/>
+    </resource>
+    <resource identifier="TEXT_COMPLETION-02" type="imsqti_item_xmlv3p0" href="items/TEXT_COMPLETION-02.xml">
+      <file href="items/TEXT_COMPLETION-02.xml"/>
+      <dependency identifierref="TEXT_COMPLETION-01-passage"/>
+    </resource>
+    <resource identifier="TEXT_COMPLETION-03" type="imsqti_item_xmlv3p0" href="items/TEXT_COMPLETION-03.xml">
+      <file href="items/TEXT_COMPLETION-03.xml"/>
+      <dependency identifierref="TEXT_COMPLETION-01-passage"/>
+    </resource>
+    <resource identifier="TEXT_COMPLETION-04" type="imsqti_item_xmlv3p0" href="items/TEXT_COMPLETION-04.xml">
+      <file href="items/TEXT_COMPLETION-04.xml"/>
+      <dependency identifierref="TEXT_COMPLETION-01-passage"/>
+    </resource>
+    <resource identifier="TEXT_COMPLETION-05" type="imsqti_item_xmlv3p0" href="items/TEXT_COMPLETION-05.xml">
+      <file href="items/TEXT_COMPLETION-05.xml"/>
+      <dependency identifierref="TEXT_COMPLETION-05-passage"/>
+    </resource>
+    <resource identifier="TEXT_COMPLETION-06" type="imsqti_item_xmlv3p0" href="items/TEXT_COMPLETION-06.xml">
+      <file href="items/TEXT_COMPLETION-06.xml"/>
+      <dependency identifierref="TEXT_COMPLETION-05-passage"/>
+    </resource>
+    <resource identifier="TEXT_COMPLETION-07" type="imsqti_item_xmlv3p0" href="items/TEXT_COMPLETION-07.xml">
+      <file href="items/TEXT_COMPLETION-07.xml"/>
+      <dependency identifierref="TEXT_COMPLETION-05-passage"/>
+    </resource>
+    <resource identifier="TEXT_COMPLETION-08" type="imsqti_item_xmlv3p0" href="items/TEXT_COMPLETION-08.xml">
+      <file href="items/TEXT_COMPLETION-08.xml"/>
+      <dependency identifierref="TEXT_COMPLETION-05-passage"/>
+    </resource>
+    <resource identifier="TEXT_COMPLETION-09" type="imsqti_item_xmlv3p0" href="items/TEXT_COMPLETION-09.xml">
+      <file href="items/TEXT_COMPLETION-09.xml"/>
+      <dependency identifierref="TEXT_COMPLETION-09-passage"/>
+    </resource>
+    <resource identifier="TEXT_COMPLETION-10" type="imsqti_item_xmlv3p0" href="items/TEXT_COMPLETION-10.xml">
+      <file href="items/TEXT_COMPLETION-10.xml"/>
+      <dependency identifierref="TEXT_COMPLETION-09-passage"/>
+    </resource>
+    <resource identifier="TEXT_COMPLETION-11" type="imsqti_item_xmlv3p0" href="items/TEXT_COMPLETION-11.xml">
+      <file href="items/TEXT_COMPLETION-11.xml"/>
+      <dependency identifierref="TEXT_COMPLETION-09-passage"/>
+    </resource>
+    <resource identifier="TEXT_COMPLETION-12" type="imsqti_item_xmlv3p0" href="items/TEXT_COMPLETION-12.xml">
+      <file href="items/TEXT_COMPLETION-12.xml"/>
+      <dependency identifierref="TEXT_COMPLETION-09-passage"/>
+    </resource>
+    <resource identifier="TEXT_COMPLETION-13" type="imsqti_item_xmlv3p0" href="items/TEXT_COMPLETION-13.xml">
+      <file href="items/TEXT_COMPLETION-13.xml"/>
+      <dependency identifierref="TEXT_COMPLETION-13-passage"/>
+    </resource>
+    <resource identifier="TEXT_COMPLETION-14" type="imsqti_item_xmlv3p0" href="items/TEXT_COMPLETION-14.xml">
+      <file href="items/TEXT_COMPLETION-14.xml"/>
+      <dependency identifierref="TEXT_COMPLETION-13-passage"/>
+    </resource>
+    <resource identifier="TEXT_COMPLETION-15" type="imsqti_item_xmlv3p0" href="items/TEXT_COMPLETION-15.xml">
+      <file href="items/TEXT_COMPLETION-15.xml"/>
+      <dependency identifierref="TEXT_COMPLETION-13-passage"/>
+    </resource>
+    <resource identifier="TEXT_COMPLETION-16" type="imsqti_item_xmlv3p0" href="items/TEXT_COMPLETION-16.xml">
+      <file href="items/TEXT_COMPLETION-16.xml"/>
+      <dependency identifierref="TEXT_COMPLETION-13-passage"/>
+    </resource>
+    <resource identifier="SINGLE_PASSAGES-01" type="imsqti_item_xmlv3p0" href="items/SINGLE_PASSAGES-01.xml">
+      <file href="items/SINGLE_PASSAGES-01.xml"/>
+      <dependency identifierref="SINGLE_PASSAGES-01-passage"/>
+    </resource>
+    <resource identifier="SINGLE_PASSAGES-02" type="imsqti_item_xmlv3p0" href="items/SINGLE_PASSAGES-02.xml">
+      <file href="items/SINGLE_PASSAGES-02.xml"/>
+      <dependency identifierref="SINGLE_PASSAGES-01-passage"/>
+    </resource>
+    <resource identifier="SINGLE_PASSAGES-03" type="imsqti_item_xmlv3p0" href="items/SINGLE_PASSAGES-03.xml">
+      <file href="items/SINGLE_PASSAGES-03.xml"/>
+      <dependency identifierref="SINGLE_PASSAGES-03-passage"/>
+    </resource>
+    <resource identifier="SINGLE_PASSAGES-04" type="imsqti_item_xmlv3p0" href="items/SINGLE_PASSAGES-04.xml">
+      <file href="items/SINGLE_PASSAGES-04.xml"/>
+      <dependency identifierref="SINGLE_PASSAGES-03-passage"/>
+    </resource>
+    <resource identifier="SINGLE_PASSAGES-05" type="imsqti_item_xmlv3p0" href="items/SINGLE_PASSAGES-05.xml">
+      <file href="items/SINGLE_PASSAGES-05.xml"/>
+      <dependency identifierref="SINGLE_PASSAGES-05-passage"/>
+    </resource>
+    <resource identifier="SINGLE_PASSAGES-06" type="imsqti_item_xmlv3p0" href="items/SINGLE_PASSAGES-06.xml">
+      <file href="items/SINGLE_PASSAGES-06.xml"/>
+      <dependency identifierref="SINGLE_PASSAGES-05-passage"/>
+    </resource>
+    <resource identifier="SINGLE_PASSAGES-07" type="imsqti_item_xmlv3p0" href="items/SINGLE_PASSAGES-07.xml">
+      <file href="items/SINGLE_PASSAGES-07.xml"/>
+      <dependency identifierref="SINGLE_PASSAGES-07-passage"/>
+    </resource>
+    <resource identifier="SINGLE_PASSAGES-08" type="imsqti_item_xmlv3p0" href="items/SINGLE_PASSAGES-08.xml">
+      <file href="items/SINGLE_PASSAGES-08.xml"/>
+      <dependency identifierref="SINGLE_PASSAGES-07-passage"/>
+    </resource>
+    <resource identifier="SINGLE_PASSAGES-09" type="imsqti_item_xmlv3p0" href="items/SINGLE_PASSAGES-09.xml">
+      <file href="items/SINGLE_PASSAGES-09.xml"/>
+      <dependency identifierref="SINGLE_PASSAGES-09-passage"/>
+    </resource>
+    <resource identifier="SINGLE_PASSAGES-10" type="imsqti_item_xmlv3p0" href="items/SINGLE_PASSAGES-10.xml">
+      <file href="items/SINGLE_PASSAGES-10.xml"/>
+      <dependency identifierref="SINGLE_PASSAGES-09-passage"/>
+    </resource>
+    <resource identifier="SINGLE_PASSAGES-11" type="imsqti_item_xmlv3p0" href="items/SINGLE_PASSAGES-11.xml">
+      <file href="items/SINGLE_PASSAGES-11.xml"/>
+      <dependency identifierref="SINGLE_PASSAGES-09-passage"/>
+    </resource>
+    <resource identifier="SINGLE_PASSAGES-12" type="imsqti_item_xmlv3p0" href="items/SINGLE_PASSAGES-12.xml">
+      <file href="items/SINGLE_PASSAGES-12.xml"/>
+      <dependency identifierref="SINGLE_PASSAGES-12-passage"/>
+    </resource>
+    <resource identifier="SINGLE_PASSAGES-13" type="imsqti_item_xmlv3p0" href="items/SINGLE_PASSAGES-13.xml">
+      <file href="items/SINGLE_PASSAGES-13.xml"/>
+      <dependency identifierref="SINGLE_PASSAGES-12-passage"/>
+    </resource>
+    <resource identifier="SINGLE_PASSAGES-14" type="imsqti_item_xmlv3p0" href="items/SINGLE_PASSAGES-14.xml">
+      <file href="items/SINGLE_PASSAGES-14.xml"/>
+      <dependency identifierref="SINGLE_PASSAGES-12-passage"/>
+    </resource>
+    <resource identifier="SINGLE_PASSAGES-15" type="imsqti_item_xmlv3p0" href="items/SINGLE_PASSAGES-15.xml">
+      <file href="items/SINGLE_PASSAGES-15.xml"/>
+      <dependency identifierref="SINGLE_PASSAGES-15-passage"/>
+    </resource>
+    <resource identifier="SINGLE_PASSAGES-16" type="imsqti_item_xmlv3p0" href="items/SINGLE_PASSAGES-16.xml">
+      <file href="items/SINGLE_PASSAGES-16.xml"/>
+      <dependency identifierref="SINGLE_PASSAGES-15-passage"/>
+    </resource>
+    <resource identifier="SINGLE_PASSAGES-17" type="imsqti_item_xmlv3p0" href="items/SINGLE_PASSAGES-17.xml">
+      <file href="items/SINGLE_PASSAGES-17.xml"/>
+      <dependency identifierref="SINGLE_PASSAGES-15-passage"/>
+    </resource>
+    <resource identifier="SINGLE_PASSAGES-18" type="imsqti_item_xmlv3p0" href="items/SINGLE_PASSAGES-18.xml">
+      <file href="items/SINGLE_PASSAGES-18.xml"/>
+      <dependency identifierref="SINGLE_PASSAGES-18-passage"/>
+    </resource>
+    <resource identifier="SINGLE_PASSAGES-19" type="imsqti_item_xmlv3p0" href="items/SINGLE_PASSAGES-19.xml">
+      <file href="items/SINGLE_PASSAGES-19.xml"/>
+      <dependency identifierref="SINGLE_PASSAGES-18-passage"/>
+    </resource>
+    <resource identifier="SINGLE_PASSAGES-20" type="imsqti_item_xmlv3p0" href="items/SINGLE_PASSAGES-20.xml">
+      <file href="items/SINGLE_PASSAGES-20.xml"/>
+      <dependency identifierref="SINGLE_PASSAGES-18-passage"/>
+    </resource>
+    <resource identifier="SINGLE_PASSAGES-21" type="imsqti_item_xmlv3p0" href="items/SINGLE_PASSAGES-21.xml">
+      <file href="items/SINGLE_PASSAGES-21.xml"/>
+      <dependency identifierref="SINGLE_PASSAGES-18-passage"/>
+    </resource>
+    <resource identifier="SINGLE_PASSAGES-22" type="imsqti_item_xmlv3p0" href="items/SINGLE_PASSAGES-22.xml">
+      <file href="items/SINGLE_PASSAGES-22.xml"/>
+      <dependency identifierref="SINGLE_PASSAGES-22-passage"/>
+    </resource>
+    <resource identifier="SINGLE_PASSAGES-23" type="imsqti_item_xmlv3p0" href="items/SINGLE_PASSAGES-23.xml">
+      <file href="items/SINGLE_PASSAGES-23.xml"/>
+      <dependency identifierref="SINGLE_PASSAGES-22-passage"/>
+    </resource>
+    <resource identifier="SINGLE_PASSAGES-24" type="imsqti_item_xmlv3p0" href="items/SINGLE_PASSAGES-24.xml">
+      <file href="items/SINGLE_PASSAGES-24.xml"/>
+      <dependency identifierref="SINGLE_PASSAGES-22-passage"/>
+    </resource>
+    <resource identifier="SINGLE_PASSAGES-25" type="imsqti_item_xmlv3p0" href="items/SINGLE_PASSAGES-25.xml">
+      <file href="items/SINGLE_PASSAGES-25.xml"/>
+      <dependency identifierref="SINGLE_PASSAGES-22-passage"/>
+    </resource>
+    <resource identifier="SINGLE_PASSAGES-26" type="imsqti_item_xmlv3p0" href="items/SINGLE_PASSAGES-26.xml">
+      <file href="items/SINGLE_PASSAGES-26.xml"/>
+      <dependency identifierref="SINGLE_PASSAGES-26-passage"/>
+    </resource>
+    <resource identifier="SINGLE_PASSAGES-27" type="imsqti_item_xmlv3p0" href="items/SINGLE_PASSAGES-27.xml">
+      <file href="items/SINGLE_PASSAGES-27.xml"/>
+      <dependency identifierref="SINGLE_PASSAGES-26-passage"/>
+    </resource>
+    <resource identifier="SINGLE_PASSAGES-28" type="imsqti_item_xmlv3p0" href="items/SINGLE_PASSAGES-28.xml">
+      <file href="items/SINGLE_PASSAGES-28.xml"/>
+      <dependency identifierref="SINGLE_PASSAGES-26-passage"/>
+    </resource>
+    <resource identifier="SINGLE_PASSAGES-29" type="imsqti_item_xmlv3p0" href="items/SINGLE_PASSAGES-29.xml">
+      <file href="items/SINGLE_PASSAGES-29.xml"/>
+      <dependency identifierref="SINGLE_PASSAGES-26-passage"/>
+    </resource>
+    <resource identifier="MULTIPLE_PASSAGES-01" type="imsqti_item_xmlv3p0" href="items/MULTIPLE_PASSAGES-01.xml">
+      <file href="items/MULTIPLE_PASSAGES-01.xml"/>
+      <dependency identifierref="MULTIPLE_PASSAGES-01-passage"/>
+    </resource>
+    <resource identifier="MULTIPLE_PASSAGES-02" type="imsqti_item_xmlv3p0" href="items/MULTIPLE_PASSAGES-02.xml">
+      <file href="items/MULTIPLE_PASSAGES-02.xml"/>
+      <dependency identifierref="MULTIPLE_PASSAGES-01-passage"/>
+    </resource>
+    <resource identifier="MULTIPLE_PASSAGES-03" type="imsqti_item_xmlv3p0" href="items/MULTIPLE_PASSAGES-03.xml">
+      <file href="items/MULTIPLE_PASSAGES-03.xml"/>
+      <dependency identifierref="MULTIPLE_PASSAGES-01-passage"/>
+    </resource>
+    <resource identifier="MULTIPLE_PASSAGES-04" type="imsqti_item_xmlv3p0" href="items/MULTIPLE_PASSAGES-04.xml">
+      <file href="items/MULTIPLE_PASSAGES-04.xml"/>
+      <dependency identifierref="MULTIPLE_PASSAGES-01-passage"/>
+    </resource>
+    <resource identifier="MULTIPLE_PASSAGES-05" type="imsqti_item_xmlv3p0" href="items/MULTIPLE_PASSAGES-05.xml">
+      <file href="items/MULTIPLE_PASSAGES-05.xml"/>
+      <dependency identifierref="MULTIPLE_PASSAGES-01-passage"/>
+    </resource>
+    <resource identifier="MULTIPLE_PASSAGES-06" type="imsqti_item_xmlv3p0" href="items/MULTIPLE_PASSAGES-06.xml">
+      <file href="items/MULTIPLE_PASSAGES-06.xml"/>
+      <dependency identifierref="MULTIPLE_PASSAGES-06-passage"/>
+    </resource>
+    <resource identifier="MULTIPLE_PASSAGES-07" type="imsqti_item_xmlv3p0" href="items/MULTIPLE_PASSAGES-07.xml">
+      <file href="items/MULTIPLE_PASSAGES-07.xml"/>
+      <dependency identifierref="MULTIPLE_PASSAGES-06-passage"/>
+    </resource>
+    <resource identifier="MULTIPLE_PASSAGES-08" type="imsqti_item_xmlv3p0" href="items/MULTIPLE_PASSAGES-08.xml">
+      <file href="items/MULTIPLE_PASSAGES-08.xml"/>
+      <dependency identifierref="MULTIPLE_PASSAGES-06-passage"/>
+    </resource>
+    <resource identifier="MULTIPLE_PASSAGES-09" type="imsqti_item_xmlv3p0" href="items/MULTIPLE_PASSAGES-09.xml">
+      <file href="items/MULTIPLE_PASSAGES-09.xml"/>
+      <dependency identifierref="MULTIPLE_PASSAGES-06-passage"/>
+    </resource>
+    <resource identifier="MULTIPLE_PASSAGES-10" type="imsqti_item_xmlv3p0" href="items/MULTIPLE_PASSAGES-10.xml">
+      <file href="items/MULTIPLE_PASSAGES-10.xml"/>
+      <dependency identifierref="MULTIPLE_PASSAGES-06-passage"/>
+    </resource>
+    <resource identifier="MULTIPLE_PASSAGES-11" type="imsqti_item_xmlv3p0" href="items/MULTIPLE_PASSAGES-11.xml">
+      <file href="items/MULTIPLE_PASSAGES-11.xml"/>
+      <dependency identifierref="MULTIPLE_PASSAGES-11-passage"/>
+    </resource>
+    <resource identifier="MULTIPLE_PASSAGES-12" type="imsqti_item_xmlv3p0" href="items/MULTIPLE_PASSAGES-12.xml">
+      <file href="items/MULTIPLE_PASSAGES-12.xml"/>
+      <dependency identifierref="MULTIPLE_PASSAGES-11-passage"/>
+    </resource>
+    <resource identifier="MULTIPLE_PASSAGES-13" type="imsqti_item_xmlv3p0" href="items/MULTIPLE_PASSAGES-13.xml">
+      <file href="items/MULTIPLE_PASSAGES-13.xml"/>
+      <dependency identifierref="MULTIPLE_PASSAGES-11-passage"/>
+    </resource>
+    <resource identifier="MULTIPLE_PASSAGES-14" type="imsqti_item_xmlv3p0" href="items/MULTIPLE_PASSAGES-14.xml">
+      <file href="items/MULTIPLE_PASSAGES-14.xml"/>
+      <dependency identifierref="MULTIPLE_PASSAGES-11-passage"/>
+    </resource>
+    <resource identifier="MULTIPLE_PASSAGES-15" type="imsqti_item_xmlv3p0" href="items/MULTIPLE_PASSAGES-15.xml">
+      <file href="items/MULTIPLE_PASSAGES-15.xml"/>
+      <dependency identifierref="MULTIPLE_PASSAGES-11-passage"/>
+    </resource>
+    <resource identifier="MULTIPLE_PASSAGES-16" type="imsqti_item_xmlv3p0" href="items/MULTIPLE_PASSAGES-16.xml">
+      <file href="items/MULTIPLE_PASSAGES-16.xml"/>
+      <dependency identifierref="MULTIPLE_PASSAGES-16-passage"/>
+    </resource>
+    <resource identifier="MULTIPLE_PASSAGES-17" type="imsqti_item_xmlv3p0" href="items/MULTIPLE_PASSAGES-17.xml">
+      <file href="items/MULTIPLE_PASSAGES-17.xml"/>
+      <dependency identifierref="MULTIPLE_PASSAGES-16-passage"/>
+    </resource>
+    <resource identifier="MULTIPLE_PASSAGES-18" type="imsqti_item_xmlv3p0" href="items/MULTIPLE_PASSAGES-18.xml">
+      <file href="items/MULTIPLE_PASSAGES-18.xml"/>
+      <dependency identifierref="MULTIPLE_PASSAGES-16-passage"/>
+    </resource>
+    <resource identifier="MULTIPLE_PASSAGES-19" type="imsqti_item_xmlv3p0" href="items/MULTIPLE_PASSAGES-19.xml">
+      <file href="items/MULTIPLE_PASSAGES-19.xml"/>
+      <dependency identifierref="MULTIPLE_PASSAGES-16-passage"/>
+    </resource>
+    <resource identifier="MULTIPLE_PASSAGES-20" type="imsqti_item_xmlv3p0" href="items/MULTIPLE_PASSAGES-20.xml">
+      <file href="items/MULTIPLE_PASSAGES-20.xml"/>
+      <dependency identifierref="MULTIPLE_PASSAGES-16-passage"/>
+    </resource>
+    <resource identifier="MULTIPLE_PASSAGES-21" type="imsqti_item_xmlv3p0" href="items/MULTIPLE_PASSAGES-21.xml">
+      <file href="items/MULTIPLE_PASSAGES-21.xml"/>
+      <dependency identifierref="MULTIPLE_PASSAGES-21-passage"/>
+    </resource>
+    <resource identifier="MULTIPLE_PASSAGES-22" type="imsqti_item_xmlv3p0" href="items/MULTIPLE_PASSAGES-22.xml">
+      <file href="items/MULTIPLE_PASSAGES-22.xml"/>
+      <dependency identifierref="MULTIPLE_PASSAGES-21-passage"/>
+    </resource>
+    <resource identifier="MULTIPLE_PASSAGES-23" type="imsqti_item_xmlv3p0" href="items/MULTIPLE_PASSAGES-23.xml">
+      <file href="items/MULTIPLE_PASSAGES-23.xml"/>
+      <dependency identifierref="MULTIPLE_PASSAGES-21-passage"/>
+    </resource>
+    <resource identifier="MULTIPLE_PASSAGES-24" type="imsqti_item_xmlv3p0" href="items/MULTIPLE_PASSAGES-24.xml">
+      <file href="items/MULTIPLE_PASSAGES-24.xml"/>
+      <dependency identifierref="MULTIPLE_PASSAGES-21-passage"/>
+    </resource>
+    <resource identifier="MULTIPLE_PASSAGES-25" type="imsqti_item_xmlv3p0" href="items/MULTIPLE_PASSAGES-25.xml">
+      <file href="items/MULTIPLE_PASSAGES-25.xml"/>
+      <dependency identifierref="MULTIPLE_PASSAGES-21-passage"/>
+    </resource>
+    <resource identifier="READ_ALOUD-01" type="imsqti_item_xmlv3p0" href="items/READ_ALOUD-01.xml">
+      <file href="items/READ_ALOUD-01.xml"/>
+      <dependency identifierref="recording-module"/>
+    </resource>
+    <resource identifier="READ_ALOUD-02" type="imsqti_item_xmlv3p0" href="items/READ_ALOUD-02.xml">
+      <file href="items/READ_ALOUD-02.xml"/>
+      <dependency identifierref="recording-module"/>
+    </resource>
+    <resource identifier="PICTURE-01" type="imsqti_item_xmlv3p0" href="items/PICTURE-01.xml">
+      <file href="items/PICTURE-01.xml"/>
+      <dependency identifierref="figure"/>
+      <dependency identifierref="recording-module"/>
+    </resource>
+    <resource identifier="PICTURE-02" type="imsqti_item_xmlv3p0" href="items/PICTURE-02.xml">
+      <file href="items/PICTURE-02.xml"/>
+      <dependency identifierref="figure"/>
+      <dependency identifierref="recording-module"/>
+    </resource>
+    <resource identifier="RESPOND-01" type="imsqti_item_xmlv3p0" href="items/RESPOND-01.xml">
+      <file href="items/RESPOND-01.xml"/>
+      <dependency identifierref="recording"/>
+      <dependency identifierref="recording-module"/>
+    </resource>
+    <resource identifier="RESPOND-02" type="imsqti_item_xmlv3p0" href="items/RESPOND-02.xml">
+      <file href="items/RESPOND-02.xml"/>
+      <dependency identifierref="recording"/>
+      <dependency identifierref="recording-module"/>
+    </resource>
+    <resource identifier="RESPOND-03" type="imsqti_item_xmlv3p0" href="items/RESPOND-03.xml">
+      <file href="items/RESPOND-03.xml"/>
+      <dependency identifierref="recording"/>
+      <dependency identifierref="recording-module"/>
+    </resource>
+    <resource identifier="INFORMATION-01" type="imsqti_item_xmlv3p0" href="items/INFORMATION-01.xml">
+      <file href="items/INFORMATION-01.xml"/>
+      <dependency identifierref="recording"/>
+      <dependency identifierref="INFORMATION-01-schedule"/>
+      <dependency identifierref="recording-module"/>
+    </resource>
+    <resource identifier="INFORMATION-02" type="imsqti_item_xmlv3p0" href="items/INFORMATION-02.xml">
+      <file href="items/INFORMATION-02.xml"/>
+      <dependency identifierref="recording"/>
+      <dependency identifierref="INFORMATION-01-schedule"/>
+      <dependency identifierref="recording-module"/>
+    </resource>
+    <resource identifier="INFORMATION-03" type="imsqti_item_xmlv3p0" href="items/INFORMATION-03.xml">
+      <file href="items/INFORMATION-03.xml"/>
+      <dependency identifierref="recording"/>
+      <dependency identifierref="INFORMATION-01-schedule"/>
+      <dependency identifierref="recording-module"/>
+    </resource>
+    <resource identifier="OPINION-01" type="imsqti_item_xmlv3p0" href="items/OPINION-01.xml">
+      <file href="items/OPINION-01.xml"/>
+      <dependency identifierref="recording"/>
+      <dependency identifierref="recording-module"/>
+    </resource>
+    <resource identifier="SENTENCES-01" type="imsqti_item_xmlv3p0" href="items/SENTENCES-01.xml">
+      <file href="items/SENTENCES-01.xml"/>
+      <dependency identifierref="figure"/>
+    </resource>
+    <resource identifier="SENTENCES-02" type="imsqti_item_xmlv3p0" href="items/SENTENCES-02.xml">
+      <file href="items/SENTENCES-02.xml"/>
+      <dependency identifierref="figure"/>
+    </resource>
+    <resource identifier="SENTENCES-03" type="imsqti_item_xmlv3p0" href="items/SENTENCES-03.xml">
+      <file href="items/SENTENCES-03.xml"/>
+      <dependency identifierref="figure"/>
+    </resource>
+    <resource identifier="SENTENCES-04" type="imsqti_item_xmlv3p0" href="items/SENTENCES-04.xml">
+      <file href="items/SENTENCES-04.xml"/>
+      <dependency identifierref="figure"/>
+    </resource>
+    <resource identifier="SENTENCES-05" type="imsqti_item_xmlv3p0" href="items/SENTENCES-05.xml">
+      <file href="items/SENTENCES-05.xml"/>
+      <dependency identifierref="figure"/>
+    </resource>
+    <resource identifier="EMAIL-01" type="imsqti_item_xmlv3p0" href="items/EMAIL-01.xml">
+      <file href="items/EMAIL-01.xml"/>
+    </resource>
+    <resource identifier="EMAIL-02" type="imsqti_item_xmlv3p0" href="items/EMAIL-02.xml">
+      <file href="items/EMAIL-02.xml"/>
+    </resource>
+    <resource identifier="ESSAY-01" type="imsqti_item_xmlv3p0" href="items/ESSAY-01.xml">
+      <file href="items/ESSAY-01.xml"/>
+    </resource>
+    <resource identifier="CONVERSATIONS-01-recording" type="imsqti_stimulus_xmlv3p0" href="stimuli/CONVERSATIONS-01-recording.xml">
+      <file href="stimuli/CONVERSATIONS-01-recording.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="CONVERSATIONS-04-recording" type="imsqti_stimulus_xmlv3p0" href="stimuli/CONVERSATIONS-04-recording.xml">
+      <file href="stimuli/CONVERSATIONS-04-recording.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="CONVERSATIONS-07-recording" type="imsqti_stimulus_xmlv3p0" href="stimuli/CONVERSATIONS-07-recording.xml">
+      <file href="stimuli/CONVERSATIONS-07-recording.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="CONVERSATIONS-10-recording" type="imsqti_stimulus_xmlv3p0" href="stimuli/CONVERSATIONS-10-recording.xml">
+      <file href="stimuli/CONVERSATIONS-10-recording.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="CONVERSATIONS-13-recording" type="imsqti_stimulus_xmlv3p0" href="stimuli/CONVERSATIONS-13-recording.xml">
+      <file href="stimuli/CONVERSATIONS-13-recording.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="CONVERSATIONS-16-recording" type="imsqti_stimulus_xmlv3p0" href="stimuli/CONVERSATIONS-16-recording.xml">
+      <file href="stimuli/CONVERSATIONS-16-recording.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="CONVERSATIONS-19-recording" type="imsqti_stimulus_xmlv3p0" href="stimuli/CONVERSATIONS-19-recording.xml">
+      <file href="stimuli/CONVERSATIONS-19-recording.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="CONVERSATIONS-22-recording" type="imsqti_stimulus_xmlv3p0" href="stimuli/CONVERSATIONS-22-recording.xml">
+      <file href="stimuli/CONVERSATIONS-22-recording.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="CONVERSATIONS-25-recording" type="imsqti_stimulus_xmlv3p0" href="stimuli/CONVERSATIONS-25-recording.xml">
+      <file href="stimuli/CONVERSATIONS-25-recording.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="CONVERSATIONS-28-recording" type="imsqti_stimulus_xmlv3p0" href="stimuli/CONVERSATIONS-28-recording.xml">
+      <file href="stimuli/CONVERSATIONS-28-recording.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="CONVERSATIONS-31-recording" type="imsqti_stimulus_xmlv3p0" href="stimuli/CONVERSATIONS-31-recording.xml">
+      <file href="stimuli/CONVERSATIONS-31-recording.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="CONVERSATIONS-34-recording" type="imsqti_stimulus_xmlv3p0" href="stimuli/CONVERSATIONS-34-recording.xml">
+      <file href="stimuli/CONVERSATIONS-34-recording.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="CONVERSATIONS-37-recording" type="imsqti_stimulus_xmlv3p0" href="stimuli/CONVERSATIONS-37-recording.xml">
+      <file href="stimuli/CONVERSATIONS-37-recording.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="TALKS-01-recording" type="imsqti_stimulus_xmlv3p0" href="stimuli/TALKS-01-recording.xml">
+      <file href="stimuli/TALKS-01-recording.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="TALKS-04-recording" type="imsqti_stimulus_xmlv3p0" href="stimuli/TALKS-04-recording.xml">
+      <file href="stimuli/TALKS-04-recording.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="TALKS-07-recording" type="imsqti_stimulus_xmlv3p0" href="stimuli/TALKS-07-recording.xml">
+      <file href="stimuli/TALKS-07-recording.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="TALKS-10-recording" type="imsqti_stimulus_xmlv3p0" href="stimuli/TALKS-10-recording.xml">
+      <file href="stimuli/TALKS-10-recording.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="TALKS-13-recording" type="imsqti_stimulus_xmlv3p0" href="stimuli/TALKS-13-recording.xml">
+      <file href="stimuli/TALKS-13-recording.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="TALKS-16-recording" type="imsqti_stimulus_xmlv3p0" href="stimuli/TALKS-16-recording.xml">
+      <file href="stimuli/TALKS-16-recording.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="TALKS-19-recording" type="imsqti_stimulus_xmlv3p0" href="stimuli/TALKS-19-recording.xml">
+      <file href="stimuli/TALKS-19-recording.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="TALKS-22-recording" type="imsqti_stimulus_xmlv3p0" href="stimuli/TALKS-22-recording.xml">
+      <file href="stimuli/TALKS-22-recording.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="TALKS-25-recording" type="imsqti_stimulus_xmlv3p0" href="stimuli/TALKS-25-recording.xml">
+      <file href="stimuli/TALKS-25-recording.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="TALKS-28-recording" type="imsqti_stimulus_xmlv3p0" href="stimuli/TALKS-28-recording.xml">
+      <file href="stimuli/TALKS-28-recording.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="TEXT_COMPLETION-01-passage" type="imsqti_stimulus_xmlv3p0" href="stimuli/TEXT_COMPLETION-01-passage.xml">
+      <file href="stimuli/TEXT_COMPLETION-01-passage.xml"/>
+    </resource>
+    <resource identifier="TEXT_COMPLETION-05-passage" type="imsqti_stimulus_xmlv3p0" href="stimuli/TEXT_COMPLETION-05-passage.xml">
+      <file href="stimuli/TEXT_COMPLETION-05-passage.xml"/>
+    </resource>
+    <resource identifier="TEXT_COMPLETION-09-passage" type="imsqti_stimulus_xmlv3p0" href="stimuli/TEXT_COMPLETION-09-passage.xml">
+      <file href="stimuli/TEXT_COMPLETION-09-passage.xml"/>
+    </resource>
+    <resource identifier="TEXT_COMPLETION-13-passage" type="imsqti_stimulus_xmlv3p0" href="stimuli/TEXT_COMPLETION-13-passage.xml">
+      <file href="stimuli/TEXT_COMPLETION-13-passage.xml"/>
+    </resource>
+    <resource identifier="SINGLE_PASSAGES-01-passage" type="imsqti_stimulus_xmlv3p0" href="stimuli/SINGLE_PASSAGES-01-passage.xml">
+      <file href="stimuli/SINGLE_PASSAGES-01-passage.xml"/>
+    </resource>
+    <resource identifier="SINGLE_PASSAGES-03-passage" type="imsqti_stimulus_xmlv3p0" href="stimuli/SINGLE_PASSAGES-03-passage.xml">
+      <file href="stimuli/SINGLE_PASSAGES-03-passage.xml"/>
+    </resource>
+    <resource identifier="SINGLE_PASSAGES-05-passage" type="imsqti_stimulus_xmlv3p0" href="stimuli/SINGLE_PASSAGES-05-passage.xml">
+      <file href="stimuli/SINGLE_PASSAGES-05-passage.xml"/>
+    </resource>
+    <resource identifier="SINGLE_PASSAGES-07-passage" type="imsqti_stimulus_xmlv3p0" href="stimuli/SINGLE_PASSAGES-07-passage.xml">
+      <file href="stimuli/SINGLE_PASSAGES-07-passage.xml"/>
+    </resource>
+    <resource identifier="SINGLE_PASSAGES-09-passage" type="imsqti_stimulus_xmlv3p0" href="stimuli/SINGLE_PASSAGES-09-passage.xml">
+      <file href="stimuli/SINGLE_PASSAGES-09-passage.xml"/>
+    </resource>
+    <resource identifier="SINGLE_PASSAGES-12-passage" type="imsqti_stimulus_xmlv3p0" href="stimuli/SINGLE_PASSAGES-12-passage.xml">
+      <file href="stimuli/SINGLE_PASSAGES-12-passage.xml"/>
+    </resource>
+    <resource identifier="SINGLE_PASSAGES-15-passage" type="imsqti_stimulus_xmlv3p0" href="stimuli/SINGLE_PASSAGES-15-passage.xml">
+      <file href="stimuli/SINGLE_PASSAGES-15-passage.xml"/>
+    </resource>
+    <resource identifier="SINGLE_PASSAGES-18-passage" type="imsqti_stimulus_xmlv3p0" href="stimuli/SINGLE_PASSAGES-18-passage.xml">
+      <file href="stimuli/SINGLE_PASSAGES-18-passage.xml"/>
+    </resource>
+    <resource identifier="SINGLE_PASSAGES-22-passage" type="imsqti_stimulus_xmlv3p0" href="stimuli/SINGLE_PASSAGES-22-passage.xml">
+      <file href="stimuli/SINGLE_PASSAGES-22-passage.xml"/>
+    </resource>
+    <resource identifier="SINGLE_PASSAGES-26-passage" type="imsqti_stimulus_xmlv3p0" href="stimuli/SINGLE_PASSAGES-26-passage.xml">
+      <file href="stimuli/SINGLE_PASSAGES-26-passage.xml"/>
+    </resource>
+    <resource identifier="MULTIPLE_PASSAGES-01-passage" type="imsqti_stimulus_xmlv3p0" href="stimuli/MULTIPLE_PASSAGES-01-passage.xml">
+      <file href="stimuli/MULTIPLE_PASSAGES-01-passage.xml"/>
+    </resource>
+    <resource identifier="MULTIPLE_PASSAGES-06-passage" type="imsqti_stimulus_xmlv3p0" href="stimuli/MULTIPLE_PASSAGES-06-passage.xml">
+      <file href="stimuli/MULTIPLE_PASSAGES-06-passage.xml"/>
+    </resource>
+    <resource identifier="MULTIPLE_PASSAGES-11-passage" type="imsqti_stimulus_xmlv3p0" href="stimuli/MULTIPLE_PASSAGES-11-passage.xml">
+      <file href="stimuli/MULTIPLE_PASSAGES-11-passage.xml"/>
+    </resource>
+    <resource identifier="MULTIPLE_PASSAGES-16-passage" type="imsqti_stimulus_xmlv3p0" href="stimuli/MULTIPLE_PASSAGES-16-passage.xml">
+      <file href="stimuli/MULTIPLE_PASSAGES-16-passage.xml"/>
+    </resource>
+    <resource identifier="MULTIPLE_PASSAGES-21-passage" type="imsqti_stimulus_xmlv3p0" href="stimuli/MULTIPLE_PASSAGES-21-passage.xml">
+      <file href="stimuli/MULTIPLE_PASSAGES-21-passage.xml"/>
+    </resource>
+    <resource identifier="INFORMATION-01-schedule" type="imsqti_stimulus_xmlv3p0" href="stimuli/INFORMATION-01-schedule.xml">
+      <file href="stimuli/INFORMATION-01-schedule.xml"/>
+    </resource>
+    <resource identifier="figure" type="webcontent" href="images/figure.svg">
+      <file href="images/figure.svg"/>
+    </resource>
+    <resource identifier="recording" type="webcontent" href="media/recording.wav">
+      <file href="media/recording.wav"/>
+    </resource>
+    <resource identifier="recording-module" type="webcontent" href="modules/recording.js">
+      <file href="modules/recording.js"/>
+    </resource>
+  </resources>
+</manifest>

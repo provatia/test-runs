@@ -1,0 +1,1076 @@
+{
+  "programme": "UTBK SNBT",
+  "owners": [
+    {
+      "name": "Panitia SNPMB",
+      "hosts": ["snpmb.id", "bppp.kemdikbud.go.id"]
+    }
+  ],
+  "documents": {
+    "FW26": {
+      "title": "Framework UTBK, edition 2026, read in the copy of 30 March 2026 that the Internet Archive holds, as the address answers 404 since",
+      "address": "https://snpmb.id/fr/",
+      "read": "2026-12-22"
+    },
+    "I27": {
+      "title": "Informasi SNPMB 2027",
+      "address": "https://files.snpmb.id/web2027/Informasi%20SNPMB%202027.pdf",
+      "read": "2026-12-22"
+    },
+    "SP27": {
+      "title": "Siaran Pers 03/sipers/snpmb/XII/2026, Peluncuran SNPMB Tahun 2027",
+      "address": "https://files.snpmb.id/web2027/Sipers%20Peluncuran%20SNPMB%20Tahun%202027.pdf",
+      "read": "2026-12-22"
+    },
+    "WP26": {
+      "title": "Pengumuman Waktu Pelaksanaan UTBK 2026",
+      "address": "https://snpmb.id/blog/waktu-pelaksanaan-utbk-2026",
+      "read": "2026-12-22"
+    },
+    "ST24": {
+      "title": "Statistik Nilai Peserta UTBK 2024",
+      "address": "https://snpmb.id/blog/statistik-nilai-peserta-utbk-2024",
+      "read": "2026-12-22"
+    },
+    "KP26": {
+      "title": "Paparan Konferensi Pers Hasil SNBT 2026",
+      "address": "https://files.snpmb.id/web2026/Paparan%20Konferensi%20Pers%20Hasil%20SNBT%202026.pdf",
+      "read": "2026-12-22"
+    },
+    "SP26": {
+      "title": "Siaran Pers 02/sipers/snpmb/V/2026, Pengumuman SNBT 2026",
+      "address": "https://files.snpmb.id/web2026/02_Sipers%20Pengumuman%20SNBT%202026.pdf",
+      "read": "2026-12-22"
+    },
+    "FAQ": {
+      "title": "FAQ",
+      "address": "https://snpmb.id/faq",
+      "read": "2026-12-22"
+    },
+    "SIM25": {
+      "title": "Simulasi Tes UTBK SNBT 2025, read in the copies of 22 May 2024 and 4 April 2025 that the Internet Archive holds",
+      "address": "https://simulasi-tes.bppp.kemdikbud.go.id/",
+      "read": "2026-12-22"
+    },
+    "KC25": {
+      "title": "Tanggapan Panitia SNPMB terkait Dugaan Kecurangan pada UTBK 2025",
+      "address": "https://files.snpmb.id/web2025/Paparan%20Konpers%20dugaan%20kecurangan%20dalam%20UTBK%202025.pdf",
+      "read": "2026-12-22"
+    }
+  },
+  "edition": {
+    "edition": "UTBK SNBT 2027, held from 20 to 29 April 2027",
+    "cites": [
+      {
+        "document": "I27",
+        "at": "pp. 23 and 25",
+        "quote": "Pelaksanaan UTBK"
+      },
+      {
+        "document": "SP27",
+        "at": "point 3",
+        "quote": "nama subtes Literasi dalam Bahasa Indonesia disesuaikan menjadi Literasi Ilmu Pengetahuan. Subtes yang lain tidak mengalami perubahan."
+      }
+    ],
+    "demands": [],
+    "note": "FW26 states the subtests and their times for 2026; SP27 keeps them for 2027 but for the name of one."
+  },
+  "total": {
+    "rule": "sum",
+    "maximum": 160,
+    "placeholder": "Panitia SNPMB reports a score for each subtest and none for the whole test; the reference simulation sums the subtests' points into SCORE, which staff read.",
+    "demands": []
+  },
+  "reported": [
+    {
+      "score": "The score of each subtest",
+      "read": [
+        {
+          "outcome": "PU_COHORT",
+          "label": "Penalaran Umum, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "PPU_COHORT",
+          "label": "Pengetahuan dan Pemahaman Umum, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "PBM_COHORT",
+          "label": "Pemahaman Bacaan dan Menulis, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "PK_COHORT",
+          "label": "Pengetahuan Kuantitatif, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "LIP_COHORT",
+          "label": "Literasi Ilmu Pengetahuan, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "LBING_COHORT",
+          "label": "Literasi Bahasa Inggris, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "PM_COHORT",
+          "label": "Penalaran Matematika, perkiraan simulasi (simulation estimate)"
+        }
+      ],
+      "cites": [
+        {
+          "document": "SP26",
+          "at": "paragraph on the announcement",
+          "quote": "hasil SNBT Tahun 2026 diumumkan pada hari Senin, 25 Mei 2026, mulai pukul 15.00 WIB"
+        },
+        {
+          "document": "FAQ",
+          "at": "answer on the certificate",
+          "quote": "Sertifikat UTBK dapat diunduh melalui Akun SNPMB masing-masing peserta."
+        },
+        {
+          "document": "KP26",
+          "at": "p. 22",
+          "quote": "Penalaran Umum 553,91"
+        },
+        {
+          "document": "I27",
+          "at": "p. 25",
+          "quote": "Pengumuman Hasil SNBT"
+        }
+      ],
+      "demands": [],
+      "note": "Open: the certificate of 2026 gives Literasi dalam Bahasa Indonesia two scores, Saintek and Soshum. Whether Literasi Ilmu Pengetahuan, which stands in its place in 2027, is given one or two is not published."
+    }
+  ],
+  "unreported": [
+    {
+      "outcomes": ["SCORE"],
+      "reason": "The certificate gives no score for the whole test; staff read the sum of the points."
+    }
+  ],
+  "cohortScore": {
+    "scale": {
+      "mean": 500,
+      "standardDeviation": 100,
+      "decimals": 2,
+      "cites": [
+        {
+          "document": "ST24",
+          "at": "table of 2024"
+        },
+        {
+          "document": "KP26",
+          "at": "p. 22",
+          "quote": "Penalaran Umum 553,91"
+        }
+      ],
+      "demands": ["standard-score-across-candidates"],
+      "note": "ST24 gives each subtest of 2024 a mean of 500.00 to 500.02 and a standard deviation of 99.94 to 99.99 over all candidates; KP26 shows a certificate's scores with two decimals."
+    },
+    "method": {
+      "method": "standardised",
+      "placeholder": "Panitia SNPMB does not state how a subtest's score is formed; the reference simulation standardises the subtest's points over the examination's candidates to the scale's mean and standard deviation.",
+      "demands": []
+    }
+  },
+  "scores": [
+    {
+      "identifier": "PU",
+      "title": "Penalaran Umum",
+      "sections": ["PU-INDUKTIF", "PU-DEDUKTIF", "PU-KUANTITATIF"],
+      "maximum": 30,
+      "cites": [
+        {
+          "document": "FW26",
+          "at": "section Penalaran Umum",
+          "quote": "Penalaran Induktif 10 soal 10 menit Penalaran Deduktif 10 soal 10 menit Penalaran Kuantitatif 10 soal 10 menit"
+        },
+        {
+          "document": "KP26",
+          "at": "p. 22",
+          "quote": "Penalaran Umum 553,91"
+        }
+      ],
+      "demands": ["part-score"],
+      "note": "The certificate gives Penalaran Umum one score; its maximum follows from the placeholder scoring."
+    }
+  ],
+  "parts": [
+    {
+      "identifier": "latihan",
+      "title": "Latihan",
+      "timeLimit": {
+        "seconds": 300,
+        "cites": [
+          {
+            "document": "WP26",
+            "at": "table Waktu Per Sesi Pelaksanaan UTBK 2026",
+            "quote": "Latihan"
+          }
+        ],
+        "demands": ["practice-before-test"]
+      },
+      "sections": [
+        {
+          "identifier": "LATIHAN",
+          "title": "Latihan",
+          "questions": {
+            "count": 3,
+            "placeholder": "WP26 gives five minutes of practice before the test, and no document says what the practice holds; the reference simulation asks one question of each kind.",
+            "demands": []
+          },
+          "questionKinds": [
+            {
+              "interaction": "choice",
+              "choices": 5,
+              "cites": [
+                {
+                  "document": "SIM25",
+                  "at": "home page",
+                  "quote": "soal pilihan ganda dengan lima pilihan jawaban (A, B, C, D, E)"
+                }
+              ],
+              "demands": ["kinds-of-question"],
+              "note": "SIM25 names the three kinds for the test of 2025, and not for each subtest; the reference simulation presents them in turn in each."
+            },
+            {
+              "interaction": "match",
+              "choices": 2,
+              "cites": [
+                {
+                  "document": "SIM25",
+                  "at": "home page",
+                  "quote": "soal pilihan majemuk kompleks yang ditampilkan dalam bentuk tabel dan memuat dua pilihan jawaban"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            },
+            {
+              "interaction": "textEntry",
+              "cites": [
+                {
+                  "document": "SIM25",
+                  "at": "home page",
+                  "quote": "soal melengkapi rumpang (soal isian)"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            }
+          ],
+          "scoring": {
+            "counted": false,
+            "cites": [
+              {
+                "document": "WP26",
+                "at": "table Waktu Per Sesi Pelaksanaan UTBK 2026",
+                "quote": "Latihan"
+              }
+            ],
+            "demands": ["practice-before-test"],
+            "note": "The practice lies outside the two tests the timetable times, and counts for nothing."
+          }
+        }
+      ]
+    },
+    {
+      "identifier": "penalaran-umum",
+      "title": "Penalaran Umum",
+      "timeLimit": {
+        "seconds": 1800,
+        "cites": [
+          {
+            "document": "FW26",
+            "at": "section Penalaran Umum",
+            "quote": "Penalaran Induktif 10 soal 10 menit Penalaran Deduktif 10 soal 10 menit Penalaran Kuantitatif 10 soal 10 menit"
+          }
+        ],
+        "demands": ["time-limit-of-a-part"],
+        "note": "The sum of the three groups' 10 minutes, each of which ends on its own."
+      },
+      "sections": [
+        {
+          "identifier": "PU-INDUKTIF",
+          "title": "Penalaran Induktif",
+          "questions": {
+            "count": 10,
+            "cites": [
+              {
+                "document": "I27",
+                "at": "p. 23",
+                "quote": "Penalaran Induktif 10 soal"
+              }
+            ],
+            "demands": []
+          },
+          "timeLimit": {
+            "seconds": 600,
+            "cites": [
+              {
+                "document": "FW26",
+                "at": "section Penalaran Induktif",
+                "quote": "Penalaran Induktif 10 soal 10 menit"
+              }
+            ],
+            "demands": ["timed-group-within-a-part"]
+          },
+          "questionKinds": [
+            {
+              "interaction": "choice",
+              "choices": 5,
+              "cites": [
+                {
+                  "document": "SIM25",
+                  "at": "home page",
+                  "quote": "soal pilihan ganda dengan lima pilihan jawaban (A, B, C, D, E)"
+                }
+              ],
+              "demands": ["kinds-of-question"],
+              "note": "SIM25 names the three kinds for the test of 2025, and not for each subtest; the reference simulation presents them in turn in each."
+            },
+            {
+              "interaction": "match",
+              "choices": 2,
+              "cites": [
+                {
+                  "document": "SIM25",
+                  "at": "home page",
+                  "quote": "soal pilihan majemuk kompleks yang ditampilkan dalam bentuk tabel dan memuat dua pilihan jawaban"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            },
+            {
+              "interaction": "textEntry",
+              "cites": [
+                {
+                  "document": "SIM25",
+                  "at": "home page",
+                  "quote": "soal melengkapi rumpang (soal isian)"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            }
+          ],
+          "scoring": {
+            "correct": 1,
+            "incorrect": 0,
+            "unanswered": 0,
+            "placeholder": "Panitia SNPMB does not publish how a response is scored; the reference simulation gives a right answer 1 point and any other answer 0.",
+            "demands": []
+          }
+        },
+        {
+          "identifier": "PU-DEDUKTIF",
+          "title": "Penalaran Deduktif",
+          "questions": {
+            "count": 10,
+            "cites": [
+              {
+                "document": "I27",
+                "at": "p. 23",
+                "quote": "Penalaran Deduktif 10 soal"
+              }
+            ],
+            "demands": []
+          },
+          "timeLimit": {
+            "seconds": 600,
+            "cites": [
+              {
+                "document": "FW26",
+                "at": "section Penalaran Deduktif",
+                "quote": "Penalaran Deduktif 10 soal 10 menit"
+              }
+            ],
+            "demands": ["timed-group-within-a-part"]
+          },
+          "questionKinds": [
+            {
+              "interaction": "choice",
+              "choices": 5,
+              "cites": [
+                {
+                  "document": "SIM25",
+                  "at": "home page",
+                  "quote": "soal pilihan ganda dengan lima pilihan jawaban (A, B, C, D, E)"
+                }
+              ],
+              "demands": ["kinds-of-question"],
+              "note": "SIM25 names the three kinds for the test of 2025, and not for each subtest; the reference simulation presents them in turn in each."
+            },
+            {
+              "interaction": "match",
+              "choices": 2,
+              "cites": [
+                {
+                  "document": "SIM25",
+                  "at": "home page",
+                  "quote": "soal pilihan majemuk kompleks yang ditampilkan dalam bentuk tabel dan memuat dua pilihan jawaban"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            },
+            {
+              "interaction": "textEntry",
+              "cites": [
+                {
+                  "document": "SIM25",
+                  "at": "home page",
+                  "quote": "soal melengkapi rumpang (soal isian)"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            }
+          ],
+          "scoring": {
+            "correct": 1,
+            "incorrect": 0,
+            "unanswered": 0,
+            "placeholder": "Panitia SNPMB does not publish how a response is scored; the reference simulation gives a right answer 1 point and any other answer 0.",
+            "demands": []
+          }
+        },
+        {
+          "identifier": "PU-KUANTITATIF",
+          "title": "Penalaran Kuantitatif",
+          "questions": {
+            "count": 10,
+            "cites": [
+              {
+                "document": "I27",
+                "at": "p. 23",
+                "quote": "Penalaran Kuantitatif 10 soal"
+              }
+            ],
+            "demands": []
+          },
+          "timeLimit": {
+            "seconds": 600,
+            "cites": [
+              {
+                "document": "FW26",
+                "at": "section Penalaran Kuantitatif",
+                "quote": "Penalaran Kuantitatif 10 soal 10 menit"
+              }
+            ],
+            "demands": ["timed-group-within-a-part"]
+          },
+          "questionKinds": [
+            {
+              "interaction": "choice",
+              "choices": 5,
+              "cites": [
+                {
+                  "document": "SIM25",
+                  "at": "home page",
+                  "quote": "soal pilihan ganda dengan lima pilihan jawaban (A, B, C, D, E)"
+                }
+              ],
+              "demands": ["kinds-of-question"],
+              "note": "SIM25 names the three kinds for the test of 2025, and not for each subtest; the reference simulation presents them in turn in each."
+            },
+            {
+              "interaction": "match",
+              "choices": 2,
+              "cites": [
+                {
+                  "document": "SIM25",
+                  "at": "home page",
+                  "quote": "soal pilihan majemuk kompleks yang ditampilkan dalam bentuk tabel dan memuat dua pilihan jawaban"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            },
+            {
+              "interaction": "textEntry",
+              "cites": [
+                {
+                  "document": "SIM25",
+                  "at": "home page",
+                  "quote": "soal melengkapi rumpang (soal isian)"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            }
+          ],
+          "scoring": {
+            "correct": 1,
+            "incorrect": 0,
+            "unanswered": 0,
+            "placeholder": "Panitia SNPMB does not publish how a response is scored; the reference simulation gives a right answer 1 point and any other answer 0.",
+            "demands": []
+          }
+        }
+      ]
+    },
+    {
+      "identifier": "pengetahuan-pemahaman-umum",
+      "title": "Pengetahuan dan Pemahaman Umum",
+      "timeLimit": {
+        "seconds": 900,
+        "cites": [
+          {
+            "document": "FW26",
+            "at": "section Pengetahuan dan Pemahaman Umum",
+            "quote": "Pengetahuan dan Pemahaman Umum 20 soal 15 menit"
+          }
+        ],
+        "demands": ["time-limit-of-a-part"]
+      },
+      "sections": [
+        {
+          "identifier": "PPU",
+          "title": "Pengetahuan dan Pemahaman Umum",
+          "questions": {
+            "count": 20,
+            "cites": [
+              {
+                "document": "I27",
+                "at": "p. 23",
+                "quote": "Pengetahuan dan Pemahaman Umum 20 soal"
+              }
+            ],
+            "demands": []
+          },
+          "questionKinds": [
+            {
+              "interaction": "choice",
+              "choices": 5,
+              "cites": [
+                {
+                  "document": "SIM25",
+                  "at": "home page",
+                  "quote": "soal pilihan ganda dengan lima pilihan jawaban (A, B, C, D, E)"
+                }
+              ],
+              "demands": ["kinds-of-question"],
+              "note": "SIM25 names the three kinds for the test of 2025, and not for each subtest; the reference simulation presents them in turn in each."
+            },
+            {
+              "interaction": "match",
+              "choices": 2,
+              "cites": [
+                {
+                  "document": "SIM25",
+                  "at": "home page",
+                  "quote": "soal pilihan majemuk kompleks yang ditampilkan dalam bentuk tabel dan memuat dua pilihan jawaban"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            },
+            {
+              "interaction": "textEntry",
+              "cites": [
+                {
+                  "document": "SIM25",
+                  "at": "home page",
+                  "quote": "soal melengkapi rumpang (soal isian)"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            }
+          ],
+          "sharing": [
+            {
+              "questions": [5],
+              "cites": [
+                {
+                  "document": "FW26",
+                  "at": "uraian Pengetahuan dan Pemahaman Umum",
+                  "quote": "pertanyaan singkat"
+                }
+              ],
+              "demands": []
+            },
+            {
+              "questions": [1, 1, 1, 1, 1],
+              "shares": "passage",
+              "length": 80,
+              "cites": [
+                {
+                  "document": "FW26",
+                  "at": "uraian Pengetahuan dan Pemahaman Umum",
+                  "quote": "bacaan pendek dengan satu pertanyaan"
+                }
+              ],
+              "demands": []
+            },
+            {
+              "questions": [5, 5],
+              "shares": "passage",
+              "length": 300,
+              "cites": [
+                {
+                  "document": "FW26",
+                  "at": "uraian Pengetahuan dan Pemahaman Umum",
+                  "quote": "bacaan panjang yang mencakup beberapa pertanyaan"
+                }
+              ],
+              "demands": [],
+              "note": "The numbers of each form and the lengths are the reference simulation's own."
+            }
+          ],
+          "scoring": {
+            "correct": 1,
+            "incorrect": 0,
+            "unanswered": 0,
+            "placeholder": "Panitia SNPMB does not publish how a response is scored; the reference simulation gives a right answer 1 point and any other answer 0.",
+            "demands": []
+          },
+          "maximum": {
+            "points": 20,
+            "placeholder": "The sum of the subtest's 20 questions at the placeholder scoring.",
+            "demands": ["part-score"]
+          }
+        }
+      ]
+    },
+    {
+      "identifier": "pemahaman-bacaan-menulis",
+      "title": "Pemahaman Bacaan dan Menulis",
+      "timeLimit": {
+        "seconds": 1500,
+        "cites": [
+          {
+            "document": "FW26",
+            "at": "section Pemahaman Bacaan dan Menulis",
+            "quote": "Pemahaman Bacaan dan Menulis 20 soal 25 menit"
+          }
+        ],
+        "demands": ["time-limit-of-a-part"]
+      },
+      "sections": [
+        {
+          "identifier": "PBM",
+          "title": "Pemahaman Bacaan dan Menulis",
+          "questions": {
+            "count": 20,
+            "cites": [
+              {
+                "document": "I27",
+                "at": "p. 23",
+                "quote": "Pemahaman Bacaan dan Menulis 20 soal"
+              }
+            ],
+            "demands": []
+          },
+          "questionKinds": [
+            {
+              "interaction": "choice",
+              "choices": 5,
+              "cites": [
+                {
+                  "document": "SIM25",
+                  "at": "home page",
+                  "quote": "soal pilihan ganda dengan lima pilihan jawaban (A, B, C, D, E)"
+                }
+              ],
+              "demands": ["kinds-of-question"],
+              "note": "SIM25 names the three kinds for the test of 2025, and not for each subtest; the reference simulation presents them in turn in each."
+            },
+            {
+              "interaction": "match",
+              "choices": 2,
+              "cites": [
+                {
+                  "document": "SIM25",
+                  "at": "home page",
+                  "quote": "soal pilihan majemuk kompleks yang ditampilkan dalam bentuk tabel dan memuat dua pilihan jawaban"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            },
+            {
+              "interaction": "textEntry",
+              "cites": [
+                {
+                  "document": "SIM25",
+                  "at": "home page",
+                  "quote": "soal melengkapi rumpang (soal isian)"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            }
+          ],
+          "sharing": [
+            {
+              "questions": [5, 5, 5, 5],
+              "shares": "passage",
+              "length": 300,
+              "placeholder": "The framework bases the subtest on reading and states neither the number of questions of a text nor its length; the reference simulation gives each text five.",
+              "demands": []
+            }
+          ],
+          "scoring": {
+            "correct": 1,
+            "incorrect": 0,
+            "unanswered": 0,
+            "placeholder": "Panitia SNPMB does not publish how a response is scored; the reference simulation gives a right answer 1 point and any other answer 0.",
+            "demands": []
+          },
+          "maximum": {
+            "points": 20,
+            "placeholder": "The sum of the subtest's 20 questions at the placeholder scoring.",
+            "demands": ["part-score"]
+          }
+        }
+      ]
+    },
+    {
+      "identifier": "pengetahuan-kuantitatif",
+      "title": "Pengetahuan Kuantitatif",
+      "timeLimit": {
+        "seconds": 1200,
+        "cites": [
+          {
+            "document": "FW26",
+            "at": "section Pengetahuan Kuantitatif",
+            "quote": "Pengetahuan Kuantitatif 20 soal 20 menit"
+          }
+        ],
+        "demands": ["time-limit-of-a-part"]
+      },
+      "sections": [
+        {
+          "identifier": "PK",
+          "title": "Pengetahuan Kuantitatif",
+          "questions": {
+            "count": 20,
+            "cites": [
+              {
+                "document": "I27",
+                "at": "p. 23",
+                "quote": "Pengetahuan Kuantitatif 20 soal"
+              }
+            ],
+            "demands": []
+          },
+          "questionKinds": [
+            {
+              "interaction": "choice",
+              "choices": 5,
+              "cites": [
+                {
+                  "document": "SIM25",
+                  "at": "home page",
+                  "quote": "soal pilihan ganda dengan lima pilihan jawaban (A, B, C, D, E)"
+                }
+              ],
+              "demands": ["kinds-of-question"],
+              "note": "SIM25 names the three kinds for the test of 2025, and not for each subtest; the reference simulation presents them in turn in each."
+            },
+            {
+              "interaction": "match",
+              "choices": 2,
+              "cites": [
+                {
+                  "document": "SIM25",
+                  "at": "home page",
+                  "quote": "soal pilihan majemuk kompleks yang ditampilkan dalam bentuk tabel dan memuat dua pilihan jawaban"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            },
+            {
+              "interaction": "textEntry",
+              "cites": [
+                {
+                  "document": "SIM25",
+                  "at": "home page",
+                  "quote": "soal melengkapi rumpang (soal isian)"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            }
+          ],
+          "scoring": {
+            "correct": 1,
+            "incorrect": 0,
+            "unanswered": 0,
+            "placeholder": "Panitia SNPMB does not publish how a response is scored; the reference simulation gives a right answer 1 point and any other answer 0.",
+            "demands": []
+          },
+          "maximum": {
+            "points": 20,
+            "placeholder": "The sum of the subtest's 20 questions at the placeholder scoring.",
+            "demands": ["part-score"]
+          }
+        }
+      ]
+    },
+    {
+      "identifier": "literasi-ilmu-pengetahuan",
+      "title": "Literasi Ilmu Pengetahuan",
+      "timeLimit": {
+        "seconds": 2550,
+        "cites": [
+          {
+            "document": "FW26",
+            "at": "section Literasi dalam Bahasa Indonesia",
+            "quote": "Literasi dalam Bahasa Indonesia 30 soal 42.5 menit"
+          },
+          {
+            "document": "SP27",
+            "at": "point 3",
+            "quote": "nama subtes Literasi dalam Bahasa Indonesia disesuaikan menjadi Literasi Ilmu Pengetahuan. Subtes yang lain tidak mengalami perubahan."
+          },
+          {
+            "document": "I27",
+            "at": "p. 23",
+            "quote": "Durasi Tes 195 Menit"
+          }
+        ],
+        "demands": ["time-limit-of-a-part"],
+        "note": "The time of Literasi dalam Bahasa Indonesia, which SP27 renames; I27 keeps the whole test at the 195 minutes of 2026."
+      },
+      "sections": [
+        {
+          "identifier": "LIP",
+          "title": "Literasi Ilmu Pengetahuan",
+          "questions": {
+            "count": 30,
+            "cites": [
+              {
+                "document": "I27",
+                "at": "p. 23",
+                "quote": "Literasi Ilmu Pengetahuan 30 soal"
+              }
+            ],
+            "demands": []
+          },
+          "questionKinds": [
+            {
+              "interaction": "choice",
+              "choices": 5,
+              "cites": [
+                {
+                  "document": "SIM25",
+                  "at": "home page",
+                  "quote": "soal pilihan ganda dengan lima pilihan jawaban (A, B, C, D, E)"
+                }
+              ],
+              "demands": ["kinds-of-question"],
+              "note": "SIM25 names the three kinds for the test of 2025, and not for each subtest; the reference simulation presents them in turn in each."
+            },
+            {
+              "interaction": "match",
+              "choices": 2,
+              "cites": [
+                {
+                  "document": "SIM25",
+                  "at": "home page",
+                  "quote": "soal pilihan majemuk kompleks yang ditampilkan dalam bentuk tabel dan memuat dua pilihan jawaban"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            },
+            {
+              "interaction": "textEntry",
+              "cites": [
+                {
+                  "document": "SIM25",
+                  "at": "home page",
+                  "quote": "soal melengkapi rumpang (soal isian)"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            }
+          ],
+          "sharing": [
+            {
+              "questions": [5, 5, 5, 5, 5, 5],
+              "shares": "passage",
+              "length": 300,
+              "placeholder": "The framework bases the subtest on reading and states neither the number of questions of a text nor its length; the reference simulation gives each text five.",
+              "demands": []
+            }
+          ],
+          "scoring": {
+            "correct": 1,
+            "incorrect": 0,
+            "unanswered": 0,
+            "placeholder": "Panitia SNPMB does not publish how a response is scored; the reference simulation gives a right answer 1 point and any other answer 0.",
+            "demands": []
+          },
+          "maximum": {
+            "points": 30,
+            "placeholder": "The sum of the subtest's 30 questions at the placeholder scoring.",
+            "demands": ["part-score"]
+          }
+        }
+      ]
+    },
+    {
+      "identifier": "literasi-bahasa-inggris",
+      "title": "Literasi Bahasa Inggris",
+      "timeLimit": {
+        "seconds": 1200,
+        "cites": [
+          {
+            "document": "FW26",
+            "at": "section Literasi dalam Bahasa Inggris",
+            "quote": "Literasi dalam Bahasa Inggris 20 soal 20 menit"
+          }
+        ],
+        "demands": ["time-limit-of-a-part"]
+      },
+      "sections": [
+        {
+          "identifier": "LBING",
+          "title": "Literasi Bahasa Inggris",
+          "questions": {
+            "count": 20,
+            "cites": [
+              {
+                "document": "I27",
+                "at": "p. 23",
+                "quote": "Literasi Bahasa Inggris 20 soal"
+              }
+            ],
+            "demands": []
+          },
+          "questionKinds": [
+            {
+              "interaction": "choice",
+              "choices": 5,
+              "cites": [
+                {
+                  "document": "SIM25",
+                  "at": "home page",
+                  "quote": "soal pilihan ganda dengan lima pilihan jawaban (A, B, C, D, E)"
+                }
+              ],
+              "demands": ["kinds-of-question"],
+              "note": "SIM25 names the three kinds for the test of 2025, and not for each subtest; the reference simulation presents them in turn in each."
+            },
+            {
+              "interaction": "match",
+              "choices": 2,
+              "cites": [
+                {
+                  "document": "SIM25",
+                  "at": "home page",
+                  "quote": "soal pilihan majemuk kompleks yang ditampilkan dalam bentuk tabel dan memuat dua pilihan jawaban"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            },
+            {
+              "interaction": "textEntry",
+              "cites": [
+                {
+                  "document": "SIM25",
+                  "at": "home page",
+                  "quote": "soal melengkapi rumpang (soal isian)"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            }
+          ],
+          "sharing": [
+            {
+              "questions": [5, 5, 5, 5],
+              "shares": "passage",
+              "length": 300,
+              "text": "en",
+              "placeholder": "The framework bases the subtest on reading and states neither the number of questions of a text nor its length; the reference simulation gives each text five.",
+              "demands": []
+            }
+          ],
+          "scoring": {
+            "correct": 1,
+            "incorrect": 0,
+            "unanswered": 0,
+            "placeholder": "Panitia SNPMB does not publish how a response is scored; the reference simulation gives a right answer 1 point and any other answer 0.",
+            "demands": []
+          },
+          "maximum": {
+            "points": 20,
+            "placeholder": "The sum of the subtest's 20 questions at the placeholder scoring.",
+            "demands": ["part-score"]
+          }
+        }
+      ]
+    },
+    {
+      "identifier": "penalaran-matematika",
+      "title": "Penalaran Matematika",
+      "timeLimit": {
+        "seconds": 2550,
+        "cites": [
+          {
+            "document": "FW26",
+            "at": "section Penalaran Matematika",
+            "quote": "Penalaran Matematika 20 soal 42.5 menit"
+          }
+        ],
+        "demands": ["time-limit-of-a-part"]
+      },
+      "sections": [
+        {
+          "identifier": "PM",
+          "title": "Penalaran Matematika",
+          "questions": {
+            "count": 20,
+            "cites": [
+              {
+                "document": "I27",
+                "at": "p. 23",
+                "quote": "Penalaran Matematika 20 soal"
+              }
+            ],
+            "demands": []
+          },
+          "questionKinds": [
+            {
+              "interaction": "choice",
+              "choices": 5,
+              "cites": [
+                {
+                  "document": "SIM25",
+                  "at": "home page",
+                  "quote": "soal pilihan ganda dengan lima pilihan jawaban (A, B, C, D, E)"
+                }
+              ],
+              "demands": ["kinds-of-question"],
+              "note": "SIM25 names the three kinds for the test of 2025, and not for each subtest; the reference simulation presents them in turn in each."
+            },
+            {
+              "interaction": "match",
+              "choices": 2,
+              "cites": [
+                {
+                  "document": "SIM25",
+                  "at": "home page",
+                  "quote": "soal pilihan majemuk kompleks yang ditampilkan dalam bentuk tabel dan memuat dua pilihan jawaban"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            },
+            {
+              "interaction": "textEntry",
+              "cites": [
+                {
+                  "document": "SIM25",
+                  "at": "home page",
+                  "quote": "soal melengkapi rumpang (soal isian)"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            }
+          ],
+          "scoring": {
+            "correct": 1,
+            "incorrect": 0,
+            "unanswered": 0,
+            "placeholder": "Panitia SNPMB does not publish how a response is scored; the reference simulation gives a right answer 1 point and any other answer 0.",
+            "demands": []
+          },
+          "maximum": {
+            "points": 20,
+            "placeholder": "The sum of the subtest's 20 questions at the placeholder scoring.",
+            "demands": ["part-score"]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="modal-feedback-contained-value" title="Gas giants" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="identifier"/>
+  <qti-outcome-declaration identifier="FEEDBACK" cardinality="multiple" base-type="identifier"/>
+  <qti-item-body>
+    <qti-choice-interaction response-identifier="RESPONSE" max-choices="0">
+      <qti-prompt>Which planets are gas giants?</qti-prompt>
+      <qti-simple-choice identifier="Jupiter">Jupiter<qti-feedback-inline id="inline-jupiter" outcome-identifier="FEEDBACK" identifier="Jupiter" show-hide="show">, a gas giant</qti-feedback-inline></qti-simple-choice>
+      <qti-simple-choice identifier="Uranus">Uranus<qti-feedback-inline id="inline-uranus" outcome-identifier="FEEDBACK" identifier="Uranus" show-hide="show">, an ice giant</qti-feedback-inline></qti-simple-choice>
+      <qti-simple-choice identifier="Mars">Mars<qti-feedback-inline id="inline-mars" outcome-identifier="FEEDBACK" identifier="Mars" show-hide="hide">, no gas giant</qti-feedback-inline></qti-simple-choice>
+      <qti-simple-choice identifier="Saturn">Saturn<qti-feedback-inline id="inline-saturn" outcome-identifier="FEEDBACK" identifier="Saturn" show-hide="hide">, a gas giant with rings</qti-feedback-inline></qti-simple-choice>
+    </qti-choice-interaction>
+  </qti-item-body>
+  <qti-response-processing>
+    <qti-set-outcome-value identifier="FEEDBACK"><qti-variable identifier="RESPONSE"/></qti-set-outcome-value>
+  </qti-response-processing>
+  <qti-modal-feedback outcome-identifier="FEEDBACK" show-hide="show" identifier="Jupiter">
+    <qti-content-body><p id="modal-jupiter">Jupiter is the largest gas giant.</p></qti-content-body>
+  </qti-modal-feedback>
+  <qti-modal-feedback outcome-identifier="FEEDBACK" show-hide="show" identifier="Uranus">
+    <qti-content-body><p id="modal-uranus">Uranus is an ice giant.</p></qti-content-body>
+  </qti-modal-feedback>
+  <qti-modal-feedback outcome-identifier="FEEDBACK" show-hide="hide" identifier="Mars">
+    <qti-content-body><p id="modal-mars">You rightly left out Mars.</p></qti-content-body>
+  </qti-modal-feedback>
+  <qti-modal-feedback outcome-identifier="FEEDBACK" show-hide="hide" identifier="Saturn">
+    <qti-content-body><p id="modal-saturn">You left out Saturn.</p></qti-content-body>
+  </qti-modal-feedback>
+</qti-assessment-item>

@@ -1,0 +1,95 @@
+{
+  "title": "In a nonlinear test part the candidate may move to any item, and the moves reported offer the next and previous items, every item of the part, and ending the test",
+  "features": ["T-4"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.1 QTI Tests, T-4 Test Part"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.8.2 Navigation and Submission",
+      "quote": "A test-part in nonlinear mode removes this restriction - the candidate is free to navigate to any item in the test at any time."
+    }
+  ],
+  "scenarios": [
+    "qti/test-processing#Returning in a nonlinear part",
+    "qti/test-processing#Moves in a nonlinear part"
+  ],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "i2"
+          },
+          "moves": {
+            "next": true,
+            "previous": true,
+            "items": ["i1", "i2", "i3"],
+            "endTest": true
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "i3"
+        }
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "i3"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "i1"
+        }
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "i1"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:40Z",
+      "input": {
+        "type": "endTest"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "position": null
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "title": "A template block whose template variable matches its identifier is shown when show-hide is show, or by default, and hidden when show-hide is hide",
+  "features": ["I-3", "I-5"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-5 Template Processing"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.3.4 Variable Content",
+      "quote": "The first method is based on the value of an outcome variable and the second uses templates."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.145.2 \"show-hide\" Characteristic Description",
+      "quote": "The show-hide characteristic determines how the visibility of the qti-template-block is controlled in the same way as in the qti-feedback-block."
+    }
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "expect": {
+      "item": {
+        "presented": {
+          "metric": {
+            "element": "qti-template-block",
+            "text": "The Moon is 384,400 km away."
+          },
+          "imperial": null,
+          "estimate": null
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    }
+  ]
+}

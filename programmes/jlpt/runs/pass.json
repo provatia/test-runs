@@ -1,0 +1,1185 @@
+{
+  "title": "30 right answers of Language Knowledge・Reading give 90, and 7 of Listening 19, its sectional pass mark: 109 passes",
+  "subject": {
+    "test": "../package/test.xml"
+  },
+  "session": {
+    "at": "2026-12-06T09:00:00+09:00",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-12-06T09:00:05+09:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-06T09:00:10+09:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:00:15+09:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "VOCABULARY-02"
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:00:20+09:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-06T09:00:25+09:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:00:30+09:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "VOCABULARY-03"
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:00:35+09:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-06T09:00:40+09:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "C"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:00:45+09:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "VOCABULARY-04"
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:00:50+09:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-06T09:00:55+09:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "D"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:01:00+09:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "VOCABULARY-05"
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:01:05+09:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-06T09:01:10+09:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:01:15+09:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "VOCABULARY-06"
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:01:20+09:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-06T09:01:25+09:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:01:30+09:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "VOCABULARY-07"
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:01:35+09:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-06T09:01:40+09:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "C"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:01:45+09:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "VOCABULARY-08"
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:01:50+09:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-06T09:01:55+09:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "D"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:02:00+09:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "VOCABULARY-09"
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:02:05+09:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-06T09:02:10+09:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:02:15+09:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "VOCABULARY-10"
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:02:20+09:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-06T09:02:25+09:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:02:30+09:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "VOCABULARY-11"
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:02:35+09:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-06T09:02:40+09:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "C"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:02:45+09:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "VOCABULARY-12"
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:02:50+09:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-06T09:02:55+09:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "D"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:03:00+09:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "VOCABULARY-13"
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:03:05+09:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-06T09:03:10+09:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:03:15+09:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "VOCABULARY-14"
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:03:20+09:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-06T09:03:25+09:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:03:30+09:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "VOCABULARY-15"
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:03:35+09:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-06T09:03:40+09:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "C"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:03:45+09:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "VOCABULARY-16"
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:03:50+09:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-06T09:03:55+09:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "D"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:04:00+09:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "VOCABULARY-17"
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:04:05+09:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-06T09:04:10+09:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:04:15+09:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "VOCABULARY-18"
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:04:20+09:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-06T09:04:25+09:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:04:30+09:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "VOCABULARY-19"
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:04:35+09:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-06T09:04:40+09:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "C"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:04:45+09:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "VOCABULARY-20"
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:04:50+09:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-06T09:04:55+09:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "D"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:05:00+09:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "VOCABULARY-21"
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:05:05+09:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-06T09:05:10+09:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:05:15+09:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-12-06T09:05:20+09:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-06T09:05:25+09:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:05:30+09:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "GRAMMAR-02"
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:05:35+09:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-06T09:05:40+09:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:05:45+09:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "GRAMMAR-03"
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:05:50+09:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-06T09:05:55+09:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "C"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:06:00+09:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "GRAMMAR-04"
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:06:05+09:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-06T09:06:10+09:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "D"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:06:15+09:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "GRAMMAR-05"
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:06:20+09:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-06T09:06:25+09:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:06:30+09:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "GRAMMAR-06"
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:06:35+09:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-06T09:06:40+09:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:06:45+09:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "GRAMMAR-07"
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:06:50+09:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-06T09:06:55+09:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "C"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:07:00+09:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "GRAMMAR-08"
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:07:05+09:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-06T09:07:10+09:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "D"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:07:15+09:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "GRAMMAR-09"
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:07:20+09:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-06T09:07:25+09:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:07:30+09:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "GRAMMAR-10"
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:07:35+09:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-06T09:07:40+09:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:07:45+09:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "GRAMMAR-11"
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:07:50+09:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-06T09:07:55+09:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:08:00+09:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-12-06T09:08:05+09:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-06T09:08:10+09:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:08:15+09:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "LISTENING-02"
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:08:20+09:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-06T09:08:25+09:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:08:30+09:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "LISTENING-03"
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:08:35+09:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-06T09:08:40+09:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "C"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:08:45+09:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "LISTENING-04"
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:08:50+09:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-06T09:08:55+09:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "D"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:09:00+09:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "LISTENING-05"
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:09:05+09:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-06T09:09:10+09:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:09:15+09:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "LISTENING-06"
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:09:20+09:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-06T09:09:25+09:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:09:30+09:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "LISTENING-07"
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:09:35+09:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-06T09:09:40+09:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "C"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:09:45+09:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "LISTENING-08"
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:09:50+09:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-06T09:09:55+09:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-06T09:10:00+09:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "KNOWLEDGE_SCALED": {
+              "base": {
+                "float": 90
+              }
+            },
+            "LISTENING_SCALED": {
+              "base": {
+                "float": 19
+              }
+            },
+            "SCORE": {
+              "base": {
+                "float": 109
+              }
+            },
+            "PASS": {
+              "base": {
+                "boolean": true
+              }
+            },
+            "VOCABULARY": {
+              "base": {
+                "float": 20
+              }
+            },
+            "GRAMMAR": {
+              "base": {
+                "float": 10
+              }
+            },
+            "KNOWLEDGE": {
+              "base": {
+                "float": 30
+              }
+            },
+            "LISTENING": {
+              "base": {
+                "float": 7
+              }
+            },
+            "VOCABULARY_LEVEL": {
+              "base": {
+                "string": "A"
+              }
+            },
+            "GRAMMAR_LEVEL": {
+              "base": {
+                "string": "B"
+              }
+            },
+            "READING_LEVEL": {
+              "base": {
+                "string": "C"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

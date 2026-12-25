@@ -1,0 +1,96 @@
+{
+  "title": "Modal feedback is shown after response processing when its outcome matches its identifier, and the feedback keyed on another value is not",
+  "features": ["I-10"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-10 Modal Feedback"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.93.2 \"show-hide\" Characteristic Description",
+      "quote": "If set to 'show' then the feedback is hidden by default and shown only if the associated outcome variable matches, or contains, the value of the identifier attribute."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.6 Modal Feedback",
+      "quote": "Modal feedback is shown to the candidate directly following response processing."
+    }
+  ],
+  "scenarios": ["qti/item-processing#Feedback keyed on an outcome"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      },
+      "expect": {
+        "item": {
+          "state": "interacting",
+          "feedback": [],
+          "presented": {
+            "correct-note": null,
+            "incorrect-note": null
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "Venus"
+            }
+          }
+        }
+      },
+      "expect": {
+        "item": {
+          "feedback": []
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "item": {
+          "state": "closed",
+          "variables": {
+            "FEEDBACK": {
+              "base": {
+                "identifier": "incorrect"
+              }
+            }
+          },
+          "feedback": [
+            {
+              "element": "qti-modal-feedback",
+              "outcome": "FEEDBACK",
+              "identifier": "incorrect",
+              "showHide": "show"
+            }
+          ],
+          "presented": {
+            "correct-note": null,
+            "incorrect-note": {
+              "text": "Not quite: Venus is covered in pale yellow clouds."
+            }
+          }
+        }
+      }
+    }
+  ]
+}

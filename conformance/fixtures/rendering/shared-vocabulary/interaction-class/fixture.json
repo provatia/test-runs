@@ -1,0 +1,230 @@
+{
+  "title": "The class of every interaction applies to it, as the shared CSS class qti-italic sets the text of each in italics, and an inline choice shows its data-prompt until a choice is picked",
+  "features": [
+    "I-17",
+    "I-19",
+    "Q-1",
+    "Q-2",
+    "Q-3",
+    "Q-4",
+    "Q-5",
+    "Q-6",
+    "Q-7",
+    "Q-8",
+    "Q-9",
+    "Q-10",
+    "Q-11",
+    "Q-12",
+    "Q-13",
+    "Q-14",
+    "Q-15",
+    "Q-17",
+    "Q-18",
+    "Q-19",
+    "Q-20",
+    "Q-21"
+  ],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-19 QTI Shared Interaction Vocabulary Subset"
+    },
+    {
+      "document": "QTI 3 shared vocabulary and CSS classes",
+      "section": "1.1.2.2 Class = qti-italic"
+    },
+    {
+      "document": "QTI 3 shared vocabulary and CSS classes",
+      "section": "1.2.7.2 Custom Prompt Messages",
+      "quote": "Custom text to be rendered by the delivery platform when the selection element is in an unselected state."
+    }
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "text": "Pair the moon with its planet.",
+        "within": {
+          "interaction": "ASSOCIATE"
+        },
+        "style": {
+          "font-style": "italic"
+        }
+      },
+      {
+        "text": "Which planet is red?",
+        "within": {
+          "interaction": "CHOICE"
+        },
+        "style": {
+          "font-style": "italic"
+        }
+      },
+      {
+        "text": "Draw an orbit.",
+        "within": {
+          "interaction": "DRAWING"
+        },
+        "style": {
+          "font-style": "italic"
+        }
+      },
+      {
+        "text": "Show a hint",
+        "within": {
+          "interaction": "END"
+        },
+        "style": {
+          "font-style": "italic"
+        }
+      },
+      {
+        "text": "Describe Mars.",
+        "within": {
+          "interaction": "EXTENDED"
+        },
+        "style": {
+          "font-style": "italic"
+        }
+      },
+      {
+        "text": "Complete the sentence.",
+        "within": {
+          "interaction": "GAPS"
+        },
+        "style": {
+          "font-style": "italic"
+        }
+      },
+      {
+        "text": "Connect two planets.",
+        "within": {
+          "interaction": "GRAPHIC_ASSOCIATE"
+        },
+        "style": {
+          "font-style": "italic"
+        }
+      },
+      {
+        "text": "Name a planet.",
+        "within": {
+          "interaction": "GRAPHIC_GAPS"
+        },
+        "style": {
+          "font-style": "italic"
+        }
+      },
+      {
+        "text": "Order two planets.",
+        "within": {
+          "interaction": "GRAPHIC_ORDER"
+        },
+        "style": {
+          "font-style": "italic"
+        }
+      },
+      {
+        "text": "Select Mercury.",
+        "within": {
+          "interaction": "HOTSPOT"
+        },
+        "style": {
+          "font-style": "italic"
+        }
+      },
+      {
+        "text": "Select the moon.",
+        "within": {
+          "interaction": "HOTTEXT"
+        },
+        "style": {
+          "font-style": "italic"
+        }
+      },
+      {
+        "text": "Select an answer",
+        "within": {
+          "interaction": "INLINE"
+        },
+        "style": {
+          "font-style": "italic"
+        }
+      },
+      {
+        "text": "Match the moon.",
+        "within": {
+          "interaction": "MATCH"
+        },
+        "style": {
+          "font-style": "italic"
+        }
+      },
+      {
+        "text": "Listen to the tone.",
+        "within": {
+          "interaction": "MEDIA"
+        },
+        "style": {
+          "font-style": "italic"
+        }
+      },
+      {
+        "text": "Order the planets.",
+        "within": {
+          "interaction": "ORDER"
+        },
+        "style": {
+          "font-style": "italic"
+        }
+      },
+      {
+        "role": "img",
+        "name": "A rover",
+        "within": {
+          "interaction": "POSITION"
+        },
+        "style": {
+          "font-style": "italic"
+        }
+      },
+      {
+        "text": "Mark Earth.",
+        "within": {
+          "interaction": "SELECT_POINT"
+        },
+        "style": {
+          "font-style": "italic"
+        }
+      },
+      {
+        "text": "How many moons?",
+        "within": {
+          "interaction": "SLIDER"
+        },
+        "style": {
+          "font-style": "italic"
+        }
+      },
+      {
+        "role": "textbox",
+        "within": {
+          "interaction": "TEXT"
+        },
+        "style": {
+          "font-style": "italic"
+        }
+      },
+      {
+        "text": "Upload a report.",
+        "within": {
+          "interaction": "UPLOAD"
+        },
+        "style": {
+          "font-style": "italic"
+        }
+      }
+    ]
+  }
+}

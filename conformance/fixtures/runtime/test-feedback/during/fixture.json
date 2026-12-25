@@ -1,0 +1,166 @@
+{
+  "title": "Test part feedback with access during, shown when SCORE is at least 5, is visible after the outcome processing that sets SCORE to 6, and not before",
+  "features": ["T-8"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.1 QTI Tests, T-8 Test Feedback in TestPart"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.157.1 \"access\" Characteristic Description",
+      "quote": "Test feedback is shown to the candidate either directly following outcome processing (during the test) or at the end of the qti-test-part or qti-assessment-test as appropriate (referred to as atEnd)."
+    }
+  ],
+  "scenarios": ["qti/test-processing#Feedback during the test"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "expect": {
+      "test": {
+        "feedback": []
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "variables": {
+            "SCORE": {
+              "base": {
+                "float": 2
+              }
+            }
+          },
+          "feedback": []
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "I2"
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:35Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "variables": {
+            "SCORE": {
+              "base": {
+                "float": 4
+              }
+            }
+          },
+          "feedback": []
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:40Z",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "I3"
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:45Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:50Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:55Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "variables": {
+            "SCORE": {
+              "base": {
+                "float": 6
+              }
+            }
+          },
+          "feedback": [
+            {
+              "access": "during",
+              "outcome": "LEVEL",
+              "identifier": "high",
+              "showHide": "show"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

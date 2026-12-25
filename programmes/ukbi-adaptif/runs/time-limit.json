@@ -1,0 +1,109 @@
+{
+  "title": "The first testlet of Merespons Kaidah closes at 5 minutes after it starts, going on to Membaca, and the answer given before counts",
+  "subject": {
+    "test": "../package/test.xml"
+  },
+  "session": {
+    "at": "2026-12-14T08:00:00+07:00",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-12-14T08:00:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-14T08:00:10+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "kaidah-sintas",
+            "item": "KAIDAH_SINTAS-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:00:15+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-14T08:00:20+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "PART": {
+            "base": {
+              "identifier": "A"
+            }
+          },
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:05:09+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "KAIDAH_SINTAS-02"
+        }
+      },
+      "expect": {
+        "test": {
+          "state": "interacting",
+          "remaining": {
+            "kaidah-sintas": 1
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:05:11+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "KAIDAH_SINTAS-03"
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "position": {
+            "testPart": "membaca-sintas",
+            "item": "MEMBACA_SINTAS-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:05:16+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "KAIDAH_SINTAS": {
+              "base": {
+                "float": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

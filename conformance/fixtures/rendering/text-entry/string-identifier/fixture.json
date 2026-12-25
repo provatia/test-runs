@@ -1,0 +1,45 @@
+{
+  "title": "A text entry interaction bound to an integer records the number typed, and the text as typed in the response its string-identifier names",
+  "features": ["Q-20"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.4 QTI 3.0 Interactions, Q-20 Text Entry Interaction"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.4.2.2 Text Interaction",
+      "quote": "A text-entry interaction is an inline-interaction that obtains a simple piece of text from the candidate."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.162.3 \"string-identifier\" Characteristic Description",
+      "quote": "If the string interaction is bound to a numeric response variable then the actual string entered by the candidate can also be captured by binding the interaction to a second response variable (of base-type string)."
+    }
+  ],
+  "interpretations": ["INT-039"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "actions": [
+    {
+      "type": "type",
+      "interaction": "RESPONSE",
+      "text": "0687"
+    }
+  ],
+  "expect": {
+    "responses": {
+      "RESPONSE": {
+        "base": {
+          "integer": 687
+        }
+      },
+      "TYPED": {
+        "base": {
+          "string": "0687"
+        }
+      }
+    }
+  }
+}

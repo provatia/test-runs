@@ -1,0 +1,51 @@
+{
+  "name": "@provatia/browser-testing",
+  "version": "0.0.0",
+  "description": "Helpers for the npm packages' tests in a browser: the browser Vitest runs them in, a search through shadow roots, the next event of a component, the saves a page holds in IndexedDB, the calls a test module of portable custom interactions reports, the candidate's actions of the rendering fixtures and in each way of operating the player, a key pressed at a time the test states, and the selectors of the parts they drive, the end of an attempt from the page before it, the items of the sample test, the host page of the built player, the entries of a built gallery and the tests a package declares of it, the axe-core rules of WCAG 2.2 level AA and the results of a run that fail a test, a server of the files their pages load, the starting and stopping of the services a suite tests, a free port for a server, what VoiceOver says, the ways out of a page that a candidate could take, and the calibration of the player's reference device. Not released.",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./actions": "./src/actions.ts",
+    "./another-origin": "./src/another-origin.ts",
+    "./api-report-commands": "./src/api-report-commands.ts",
+    "./api-reports": "./src/api-reports.ts",
+    "./end-test": "./src/end-test.ts",
+    "./events": "./src/events.ts",
+    "./fixture-actions": "./src/fixture-actions.ts",
+    "./frame-fields": "./src/frame-fields.ts",
+    "./gallery": "./src/gallery.ts",
+    "./gallery-configuration": "./src/gallery-configuration.ts",
+    "./gallery-tests": "./src/gallery-tests.ts",
+    "./host-page": "./src/host-page.ts",
+    "./indexed-db": "./src/indexed-db.ts",
+    "./keys": "./src/keys.ts",
+    "./modalities": "./src/modalities.ts",
+    "./parts": "./src/parts.ts",
+    "./portable-answer": "./src/portable-answer.ts",
+    "./ports": "./src/ports.ts",
+    "./reference-device": "./src/reference-device.ts",
+    "./sample-test": "./src/sample-test.ts",
+    "./services": "./src/services.ts",
+    "./shadow-roots": "./src/shadow-roots.ts",
+    "./static-server": "./src/static-server.ts",
+    "./string-pairs": "./src/string-pairs.ts",
+    "./suite-configuration": "./src/suite-configuration.ts",
+    "./typing": "./src/typing.ts",
+    "./vitest-browser": "./src/vitest-browser.ts",
+    "./voice-over": "./src/voice-over.ts",
+    "./ways-out": "./src/ways-out.ts",
+    "./wcag": "./src/wcag.ts"
+  },
+  "scripts": {
+    "check-types": "tsc",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "catalog:",
+    "@playwright/test": "catalog:",
+    "@provatia/kernel-testing": "workspace:*",
+    "@provatia/tokens": "workspace:*",
+    "@vitest/browser-playwright": "5.1.2",
+    "axe-core": "catalog:"
+  }
+}

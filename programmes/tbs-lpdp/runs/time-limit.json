@@ -1,0 +1,244 @@
+{
+  "title": "Each subtest closes at its time limit, 1,800, 2,400, and 1,200 seconds after it started, and the answers given before count",
+  "subject": {
+    "test": "../package/test.xml"
+  },
+  "session": {
+    "at": "2026-05-04T08:30:00+07:00",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-05-04T08:30:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-05-04T08:30:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-05-04T08:59:55+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "VERBAL-02"
+        }
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "verbal",
+            "item": "VERBAL-02"
+          },
+          "remaining": {
+            "verbal": 5
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-05-04T09:00:01+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "VERBAL-03"
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "position": {
+            "testPart": "petunjuk-kuantitatif",
+            "item": "PETUNJUK_KUANTITATIF-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-05-04T09:00:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-05-04T09:01:05+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "kuantitatif",
+            "item": "KUANTITATIF-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-05-04T09:01:10+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-05-04T09:01:15+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-05-04T09:41:00+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "KUANTITATIF-02"
+        }
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "kuantitatif",
+            "item": "KUANTITATIF-02"
+          },
+          "remaining": {
+            "kuantitatif": 5
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-05-04T09:41:06+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "KUANTITATIF-03"
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "position": {
+            "testPart": "petunjuk-masalah",
+            "item": "PETUNJUK_MASALAH-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-05-04T09:41:10+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-05-04T09:42:10+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "masalah",
+            "item": "MASALAH-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-05-04T09:42:15+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-05-04T09:42:20+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-05-04T10:02:05+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "MASALAH-02"
+        }
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "masalah",
+            "item": "MASALAH-02"
+          },
+          "remaining": {
+            "masalah": 5
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-05-04T10:02:11+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "MASALAH-03"
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "state": "closed",
+          "variables": {
+            "VERBAL": {
+              "base": {
+                "float": 1
+              }
+            },
+            "KUANTITATIF": {
+              "base": {
+                "float": 1
+              }
+            },
+            "MASALAH": {
+              "base": {
+                "float": 1
+              }
+            },
+            "SCORE": {
+              "base": {
+                "float": 3
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

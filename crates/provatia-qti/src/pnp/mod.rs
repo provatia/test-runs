@@ -1,0 +1,378 @@
+//! PNP documents: a candidate's personal needs and preferences, in the QTI 3
+//! profile of AccessForAll PNP 3.0, read from and written to XML as the
+//! QTI documents of this crate are.
+//!
+//! A PNP document lists the supports it requests and the support sets that
+//! activate or prohibit them, in any order, which the model keeps. Reading
+//! applies the profile's XSD, the multiplicity of each element its
+//! information model states (interpretation INT-008 of the conformance
+//! suite), and the values the profile prohibits (INT-009). The document's
+//! namespace is the one the profile's XSD declares, which the examples of
+//! the QTI 3 Best Practices and Implementation Guide do not use (INT-007).
+
+mod additional_time;
+mod braille;
+mod named_supports;
+mod spoken;
+mod support;
+mod text_appearance;
+mod vocabulary;
+
+pub use additional_time::{AdditionalTime, AdditionalTimeError, TimeMultiplier};
+pub use braille::{Braille, BrailleSetting};
+pub use named_supports::NamedSupports;
+pub use spoken::{Spoken, SpokenSetting};
+pub use support::{
+    AccessMode, AdditionalTestingTime, CalculatorOnScreen, DeclaredTime, Environment,
+    EnvironmentDetail, InvertDisplayPolarity, LanguageMode, LanguageSupport, LineReader,
+    LongDescription, Magnification, MagnificationScope, OnScreenTool, SimpleSupport, Support,
+    SupportName, ZoomAmount,
+};
+pub use text_appearance::{Font, FontFace, TextAppearance, TextAppearanceSetting};
+pub use vocabulary::{
+    BrailleGrade, BrailleType, CalculatorType, DeliveryMode, Extensible, ExtensionValue,
+    GenericFontFace, Hazard, HexColor, InputRequirement, LinkIndication, MathType, ReadingType,
+    RestrictionType, TypingEcho,
+};
+
+use std::collections::HashSet;
+use std::fmt;
+
+use crate::diagnostics::DocumentError;
+use crate::extension::ExtensionElement;
+use crate::read::{self, Attributes, Children, FromText, Read, Reporter};
+use crate::write::{self, WriteXml, Writer, WrittenAttributes};
+use crate::xml::{self, Element, Name};
+
+/// The namespace of the QTI 3 profile of AccessForAll PNP 3.0, as its XSD
+/// declares it.
+pub(crate) const NAMESPACE: &str = "http://www.imsglobal.org/xsd/qti/qtiv3p0/imsafa3p0pnp_v1p0";
+
+/// The location of the profile's XSD, written on every root element.
+const SCHEMA_LOCATION: &str = "http://www.imsglobal.org/xsd/qti/qtiv3p0/imsafa3p0pnp_v1p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqtiv3p0_afa3p0pnp_v1p0.xsd";
+
+crate::enumeration! {
+    /// What a support set does with the supports it names, whose token is
+    /// the name of its element.
+    pub SetKind {
+        /// The supports are active when the test starts.
+        ActivateAtInitialization = "activate-at-initialization-set",
+        /// The candidate may activate the supports during the test.
+        ActivateAsOption = "activate-as-option-set",
+        /// The supports are not available during the test.
+        Prohibit = "prohibit-set",
+    }
+}
+
+/// An `access-for-all-pnp` document: the supports a candidate needs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PnpDocument {
+    /// The supports, support sets, and extension elements, in the order
+    /// written: at most one support set of each kind, and at most one of
+    /// each support other than `hazard-avoidance` and
+    /// `language-of-interface`.
+    pub content: Vec<PnpEntry>,
+}
+
+impl PnpDocument {
+    /// Reads a PNP document, rejecting it with every violation found.
+    ///
+    /// ```
+    /// use provatia_qti::pnp::{DeclaredTime, PnpDocument, PnpEntry, Support};
+    ///
+    /// let pnp = PnpDocument::read(r#"
+    ///     <access-for-all-pnp xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imsafa3p0pnp_v1p0">
+    ///       <additional-testing-time><fixed-minutes>30</fixed-minutes></additional-testing-time>
+    ///     </access-for-all-pnp>"#)?;
+    /// let [PnpEntry::Support(Support::AdditionalTestingTime(time))] = &pnp.content[..] else {
+    ///     panic!("the document holds additional testing time")
+    /// };
+    /// let DeclaredTime::FixedMinutes(minutes) = &time.time else { panic!("in minutes") };
+    /// assert_eq!(*minutes.value(), 30);
+    /// # Ok::<(), provatia_qti::DocumentError>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns the diagnostics of a document that is not well-formed XML or
+    /// violates the profile.
+    pub fn read(text: &str) -> Result<Self, DocumentError> {
+        read::tree(
+            &xml::parse(text)?,
+            NAMESPACE,
+            "access-for-all-pnp",
+            Self::read_element,
+            // Every rule of the profile is checked while reading.
+            |_, _, _| {},
+        )
+    }
+
+    /// The languages the document asks an interface to use, as its
+    /// `language-of-interface` elements name them, in the order written.
+    ///
+    /// ```
+    /// use provatia_qti::pnp::PnpDocument;
+    ///
+    /// let pnp = PnpDocument::read(r#"
+    ///     <access-for-all-pnp xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imsafa3p0pnp_v1p0">
+    ///       <language-of-interface xml:lang="jv"/>
+    ///       <language-of-interface xml:lang="id"/>
+    ///     </access-for-all-pnp>"#)?;
+    /// assert_eq!(pnp.interface_languages().collect::<Vec<_>>(), ["jv", "id"]);
+    /// # Ok::<(), provatia_qti::DocumentError>(())
+    /// ```
+    pub fn interface_languages(&self) -> impl Iterator<Item = &str> {
+        self.content.iter().filter_map(|entry| match entry {
+            PnpEntry::Support(Support::Language(LanguageSupport::LanguageOfInterface, mode)) => {
+                Some(mode.xml_lang.as_str().trim()).filter(|language| !language.is_empty())
+            }
+            _ => None,
+        })
+    }
+
+    /// Whether the document grants the candidate breaks: whether its
+    /// `environment` gives `breaks` as true, which no support set prohibits,
+    /// since none names `environment`.
+    ///
+    /// ```
+    /// use provatia_qti::pnp::PnpDocument;
+    ///
+    /// let pnp = PnpDocument::read(r#"
+    ///     <access-for-all-pnp xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imsafa3p0pnp_v1p0">
+    ///       <environment><breaks>true</breaks></environment>
+    ///     </access-for-all-pnp>"#)?;
+    /// assert!(pnp.grants_breaks());
+    /// # Ok::<(), provatia_qti::DocumentError>(())
+    /// ```
+    #[must_use]
+    pub fn grants_breaks(&self) -> bool {
+        self.content.iter().any(|entry| match entry {
+            PnpEntry::Support(Support::Environment(environment)) => environment.details.iter().any(
+                |detail| matches!(detail, EnvironmentDetail::Breaks(breaks) if *breaks.value()),
+            ),
+            _ => false,
+        })
+    }
+
+    /// Writes the PNP document. Written from a model that
+    /// [`PnpDocument::read`] returned, the document validates against the
+    /// profile's XSD, given the schemas of the namespaces of its extension
+    /// elements, and reads back to an equal model; a model built or changed
+    /// in code is written as it is, unchecked.
+    #[must_use]
+    pub fn to_xml(&self) -> String {
+        Writer::document_in(NAMESPACE, SCHEMA_LOCATION, |writer| self.write(writer))
+    }
+
+    pub(crate) fn read_element(reporter: &mut Reporter, element: &Element) -> Read<Self> {
+        Attributes::new(element).finish(reporter);
+        let children = Children::new(reporter, element);
+        let content = unordered(
+            reporter,
+            element,
+            children,
+            &["hazard-avoidance", "language-of-interface"],
+            &[],
+            |reporter, child| {
+                if is_extension(&child.name) {
+                    return Some(Ok(PnpEntry::Extension(ExtensionElement::from_tree(child))));
+                }
+                let local = pnp_local(&child.name)?;
+                match SetKind::from_token(local) {
+                    Some(kind) => Some(SupportSet::read(reporter, child, kind).map(PnpEntry::Set)),
+                    None => Support::read(reporter, child, local)
+                        .map(|support| support.map(PnpEntry::Support)),
+                }
+            },
+        );
+        Ok(Self { content: content? })
+    }
+}
+
+impl WriteXml for PnpDocument {
+    fn write(&self, writer: &mut Writer) {
+        writer.elements("access-for-all-pnp", WrittenAttributes::new(), |writer| {
+            write::each(writer, &self.content);
+        });
+    }
+}
+
+/// A child of a PNP document.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PnpEntry {
+    /// A support the document requests.
+    Support(Support),
+    /// A support set.
+    Set(SupportSet),
+    /// An element of another namespace.
+    Extension(ExtensionElement),
+}
+
+impl WriteXml for PnpEntry {
+    fn write(&self, writer: &mut Writer) {
+        match self {
+            Self::Support(support) => support.write(writer),
+            Self::Set(set) => set.write(writer),
+            Self::Extension(extension) => extension.write(writer),
+        }
+    }
+}
+
+/// A support set: the supports activated at the start, offered as options,
+/// or prohibited.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SupportSet {
+    /// What the set does with its supports.
+    pub kind: SetKind,
+    /// The supports it names and its extension elements, in the order
+    /// written, each support at most once.
+    pub members: Vec<SetMember>,
+}
+
+impl SupportSet {
+    fn read(reporter: &mut Reporter, element: &Element, kind: SetKind) -> Read<Self> {
+        Attributes::new(element).finish(reporter);
+        let children = Children::new(reporter, element);
+        let members = unordered(reporter, element, children, &[], &[], |reporter, child| {
+            if is_extension(&child.name) {
+                return Some(Ok(SetMember::Extension(ExtensionElement::from_tree(child))));
+            }
+            let support = SupportName::from_token(pnp_local(&child.name)?)?;
+            empty(reporter, child);
+            Some(Ok(SetMember::Support(support)))
+        });
+        Ok(Self {
+            kind,
+            members: members?,
+        })
+    }
+}
+
+impl WriteXml for SupportSet {
+    fn write(&self, writer: &mut Writer) {
+        writer.elements(self.kind.token(), WrittenAttributes::new(), |writer| {
+            for member in &self.members {
+                match member {
+                    SetMember::Support(support) => {
+                        writer.empty(support.token(), WrittenAttributes::new());
+                    }
+                    SetMember::Extension(extension) => extension.write(writer),
+                }
+            }
+        });
+    }
+}
+
+/// A member of a support set.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SetMember {
+    /// A support the set names.
+    Support(SupportName),
+    /// An element of another namespace.
+    Extension(ExtensionElement),
+}
+
+/// The name of the element, or for an element of another namespace `ext:`
+/// and its local name, as the `support` of a catalog card names a custom
+/// support (interpretation INT-025 of the conformance suite).
+impl fmt::Display for SetMember {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Support(name) => f.write_str(name.token()),
+            Self::Extension(element) => write!(f, "ext:{}", element.name),
+        }
+    }
+}
+
+/// The local part of `name` when it is in the profile's namespace.
+pub(crate) fn pnp_local(name: &Name) -> Option<&str> {
+    (name.namespace.as_deref() == Some(NAMESPACE)).then_some(name.local.as_str())
+}
+
+/// Whether `name` is that of an extension element, which the profile's
+/// wildcard, `##other`, admits.
+fn is_extension(name: &Name) -> bool {
+    read::is_outside(name, NAMESPACE)
+}
+
+/// Reads what remains of `children` as the unordered content of `parent`,
+/// each child with `read`, which returns `None` for a child the content
+/// model does not have. A child of the profile's namespace may occur once
+/// unless `repeatable` names it, and must occur when `required` names it.
+fn unordered<'e, T>(
+    reporter: &mut Reporter,
+    parent: &Element,
+    mut children: Children<'e>,
+    repeatable: &[&str],
+    required: &[&str],
+    mut read: impl FnMut(&mut Reporter, &'e Element) -> Option<Read<T>>,
+) -> Read<Vec<T>> {
+    let mut seen = HashSet::new();
+    let mut entries = Vec::new();
+    while let Some(child) = children.next_element() {
+        let Some(entry) = read(reporter, child) else {
+            entries.push(read::not_allowed(reporter, child, parent));
+            continue;
+        };
+        if let Some(local) = pnp_local(&child.name)
+            && !repeatable.contains(&local)
+            && !seen.insert(local)
+        {
+            reporter.report(
+                child.position,
+                format!("{} allows at most one {local}", parent.qualified),
+            );
+        }
+        entries.push(entry);
+    }
+    children.finish(reporter);
+    for local in required {
+        if !seen.contains(local) {
+            reporter.report(
+                parent.position,
+                format!("{} lacks the required element {local}", parent.qualified),
+            );
+        }
+    }
+    read::all(entries)
+}
+
+/// Reads the value of an element with a simple type and a default, which
+/// is `None` when the element is empty: the default stands for it.
+fn defaulted<T: FromText>(reporter: &mut Reporter, element: &Element) -> Read<Option<T>> {
+    if element.content.is_empty() {
+        Attributes::new(element).finish(reporter);
+        return Ok(None);
+    }
+    read::simple_value(reporter, element).map(Some)
+}
+
+/// Reads an element whose type admits neither attributes nor content.
+fn empty(reporter: &mut Reporter, element: &Element) {
+    Attributes::new(element).finish(reporter);
+    empty_content(reporter, element);
+}
+
+/// Reports the content of an element whose type admits none, whitespace
+/// included, as XML Schema's empty content type does.
+fn empty_content(reporter: &mut Reporter, element: &Element) {
+    if !element.content.is_empty() {
+        reporter.report(
+            element.position,
+            format!("{} allows no content", element.qualified),
+        );
+    }
+}
+
+/// Writes an element with a simple type holding `value`.
+fn write_value(writer: &mut Writer, name: &str, value: &impl fmt::Display) {
+    writer.text_element(name, WrittenAttributes::new(), &value.to_string());
+}
+
+/// Writes an element with a simple type and a default, empty for `None`.
+fn write_defaulted(writer: &mut Writer, name: &str, value: Option<&impl fmt::Display>) {
+    match value {
+        Some(value) => write_value(writer, name, value),
+        None => writer.empty(name, WrittenAttributes::new()),
+    }
+}

@@ -1,0 +1,1192 @@
+/**
+ * What the screens of the pictures are answered with: the files of the
+ * build, and one organisation, whose administrator sees every screen. No
+ * service runs, so each screen shows the same on any machine. The types are
+ * those of the API's description, so a change of it that this does not
+ * follow fails the type check.
+ */
+import type {
+  AssembledTest,
+  AuditRecord,
+  CandidateRecord,
+  ContentDescription,
+  DisclosedAccessCode,
+  Entry,
+  EntryRecord,
+  ExaminationInFull,
+  Group,
+  ListedContent,
+  ListedExamination,
+  MarkingProgress,
+  MarksOfResponse,
+  Me,
+  ObservationCounts,
+  ObservedEntry,
+  Organization,
+  PlatformCredential,
+  QuestionSetVersion,
+  QuestionsOfTest,
+  ReferringContent,
+  ReleaseCounts,
+  Report,
+  ResultOfOneAttempt,
+  ResultsOfEntry,
+  StaffMember,
+  StoredPassage,
+  StoredQuestion,
+  TakenResponse,
+  Test,
+} from "@provatia/platform-client";
+import { type Answers, refusal } from "@provatia/platform-testing/stand-in";
+
+import {
+  CIVIL_SERVICE,
+  ENGLISH_FOR_GUIDES,
+  TEST_TEMPLATES,
+} from "../test-templates.ts";
+
+/** The build of the staff interface. */
+const BUILD = new URL("../../dist/", import.meta.url);
+
+/** The moment every screen is shown at: 09:20 in Jakarta. */
+export const NOW = new Date("2027-01-11T02:20:00Z");
+
+/** The file of the build at `path`, which is the page itself for a screen. */
+export function fileAt(path: string): URL | undefined {
+  return path.startsWith("/v1/")
+    ? undefined
+    : new URL(path.startsWith("/assets/") ? `.${path}` : "index.html", BUILD);
+}
+
+/** One page, the last, of a list of `data`. */
+export function page<Value>(data: readonly Value[]): {
+  readonly data: readonly Value[];
+} {
+  return { data };
+}
+
+/** An identifier of the kind `prefix`, the `number`th of the gallery. */
+function identifier(prefix: string, number: number): string {
+  return `${prefix}_06hzp1s9q4d4m8qz7v3d5r8${String(number).padStart(3, "0")}`;
+}
+
+/** The administrator who looks at the screens. */
+export const ADMINISTRATOR: Me = {
+  id: identifier("stf", 1),
+  display_name: "Dewi Lestari",
+  email_address: "dewi@observatorium.example",
+  locale: null,
+  photos_held: true,
+  assignments: [],
+  roles: ["administrator", "marker"],
+  scopes: [
+    "content:read",
+    "content:write",
+    "candidates:read",
+    "candidates:write",
+    "examinations:read",
+    "examinations:write",
+    "admission:write",
+    "invigilation:read",
+    "invigilation:write",
+    "coordination:write",
+    "marks:read",
+    "marks:write",
+    "results:read",
+    "results:release",
+    "results:write",
+    "records:delete",
+    "audit:read",
+  ],
+};
+
+/** An invigilator, whom fewer screens are shown. */
+export const INVIGILATOR: Me = {
+  ...ADMINISTRATOR,
+  roles: ["invigilator"],
+  scopes: [
+    "candidates:read",
+    "candidates:write",
+    "examinations:read",
+    "examinations:write",
+    "admission:write",
+    "invigilation:read",
+    "invigilation:write",
+  ],
+};
+
+/** A marker, whom only what is to mark is shown. */
+export const MARKER: Me = {
+  ...ADMINISTRATOR,
+  roles: ["marker"],
+  scopes: ["marks:read", "marks:write"],
+};
+
+/** The candidates, one with a name that needs two lines. */
+const NAMES = [
+  "Ani Wulandari",
+  "Budi Santoso",
+  "Citra Kusumawardhani Suryaningrat Hadiwinoto",
+  "Dian Permata",
+  "Eka Prasetya",
+] as const;
+
+/** The reference of the candidate at `index`. */
+function referenceOf(index: number): string {
+  return `2027-00${String(41 + index)}`;
+}
+
+/** Their records. */
+export const RECORDS: readonly CandidateRecord[] = NAMES.map((name, index) => ({
+  id: identifier("cdr", index),
+  candidate: identifier("cnd", index),
+  name,
+  reference: referenceOf(index),
+  has_photo: false,
+  pnp_document: null,
+  access_needs: {
+    breaks: false,
+    interface_languages: [],
+    active: [],
+    offered: [],
+  },
+  other_needs: { stated: [], prohibited: [] },
+  created_at: "2026-12-01T02:00:00Z",
+}));
+
+/** The groups, one with a name that needs two lines. */
+export const GROUPS: readonly Group[] = [
+  "Year 12 A",
+  "Year 12 B",
+  "Selection of the national team for the astronomy olympiad",
+].map((name, index) => ({
+  id: identifier("grp", index),
+  name,
+  created_at: "2026-12-01T02:00:00Z",
+}));
+
+/** The test the examinations are of. */
+export const TEST: Test = {
+  id: identifier("tst", 1),
+  title: "Physics",
+  version: 3,
+  parts: [
+    {
+      identifier: "mechanics",
+      title: "Mechanics",
+      sections: [{ identifier: "motion", title: "Motion" }],
+    },
+    {
+      identifier: "optics",
+      title: "Optics",
+      sections: [{ identifier: "light", title: "Light" }],
+    },
+  ],
+  outcomes: [
+    {
+      identifier: "SCORE",
+      label: "Total score",
+      cardinality: "single",
+      base_type: "float",
+      maximum: 100,
+    },
+    {
+      identifier: "MECHANICS",
+      label: "Mechanics",
+      cardinality: "single",
+      base_type: "float",
+      maximum: 60,
+    },
+    {
+      identifier: "PASSED",
+      label: "Passed",
+      cardinality: "single",
+      base_type: "boolean",
+    },
+  ],
+  declares_context_variables: false,
+};
+
+/** The examination that is open, with two rooms. */
+export const OPEN: ExaminationInFull = {
+  id: identifier("exm", 1),
+  title: "Physics, first sitting",
+  test: TEST.id,
+  test_title: TEST.title,
+  declares_context_variables: TEST.declares_context_variables,
+  test_version: 3,
+  state: "published",
+  created_at: "2026-12-01T02:00:00Z",
+  opens_at: "2027-01-11T02:00:00Z",
+  closes_at: "2027-01-11T04:00:00Z",
+  attempt_limit: 1,
+  offered_needs: [],
+  other_offered: [],
+  candidates_read: "score",
+  admitted_by: "invigilator",
+  device_check: "none",
+  end_waits_for_answers: false,
+  answers_final_when_chosen: false,
+  time_warning_minutes: 5,
+  results_released: "by_staff",
+  candidates_may_cancel: false,
+  score_board: false,
+  score_reports: true,
+  marker_comments_shown: false,
+  safe_exam_browser: false,
+  start_code_minutes: 15,
+  marking: { markers: 1 },
+  replacements: [],
+  entries: 5,
+  entries_waiting: 2,
+  rooms: ["Lab 2", "Lab 3"],
+};
+
+/** One that is not published, and shares questions with another. */
+export const DRAFT: ExaminationInFull = {
+  ...OPEN,
+  id: identifier("exm", 2),
+  title: "Physics, second sitting",
+  state: "draft",
+  opens_at: "2027-01-12T02:00:00Z",
+  closes_at: "2027-01-12T04:00:00Z",
+  entries_waiting: 0,
+  rooms: [],
+  shared_items: [
+    {
+      examination: OPEN.id,
+      title: OPEN.title,
+      items: 2,
+      qti_identifiers: ["pendulum", "free-fall"],
+    },
+  ],
+};
+
+/** One that is closed, whose results are to be released. */
+export const CLOSED: ExaminationInFull = {
+  ...OPEN,
+  id: identifier("exm", 3),
+  title: "Chemistry, final",
+  state: "closed",
+  opens_at: "2027-01-08T02:00:00Z",
+  closes_at: "2027-01-08T04:00:00Z",
+  deletes_at: "2028-01-08T04:00:00Z",
+  entries_waiting: 0,
+  responses_to_mark: 0,
+  entries_unreleased: 4,
+};
+
+/** One whose candidates enter alone, open for months. */
+export const PRACTICE: ExaminationInFull = {
+  ...OPEN,
+  id: identifier("exm", 4),
+  title: "Practice test",
+  admitted_by: "automatic",
+  opens_at: "2026-11-01T02:00:00Z",
+  closes_at: "2027-05-31T10:00:00Z",
+  entries_waiting: 0,
+  rooms: [],
+};
+
+/** Every examination. */
+const EXAMINATIONS = [OPEN, DRAFT, CLOSED, PRACTICE];
+
+/** The examinations in the state the address asks for. */
+function listed(address: URL): object {
+  const query = address.searchParams;
+  return page<ListedExamination>(
+    query.get("awaiting") === "false"
+      ? []
+      : EXAMINATIONS.filter(
+          ({ state }) => (query.get("state") ?? state) === state,
+        ),
+  );
+}
+
+/**
+ * The staff members, one of whom has not set up their sign-in, and one of
+ * whom left and has no name any more.
+ */
+export const MEMBERS: readonly StaffMember[] = [
+  {
+    id: ADMINISTRATOR.id,
+    display_name: ADMINISTRATOR.display_name,
+    email_address: ADMINISTRATOR.email_address,
+    active: true,
+    enrolled: true,
+    roles: ["administrator", "marker"],
+    assignments: [],
+    created_at: "2026-11-01T02:00:00Z",
+    sign_in_link: null,
+  },
+  {
+    id: identifier("stf", 2),
+    display_name: "Fajar Nugroho",
+    email_address: "fajar@observatorium.example",
+    active: true,
+    enrolled: true,
+    roles: ["invigilator"],
+    assignments: [{ examination: OPEN.id, room: "Lab 2" }],
+    created_at: "2026-11-01T02:00:00Z",
+    sign_in_link: null,
+  },
+  {
+    id: identifier("stf", 3),
+    display_name: "Gita Maharani",
+    email_address: "gita@observatorium.example",
+    active: true,
+    enrolled: false,
+    roles: ["author", "coordinator"],
+    assignments: [],
+    created_at: "2027-01-10T02:00:00Z",
+    sign_in_link: { kind: "invitation", expires_at: "2027-01-17T02:00:00Z" },
+  },
+  {
+    id: identifier("stf", 4),
+    display_name: null,
+    email_address: null,
+    active: false,
+    enrolled: false,
+    roles: ["marker"],
+    assignments: [],
+    created_at: "2026-11-01T02:00:00Z",
+    sign_in_link: null,
+  },
+];
+
+/** The item `title`, number `index` of the item bank, `about` it the rest. */
+function itemOf(
+  title: string,
+  index: number,
+  about: Pick<ListedContent, "question_kinds" | "topic"> &
+    Partial<Pick<ListedContent, "points" | "version">>,
+): ListedContent {
+  return {
+    id: identifier("itm", index),
+    kind: "item",
+    title,
+    qti_identifier: title.toLowerCase().replaceAll(" ", "-"),
+    version: 1,
+    points: 1,
+    created_at: "2026-12-01T02:00:00Z",
+    ...about,
+  };
+}
+
+/** The item whose screen is shown. */
+export const ITEM = itemOf("Period of a pendulum", 0, {
+  question_kinds: ["choice"],
+  topic: "Mechanics",
+});
+
+/** The content of the item bank. */
+export const CONTENT: readonly ListedContent[] = [
+  {
+    id: TEST.id,
+    kind: "test",
+    title: TEST.title,
+    qti_identifier: "physics",
+    version: 3,
+    created_at: "2026-12-01T02:00:00Z",
+  },
+  ITEM,
+  itemOf("Free fall", 1, {
+    question_kinds: ["typed"],
+    topic: "Mechanics",
+    version: 2,
+  }),
+  itemOf("Why the sky is blue", 2, { question_kinds: ["essay"], points: 9 }),
+];
+
+/** A question set that two tests hold. */
+export const QUESTION_SET: ListedContent = {
+  id: identifier("sec", 1),
+  kind: "section",
+  title: "Motion",
+  qti_identifier: "motion",
+  version: 2,
+  created_at: "2026-12-01T02:00:00Z",
+};
+
+/** What the question set is made of. */
+const STORED_SET: QuestionSetVersion = {
+  id: QUESTION_SET.id,
+  qti_identifier: QUESTION_SET.qti_identifier,
+  version: 2,
+  question_set: {
+    title: QUESTION_SET.title,
+    instructions: "<p>Give your answers to two decimals.</p>",
+    items: CONTENT.slice(1).map(({ id }) => ({ item: id })),
+    select: 2,
+    shuffle: true,
+  },
+};
+
+/** The question of {@link ITEM}, as it is changed. */
+export const QUESTION: StoredQuestion = {
+  id: ITEM.id,
+  version: 1,
+  root: identifier("root", 1),
+  path: "items/pendulum.xml",
+  question: {
+    kind: "one_answer",
+    language: "en",
+    title: ITEM.title,
+    text: "<p>A pendulum is made four times as long. How does its period change?</p>",
+    options: [
+      { id: "A", text: "It stays the same" },
+      { id: "B", text: "It doubles" },
+      { id: "C", text: "It becomes four times as long" },
+    ],
+    right: "B",
+    points: 1,
+    explanation:
+      "<p>The period grows with the <strong>square root</strong> of the length.</p>",
+  },
+};
+
+/** A file of this directory, or of the packages of the repository. */
+const FILES = {
+  pendulum: new URL("./files/pendulum.xml", import.meta.url),
+  links: new URL("./files/invitation-links.csv", import.meta.url),
+  mars: new URL("../../../../content/planets/images/mars.png", import.meta.url),
+  tone: new URL(
+    "../../../../conformance/fixtures/rendering/catalog/transcript/tone.wav",
+    import.meta.url,
+  ),
+};
+
+/** The test, as what it holds is said to be held by it. */
+const TESTED: ReferringContent = {
+  id: TEST.id,
+  kind: "test",
+  title: TEST.title,
+  version: 3,
+  referenced_versions: [1],
+  examinations: 2,
+};
+
+/** What holds the question. */
+const REFERENCES: readonly ReferringContent[] = [TESTED];
+
+/** The answers of storing the picture of Mars. */
+export const PICTURE_STORED: Answers = {
+  "POST /v1/question-files": {
+    root: identifier("root", 2),
+    path: "file-1.png",
+  },
+  [`GET /v1/question-files/${identifier("root", 2)}/file-1.png`]: FILES.mars,
+};
+
+/** The answer of an import of three staff members. */
+export const STAFF_IMPORTED: Answers = {
+  "POST /v1/staff-members/import": FILES.links,
+};
+
+/** The answer of reading the sound `pendulum.wav` of the question. */
+export const SOUND_READ: Answers = {
+  [`GET /v1/question-files/${QUESTION.root}/items/pendulum.wav`]: FILES.tone,
+};
+
+/** A passage that two questions are about. */
+export const PASSAGE: ListedContent = {
+  id: identifier("stm", 1),
+  kind: "stimulus",
+  title: "The rivers of Mars",
+  qti_identifier: "rivers",
+  version: 1,
+  created_at: "2026-12-01T02:00:00Z",
+};
+
+/** The passage, as it is changed. */
+const STORED_PASSAGE: StoredPassage = {
+  id: PASSAGE.id,
+  version: 1,
+  root: identifier("root", 3),
+  path: "rivers.xml",
+  passage: {
+    title: PASSAGE.title,
+    language: "en",
+    text: "<p>Mars is dry today, but its surface keeps the marks of water. Long valleys branch as rivers do, and some end in fans of sand and clay that only a lake could have left.</p><p>In 2021 a rover landed beside one such fan. The rounded stones it photographed had been carried and worn by a current strong enough to roll them.</p>",
+  },
+};
+
+/** What the version of the test holds. */
+const DESCRIPTION: ContentDescription = {
+  title: TEST.title,
+  question_kinds: [],
+  vendor_extensions: [],
+  misfit_rules: [],
+  outcomes: [{ identifier: "SCORE", minimum: 0, maximum: 100 }],
+  structure: {
+    time_limits: { maximum_seconds: 5400 },
+    parts: TEST.parts.map(({ identifier: part, title = "", sections }) => ({
+      identifier: part,
+      title,
+      navigation_mode: "nonlinear",
+      submission_mode: "individual",
+      time_limits: {},
+      sections: sections.map((section) => ({
+        identifier: section.identifier,
+        title: section.title ?? "",
+        depth: 0,
+        item_references: 2,
+        time_limits: {},
+      })),
+    })),
+  },
+};
+
+/** What the item asks. */
+export const ITEM_DESCRIPTION: ContentDescription = {
+  title: ITEM.title,
+  question_kinds: ["choice"],
+  vendor_extensions: [],
+  misfit_rules: [],
+  outcomes: [{ identifier: "SCORE", minimum: 0, maximum: 1 }],
+};
+
+/** The assembly of the test. */
+export const ASSEMBLY: AssembledTest = {
+  id: TEST.id,
+  qti_identifier: "physics",
+  version: 3,
+  assembly: {
+    title: TEST.title,
+    navigation_mode: "nonlinear",
+    explanations_shown: "after_test",
+    time_limit_seconds: 5400,
+    score_scale: "out_of_100",
+    pass_score: 60,
+    pass_label: "Passed",
+    scores_shown: {
+      total_label: "Total",
+      each: "topic",
+      without_topic_label: "Other",
+    },
+    parts: [
+      {
+        title: "Mechanics",
+        sections: [
+          {
+            title: "Motion",
+            shuffle: false,
+            items: CONTENT.slice(1).map(({ id }) => ({ item: id })),
+          },
+        ],
+      },
+    ],
+  },
+};
+
+/** A question of the topic of {@link ITEM} that the test does not hold. */
+export const REPLACEMENT = itemOf("Swing of a clock", 3, {
+  question_kinds: ["choice"],
+  topic: "Mechanics",
+});
+
+/** Another, which gives 2 points. */
+export const UNLIKE = itemOf("Two pendulums compared", 4, {
+  question_kinds: ["statements"],
+  topic: "Mechanics",
+  points: 2,
+});
+
+/** The questions of the test in their places, where it was imported. */
+const HELD: QuestionsOfTest = {
+  version: 3,
+  parts: TEST.parts.map(
+    ({ identifier: part, title = "", sections }, index) => ({
+      identifier: part,
+      title,
+      sections: sections.map((section) => ({
+        identifier: section.identifier,
+        title: section.title ?? "",
+        questions: (index === 0
+          ? CONTENT.slice(1, 3)
+          : [
+              ...CONTENT.slice(3),
+              itemOf("Colours of a sunset", 20, { question_kinds: ["essay"] }),
+            ]
+        ).map(({ id, title: asked, question_kinds: kinds = [] }, place) => ({
+          place: `${section.identifier}-${String(place)}`,
+          item: id,
+          version: 1,
+          title: asked,
+          question_kinds: kinds,
+          ...(index === 0 ? { points: 1 } : {}),
+          exchangeable: true,
+        })),
+      })),
+    }),
+  ),
+};
+
+/** The list of `content`, by the identifiers, the kind, and the topic asked. */
+function foundIn(content: readonly ListedContent[]) {
+  return ({ searchParams: sought }: URL) =>
+    page(
+      content.filter(
+        ({ id, kind, topic }) =>
+          (sought.get("ids")?.split(",") ?? [id]).includes(id) &&
+          kind === (sought.get("kind") ?? kind) &&
+          topic === (sought.get("topic") ?? topic),
+      ),
+    );
+}
+
+/** What is answered of the test where it was imported and not assembled. */
+export const IMPORTED: Answers = {
+  [`GET /v1/tests/${TEST.id}/assembly`]: refusal(409, "test_not_assembled"),
+  [`GET /v1/tests/${TEST.id}/questions`]: HELD,
+  "GET /v1/content": foundIn([...CONTENT.slice(1, 3), REPLACEMENT, UNLIKE]),
+};
+
+/** The same, where the test uses a file of its package. */
+export const NOT_EXCHANGEABLE: Answers = {
+  ...IMPORTED,
+  [`GET /v1/tests/${TEST.id}/questions`]: refusal(
+    409,
+    "questions_not_exchangeable",
+  ),
+};
+
+/** The entries of an examination, as `state` gives each. */
+const ENTRIES: readonly Entry[] = RECORDS.map(
+  ({ id, name, reference }, index) => ({
+    id: identifier("ent", index),
+    candidate_record: id,
+    name,
+    reference,
+    room: index < 3 ? "Lab 2" : "Lab 3",
+    state: (["waiting", "waiting", "admitted", "completed", "absent"] as const)[
+      index
+    ] as Entry["state"],
+    attempt_count: index === 2 || index === 3 ? 1 : 0,
+    attempt_open: index === 2,
+    created_at: "2026-12-01T02:00:00Z",
+  }),
+);
+
+/** The attempt whose result is shown. */
+const ATTEMPT = identifier("att", 3);
+
+/** The entries as the invigilation screen follows them. */
+const OBSERVED: readonly ObservedEntry[] = ENTRIES.map(
+  ({ id, candidate_record, name, reference, room, state }, index) => ({
+    id,
+    candidate_record,
+    ...(name === undefined ? {} : { name }),
+    ...(reference === undefined ? {} : { reference }),
+    room,
+    state,
+    ...(state === "waiting"
+      ? { waiting_began_at: "2027-01-11T02:14:00Z" }
+      : {}),
+    ...(index === 2
+      ? {
+          attempt: {
+            id: identifier("att", index),
+            state: "in_progress",
+            items_presented: 12,
+            items_responded: 7,
+            remaining_times: [{ identifier: "physics", seconds: 4210 }],
+          },
+        }
+      : {}),
+  }),
+);
+
+/** How many entries stand where. */
+const COUNTS: ObservationCounts = {
+  waiting: 2,
+  writing: 1,
+  suspended: 0,
+  on_break: 0,
+  not_started: 1,
+  completed: 1,
+  absent: 0,
+  withdrawn: 0,
+  timed_units: ["physics"],
+  longest_remaining_seconds: 4210,
+};
+
+/** What happened to an entry. */
+const RECORD: EntryRecord = {
+  entry: ENTRIES[2]?.id ?? "",
+  happenings: [
+    {
+      type: "entry.waiting",
+      actor: "candidate",
+      occurred_at: "2027-01-11T02:01:00Z",
+    },
+    {
+      type: "entry.admitted",
+      actor: MEMBERS[1]?.id ?? "",
+      occurred_at: "2027-01-11T02:03:00Z",
+    },
+    {
+      type: "item_viewed",
+      number: 1,
+      actor: "candidate",
+      occurred_at: "2027-01-11T02:04:00Z",
+    },
+  ],
+};
+
+/** The report of a closed examination, signed once. */
+const REPORT: Report = {
+  examination: CLOSED.id,
+  title: CLOSED.title,
+  attendance: ENTRIES.map(({ id, name = "", reference = "", room }, index) => ({
+    entry: id,
+    name,
+    reference,
+    room,
+    number: index + 1,
+    state: index === 4 ? "absent" : "completed",
+    attempts:
+      index === 4
+        ? []
+        : [
+            {
+              attempt: identifier("att", index),
+              started_at: "2027-01-08T02:05:00Z",
+              completed_at: "2027-01-08T03:31:00Z",
+            },
+          ],
+  })),
+  happenings: [
+    {
+      type: "attempt.time_granted",
+      actor: MEMBERS[1]?.id ?? "",
+      entry: ENTRIES[1]?.id ?? "",
+      seconds: 300,
+      occurred_at: "2027-01-08T03:02:00Z",
+    },
+  ],
+  signatures: [
+    {
+      staff_member: MEMBERS[1]?.id ?? "",
+      name: "Fajar Nugroho",
+      signed_at: "2027-01-08T04:10:00Z",
+      current: true,
+    },
+  ],
+};
+
+/** The outcomes of a result of `score` points. */
+function outcomes(score: number): ResultOfOneAttempt["outcomes"] {
+  return [
+    { identifier: "SCORE", value: { base: { float: score } }, maximum: 100 },
+  ];
+}
+
+/** The results of the entries, one of which awaits a score. */
+export const RESULTS: readonly ResultsOfEntry[] = ENTRIES.slice(0, 4).map(
+  ({ id, name = "", reference = "" }, index) => ({
+    entry: id,
+    name,
+    reference,
+    reports: [],
+    withdrawn: false,
+    attempts: [
+      {
+        attempt: identifier("att", index),
+        number: 1,
+        status: index === 3 ? "awaiting_outcome" : "final",
+        started_at: "2027-01-08T02:05:00Z",
+        completed_at: "2027-01-08T03:31:00Z",
+        outcomes: outcomes(91 - 7 * index),
+        sections_cut_short: index === 1 ? ["light"] : [],
+        terminated: index === 2,
+        not_rescored: false,
+      },
+    ],
+  }),
+);
+
+/** What a release would release. */
+export const RELEASE: ReleaseCounts = {
+  not_final: 1,
+  releasable: 3,
+  releasable_entries: ENTRIES.slice(0, 3).map(({ id }) => id),
+  released: 0,
+  results: 5,
+  not_rescored: 0,
+};
+
+/** A response that a marker has taken. */
+const RESPONSE = identifier("rsp", 1);
+
+/** Its marks. */
+const MARKS: MarksOfResponse = {
+  response: RESPONSE,
+  examination: CLOSED.id,
+  state: "settled",
+  marks: [
+    {
+      id: identifier("mrk", 1),
+      marker: ADMINISTRATOR.id,
+      recorded_at: "2027-01-09T02:00:00Z",
+      values: { SCORE: 3 },
+      comment: "It names scattering, and not its cause.",
+    },
+  ],
+  corrections: [],
+};
+
+/** The essay's markup, as the kernel gives it to a marker. */
+const ESSAY = `<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="sky" title="Why the sky is blue" time-dependent="false">
+  <qti-response-declaration identifier="ESSAY" cardinality="single" base-type="string"/>
+  <qti-item-body>
+    <qti-extended-text-interaction response-identifier="ESSAY">
+      <qti-prompt>Why is the sky blue?</qti-prompt>
+    </qti-extended-text-interaction>
+    <qti-rubric-block use="scoring" view="scorer"><qti-content-body><p>Give 5 for scattering that grows as the wavelength shrinks, 3 for scattering alone, and 0 otherwise.</p></qti-content-body></qti-rubric-block>
+  </qti-item-body>
+</qti-assessment-item>`;
+
+/** What was answered to it. */
+const RESPONSES = {
+  ESSAY: { base: { string: "The air scatters blue light more than red." } },
+};
+
+/** The response taken. */
+const TAKEN: TakenResponse = {
+  id: RESPONSE,
+  examination_title: CLOSED.title,
+  title: "Why the sky is blue",
+  number: 12,
+  kernel_url: "https://kernel.gallery.invalid/",
+  markup: ESSAY,
+  stimuli: [],
+  responses: RESPONSES,
+  outcomes: [
+    { identifier: "SCORE", base_type: "float", minimum: 0, maximum: 5 },
+  ],
+  comment_shown: false,
+  reservation_ends_at: "2027-01-11T02:50:00Z",
+};
+
+/** The result of one attempt, which is final. */
+export const RESULT: ResultOfOneAttempt = {
+  attempt: ATTEMPT,
+  examination: CLOSED.id,
+  examination_title: CLOSED.title,
+  entry: ENTRIES[3]?.id ?? "",
+  name: NAMES[3],
+  reference: referenceOf(3),
+  completed_at: "2027-01-08T03:31:00Z",
+  withdrawn: false,
+  withdrawals: [],
+  status: "final",
+  outcomes: outcomes(70),
+  sections_cut_short: [],
+  engine_outcomes: [],
+  revisions: [
+    { number: 1, reason: "completion", revised_at: "2027-01-08T03:31:00Z" },
+  ],
+  items: [
+    {
+      item: CONTENT[3]?.id ?? "",
+      key: "I12",
+      number: 12,
+      version: 1,
+      duration: 184,
+      outcomes: { SCORE: { base: { float: 3 } } },
+      responses: RESPONSES,
+      response: RESPONSE,
+      marks: MARKS,
+    },
+  ],
+};
+
+/** What is left to mark. */
+const PROGRESS: MarkingProgress = {
+  title: CLOSED.title,
+  items: [
+    {
+      item: "sky",
+      title: "Why the sky is blue",
+      number: 12,
+      responses: {
+        awaiting_first_mark: 14,
+        awaiting_second_mark: 0,
+        awaiting_adjudication: 1,
+        settled: 25,
+      },
+    },
+  ],
+};
+
+/** The access codes of the entries. */
+const CODES: readonly DisclosedAccessCode[] = ENTRIES.map(
+  ({ id, name = "", reference = "", room }, index) => ({
+    entry: id,
+    name,
+    reference,
+    room,
+    access_code: `7K3M9QX2T4H${String(index)}`,
+    entry_url: `https://platform.example/candidate/#7K3M9QX2T4H${String(index)}`,
+  }),
+);
+
+/** The credentials, one of which is revoked. */
+const CREDENTIALS: readonly PlatformCredential[] = [
+  {
+    id: identifier("plc", 1),
+    name: "School administration",
+    scopes: ["candidates:read", "candidates:write"],
+    created_at: "2026-12-01T02:00:00Z",
+    expires_at: "2027-06-01T02:00:00Z",
+    revoked_at: null,
+  },
+  {
+    id: identifier("plc", 2),
+    name: "Data warehouse",
+    scopes: ["results:read"],
+    created_at: "2026-12-01T02:00:00Z",
+    expires_at: null,
+    revoked_at: "2027-01-05T02:00:00Z",
+  },
+];
+
+/** What staff did. */
+const AUDITED: readonly AuditRecord[] = (
+  [
+    ["examination.publish", OPEN.id],
+    ["group.update", GROUPS[0]?.id],
+    ["staff.change_email_address", MEMBERS[1]?.id],
+  ] as const
+).map(([action, resource = ""], index) => ({
+  id: identifier("adr", index),
+  action,
+  resource,
+  actor: ADMINISTRATOR.id,
+  recorded_at: `2027-01-11T01:${String(50 - index * 7)}:00Z`,
+}));
+
+/** The addresses of each of `resources`, answered with it. */
+function each(
+  path: string,
+  resources: readonly { readonly id: string }[],
+): Answers {
+  return Object.fromEntries(
+    resources.map((resource) => [`GET ${path}/${resource.id}`, resource]),
+  );
+}
+
+/** Where the screens of one thing are. */
+export const AT = {
+  open: `/examinations/${OPEN.id}`,
+  draft: `/examinations/${DRAFT.id}`,
+  closed: `/examinations/${CLOSED.id}`,
+  practice: `/examinations/${PRACTICE.id}`,
+  entry: `/examinations/${OPEN.id}/invigilation/${ENTRIES[2]?.id ?? ""}`,
+  result: `/examinations/${CLOSED.id}/results/${ATTEMPT}`,
+  scored: `/examinations/${CLOSED.id}/results/${ATTEMPT}/${RESPONSE}`,
+  taken: `/examinations/${CLOSED.id}/marking/sky/${RESPONSE}`,
+  test: `/item-bank/${TEST.id}`,
+  item: `/item-bank/${ITEM.id}`,
+  passage: `/item-bank/${PASSAGE.id}`,
+  questionSet: `/item-bank/${QUESTION_SET.id}`,
+  group: `/candidates/groups/${GROUPS[0]?.id ?? ""}`,
+  record: `/candidates/${RECORDS[2]?.id ?? ""}`,
+  member: `/settings/staff-members/${MEMBERS[1]?.id ?? ""}`,
+  former: `/settings/staff-members/${MEMBERS[3]?.id ?? ""}`,
+  credential: `/settings/platform-credentials/${CREDENTIALS[0]?.id ?? ""}`,
+} as const;
+
+/** Where the result of the attempt shown is read. */
+export const RESULT_READ = `GET /v1/attempts/${ATTEMPT}/result`;
+
+/** What is answered of the examination `id`. */
+function ofExamination(id: string): Answers {
+  const at = `GET /v1/examinations/${id}`;
+  return {
+    [`${at}/entries`]: page(ENTRIES),
+    [`${at}/access-codes`]: page(CODES),
+    [`${at}/observation`]: page(OBSERVED),
+    [`${at}/observation/counts`]: COUNTS,
+    [`${at}/incidents`]: page([]),
+    [`${at}/report`]: REPORT,
+    [`${at}/marking-progress`]: PROGRESS,
+    [`${at}/results`]: page(RESULTS),
+    [`${at}/release`]: RELEASE,
+    [`${at}/start-code`]: {
+      code: "K7M2QX",
+      changes_at: "2027-01-11T02:30:00Z",
+    },
+    ...each(`/v1/examinations/${id}/entries`, ENTRIES),
+    ...Object.fromEntries(
+      OBSERVED.map((entry) => [`${at}/entries/${entry.id}/observation`, entry]),
+    ),
+    ...Object.fromEntries(
+      ENTRIES.map((entry) => [
+        `${at}/entries/${entry.id}/photo`,
+        refusal(404, "not_found"),
+      ]),
+    ),
+    ...Object.fromEntries(
+      ENTRIES.map((entry) => [
+        `${at}/entries/${entry.id}/record`,
+        { ...RECORD, entry: entry.id },
+      ]),
+    ),
+  };
+}
+
+/** What the platform answers for the organisation. */
+export const ORGANIZATION: Answers = {
+  "GET /v1/me": ADMINISTRATOR,
+  "GET /v1/me/staff-sessions": page([
+    {
+      id: "sts_1",
+      current: false,
+      user_agent:
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1",
+      started_at: "2027-01-08T02:05:00Z",
+      last_request_at: "2027-01-10T09:40:00Z",
+    },
+    {
+      id: "sts_2",
+      current: true,
+      user_agent:
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36",
+      started_at: "2027-01-11T01:05:00Z",
+      last_request_at: "2027-01-11T02:19:00Z",
+    },
+  ]),
+  "GET /v1/organization": {
+    photo_retention_days: 30,
+    examination_retention_days: 365,
+    next_examination_deletion: {
+      deletes_at: "2027-01-15T03:00:00Z",
+      examination: identifier("exm", 5),
+      title: "Chemistry, final 2025",
+      count: 3,
+    },
+  } satisfies Organization,
+  "GET /v1/examinations": listed,
+  "GET /v1/examinations-to-mark": page([
+    {
+      id: CLOSED.id,
+      title: CLOSED.title,
+      responses: PROGRESS.items[0]?.responses,
+    },
+  ]),
+  ...each("/v1/examinations", EXAMINATIONS),
+  ...ofExamination(OPEN.id),
+  ...ofExamination(DRAFT.id),
+  ...ofExamination(CLOSED.id),
+  ...ofExamination(PRACTICE.id),
+  [RESULT_READ]: RESULT,
+  [`GET /v1/attempts/${ATTEMPT}/result/items/I12`]: {
+    title: TAKEN.title,
+    kernel_url: TAKEN.kernel_url,
+    markup: ESSAY,
+    stimuli: [],
+    responses: RESPONSES,
+    outcomes: [
+      { identifier: "SCORE", value: { base: { float: 3 } }, maximum: 5 },
+    ],
+  },
+  [`GET /v1/responses/${RESPONSE}`]: TAKEN,
+  [`GET /v1/responses/${RESPONSE}/marks`]: MARKS,
+  "GET /v1/tests": page([TEST]),
+  ...each("/v1/tests", [TEST]),
+  [`GET /v1/tests/${TEST.id}/assembly`]: ASSEMBLY,
+  [`GET /v1/tests/${TEST.id}/assembly/items`]: {
+    items: CONTENT.slice(1),
+    question_sets: [],
+  },
+  "GET /v1/content": foundIn([...CONTENT, QUESTION_SET]),
+  [`GET /v1/content/${ITEM.id}/versions/1`]: FILES.pendulum,
+  [`GET /v1/questions/${ITEM.id}`]: QUESTION,
+  [`GET /v1/content/${ITEM.id}/references`]: page(REFERENCES),
+  ...each("/v1/content", [PASSAGE]),
+  [`GET /v1/content/${PASSAGE.id}/versions/1/description`]: {
+    ...ITEM_DESCRIPTION,
+    title: PASSAGE.title,
+    question_kinds: [],
+    outcomes: [],
+  },
+  [`GET /v1/passages/${PASSAGE.id}`]: STORED_PASSAGE,
+  [`GET /v1/content/${PASSAGE.id}/references`]: page([
+    {
+      id: identifier("itm", 7),
+      kind: "item",
+      title: "What do the fans of sand and clay show?",
+      version: 1,
+      referenced_versions: [1],
+    },
+    {
+      id: identifier("itm", 8),
+      kind: "item",
+      title: "Why were the stones round?",
+      version: 1,
+      referenced_versions: [1],
+    },
+  ]),
+  ...each("/v1/content", [QUESTION_SET]),
+  ...Object.fromEntries(
+    [1, 2].map((version) => [
+      `GET /v1/content/${QUESTION_SET.id}/versions/${String(version)}/description`,
+      {
+        ...ITEM_DESCRIPTION,
+        title: QUESTION_SET.title,
+        question_kinds: [],
+        outcomes: [],
+      },
+    ]),
+  ),
+  [`GET /v1/question-sets/${QUESTION_SET.id}`]: STORED_SET,
+  [`GET /v1/question-sets/${QUESTION_SET.id}/items`]: {
+    items: CONTENT.slice(1),
+  },
+  [`GET /v1/content/${QUESTION_SET.id}/references`]: page([
+    { ...TESTED, referenced_versions: [2], examinations: 1 },
+    {
+      ...TESTED,
+      id: identifier("tst", 2),
+      title: "Motion in a straight line",
+      version: 1,
+      referenced_versions: [1],
+      examinations: 3,
+    },
+  ]),
+  "GET /v1/test-templates": TEST_TEMPLATES,
+  ...each("/v1/test-templates", [CIVIL_SERVICE, ENGLISH_FOR_GUIDES]),
+  "GET /v1/topics": page([{ topic: "Mechanics" }, { topic: "Optics" }]),
+  ...each("/v1/content", CONTENT),
+  ...Object.fromEntries(
+    CONTENT.flatMap(({ id, kind }) =>
+      [1, 2, 3].map((version) => [
+        `GET /v1/content/${id}/versions/${String(version)}/description`,
+        kind === "test" ? DESCRIPTION : ITEM_DESCRIPTION,
+      ]),
+    ),
+  ),
+  "GET /v1/candidate-records": page(RECORDS),
+  ...each("/v1/candidate-records", RECORDS),
+  ...Object.fromEntries(
+    RECORDS.map(({ id }) => [
+      `GET /v1/candidate-records/${id}/results`,
+      page([
+        {
+          ...RESULTS[2],
+          examination: CLOSED.id,
+          examination_title: CLOSED.title,
+        },
+      ]),
+    ]),
+  ),
+  "GET /v1/groups": page(GROUPS),
+  ...each("/v1/groups", GROUPS),
+  "GET /v1/staff-members": page(MEMBERS),
+  ...each("/v1/staff-members", MEMBERS),
+  "GET /v1/platform-credentials": page(CREDENTIALS),
+  ...each("/v1/platform-credentials", CREDENTIALS),
+  "GET /v1/audit-records": page(AUDITED),
+};

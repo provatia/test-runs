@@ -1,0 +1,4 @@
+<qti-assessment-section xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="moons" title="Moons" visible="true">
+  <qti-assessment-item-ref identifier="I2" href="../items/phobos.xml"/>
+  <qti-assessment-item-ref identifier="I3" href="../links/deimos.lti"/>
+</qti-assessment-section>

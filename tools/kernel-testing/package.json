@@ -1,0 +1,25 @@
+{
+  "name": "@provatia/kernel-testing",
+  "version": "0.0.0",
+  "description": "Helpers for the tests of the npm packages, the end-to-end tests, the browser helpers, and the performance suite: requests to a kernel, management requests that prepare attempts, the global setup that provides them, content packages as the kernel imports them, the candidate file a response refers to, a stand-in's answers, and how long a test waits. Not released.",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./candidate-files": "./src/candidate-files.ts",
+    "./cat-engine": "./src/cat-engine.ts",
+    "./environment": "./src/environment.ts",
+    "./event-log": "./src/event-log.ts",
+    "./management": "./src/management.ts",
+    "./package-archive": "./src/package-archive.ts",
+    "./provided": "./src/provided.ts",
+    "./recorded": "./src/recorded.ts",
+    "./requests": "./src/requests.ts",
+    "./responses": "./src/responses.ts",
+    "./setup": "./src/setup.ts",
+    "./planets-package": "./src/planets-package.ts",
+    "./waits": "./src/waits.ts"
+  },
+  "scripts": {
+    "check-types": "tsc"
+  }
+}

@@ -1,0 +1,379 @@
+//! Importing a content package: one root holding the package's tests,
+//! sections, items, and stimuli, each as the package holds it, its parts,
+//! and its assets at their paths in the package, with its manifest, stored
+//! in one transaction. Each document becomes a new version of the content
+//! object of its kind with its QTI identifier when the tenant has one, and
+//! a new content object otherwise. The package's response processing
+//! templates, fragments, outcome declarations, and the other files its
+//! documents include are parts of its root, to which the documents'
+//! inclusions and template locations resolve. Each item version keeps the
+//! module locations that reading the package resolved.
+
+mod reading;
+mod storing;
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::io;
+
+use axum::Json;
+use axum::body::{Body, Bytes};
+use axum::extract::State;
+use axum::http::{HeaderMap, StatusCode};
+use futures_util::stream::{self, StreamExt};
+use provatia_api::{MAX_BODY_READ_TIME, MAX_PACKAGE_BYTES, read_limited, require_media_type};
+use provatia_qti_package::PackagedFile;
+use serde::Serialize;
+use tokio::sync::mpsc;
+use utoipa::ToSchema;
+use uuid::Uuid;
+
+use self::reading::{PackagedAsset, ReadPackage, read_package};
+pub(super) use self::reading::{file_problems, limits};
+use self::storing::Storing;
+use super::ContentKind;
+use super::assessment_items::Item;
+use super::assessment_sections::Section;
+use super::assessment_stimuli::Stimulus;
+use super::assessment_tests::{self, Test};
+use super::assets::{self, Asset, MAX_ASSET_BYTES};
+use super::{roots, versions};
+use crate::api::authentication::Credential;
+use crate::api::blocking;
+use crate::api::idempotency::{Claim, IdempotencyKey};
+use crate::api::problem::{ApiError, ContentTurnProblems, Problem};
+use crate::database::{Transaction, tenant_transaction, uninterrupted};
+use crate::events;
+use crate::id::{RootId, TenantId};
+use crate::instance::Instance;
+use crate::storage::{AssetObject, MAX_UPLOAD_BYTES, Naming, Storage, UPLOAD_PART_BYTES};
+use crate::tenancy::scope::Scope;
+
+/// The bytes of packages an instance holds at once: 256 MiB, what an export
+/// of the largest size takes, its files and the archive it writes of up to
+/// [`MAX_PACKAGE_BYTES`] each. An import takes the declared length of its
+/// body before it reads it; one beyond them waits.
+pub(crate) const MAX_HELD_PACKAGE_BYTES: usize = 2 * MAX_PACKAGE_BYTES;
+
+/// The assets an import stores in the object store at once, and an export
+/// reads from it.
+pub(super) const ASSETS_AT_ONCE: usize = 8;
+
+/// The bytes of the assets that an import holds while it stores them: 64 MiB,
+/// those of several small assets, or the parts of 3 large ones being sent.
+const MAX_STORING_BYTES: u64 = 64 * 1024 * 1024;
+
+/// The bytes of an asset expanded at once, and of an export sent: 1 MiB.
+pub(super) const CHUNK_BYTES: usize = 1 << 20;
+
+/// What an import placed in its root, each content object as of the version
+/// the import stored.
+#[derive(Debug, Serialize, ToSchema)]
+pub(crate) struct Import {
+    /// The root that holds the package's content.
+    root: RootId,
+    /// The tests, by path, each with what its version pins.
+    tests: Vec<Test>,
+    /// The sections, by path.
+    sections: Vec<Section>,
+    /// The items, by path.
+    items: Vec<Item>,
+    /// The stimuli, by path.
+    stimuli: Vec<Stimulus>,
+    /// The assets, by path.
+    assets: Vec<Asset>,
+}
+
+#[utoipa::path(
+    post,
+    path = "/packages",
+    operation_id = "import_package",
+    tag = "content",
+    summary = "Import a content package",
+    description = "Creates a root holding the package's tests, sections, items, and stimuli, each as the package \
+                   holds it, its parts, and its assets at their paths in the package. A document becomes a new version \
+                   of the content object of its kind with its QTI identifier, or a new content object when the tenant \
+                   has none. An item without a topic is given the first entry of the first classification of the purpose \
+                   `discipline` in the LOM metadata of its resource. Everything is stored, or nothing is.",
+    params(
+        ("Idempotency-Key" = Option<String>, Header, nullable = false, description = "Makes a repeated request create nothing; see the API conventions"),
+    ),
+    request_body(content = Vec<u8>, content_type = "application/zip", description = "A QTI 3.0 content package"),
+    responses(
+        (status = 201, description = "What the import created, or what the first request with the idempotency key created", body = Import),
+        (status = 413, description = "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`", body = Problem, content_type = "application/problem+json"),
+        (status = 415, description = "The body is not `application/zip`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "The package or the idempotency key is invalid: `invalid_content`, `invalid_request`, `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
+        ContentTurnProblems,
+    ),
+    security(("api_credential" = ["content:write"])),
+)]
+pub(crate) async fn import(
+    credential: Credential,
+    State(instance): State<Instance>,
+    idempotency_key: IdempotencyKey,
+    headers: HeaderMap,
+    mut body: Body,
+) -> Result<(StatusCode, Json<Import>), ApiError> {
+    credential.require(Scope::ContentWrite)?;
+    require_media_type(
+        &headers,
+        "application/zip",
+        "a content package is sent as application/zip",
+    )?;
+    // The body is received before the import takes its turn, so that a slow
+    // client holds up no other, within the bytes the instance holds of
+    // packages.
+    let packages = &instance.packages;
+    let received = packages.room_for_body(&mut body, MAX_PACKAGE_BYTES).await?;
+    let body = read_limited(body, MAX_PACKAGE_BYTES, MAX_BODY_READ_TIME).await?;
+    let turn = packages.take().await?;
+    // Reading the package goes on when the client leaves, so the turn does
+    // too; and a client that asks again with the same idempotency key, its
+    // own timeout being shorter than the import, finds the import made.
+    let import = uninterrupted(async move {
+        let _held = (received, turn);
+        store(&credential, &instance.storage, &idempotency_key, body).await
+    })
+    .await?;
+    Ok((StatusCode::CREATED, Json(import)))
+}
+
+/// Imports the package `body` holds for the client of `credential`, its
+/// assets stored in `storage`, unless the request repeats one with its
+/// idempotency key.
+async fn store(
+    credential: &Credential,
+    storage: &Storage,
+    idempotency_key: &IdempotencyKey,
+    body: Bytes,
+) -> Result<Import, ApiError> {
+    let read = blocking::run(move || read_package(&body)).await?;
+    // No transaction may span the requests that store the assets, so they
+    // are stored first, unless the request repeats one that stored them or
+    // an asset of the tenant holds the same bytes. An import whose commit
+    // fails leaves objects that no row names, which the collection removes.
+    let digests: Vec<&[u8]> = read
+        .assets
+        .iter()
+        .map(|asset| asset.digest.as_slice())
+        .collect();
+    let mut transaction = tenant_transaction(&credential.database, credential.tenant).await?;
+    let earlier = idempotency_key
+        .earlier(&mut transaction, &read.fingerprint)
+        .await?;
+    let held = assets::load_objects_by_digest(&mut transaction, &digests).await?;
+    transaction.commit().await?;
+    let naming = Naming::begin();
+    let mut written = Vec::new();
+    if earlier.is_none() {
+        let held: BTreeSet<&[u8]> = held.iter().map(|object| object.digest.as_slice()).collect();
+        let missing: BTreeMap<&[u8], &PackagedAsset> = read
+            .assets
+            .iter()
+            .map(|asset| (asset.digest.as_slice(), asset))
+            .filter(|(digest, _)| !held.contains(digest))
+            .collect();
+        let missing: Vec<&PackagedAsset> = missing.into_values().collect();
+        written = store_assets(storage, credential.tenant, &missing).await?;
+    }
+    naming
+        .within(name(credential, idempotency_key, &read, written, &digests))
+        .await
+}
+
+/// Stores the bytes of each of `assets` in `storage` as an object of its
+/// own, [`ASSETS_AT_ONCE`] at once and holding at most [`MAX_STORING_BYTES`]
+/// of them, and returns the objects.
+async fn store_assets(
+    storage: &Storage,
+    tenant: TenantId,
+    assets: &[&PackagedAsset],
+) -> Result<Vec<AssetObject>, ApiError> {
+    let mut objects = Vec::with_capacity(assets.len());
+    // Beside the parts of an upload, a chunk waits and another is expanded.
+    let largest = u64::try_from(MAX_UPLOAD_BYTES + 2 * CHUNK_BYTES).unwrap_or(u64::MAX);
+    let held = |asset: &&PackagedAsset| asset.file.size().min(largest);
+    for batch in batches(assets, MAX_STORING_BYTES, held) {
+        let files: Vec<(AssetObject, PackagedFile)> = batch
+            .iter()
+            .map(|asset| (AssetObject::new(asset.digest.clone()), asset.file.clone()))
+            .collect();
+        let mut writes = stream::iter(files)
+            .map(|(object, file)| store_asset(storage, tenant, object, file))
+            .buffer_unordered(ASSETS_AT_ONCE);
+        while let Some(object) = writes.next().await {
+            objects.push(object?);
+        }
+    }
+    Ok(objects)
+}
+
+/// Stores the bytes of `file`, expanded off the asynchronous runtime's
+/// workers, as `object`, which is returned: one of more than a part is sent
+/// part by part as it is expanded.
+async fn store_asset(
+    storage: &Storage,
+    tenant: TenantId,
+    object: AssetObject,
+    file: PackagedFile,
+) -> Result<AssetObject, ApiError> {
+    if usize::try_from(file.size()).is_ok_and(|size| size <= UPLOAD_PART_BYTES) {
+        let bytes = blocking::run(move || Ok(file.bytes())).await?;
+        storage.insert(tenant, &object, bytes).await?;
+        return Ok(object);
+    }
+    let upload = storage.begin_asset(tenant, &object).await?;
+    let (sender, receiver) = mpsc::channel(1);
+    let expanding = blocking::run(move || {
+        let read = file.read_chunks(CHUNK_BYTES, |chunk| {
+            sender
+                .blocking_send(Ok(chunk))
+                .map_err(|_| io::ErrorKind::BrokenPipe.into())
+        });
+        if let Err(error) = read {
+            // Nothing receives it once the upload has failed, whose error is
+            // returned.
+            let _ = sender.blocking_send(Err(error));
+        }
+        Ok(())
+    });
+    let mut body = received_body(receiver);
+    let (written, expanded) = tokio::join!(
+        async {
+            let written = assets::write(upload, &mut body, MAX_ASSET_BYTES, |_| ()).await;
+            // The expansion ends once nothing receives it.
+            drop(body);
+            written
+        },
+        expanding
+    );
+    expanded?;
+    written?;
+    Ok(object)
+}
+
+/// The body whose chunks `receiver` receives.
+pub(super) fn received_body(receiver: mpsc::Receiver<io::Result<Bytes>>) -> Body {
+    Body::from_stream(stream::unfold(receiver, async |mut receiver| {
+        Some((receiver.recv().await?, receiver))
+    }))
+}
+
+/// `rows` in their order, in slices that each hold at most `max_bytes`, as
+/// `bytes` counts those of a row, or one row of more.
+pub(super) fn batches<T>(rows: &[T], max_bytes: u64, bytes: impl Fn(&T) -> u64) -> Vec<&[T]> {
+    let mut batches = Vec::new();
+    let mut rest = rows;
+    while !rest.is_empty() {
+        let mut held: u64 = 0;
+        let fitting = rest
+            .iter()
+            .take_while(|row| {
+                held = held.saturating_add(bytes(row));
+                held <= max_bytes
+            })
+            .count();
+        let (batch, others) = rest.split_at(fitting.max(1));
+        batches.push(batch);
+        rest = others;
+    }
+    batches
+}
+
+/// Stores the package `read` in a new root, its assets, of `digests`, with
+/// the objects committed assets hold, or else those `written`, and returns
+/// what the import placed; a repeat of the request with its idempotency key
+/// returns what the first one placed.
+async fn name(
+    credential: &Credential,
+    idempotency_key: &IdempotencyKey,
+    read: &ReadPackage,
+    written: Vec<AssetObject>,
+    digests: &[&[u8]],
+) -> Result<Import, ApiError> {
+    let root = RootId::generate();
+    let mut transaction = tenant_transaction(&credential.database, credential.tenant).await?;
+    let (root, events) = match idempotency_key
+        .claim(
+            &mut transaction,
+            credential.tenant,
+            &read.fingerprint,
+            root.uuid(),
+        )
+        .await?
+    {
+        Claim::New => {
+            roots::hold_roots(&mut transaction, credential.tenant).await?;
+            // The object of an asset committed since is named, and the one
+            // written is left to the collection.
+            let held = assets::load_objects_by_digest(&mut transaction, digests).await?;
+            let objects: BTreeMap<Vec<u8>, AssetObject> = written
+                .into_iter()
+                .chain(held)
+                .map(|object| (object.digest.clone(), object))
+                .collect();
+            if digests.iter().any(|digest| !objects.contains_key(*digest)) {
+                return Err(assets::bytes_deleted());
+            }
+            let storing = Storing {
+                tenant: credential.tenant,
+                actor: credential.actor(),
+                root,
+            };
+            let events = storing.store(&mut transaction, read, &objects).await?;
+            (root, events)
+        }
+        Claim::Repeat(earlier) => (RootId::from(earlier), Vec::new()),
+    };
+    let import = Import {
+        root,
+        tests: assessment_tests::list_imported(&mut transaction, root).await?,
+        sections: versions::list_imported(&mut transaction, ContentKind::Section, root).await?,
+        items: versions::list_imported(&mut transaction, ContentKind::Item, root).await?,
+        stimuli: versions::list_imported(&mut transaction, ContentKind::Stimulus, root).await?,
+        assets: assets::list_by_root(&mut transaction, root).await?,
+    };
+    // Last, since they hold back the later events of every tenant of the
+    // database until the transaction ends.
+    events::insert_all(&mut transaction, credential.tenant, events).await?;
+    transaction.commit().await?;
+    Ok(import)
+}
+
+/// The manifest of the package each of `roots` that an import created was
+/// imported from, as the package held it, with its root.
+pub(super) async fn list_manifests(
+    transaction: &mut Transaction,
+    roots: &[RootId],
+) -> Result<Vec<(RootId, String)>, sqlx::Error> {
+    let roots: Vec<Uuid> = roots.iter().map(|root| root.uuid()).collect();
+    let imports: Vec<(Uuid, String)> =
+        sqlx::query_as("SELECT root_id, manifest FROM package_imports WHERE root_id = ANY($1)")
+            .bind(&roots)
+            .fetch_all(&mut **transaction)
+            .await?;
+    Ok(imports
+        .into_iter()
+        .map(|(root, manifest)| (RootId::from(root), manifest))
+        .collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rows_are_stored_in_their_order_by_statements_of_bounded_bytes() {
+        let sizes: [u64; 6] = [3, 4, 1, 9, 2, 2];
+        let batches = batches(&sizes, 7, |size| *size);
+        assert_eq!(
+            batches,
+            [&[3, 4][..], &[1], &[9], &[2, 2]],
+            "a row beyond the bound has a statement of its own"
+        );
+        assert_eq!(
+            super::batches(&[], 7, |size: &u64| *size),
+            [] as [&[u64]; 0]
+        );
+    }
+}

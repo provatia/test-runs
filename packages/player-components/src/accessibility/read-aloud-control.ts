@@ -1,0 +1,114 @@
+import { asError } from "@provatia/attempt-controller";
+import {
+  html,
+  nothing,
+  type ReactiveController,
+  type ReactiveControllerHost,
+} from "lit";
+
+import { RenderingFailedEvent } from "../events.js";
+import type { Locale } from "../locales/locale.js";
+import { type ActiveSupports, readAloudElement } from "./active-supports.js";
+
+/** A component whose content the candidate may have read aloud. */
+interface ReadAloudHost extends ReactiveControllerHost, HTMLElement {
+  readonly supports: ActiveSupports;
+  readonly locale: Locale;
+}
+
+/** Stops the reading last started, as speech synthesis speaks one at a time. */
+let stopReading: (() => void) | undefined;
+
+/**
+ * The control of a component that reads its content aloud, and stops it,
+ * while the supports turn read-aloud on. Reading ends as another control
+ * starts to, as the supports turn it off, and as the component leaves the
+ * page. The code that reads loads once the candidate asks for it; a failure
+ * to load it is reported with a `RenderingFailedEvent` of the component.
+ */
+export class ReadAloudControl implements ReactiveController {
+  readonly #host: ReadAloudHost;
+  readonly #roots: () => readonly (ParentNode | null | undefined)[];
+  /** Aborts the reading, while there is one. */
+  #reading: AbortController | undefined;
+
+  /** The control of `host`, which reads the content of `roots` in turn. */
+  constructor(
+    host: ReadAloudHost,
+    roots: () => readonly (ParentNode | null | undefined)[],
+  ) {
+    this.#host = host;
+    this.#roots = roots;
+    host.addController(this);
+  }
+
+  hostUpdate(): void {
+    if (readAloudElement(this.#host.supports) === undefined) {
+      this.stop();
+    }
+  }
+
+  hostDisconnected(): void {
+    this.stop();
+  }
+
+  /** Stops the reading, if there is one. */
+  stop(): void {
+    if (this.#reading !== undefined) {
+      this.#reading.abort();
+      this.#reading = undefined;
+      this.#host.requestUpdate();
+    }
+  }
+
+  /** The button that starts the reading, saying `start`, or stops it. */
+  button(start: string) {
+    const { locale, supports } = this.#host;
+    const spoken = readAloudElement(supports);
+    return spoken === undefined
+      ? nothing
+      : html`<button
+          class="provatia-button"
+          part="read-aloud"
+          lang=${locale.language}
+          @click=${() => {
+            if (this.#reading === undefined) {
+              this.#start(spoken);
+            } else {
+              this.stop();
+            }
+          }}
+        >
+          ${this.#reading === undefined ? start : locale.strings.readAloud.stop}
+        </button>`;
+  }
+
+  /** Reads the content aloud at the settings of the element `spoken`. */
+  #start(spoken: Element): void {
+    stopReading?.();
+    stopReading = () => {
+      this.stop();
+    };
+    const reading = new AbortController();
+    this.#reading = reading;
+    this.#host.requestUpdate();
+    void import("./read-aloud.js")
+      .then(({ readAloud }) =>
+        reading.signal.aborted
+          ? undefined
+          : readAloud(
+              this.#roots().filter((root) => root != null),
+              spoken,
+              reading.signal,
+            ),
+      )
+      .catch((error: unknown) => {
+        this.#host.dispatchEvent(new RenderingFailedEvent(asError(error)));
+      })
+      .finally(() => {
+        if (this.#reading === reading) {
+          this.stop();
+        }
+      });
+  }
+}

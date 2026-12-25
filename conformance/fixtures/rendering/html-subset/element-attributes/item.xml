@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="rendering-html-subset-element-attributes" title="The Moon" adaptive="false" time-dependent="false">
+  <qti-item-body>
+    <p>The red planet, <bdo id="reversed" dir="rtl" title="Mars, written backwards">Mars</bdo>, called <q id="saying" cite="pale-blue-dot.html">a pale blue dot</q> from afar.</p>
+    <blockquote id="quote" cite="moon-landing.html">
+      <p>That's one small step.</p>
+    </blockquote>
+    <div>
+      <details id="phases" open="true">
+        <summary>Phases</summary>
+        <p>The Moon has eight phases.</p>
+      </details>
+      <details id="tides" open="false">
+        <summary>Tides</summary>
+        <p>The tides follow the Moon.</p>
+      </details>
+    </div>
+    <p>
+      <img id="moon" src="moon.svg" alt="The Moon" width="40" height="40" longdesc="moon-description.html"/>
+      <object id="photograph" type="image/png" data="moon.png" width="40" height="40">The Moon in a photograph</object>
+      <picture>
+        <source srcset="moon.svg 160w" sizes="20px" media="(min-width: 1px)" type="image/svg+xml"/>
+        <img id="moon-picture" src="moon.png" alt="The Moon in a picture"/>
+      </picture>
+    </p>
+    <table id="moons" summary="The number of moons of two planets">
+      <caption>Moons</caption>
+      <colgroup id="names" span="1"/>
+      <colgroup>
+        <col id="counts" span="2"/>
+      </colgroup>
+      <thead>
+        <tr>
+          <th id="planet-header" scope="col" abbr="Body" axis="bodies" align="left" valign="top" colspan="1" rowspan="1" headers="moons-header">Planet</th>
+          <th id="moons-header" scope="col">Moons</th>
+          <th>Notes</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td id="earth-cell" headers="planet-header" abbr="Earth" axis="planets" align="center" valign="bottom" colspan="1" rowspan="2" scope="row">Earth</td>
+          <td colspan="2">One</td>
+        </tr>
+        <tr>
+          <td>Two</td>
+          <td>Phobos and Deimos</td>
+        </tr>
+      </tbody>
+    </table>
+    <audio id="tone" src="tone.wav" autoplay="false" loop="loop" muted="true" preload="auto" crossorigin="anonymous" controls="controls"/>
+    <audio id="chime" preload="metadata" controls="controls">
+      <source src="tone.wav" type="audio/wav"/>
+    </audio>
+    <video id="orbit" src="tone.wav" width="160" height="90" poster="moon.svg" autoplay="true" muted="muted" loop="false" preload="metadata" crossorigin="anonymous" controls="true"/>
+    <video id="captioned" width="160" height="90" preload="none" controls="controls">
+      <track kind="captions" src="captions.vtt" srclang="en" default="default"/>
+    </video>
+  </qti-item-body>
+</qti-assessment-item>

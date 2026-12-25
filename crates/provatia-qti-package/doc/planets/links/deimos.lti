@@ -1,0 +1,4 @@
+<cartridge_basiclti_link xmlns="http://www.imsglobal.org/xsd/imslticc_v1p0" xmlns:blti="http://www.imsglobal.org/xsd/imsbasiclti_v1p0">
+  <blti:title>Deimos</blti:title>
+  <blti:launch_url>https://tools.example.org/deimos</blti:launch_url>
+</cartridge_basiclti_link>

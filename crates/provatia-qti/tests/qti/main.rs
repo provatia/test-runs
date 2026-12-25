@@ -1,0 +1,27 @@
+//! Tests of the library over whole documents: the conformance fixtures, the
+//! planets package, the `qti-examples` corpus, and documents written for one
+//! check.
+
+mod asset_references;
+mod catalog;
+mod catalog_cards;
+mod companion;
+mod content;
+mod corpus;
+mod describe;
+mod element_ids;
+mod features;
+mod include;
+mod interaction;
+mod item;
+mod misfit_rules;
+mod modeled;
+mod pnp;
+mod results;
+mod stimulus;
+mod support;
+mod test;
+mod unsafe_markup;
+mod vendor_extensions;
+mod view;
+mod write;

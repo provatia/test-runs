@@ -1,0 +1,1099 @@
+//! The assessment platform's requests to a kernel that does not serve
+//! them, bounded and answered with `kernel_unavailable`; and to one whose
+//! answer is refused, or comes after what it was asked for has changed.
+
+use std::io;
+use std::net::TcpListener;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::time::{Duration, Instant};
+
+use axum::body::Body;
+use axum::extract::RawQuery;
+use axum::response::Response;
+use axum::routing::{any, delete, get, post};
+use axum::{Json, Router};
+use futures_util::{Stream, StreamExt, stream};
+use provatia_kernel_client::{ApiCredential, AttemptId, Client, DeliveryId, KernelUrl};
+use provatia_platform::access::Role;
+use provatia_platform::admission;
+use provatia_platform::content::deletion;
+use provatia_platform::database::organization_transaction;
+use provatia_platform::examinations::entries::StartedAttempt;
+use provatia_platform::examinations::{closing, entries};
+use provatia_platform::id::{
+    CandidateRecordId, EntryId, ExaminationId, OrganizationId, StaffMemberId,
+};
+use provatia_platform::kernel::Kernel;
+use provatia_service_testing::{LocalServer, StandIn, free_address};
+use reqwest::header::{AUTHORIZATION, CONTENT_LENGTH, CONTENT_TYPE, RETRY_AFTER};
+use reqwest::{Method, StatusCode};
+use serde_json::{Value, json};
+use time::OffsetDateTime;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::TcpStream;
+use tokio::sync::{Notify, Semaphore};
+use uuid::Uuid;
+
+use crate::instance::results::{final_results, kernel_with_results};
+use crate::instance::{Answer, Instance, SendChecked, sealing_key};
+use crate::support::{published_entries, published_on, rank_by_scores, staff_member_id};
+
+/// The attempt the tests' entry is admitted to.
+const ATTEMPT: &str = "att_01m92pkxq2ebc9va3d6mefk9v4";
+
+/// The delivery of the tests' examination.
+const DELIVERY: &str = "dlv_01m92pkxq2ebc9va3d6mefk9v4";
+
+/// An item of its test.
+const ITEM: &str = "itm_01m92px12tetsrnqd61a3davm3";
+
+/// The answer of a kernel that refuses a request with `status` and `code`.
+pub(crate) fn refusal(status: StatusCode, code: &str) -> Response {
+    Response::builder()
+        .status(status)
+        .header(CONTENT_TYPE, "application/problem+json")
+        .body(
+            json!({ "status": status.as_u16(), "code": code, "detail": "refused" })
+                .to_string()
+                .into(),
+        )
+        .expect("an answer")
+}
+
+/// Enters with `access_code` on `instance`, and returns the entry token.
+async fn enter(instance: &Instance, access_code: &str) -> String {
+    let entered = instance
+        .request(Method::POST, "/v1/entry")
+        .json(&json!({ "access_code": access_code }))
+        .send_checked()
+        .await;
+    assert_eq!(entered.status(), StatusCode::CREATED, "{}", entered.text());
+    let entered: Value = entered.json();
+    entered["entry_token"].as_str().expect("a token").to_owned()
+}
+
+/// Admits `entry` of `organization`, which waits, and records [`ATTEMPT`] as
+/// started at `started_at`, or as its open attempt, started before, when
+/// that is `None`.
+async fn admit(
+    instance: &Instance,
+    organization: OrganizationId,
+    entry: EntryId,
+    started_at: Option<OffsetDateTime>,
+) {
+    let mut transaction = organization_transaction(&instance.database.pool, organization)
+        .await
+        .expect("a transaction of the organisation");
+    let admitted = admission::admit(&mut transaction, &[entry])
+        .await
+        .expect("the admission is recorded");
+    assert!(admitted.contains(&entry), "the entry was waiting");
+    if let Some(started_at) = started_at {
+        let attempt = AttemptId::from(ATTEMPT.to_owned());
+        entries::insert_attempt(
+            &mut transaction,
+            organization,
+            entry,
+            StartedAttempt {
+                id: &attempt,
+                started_at,
+                grants_breaks: false,
+            },
+        )
+        .await
+        .expect("the start is recorded")
+        .expect("the entry is admitted");
+    }
+    transaction.commit().await.expect("the entry is admitted");
+}
+
+/// The start of an earlier attempt, recorded after that of a later one,
+/// leaves the entry with the later.
+#[tokio::test]
+async fn an_entry_keeps_the_attempt_the_kernel_started_last() {
+    let (instance, organization, _, published) = published_entries("http://127.0.0.1:9", 1).await;
+    let (entry, access_code) = &published[0];
+    enter(&instance, access_code).await;
+    let now = OffsetDateTime::now_utc();
+    admit(&instance, organization, *entry, Some(now)).await;
+
+    let mut transaction = organization_transaction(&instance.database.pool, organization)
+        .await
+        .expect("a transaction of the organisation");
+    let earlier = AttemptId::from("att_01m92pkxq2ebc9va3d6mefk9v3".to_owned());
+    let started = StartedAttempt {
+        id: &earlier,
+        started_at: now - time::Duration::minutes(1),
+        grants_breaks: false,
+    };
+    let recorded = entries::insert_attempt(&mut transaction, organization, *entry, started)
+        .await
+        .expect("the start is recorded");
+    let held = entries::load(&mut transaction, *entry).await;
+
+    assert_eq!(recorded, Some((2, true)));
+    let attempt = held
+        .expect("the entry is read")
+        .and_then(|entry| entry.attempt);
+    assert_eq!(attempt, Some(AttemptId::from(ATTEMPT.to_owned())));
+}
+
+/// [`ATTEMPT`] as the kernel answers it, in `state`.
+fn attempt_in(state: &str) -> Value {
+    json!({
+        "id": ATTEMPT,
+        "candidate": "1",
+        "state": state,
+        "created_at": "2027-01-11T08:00:00Z",
+        "items_presented": 1,
+        "items_responded": 0,
+        "remaining_times": [],
+    })
+}
+
+/// The problem code of `answer`, a refusal.
+fn code(answer: &Answer) -> Value {
+    answer.json::<Value>()["code"].clone()
+}
+
+/// platform/operations#Kernel that never answers
+#[tokio::test]
+async fn an_import_the_kernel_never_answers_is_refused_30_seconds_after_it_is_sent() {
+    // The system accepts connections into the listener's backlog, so the
+    // import is sent and never answered.
+    let silent = TcpListener::bind("127.0.0.1:0").expect("a port");
+    let kernel = format!("http://{}", silent.local_addr().expect("an address"));
+    let instance = Instance::start(&kernel).await;
+    let organization = instance.database.store_organization("Northfield").await;
+    let session = instance
+        .staff_session(organization, "rina@example.org", &[Role::Author])
+        .await;
+
+    let started = Instant::now();
+    let answer = instance
+        .with_session(Method::POST, "/v1/packages", &session)
+        .header(CONTENT_TYPE, "application/zip")
+        .body(provatia_service_testing::content::archive(
+            &provatia_service_testing::content::files(),
+        ))
+        .send_checked()
+        .await;
+    let elapsed = started.elapsed();
+
+    assert_eq!(answer.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(code(&answer), json!("kernel_unavailable"));
+    assert!(
+        (Duration::from_secs(30)..Duration::from_secs(40)).contains(&elapsed),
+        "the import was given up after {elapsed:?}"
+    );
+}
+
+/// The title and the shared items come from the kernel, and the rest is read
+/// whatever becomes of it.
+/// platform/access#Examination read while the kernel does not answer
+#[tokio::test]
+async fn an_examination_is_read_without_its_test_1_second_after_a_silent_kernel_is_asked() {
+    // As above, no connection is ever answered.
+    let silent = TcpListener::bind("127.0.0.1:0").expect("a port");
+    let kernel = format!("http://{}", silent.local_addr().expect("an address"));
+    let (instance, organization, examination, _) = published_entries(&kernel, 1).await;
+    let session = instance
+        .staff_session(organization, "rina@example.org", &[Role::Administrator])
+        .await;
+
+    let started = Instant::now();
+    let read = instance
+        .with_session(
+            Method::GET,
+            &format!("/v1/examinations/{examination}"),
+            &session,
+        )
+        .send_checked()
+        .await;
+    let elapsed = started.elapsed();
+
+    assert_eq!(read.status(), StatusCode::OK, "{}", read.text());
+    let read: Value = read.json();
+    assert_eq!(read["title"], "Planets, January");
+    assert_eq!(read.get("test_title"), None);
+    assert_eq!(read.get("declares_context_variables"), None);
+    assert_eq!(read.get("shared_items"), None);
+    // Under the 30 seconds of a request to the kernel, with room for a loaded
+    // machine.
+    assert!(
+        (Duration::from_secs(1)..Duration::from_secs(10)).contains(&elapsed),
+        "the kernel was given {elapsed:?}"
+    );
+}
+
+/// platform/api-conventions#Admission while the kernel is down
+#[tokio::test]
+async fn an_admission_while_the_kernel_accepts_no_connection_is_made_and_its_start_refused() {
+    let kernel = format!("http://{}", free_address());
+    let (instance, organization, examination, entries) = published_entries(&kernel, 1).await;
+    let (entry, access_code) = entries[0].clone();
+    let entry_token = enter(&instance, &access_code).await;
+    let session = instance
+        .staff_session(organization, "rina@example.org", &[Role::Invigilator])
+        .await;
+    let entries = format!("/v1/examinations/{examination}/entries");
+    let admitted = instance
+        .with_session(
+            Method::POST,
+            &format!("{entries}/{entry}/admission"),
+            &session,
+        )
+        .send_checked()
+        .await;
+    assert_eq!(admitted.status(), StatusCode::OK, "{}", admitted.text());
+
+    let started = instance
+        .request(Method::POST, "/v1/entry/attempts")
+        .header(AUTHORIZATION, format!("Bearer {entry_token}"))
+        .send_checked()
+        .await;
+
+    assert_eq!(started.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(code(&started), json!("kernel_unavailable"));
+    let listed: Value = instance
+        .with_session(Method::GET, &entries, &session)
+        .send_checked()
+        .await
+        .json();
+    assert_eq!(listed["data"][0]["state"], "admitted");
+    assert_eq!(listed["data"][0]["attempt_count"], 0);
+}
+
+/// An instance whose one entry is admitted to [`ATTEMPT`], which the kernel
+/// `app`, whose event log says that it is completed, is then asked about,
+/// once the entry is completed.
+async fn completed(app: Router) -> (LocalServer, Instance) {
+    let completed = Arc::new(AtomicBool::new(false));
+    let shown = Arc::clone(&completed);
+    let events = async move |RawQuery(query): RawQuery| {
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        let read = query.unwrap_or_default().contains("after=2");
+        let data = if shown.load(Ordering::Relaxed) && !read {
+            json!([{
+                "position": "2",
+                "type": "attempt.completed",
+                "occurred_at": "2027-01-11T09:00:00Z",
+                "resource": { "id": ATTEMPT },
+                "state": { "delivery": DELIVERY },
+            }])
+        } else {
+            json!([])
+        };
+        let position = if read || data != json!([]) { "2" } else { "1" };
+        Json(json!({ "data": data, "position": position }))
+    };
+    let app = app
+        .route("/v1/events", get(events))
+        .fallback(async || refusal(StatusCode::NOT_FOUND, "not_found"));
+    let kernel = LocalServer::start(std::future::ready(app)).await;
+    let (instance, organization, _, entries) = published_entries(kernel.url().as_str(), 1).await;
+    let (entry, access_code) = &entries[0];
+    enter(&instance, access_code).await;
+    admit(
+        &instance,
+        organization,
+        *entry,
+        Some(OffsetDateTime::now_utc()),
+    )
+    .await;
+
+    completed.store(true, Ordering::Relaxed);
+
+    // An instance looks for new organisations every 10 seconds, and an
+    // unoptimised build takes up to 22 more to read an item of 65 MiB.
+    tokio::time::timeout(Duration::from_secs(120), async {
+        loop {
+            let state: String = sqlx::query_scalar("SELECT state FROM entries")
+                .fetch_one(&instance.database.pool)
+                .await
+                .expect("the entry");
+            if state == "completed" {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    })
+    .await
+    .expect("the entry is completed");
+    (kernel, instance)
+}
+
+/// The event of an attempt that another client of the kernel erased names
+/// nothing the kernel can be asked about any more.
+#[tokio::test]
+async fn the_completion_of_an_attempt_the_kernel_no_longer_holds_completes_its_entry() {
+    completed(Router::new()).await;
+}
+
+/// The results of a completed attempt as staff read them, of the
+/// examination and of the attempt, and their export, from a kernel that says
+/// it cut short `sections`.
+async fn read_with_cut_short(sections: &[&str]) -> ([Value; 2], Answer) {
+    let result = json!({
+        "attempt": ATTEMPT, "delivery": DELIVERY, "status": "final", "revision": 1,
+        "reason": "completion", "revised_at": "2027-01-11T09:00:00Z",
+        "created_at": "2027-01-11T09:00:00Z", "test_outcomes": {}, "awaiting_scores": [],
+        "items": [], "sections_cut_short": sections,
+    });
+    let listed = json!({ "data": [&result], "next_cursor": null });
+    let description = json!({
+        "title": "Adaptive", "qti_identifier": "adaptive", "path": "test.xml",
+        "root": "rot_01m92px12qfcma3avvey6jgs5a", "interactions": [], "context_variables": [],
+        "adaptive_sections": [{ "identifier": "S1" }],
+        "features": [], "items": [], "vendor_extensions": [], "outcomes": [], "misfit_rules": [],
+    });
+    let answered = |body: Value| get(async move || Json(body));
+    let app = Router::new()
+        .route(
+            &format!("/v1/attempts/{ATTEMPT}/candidate-session-tokens"),
+            delete(async || StatusCode::NO_CONTENT),
+        )
+        .route(&format!("/v1/attempts/{ATTEMPT}/result"), answered(result))
+        .route(
+            &format!("/v1/deliveries/{DELIVERY}/results"),
+            answered(listed),
+        )
+        .route(
+            "/v1/tests/{test}/versions/{version}/description",
+            answered(description),
+        )
+        .route(
+            "/v1/tests/{test}/versions/{version}",
+            get(async || String::new()),
+        );
+    let (_kernel, instance) = completed(app).await;
+    let (organization, examination): (Uuid, Uuid) =
+        sqlx::query_as("SELECT organization_id, examination_id FROM examinations")
+            .fetch_one(&instance.database.pool)
+            .await
+            .expect("the examination");
+    let session = instance
+        .staff_session(
+            OrganizationId::from(organization),
+            "ani@example.org",
+            &[Role::Administrator],
+        )
+        .await;
+    let examination = ExaminationId::from(examination);
+    let read = async |path: String| {
+        let answer = instance
+            .with_session(Method::GET, &path, &session)
+            .send_checked()
+            .await;
+        assert_eq!(answer.status(), StatusCode::OK, "{}", answer.text());
+        answer
+    };
+    let path = format!("/v1/examinations/{examination}/results");
+    let mut listed: Value = read(path.clone()).await.json();
+    let results = [
+        listed["data"][0]["attempts"][0].take(),
+        read(format!("/v1/attempts/{ATTEMPT}/result")).await.json(),
+    ];
+    (results, read(format!("{path}/export")).await)
+}
+
+/// platform/results#Engine down during one candidate's section
+/// platform/results#Export of a section cut short
+#[tokio::test]
+async fn results_name_the_sections_a_cat_engine_s_failure_cut_short() {
+    for (sections, exported) in [(&["S1", "S2"][..], "S1 S2"), (&[], "")] {
+        let (results, export) = read_with_cut_short(sections).await;
+        let rows = export.columns(["sections_cut_short"]);
+        assert_eq!(rows, [[exported]]);
+        for result in results {
+            assert_eq!(result["status"], "final", "{result}");
+            assert_eq!(result["sections_cut_short"], json!(sections), "{result}");
+        }
+    }
+}
+
+/// The entries are ranked in the order of the rows; while the kernel is asked
+/// for the results of the first hundred, they are ranked in the opposite one,
+/// released, withdrawn, terminated, and cancelled.
+///
+/// platform/results#Release, ranks, and what takes them away during an export
+#[tokio::test]
+async fn an_export_holds_the_releases_and_the_ranks_of_the_moment_it_began() {
+    let (asked, changed) = (Arc::new(Notify::new()), Arc::new(Semaphore::new(0)));
+    let (asking, change) = (Arc::clone(&asked), Arc::clone(&changed));
+    let results = async move |query: RawQuery| {
+        asking.notify_one();
+        drop(change.acquire().await);
+        final_results(query)
+    };
+    let kernel = LocalServer::start(std::future::ready(kernel_with_results(get(results)))).await;
+    let (instance, organization, examination, entries) =
+        published_entries(kernel.url().as_str(), 101).await;
+    let pool = &instance.database.pool;
+    let scores: Vec<f64> = (0_u8..101).rev().map(f64::from).collect();
+    rank_by_scores(pool, &entries, &scores).await;
+    let ranks_due = "INSERT INTO rankings (organization_id, examination_id, ranked, due_at)
+                     SELECT organization_id, examination_id, 0, now() FROM examinations";
+    sqlx::query(ranks_due)
+        .execute(pool)
+        .await
+        .expect("the ranks are due");
+    let session = instance
+        .staff_session(organization, "ani@example.org", &[Role::Administrator])
+        .await;
+
+    let path = format!("/v1/examinations/{examination}/results/export");
+    let export = instance
+        .with_session(Method::GET, &path, &session)
+        .send_checked();
+    let (export, ()) = tokio::join!(export, async {
+        asked.notified().await;
+        for statement in [
+            "UPDATE entry_ranks SET rank = 102 - rank",
+            "UPDATE entries SET released_at = now(), released_by = 'staff_member',
+                                released_by_id = gen_random_uuid()",
+            "INSERT INTO interventions
+                 (organization_id, intervention_id, entry_id, attempt_id, kind, actor, actor_id,
+                  kernel_key, asked_at, recorded_at)
+             SELECT organization_id, gen_random_uuid(), entry_id, attempt_id, 'termination',
+                    'staff_member', gen_random_uuid(), attempt_id, now(), now()
+             FROM entry_attempts",
+            "UPDATE entries SET state = 'withdrawn'",
+            "UPDATE entry_attempts SET chosen = 'cancelled', chosen_at = now()",
+        ] {
+            let changed = sqlx::query(statement)
+                .execute(pool)
+                .await
+                .expect("the change");
+            assert_eq!(changed.rows_affected(), 101);
+        }
+        changed.add_permits(1);
+    });
+
+    assert_eq!(export.status(), StatusCode::OK, "{}", export.text());
+    let columns = ["rank", "released_at", "withdrawn", "terminated", "status"];
+    let rows: Vec<[String; 5]> = (1..=101)
+        .map(|rank| [&rank.to_string(), "", "false", "false", "final"].map(String::from))
+        .collect();
+    assert_eq!(export.columns(columns), rows);
+}
+
+/// The kernel holds back the results it is asked for: two lists of one
+/// organisation then keep its turns, and each other reading of its results is
+/// refused before it reads anything, while another organisation's list
+/// reaches the kernel, a candidate enters, and an invigilator admits them.
+///
+/// platform/results#Readings beyond the turns
+/// platform/results#Others beside an organisation's readings
+#[tokio::test]
+async fn readings_beyond_two_of_an_organisation_wait_and_keep_nobody_else_waiting() {
+    let (asked, answered) = (Arc::new(Semaphore::new(0)), Arc::new(Semaphore::new(0)));
+    let (asking, answer) = (Arc::clone(&asked), Arc::clone(&answered));
+    let results = async move |query: RawQuery| {
+        asking.add_permits(1);
+        drop(answer.acquire().await);
+        final_results(query)
+    };
+    let arrived = async |count| {
+        tokio::time::timeout(Duration::from_secs(5), asked.acquire_many(count))
+            .await
+            .expect("the kernel is asked")
+            .expect("the semaphore is open")
+            .forget();
+    };
+    let kernel = LocalServer::start(std::future::ready(kernel_with_results(get(results)))).await;
+    let (instance, other, examination_of_other, entries) =
+        published_entries(kernel.url().as_str(), 1).await;
+    let pool = instance.database.pool.clone();
+    rank_by_scores(&pool, &entries, &[1.0]).await;
+    let other_session = instance
+        .staff_session(other, "ani@example.org", &[Role::Administrator])
+        .await;
+    let (instance, organization, examination, entries) = published_on(instance, 2).await;
+    rank_by_scores(&pool, &entries[..1], &[1.0]).await;
+    let session = instance
+        .staff_session(organization, "rina@example.org", &[Role::Administrator])
+        .await;
+    let record: Uuid =
+        sqlx::query_scalar("SELECT candidate_record_id FROM entries WHERE entry_id = $1")
+            .bind(entries[0].0.uuid())
+            .fetch_one(&pool)
+            .await
+            .expect("the candidate record");
+    let list = format!("/v1/examinations/{examination}/results");
+    let readings = [
+        list.clone(),
+        format!(
+            "/v1/candidate-records/{}/results",
+            CandidateRecordId::from(record)
+        ),
+        format!("{list}/export"),
+        format!("{list}/documents"),
+    ];
+    let read = |path: &str, session: &str| {
+        let reading = instance.with_session(Method::GET, path, session);
+        tokio::spawn(reading.send_checked())
+    };
+
+    let held = [read(&list, &session), read(&list, &session)];
+    arrived(2).await;
+    let started = Instant::now();
+    let beyond = readings.each_ref().map(|path| read(path, &session));
+    let list_of_other = format!("/v1/examinations/{examination_of_other}/results");
+    let held_of_other = read(&list_of_other, &other_session);
+    arrived(1).await;
+    let (waiting, code_of_waiting) = &entries[1];
+    enter(&instance, code_of_waiting).await;
+    let admission = format!("/v1/examinations/{examination}/entries/{waiting}/admission");
+    let admitted = instance
+        .with_session(Method::POST, &admission, &session)
+        .send_checked()
+        .await;
+    assert_eq!(admitted.status(), StatusCode::OK, "{}", admitted.text());
+    assert!(started.elapsed() < Duration::from_secs(10));
+
+    for reading in beyond {
+        let refused = reading.await.expect("the request runs");
+        assert_eq!(refused.status(), StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(code(&refused), json!("temporarily_unavailable"));
+        assert_eq!(refused.headers()[RETRY_AFTER], "10");
+    }
+    assert!(started.elapsed() >= Duration::from_secs(10));
+    assert_eq!(asked.available_permits(), 0, "none of them asks the kernel");
+
+    answered.add_permits(1);
+    for reading in held.into_iter().chain([held_of_other]) {
+        let read = reading.await.expect("the request runs");
+        assert_eq!(read.status(), StatusCode::OK, "{}", read.text());
+    }
+    // Each gives its turn back as it ends, an export with its last row.
+    for path in readings[..3].iter().cycle().take(9) {
+        let read = read(path, &session).await.expect("the request runs");
+        assert_eq!(read.status(), StatusCode::OK, "{}", read.text());
+    }
+}
+
+/// A package can bring a test and an item of more than the 2 MiB the kernel
+/// takes of a document alone, such as an item that holds its pictures, or one
+/// that declares thousands of outcomes.
+///
+/// platform/operations#Long responses to a long item
+#[tokio::test]
+async fn responses_an_item_and_a_test_of_any_length_leave_a_response_to_mark() {
+    let revoked = delete(async || StatusCode::NO_CONTENT);
+    let result = async || {
+        Json(json!({
+            "attempt": ATTEMPT,
+            "delivery": DELIVERY,
+            "status": "pending_external_scoring",
+            "revision": 1,
+            "reason": "completion",
+            "revised_at": "2027-01-11T09:00:00Z",
+            "created_at": "2027-01-11T09:00:00Z",
+            "test_outcomes": {},
+            "items": [{
+                "key": "ESSAY",
+                "item": ITEM,
+                "delivered_version": 1,
+                "scored_version": 1,
+                "outcomes": {},
+                "responses": { "RESPONSE": { "base": { "string": "x".repeat(4 * 1024 * 1024) } } },
+                "comment": null,
+                "duration": 42.5,
+            }],
+        }))
+    };
+    let item = async || {
+        Json(json!({
+            "key": "ESSAY", "markup": "x".repeat(65 * 1024 * 1024), "stimuli": [], "responses": {}, "outcomes": {},
+            "awaiting_scores": ["SCORE"],
+        }))
+    };
+    let description = async || {
+        let outcome = |identifier: String, scorer: Option<&str>| {
+            json!({ "identifier": identifier, "cardinality": "single", "base_type": "float",
+                    "external_scored": scorer })
+        };
+        let mut outcomes = vec![outcome("SCORE".to_owned(), Some("human"))];
+        outcomes.extend((0..15_000).map(|number| outcome(format!("PART_{number}"), None)));
+        Json(json!({
+            "title": "Red planet, essay", "qti_identifier": "essay", "path": "essay.xml",
+            "root": "rot_01m92px12qfcma3avvey6jgs5a", "interactions": [], "context_variables": [], "adaptive_sections": [],
+            "features": [], "items": [], "vendor_extensions": [], "misfit_rules": [],
+            "outcomes": outcomes,
+        }))
+    };
+    let app = Router::new()
+        .route(
+            &format!("/v1/attempts/{ATTEMPT}/candidate-session-tokens"),
+            revoked,
+        )
+        .route(&format!("/v1/attempts/{ATTEMPT}/result"), get(result))
+        .route(
+            &format!("/v1/attempts/{ATTEMPT}/result/items/ESSAY"),
+            get(item),
+        )
+        .route(
+            &format!("/v1/items/{ITEM}/versions/1/description"),
+            get(description),
+        )
+        .route(
+            "/v1/tests/{test}/versions/1",
+            get(async || " ".repeat(2 * 1024 * 1024 + 1)),
+        )
+        .route("/v1/tests/{test}/versions/1/description", get(description));
+    let (_kernel, instance) = completed(app).await;
+    let held: (String, Option<i32>) =
+        sqlx::query_as("SELECT item_title, item_number FROM responses")
+            .fetch_one(&instance.database.pool)
+            .await
+            .expect("a response to mark");
+    assert_eq!(held, ("Red planet, essay".to_owned(), None));
+}
+
+#[tokio::test]
+async fn a_deletion_of_content_the_kernel_refuses_to_show_keeps_back_no_other() {
+    let app = Router::new()
+        .route(
+            "/v1/items/itm_00000000000000000000000001",
+            any(async || refusal(StatusCode::FORBIDDEN, "missing_scope")),
+        )
+        .fallback(async || refusal(StatusCode::NOT_FOUND, "not_found"));
+    let kernel = LocalServer::start(std::future::ready(app)).await;
+    let instance = Instance::start(crate::support::KERNEL).await;
+    let organization = instance.database.store_organization("Northfield").await;
+    let pool = &instance.database.pool;
+    for item in [1, 2] {
+        // A lost deletion, older than the settling time, which a test cannot wait for.
+        sqlx::query(
+            "INSERT INTO content_deletions (organization_id, content_id, actor, actor_id, asked_at)
+             VALUES ($1, $2, 'staff_member', gen_random_uuid(), $3 - interval '1 hour')",
+        )
+        .bind(organization.uuid())
+        .bind(format!("itm_{item:026}"))
+        .bind(OffsetDateTime::now_utc())
+        .execute(pool)
+        .await
+        .expect("the deletion is stored");
+    }
+    let client = Kernel::new(KernelUrl::new(kernel.url().clone()).expect("a kernel's URL"));
+
+    deletion::settle_each(pool, &client, &sealing_key(), organization)
+        .await
+        .expect("the deletions are settled");
+
+    let left: Vec<String> = sqlx::query_scalar("SELECT content_id FROM content_deletions")
+        .fetch_all(pool)
+        .await
+        .expect("the deletions");
+    assert_eq!(left, [format!("itm_{:026}", 1)]);
+}
+
+/// A deletion the kernel refuses is asked for no more: one of another
+/// client that followed would be recorded as made by who asked for this.
+#[tokio::test]
+async fn a_deletion_of_content_the_kernel_refuses_is_not_kept() {
+    let item = "itm_00000000000000000000000001";
+    let held = json!({
+        "id": item,
+        "qti_identifier": "q1",
+        "title": "Moons",
+        "version": 1,
+        "root": "rot_00000000000000000000000001",
+        "path": "items/q1.xml",
+        "created_at": "2026-12-05T09:05:37Z",
+    });
+    let content =
+        get(async || Json(held)).delete(async || refusal(StatusCode::FORBIDDEN, "missing_scope"));
+    let app = Router::new()
+        .route(&format!("/v1/items/{item}"), content)
+        .fallback(async || refusal(StatusCode::NOT_FOUND, "not_found"));
+    let kernel = LocalServer::start(std::future::ready(app)).await;
+    let instance = Instance::start(kernel.url().as_str()).await;
+    let organization = instance.database.store_organization("Northfield").await;
+    let session = instance
+        .staff_session(organization, "rina@example.org", &[Role::Author])
+        .await;
+
+    let refused = instance
+        .with_session(Method::DELETE, &format!("/v1/content/{item}"), &session)
+        .send_checked()
+        .await;
+
+    assert_eq!(refused.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    let left: i64 = sqlx::query_scalar("SELECT count(*) FROM content_deletions")
+        .fetch_one(&instance.database.pool)
+        .await
+        .expect("the deletions");
+    assert_eq!(left, 0);
+}
+
+/// An attempt in progress when the kernel lists those suspended, and
+/// suspended when it lists those in progress.
+///
+/// platform/examinations#Closed on request
+#[tokio::test]
+async fn a_close_ends_an_attempt_suspended_while_the_open_ones_are_listed() {
+    let terminated = Arc::new(AtomicUsize::new(0));
+    let suspended = Arc::new(AtomicBool::new(false));
+    let listed = async move |RawQuery(query): RawQuery| {
+        let asks = |state: &str| query.as_deref().is_some_and(|query| query.contains(state));
+        let is_suspended = suspended.fetch_or(asks("in_progress"), Ordering::SeqCst);
+        let open = (asks("suspended") && is_suspended).then(|| attempt_in("suspended"));
+        Json(json!({ "data": Vec::from_iter(open), "next_cursor": null }))
+    };
+    let ended = Arc::clone(&terminated);
+    let kernel = LocalServer::start(async {
+        Router::new()
+            .route("/v1/deliveries/{delivery}/attempts", get(listed))
+            .route(
+                &format!("/v1/attempts/{ATTEMPT}/termination"),
+                post(async move || {
+                    ended.fetch_add(1, Ordering::SeqCst);
+                    Json(attempt_in("completed"))
+                }),
+            )
+    })
+    .await;
+    let client = Client::new(
+        KernelUrl::new(kernel.url().clone()).expect("a kernel's URL"),
+        ApiCredential::new(format!(
+            "pvk_ten_01m92pkxq2ebc9va3d6mefk9v4_{}",
+            "0f".repeat(32)
+        ))
+        .expect("an API credential"),
+    );
+    let delivery = DeliveryId::from("dlv_01m92q79rwft48nwwxbdjt2j29".to_owned());
+    closing::terminate_attempts(&client, ExaminationId::generate(), &delivery)
+        .await
+        .expect("the attempts are terminated");
+    assert_eq!(terminated.load(Ordering::SeqCst), 1);
+}
+
+/// platform/admission#Earlier entry token after a readmission
+#[tokio::test]
+async fn a_browser_readmitted_over_while_its_token_is_issued_is_given_none() {
+    let (asked, go, revoked) = (
+        Arc::new(Notify::new()),
+        Arc::new(Notify::new()),
+        Arc::new(AtomicUsize::new(0)),
+    );
+    let (asking, going, revoking) = (asked.clone(), go.clone(), revoked.clone());
+    let tokens = post(async move || {
+        asking.notify_one();
+        going.notified().await;
+        Json(json!({ "token": "cst_1" }))
+    })
+    .delete(async move || {
+        revoking.fetch_add(1, Ordering::Relaxed);
+        StatusCode::NO_CONTENT
+    });
+    let app = Router::new()
+        .route(
+            &format!("/v1/attempts/{ATTEMPT}/candidate-session-tokens"),
+            tokens,
+        )
+        .route(
+            &format!("/v1/attempts/{ATTEMPT}"),
+            get(async || Json(attempt_in("in_progress"))),
+        )
+        .route(
+            "/v1/events",
+            get(async || {
+                tokio::time::sleep(Duration::from_millis(100)).await;
+                Json(json!({ "data": [], "position": "1" }))
+            }),
+        );
+    let kernel = LocalServer::start(std::future::ready(app)).await;
+    let (instance, organization, _, entries) = published_entries(kernel.url().as_str(), 1).await;
+    let (entry, access_code) = &entries[0];
+    let first = enter(&instance, access_code).await;
+    admit(
+        &instance,
+        organization,
+        *entry,
+        Some(OffsetDateTime::now_utc()),
+    )
+    .await;
+    let requesting = tokio::spawn(
+        instance
+            .request(Method::POST, "/v1/entry/candidate-session-tokens")
+            .header(AUTHORIZATION, format!("Bearer {first}"))
+            .send_checked(),
+    );
+    tokio::time::timeout(Duration::from_secs(10), asked.notified())
+        .await
+        .expect("the kernel is asked for a token");
+
+    enter(&instance, access_code).await;
+    admit(&instance, organization, *entry, None).await;
+    go.notify_one();
+
+    let answer = requesting.await.expect("the request runs");
+    assert_eq!(
+        answer.status(),
+        StatusCode::UNAUTHORIZED,
+        "{}",
+        answer.text()
+    );
+    assert_eq!(code(&answer), json!("unauthenticated"));
+    assert_eq!(revoked.load(Ordering::Relaxed), 1);
+}
+
+/// An instance holds the bytes of one package of the greatest length: the
+/// second waits while the first, declared as long as that, arrives, and is
+/// refused when the first takes longer.
+///
+/// platform/item-bank#Import without room
+#[tokio::test]
+async fn an_import_waits_for_room_while_another_arrives_and_is_then_refused() {
+    let kernel = StandIn::start(
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "application/problem+json",
+        r#"{"status": 422, "code": "invalid_content", "detail": "refused"}"#,
+    )
+    .await;
+    let instance = Instance::start(kernel.url().as_str()).await;
+    let organization = instance.database.store_organization("Northfield").await;
+    let session = instance
+        .staff_session(organization, "rina@example.org", &[Role::Author])
+        .await;
+    let small = || {
+        instance
+            .with_session(Method::POST, "/v1/packages", &session)
+            .header(CONTENT_TYPE, "application/zip")
+            .body("PK")
+    };
+    let built = small().build().expect("the request");
+    let address = instance.url().socket_addrs(|| None).expect("an address")[0];
+    let mut slow = TcpStream::connect(address).await.expect("a connection");
+    let length = 128 * 1024 * 1024;
+    let own: String = built
+        .headers()
+        .iter()
+        .map(|(name, value)| [name.as_str(), ": ", value.to_str().expect("text"), "\r\n"].concat())
+        .collect();
+    let head = format!(
+        "POST /v1/packages HTTP/1.1\r\nhost: {address}\r\ncontent-length: {length}\r\n\
+         expect: 100-continue\r\n{own}\r\n"
+    );
+    slow.write_all(head.as_bytes())
+        .await
+        .expect("the head is sent");
+    // The server asks for the body once the handler reads it, which is after
+    // it has taken its permits.
+    let mut asked_for = [0; 25];
+    slow.read_exact(&mut asked_for)
+        .await
+        .expect("the body is asked for");
+    assert!(asked_for.starts_with(b"HTTP/1.1 100"));
+
+    let started = Instant::now();
+    let refused = small().send_checked().await;
+    assert_eq!(refused.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(code(&refused), json!("temporarily_unavailable"));
+    assert_eq!(refused.headers()[RETRY_AFTER], "30");
+    assert!(started.elapsed() >= Duration::from_secs(30));
+
+    let mut third = tokio::spawn(small().send_checked());
+    assert!(
+        tokio::time::timeout(Duration::from_secs(1), &mut third)
+            .await
+            .is_err(),
+        "the third import waits"
+    );
+    drop(slow);
+    let answer = tokio::time::timeout(Duration::from_secs(10), third)
+        .await
+        .expect("the third import goes on")
+        .expect("the request runs");
+    assert_eq!(answer.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(code(&answer), json!("invalid_content"));
+}
+
+/// The head of the answer to an export, with the stand-in kernel, which
+/// answers it with `package`, and the instance that passes it on.
+async fn exported(
+    package: impl Fn() -> Response<Body> + Clone + Send + Sync + 'static,
+) -> ((LocalServer, Instance), reqwest::Response) {
+    let app = Router::new()
+        .route("/v1/exports", post(async move || package()))
+        .fallback(async || refusal(StatusCode::NOT_FOUND, "not_found"));
+    let kernel = LocalServer::start(std::future::ready(app)).await;
+    let instance = Instance::start_with_test_clock(kernel.url().as_str()).await;
+    let organization = instance.database.store_organization("Northfield").await;
+    let session = instance
+        .staff_session(organization, "rina@example.org", &[Role::Author])
+        .await;
+    let head = instance
+        .with_session(Method::POST, "/v1/exports", &session)
+        .json(&json!({ "test": "tst_01m92pkxq2ebc9va3d6mefk9v4", "test_version": 1 }))
+        .send()
+        .await
+        .expect("the head of the package");
+    assert_eq!(head.status(), StatusCode::OK);
+    ((kernel, instance), head)
+}
+
+/// A package of `length` bytes, if it states one, sent in `parts`.
+fn package<S>(length: Option<u64>, parts: S) -> Response<Body>
+where
+    S: Stream<Item = io::Result<&'static str>> + Send + 'static,
+{
+    let head = Response::builder().header(CONTENT_TYPE, "application/zip");
+    match length {
+        Some(length) => head.header(CONTENT_LENGTH, length),
+        None => head,
+    }
+    .body(Body::from_stream(parts))
+    .expect("an answer")
+}
+
+/// A package of three parts of 2 bytes: the first at once, and each other
+/// once `sent` gives a permit for it.
+fn package_in_parts(sent: Arc<Semaphore>) -> impl Fn() -> Response<Body> + Clone + Send + Sync {
+    move || {
+        let sent = Arc::clone(&sent);
+        let parts = stream::iter(0..3).then(move |part| {
+            let sent = Arc::clone(&sent);
+            async move {
+                if part > 0 {
+                    sent.acquire()
+                        .await
+                        .expect("the test sends the parts")
+                        .forget();
+                }
+                Ok("PK")
+            }
+        });
+        package(Some(6), parts)
+    }
+}
+
+/// The exports that the audit trail of `instance` holds.
+async fn exports_recorded(instance: &Instance) -> i64 {
+    sqlx::query_scalar("SELECT count(*) FROM audit_records WHERE action = 'content.export'")
+        .fetch_one(&instance.database.pool)
+        .await
+        .expect("the audit trail")
+}
+
+/// The instance holds no package, and one may take longer than any other
+/// answer of the kernel, 30 seconds, while no part is 30 seconds late.
+#[tokio::test]
+async fn an_export_is_passed_on_as_the_kernel_sends_it() {
+    let sent = Arc::new(Semaphore::new(0));
+    let ((_kernel, instance), mut package) = exported(package_in_parts(Arc::clone(&sent))).await;
+
+    assert_eq!(package.headers()[CONTENT_TYPE], "application/zip");
+    assert_eq!(package.content_length(), Some(6));
+    let first = package.chunk().await.expect("the first part");
+    assert_eq!(first.as_deref(), Some(&b"PK"[..]));
+    assert_eq!(exports_recorded(&instance).await, 1);
+    for _ in 0..2 {
+        instance.advance(Duration::from_secs(29)).await;
+        sent.add_permits(1);
+        let part = package.chunk().await.expect("the next part");
+        assert_eq!(part.as_deref(), Some(&b"PK"[..]));
+    }
+    assert_eq!(package.chunk().await.expect("the end"), None);
+}
+
+/// platform/operations#Kernel that falls silent during an export
+#[tokio::test]
+async fn an_export_in_which_the_kernel_falls_silent_for_30_seconds_is_cut_off() {
+    let ((_kernel, instance), mut package) =
+        exported(package_in_parts(Arc::new(Semaphore::new(0)))).await;
+    package.chunk().await.expect("the first part");
+
+    instance.advance(Duration::from_secs(30)).await;
+
+    let cut = package.bytes().await.expect_err("the package is not whole");
+    assert!(
+        !cut.is_timeout(),
+        "the instance cuts it off, not the client: {cut}"
+    );
+}
+
+/// A kernel that stops half-way closes the connection, whether it had stated
+/// the length of the package or not: the client takes no part for the whole,
+/// and the audit trail says what it asked for.
+///
+/// platform/operations#Kernel that stops during an export
+/// platform/audit#Export that ends early
+#[tokio::test]
+async fn an_export_the_kernel_breaks_off_reaches_the_client_as_a_broken_transfer() {
+    for length in [Some(6), None] {
+        let stopped = Arc::new(Semaphore::new(0));
+        let stops = Arc::clone(&stopped);
+        let broken = move || {
+            let stops = Arc::clone(&stops);
+            let stop = async move {
+                stops.acquire().await.expect("the test stops it").forget();
+                Err(io::Error::other("the kernel stops"))
+            };
+            package(
+                length,
+                stream::once(async { Ok("PK") }).chain(stream::once(stop)),
+            )
+        };
+        let ((_kernel, instance), mut package) = exported(broken).await;
+        assert_eq!(package.content_length(), length);
+        package.chunk().await.expect("the first part");
+
+        stopped.add_permits(1);
+        let received = package.bytes().await;
+
+        assert!(received.is_err(), "{length:?}: {received:?}");
+        let author = staff_member_id(&instance, "rina@example.org").await;
+        let recorded: Vec<(Uuid, String)> = sqlx::query_as(
+            "SELECT actor_id, resource FROM audit_records WHERE action = 'content.export'",
+        )
+        .fetch_all(&instance.database.pool)
+        .await
+        .expect("the audit trail");
+        let [(actor, resource)] = &recorded[..] else {
+            panic!("{length:?}: one export is recorded: {recorded:?}");
+        };
+        assert_eq!(StaffMemberId::from(*actor).to_string(), author);
+        assert_eq!(resource, "tst_01m92pkxq2ebc9va3d6mefk9v4/versions/1");
+    }
+}
+
+/// Tells that the answer which holds it is dropped.
+struct Told(Arc<Notify>);
+
+impl Drop for Told {
+    fn drop(&mut self) {
+        self.0.notify_one();
+    }
+}
+
+/// platform/operations#Client that leaves during an export
+#[tokio::test]
+async fn an_export_whose_client_leaves_ends_the_kernels() {
+    let ended = Arc::new(Notify::new());
+    let ending = Arc::clone(&ended);
+    let endless = move || {
+        let told = Told(Arc::clone(&ending));
+        let parts = stream::once(async { Ok("PK") }).chain(stream::pending());
+        package(
+            Some(6),
+            parts.inspect(move |_| {
+                let _held = &told;
+            }),
+        )
+    };
+    let ((_kernel, instance), mut package) = exported(endless).await;
+    package.chunk().await.expect("the first part");
+    let early = tokio::time::timeout(Duration::from_secs(1), ended.notified()).await;
+    assert!(early.is_err(), "the kernel's answer goes on");
+
+    drop(package);
+
+    tokio::time::timeout(Duration::from_secs(10), ended.notified())
+        .await
+        .expect("the kernel's answer is given up");
+    assert_eq!(exports_recorded(&instance).await, 1);
+}

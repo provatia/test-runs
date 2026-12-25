@@ -1,0 +1,91 @@
+{
+  "fixture": "adaptive-section/item-outside-pool",
+  "states": [
+    {
+      "saved": {
+        "items": {},
+        "test": {
+          "state": {
+            "adaptive": [
+              {
+                "ended": false,
+                "entered": true,
+                "position": 0,
+                "reported": 0,
+                "requested": 1767603600000,
+                "section": "S1",
+                "testPart": "P1"
+              }
+            ],
+            "awaiting": "S1",
+            "planLength": 0,
+            "position": 0,
+            "processed": false,
+            "random": 10451216379200822465,
+            "state": "initial",
+            "suspended": false,
+            "testDurationMilliseconds": 0,
+            "testGrantedMilliseconds": 0,
+            "testPart": "P1"
+          },
+          "version": 1
+        }
+      },
+      "steps": 1,
+      "versions": {}
+    },
+    {
+      "saved": {
+        "items": {
+          "0": {
+            "instance": {
+              "state": {
+                "sections": [
+                  "S1"
+                ],
+                "seed": 6791897765849424158
+              },
+              "version": 1
+            },
+            "reference": "q2",
+            "session": null
+          }
+        },
+        "test": {
+          "state": {
+            "adaptive": [
+              {
+                "ended": false,
+                "entered": true,
+                "position": 1,
+                "reported": 0,
+                "requested": 1767603600000,
+                "section": "S1",
+                "testPart": "P1"
+              }
+            ],
+            "clock": 1767603620000,
+            "given": [
+              [
+                0,
+                1
+              ]
+            ],
+            "planLength": 1,
+            "position": 0,
+            "processed": false,
+            "random": 3405187124814469334,
+            "state": "initial",
+            "suspended": false,
+            "testDurationMilliseconds": 0,
+            "testGrantedMilliseconds": 0,
+            "testPart": "P1"
+          },
+          "version": 1
+        }
+      },
+      "steps": 2,
+      "versions": {}
+    }
+  ]
+}

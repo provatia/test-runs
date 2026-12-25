@@ -1,0 +1,43 @@
+{
+  "title": "A package of a test and the items it references yields the test with each item reference resolved",
+  "features": ["P-1", "S-7"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.7 Content Packaging, P-1 Test Instances",
+      "quote": "The package contains test (assessment) level structures."
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "6.2.6 Package with Test and Items",
+      "quote": "A dependency is used to represent the relationship between the qti-assessment-test and the individual qti-assessment-items."
+    }
+  ],
+  "expect": {
+    "schema": "QTI Package",
+    "documents": [
+      {
+        "resource": "inner-planets",
+        "kind": "test",
+        "path": "tests/inner-planets.xml",
+        "identifier": "inner-planets-test",
+        "references": {
+          "../items/mercury.xml": "items/mercury.xml",
+          "../items/venus.xml": "items/venus.xml"
+        }
+      },
+      {
+        "resource": "mercury",
+        "kind": "item",
+        "path": "items/mercury.xml",
+        "identifier": "mercury"
+      },
+      {
+        "resource": "venus",
+        "kind": "item",
+        "path": "items/venus.xml",
+        "identifier": "venus"
+      }
+    ]
+  }
+}

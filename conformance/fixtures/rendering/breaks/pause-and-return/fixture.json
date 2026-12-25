@@ -1,0 +1,45 @@
+{
+  "title": "A candidate whose PNP document gives breaks pauses the assessment and returns by the controls of the player, and adds a choice to the one selected before the break",
+  "features": ["A-11", "Q-2"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.5 QTI 3.0 Accessibility, A-11 breaks",
+      "quote": "For candidates who have breaks in their PNP, they can pause an assessment to take a break, and return to the assessment without losing any response data, or incurring scoring penalties."
+    }
+  ],
+  "interpretations": ["INT-114"],
+  "scenarios": ["qti/conformance-suite#Break shown by a player"],
+  "subject": {
+    "item": "item.xml",
+    "pnp": "pnp.xml"
+  },
+  "actions": [
+    {
+      "type": "select",
+      "interaction": "RESPONSE",
+      "choice": "ChoiceA"
+    },
+    {
+      "type": "pause"
+    },
+    {
+      "type": "return"
+    },
+    {
+      "type": "select",
+      "interaction": "RESPONSE",
+      "choice": "ChoiceB"
+    }
+  ],
+  "expect": {
+    "responses": {
+      "RESPONSE": {
+        "list": {
+          "identifier": ["ChoiceA", "ChoiceB"]
+        }
+      }
+    },
+    "submitted": false
+  }
+}

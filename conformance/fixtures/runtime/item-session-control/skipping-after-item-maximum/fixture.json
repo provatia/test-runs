@@ -1,0 +1,82 @@
+{
+  "title": "With allow-skipping false in a linear test part, a candidate whose item was closed unanswered by its maximum time of 30 seconds moves to the next item",
+  "features": ["T-5", "I-16"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.1 QTI Tests, T-5 Item Session Control (ISC) in Test Part"
+    },
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-16 Time Limits"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.19.6 \"allow-skipping\" Characteristic Description",
+      "quote": "If 'false', candidates are not allowed to skip the item, or in other words, they are not allowed to submit the item until they have provided a non-default value for at least one of the response variables."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.8.5 Time Limits",
+      "quote": "The controlled time for a single item is simply the duration of the item session as defined by the builtin response variable duration."
+    }
+  ],
+  "interpretations": ["INT-036", "INT-081"],
+  "scenarios": ["qti/test-processing#Elapsed item maximum without a response"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "i1"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:40Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "i2"
+          },
+          "items": {
+            "i1": {
+              "state": "closed",
+              "variables": {
+                "RESPONSE": {
+                  "base": null
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

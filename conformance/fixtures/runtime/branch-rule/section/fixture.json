@@ -1,0 +1,69 @@
+{
+  "title": "In a linear test part a true branch rule on a section, evaluated once its items are presented, moves the session to the section it targets, and the section between is not presented",
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.8.3 Pre-conditions and Branching",
+      "quote": "Pre-conditions and branch rules are only applicable to parts of the test that are navigated in linear mode. In nonlinear mode they are ignored. The overarching test parts are effectively navigated in nonlinear mode and so can therefore have associated pre-conditions and branch rules."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "4.2.10 \"qti-branch-rule\" Attribute Description",
+      "quote": "An optional set of rules, evaluated during the test, for setting an alternative target as the next item or section (in nonlinear mode, branch rules are ignored)."
+    }
+  ],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "submit"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "I3"
+          },
+          "items": {
+            "I2": {
+              "state": "initial"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

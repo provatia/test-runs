@@ -1,0 +1,61 @@
+{
+  "title": "Items of a test that share a stimulus each resolve their reference to the one stimulus, whose own files resolve relative to it",
+  "features": ["P-11", "I-4"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.7 Content Packaging, P-11 Stimulus Instances",
+      "quote": "The package contains a stimulus file, and the manifest references the stimulus."
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "6.2.7 Package with Test, Stimuli and Items",
+      "quote": "dependencies are also used to represent the relationship between an item and any stimulus it references."
+    }
+  ],
+  "scenarios": ["qti/content-packages#Test package"],
+  "expect": {
+    "schema": "QTI Package",
+    "documents": [
+      {
+        "resource": "neptune",
+        "kind": "test",
+        "path": "test.xml",
+        "identifier": "neptune-test",
+        "references": {
+          "items/discovery.xml": "items/discovery.xml",
+          "items/winds.xml": "items/winds.xml"
+        }
+      },
+      {
+        "resource": "passage",
+        "kind": "stimulus",
+        "path": "passages/neptune.xml",
+        "identifier": "neptune-passage",
+        "references": {
+          "styles/passage.css": "passages/styles/passage.css",
+          "images/neptune.svg": "passages/images/neptune.svg"
+        }
+      },
+      {
+        "resource": "discovery",
+        "kind": "item",
+        "path": "items/discovery.xml",
+        "identifier": "discovery",
+        "references": {
+          "../passages/neptune.xml": "passages/neptune.xml",
+          "images/telescope.svg": "items/images/telescope.svg"
+        }
+      },
+      {
+        "resource": "winds",
+        "kind": "item",
+        "path": "items/winds.xml",
+        "identifier": "winds",
+        "references": {
+          "../passages/neptune.xml": "passages/neptune.xml"
+        }
+      }
+    ]
+  }
+}

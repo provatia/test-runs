@@ -1,0 +1,32 @@
+/** The English strings of the formula editor, which load with it. */
+export const ENGLISH = {
+  formula: "Formula",
+  hint: "Type it, such as 1/2 or x^2, or use the buttons. The arrow keys move within it.",
+  parts: "Parts of a formula",
+  done: "Put it in the text",
+  cancel: "Cancel",
+  seen: "Candidates see:",
+  incomplete:
+    "A part of the formula is missing or is not known here. Complete it, or take that part out.",
+  written: "This formula was written elsewhere. What you write replaces it.",
+  names: {
+    fraction: "Fraction",
+    power: "Power",
+    index: "Subscript",
+    squareRoot: "Square root",
+    root: "Root of any degree",
+    sum: "Sum",
+    integral: "Integral",
+    matrix: "Matrix",
+    times: "Times",
+    divided: "Divided by",
+    plusMinus: "Plus or minus",
+    atMost: "Less than or equal to",
+    atLeast: "Greater than or equal to",
+    unequal: "Not equal to",
+    approximately: "Approximately equal to",
+    pi: "Pi",
+    degree: "Degree",
+    infinity: "Infinity",
+  },
+};

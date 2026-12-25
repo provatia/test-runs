@@ -1,0 +1,89 @@
+{
+  "title": "In a linear test part with individual submission, moving on from an item submits it, so outcome processing and the item's branch rule read its score",
+  "features": ["T-4", "T-9"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.8.2 Navigation and Submission",
+      "quote": "A qti-test-part in linear mode restricts the candidate to attempt each item in turn. Once the candidate moves on they are not permitted to return."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.5 Response Processing",
+      "quote": "The end of an attempt, and therefore response processing, must only take place in direct response to a user action or in response to some expected event, such as the end of a test."
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "4.5.3 Branch Rules and Preconditions",
+      "quote": "Thus, the processing flow after a candidate has ended an attempt and is moving to the next item is: (1) perform response and outcome processing after the completed item or part; (2) evaluate item, section, and test part branch rules for the completed item, and branch if any branch rules evaluate to \"true\";"
+    }
+  ],
+  "scenarios": [
+    "qti/test-processing#Moving on in a linear part with individual submission"
+  ],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "I3"
+          },
+          "variables": {
+            "TOTAL": {
+              "base": {
+                "float": 1
+              }
+            }
+          },
+          "items": {
+            "I1": {
+              "state": "closed",
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 1
+                  }
+                }
+              }
+            },
+            "I2": {
+              "state": "initial"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,166 @@
+-- Invigilation: the interventions in an entry's attempt, the incidents
+-- recorded of it, the breaks its candidate took, the start codes and the quit
+-- passwords of examinations, and the signatures of their reports.
+
+-- Each suspension, resumption, grant of time, and termination of an entry's
+-- attempt that the kernel is asked for, from before it is asked, with who
+-- asks. One the kernel carried out has recorded_at, the time its audit record
+-- was written, and stays as long as its entry, since the kernel's activity
+-- trail names the organisation's API credential for every one.
+CREATE TABLE interventions (
+    organization_id uuid        NOT NULL,
+    intervention_id uuid        NOT NULL,
+    entry_id        uuid        NOT NULL,
+    attempt_id      text        NOT NULL,
+    kind            text        NOT NULL CHECK (kind IN (
+                                    'suspension', 'resumption', 'time_grant', 'termination')),
+    unit            text,
+    seconds         integer,
+    -- What the assessment platform makes it for, where no one asked: it
+    -- suspends an attempt at a request of its candidate from outside Safe
+    -- Exam Browser, or one started while every attempt of its examination
+    -- was being suspended; and a move of the entry completes it, which is no
+    -- termination anyone asked for.
+    cause           text        CHECK (cause IN (
+                                    'outside_safe_exam_browser', 'examination_suspended', 'move')),
+    actor           text        NOT NULL CHECK (actor IN (
+                                    'staff_member', 'platform_credential', 'assessment_platform')),
+    actor_id        uuid        CHECK ((actor = 'assessment_platform') = (actor_id IS NULL)),
+    kernel_key      text        NOT NULL,
+    asked_at        timestamptz NOT NULL,
+    recorded_at     timestamptz,
+    PRIMARY KEY (organization_id, intervention_id),
+    UNIQUE (organization_id, kernel_key),
+    FOREIGN KEY (organization_id, entry_id) REFERENCES entries ON DELETE CASCADE,
+    CHECK ((kind = 'time_grant') = (unit IS NOT NULL AND seconds IS NOT NULL)),
+    CHECK (cause IS NULL OR kind = CASE cause WHEN 'move' THEN 'termination'
+                                              ELSE 'suspension' END),
+    CHECK ((actor = 'assessment_platform') = (cause IS NOT NULL AND cause <> 'move'))
+);
+
+CREATE INDEX interventions_of_entry ON interventions (organization_id, entry_id, asked_at);
+CREATE INDEX interventions_unrecorded ON interventions (organization_id, attempt_id)
+    WHERE recorded_at IS NULL;
+
+CALL provatia_isolate('interventions');
+
+GRANT SELECT, INSERT, UPDATE (asked_at, recorded_at), DELETE ON interventions
+    TO provatia_platform_organization;
+
+-- What an invigilator or a proctoring service records of an entry,
+-- which no statement of the assessment platform changes, and which goes with
+-- its entry.
+CREATE TABLE incidents (
+    organization_id uuid             NOT NULL,
+    incident_id     uuid             NOT NULL,
+    examination_id  uuid             NOT NULL,
+    entry_id        uuid             NOT NULL,
+    attempt_id      text,
+    text            text             NOT NULL,
+    severity        double precision CHECK (severity BETWEEN 0 AND 1),
+    code            text,
+    recorder        text             NOT NULL CHECK (recorder IN ('staff_member', 'platform_credential')),
+    recorder_id     uuid             NOT NULL,
+    occurred_at     timestamptz      NOT NULL,
+    recorded_at     timestamptz      NOT NULL,
+    PRIMARY KEY (organization_id, incident_id),
+    FOREIGN KEY (organization_id, examination_id) REFERENCES examinations ON DELETE CASCADE,
+    FOREIGN KEY (organization_id, entry_id) REFERENCES entries ON DELETE CASCADE
+);
+
+-- The incidents of an examination, and those of an entry, in the order of
+-- the times they occurred.
+CREATE INDEX incidents_of_examination
+    ON incidents (organization_id, examination_id, occurred_at, incident_id);
+CREATE INDEX incidents_of_entry ON incidents (organization_id, entry_id, occurred_at, incident_id);
+
+CALL provatia_isolate('incidents');
+
+GRANT SELECT, INSERT ON incidents TO provatia_platform_organization;
+
+-- A break the candidate of an entry took from its attempt, as the kernel's
+-- activity trail holds it once the attempt is completed, with what ended
+-- it: the candidate, the kernel at the limit of breaks or at an end of the
+-- attempt, or who intervened. The report of the examination alone reads it,
+-- since it tells of what the candidate is granted.
+CREATE TABLE entry_breaks (
+    organization_id uuid        NOT NULL,
+    entry_id        uuid        NOT NULL,
+    attempt_id      text        NOT NULL,
+    started_at      timestamptz NOT NULL,
+    ended_at        timestamptz NOT NULL CHECK (ended_at >= started_at),
+    ended_by        text        NOT NULL CHECK (ended_by IN (
+                                    'candidate', 'kernel', 'staff_member',
+                                    'platform_credential', 'assessment_platform')),
+    ended_by_id     uuid        CHECK ((ended_by IN ('staff_member', 'platform_credential'))
+                                       = (ended_by_id IS NOT NULL)),
+    PRIMARY KEY (organization_id, entry_id, attempt_id, started_at),
+    FOREIGN KEY (organization_id, entry_id) REFERENCES entries ON DELETE CASCADE
+);
+
+CALL provatia_isolate('entry_breaks');
+
+GRANT SELECT, INSERT ON entry_breaks TO provatia_platform_organization;
+
+-- The start code of an examination that states start_code_minutes, from its
+-- first release: the secret of 32 random bytes from which the code of each
+-- period is drawn, sealed under the key of PROVATIA_PLATFORM_SECRET_KEY for
+-- the examination alone, and when it was released, from which the periods
+-- are counted. A release whose secret no longer opens, as after the loss of
+-- the key, draws another.
+CREATE TABLE start_codes (
+    organization_id uuid        NOT NULL,
+    examination_id  uuid        NOT NULL,
+    sealed_secret   bytea       NOT NULL,
+    released_at     timestamptz NOT NULL,
+    PRIMARY KEY (organization_id, examination_id),
+    FOREIGN KEY (organization_id, examination_id) REFERENCES examinations ON DELETE CASCADE
+);
+
+CALL provatia_isolate('start_codes');
+
+GRANT SELECT, INSERT, UPDATE (sealed_secret, released_at) ON start_codes
+    TO provatia_platform_organization;
+
+-- The quit password of an examination taken in Safe Exam Browser, sealed
+-- under the key of PROVATIA_PLATFORM_SECRET_KEY for the examination alone. It
+-- is drawn for the draft and stays, since the published configuration holds
+-- its SHA-256; a draft whose password no longer opens, as after the loss of
+-- the key, is given another.
+CREATE TABLE quit_passwords (
+    organization_id uuid  NOT NULL,
+    examination_id  uuid  NOT NULL,
+    sealed_password bytea NOT NULL,
+    PRIMARY KEY (organization_id, examination_id),
+    FOREIGN KEY (organization_id, examination_id) REFERENCES examinations ON DELETE CASCADE
+);
+
+CALL provatia_isolate('quit_passwords');
+
+GRANT SELECT, INSERT, UPDATE (sealed_password) ON quit_passwords
+    TO provatia_platform_organization;
+
+-- A signature of the report of a closed examination by a staff member, with
+-- the display name they had, which stays once theirs is removed, and the
+-- SHA-256 digest of the report as it stood, without its signatures, by which
+-- the report says whether it still holds what was signed. No role changes or
+-- deletes one.
+CREATE TABLE report_signatures (
+    organization_id uuid        NOT NULL,
+    examination_id  uuid        NOT NULL,
+    staff_member_id uuid        NOT NULL,
+    signer_name     text        NOT NULL,
+    signed_at       timestamptz NOT NULL,
+    digest          bytea       NOT NULL CHECK (octet_length(digest) = 32),
+    PRIMARY KEY (organization_id, examination_id, staff_member_id, signed_at),
+    FOREIGN KEY (organization_id, examination_id) REFERENCES examinations ON DELETE CASCADE,
+    FOREIGN KEY (organization_id, staff_member_id) REFERENCES staff_members ON DELETE CASCADE
+);
+
+-- The signatures of a staff member, which go with them.
+CREATE INDEX report_signatures_staff_member
+    ON report_signatures (organization_id, staff_member_id);
+
+CALL provatia_isolate('report_signatures');
+
+GRANT SELECT, INSERT ON report_signatures TO provatia_platform_organization;

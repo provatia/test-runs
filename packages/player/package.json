@@ -1,0 +1,44 @@
+{
+  "name": "@provatia/player",
+  "version": "0.0.0",
+  "description": "The complete Provatia player, assembled from the public components.",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc --project tsconfig.build.json && vite build && node ../../scripts/compress-bundle.ts dist/bundle",
+    "check-types": "tsc",
+    "serve-example": "node scripts/serve-page.ts example/index.html",
+    "serve-page": "node scripts/serve-page.ts",
+    "test-budget": "playwright test --project budget",
+    "test-kernel": "vitest run --project=kernel && playwright test --project=resume --project=code-budget --project=motion --project=small-screen --project=small-screen-webkit --project=example --project=example-webkit",
+    "test-screen-reader": "playwright test --project=screen-reader"
+  },
+  "dependencies": {
+    "@provatia/attempt-controller": "workspace:*",
+    "@provatia/kernel-client": "workspace:*",
+    "@provatia/player-components": "workspace:*",
+    "@provatia/tokens": "workspace:*",
+    "lit": "catalog:"
+  },
+  "devDependencies": {
+    "@guidepup/guidepup": "catalog:",
+    "@guidepup/playwright": "catalog:",
+    "@guidepup/setup": "0.30.0",
+    "@playwright/test": "catalog:",
+    "@provatia/browser-testing": "workspace:*",
+    "@provatia/kernel-testing": "workspace:*",
+    "@storybook/web-components-vite": "catalog:",
+    "fast-check": "5.0.1",
+    "vite": "catalog:"
+  }
+}

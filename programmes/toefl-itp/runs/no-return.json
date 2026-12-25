@@ -1,0 +1,56 @@
+{
+  "title": "Once Listening Comprehension ends, none of its questions opens again",
+  "subject": {
+    "test": "../package/test.xml"
+  },
+  "session": {
+    "at": "2027-02-06T08:00:00+07:00",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2027-02-06T08:00:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-02-06T08:00:10+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "structure",
+            "item": "STRUCTURE-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-02-06T08:00:15+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-02-06T08:00:20+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "LISTENING-01"
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "position": {
+            "testPart": "structure",
+            "item": "STRUCTURE-01"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-stimulus xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="READING-19-passage" title="Reading" xml:lang="id">
+  <qti-stimulus-body>
+    <div xml:lang="ko">
+      <h3>도서관</h3>
+      <p>토요일에 친구와 도서관에 갔습니다. 도서관은 역 앞에 있습니다. 저는 책을 두 권 빌렸습니다. 친구는 편지를 썼습니다.</p>
+      <p>그리고 같이 차를 마셨습니다. 아주 즐거운 하루였습니다. 토요일에 친구와 도서관에 갔습니다. 도서관은 역 앞에 있습니다.</p>
+      <p>저는 책을 두 권 빌렸습니다. 친구는 편지를 썼습니다. 그리고 같이 차를 마셨습니다. 아주 즐거운 하루였습니다. 토요일에 친구와 도서관에 갔습니다.</p>
+    </div>
+  </qti-stimulus-body>
+</qti-assessment-stimulus>

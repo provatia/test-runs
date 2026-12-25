@@ -1,0 +1,143 @@
+{
+  "title": "A graphic gap match interaction rejects placing a gap image on a hotspot that the match-group of either leaves out, and takes the pairs both allow",
+  "features": ["Q-8"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.4 QTI 3.0 Interactions, Q-8 Graphic Gap Match Interaction"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.56.4 \"match-group\" Characteristic Description",
+      "quote": "This is a list of the identifiers for the objects that can be matched with this gap image."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.7.4 \"match-group\" Characteristic Description",
+      "quote": "This is a list of the identifiers for the objects that can be matched with this hotspot."
+    }
+  ],
+  "interpretations": ["INT-030"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      },
+      "expect": {
+        "item": {
+          "state": "interacting",
+          "variables": {
+            "RESPONSE": {
+              "list": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [["Ring", "Earth"]]
+            }
+          }
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "item": {
+          "variables": {
+            "RESPONSE": {
+              "list": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [["Moon", "Saturn"]]
+            }
+          }
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "item": {
+          "variables": {
+            "RESPONSE": {
+              "list": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [
+                ["Ring", "Saturn"],
+                ["Moon", "Earth"]
+              ]
+            }
+          }
+        }
+      },
+      "expect": {
+        "item": {
+          "variables": {
+            "RESPONSE": {
+              "list": {
+                "directedPair": [
+                  ["Ring", "Saturn"],
+                  ["Moon", "Earth"]
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:40Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "item": {
+          "state": "closed",
+          "variables": {
+            "RESPONSE": {
+              "list": {
+                "directedPair": [
+                  ["Ring", "Saturn"],
+                  ["Moon", "Earth"]
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

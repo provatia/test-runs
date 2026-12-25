@@ -1,0 +1,30 @@
+{
+  "title": "A stylesheet the item declares applies to the media it describes: one for screens styles the item on screen, and one for print does not",
+  "features": ["I-6"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-6 stylesheet",
+      "quote": "The stylesheet node is used to associate an external stylesheet for the item."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.36.3 \"media\" Characteristic Description",
+      "quote": "An optional media descriptor that describes the media to which this stylesheet applies."
+    }
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "text": "Mars takes 687 days to orbit the Sun.",
+        "style": {
+          "outline-style": "dotted",
+          "border-top-style": "none"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "title": "Thirty additional minutes in the candidate's PNP document raise a test's maximum time from 60 minutes to 90",
+  "features": ["T-2", "A-6"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.1 QTI Tests, T-2 Assessment Time Limits"
+    },
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.5 QTI 3.0 Accessibility, A-6 additional-testing-time",
+      "quote": "Candidates who have additional-testing-time in their PNP will be allowed the amount of additional time requested to finish the assessment."
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "5.2.4 Additional Testing Time",
+      "quote": "If you wish to indicate a fixed amount of extra testing time, use the fixed-minutes parameter, where the number used expresses the amount of extra time in minutes. For example, if the candidate is to be given 30 minutes of extra testing time, and the original testing time is 60 minutes, you would put the number 30 to indicate the candidate should have 90 minutes of testing time"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.40.2 \"max-time\" Characteristic Description",
+      "quote": "This is the maximum duration, in seconds, allocated to the test."
+    }
+  ],
+  "interpretations": ["INT-036", "INT-065"],
+  "scenarios": ["qti/test-processing#Additional minutes"],
+  "subject": {
+    "test": "test.xml",
+    "pnp": "pnp.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "expect": {
+      "test": {
+        "remaining": {
+          "minutes": 5400
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "begin"
+      },
+      "expect": {
+        "test": {
+          "remaining": {
+            "minutes": 5390
+          }
+        }
+      }
+    }
+  ]
+}

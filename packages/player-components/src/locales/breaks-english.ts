@@ -1,0 +1,26 @@
+import type { BreakStrings } from "./locale.js";
+
+/** The words of breaks, in English. */
+export const ENGLISH_BREAKS: BreakStrings = {
+  take: "Take a break",
+  cancel: "Cancel the break",
+  waiting: "Your break has not started yet. Until it does, the time runs.",
+  usedUp: "Break time used up",
+  endsRecording:
+    "A break ends your recording now. What you have said is kept as your answer.",
+  keepRecording: "Keep recording",
+  endRecording: "End it and take a break",
+  running: "You are on a break. Your time stands still.",
+  left: (time) => `${time} of break time left`,
+  untilEnd: (time) => `The test closes for everyone in ${time}`,
+  lastMinute:
+    "The last minute of your break time has begun. After it, the time of the test runs again by itself.",
+  offline:
+    "You are offline. You can go on with the test once the network is back.",
+  returning: "You have asked to go on with the test.",
+  returningOffline:
+    "You are offline. The question opens by itself once the network is back. The time of the test may already be running.",
+  over: "Your break is over. The time of the test is running.",
+  testLeft: (time) => `${time} left in the test`,
+  return: "Go on with the test",
+};

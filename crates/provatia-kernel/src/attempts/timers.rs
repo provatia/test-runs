@@ -1,0 +1,427 @@
+//! The time an attempt has left: the remaining time of each active timed
+//! unit, which every response to the candidate carries, kept in the
+//! attempt record with each unit's title and visibility so that following
+//! the attempt restores no session.
+
+use std::time::Duration;
+
+use provatia_qti::Identifier;
+use provatia_qti_runtime::{
+    ItemState, Plan, TestContent, TestSession, TestState, TimedUnitKind, Timestamp,
+};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use time::OffsetDateTime;
+use utoipa::ToSchema;
+
+use super::session::timestamp;
+use crate::api::problem::ApiError;
+
+/// The version of the stored form of [`Timers`].
+const FORM_VERSION: u32 = 1;
+
+/// The time left in an active timed unit.
+#[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
+pub(crate) struct RemainingTime {
+    /// What the unit is: the end of the test ends the attempt, and that of
+    /// any other moves the candidate on.
+    unit: UnitKind,
+    /// The unit's QTI identifier: that of the test, the current test part,
+    /// a section holding the current item, or its item reference.
+    #[schema(value_type = String)]
+    identifier: Identifier,
+    /// The unit's title: the test's, the test part's where it declares one,
+    /// the section's, and for an item reference that of the item it
+    /// references.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(nullable = false)]
+    title: Option<String>,
+    /// The seconds left, to the millisecond, before the unit's maximum time
+    /// elapses.
+    #[schema(minimum = 0)]
+    seconds: f64,
+}
+
+/// The kinds of timed unit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+#[schema(as = TimedUnitKind)]
+pub(crate) enum UnitKind {
+    Test,
+    TestPart,
+    Section,
+    Item,
+}
+
+impl From<TimedUnitKind> for UnitKind {
+    fn from(kind: TimedUnitKind) -> Self {
+        match kind {
+            TimedUnitKind::Test => Self::Test,
+            TimedUnitKind::TestPart => Self::TestPart,
+            TimedUnitKind::Section => Self::Section,
+            TimedUnitKind::Item => Self::Item,
+        }
+    }
+}
+
+/// The timers of an attempt's active timed units: the test, the current
+/// test part, the sections holding the current item, outermost first, and
+/// its item reference, in that order, where a maximum time applies, until
+/// the test ends.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Timers(Vec<UnitTimer>);
+
+impl Timers {
+    /// The timers of `session` of `content` at `at`. The timers of the
+    /// test, its part, and its sections run while the candidate takes the
+    /// test, and the item's while its attempt is open.
+    pub(super) fn of<P: Plan>(
+        session: &TestSession<P>,
+        content: &TestContent,
+        at: OffsetDateTime,
+    ) -> Self {
+        if session.state() == TestState::Closed {
+            return Self(Vec::new());
+        }
+        let taking = matches!(session.state(), TestState::Initial | TestState::Interacting);
+        let now = timestamp(at);
+        let position = session.position(content);
+        let item_running = position
+            .and_then(|position| session.item_session(content, position.key))
+            .is_some_and(|item| item.state() == ItemState::Interacting);
+        let timers = session
+            .timed_units(content, now)
+            .into_iter()
+            .filter_map(|unit| {
+                let left = unit.remaining?;
+                let item =
+                    position.is_some_and(|position| position.key.reference == unit.identifier);
+                let running = if item { item_running } else { taking };
+                let timer = if running {
+                    Timer::Running {
+                        elapses_at: after(now, left),
+                    }
+                } else {
+                    Timer::Stopped { remaining: left }
+                };
+                Some(UnitTimer {
+                    kind: unit.kind.into(),
+                    unit: unit.identifier,
+                    title: unit.title.map(str::to_owned),
+                    visible: unit.visible,
+                    timer,
+                })
+            })
+            .collect();
+        Self(timers)
+    }
+
+    /// The time left at `now` in each unit, those the candidate does not
+    /// see included.
+    pub(super) fn remaining_at(&self, now: OffsetDateTime) -> Vec<RemainingTime> {
+        self.0
+            .iter()
+            .map(|timer| timer.remaining_at(timestamp(now)))
+            .collect()
+    }
+
+    /// The time left at `now` in each unit the candidate sees, which leaves
+    /// out a section whose `visible` is false.
+    pub(super) fn shown_at(&self, now: OffsetDateTime) -> Vec<RemainingTime> {
+        self.0
+            .iter()
+            .filter(|timer| timer.visible)
+            .map(|timer| timer.remaining_at(timestamp(now)))
+            .collect()
+    }
+
+    /// The timers in their stored form, which carries its version.
+    pub(super) fn stored(&self) -> Value {
+        let form = StoredTimers {
+            version: FORM_VERSION,
+            timers: self
+                .0
+                .iter()
+                .map(|timer| StoredUnit {
+                    kind: timer.kind,
+                    unit: timer.unit.clone(),
+                    title: timer.title.clone(),
+                    visible: timer.visible,
+                    timer: match timer.timer {
+                        Timer::Running { elapses_at } => StoredTimer::ElapsesAt(elapses_at),
+                        Timer::Stopped { remaining } => {
+                            StoredTimer::Remaining(milliseconds(remaining))
+                        }
+                    },
+                })
+                .collect(),
+        };
+        serde_json::to_value(form).expect("timers serialise")
+    }
+
+    /// The timers `stored` holds in their stored form.
+    ///
+    /// # Errors
+    ///
+    /// Returns a 500 problem when `stored` is not a form of this version.
+    pub(super) fn from_stored(stored: Value) -> Result<Self, ApiError> {
+        let unusable = || ApiError::unusable_stored("attempt", "its timers are not in their form");
+        let form: StoredTimers = serde_json::from_value(stored).map_err(|_| unusable())?;
+        if form.version != FORM_VERSION {
+            return Err(unusable());
+        }
+        let timers = form
+            .timers
+            .into_iter()
+            .map(|stored| UnitTimer {
+                kind: stored.kind,
+                unit: stored.unit,
+                title: stored.title,
+                visible: stored.visible,
+                timer: match stored.timer {
+                    StoredTimer::ElapsesAt(elapses_at) => Timer::Running { elapses_at },
+                    StoredTimer::Remaining(milliseconds) => Timer::Stopped {
+                        remaining: Duration::from_millis(milliseconds),
+                    },
+                },
+            })
+            .collect();
+        Ok(Self(timers))
+    }
+}
+
+/// The timer of one timed unit, with what names the unit.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct UnitTimer {
+    kind: UnitKind,
+    /// The unit's QTI identifier.
+    unit: Identifier,
+    /// The unit's title, where it has one.
+    title: Option<String>,
+    /// Whether the candidate sees the unit.
+    visible: bool,
+    timer: Timer,
+}
+
+impl UnitTimer {
+    /// The time left in the unit at `now`, to the millisecond.
+    fn remaining_at(&self, now: Timestamp) -> RemainingTime {
+        let left = match self.timer {
+            Timer::Running { elapses_at } => elapses_at.since(now),
+            Timer::Stopped { remaining } => remaining,
+        };
+        RemainingTime {
+            unit: self.kind,
+            identifier: self.unit.clone(),
+            title: self.title.clone(),
+            seconds: Duration::from_millis(milliseconds(left)).as_secs_f64(),
+        }
+    }
+}
+
+/// The timer of one timed unit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Timer {
+    /// Running: the unit's maximum time elapses at this moment, which may
+    /// lie past the latest an `OffsetDateTime` holds.
+    Running { elapses_at: Timestamp },
+    /// Standing still with this time left.
+    Stopped { remaining: Duration },
+}
+
+/// The timers of an attempt as stored, in the order of their units.
+#[derive(Serialize, Deserialize)]
+struct StoredTimers {
+    version: u32,
+    timers: Vec<StoredUnit>,
+}
+
+/// The timer of one unit as stored, with the unit's kind, identifier,
+/// title, and visibility.
+#[derive(Serialize, Deserialize)]
+struct StoredUnit {
+    kind: UnitKind,
+    unit: Identifier,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    title: Option<String>,
+    visible: bool,
+    #[serde(flatten)]
+    timer: StoredTimer,
+}
+
+/// One timer as stored.
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum StoredTimer {
+    /// Running, its unit's maximum time elapsing at this moment, in
+    /// milliseconds since the Unix epoch.
+    #[serde(rename = "elapses_at_milliseconds")]
+    ElapsesAt(Timestamp),
+    /// Standing still, with this many milliseconds left.
+    #[serde(rename = "remaining_milliseconds")]
+    Remaining(u64),
+}
+
+/// The time `left` after `now`, or the latest a timestamp holds when that is
+/// earlier.
+fn after(now: Timestamp, left: Duration) -> Timestamp {
+    let since_epoch = now.since(Timestamp::from_unix_milliseconds(0));
+    let milliseconds = milliseconds(since_epoch.saturating_add(left));
+    Timestamp::from_unix_milliseconds(i64::try_from(milliseconds).unwrap_or(i64::MAX))
+}
+
+/// The seconds from `now` until `end`, to the millisecond, 0 once `end`
+/// has passed.
+pub(super) fn seconds_until(end: OffsetDateTime, now: OffsetDateTime) -> f64 {
+    let left = Duration::try_from(end - now).unwrap_or(Duration::ZERO);
+    Duration::from_millis(milliseconds(left)).as_secs_f64()
+}
+
+/// `duration` in whole milliseconds, the precision of the runtime's time.
+fn milliseconds(duration: Duration) -> u64 {
+    u64::try_from(duration.as_millis()).unwrap_or(u64::MAX)
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    /// The timers of a test titled "The planets", running 20 minutes from
+    /// `at`, of its invisible section `hidden`, running 10 minutes, and of
+    /// the reference `I1` to an item titled "Red planet", stopped with 90.5
+    /// seconds left.
+    fn planets(at: OffsetDateTime) -> Timers {
+        Timers(vec![
+            UnitTimer {
+                kind: UnitKind::Test,
+                unit: Identifier::from_static("planets"),
+                title: Some("The planets".to_owned()),
+                visible: true,
+                timer: Timer::Running {
+                    elapses_at: timestamp(at + time::Duration::minutes(20)),
+                },
+            },
+            UnitTimer {
+                kind: UnitKind::Section,
+                unit: Identifier::from_static("hidden"),
+                title: Some("Hidden".to_owned()),
+                visible: false,
+                timer: Timer::Running {
+                    elapses_at: timestamp(at + time::Duration::minutes(10)),
+                },
+            },
+            UnitTimer {
+                kind: UnitKind::Item,
+                unit: Identifier::from_static("I1"),
+                title: Some("Red planet".to_owned()),
+                visible: true,
+                timer: Timer::Stopped {
+                    remaining: Duration::from_millis(90_500),
+                },
+            },
+        ])
+    }
+
+    fn remaining(
+        unit: UnitKind,
+        identifier: &'static str,
+        title: &str,
+        seconds: f64,
+    ) -> RemainingTime {
+        RemainingTime {
+            unit,
+            identifier: Identifier::from_static(identifier),
+            title: Some(title.to_owned()),
+            seconds,
+        }
+    }
+
+    #[test]
+    fn timers_are_stored_in_version_1_of_their_form() {
+        let at = OffsetDateTime::from_unix_timestamp(1_767_603_600).expect("a time");
+        let timers = planets(at);
+        let stored = timers.stored();
+        assert_eq!(
+            stored,
+            json!({
+                "version": 1,
+                "timers": [
+                    {
+                        "kind": "test",
+                        "unit": "planets",
+                        "title": "The planets",
+                        "visible": true,
+                        "elapses_at_milliseconds": 1_767_604_800_000_i64
+                    },
+                    {
+                        "kind": "section",
+                        "unit": "hidden",
+                        "title": "Hidden",
+                        "visible": false,
+                        "elapses_at_milliseconds": 1_767_604_200_000_i64
+                    },
+                    {
+                        "kind": "item",
+                        "unit": "I1",
+                        "title": "Red planet",
+                        "visible": true,
+                        "remaining_milliseconds": 90_500
+                    }
+                ]
+            })
+        );
+        assert_eq!(Timers::from_stored(stored).expect("the form reads"), timers);
+    }
+
+    #[test]
+    fn timers_stored_in_another_version_of_their_form_are_refused() {
+        assert!(Timers::from_stored(json!({ "version": 2, "timers": [] })).is_err());
+    }
+
+    #[test]
+    fn a_time_beyond_the_latest_timestamp_is_the_latest_timestamp() {
+        let now = Timestamp::from_unix_milliseconds(1_767_603_600_000);
+        assert_eq!(
+            after(now, Duration::from_millis(1_500)),
+            Timestamp::from_unix_milliseconds(1_767_603_601_500)
+        );
+        assert_eq!(
+            after(now, Duration::MAX),
+            Timestamp::from_unix_milliseconds(i64::MAX)
+        );
+    }
+
+    #[test]
+    fn a_running_timer_counts_down_and_a_stopped_one_stands_still() {
+        let at = OffsetDateTime::from_unix_timestamp(1_767_603_600).expect("a time");
+        let timers = planets(at);
+        let later = at + time::Duration::minutes(5);
+        assert_eq!(
+            timers.remaining_at(later),
+            [
+                remaining(UnitKind::Test, "planets", "The planets", 900.0),
+                remaining(UnitKind::Section, "hidden", "Hidden", 300.0),
+                remaining(UnitKind::Item, "I1", "Red planet", 90.5),
+            ]
+        );
+        assert_eq!(
+            timers.remaining_at(at + time::Duration::hours(1))[0].seconds,
+            0.0,
+            "an elapsed timer has no time left"
+        );
+    }
+
+    #[test]
+    fn the_candidate_is_shown_no_invisible_section() {
+        let at = OffsetDateTime::from_unix_timestamp(1_767_603_600).expect("a time");
+        assert_eq!(
+            planets(at).shown_at(at),
+            [
+                remaining(UnitKind::Test, "planets", "The planets", 1_200.0),
+                remaining(UnitKind::Item, "I1", "Red planet", 90.5),
+            ]
+        );
+    }
+}

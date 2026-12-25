@@ -1,0 +1,125 @@
+{
+  "title": "A slider bound to an integer rounds a fractional lower bound down and a fractional upper bound up, and rejects a value beyond either",
+  "features": ["Q-19"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.134.1 \"lower-bound\" Characteristic Description",
+      "quote": "If the associated response variable is of type integer then the lower-bound must be rounded down to the greatest integer less than or equal to the value given."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.134.2 \"upper-bound\" Characteristic Description",
+      "quote": "If the associated response variable is of type integer then the upper-bound must be rounded up to the least integer greater than or equal to the value given."
+    }
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "integer": 1
+            }
+          }
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "item": {
+          "variables": {
+            "RESPONSE": {
+              "base": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "integer": 11
+            }
+          }
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "item": {
+          "variables": {
+            "RESPONSE": {
+              "base": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "integer": 2
+            }
+          }
+        }
+      },
+      "expect": {
+        "item": {
+          "variables": {
+            "RESPONSE": {
+              "base": {
+                "integer": 2
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "integer": 10
+            }
+          }
+        }
+      },
+      "expect": {
+        "item": {
+          "variables": {
+            "RESPONSE": {
+              "base": {
+                "integer": 10
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

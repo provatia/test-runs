@@ -1,0 +1,36 @@
+{
+  "title": "A package yields the item its manifest declares and the files that item declares, and neither an item nor a module the archive holds and no resource declares",
+  "features": ["P-4", "Q-16"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.7 Content Packaging, P-4 Item Instances"
+    },
+    {
+      "document": "QTI 3 content package manifest XSD, the QTI 3 profile of IMS Content Packaging 1.2",
+      "section": "Resource.Type",
+      "quote": "The scope or boundary of an IMS Package is defined by the asset references collected into all resources containers associated with the root manifest element"
+    }
+  ],
+  "interpretations": ["INT-026", "INT-073", "INT-078"],
+  "expect": {
+    "schema": "QTI Package",
+    "documents": [
+      {
+        "resource": "titan",
+        "kind": "item",
+        "path": "items/titan.xml",
+        "identifier": "titan",
+        "references": {
+          "titan.svg": "items/titan.svg"
+        },
+        "modules": {
+          "orbit": {
+            "primary": null,
+            "fallback": { "file": "modules/orbit.js", "waitSeconds": 7 }
+          }
+        }
+      }
+    ]
+  }
+}

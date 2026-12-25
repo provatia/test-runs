@@ -1,0 +1,933 @@
+import "@provatia/tokens/tokens.css";
+import "../../../../../../src/components/components.css";
+import { WCAG_TAGS, wcagFindings } from "@provatia/browser-testing/wcag";
+import axe from "axe-core";
+import { createRef, useState } from "react";
+import { beforeAll, expect, test } from "vitest";
+import { cdp, page, userEvent } from "vitest/browser";
+
+import { ENGLISH as FORMULA } from "../../../../../../src/locales/formula-editor/english.ts";
+import { formulaEditorStrings } from "../../../../../../src/locales/formula-editor/strings.ts";
+import { ENGLISH } from "../../../../../../src/locales/text-editor/english.ts";
+import { textEditorStrings } from "../../../../../../src/locales/text-editor/strings.ts";
+import {
+  LINE_SCHEMA,
+  readMarkup,
+  TEXT_SCHEMA,
+  writeMarkup,
+} from "../../../../../../src/screens/item-bank/question/text/markup.ts";
+import { mathmlOf } from "../../../../../../src/screens/item-bank/question/formula/convert.ts";
+import type { MadePlace } from "../../../../../../src/screens/item-bank/question/text/places.ts";
+import {
+  type PlacesHandle,
+  TextEditor,
+} from "../../../../../../src/screens/item-bank/question/text/text-editor.tsx";
+import {
+  buttonOf,
+  drawn,
+  moveCursor,
+  press,
+  showScreen,
+} from "../../../../../support.tsx";
+
+beforeAll(async () => {
+  await textEditorStrings.load("en");
+  await formulaEditorStrings.load("en");
+});
+
+/** What the button says that marks a place. */
+const MARK = "Mark";
+
+/** An editor that begins with `text`, which its form holds. */
+function show(
+  text = "",
+  options: {
+    readonly language?: string;
+    readonly isLine?: boolean;
+    readonly takesPictures?: boolean;
+    /** What the text marks, if anything. */
+    readonly marks?: "gap" | "word" | "help";
+  } = {},
+) {
+  const values: string[] = [];
+  const made: MadePlace[] = [];
+  const sought: string[] = [];
+  const handle = createRef<PlacesHandle>();
+  const { marks } = options;
+  function Question() {
+    const [value, setValue] = useState(text);
+    return (
+      <>
+        <TextEditor
+          label="Question"
+          language={options.language ?? "en"}
+          isLine={options.isLine ?? false}
+          takesPictures={options.takesPictures ?? true}
+          {...(marks === undefined
+            ? {}
+            : {
+                placesRef: handle,
+                places: [
+                  {
+                    kind: marks,
+                    label: MARK,
+                    prefix: "",
+                    taken: made.map(({ id }) => id),
+                    wordsOf: (id: string) =>
+                      made.find((place) => place.id === id)?.words ?? "",
+                    onMade: (place: MadePlace) => {
+                      made.push(place);
+                    },
+                    onShow: (id: string) => {
+                      sought.push(id);
+                    },
+                  },
+                ],
+              })}
+          value={value}
+          onChange={(changed) => {
+            values.push(changed);
+            setValue(changed);
+          }}
+        />
+        <button
+          type="button"
+          onClick={() => {
+            setValue("<p>Another</p>");
+          }}
+        >
+          Replace
+        </button>
+      </>
+    );
+  }
+  const { host } = showScreen(<Question />);
+  const field = host.querySelector<HTMLElement>("[role=textbox]");
+  if (field === null) {
+    throw new Error("the editor has no text field");
+  }
+  return {
+    host,
+    field,
+    made,
+    sought,
+    handle,
+    value: () => values.at(-1) ?? text,
+  };
+}
+
+/** Selects from character `from` to `to` of the first text node of `field`. */
+async function choose(
+  field: HTMLElement,
+  from: number,
+  to: number,
+): Promise<void> {
+  field.focus();
+  const words = document.createTreeWalker(field, NodeFilter.SHOW_TEXT);
+  const text = words.nextNode();
+  if (text === null) {
+    throw new Error("the text has no words");
+  }
+  getSelection()?.setBaseAndExtent(text, from, text, to);
+  await drawn();
+}
+
+/** The keys that select the whole text. */
+const SELECT_ALL = "{ControlOrMeta>}a{/ControlOrMeta}";
+
+/** The keys that undo what was done last. */
+const UNDO = "{ControlOrMeta>}z{/ControlOrMeta}";
+
+/** Composes `text` as an input method does, by way of `steps`. */
+async function compose(steps: readonly string[], text: string): Promise<void> {
+  for (const step of steps) {
+    await cdp().send("Input.imeSetComposition", {
+      text: step,
+      selectionStart: step.length,
+      selectionEnd: step.length,
+    });
+  }
+  await cdp().send("Input.insertText", { text });
+}
+
+/** A clipboard, into which and out of which a field cuts and pastes. */
+function clipboard(): (
+  type: "copy" | "cut" | "paste",
+  field: HTMLElement,
+) => void {
+  const clipboardData = new DataTransfer();
+  return (type, field) => {
+    field.dispatchEvent(
+      new ClipboardEvent(type, {
+        clipboardData,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+  };
+}
+
+/** Pastes `html` into `field`, as the browser gives it from another program. */
+function paste(field: HTMLElement, html: string): void {
+  const clipboardData = new DataTransfer();
+  clipboardData.setData("text/html", html);
+  field.dispatchEvent(
+    new ClipboardEvent("paste", {
+      clipboardData,
+      bubbles: true,
+      cancelable: true,
+    }),
+  );
+}
+
+/** A picture as a file, as a clipboard holds a screenshot. */
+function pictureFile(): DataTransfer {
+  const held = new DataTransfer();
+  held.items.add(new File(["a"], "mars.png", { type: "image/png" }));
+  return held;
+}
+
+test.for([
+  "<p>Which <strong>red</strong> planet, H<sub>2</sub>O?</p><p>a &lt; b</p>",
+  "<ul><li>one</li><li>two<ol><li>three</li></ol></li></ul>",
+  "<table><tbody><tr><th>Planet</th></tr><tr><td>Mars</td></tr></tbody></table>",
+  "<p>one<br />two</p>",
+  '<p>Half: <math xmlns="http://www.w3.org/1998/Math/MathML"><mfrac><mn>1</mn><mn>2</mn></mfrac></math>.</p>',
+  "",
+])("a text is written as it was read: %s", (markup) => {
+  expect(writeMarkup(readMarkup(TEXT_SCHEMA, markup))).toBe(markup);
+});
+
+test("a line is written as it was read", () => {
+  const line = "10 m/s<sup>2</sup> &amp; <em>more</em>";
+  expect(writeMarkup(readMarkup(LINE_SCHEMA, line))).toBe(line);
+});
+
+/** platform/staff-interface#Japanese composed */
+test("a word composed by an input method and confirmed with Enter stands in the text once, in one paragraph", async () => {
+  const { field, value } = show();
+  field.focus();
+  await compose(["か", "かせ", "かせい", "火星"], "火星");
+  await expect.poll(value).toBe("<p>火星</p>");
+  await compose(["ㅎ", "하", "한"], "한");
+  await expect.poll(value).toBe("<p>火星한</p>");
+});
+
+/** platform/staff-interface#Arabic question */
+test("a text in Arabic runs from right to left, and what stands around it does not", () => {
+  const { host, field } = show("<p>ما هو؟</p>", { language: "ar" });
+  expect(getComputedStyle(field).direction).toBe("rtl");
+  expect(field.lang).toBe("ar");
+  expect(getComputedStyle(host).direction).toBe("ltr");
+  const line = show("", { language: "ar-EG", isLine: true });
+  expect(getComputedStyle(line.field).direction).toBe("rtl");
+});
+
+/** platform/staff-interface#Paragraph of a word processor */
+test("a paragraph of a word processor keeps its bold word and no colour, and its picture is said to be left out", async () => {
+  const { host, field, value } = show();
+  field.focus();
+  paste(
+    field,
+    '<p class="MsoNormal" style="color:red">Mars is <b>red</b>.<img src="file:///C:/mars.png"></p><script>alert(1)</script>',
+  );
+  await expect.poll(value).toBe("<p>Mars is <strong>red</strong>.</p>");
+  const status = host.querySelector("[role=status]");
+  await expect.poll(() => status?.textContent).toBe(ENGLISH.leftOut.picture);
+  paste(field, "<p>It is small.</p>");
+  await expect.poll(() => status?.textContent).toBe("");
+});
+
+test("a text that takes no pictures offers none among what it inserts", async () => {
+  const words = ENGLISH;
+  const { host } = show("", { takesPictures: false });
+  buttonOf(host, words.insert).click();
+  await expect.poll(() => buttonOf(host, words.table)).toBeDefined();
+  expect(() => buttonOf(host, words.picture)).toThrow();
+});
+
+test("a text of Google Docs is not bold for the element it comes in", async () => {
+  const { field, value } = show();
+  field.focus();
+  paste(
+    field,
+    '<b style="font-weight:normal"><p>Mars is <span style="font-weight:700">red</span>, <strong>and <span style="font-weight:400">small</span></strong></p></b>',
+  );
+  await expect
+    .poll(value)
+    .toBe("<p>Mars is <strong>red</strong>, <strong>and </strong>small</p>");
+});
+
+test("a table pasted into a line leaves its words, apart, and is said to be left out", async () => {
+  const { host, field, value } = show("", { isLine: true });
+  field.focus();
+  paste(
+    field,
+    "<table><tr><td>Mars</td><td>red</td></tr><tr><td>Venus</td></tr></table>",
+  );
+  await expect.poll(value).toMatch(/^Mars red Venus\s*$/);
+  expect(host.querySelector("[role=status]")?.textContent).toBe(
+    ENGLISH.leftOut.table,
+  );
+});
+
+/** A table of `rows`, each the markup of its cells. */
+const tableOf = (...rows: readonly string[]) =>
+  `<table><tbody>${rows.map((cells) => `<tr>${cells}</tr>`).join("")}</tbody></table>`;
+
+/**
+ * Puts the cursor after the words of the cell `at` of `field`, and chooses
+ * cells from there on with the arrow keys `arrows`.
+ */
+async function chooseCells(
+  field: HTMLElement,
+  at: number,
+  arrows = "",
+): Promise<void> {
+  const cell = field.querySelectorAll<HTMLElement>("td")[at] ?? field;
+  await choose(field, 0, 0);
+  getSelection()?.selectAllChildren(cell.querySelector("p") ?? cell);
+  getSelection()?.collapseToEnd();
+  await drawn();
+  if (arrows !== "") {
+    await userEvent.keyboard(`{Shift>}${arrows}{/Shift}`);
+    await expect.poll(() => cell.className).toBe("selectedCell");
+  }
+}
+
+/** platform/staff-interface#Screenshot pasted over chosen cells */
+test.for([
+  ["a screenshot", ""],
+  ["a picture of a page", '<img src="https://example.org/mars.png">'],
+  ["a picture of a word processor", '<p><img src="mars.png"><br><br></p>'],
+] as const)(
+  "%s pasted over chosen cells or words leaves them, and is said to be left out",
+  async ([, html]) => {
+    const pastePicture = (field: HTMLElement) => {
+      const clipboardData = pictureFile();
+      clipboardData.setData("text/html", html);
+      field.dispatchEvent(
+        new ClipboardEvent("paste", {
+          clipboardData,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    };
+    const text = tableOf("<td>Mars</td><td>red</td>");
+    const { host, field, value } = show(text);
+    await chooseCells(field, 0, "{ArrowRight}");
+    pastePicture(field);
+    await expect
+      .poll(() => host.querySelector("[role=status]")?.textContent)
+      .toBe(ENGLISH.leftOut.picture);
+    expect(value()).toBe(text);
+
+    const line = show("Mars", { isLine: true });
+    await choose(line.field, 0, 4);
+    pastePicture(line.field);
+    expect(line.value()).toBe("Mars");
+  },
+);
+
+test("a picture dropped on a text is said to be left out, and the browser does not open it", async () => {
+  const { host, field, value } = show("<p>Mars</p>");
+  const { x, y } = field.getBoundingClientRect();
+  const drop = new DragEvent("drop", {
+    dataTransfer: pictureFile(),
+    clientX: x + 20,
+    clientY: y + 10,
+    bubbles: true,
+    cancelable: true,
+  });
+  field.dispatchEvent(drop);
+  expect(drop.defaultPrevented).toBe(true);
+  expect(value()).toBe("<p>Mars</p>");
+  await expect
+    .poll(() => host.querySelector("[role=status]")?.textContent)
+    .toBe(ENGLISH.leftOut.picture);
+});
+
+/** platform/staff-interface#Merged cells pasted into a table */
+test.for([
+  {
+    title: "a cell merged down at the right edge",
+    before: [
+      "<td>a</td><td>b</td><td>c</td>",
+      "<td>d</td><td>e</td><td>f</td>",
+    ],
+    at: 1,
+    pasted: ['<td>1</td><td rowspan="2">2</td>', "<td>3</td>"],
+    after: [
+      '<td>a</td><td>1</td><td rowspan="2">2</td>',
+      "<td>d</td><td>3</td>",
+    ],
+  },
+  {
+    title: "a row across a merged cell",
+    before: ['<td>a</td><td rowspan="3">b</td>', "<td>c</td>", "<td>d</td>"],
+    at: 2,
+    pasted: ["<td>1</td><td>2</td>"],
+    after: [
+      "<td>a</td><td>b</td>",
+      "<td>1</td><td>2</td>",
+      "<td>d</td><td></td>",
+    ],
+  },
+  {
+    title: "a table over fewer rows than it has",
+    before: ["<td>a</td><td>b</td>", "<td>c</td><td>d</td>"],
+    at: 0,
+    arrows: "{ArrowRight}{ArrowDown}",
+    pasted: [
+      '<td>1</td><td rowspan="3">2</td>',
+      "<td>3</td>",
+      "<td>4</td>",
+      "<td>5</td><td>6</td>",
+    ],
+    after: ['<td>1</td><td rowspan="2">2</td>', "<td>3</td>"],
+  },
+  {
+    title: "a table with a row without cells",
+    before: ["<td>a</td><td>b</td>"],
+    at: 0,
+    pasted: ["<td>1</td>", "", "<td>2</td>"],
+    after: [
+      "<td>1</td><td>b</td>",
+      "<td></td><td></td>",
+      "<td>2</td><td></td>",
+    ],
+  },
+  {
+    title: "a row of empty cells",
+    before: ["<td>a</td><td>b</td>", "<td>c</td><td>d</td>"],
+    at: 0,
+    pasted: ["<td></td><td></td>"],
+    after: ["<td></td><td></td>", "<td>c</td><td>d</td>"],
+  },
+])(
+  "$title is pasted into a table, and undone, and the words around stay",
+  async ({ before, at, arrows, pasted, after }) => {
+    const text = `<p>Planets</p>${tableOf(...before)}`;
+    const { field, value } = show(text);
+    await chooseCells(field, at, arrows);
+    paste(field, tableOf(...pasted));
+    await expect.poll(value).toBe(`<p>Planets</p>${tableOf(...after)}`);
+    await userEvent.keyboard(UNDO);
+    await expect.poll(value).toBe(text);
+  },
+);
+
+test("merged cells are cut and pasted elsewhere in their table", async () => {
+  const { field, value } = show(
+    `<p>Planets</p>${tableOf('<td>a</td><td rowspan="2">b</td>', "<td>c</td>", "<td>d</td><td>e</td>")}`,
+  );
+  const act = clipboard();
+  await chooseCells(field, 0, "{ArrowRight}");
+  act("cut", field);
+  await chooseCells(field, 3);
+  act("paste", field);
+  await expect
+    .poll(value)
+    .toBe(
+      `<p>Planets</p>${tableOf('<td></td><td rowspan="2"></td>', "<td></td>", '<td>a</td><td rowspan="2">b</td>', "<td>c</td>")}`,
+    );
+});
+
+test("Enter does nothing in a line, and begins a paragraph in a text", async () => {
+  const line = show("", { isLine: true });
+  line.field.focus();
+  await userEvent.keyboard("4{Enter}2");
+  expect(line.value()).toBe("42");
+  const text = show();
+  text.field.focus();
+  await userEvent.keyboard("4{Enter}2");
+  expect(text.value()).toBe("<p>4</p><p>2</p>");
+});
+
+test("the buttons are one stop of the Tab key, and what one of them turns on is typed next", async () => {
+  const { host, field, value } = show();
+  const bold = buttonOf(host, ENGLISH.styles.strong);
+  const superscript = buttonOf(host, ENGLISH.styles.sup);
+  bold.focus();
+  await userEvent.keyboard("{ArrowRight}{ArrowRight}");
+  expect(document.activeElement).toBe(superscript);
+  await userEvent.keyboard("{Tab}");
+  expect(document.activeElement).toBe(field);
+  await userEvent.keyboard("m{Shift>}{Tab}{/Shift}{Enter}2");
+  expect(value()).toBe("<p>m<sup>2</sup></p>");
+  expect(superscript.ariaPressed).toBe("true");
+  await userEvent.keyboard("{ArrowLeft}{ArrowLeft}");
+  await expect.poll(() => superscript.ariaPressed).toBe("false");
+});
+
+test("a list is made, given its other kind, and taken away by its buttons", async () => {
+  const { host, field, value } = show("<p>one</p>");
+  field.focus();
+  press(buttonOf(host, ENGLISH.insert));
+  buttonOf(host, ENGLISH.insert).click();
+  await drawn();
+  press(buttonOf(host, ENGLISH.bulletedList));
+  expect(value()).toBe("<ul><li>one</li></ul>");
+  press(buttonOf(host, ENGLISH.numberedList));
+  expect(value()).toBe("<ol><li>one</li></ol>");
+  press(buttonOf(host, ENGLISH.numberedList));
+  expect(value()).toBe("<p>one</p>");
+});
+
+test("a new table is written from its first cell on, and the text goes on after it", async () => {
+  const { host, field, value } = show("<p>Planets</p>");
+  await moveCursor(field, "{End}");
+  buttonOf(host, ENGLISH.insert).click();
+  await drawn();
+  press(buttonOf(host, ENGLISH.table));
+  await userEvent.keyboard("Name");
+  expect(value()).toContain(
+    "<p>Planets</p><table><tbody><tr><th>Name</th><th></th></tr>",
+  );
+  await drawn();
+  press(buttonOf(host, ENGLISH.addRow));
+  expect(value().match(/<tr>/g)).toHaveLength(4);
+  await userEvent.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}After");
+  expect(value()).toMatch(/<\/table><p>After<\/p>$/);
+  await userEvent.keyboard("{ArrowUp}");
+  await drawn();
+  press(buttonOf(host, ENGLISH.deleteTable));
+  expect(value()).not.toContain("<table>");
+});
+
+test("another value given replaces the text, and the editor's own does not move the cursor", async () => {
+  const { host, field, value } = show("<p>ab</p>");
+  await moveCursor(field, "{ArrowRight}");
+  await userEvent.keyboard("x");
+  await userEvent.keyboard("y");
+  expect(value()).toBe("<p>axyb</p>");
+  buttonOf(host, "Replace").click();
+  await expect.poll(() => field.textContent).toBe("Another");
+});
+
+/** The field of the formula being written in `host`, once it has the focus. */
+async function formulaField(host: HTMLElement): Promise<HTMLElement> {
+  await expect.poll(() => host.querySelector("math-field")).not.toBeNull();
+  const field = host.querySelector<HTMLElement>("math-field");
+  if (field === null) {
+    throw new Error("no formula is being written");
+  }
+  await expect.poll(() => document.activeElement).toBe(field);
+  return field;
+}
+
+test("a formula is written by its keys, stands in the text as MathML, is opened and changed again, and is taken out when emptied", async () => {
+  const { host, field, value } = show("<p>Half is </p>");
+  await moveCursor(field, "{End}");
+  buttonOf(host, ENGLISH.insert).click();
+  await drawn();
+  press(buttonOf(host, ENGLISH.formula));
+  expect((await formulaField(host)).ariaLabel).toBe(FORMULA.formula);
+  await userEvent.keyboard("1/2{Enter}");
+  await expect.poll(value).toContain("<mfrac><mn>1</mn><mn>2</mn></mfrac>");
+  expect(host.querySelector("math-field")).toBeNull();
+  expect(document.activeElement).toBe(field);
+  await userEvent.keyboard(".");
+  expect(value()).toMatch(/^<p>Half is ?<math .*<\/math>\.<\/p>$/);
+
+  await userEvent.keyboard("{ArrowLeft}{ArrowLeft}{Enter}");
+  await formulaField(host);
+  await userEvent.keyboard("{End}+x{Enter}");
+  await expect.poll(value).toContain("<mi>x</mi>");
+  expect(value().match(/<math /g)).toHaveLength(1);
+  expect(value()).toContain("</mfrac>");
+
+  await userEvent.keyboard("{ArrowLeft}{Enter}");
+  await formulaField(host);
+  await userEvent.keyboard(`${SELECT_ALL}{Backspace}{Enter}`);
+  await expect.poll(value).not.toContain("<math");
+});
+
+test("the formulas of a text are drawn in the font of formulas, which the page takes once", async () => {
+  const half =
+    '<math xmlns="http://www.w3.org/1998/Math/MathML"><mfrac><mn>1</mn><mn>2</mn></mfrac></math>';
+  const { host } = show(`<p>${half} and ${half}</p>`);
+  // The formula editor, once it is loaded, brings fonts of its own.
+  const fonts = () =>
+    [...document.fonts].filter(({ family }) => !family.startsWith("KaTeX"));
+  await expect.poll(() => fonts().length).toBeGreaterThan(0);
+  await document.fonts.ready;
+  const [font, ...others] = fonts();
+  expect(others).toEqual([]);
+  const shown = host.querySelector("[role=textbox] math");
+  expect(shown && getComputedStyle(shown).fontFamily).toContain(font?.family);
+});
+
+test("a formula being written is drawn in the fonts it needs, and no other is fetched", async () => {
+  const { host, field } = show();
+  field.focus();
+  buttonOf(host, ENGLISH.insert).click();
+  await drawn();
+  press(buttonOf(host, ENGLISH.formula));
+  await formulaField(host);
+  await userEvent.keyboard("x+1");
+  const fetched = () =>
+    performance
+      .getEntriesByType("resource")
+      .map(({ name }) => /KaTeX_\w+-\w+(?=\.woff2)/.exec(name)?.[0])
+      .filter((name) => name !== undefined);
+  await expect.poll(fetched).toContain("KaTeX_Main-Regular");
+  await expect.poll(fetched).toContain("KaTeX_Math-Italic");
+  expect(fetched().join(" ")).not.toMatch(/Fraktur|Script|Typewriter/);
+});
+
+test("a formula given up leaves the text as it was", async () => {
+  const { host, field, value } = show("<p>Half</p>");
+  await moveCursor(field, "{End}");
+  buttonOf(host, ENGLISH.insert).click();
+  await drawn();
+  press(buttonOf(host, ENGLISH.formula));
+  await formulaField(host);
+  await userEvent.keyboard("x{Escape}");
+  await expect.poll(() => host.querySelector("math-field")).toBeNull();
+  expect(value()).toBe("<p>Half</p>");
+  expect(document.activeElement).toBe(field);
+});
+
+test("a formula of another program loses its links and scripts, and says that it is replaced", async () => {
+  const { host, field, value } = show();
+  field.focus();
+  paste(
+    field,
+    '<p><math onclick="alert(1)"><mi href="javascript:alert(1)" style="color:red">x</mi><annotation-xml encoding="text/html"><img src="x" onerror="alert(1)"></annotation-xml></math></p>',
+  );
+  await expect.poll(value).toContain("<mi>x</mi>");
+  expect(value()).not.toMatch(/alert|javascript|style|img/);
+  await userEvent.click(field.querySelector("mi") ?? field);
+  await formulaField(host);
+  expect(host.textContent).toContain(FORMULA.written);
+});
+
+test("the buttons of a formula write its parts around what stands before", async () => {
+  const { host, field, value } = show();
+  field.focus();
+  buttonOf(host, ENGLISH.insert).click();
+  await drawn();
+  press(buttonOf(host, ENGLISH.formula));
+  await formulaField(host);
+  await userEvent.keyboard("x");
+  press(buttonOf(host, FORMULA.names.power));
+  await userEvent.keyboard("2");
+  await expect
+    .poll(() => host.querySelector(".staff-formula math msup")?.textContent)
+    .toBe("x2");
+  press(buttonOf(host, FORMULA.done));
+  await expect.poll(value).toContain("<msup><mi>x</mi><mn>2</mn></msup>");
+});
+
+/** How many children MathML gives each element that has a fixed number. */
+const CHILDREN: Readonly<Record<string, number>> = {
+  mfrac: 2,
+  mover: 2,
+  mroot: 2,
+  msub: 2,
+  msubsup: 3,
+  msup: 2,
+  munder: 2,
+  munderover: 3,
+};
+
+test.for([
+  String.raw`\frac{l}{g}`,
+  String.raw`\frac{1}{}`,
+  "f'(x)",
+  String.raw`\overline{AB}`,
+  String.raw`{}^{14}_{6}C`,
+  String.raw`\sum_{i=1}^{n}x_i^2`,
+  String.raw`\int_0^1 x\,\differentialD x`,
+  String.raw`\begin{pmatrix}1&2\\3&4\end{pmatrix}`,
+])("a formula is valid MathML without a style: %s", (latex) => {
+  const markup = mathmlOf(latex) ?? "";
+  const formula = new DOMParser().parseFromString(
+    markup,
+    "application/xml",
+  ).documentElement;
+  expect(formula.localName).toBe("math");
+  expect(formula.querySelector("annotation")?.textContent).toBe(latex);
+  for (const element of formula.querySelectorAll("*")) {
+    expect(element.children).toHaveLength(
+      CHILDREN[element.localName] ?? element.children.length,
+    );
+  }
+  expect(markup).not.toMatch(/ (?:class|style)=/);
+});
+
+test.for<readonly [typed: string, latex: string]>([
+  ["1/2", String.raw`\frac12`],
+  ["l/g", String.raw`\frac{l}{g}`],
+  ["x^2", "x^2"],
+  ["a<b", "a<b"],
+  ["f'(x)", String.raw`f^{\prime}\left(x\right)`],
+])(
+  "a formula typed as %s is given back as it was typed when it is opened from what is stored",
+  async ([typed, latex]) => {
+    const first = show();
+    first.field.focus();
+    buttonOf(first.host, ENGLISH.insert).click();
+    await drawn();
+    press(buttonOf(first.host, ENGLISH.formula));
+    const written = (await formulaField(first.host)) as HTMLElement & {
+      value: string;
+    };
+    await userEvent.keyboard(typed);
+    const shown = written.value;
+    expect(shown).toBe(latex);
+    press(buttonOf(first.host, FORMULA.done));
+    await expect.poll(first.value).toContain("<math");
+    const stored = first.value();
+
+    const second = show(stored);
+    const formula = second.host.querySelector("[role=textbox] math");
+    if (formula === null) {
+      throw new Error("the text shows no formula");
+    }
+    await userEvent.click(formula);
+    const opened = (await formulaField(second.host)) as HTMLElement & {
+      value: string;
+    };
+    expect(opened.value).toBe(shown);
+    press(buttonOf(second.host, FORMULA.done));
+    await drawn();
+    expect(second.value()).toBe(stored);
+  },
+);
+
+test("a formula with a part that is not known is not put in the text, and says so", async () => {
+  const { host, field, value } = show();
+  field.focus();
+  buttonOf(host, ENGLISH.insert).click();
+  await drawn();
+  press(buttonOf(host, ENGLISH.formula));
+  const written = (await formulaField(host)) as HTMLElement & { value: string };
+  written.value = String.raw`x+\unknown`;
+  press(buttonOf(host, FORMULA.done));
+  await expect
+    .poll(() => host.querySelector("[role=alert]")?.textContent)
+    .toBe(FORMULA.incomplete);
+  expect(value()).toBe("");
+});
+
+test("the buttons of a text keep the axe-core rules of WCAG 2.2 level AA, and the icon of a pressed one is drawn in the ink of its fill", async () => {
+  const { host } = show("<p>Mars</p>");
+  const toolbar = host.querySelector<HTMLElement>("[role=toolbar]");
+  if (toolbar === null) {
+    throw new Error("the editor has no toolbar");
+  }
+  expect(
+    wcagFindings(await axe.run(toolbar, { runOnly: WCAG_TAGS }), []),
+  ).toEqual([]);
+
+  const bold = buttonOf(host, ENGLISH.styles.strong);
+  press(bold);
+  await expect.poll(() => bold.ariaPressed).toBe("true");
+  await Promise.all(bold.getAnimations().map(({ finished }) => finished));
+  const icon = bold.querySelector("svg");
+  expect(icon && getComputedStyle(icon).stroke).toBe(
+    getComputedStyle(bold).color,
+  );
+});
+
+test("what no button makes is kept as it is written, in a text and in a line", () => {
+  const text = [
+    '<p>Which <span class="term">planet</span> is <a href="mars.html">this</a>?</p>',
+    '<div class="columns"><div>One</div><div>Two</div></div>',
+    '<audio src="a.mp3"></audio>',
+    '<p><img src="b.png" alt="Mars" width="40"/></p>',
+    "<table><caption>Moons</caption><tbody><tr><td>2</td></tr></tbody></table>",
+  ].join("");
+  const again = (
+    schema: typeof LINE_SCHEMA | typeof TEXT_SCHEMA,
+    markup: string,
+  ) => writeMarkup(readMarkup(schema, markup)).replaceAll(" />", "/>");
+  expect(again(TEXT_SCHEMA, text)).toBe(text);
+  const line = 'The <ruby>\u706b<rt>ka</rt></ruby> <img src="b.png" alt=""/>';
+  expect(again(LINE_SCHEMA, line)).toBe(line);
+});
+
+/** platform/staff-interface#Two columns of an imported question */
+test("two columns stand side by side and named as kept, and are as they were once the last sentence is another, once they are moved with the keyboard, and once their deletion is undone", async () => {
+  const columns =
+    '<div class="qti-layout-row"><div class="qti-layout-col6">One</div><div class="qti-layout-col6">Two</div></div>';
+  await page.viewport(1024, 640);
+  const { host, field, value } = show(`${columns}<p>hich is it</p>`);
+  const kept = host.querySelector(".staff-text-kept");
+  expect(kept?.textContent).toBe(ENGLISH.kept);
+  const [one, two] = [
+    ...(kept?.shadowRoot?.querySelectorAll("[class^=qti-layout-col]") ?? []),
+  ].map((column) => column.getBoundingClientRect());
+  expect(two?.top).toBe(one?.top);
+  expect(two?.left).toBeGreaterThanOrEqual(one?.right ?? Infinity);
+
+  host.querySelector<HTMLElement>(".provatia-field-label")?.click();
+  await userEvent.keyboard("W{End}?");
+  expect(value()).toBe(`${columns}<p>Which is it?</p>`);
+
+  const act = clipboard();
+  await userEvent.keyboard("{Home}{ArrowUp}");
+  await expect
+    .poll(() => kept?.classList.contains("ProseMirror-selectednode"))
+    .toBe(true);
+  act("cut", field);
+  await expect.poll(value).toBe("<p>Which is it?</p>");
+  await userEvent.keyboard("{End}");
+  act("paste", field);
+  await expect.poll(value).toBe(`<p>Which is it?</p>${columns}`);
+
+  // What is done within half a second is undone together.
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  await choose(field.querySelector("p") ?? field, 12, 12);
+  await userEvent.keyboard("{ArrowDown}{Backspace}");
+  await expect.poll(value).toBe("<p>Which is it?</p>");
+  await userEvent.keyboard(UNDO);
+  await expect.poll(value).toBe(`<p>Which is it?</p>${columns}`);
+});
+
+test("a picture is moved within its text, and what another question holds or a copy forges is left out, which is said", async () => {
+  const picture = '<p>One <img src="a.png" alt="Mars"/></p>';
+  const box =
+    '<div class="qti-well"><p>In a box</p><p>Mars</p><img src="b.png" alt=""/></div>';
+  const { field, value } = show(`${picture}${box}`);
+  const act = clipboard();
+  await moveCursor(field, SELECT_ALL);
+  act("cut", field);
+  await expect.poll(value).toBe("");
+  act("paste", field);
+  await expect
+    .poll(() => value().replaceAll(" />", "/>"))
+    .toBe(`${picture}${box}`);
+
+  const other = show();
+  other.field.focus();
+  act("paste", other.field);
+  await expect.poll(other.value).toBe("<p>One </p><p>In a box</p><p>Mars</p>");
+  await expect
+    .poll(() => other.host.querySelector("[role=status]")?.textContent)
+    .toBe(`${ENGLISH.leftOut.picture} ${ENGLISH.leftOut.kept}`);
+});
+
+test.for([
+  ["a selection with the space after it", 6, 13, "planet"],
+  ["the word the cursor is in", 8, 8, "planet"],
+  ["several words", 0, 12, "Which planet"],
+] as const)(
+  "a gap takes the place of %s, and the text around it stays",
+  async ([, from, to, words]) => {
+    const { host, field, made, value } = show("<p>Which planet is red?</p>", {
+      marks: "gap",
+    });
+    await choose(field, from, to);
+    press(buttonOf(host, MARK));
+    expect(made.map((place) => place.words)).toEqual([words]);
+    const gap = `<span id="${made[0]?.id ?? ""}"></span>`;
+    expect(value()).toBe(
+      `<p>${"Which planet is red?".replace(words, gap)}</p>`,
+    );
+  },
+);
+
+test("a gap keeps the markup of its words, is led to with the button that made it, and is words again", async () => {
+  const text = "<p>Water is H<sub>2</sub>O.</p>";
+  const { host, field, made, sought, handle, value } = show(text, {
+    marks: "gap",
+  });
+  await choose(field, 9, 9);
+  await moveCursor(
+    field,
+    "{Shift>}{ArrowRight}{ArrowRight}{ArrowRight}{/Shift}",
+  );
+  press(buttonOf(host, MARK));
+  const [{ id, words } = { id: "", words: "" }] = made;
+  expect(words).toBe("H<sub>2</sub>O");
+  expect(value()).toBe(`<p>Water is <span id="${id}"></span>.</p>`);
+  press(buttonOf(host, MARK));
+  expect(made).toHaveLength(1);
+  expect(sought).toEqual([id, id]);
+  handle.current?.unmake("gap", id);
+  expect(value()).toBe(text);
+});
+
+test("words of two paragraphs are no place, which is said until something is chosen", async () => {
+  const { host, field, value } = show("<p>one</p><p>two</p>", {
+    marks: "word",
+  });
+  await moveCursor(field, SELECT_ALL);
+  press(buttonOf(host, MARK));
+  const status = host.querySelector("[role=status]");
+  await expect.poll(() => status?.textContent).toBe(ENGLISH.unmarked);
+  expect(value()).toBe("<p>one</p><p>two</p>");
+  // Back where the focus came to, ProseMirror takes the cursor for unmoved
+  // within 20 ms of that focus, and chooses both paragraphs again.
+  await userEvent.keyboard("{ArrowRight}");
+  await expect.poll(() => status?.textContent).toBe("");
+});
+
+test("a sentence with a gap that is cut and put in elsewhere keeps the gap, and what is put in again or in another question has its words", async () => {
+  const { host, field, made, value } = show("<p>The planet is red.</p>", {
+    marks: "gap",
+  });
+  await choose(field, 4, 10);
+  press(buttonOf(host, MARK));
+  const gap = `<span id="${made[0]?.id ?? ""}"></span>`;
+  const act = clipboard();
+  await moveCursor(field, SELECT_ALL);
+  act("cut", field);
+  await expect.poll(value).toBe("");
+  act("paste", field);
+  await expect.poll(value).toBe(`<p>The ${gap} is red.</p>`);
+  act("paste", field);
+  await expect
+    .poll(() => value().replace("</p><p>", ""))
+    .toBe(`<p>The ${gap} is red.The planet is red.</p>`);
+  const other = show("", { marks: "gap" });
+  other.field.focus();
+  act("paste", other.field);
+  await expect.poll(other.value).toBe("<p>The planet is red.</p>");
+});
+
+test("copied words keep their help in their text and leave it in another, and a copied video is not in a text twice", async () => {
+  const helped = '<p><span data-catalog-idref="h1">Mars</span></p>';
+  const video = '<video src="a.mp4"></video>';
+  const { host, field, value } = show(`${helped}${video}`, { marks: "help" });
+  const act = clipboard();
+  await moveCursor(field, SELECT_ALL);
+  act("copy", field);
+  await moveCursor(field, "{ArrowRight}");
+  act("paste", field);
+  await expect
+    .poll(() => value().match(/data-catalog-idref="h1"/g)?.length)
+    .toBe(2);
+  expect(value().match(/<video/g)?.length).toBe(1);
+  expect(host.querySelector("[role=status]")?.textContent).toBe(
+    ENGLISH.leftOut.media,
+  );
+  const other = show("", { marks: "help" });
+  other.field.focus();
+  act("paste", other.field);
+  await expect.poll(other.value).toBe("<p>Mars</p>");
+});
+
+test("what another program names a span by is no place of the text", async () => {
+  const { field, value } = show("", { marks: "word" });
+  field.focus();
+  paste(field, '<p>Mars is <span id="w1">red</span>.</p>');
+  await expect.poll(value).toBe("<p>Mars is red.</p>");
+});
+
+test("what is typed and composed beside a place stands beside it", async () => {
+  const word = '<span id="w1">planet</span>';
+  const { field, value } = show(`<p>A ${word}</p>`, { marks: "word" });
+  await moveCursor(field, "{ArrowDown}");
+  await userEvent.keyboard("s");
+  await expect.poll(value).toBe(`<p>A ${word}s</p>`);
+  const gap = '<span id="g1"></span>';
+  const gapped = show(`<p>A ${gap}</p>`, { marks: "gap" });
+  await moveCursor(gapped.field, "{ArrowDown}");
+  await compose(["か", "かせい", "火星"], "火星");
+  await expect.poll(gapped.value).toBe(`<p>A ${gap}火星</p>`);
+});

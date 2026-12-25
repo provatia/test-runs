@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqtiv3p0_imscpv1p2_v1p0.xsd"
+    identifier="pluto-package">
+  <metadata>
+    <schema>QTI Package</schema>
+    <schemaversion>3.0.0</schemaversion>
+  </metadata>
+  <organizations/>
+  <resources>
+    <resource identifier="pluto" type="imsqti_item_xmlv3p0" href="pluto.xml">
+      <file href="pluto.xml"/>
+      <dependency identifierref="module-orbit"/>
+      <dependency identifierref="module-resolution"/>
+      <dependency identifierref="module-fallback-resolution"/>
+    </resource>
+    <resource identifier="module-orbit" type="webcontent" href="modules/orbit.js">
+      <file href="modules/orbit.js"/>
+    </resource>
+    <resource identifier="module-resolution" type="webcontent" href="modules/module_resolution.js">
+      <file href="modules/module_resolution.js"/>
+    </resource>
+    <resource identifier="module-fallback-resolution" type="webcontent" href="modules/fallback_module_resolution.js">
+      <file href="modules/fallback_module_resolution.js"/>
+    </resource>
+  </resources>
+</manifest>

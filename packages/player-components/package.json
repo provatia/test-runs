@@ -1,0 +1,86 @@
+{
+  "name": "@provatia/player-components",
+  "version": "0.0.0",
+  "description": "Item renderer, a component for each QTI construct, and the shell components of the Provatia player.",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./breaks": {
+      "types": "./dist/shell/breaks.d.ts",
+      "default": "./dist/shell/breaks.js"
+    },
+    "./content-styles": {
+      "types": "./dist/item/content-document.d.ts",
+      "default": "./dist/item/content-document.js"
+    },
+    "./frame-script-hashes": {
+      "types": "./dist/frame-script-hashes.d.ts",
+      "default": "./dist/frame-script-hashes.js"
+    },
+    "./languages": {
+      "types": "./dist/locales/language-selection.d.ts",
+      "default": "./dist/locales/language-selection.js"
+    },
+    "./last-volume": {
+      "types": "./dist/item/last-volume.d.ts",
+      "default": "./dist/item/last-volume.js"
+    },
+    "./load-locale": {
+      "types": "./dist/locales/selection.d.ts",
+      "default": "./dist/locales/selection.js"
+    },
+    "./locales": {
+      "types": "./dist/locales/index.d.ts",
+      "default": "./dist/locales/index.js"
+    },
+    "./part-schedule": {
+      "types": "./dist/shell/part-schedule.d.ts",
+      "default": "./dist/shell/part-schedule.js"
+    },
+    "./support-toggle": {
+      "types": "./dist/shell/support-toggle.d.ts",
+      "default": "./dist/shell/support-toggle.js"
+    },
+    "./volume-control": {
+      "types": "./dist/item/volume-control.d.ts",
+      "default": "./dist/item/volume-control.js"
+    }
+  },
+  "files": [
+    "dist",
+    "requirejs-MIT.txt"
+  ],
+  "scripts": {
+    "build": "node scripts/build-frame.ts && tsc --project tsconfig.build.json",
+    "build-gallery": "storybook build --output-dir storybook-static --quiet",
+    "check-types": "tsc",
+    "serve-gallery": "storybook dev --port 6006",
+    "test": "vitest run --project=!kernel --project=!rendering",
+    "test-gallery": "playwright test --config test/gallery",
+    "test-kernel": "vitest run --project=kernel",
+    "test-rendering": "vitest run --project rendering --reporter=default --reporter=./test/rendering/conformance-verdicts.ts --outputFile.conformance=test-results/rendering-verdicts.txt"
+  },
+  "dependencies": {
+    "@provatia/attempt-controller": "workspace:*",
+    "@provatia/kernel-client": "workspace:*",
+    "@provatia/tokens": "workspace:*",
+    "lit": "catalog:",
+    "requirejs": "2.3.8"
+  },
+  "devDependencies": {
+    "@playwright/test": "catalog:",
+    "@provatia/browser-testing": "workspace:*",
+    "@provatia/kernel-testing": "workspace:*",
+    "@storybook/addon-docs": "catalog:",
+    "@storybook/web-components-vite": "catalog:",
+    "axe-core": "catalog:",
+    "fast-check": "5.0.1",
+    "storybook": "catalog:",
+    "vite": "catalog:"
+  }
+}

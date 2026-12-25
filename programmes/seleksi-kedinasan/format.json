@@ -1,0 +1,642 @@
+{
+  "programme": "Seleksi Kedinasan",
+  "owners": [
+    {
+      "name": "Kementerian PANRB",
+      "hosts": ["menpan.go.id"]
+    },
+    {
+      "name": "BKN",
+      "hosts": ["bkn.go.id"]
+    },
+    {
+      "name": "PKN STAN, Kementerian Keuangan",
+      "hosts": ["pknstan.ac.id", "kemenkeu.go.id"]
+    }
+  ],
+  "documents": {
+    "P13": {
+      "title": "Peraturan Menteri PANRB Nomor 13 Tahun 2026 tentang Penerimaan Peserta Didik Sekolah Kedinasan",
+      "address": "https://data-jdih.menpan.go.id/dokumen/2026permenpanrb013.pdf",
+      "read": "2026-12-22"
+    },
+    "K406": {
+      "title": "Keputusan Menteri PANRB Nomor 406 Tahun 2026 tentang Nilai Ambang Batas Seleksi Kompetensi Dasar Seleksi Penerimaan Peserta Didik Sekolah Kedinasan Tahun Anggaran 2026",
+      "address": "https://data-jdih.menpan.go.id/dokumen/2026kepmenpanrb406.pdf",
+      "read": "2026-12-22"
+    },
+    "PB5": {
+      "title": "Peraturan BKN Nomor 5 Tahun 2024 tentang Prosedur Penyelenggaraan Seleksi dengan Metode CAT BKN",
+      "address": "https://jdih.bkn.go.id/common/dokumen/2024peraturanlembagapemerintahnonkementerian5-2584.pdf",
+      "read": "2026-12-22"
+    },
+    "G2018": {
+      "title": "Buku Panduan untuk Panitia Instansi v2",
+      "address": "https://www.bkn.go.id/wp-content/uploads/2020/05/2.-Buku-Panduan-utk-Panitia-Instansi-v2.pdf",
+      "read": "2026-12-22"
+    },
+    "M2020": {
+      "title": "Apa itu CAT dalam Seleksi CPNS?",
+      "address": "https://menpan.go.id/site/berita-terkini/apa-itu-cat-dalam-seleksi-cpns",
+      "read": "2026-12-22"
+    },
+    "FAQ15": {
+      "title": "Portal CAT BKN, FAQ, page 15",
+      "address": "https://cat.bkn.go.id/faq?page=15",
+      "read": "2026-12-22"
+    },
+    "FAQ10": {
+      "title": "Portal CAT BKN, FAQ, page 10",
+      "address": "https://cat.bkn.go.id/faq?page=10",
+      "read": "2026-12-22"
+    },
+    "SERT": {
+      "title": "Sertifikat SKD dan Seleksi Kompetensi PPPK dengan CAT BKN",
+      "address": "https://sertificat.bkn.go.id/",
+      "read": "2026-12-22"
+    },
+    "STAN": {
+      "title": "Pengumuman PENG-2/PP/2026 tentang Seleksi Penerimaan Mahasiswa Baru PKN STAN Tahun 2026 untuk Lulusan Jenjang Pendidikan Menengah, the PDF the page links to",
+      "address": "https://pknstan.ac.id/spmb_pm_26",
+      "read": "2026-12-22"
+    },
+    "STAN6": {
+      "title": "Pengumuman PENG-6/PP/2026 tentang Hasil SKD dan Jadwal serta Lokasi Seleksi Lanjutan, 8 October 2026, the PDF the page links to",
+      "address": "https://pknstan.ac.id/id/hasil_skd_26",
+      "read": "2026-12-22"
+    },
+    "UKIP": {
+      "title": "BKN Pamerkan Transformasi Digital & Transparansi Layanan Dalam Uji Keterbukaan Informasi Publik 2025",
+      "address": "https://www.bkn.go.id/bkn-pamerkan-transformasi-digital-transparansi-layanan-dalam-uji-keterbukaan-informasi-publik-2025/",
+      "read": "2026-12-22"
+    }
+  },
+  "edition": {
+    "edition": "Tahun Anggaran 2026, from Peraturan Menteri PANRB Nomor 13 Tahun 2026 and Keputusan Menteri PANRB Nomor 406 Tahun 2026, with the Seleksi Lanjutan of PKN STAN of 2026",
+    "cites": [
+      {
+        "document": "K406",
+        "at": "p. 5, Diktum KETIGA",
+        "quote": "SKD sebagaimana dimaksud pada Diktum PERTAMA dilaksanakan dalam durasi waktu 100 (seratus) menit."
+      },
+      {
+        "document": "STAN",
+        "at": "p. 6, huruf G angka 3"
+      }
+    ],
+    "demands": [],
+    "note": "Each school sets its own further tests (P13, Pasal 15); the reference simulation takes that of PKN STAN."
+  },
+  "total": {
+    "rule": "sum",
+    "of": ["TWK", "TIU", "TKP"],
+    "maximum": 550,
+    "cites": [
+      {
+        "document": "K406",
+        "at": "p. 6, Diktum KEENAM",
+        "quote": "Nilai kumulatif paling tinggi untuk SKD sebagaimana dimaksud pada Diktum PERTAMA adalah 550 (lima ratus lima puluh)"
+      }
+    ],
+    "demands": ["overall-from-part-scores"]
+  },
+  "rank": {
+    "order": ["total", "TKP", "TIU", "TWK"],
+    "cites": [
+      {
+        "document": "P13",
+        "at": "Pasal 13 ayat (6) and (7), pp. 7 and 8",
+        "quote": "penentuan hasil SKD didasarkan secara berurutan mulai dari nilai tes karakteristik pribadi, tes inteligensi umum, dan tes wawasan kebangsaan"
+      }
+    ],
+    "demands": ["rank-among-candidates", "quota-cut-by-rank"],
+    "note": "No more than three times the places pass SKD, and every candidate tied at that cut passes (P13, Pasal 13 ayat (6) and (8))."
+  },
+  "reported": [
+    {
+      "score": "The points of each test of SKD and their sum",
+      "read": [
+        {
+          "outcome": "SCORE",
+          "label": "Total"
+        },
+        {
+          "outcome": "TWK",
+          "label": "Tes Wawasan Kebangsaan"
+        },
+        {
+          "outcome": "TIU",
+          "label": "Tes Intelegensia Umum"
+        },
+        {
+          "outcome": "TKP",
+          "label": "Tes Karakteristik Pribadi"
+        }
+      ],
+      "cites": [
+        {
+          "document": "G2018",
+          "at": "pp. 19 and 20, and Gambar 5",
+          "quote": "kemudian akan tampil halaman nilai"
+        }
+      ],
+      "demands": []
+    },
+    {
+      "score": "The scores of the further tests of PKN STAN",
+      "leftOut": "Open: PKN STAN weighs these scores into who passes, and names no place where a participant reads them.",
+      "outcomes": [
+        "VERBAL",
+        "NUMERIK",
+        "FIGURAL",
+        "STRUCTURE",
+        "READING",
+        "PSIKOLOGI"
+      ],
+      "cites": [
+        {
+          "document": "STAN",
+          "at": "p. 6, huruf G angka 3",
+          "quote": "berada pada peringkat sesuai kuota penerimaan berdasarkan nilai gabungan TPA, TBI, Tes Kesehatan, dan Tes Kebugaran"
+        },
+        {
+          "document": "STAN",
+          "at": "pp. 7 and 8, huruf J",
+          "quote": "Pengumuman terkait Kelulusan Akhir"
+        }
+      ],
+      "demands": []
+    }
+  ],
+  "unreported": [
+    {
+      "outcomes": ["PASS"],
+      "reason": "The screen gives points alone. PASS says that each threshold of SKD is reached: the rank of an examination and its cut say who passes, since the least points alone do not (rank)."
+    }
+  ],
+  "parts": [
+    {
+      "identifier": "SKD",
+      "title": "Seleksi Kompetensi Dasar",
+      "timeLimit": {
+        "seconds": 6000,
+        "cites": [
+          {
+            "document": "K406",
+            "at": "p. 5, Diktum KETIGA",
+            "quote": "dilaksanakan dalam durasi waktu 100 (seratus) menit"
+          }
+        ],
+        "demands": ["time-limit-of-a-part"]
+      },
+      "sections": [
+        {
+          "identifier": "TWK",
+          "title": "Tes Wawasan Kebangsaan",
+          "questions": {
+            "count": 30,
+            "cites": [
+              {
+                "document": "K406",
+                "at": "p. 6, Diktum KEEMPAT",
+                "quote": "TWK terdiri dari 30 (tiga puluh) butir soal"
+              }
+            ],
+            "demands": []
+          },
+          "questionKinds": [
+            {
+              "interaction": "choice",
+              "choices": 5,
+              "cites": [
+                {
+                  "document": "G2018",
+                  "at": "p. 18, and Gambar 3",
+                  "quote": "peserta cukup memilih satu opsi jawaban yang dianggap paling tepat"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            }
+          ],
+          "scoring": {
+            "correct": 5,
+            "incorrect": 0,
+            "unanswered": 0,
+            "cites": [
+              {
+                "document": "K406",
+                "at": "p. 6, Diktum KELIMA",
+                "quote": "untuk materi soal TIU dan TWK, bobot jawaban benar bernilai 5 (lima) dan salah atau tidak menjawab bernilai 0 (nol)"
+              }
+            ],
+            "demands": ["score-by-option-weight"]
+          },
+          "maximum": {
+            "points": 150,
+            "cites": [
+              {
+                "document": "K406",
+                "at": "p. 6, Diktum KEENAM",
+                "quote": "150 (seratus lima puluh) untuk TWK"
+              }
+            ],
+            "demands": ["part-score"]
+          },
+          "threshold": {
+            "minimum": 65,
+            "cites": [
+              {
+                "document": "K406",
+                "at": "p. 6, Diktum KEDELAPAN",
+                "quote": "65 (enam puluh lima) untuk TWK"
+              }
+            ],
+            "demands": ["threshold-per-part"],
+            "note": "The thresholds of the regular need; candidates of the regions given affirmation need 281 in all and 55 in TIU (Diktum KESEPULUH)."
+          }
+        },
+        {
+          "identifier": "TIU",
+          "title": "Tes Intelegensia Umum",
+          "questions": {
+            "count": 35,
+            "cites": [
+              {
+                "document": "K406",
+                "at": "p. 6, Diktum KEEMPAT",
+                "quote": "TIU terdiri dari 35 (tiga puluh lima) butir soal"
+              }
+            ],
+            "demands": []
+          },
+          "questionKinds": [
+            {
+              "interaction": "choice",
+              "choices": 5,
+              "cites": [
+                {
+                  "document": "G2018",
+                  "at": "p. 18, and Gambar 3",
+                  "quote": "peserta cukup memilih satu opsi jawaban yang dianggap paling tepat"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            },
+            {
+              "interaction": "choice",
+              "choices": 5,
+              "figure": true,
+              "cites": [
+                {
+                  "document": "STAN",
+                  "at": "p. 6, huruf G angka 3",
+                  "quote": "TPA terdiri dari Tes Verbal, Tes Numerik, dan Tes Figural"
+                }
+              ],
+              "demands": ["kinds-of-question"],
+              "note": "K406 names the materials of TIU without showing them; the figural questions of PKN STAN's TPA show the same kind."
+            }
+          ],
+          "scoring": {
+            "correct": 5,
+            "incorrect": 0,
+            "unanswered": 0,
+            "cites": [
+              {
+                "document": "K406",
+                "at": "p. 6, Diktum KELIMA",
+                "quote": "untuk materi soal TIU dan TWK, bobot jawaban benar bernilai 5 (lima) dan salah atau tidak menjawab bernilai 0 (nol)"
+              }
+            ],
+            "demands": ["score-by-option-weight"]
+          },
+          "maximum": {
+            "points": 175,
+            "cites": [
+              {
+                "document": "K406",
+                "at": "p. 6, Diktum KEENAM",
+                "quote": "175 (seratus tujuh puluh lima) untuk TIU"
+              }
+            ],
+            "demands": ["part-score"]
+          },
+          "threshold": {
+            "minimum": 80,
+            "cites": [
+              {
+                "document": "K406",
+                "at": "p. 6, Diktum KEDELAPAN",
+                "quote": "80 (delapan puluh) untuk TIU"
+              }
+            ],
+            "demands": ["threshold-per-part"],
+            "note": "The thresholds of the regular need; candidates of the regions given affirmation need 281 in all and 55 in TIU (Diktum KESEPULUH)."
+          }
+        },
+        {
+          "identifier": "TKP",
+          "title": "Tes Karakteristik Pribadi",
+          "questions": {
+            "count": 45,
+            "cites": [
+              {
+                "document": "K406",
+                "at": "p. 6, Diktum KEEMPAT",
+                "quote": "TKP terdiri dari 45 (empat puluh lima) butir soal"
+              }
+            ],
+            "demands": []
+          },
+          "questionKinds": [
+            {
+              "interaction": "choice",
+              "choices": 5,
+              "cites": [
+                {
+                  "document": "G2018",
+                  "at": "p. 18, and Gambar 3",
+                  "quote": "peserta cukup memilih satu opsi jawaban yang dianggap paling tepat"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            }
+          ],
+          "scoring": {
+            "weights": [5, 4, 3, 2, 1],
+            "unanswered": 0,
+            "cites": [
+              {
+                "document": "K406",
+                "at": "p. 6, Diktum KELIMA",
+                "quote": "untuk materi soal TKP, bobot jawaban benar bernilai paling rendah 1 (satu) dan nilai paling tinggi 5 (lima), serta tidak menjawab bernilai 0 (nol)"
+              }
+            ],
+            "demands": ["score-by-option-weight"]
+          },
+          "maximum": {
+            "points": 225,
+            "cites": [
+              {
+                "document": "K406",
+                "at": "p. 6, Diktum KEENAM",
+                "quote": "225 (dua ratus dua puluh lima) untuk TKP"
+              }
+            ],
+            "demands": ["part-score"]
+          },
+          "threshold": {
+            "minimum": 156,
+            "cites": [
+              {
+                "document": "K406",
+                "at": "p. 6, Diktum KEDELAPAN",
+                "quote": "156 (seratus lima puluh enam) untuk TKP"
+              }
+            ],
+            "demands": ["threshold-per-part"],
+            "note": "The thresholds of the regular need; candidates of the regions given affirmation need 281 in all and 55 in TIU (Diktum KESEPULUH)."
+          }
+        }
+      ]
+    },
+    {
+      "identifier": "SL",
+      "title": "Seleksi Lanjutan",
+      "timeLimit": {
+        "seconds": 2700,
+        "placeholder": "PKN STAN publishes the parts of its Seleksi Lanjutan, and neither their number of questions, their time, nor their scoring.",
+        "demands": ["time-limit-of-a-part"],
+        "note": "STAN6 gives the sitting of TPA and TBI from 08.00 to 11.40 and that of the psychological test from 13.30 to 17.10, and no time limit of a test; the reference simulation holds them in one part."
+      },
+      "sections": [
+        {
+          "identifier": "VERBAL",
+          "title": "Tes Verbal",
+          "questions": {
+            "count": 5,
+            "placeholder": "PKN STAN publishes the parts of its Seleksi Lanjutan, and neither their number of questions, their time, nor their scoring.",
+            "demands": []
+          },
+          "questionKinds": [
+            {
+              "interaction": "choice",
+              "choices": 5,
+              "cites": [
+                {
+                  "document": "STAN",
+                  "at": "p. 6, huruf G angka 3",
+                  "quote": "TPA terdiri dari Tes Verbal, Tes Numerik, dan Tes Figural"
+                }
+              ],
+              "demands": ["kinds-of-question"],
+              "note": "PKN STAN states no number of options; the reference simulation gives five, as SKD does."
+            }
+          ],
+          "scoring": {
+            "correct": 1,
+            "incorrect": 0,
+            "unanswered": 0,
+            "placeholder": "PKN STAN publishes the parts of its Seleksi Lanjutan, and neither their number of questions, their time, nor their scoring.",
+            "demands": []
+          },
+          "maximum": {
+            "points": 5,
+            "placeholder": "PKN STAN publishes the parts of its Seleksi Lanjutan, and neither their number of questions, their time, nor their scoring.",
+            "demands": ["part-score"]
+          }
+        },
+        {
+          "identifier": "NUMERIK",
+          "title": "Tes Numerik",
+          "questions": {
+            "count": 5,
+            "placeholder": "PKN STAN publishes the parts of its Seleksi Lanjutan, and neither their number of questions, their time, nor their scoring.",
+            "demands": []
+          },
+          "questionKinds": [
+            {
+              "interaction": "choice",
+              "choices": 5,
+              "cites": [
+                {
+                  "document": "STAN",
+                  "at": "p. 6, huruf G angka 3",
+                  "quote": "TPA terdiri dari Tes Verbal, Tes Numerik, dan Tes Figural"
+                }
+              ],
+              "demands": ["kinds-of-question"],
+              "note": "PKN STAN states no number of options; the reference simulation gives five, as SKD does."
+            }
+          ],
+          "scoring": {
+            "correct": 1,
+            "incorrect": 0,
+            "unanswered": 0,
+            "placeholder": "PKN STAN publishes the parts of its Seleksi Lanjutan, and neither their number of questions, their time, nor their scoring.",
+            "demands": []
+          },
+          "maximum": {
+            "points": 5,
+            "placeholder": "PKN STAN publishes the parts of its Seleksi Lanjutan, and neither their number of questions, their time, nor their scoring.",
+            "demands": ["part-score"]
+          }
+        },
+        {
+          "identifier": "FIGURAL",
+          "title": "Tes Figural",
+          "questions": {
+            "count": 5,
+            "placeholder": "PKN STAN publishes the parts of its Seleksi Lanjutan, and neither their number of questions, their time, nor their scoring.",
+            "demands": []
+          },
+          "questionKinds": [
+            {
+              "interaction": "choice",
+              "choices": 5,
+              "cites": [
+                {
+                  "document": "STAN",
+                  "at": "p. 6, huruf G angka 3",
+                  "quote": "TPA terdiri dari Tes Verbal, Tes Numerik, dan Tes Figural"
+                }
+              ],
+              "demands": ["kinds-of-question"],
+              "note": "PKN STAN states no number of options; the reference simulation gives five, as SKD does.",
+              "figure": true
+            }
+          ],
+          "scoring": {
+            "correct": 1,
+            "incorrect": 0,
+            "unanswered": 0,
+            "placeholder": "PKN STAN publishes the parts of its Seleksi Lanjutan, and neither their number of questions, their time, nor their scoring.",
+            "demands": []
+          },
+          "maximum": {
+            "points": 5,
+            "placeholder": "PKN STAN publishes the parts of its Seleksi Lanjutan, and neither their number of questions, their time, nor their scoring.",
+            "demands": ["part-score"]
+          }
+        },
+        {
+          "identifier": "STRUCTURE",
+          "title": "Structure and Written Expression",
+          "questions": {
+            "count": 5,
+            "placeholder": "PKN STAN publishes the parts of its Seleksi Lanjutan, and neither their number of questions, their time, nor their scoring.",
+            "demands": []
+          },
+          "questionKinds": [
+            {
+              "interaction": "choice",
+              "choices": 5,
+              "cites": [
+                {
+                  "document": "STAN",
+                  "at": "p. 6, huruf G angka 3",
+                  "quote": "TBI terdiri dari tes structure and written expression dan reading comprehension"
+                }
+              ],
+              "demands": ["kinds-of-question"],
+              "note": "PKN STAN states no number of options; the reference simulation gives five, as SKD does."
+            }
+          ],
+          "scoring": {
+            "correct": 1,
+            "incorrect": 0,
+            "unanswered": 0,
+            "placeholder": "PKN STAN publishes the parts of its Seleksi Lanjutan, and neither their number of questions, their time, nor their scoring.",
+            "demands": []
+          },
+          "maximum": {
+            "points": 5,
+            "placeholder": "PKN STAN publishes the parts of its Seleksi Lanjutan, and neither their number of questions, their time, nor their scoring.",
+            "demands": ["part-score"]
+          }
+        },
+        {
+          "identifier": "READING",
+          "title": "Reading Comprehension",
+          "questions": {
+            "count": 5,
+            "placeholder": "PKN STAN publishes the parts of its Seleksi Lanjutan, and neither their number of questions, their time, nor their scoring.",
+            "demands": []
+          },
+          "questionKinds": [
+            {
+              "interaction": "choice",
+              "choices": 5,
+              "cites": [
+                {
+                  "document": "STAN",
+                  "at": "p. 6, huruf G angka 3",
+                  "quote": "TBI terdiri dari tes structure and written expression dan reading comprehension"
+                }
+              ],
+              "demands": ["kinds-of-question"],
+              "note": "PKN STAN states no number of options; the reference simulation gives five, as SKD does."
+            }
+          ],
+          "sharing": [
+            {
+              "questions": [5],
+              "shares": "passage",
+              "length": 300,
+              "text": "en",
+              "placeholder": "PKN STAN names Reading Comprehension and publishes no question of it; the reference simulation gives its five questions one text.",
+              "demands": []
+            }
+          ],
+          "scoring": {
+            "correct": 1,
+            "incorrect": 0,
+            "unanswered": 0,
+            "placeholder": "PKN STAN publishes the parts of its Seleksi Lanjutan, and neither their number of questions, their time, nor their scoring.",
+            "demands": []
+          },
+          "maximum": {
+            "points": 5,
+            "placeholder": "PKN STAN publishes the parts of its Seleksi Lanjutan, and neither their number of questions, their time, nor their scoring.",
+            "demands": ["part-score"]
+          }
+        },
+        {
+          "identifier": "PSIKOLOGI",
+          "title": "Tes Psikologi",
+          "questions": {
+            "count": 5,
+            "placeholder": "PKN STAN publishes the parts of its Seleksi Lanjutan, and neither their number of questions, their time, nor their scoring.",
+            "demands": []
+          },
+          "questionKinds": [
+            {
+              "interaction": "choice",
+              "choices": 5,
+              "cites": [
+                {
+                  "document": "STAN",
+                  "at": "p. 6, huruf G angka 3",
+                  "quote": "Tes Psikologi terdiri dari Subtes 1 (tes yang mengukur resiliency, emotion regulation, consciousness, dan academic self efficacy) dan Subtes 2 (tes yang menggali sikap kerja yaitu motivation dan perseverance)"
+                }
+              ],
+              "demands": ["kinds-of-question"],
+              "note": "PKN STAN names what the psychological test measures and shows no question of it; an inventory of statements, each answered on a scale, stands for it."
+            }
+          ],
+          "scoring": {
+            "weights": [5, 4, 3, 2, 1],
+            "unanswered": 0,
+            "placeholder": "PKN STAN publishes the parts of its Seleksi Lanjutan, and neither their number of questions, their time, nor their scoring.",
+            "demands": ["score-by-option-weight"]
+          },
+          "maximum": {
+            "points": 25,
+            "placeholder": "PKN STAN publishes the parts of its Seleksi Lanjutan, and neither their number of questions, their time, nor their scoring.",
+            "demands": ["part-score"]
+          }
+        }
+      ]
+    }
+  ]
+}

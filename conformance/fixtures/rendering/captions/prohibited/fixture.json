@@ -1,0 +1,29 @@
+{
+  "title": "A video whose captions the PNP document prohibits is shown without offering them",
+  "features": ["A-13b", "A-13a", "A-34"],
+  "sources": [
+    {
+      "document": "AccessForAll PNP 3.0 information model",
+      "section": "4.1.51 \"prohibit-set\" Attribute Description",
+      "quote": "This attribute is used to define the set of features that MUST be prohibited during initalization of the system i.e. the features that will not be available during the learning activity."
+    }
+  ],
+  "scenarios": ["player/accessibility#Captions prohibited"],
+  "subject": {
+    "item": "item.xml",
+    "pnp": "pnp.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "media": "video"
+      }
+    ],
+    "hidden": [
+      {
+        "media": "video",
+        "captions": ["en"]
+      }
+    ]
+  }
+}

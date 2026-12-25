@@ -1,0 +1,57 @@
+{
+  "title": "A rule sets NULL when its value has another base type or cardinality than its outcome: an integer sets no float, a float no integer, and a single value no container",
+  "features": ["I-9a"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "6.39.4 \"qti-set-outcome-value\" Attribute Description",
+      "quote": "Special care is required when using the numeric base-types because floating point values can not be assigned to integer variables and vice-versa."
+    }
+  ],
+  "interpretations": ["INT-109"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "item": {
+          "state": "closed",
+          "variables": {
+            "INTEGER_TO_FLOAT": {
+              "base": null
+            },
+            "FLOAT_TO_INTEGER": {
+              "base": null
+            },
+            "STRING_TO_IDENTIFIER": {
+              "base": null
+            },
+            "SINGLE_TO_MULTIPLE": {
+              "list": null
+            },
+            "CONVERTED": {
+              "base": {
+                "float": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

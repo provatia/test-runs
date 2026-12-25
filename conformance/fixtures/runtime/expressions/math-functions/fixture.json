@@ -1,0 +1,204 @@
+{
+  "title": "Each function of qti-math-operator gives its value to within 1e-12, an angle in radians, and signum, floor, and ceil an integer",
+  "features": ["I-9a"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "8.25 MathOperatorNameEnum Vocabulary Description",
+      "quote": "\"acos\" - the inverse trigonometric cosine of the argument. The returned value is in the range 0 to Pi."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.39 Math Operator Expression",
+      "quote": "The result is a single float, except for the functions signum, floor and ceil, which return a single integer."
+    }
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "item": {
+          "state": "closed",
+          "variables": {
+            "SIN": {
+              "base": {
+                "boolean": true
+              }
+            },
+            "COS": {
+              "base": {
+                "boolean": true
+              }
+            },
+            "TAN": {
+              "base": {
+                "boolean": true
+              }
+            },
+            "SEC": {
+              "base": {
+                "boolean": true
+              }
+            },
+            "CSC": {
+              "base": {
+                "boolean": true
+              }
+            },
+            "COT": {
+              "base": {
+                "boolean": true
+              }
+            },
+            "ASIN": {
+              "base": {
+                "boolean": true
+              }
+            },
+            "ACOS": {
+              "base": {
+                "boolean": true
+              }
+            },
+            "ATAN": {
+              "base": {
+                "boolean": true
+              }
+            },
+            "ASEC": {
+              "base": {
+                "boolean": true
+              }
+            },
+            "ACSC": {
+              "base": {
+                "boolean": true
+              }
+            },
+            "ACOT": {
+              "base": {
+                "boolean": true
+              }
+            },
+            "ACOT_NEGATIVE": {
+              "base": {
+                "boolean": true
+              }
+            },
+            "SINH": {
+              "base": {
+                "boolean": true
+              }
+            },
+            "COSH": {
+              "base": {
+                "boolean": true
+              }
+            },
+            "TANH": {
+              "base": {
+                "boolean": true
+              }
+            },
+            "SECH": {
+              "base": {
+                "boolean": true
+              }
+            },
+            "CSCH": {
+              "base": {
+                "boolean": true
+              }
+            },
+            "COTH": {
+              "base": {
+                "boolean": true
+              }
+            },
+            "LOG": {
+              "base": {
+                "boolean": true
+              }
+            },
+            "LN": {
+              "base": {
+                "boolean": true
+              }
+            },
+            "EXP": {
+              "base": {
+                "boolean": true
+              }
+            },
+            "TO_DEGREES": {
+              "base": {
+                "boolean": true
+              }
+            },
+            "TO_RADIANS": {
+              "base": {
+                "boolean": true
+              }
+            },
+            "ATAN2": {
+              "base": {
+                "boolean": true
+              }
+            },
+            "ABS": {
+              "base": {
+                "float": 2.5
+              }
+            },
+            "SIGNUM_NEGATIVE": {
+              "base": {
+                "integer": -1
+              }
+            },
+            "SIGNUM_ZERO": {
+              "base": {
+                "integer": 0
+              }
+            },
+            "SIGNUM_POSITIVE": {
+              "base": {
+                "integer": 1
+              }
+            },
+            "FLOOR_NEGATIVE": {
+              "base": {
+                "integer": -3
+              }
+            },
+            "CEIL_NEGATIVE": {
+              "base": {
+                "integer": -2
+              }
+            },
+            "CEIL_INTEGER": {
+              "base": {
+                "integer": 4
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

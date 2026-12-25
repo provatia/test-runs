@@ -1,0 +1,152 @@
+{
+  "screens": [
+    {
+      "screen": "Pemeriksaan identitas",
+      "statements": [
+        {
+          "statement": "Staff check each candidate's identity and documents in the room before the practice.",
+          "cites": [
+            {
+              "document": "WP26",
+              "at": "table Waktu Per Sesi Pelaksanaan UTBK 2026",
+              "quote": "Pemeriksaan Identitas/Dokumen"
+            }
+          ],
+          "demands": ["identity-check-before-start"],
+          "note": "A check made by people in the room, which a simulation does without."
+        }
+      ]
+    },
+    {
+      "screen": "Latihan",
+      "statements": [
+        {
+          "statement": "Five minutes of practice come before the test, and count for nothing.",
+          "cites": [
+            {
+              "document": "WP26",
+              "at": "table Waktu Per Sesi Pelaksanaan UTBK 2026",
+              "quote": "Latihan"
+            }
+          ],
+          "demands": ["practice-before-test"],
+          "note": "The timetable of 2026; I27 publishes none for 2027."
+        }
+      ]
+    },
+    {
+      "screen": "Tes Potensi Skolastik and Tes Literasi",
+      "statements": [
+        {
+          "statement": "The candidate takes Tes Potensi Skolastik and then Tes Literasi, 195 minutes in all, without a break.",
+          "cites": [
+            {
+              "document": "FW26",
+              "at": "introduction",
+              "quote": "Keseluruhan waktu yang disediakan untuk menyelesaikan keseluruhan tes ini adalah 195 menit. Tidak disediakan waktu istirahat ketika tes sedang berlangsung."
+            },
+            {
+              "document": "WP26",
+              "at": "table Waktu Per Sesi Pelaksanaan UTBK 2026",
+              "quote": "Tes Potensi Skolastik (TPS)"
+            }
+          ],
+          "demands": ["time-limit-of-a-part"],
+          "note": "No document of the owner says whether a candidate may return to a subtest whose time has ended; the reference simulation, whose subtests are test parts, does not let them."
+        },
+        {
+          "statement": "Each subtest has its own time, and each of the three groups of Penalaran Umum ten minutes.",
+          "cites": [
+            {
+              "document": "FW26",
+              "at": "section Penalaran Umum",
+              "quote": "Penalaran Induktif 10 soal 10 menit Penalaran Deduktif 10 soal 10 menit Penalaran Kuantitatif 10 soal 10 menit"
+            }
+          ],
+          "demands": ["time-limit-of-a-part", "timed-group-within-a-part"]
+        },
+        {
+          "statement": "The candidate answers each question as its directions say: by one option of five, by one of two answers for each statement of a table, or by filling in a gap.",
+          "cites": [
+            {
+              "document": "FW26",
+              "at": "introduction",
+              "quote": "Pada setiap subtes, peserta diminta untuk memilih jawaban sesuai dengan petunjuk pengerjaannya."
+            },
+            {
+              "document": "SIM25",
+              "at": "home page",
+              "quote": "Secara umum terdapat tiga model soal yang ditampilkan dalam UTBK SNBT Tahun 2025"
+            }
+          ],
+          "demands": ["kinds-of-question"],
+          "note": "SIM25, the owner's practice site of 2025, calls itself a model of the screen of the test; its question screen is not held by the Internet Archive."
+        },
+        {
+          "statement": "Each session has its own package of questions, the morning and the afternoon of one day included, except the questions used for equating.",
+          "cites": [
+            {
+              "document": "KC25",
+              "at": "p. 3",
+              "quote": "Panitia SNPMB sudah menyiapkan paket soal sejumlah sesi yang diselenggarakan dan berbeda untuk setiap sesinya kecuali soal-soal yang dipergunakan untuk penyetaraan."
+            },
+            {
+              "document": "KC25",
+              "at": "p. 4",
+              "quote": "soal UTBK sesi pagi dan siang pada hari yang sama juga dipastikan berbeda"
+            }
+          ],
+          "demands": ["different-items-per-examination"]
+        }
+      ]
+    },
+    {
+      "screen": "Pengumuman and Sertifikat UTBK",
+      "statements": [
+        {
+          "statement": "No score is given at the test; the results are announced on a day after it, and the candidate then downloads a certificate of each subtest's score, to two decimals.",
+          "cites": [
+            {
+              "document": "SP26",
+              "at": "paragraph on the announcement",
+              "quote": "hasil SNBT Tahun 2026 diumumkan pada hari Senin, 25 Mei 2026, mulai pukul 15.00 WIB"
+            },
+            {
+              "document": "FAQ",
+              "at": "answer on the certificate",
+              "quote": "Sertifikat UTBK dapat diunduh melalui Akun SNPMB masing-masing peserta."
+            },
+            {
+              "document": "KP26",
+              "at": "p. 22",
+              "quote": "Penalaran Umum 553,91"
+            },
+            {
+              "document": "I27",
+              "at": "p. 25",
+              "quote": "Pengumuman Hasil SNBT"
+            }
+          ],
+          "demands": [
+            "results-released-later",
+            "part-scores-shown-to-candidate",
+            "standard-score-across-candidates",
+            "report-downloaded-by-candidate"
+          ],
+          "note": "The certificate of 2026 gives Literasi dalam Bahasa Indonesia two scores, Saintek and Soshum, and every other subtest one (KP26, p. 22). No document of the owner says whether Literasi Ilmu Pengetahuan, which takes its place in 2027, has two; the reference simulation gives it one."
+        },
+        {
+          "statement": "A candidate disqualified for cheating is left out of the selection and receives no certificate of their scores.",
+          "cites": [
+            {
+              "document": "KP26",
+              "at": "p. 16",
+              "quote": "Diskualifikasi (Tidak diseleksi dan tidak dapat sertifikat nilai UTBK)"
+            }
+          ],
+          "demands": ["no-rank-when-terminated", "no-report-when-terminated"]
+        }
+      ]
+    }
+  ]
+}

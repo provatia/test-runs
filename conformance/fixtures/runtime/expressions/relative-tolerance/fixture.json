@@ -1,0 +1,60 @@
+{
+  "title": "A relative tolerance of two percentages bounds the range below and above the first number, and around a negative number the range runs from its lesser end to its greater",
+  "features": ["I-9a"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.46.2 \"tolerance\" Characteristic Description",
+      "quote": "In relative mode, t0 and t1 are treated as percentages and the following range is used instead: x*(1-t0/100),x*(1+t1/100)."
+    }
+  ],
+  "interpretations": ["INT-034"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "item": {
+          "state": "closed",
+          "variables": {
+            "WITHIN_UPPER": {
+              "base": {
+                "boolean": true
+              }
+            },
+            "BEYOND_LOWER": {
+              "base": {
+                "boolean": false
+              }
+            },
+            "NEGATIVE_INSIDE": {
+              "base": {
+                "boolean": true
+              }
+            },
+            "NEGATIVE_OUTSIDE": {
+              "base": {
+                "boolean": false
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

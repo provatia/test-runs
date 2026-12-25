@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="expressions-decimals" title="Expressions" adaptive="false" time-dependent="false">
+  <qti-outcome-declaration identifier="SUM" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="DIFFERENCE" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="PRODUCT" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="QUOTIENT" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="POWER" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="FUNCTION" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="THIRDS" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="FIFTY_FIRSTS" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="MEAN" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="DEVIATION" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="ABSOLUTE" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="RELATIVE" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="WHOLE" cardinality="single" base-type="boolean"/>
+  <qti-response-processing>
+    <qti-set-outcome-value identifier="SUM">
+      <qti-gte>
+        <qti-sum>
+          <qti-base-value base-type="float">0.2</qti-base-value>
+          <qti-base-value base-type="float">0.7</qti-base-value>
+          <qti-base-value base-type="float">0.1</qti-base-value>
+        </qti-sum>
+        <qti-base-value base-type="float">1</qti-base-value>
+      </qti-gte>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="DIFFERENCE">
+      <qti-gte>
+        <qti-subtract>
+          <qti-base-value base-type="float">1</qti-base-value>
+          <qti-base-value base-type="float">0.9</qti-base-value>
+        </qti-subtract>
+        <qti-base-value base-type="float">0.1</qti-base-value>
+      </qti-gte>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="PRODUCT">
+      <qti-lte>
+        <qti-product>
+          <qti-base-value base-type="float">3</qti-base-value>
+          <qti-base-value base-type="float">0.1</qti-base-value>
+        </qti-product>
+        <qti-base-value base-type="float">0.3</qti-base-value>
+      </qti-lte>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="QUOTIENT">
+      <qti-gte>
+        <qti-divide>
+          <qti-base-value base-type="float">0.3</qti-base-value>
+          <qti-base-value base-type="float">0.1</qti-base-value>
+        </qti-divide>
+        <qti-base-value base-type="float">3</qti-base-value>
+      </qti-gte>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="POWER">
+      <qti-lte>
+        <qti-power>
+          <qti-base-value base-type="float">1.1</qti-base-value>
+          <qti-base-value base-type="float">2</qti-base-value>
+        </qti-power>
+        <qti-base-value base-type="float">1.21</qti-base-value>
+      </qti-lte>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="FUNCTION">
+      <qti-gte>
+        <qti-math-operator name="sin">
+          <qti-divide>
+            <qti-math-constant name="pi"/>
+            <qti-base-value base-type="float">6</qti-base-value>
+          </qti-divide>
+        </qti-math-operator>
+        <qti-base-value base-type="float">0.5</qti-base-value>
+      </qti-gte>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="THIRDS">
+      <qti-gte>
+        <qti-product>
+          <qti-divide>
+            <qti-base-value base-type="float">1</qti-base-value>
+            <qti-base-value base-type="float">3</qti-base-value>
+          </qti-divide>
+          <qti-base-value base-type="float">3</qti-base-value>
+        </qti-product>
+        <qti-base-value base-type="float">1</qti-base-value>
+      </qti-gte>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="FIFTY_FIRSTS">
+      <qti-gte>
+        <qti-product>
+          <qti-divide>
+            <qti-base-value base-type="float">1</qti-base-value>
+            <qti-base-value base-type="float">51</qti-base-value>
+          </qti-divide>
+          <qti-base-value base-type="float">51</qti-base-value>
+        </qti-product>
+        <qti-base-value base-type="float">1</qti-base-value>
+      </qti-gte>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="MEAN">
+      <qti-gte>
+        <qti-stats-operator name="mean">
+          <qti-multiple>
+            <qti-base-value base-type="float">0.1</qti-base-value>
+            <qti-base-value base-type="float">0.7</qti-base-value>
+          </qti-multiple>
+        </qti-stats-operator>
+        <qti-base-value base-type="float">0.4</qti-base-value>
+      </qti-gte>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="DEVIATION">
+      <qti-gte>
+        <qti-stats-operator name="popSD">
+          <qti-multiple>
+            <qti-base-value base-type="float">0.1</qti-base-value>
+            <qti-base-value base-type="float">0.3</qti-base-value>
+          </qti-multiple>
+        </qti-stats-operator>
+        <qti-base-value base-type="float">0.1</qti-base-value>
+      </qti-gte>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="ABSOLUTE">
+      <qti-equal tolerance-mode="absolute" tolerance="0.1">
+        <qti-base-value base-type="float">4.3</qti-base-value>
+        <qti-base-value base-type="float">4.4</qti-base-value>
+      </qti-equal>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="RELATIVE">
+      <qti-equal tolerance-mode="relative" tolerance="10">
+        <qti-base-value base-type="float">0.1</qti-base-value>
+        <qti-base-value base-type="float">0.09</qti-base-value>
+      </qti-equal>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="WHOLE">
+      <qti-equal tolerance-mode="exact">
+        <qti-truncate>
+          <qti-divide>
+            <qti-base-value base-type="float">0.3</qti-base-value>
+            <qti-base-value base-type="float">0.1</qti-base-value>
+          </qti-divide>
+        </qti-truncate>
+        <qti-base-value base-type="integer">3</qti-base-value>
+      </qti-equal>
+    </qti-set-outcome-value>
+  </qti-response-processing>
+</qti-assessment-item>

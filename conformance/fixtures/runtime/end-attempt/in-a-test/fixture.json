@@ -1,0 +1,177 @@
+{
+  "title": "In a test, ending an attempt through an end-attempt interaction submits the current item, sets the interaction's response variable before response processing, and runs the test's outcome processing",
+  "features": ["Q-4"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.4 QTI 3.0 Interactions, Q-4 End Attempt Interaction"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.45 EndAttemptInteraction Class Description",
+      "quote": "If the candidate invokes response processing using an endAttemptInteraction then the associated response variable is set to 'true'. If response processing is invoked in any other way, either through a different endAttemptInteraction or through the default method for the delivery engine, then the associated response variable is set to 'false'."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.8.2 Navigation and Submission",
+      "quote": "A qti-test-part in individual mode requires the candidate to submit their responses on an item-by-item basis."
+    }
+  ],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "I1": {
+              "state": "interacting"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "submit",
+        "endAttemptInteraction": "SKIP"
+      },
+      "expect": {
+        "test": {
+          "variables": {
+            "SCORE": {
+              "base": {
+                "float": 0
+              }
+            }
+          },
+          "items": {
+            "I1": {
+              "state": "closed",
+              "variables": {
+                "SKIP": {
+                  "base": {
+                    "boolean": true
+                  }
+                },
+                "UNSURE": {
+                  "base": {
+                    "boolean": false
+                  }
+                },
+                "SCORE": {
+                  "base": {
+                    "float": 0
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "I2"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "begin"
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "I2": {
+              "state": "interacting"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "Canberra"
+            }
+          }
+        }
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "I2": {
+              "variables": {
+                "RESPONSE": {
+                  "base": {
+                    "identifier": "Canberra"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:40Z",
+      "input": {
+        "type": "submit",
+        "endAttemptInteraction": "UNSURE"
+      },
+      "expect": {
+        "test": {
+          "variables": {
+            "SCORE": {
+              "base": {
+                "float": 0.5
+              }
+            }
+          },
+          "items": {
+            "I2": {
+              "state": "closed",
+              "variables": {
+                "UNSURE": {
+                  "base": {
+                    "boolean": true
+                  }
+                },
+                "SCORE": {
+                  "base": {
+                    "float": 0.5
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

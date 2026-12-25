@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1"
+    xmlns:qti="http://www.imsglobal.org/xsd/imsqti_metadata_v3p0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqtiv3p0_imscpv1p2_v1p0.xsd http://www.imsglobal.org/xsd/imsqti_metadata_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_metadatav3p0_v1p0.xsd"
+    identifier="uranus-package">
+  <metadata>
+    <schema>QTI Package</schema>
+    <schemaversion>3.0.0</schemaversion>
+  </metadata>
+  <organizations/>
+  <resources>
+    <resource identifier="uranus" type="imsqti_item_xmlv3p0" href="uranus.xml">
+      <metadata>
+        <qti:qtiMetadata>
+          <qti:timeDependent>false</qti:timeDependent>
+          <qti:composite>false</qti:composite>
+          <qti:interactionType>choiceInteraction</qti:interactionType>
+          <qti:feedbackType>none</qti:feedbackType>
+          <qti:solutionAvailable>true</qti:solutionAvailable>
+          <qti:scoringMode>responseprocessing</qti:scoringMode>
+          <qti:toolName>Hand written</qti:toolName>
+          <qti:toolVersion>1</qti:toolVersion>
+          <qti:toolVendor>Provatia</qti:toolVendor>
+        </qti:qtiMetadata>
+      </metadata>
+      <file href="uranus.xml"/>
+    </resource>
+  </resources>
+</manifest>

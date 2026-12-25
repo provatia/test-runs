@@ -1,0 +1,12 @@
+{
+  // Type-checks the sources, which the packages' tests import unbuilt, and
+  // their tests.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["es2024", "dom"],
+    "types": ["node"],
+    "noEmit": true,
+    "allowImportingTsExtensions": true
+  },
+  "include": ["src", "test"]
+}

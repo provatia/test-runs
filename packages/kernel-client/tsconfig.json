@@ -1,0 +1,15 @@
+{
+  // Type-checks the sources, scripts, tests, and Vitest configuration;
+  // tsconfig.build.json emits the sources.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["es2024", "dom"],
+    "types": ["node"],
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    // The declarations of openapi-typescript's dependency
+    // @redocly/openapi-core import packages it does not depend on.
+    "skipLibCheck": true
+  },
+  "include": ["src", "scripts", "test", "vitest.config.ts"]
+}

@@ -1,0 +1,152 @@
+{
+  "title": "The first group of Penalaran Umum closes 10 minutes after it starts, refusing an answer a second later, while the subtest goes on, and the answer given before counts",
+  "subject": {
+    "test": "../package/test.xml"
+  },
+  "session": {
+    "at": "2027-04-20T07:00:00+07:00",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2027-04-20T07:00:02+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-20T07:00:10+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "penalaran-umum",
+            "item": "PU-INDUKTIF-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-20T07:00:15+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-20T07:00:20+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-20T07:10:09+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "PU-INDUKTIF-02"
+        }
+      },
+      "expect": {
+        "test": {
+          "state": "interacting",
+          "remaining": {
+            "PU-INDUKTIF": 1,
+            "penalaran-umum": 1201
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-20T07:10:11+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "PU-INDUKTIF-04"
+        }
+      },
+      "expect": {
+        "test": {
+          "state": "interacting",
+          "remaining": {
+            "PU-INDUKTIF": 0,
+            "penalaran-umum": 1199
+          },
+          "items": {
+            "PU-INDUKTIF-01": {
+              "state": "closed"
+            },
+            "PU-INDUKTIF-04": {
+              "state": "closed"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-20T07:10:12+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      },
+      "expect": {
+        "rejected": true
+      }
+    },
+    {
+      "at": "2027-04-20T07:10:15+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "PU-DEDUKTIF-02"
+        }
+      },
+      "expect": {
+        "test": {
+          "state": "interacting",
+          "position": {
+            "testPart": "penalaran-umum",
+            "item": "PU-DEDUKTIF-02"
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-20T07:10:20+07:00",
+      "input": {
+        "type": "endTest"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "PU": {
+              "base": {
+                "float": 1
+              }
+            },
+            "SCORE": {
+              "base": {
+                "float": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

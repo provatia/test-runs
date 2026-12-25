@@ -1,0 +1,158 @@
+{
+  "title": "When the 30-minute maximum time of a test elapses while the candidate is at its fourth item, the session ends, the response held for that item is processed, every item session is closed, and the test outcomes are computed",
+  "features": ["T-2"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.2.2.2 Response Variable",
+      "quote": "it is important that the system is confident that the candidate intended to submit this value ... This is especially true if the candidate's attempt ended due to some external event, such as running out of time."
+    },
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.1 QTI Tests, T-2 Assessment Time Limits"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.9 Outcome Processing",
+      "quote": "The values of the test's outcome variables are always reset to their defaults prior to carrying out the instructions described by the outcome rules."
+    }
+  ],
+  "interpretations": ["INT-104"],
+  "scenarios": ["qti/test-processing#Test's maximum time elapsed"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "expect": {
+      "test": {
+        "remaining": {
+          "test-maximum": 1800
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "variables": {
+            "SCORE": {
+              "base": {
+                "float": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:10:00Z",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "I4"
+        }
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "I4"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:10:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:10:30Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:31:00Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "state": "closed",
+          "position": null,
+          "variables": {
+            "SCORE": {
+              "base": {
+                "float": 2
+              }
+            }
+          },
+          "items": {
+            "I1": {
+              "state": "closed"
+            },
+            "I2": {
+              "state": "closed"
+            },
+            "I3": {
+              "state": "closed"
+            },
+            "I4": {
+              "state": "closed",
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

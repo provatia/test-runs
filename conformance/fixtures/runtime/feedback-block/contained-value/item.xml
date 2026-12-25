@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="feedback-block-contained-value" title="Gas giants" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="identifier"/>
+  <qti-outcome-declaration identifier="FEEDBACK" cardinality="multiple" base-type="identifier"/>
+  <qti-item-body>
+    <qti-choice-interaction response-identifier="RESPONSE" max-choices="0">
+      <qti-prompt>Which planets are gas giants?</qti-prompt>
+      <qti-simple-choice identifier="Jupiter">Jupiter</qti-simple-choice>
+      <qti-simple-choice identifier="Mars">Mars</qti-simple-choice>
+      <qti-simple-choice identifier="Saturn">Saturn</qti-simple-choice>
+    </qti-choice-interaction>
+    <qti-feedback-block id="jupiter-note" outcome-identifier="FEEDBACK" identifier="Jupiter" show-hide="show">
+      <qti-content-body><p>Jupiter is a gas giant.</p></qti-content-body>
+    </qti-feedback-block>
+    <qti-feedback-block id="mars-note" outcome-identifier="FEEDBACK" identifier="Mars" show-hide="show">
+      <qti-content-body><p>Mars is a rocky planet.</p></qti-content-body>
+    </qti-feedback-block>
+    <qti-feedback-block id="saturn-note" outcome-identifier="FEEDBACK" identifier="Saturn" show-hide="hide">
+      <qti-content-body><p>You left out Saturn, a gas giant too.</p></qti-content-body>
+    </qti-feedback-block>
+  </qti-item-body>
+  <qti-response-processing>
+    <qti-set-outcome-value identifier="FEEDBACK">
+      <qti-variable identifier="RESPONSE"/>
+    </qti-set-outcome-value>
+  </qti-response-processing>
+</qti-assessment-item>

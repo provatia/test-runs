@@ -1,0 +1,28 @@
+{
+  "title": "Modal feedback in the item as presented after response processing is shown in a modal dialog",
+  "features": ["I-10", "Q-2"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-10 Modal Feedback",
+      "quote": "The qti-modal-feedback node is used for modal feedback to be presented to the candidate directly following response processing."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.6 Modal Feedback",
+      "quote": "Modal feedback is shown to the candidate directly following response processing."
+    }
+  ],
+  "scenarios": ["player/rendering#Modal feedback"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "text": "Review the units of your answer",
+        "modal": true
+      }
+    ]
+  }
+}

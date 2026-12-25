@@ -1,0 +1,34 @@
+{
+  "title": "Test feedback of a test part, shown at the end of the part, is shown",
+  "features": ["T-8"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.1 QTI Tests, T-8 Test Feedback in TestPart",
+      "quote": "Feedback provided to the candidate based on conditions set at the TestPart level."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.10 Test-level Feedback",
+      "quote": "Test feedback is shown to the candidate either directly following outcome processing (during the test) or at the end of the test-part or assessment-test as appropriate (referred to as atEnd)."
+    }
+  ],
+  "scenarios": ["player/rendering#Test feedback"],
+  "subject": {
+    "test": "test.xml",
+    "testFeedback": [
+      {
+        "access": "atEnd",
+        "outcome": "PART_ONE",
+        "identifier": "complete"
+      }
+    ]
+  },
+  "expect": {
+    "shown": [
+      {
+        "text": "Part 1 complete"
+      }
+    ]
+  }
+}

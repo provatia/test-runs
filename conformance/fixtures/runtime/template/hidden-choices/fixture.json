@@ -1,0 +1,602 @@
+{
+  "title": "Template processing takes the first qti-template-else-if whose condition holds, and the template variable it sets hides choices of seven interactions, so that a response naming one is rejected, while the text of a hidden hottext and the choices it does not hide stay",
+  "features": [
+    "I-3",
+    "I-5",
+    "Q-1",
+    "Q-2",
+    "Q-6",
+    "Q-8",
+    "Q-10",
+    "Q-11",
+    "Q-12"
+  ],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-3 Template Declaration"
+    },
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-5 Template Processing"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.149.2 \"qti-template-else-if\" Attribute Description",
+      "quote": "A qti-template-else-if part consists of an expression which must have an effective base-type of boolean and single cardinality. For more information about the runtime data model employed see Expressions (Section 2). It also contains a set of sub-rules. If the expression is true then the sub-rules are processed, otherwise they are skipped (including if the expression is NULL) and the following qti-template-else-if or qti-template-else parts (if any) are considered instead."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.7.1 Using Template Variables in an Item's Body",
+      "quote": "Finally, template variables can be used to control the visibility of choices in interactions."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.132.3 \"template-identifier\" Characteristic Description",
+      "quote": "When the associated interaction is part of an Item Template the value of the identified template variable is used to control the visibility of the choice. When a choice is hidden it is not selectable and its content is not visible to the candidate unless otherwise stated."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.132.4 \"show-hide\" Characteristic Description",
+      "quote": "If set to 'show' then the choice is hidden by default and shown only if the associated template variable matches, or contains, the identifier of the choice. If set to 'hide' then the choice is shown by default and hidden if the associated template variable matches, or contains, the choice's identifier."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.65.2 \"template-identifier\" Characteristic Description",
+      "quote": "The identifier of a template variable that must have a base-type of identifier and be either single of multiple cardinality."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.65.3 \"show-hide\" Characteristic Description",
+      "quote": "The show-hide characteristic determines how the visibility of the hot text choice is controlled."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.73.3 \"template-identifier\" Characteristic Description",
+      "quote": "The identifier of a template variable that must have a base-type of identifier and be either single of multiple cardinality."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.73.4 \"show-hide\" Characteristic Description",
+      "quote": "The showHide characteristic determines how the visibility of the choice is controlled."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.58.2 \"template-identifier\" Characteristic Description",
+      "quote": "The identifier of a template variable that must have a base-type of identifier and be either single of multiple cardinality."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.58.3 \"show-hide\" Characteristic Description",
+      "quote": "The show-hide characteristic determines how the visibility of the text is controlled."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.55.2 \"template-identifier\" Characteristic Description",
+      "quote": "The identifier of a template variable that must have a base-type of identifier and be either single of multiple cardinality."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.55.3 \"show-hide\" Characteristic Description",
+      "quote": "The show-hide characteristic determines how the visibility of the gap is controlled."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.56.2 \"template-identifier\" Characteristic Description",
+      "quote": "The identifier of a template variable that must have a base-type of identifier and be either single of multiple cardinality."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.56.3 \"show-hide\" Characteristic Description",
+      "quote": "The show-hide characteristic determines how the visibility of the image is controlled."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.7.2 \"template-identifier\" Characteristic Description",
+      "quote": "The identifier of a template variable that must have a base-type of identifier and be of either single or multiple cardinality."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.7.3 \"show-hide\" Characteristic Description",
+      "quote": "If set to hide then the hotspot is shown by default and hidden if the associated template variable matches, or contains, the hotspot's identifier."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.67.2 \"template-identifier\" Characteristic Description",
+      "quote": "The identifier of a template variable that must have a base-type of identifier and be of either single or multiple cardinality."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.67.3 \"show-hide\" Characteristic Description",
+      "quote": "The showHide attribute determins how the visbility of the choice is controlled."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.131.3 \"template-identifier\" Characteristic Description",
+      "quote": "The identifier of a template variable that must have a base-type of identifier and be either single of multiple cardinality."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.131.4 \"show-hide\" Characteristic Description",
+      "quote": "The show-hide characteristic determines how the visibility of the choice is controlled."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.65 HotText Class Description",
+      "quote": "When a hottext choice is hidden (by the value of an associated template variable) the content of the choice must still be presented to the candidate as if it were simply part of the surrounding material."
+    }
+  ],
+  "interpretations": ["INT-016"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "expect": {
+      "item": {
+        "state": "initial",
+        "variables": {
+          "MODE": {
+            "base": {
+              "integer": 2
+            }
+          },
+          "HIDDEN": {
+            "list": {
+              "identifier": [
+                "Pluto",
+                "Comet",
+                "Green",
+                "Icy",
+                "G2",
+                "Ring",
+                "Saturn",
+                "Summit",
+                "Edison"
+              ]
+            }
+          }
+        },
+        "presented": {
+          "venus": null,
+          "pluto": null,
+          "mars": {
+            "element": "qti-simple-choice",
+            "text": "Mars"
+          },
+          "saturn": {
+            "text": "Saturn"
+          },
+          "star": {
+            "element": "p",
+            "text": "The Sun outshone the comet."
+          }
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      },
+      "expect": {
+        "item": {
+          "state": "interacting",
+          "variables": {
+            "CHOICE": {
+              "base": null
+            },
+            "HOTTEXT": {
+              "base": null
+            },
+            "INLINE": {
+              "base": null
+            },
+            "GAPS": {
+              "list": null
+            },
+            "GRAPHIC_GAPS": {
+              "list": null
+            },
+            "HOTSPOT": {
+              "base": null
+            },
+            "ASSOCIATE": {
+              "list": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "CHOICE": {
+            "base": {
+              "identifier": "Venus"
+            }
+          }
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "item": {
+          "variables": {
+            "CHOICE": {
+              "base": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "CHOICE": {
+            "base": {
+              "identifier": "Pluto"
+            }
+          }
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "item": {
+          "variables": {
+            "CHOICE": {
+              "base": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "HOTTEXT": {
+            "base": {
+              "identifier": "Comet"
+            }
+          }
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "item": {
+          "variables": {
+            "HOTTEXT": {
+              "base": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "INLINE": {
+            "base": {
+              "identifier": "Green"
+            }
+          }
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "item": {
+          "variables": {
+            "INLINE": {
+              "base": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "GAPS": {
+            "list": {
+              "directedPair": [["Icy", "G1"]]
+            }
+          }
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "item": {
+          "variables": {
+            "GAPS": {
+              "list": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:35Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "GAPS": {
+            "list": {
+              "directedPair": [["Rocky", "G2"]]
+            }
+          }
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "item": {
+          "variables": {
+            "GAPS": {
+              "list": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:40Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "GRAPHIC_GAPS": {
+            "list": {
+              "directedPair": [["Ring", "Earth"]]
+            }
+          }
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "item": {
+          "variables": {
+            "GRAPHIC_GAPS": {
+              "list": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:45Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "GRAPHIC_GAPS": {
+            "list": {
+              "directedPair": [["Moon", "Saturn"]]
+            }
+          }
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "item": {
+          "variables": {
+            "GRAPHIC_GAPS": {
+              "list": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:50Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "HOTSPOT": {
+            "base": {
+              "identifier": "Summit"
+            }
+          }
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "item": {
+          "variables": {
+            "HOTSPOT": {
+              "base": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:55Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "ASSOCIATE": {
+            "list": {
+              "pair": [["Bell", "Edison"]]
+            }
+          }
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "item": {
+          "variables": {
+            "ASSOCIATE": {
+              "list": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:05Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "CHOICE": {
+            "base": {
+              "identifier": "Saturn"
+            }
+          }
+        }
+      },
+      "expect": {
+        "item": {
+          "variables": {
+            "CHOICE": {
+              "base": {
+                "identifier": "Saturn"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "CHOICE": {
+            "base": {
+              "identifier": "Mars"
+            }
+          },
+          "HOTTEXT": {
+            "base": {
+              "identifier": "Sun"
+            }
+          },
+          "INLINE": {
+            "base": {
+              "identifier": "Red"
+            }
+          },
+          "GAPS": {
+            "list": {
+              "directedPair": [["Rocky", "G1"]]
+            }
+          },
+          "GRAPHIC_GAPS": {
+            "list": {
+              "directedPair": [["Moon", "Earth"]]
+            }
+          },
+          "HOTSPOT": {
+            "base": {
+              "identifier": "Crater"
+            }
+          },
+          "ASSOCIATE": {
+            "list": {
+              "pair": [["Bell", "Telephone"]]
+            }
+          }
+        }
+      },
+      "expect": {
+        "item": {
+          "variables": {
+            "CHOICE": {
+              "base": {
+                "identifier": "Mars"
+              }
+            },
+            "HOTTEXT": {
+              "base": {
+                "identifier": "Sun"
+              }
+            },
+            "INLINE": {
+              "base": {
+                "identifier": "Red"
+              }
+            },
+            "GAPS": {
+              "list": {
+                "directedPair": [["Rocky", "G1"]]
+              }
+            },
+            "GRAPHIC_GAPS": {
+              "list": {
+                "directedPair": [["Moon", "Earth"]]
+              }
+            },
+            "HOTSPOT": {
+              "base": {
+                "identifier": "Crater"
+              }
+            },
+            "ASSOCIATE": {
+              "list": {
+                "pair": [["Bell", "Telephone"]]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:15Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "item": {
+          "state": "closed",
+          "variables": {
+            "CHOICE": {
+              "base": {
+                "identifier": "Mars"
+              }
+            },
+            "HOTTEXT": {
+              "base": {
+                "identifier": "Sun"
+              }
+            },
+            "INLINE": {
+              "base": {
+                "identifier": "Red"
+              }
+            },
+            "GAPS": {
+              "list": {
+                "directedPair": [["Rocky", "G1"]]
+              }
+            },
+            "GRAPHIC_GAPS": {
+              "list": {
+                "directedPair": [["Moon", "Earth"]]
+              }
+            },
+            "HOTSPOT": {
+              "base": {
+                "identifier": "Crater"
+              }
+            },
+            "ASSOCIATE": {
+              "list": {
+                "pair": [["Bell", "Telephone"]]
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "scenarios": ["qti/item-processing#Hidden hottext in a sentence"]
+}

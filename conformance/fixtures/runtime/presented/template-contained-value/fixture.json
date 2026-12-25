@@ -1,0 +1,58 @@
+{
+  "title": "A template block, and a template inline, keyed on a multiple template variable is shown when the variable contains its identifier and show-hide is show, or does not contain it and show-hide is hide, and hidden otherwise",
+  "features": ["I-3"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.145.1 \"template-identifier\" Characteristic Description",
+      "quote": "The identifier of a template variable that must have a base-type of identifier and be of either single or multiple cardinality."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.145.2 \"show-hide\" Characteristic Description",
+      "quote": "The show-hide characteristic determines how the visibility of the qti-template-block is controlled in the same way as in the qti-feedback-block."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.155.2 \"show-hide\" Characteristic Description",
+      "quote": "The show-hide characteristic determines how the visibility of the content is controlled in the same way as in the qti-template-block."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.49.3 \"show-hide\" Characteristic Description",
+      "quote": "If set to show then the feedback is hidden by default and shown only if the associated outcome variable matches, or contains, the value of the identifier characteristic. If set to hide then the feedback is shown by default and hidden if the associated outcome variable matches, or contains, the value of the identifier characteristic."
+    }
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "expect": {
+      "item": {
+        "presented": {
+          "block-moons": {
+            "text": "Mars has two moons."
+          },
+          "block-size": null,
+          "block-no-year": null,
+          "block-no-size": {
+            "text": "Look up its size."
+          },
+          "sentence": {
+            "text": "Mars, whose year lasts 687 days, is red and dusty."
+          }
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    }
+  ]
+}

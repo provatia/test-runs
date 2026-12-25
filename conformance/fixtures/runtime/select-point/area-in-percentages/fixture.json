@@ -1,0 +1,91 @@
+{
+  "title": "An area mapping in percentages of an image whose item declares no size takes the size of its file, 300 by 200 pixels: a circle 50% across and down with a radius of 10%, of the shorter side, is 20 pixels round the centre and misses a point 22 pixels below it, which a radius of 15% holds",
+  "features": ["Q-18", "I-9b"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.4 QTI 3.0 Interactions, Q-18 Selection Point Interaction"
+    },
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-9b Response Processing: Fixed-Template"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.9 \"Coords\" Class Description",
+      "quote": "When the radius value is a percentage value, user agents should calculate the final radius value based on the associated object's width and height."
+    },
+    {
+      "document": "QTI 3 standard response processing templates",
+      "section": "map_response_point.xml"
+    }
+  ],
+  "interpretations": ["INT-061"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      },
+      "expect": {
+        "item": {
+          "state": "interacting",
+          "variables": {
+            "RESPONSE": {
+              "base": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "point": [150, 122]
+            }
+          }
+        }
+      },
+      "expect": {
+        "item": {
+          "variables": {
+            "RESPONSE": {
+              "base": {
+                "point": [150, 122]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "item": {
+          "state": "closed",
+          "variables": {
+            "SCORE": {
+              "base": {
+                "float": 0.25
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

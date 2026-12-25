@@ -1,0 +1,175 @@
+{
+  "title": "After an item's last attempt its feedback is shown where show-feedback is true, and withheld where show-feedback has its default, and nothing of it is presented where allow-review is false",
+  "features": ["S-1"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.19.2 \"show-feedback\" Characteristic Description",
+      "quote": "This constraint affects the visibility of feedback after the end of the last attempt. If it is 'false' then feedback is not shown. This includes both Modal Feedback and Integrated Feedback even if the candidate has access to the review state. The default is 'false'."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.19.3 \"allow-review\" Characteristic Description",
+      "quote": "If set to 'true' the item session is allowed to enter the review state during which the candidate can review the qti-item-body along with the responses they gave, but cannot update or resubmit them."
+    }
+  ],
+  "interpretations": ["INT-024"],
+  "scenarios": [
+    "qti/test-processing#Feedback after the last attempt",
+    "qti/test-processing#Review not allowed"
+  ],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "Mars"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "I1": {
+              "state": "closed",
+              "presented": {
+                "prompt": {
+                  "element": "qti-prompt"
+                }
+              },
+              "feedback": [
+                {
+                  "element": "qti-modal-feedback",
+                  "outcome": "FEEDBACK",
+                  "identifier": "correct",
+                  "showHide": "show"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "I2"
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "Mars"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:35Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "I2": {
+              "state": "closed",
+              "feedback": [],
+              "presented": {
+                "prompt": null,
+                "correct-note": null
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:40Z",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "I3"
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:45Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:50Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "Mars"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:55Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "I3": {
+              "state": "closed",
+              "feedback": [],
+              "presented": {
+                "prompt": {
+                  "element": "qti-prompt"
+                },
+                "correct-note": null
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

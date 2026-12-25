@@ -1,0 +1,5 @@
+<qti-assessment-stimulus xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="red-planet" title="The red planet">
+  <qti-stimulus-body>
+    <p>Mars is the fourth planet from the Sun.</p>
+  </qti-stimulus-body>
+</qti-assessment-stimulus>

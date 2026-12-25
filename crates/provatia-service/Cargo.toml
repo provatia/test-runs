@@ -1,0 +1,43 @@
+[package]
+name = "provatia-service"
+description = "What the Provatia kernel, LTI tool, and assessment platform share as services."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+aws-lc-rs.workspace = true
+axum = { workspace = true, features = ["matched-path"] }
+base64.workspace = true
+getrandom.workspace = true
+hyper = { workspace = true, features = ["http1", "server"] }
+hyper-util = { workspace = true, features = ["service", "tokio"] }
+opentelemetry = { workspace = true, features = ["metrics"] }
+opentelemetry-http.workspace = true
+opentelemetry-otlp.workspace = true
+opentelemetry_sdk.workspace = true
+reqwest = { workspace = true, features = ["blocking"] }
+serde_json.workspace = true
+sha2.workspace = true
+sqlx = { workspace = true, features = ["migrate"] }
+thiserror.workspace = true
+time = { workspace = true, features = ["formatting"] }
+tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tower-http = { workspace = true, features = ["fs", "set-header"] }
+uuid = { workspace = true, features = ["v4"] }
+
+[features]
+# Keeps the records written, besides writing them, for the tests that read
+# them through `provatia-service-testing`.
+capture = []
+
+[dev-dependencies]
+provatia-service-testing.workspace = true
+time = { workspace = true, features = ["parsing"] }
+tokio = { workspace = true, features = ["io-util", "process", "test-util"] }
+tower = { workspace = true, features = ["util"] }
+
+[lints]
+workspace = true

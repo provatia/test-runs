@@ -1,0 +1,23 @@
+/*
+ * What happened, or with `data-tone="error"` why something was refused, in
+ * place among the things it is about.
+ */
+.provatia-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--provatia-semantic-space-gap-small);
+  padding-block: var(--provatia-semantic-space-inset-control);
+  padding-inline: var(--provatia-semantic-space-inset-control-wide);
+  border: var(--provatia-semantic-size-border-default) solid
+    var(--provatia-semantic-color-border-subtle);
+  border-radius: var(--provatia-semantic-radius-control);
+  background: var(--provatia-semantic-color-surface-sunken);
+  color: var(--provatia-semantic-color-text-default);
+}
+
+.provatia-notice[data-tone="error"] {
+  border-color: var(--provatia-semantic-color-status-error);
+  background: var(--provatia-semantic-color-surface-default);
+  color: var(--provatia-semantic-color-status-error);
+}

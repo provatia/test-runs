@@ -1,0 +1,2081 @@
+{
+  "title": "Each trait of a spoken or a written answer is marked, an answer without a point for its content or its form scores nothing, a question of two skills adds its points to both, each right part of an answer scores and a wrong option or word takes one back, never below 0, and the overall score and those of the four skills convert by the table the package carries",
+  "subject": {
+    "test": "../package/test.xml"
+  },
+  "session": {
+    "at": "2027-04-10T09:00:00+07:00",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2027-04-10T09:00:01+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:02+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "file": {
+                "data": "UklGRg==",
+                "mime": "audio/wav",
+                "name": "answer.wav"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:03+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "speaking-and-writing",
+            "item": "READ_ALOUD-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:04+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:05+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "file": {
+                "data": "UklGRg==",
+                "mime": "audio/wav",
+                "name": "answer.wav"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:06+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:07+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:08+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:09+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:10+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:11+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:12+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:13+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "file": {
+                "data": "UklGRg==",
+                "mime": "audio/wav",
+                "name": "answer.wav"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:14+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:15+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:16+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "file": {
+                "data": "UklGRg==",
+                "mime": "audio/wav",
+                "name": "answer.wav"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:17+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:18+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:19+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:20+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:21+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:22+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:23+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:24+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:25+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:26+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:27+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "file": {
+                "data": "UklGRg==",
+                "mime": "audio/wav",
+                "name": "answer.wav"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:28+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:29+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:30+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:31+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:32+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:33+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:34+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "file": {
+                "data": "UklGRg==",
+                "mime": "audio/wav",
+                "name": "answer.wav"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:35+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:36+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:37+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:38+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "file": {
+                "data": "UklGRg==",
+                "mime": "audio/wav",
+                "name": "answer.wav"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:39+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:40+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:41+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:42+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:43+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:44+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:45+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "file": {
+                "data": "UklGRg==",
+                "mime": "audio/wav",
+                "name": "answer.wav"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:46+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:47+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:48+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:49+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "file": {
+                "data": "UklGRg==",
+                "mime": "audio/wav",
+                "name": "answer.wav"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:50+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:51+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:52+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:53+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "string": "Libraries change with the people who use them."
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:54+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:55+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:56+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "string": "Libraries."
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:57+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:58+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:59+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "string": "Cities should keep their libraries open."
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:00+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "reading",
+            "item": "DROPDOWN-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:01+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:02+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "G1": {
+            "base": {
+              "identifier": "B"
+            }
+          },
+          "G2": {
+            "base": {
+              "identifier": "C"
+            }
+          },
+          "G3": {
+            "base": {
+              "identifier": "D"
+            }
+          },
+          "G4": {
+            "base": {
+              "identifier": "D"
+            }
+          },
+          "G5": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:03+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:04+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:05+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:06+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:07+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:08+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:09+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "identifier": ["B", "D", "A"]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:10+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:11+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:12+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "identifier": ["A", "B"]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:13+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:14+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:15+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "identifier": ["D", "B", "E", "C", "A"]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:16+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:17+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:18+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:19+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [
+                ["W4", "G1"],
+                ["W6", "G2"],
+                ["W5", "G3"],
+                ["W8", "G4"],
+                ["W2", "G5"]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:20+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:21+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:22+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:23+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:24+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:25+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:26+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:27+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:28+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "E"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:29+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "listening",
+            "item": "SUMMARIZE_SPOKEN-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:30+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:31+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "string": "The speaker describes a village library."
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:32+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:33+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:34+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "identifier": ["A", "E"]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:35+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:36+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:37+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:38+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "G1": {
+            "base": {
+              "string": "borrow"
+            }
+          },
+          "G2": {
+            "base": {
+              "string": "livly"
+            }
+          },
+          "G3": {
+            "base": {
+              "string": "built"
+            }
+          },
+          "G5": {
+            "base": {
+              "string": "belongs"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:39+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:40+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:41+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:42+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:43+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:44+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:45+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:46+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:47+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:48+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:49+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:50+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:51+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:52+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:53+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "identifier": ["W9", "W13", "W26", "W38", "W1"]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:54+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:55+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:56+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:57+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "string": "volunteers mend damaged book on Saturday morning"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:58+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "OVERALL": {
+              "base": {
+                "float": 29
+              }
+            }
+          },
+          "items": {
+            "READ_ALOUD-01": {
+              "awaitingExternalScore": [
+                {
+                  "outcome": "CONTENT",
+                  "kind": "externalMachine"
+                },
+                {
+                  "outcome": "PRONUNCIATION",
+                  "kind": "externalMachine"
+                },
+                {
+                  "outcome": "ORAL_FLUENCY",
+                  "kind": "externalMachine"
+                }
+              ]
+            },
+            "REPEAT_SENTENCE-01": {
+              "awaitingExternalScore": [
+                {
+                  "outcome": "CONTENT",
+                  "kind": "externalMachine"
+                },
+                {
+                  "outcome": "PRONUNCIATION",
+                  "kind": "externalMachine"
+                },
+                {
+                  "outcome": "ORAL_FLUENCY",
+                  "kind": "externalMachine"
+                }
+              ]
+            },
+            "REPEAT_SENTENCE-02": {
+              "awaitingExternalScore": [
+                {
+                  "outcome": "CONTENT",
+                  "kind": "externalMachine"
+                },
+                {
+                  "outcome": "PRONUNCIATION",
+                  "kind": "externalMachine"
+                },
+                {
+                  "outcome": "ORAL_FLUENCY",
+                  "kind": "externalMachine"
+                }
+              ]
+            },
+            "DESCRIBE_IMAGE-01": {
+              "awaitingExternalScore": [
+                {
+                  "outcome": "CONTENT",
+                  "kind": "externalMachine"
+                },
+                {
+                  "outcome": "PRONUNCIATION",
+                  "kind": "externalMachine"
+                },
+                {
+                  "outcome": "ORAL_FLUENCY",
+                  "kind": "externalMachine"
+                }
+              ]
+            },
+            "RETELL_LECTURE-01": {
+              "awaitingExternalScore": [
+                {
+                  "outcome": "CONTENT",
+                  "kind": "externalMachine"
+                },
+                {
+                  "outcome": "PRONUNCIATION",
+                  "kind": "externalMachine"
+                },
+                {
+                  "outcome": "ORAL_FLUENCY",
+                  "kind": "externalMachine"
+                }
+              ]
+            },
+            "SHORT_QUESTION-01": {
+              "awaitingExternalScore": [
+                {
+                  "outcome": "VOCABULARY",
+                  "kind": "externalMachine"
+                }
+              ]
+            },
+            "GROUP_DISCUSSION-01": {
+              "awaitingExternalScore": [
+                {
+                  "outcome": "CONTENT",
+                  "kind": "externalMachine"
+                },
+                {
+                  "outcome": "PRONUNCIATION",
+                  "kind": "externalMachine"
+                },
+                {
+                  "outcome": "ORAL_FLUENCY",
+                  "kind": "externalMachine"
+                }
+              ]
+            },
+            "SITUATION-01": {
+              "awaitingExternalScore": [
+                {
+                  "outcome": "CONTENT",
+                  "kind": "externalMachine"
+                },
+                {
+                  "outcome": "PRONUNCIATION",
+                  "kind": "externalMachine"
+                },
+                {
+                  "outcome": "ORAL_FLUENCY",
+                  "kind": "externalMachine"
+                }
+              ]
+            },
+            "SUMMARIZE_TEXT-01": {
+              "awaitingExternalScore": [
+                {
+                  "outcome": "CONTENT",
+                  "kind": "externalMachine"
+                },
+                {
+                  "outcome": "FORM",
+                  "kind": "externalMachine"
+                },
+                {
+                  "outcome": "GRAMMAR",
+                  "kind": "externalMachine"
+                },
+                {
+                  "outcome": "VOCABULARY",
+                  "kind": "externalMachine"
+                }
+              ]
+            },
+            "SUMMARIZE_TEXT-02": {
+              "awaitingExternalScore": [
+                {
+                  "outcome": "CONTENT",
+                  "kind": "externalMachine"
+                },
+                {
+                  "outcome": "FORM",
+                  "kind": "externalMachine"
+                },
+                {
+                  "outcome": "GRAMMAR",
+                  "kind": "externalMachine"
+                },
+                {
+                  "outcome": "VOCABULARY",
+                  "kind": "externalMachine"
+                }
+              ]
+            },
+            "ESSAY-01": {
+              "awaitingExternalScore": [
+                {
+                  "outcome": "CONTENT",
+                  "kind": "externalMachine"
+                },
+                {
+                  "outcome": "FORM",
+                  "kind": "externalMachine"
+                },
+                {
+                  "outcome": "DEVELOPMENT",
+                  "kind": "externalMachine"
+                },
+                {
+                  "outcome": "GRAMMAR",
+                  "kind": "externalMachine"
+                },
+                {
+                  "outcome": "LINGUISTIC_RANGE",
+                  "kind": "externalMachine"
+                },
+                {
+                  "outcome": "VOCABULARY_RANGE",
+                  "kind": "externalMachine"
+                },
+                {
+                  "outcome": "SPELLING",
+                  "kind": "externalMachine"
+                }
+              ]
+            },
+            "SUMMARIZE_SPOKEN-01": {
+              "awaitingExternalScore": [
+                {
+                  "outcome": "CONTENT",
+                  "kind": "externalMachine"
+                },
+                {
+                  "outcome": "FORM",
+                  "kind": "externalMachine"
+                },
+                {
+                  "outcome": "GRAMMAR",
+                  "kind": "externalMachine"
+                },
+                {
+                  "outcome": "VOCABULARY",
+                  "kind": "externalMachine"
+                },
+                {
+                  "outcome": "SPELLING",
+                  "kind": "externalMachine"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:01:58+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "READ_ALOUD-01",
+        "outcome": "CONTENT",
+        "value": {
+          "base": {
+            "float": 4
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:01:59+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "READ_ALOUD-01",
+        "outcome": "PRONUNCIATION",
+        "value": {
+          "base": {
+            "float": 3
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:00+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "READ_ALOUD-01",
+        "outcome": "ORAL_FLUENCY",
+        "value": {
+          "base": {
+            "float": 5
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:01+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "REPEAT_SENTENCE-01",
+        "outcome": "CONTENT",
+        "value": {
+          "base": {
+            "float": 2
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:02+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "REPEAT_SENTENCE-01",
+        "outcome": "PRONUNCIATION",
+        "value": {
+          "base": {
+            "float": 4
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:03+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "REPEAT_SENTENCE-01",
+        "outcome": "ORAL_FLUENCY",
+        "value": {
+          "base": {
+            "float": 3
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:04+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "REPEAT_SENTENCE-02",
+        "outcome": "CONTENT",
+        "value": {
+          "base": {
+            "float": 0
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:05+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "REPEAT_SENTENCE-02",
+        "outcome": "PRONUNCIATION",
+        "value": {
+          "base": {
+            "float": 5
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:06+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "REPEAT_SENTENCE-02",
+        "outcome": "ORAL_FLUENCY",
+        "value": {
+          "base": {
+            "float": 4
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:07+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "DESCRIBE_IMAGE-01",
+        "outcome": "CONTENT",
+        "value": {
+          "base": {
+            "float": 5
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:08+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "DESCRIBE_IMAGE-01",
+        "outcome": "PRONUNCIATION",
+        "value": {
+          "base": {
+            "float": 4
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:09+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "DESCRIBE_IMAGE-01",
+        "outcome": "ORAL_FLUENCY",
+        "value": {
+          "base": {
+            "float": 4
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:10+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "RETELL_LECTURE-01",
+        "outcome": "CONTENT",
+        "value": {
+          "base": {
+            "float": 4
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:11+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "RETELL_LECTURE-01",
+        "outcome": "PRONUNCIATION",
+        "value": {
+          "base": {
+            "float": 3
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:12+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "RETELL_LECTURE-01",
+        "outcome": "ORAL_FLUENCY",
+        "value": {
+          "base": {
+            "float": 3
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:13+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "SHORT_QUESTION-01",
+        "outcome": "VOCABULARY",
+        "value": {
+          "base": {
+            "float": 1
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:14+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "GROUP_DISCUSSION-01",
+        "outcome": "CONTENT",
+        "value": {
+          "base": {
+            "float": 5
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:15+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "GROUP_DISCUSSION-01",
+        "outcome": "PRONUNCIATION",
+        "value": {
+          "base": {
+            "float": 4
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:16+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "GROUP_DISCUSSION-01",
+        "outcome": "ORAL_FLUENCY",
+        "value": {
+          "base": {
+            "float": 3
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:17+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "SITUATION-01",
+        "outcome": "CONTENT",
+        "value": {
+          "base": {
+            "float": 3
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:18+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "SITUATION-01",
+        "outcome": "PRONUNCIATION",
+        "value": {
+          "base": {
+            "float": 4
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:19+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "SITUATION-01",
+        "outcome": "ORAL_FLUENCY",
+        "value": {
+          "base": {
+            "float": 4
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:20+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "SUMMARIZE_TEXT-01",
+        "outcome": "CONTENT",
+        "value": {
+          "base": {
+            "float": 3
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:21+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "SUMMARIZE_TEXT-01",
+        "outcome": "FORM",
+        "value": {
+          "base": {
+            "float": 1
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:22+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "SUMMARIZE_TEXT-01",
+        "outcome": "GRAMMAR",
+        "value": {
+          "base": {
+            "float": 2
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:23+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "SUMMARIZE_TEXT-01",
+        "outcome": "VOCABULARY",
+        "value": {
+          "base": {
+            "float": 1
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:24+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "SUMMARIZE_TEXT-02",
+        "outcome": "CONTENT",
+        "value": {
+          "base": {
+            "float": 4
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:25+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "SUMMARIZE_TEXT-02",
+        "outcome": "FORM",
+        "value": {
+          "base": {
+            "float": 0
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:26+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "SUMMARIZE_TEXT-02",
+        "outcome": "GRAMMAR",
+        "value": {
+          "base": {
+            "float": 2
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:27+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "SUMMARIZE_TEXT-02",
+        "outcome": "VOCABULARY",
+        "value": {
+          "base": {
+            "float": 2
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:28+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "ESSAY-01",
+        "outcome": "CONTENT",
+        "value": {
+          "base": {
+            "float": 5
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:29+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "ESSAY-01",
+        "outcome": "FORM",
+        "value": {
+          "base": {
+            "float": 2
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:30+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "ESSAY-01",
+        "outcome": "DEVELOPMENT",
+        "value": {
+          "base": {
+            "float": 4
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:31+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "ESSAY-01",
+        "outcome": "GRAMMAR",
+        "value": {
+          "base": {
+            "float": 2
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:32+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "ESSAY-01",
+        "outcome": "LINGUISTIC_RANGE",
+        "value": {
+          "base": {
+            "float": 5
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:33+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "ESSAY-01",
+        "outcome": "VOCABULARY_RANGE",
+        "value": {
+          "base": {
+            "float": 2
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:34+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "ESSAY-01",
+        "outcome": "SPELLING",
+        "value": {
+          "base": {
+            "float": 1
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:35+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "SUMMARIZE_SPOKEN-01",
+        "outcome": "CONTENT",
+        "value": {
+          "base": {
+            "float": 3
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:36+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "SUMMARIZE_SPOKEN-01",
+        "outcome": "FORM",
+        "value": {
+          "base": {
+            "float": 2
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:37+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "SUMMARIZE_SPOKEN-01",
+        "outcome": "GRAMMAR",
+        "value": {
+          "base": {
+            "float": 1
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:38+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "SUMMARIZE_SPOKEN-01",
+        "outcome": "VOCABULARY",
+        "value": {
+          "base": {
+            "float": 2
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:39+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "SUMMARIZE_SPOKEN-01",
+        "outcome": "SPELLING",
+        "value": {
+          "base": {
+            "float": 2
+          }
+        }
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "READING": {
+              "base": {
+                "float": 24
+              }
+            },
+            "READING_SCALED": {
+              "base": {
+                "float": 30
+              }
+            },
+            "LISTENING": {
+              "base": {
+                "float": 58
+              }
+            },
+            "LISTENING_SCALED": {
+              "base": {
+                "float": 25
+              }
+            },
+            "SPEAKING": {
+              "base": {
+                "float": 67
+              }
+            },
+            "SPEAKING_SCALED": {
+              "base": {
+                "float": 20
+              }
+            },
+            "WRITING": {
+              "base": {
+                "float": 43
+              }
+            },
+            "WRITING_SCALED": {
+              "base": {
+                "float": 50
+              }
+            },
+            "OVERALL": {
+              "base": {
+                "float": 135
+              }
+            },
+            "OVERALL_SCALED": {
+              "base": {
+                "float": 25
+              }
+            },
+            "SCORE": {
+              "base": {
+                "float": 25
+              }
+            },
+            "READ_ALOUD": {
+              "base": {
+                "float": 12
+              }
+            },
+            "REPEAT_SENTENCE": {
+              "base": {
+                "float": 9
+              }
+            },
+            "DESCRIBE_IMAGE": {
+              "base": {
+                "float": 13
+              }
+            },
+            "RETELL_LECTURE": {
+              "base": {
+                "float": 10
+              }
+            },
+            "GROUP_DISCUSSION": {
+              "base": {
+                "float": 12
+              }
+            },
+            "SITUATION": {
+              "base": {
+                "float": 11
+              }
+            },
+            "SUMMARIZE_TEXT": {
+              "base": {
+                "float": 7
+              }
+            },
+            "ESSAY": {
+              "base": {
+                "float": 21
+              }
+            },
+            "SUMMARIZE_SPOKEN": {
+              "base": {
+                "float": 10
+              }
+            }
+          },
+          "items": {
+            "DROPDOWN-01": {
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 4
+                  }
+                }
+              }
+            },
+            "READING_SEVERAL-01": {
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 1
+                  }
+                }
+              }
+            },
+            "READING_SEVERAL-02": {
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 0
+                  }
+                }
+              }
+            },
+            "REORDER-01": {
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 2
+                  }
+                }
+              }
+            },
+            "WORD_BANK-01": {
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 5
+                  }
+                }
+              }
+            },
+            "READING_ONE-01": {
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 1
+                  }
+                }
+              }
+            },
+            "READING_ONE-02": {
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 0
+                  }
+                }
+              }
+            },
+            "LISTENING_SEVERAL-01": {
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 2
+                  }
+                }
+              }
+            },
+            "TYPED_BLANKS-01": {
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 3
+                  }
+                }
+              }
+            },
+            "CORRECT_SUMMARY-01": {
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 1
+                  }
+                }
+              }
+            },
+            "LISTENING_ONE-01": {
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 1
+                  }
+                }
+              }
+            },
+            "MISSING_WORD-01": {
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 1
+                  }
+                }
+              }
+            },
+            "WRONG_WORDS-01": {
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 3
+                  }
+                }
+              }
+            },
+            "DICTATION-01": {
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 5
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

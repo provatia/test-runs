@@ -1,0 +1,298 @@
+//! The variables of an item: those it declares and the built-in ones, against
+//! which its expressions and those of a test that refers to it are checked.
+
+use std::collections::{HashMap, HashSet};
+
+use crate::content::BodyPart;
+use crate::content_inspection::ValueType;
+use crate::diagnostics::Location;
+use crate::item::AssessmentItem;
+use crate::simple_types::Identifier;
+use crate::validate::expressions::{Resolution, Scope};
+use crate::validate::{DeclarationRules, Report, Unique, Variable, VariableKind};
+use crate::variables::{BaseType, Cardinality};
+
+/// The built-in variables of an item: `QTI_CONTEXT` (QTI 3.0.1 information
+/// model, section 2.2.2.1), `numAttempts` and `duration` (section 2.2.2.2),
+/// and `completionStatus` (section 2.2.2.3).
+static BUILT_IN: [(&str, Variable); 4] = [
+    (
+        "QTI_CONTEXT",
+        Variable::built_in(VariableKind::Context, Cardinality::Record, None),
+    ),
+    (
+        "numAttempts",
+        Variable::built_in(
+            VariableKind::Response,
+            Cardinality::Single,
+            Some(BaseType::Integer),
+        ),
+    ),
+    (
+        "duration",
+        Variable::built_in(
+            VariableKind::Response,
+            Cardinality::Single,
+            Some(BaseType::Duration),
+        ),
+    ),
+    (
+        "completionStatus",
+        Variable::built_in(
+            VariableKind::Outcome,
+            Cardinality::Single,
+            Some(BaseType::Identifier),
+        ),
+    ),
+];
+
+/// The rules of an item's declarations: it must not declare the built-in
+/// session variables (QTI 3.0.1 information model, section 2.2.2), and the
+/// outcomes `SCORE` and `MAXSCORE` are floats and `PASSED` a boolean
+/// (section 2.2.2.3).
+const DECLARATION_RULES: DeclarationRules = DeclarationRules {
+    document: "an item",
+    implicit: &["numAttempts", "duration", "completionStatus"],
+    fixed: &[
+        ("SCORE", BaseType::Float),
+        ("MAXSCORE", BaseType::Float),
+        ("PASSED", BaseType::Boolean),
+    ],
+};
+
+/// The variables of an item: those it declares, and the built-in ones.
+pub(in crate::validate) struct ItemVariables<'m> {
+    declared: HashMap<&'m str, Variable>,
+    /// Whether the item is time-dependent, and so may read `duration`.
+    time_dependent: bool,
+    /// The response variables bound to an interaction whose image anchors
+    /// the percentages of their areas: a graphic interaction, or a position
+    /// object interaction of a stage.
+    anchored: HashSet<&'m str>,
+}
+
+impl<'m> ItemVariables<'m> {
+    /// The variables `item` declares, reporting an identifier declared
+    /// twice, since all of an item's variables share one namespace (QTI
+    /// 3.0.1 information model, section 4.5.1, of the outcome declaration's
+    /// identifier), and a built-in session variable declared.
+    pub(super) fn declared_by(report: &mut Report<'_>, item: &'m AssessmentItem) -> Self {
+        let mut unique = Unique::new("among the item's variables");
+        let mut declared: HashMap<&'m str, Variable> = BUILT_IN.iter().copied().collect();
+        for (identifier, variable) in declarations(item) {
+            DECLARATION_RULES.declare(report, &mut unique, &mut declared, identifier, variable);
+        }
+        Self {
+            declared,
+            time_dependent: *item.time_dependent.value(),
+            anchored: anchored_responses(item),
+        }
+    }
+
+    /// The variable the item declares as `name`, or a built-in one.
+    pub(in crate::validate) fn get(&self, name: &str) -> Option<&Variable> {
+        self.declared.get(name)
+    }
+}
+
+impl Scope for ItemVariables<'_> {
+    const DOCUMENT: &'static str = "item";
+
+    fn resolve(&self, identifier: &Identifier) -> Resolution<'_> {
+        resolution(
+            identifier.as_str(),
+            self.get(identifier.as_str()),
+            self.time_dependent,
+        )
+    }
+
+    fn anchored(&self, identifier: &Identifier) -> bool {
+        self.anchored.contains(identifier.as_str())
+    }
+
+    /// An item holds no section; the expressions that name one are those
+    /// of outcome processing, which an item does not have.
+    fn section(&self, _: &mut Report<'_>, _: &str, _: &Identifier, _: &Location) {}
+}
+
+/// The variables of an item, as a test that refers to it reads them: what
+/// [`AssessmentTest::read_tree_with_documents`] needs of the item, so that
+/// a caller reading a test of many items need not hold each whole.
+///
+/// [`AssessmentTest::read_tree_with_documents`]: crate::AssessmentTest::read_tree_with_documents
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeclaredVariables {
+    /// The variables the item declares, in the order of their identifiers.
+    declared: Box<[(Identifier, Variable)]>,
+    /// Whether the item is time-dependent, and so `duration` may be read.
+    time_dependent: bool,
+}
+
+impl DeclaredVariables {
+    /// The variables of `item`.
+    #[must_use]
+    pub fn of(item: &AssessmentItem) -> Self {
+        let mut declared: Vec<(Identifier, Variable)> = declarations(item)
+            .map(|(identifier, variable)| (identifier.clone(), variable))
+            .collect();
+        declared.sort_by(|(left, _), (right, _)| left.cmp(right));
+        Self {
+            declared: declared.into(),
+            time_dependent: *item.time_dependent.value(),
+        }
+    }
+
+    /// The number of variables the item declares.
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.declared.len()
+    }
+
+    /// Whether the item declares no variable.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.declared.is_empty()
+    }
+
+    /// The variable the item declares as `name`, or a built-in one.
+    pub(in crate::validate) fn get(&self, name: &str) -> Option<&Variable> {
+        let built_in = BUILT_IN.iter().find(|(built_in, _)| *built_in == name);
+        built_in.map(|(_, variable)| variable).or_else(|| {
+            let found = self
+                .declared
+                .binary_search_by(|(identifier, _)| identifier.as_str().cmp(name));
+            self.declared.get(found.ok()?).map(|(_, variable)| variable)
+        })
+    }
+
+    /// The type of the variable `identifier`, or `None` for none of the
+    /// item's.
+    pub(crate) fn value_type(&self, identifier: &Identifier) -> Option<ValueType> {
+        let variable = self.get(identifier.as_str())?;
+        Some(ValueType {
+            cardinality: Some(variable.cardinality),
+            base_type: variable.base_type,
+        })
+    }
+
+    /// What `name` names among the item's variables.
+    pub(in crate::validate) fn resolve(&self, name: &str) -> Resolution<'_> {
+        resolution(name, self.get(name), self.time_dependent)
+    }
+}
+
+/// What `name` names in an item, where `variable` is its variable of that
+/// name. The built-in `duration` of an item that is not time-dependent is
+/// forbidden: "The value of duration for items that are not time dependent
+/// must not be used in any item or test-level expression" (QTI 3.0.1
+/// information model, section 2.2.2.2).
+fn resolution<'v>(
+    name: &str,
+    variable: Option<&'v Variable>,
+    time_dependent: bool,
+) -> Resolution<'v> {
+    if name == "duration" && !time_dependent {
+        return Resolution::Forbidden(
+            "which an item that is not time-dependent must not use (QTI 3.0.1 information \
+             model, section 2.2.2.2)",
+        );
+    }
+    variable.map_or(Resolution::Undeclared, Resolution::Declared)
+}
+
+/// Each variable `item` declares, by its identifier.
+fn declarations(item: &AssessmentItem) -> impl Iterator<Item = (&Identifier, Variable)> {
+    let context = item.context_declarations.iter();
+    let response = item.response_declarations.iter();
+    let outcome = item.outcome_declarations.iter();
+    let template = item.template_declarations.iter();
+    context
+        .map(|declared| (&declared.identifier, Variable::context(declared)))
+        .chain(response.map(|declared| (&declared.identifier, Variable::response(declared))))
+        .chain(outcome.map(|declared| (&declared.identifier, Variable::outcome(declared))))
+        .chain(template.map(|declared| (&declared.identifier, Variable::template(declared))))
+}
+
+/// The response variables of `item` bound to an interaction whose image
+/// anchors the percentages of their areas: a hotspot, select point,
+/// graphic order, graphic associate, or graphic gap match interaction, or a
+/// position object interaction of a stage.
+fn anchored_responses(item: &AssessmentItem) -> HashSet<&str> {
+    let mut anchored = HashSet::new();
+    if let Some(body) = &item.item_body {
+        body.visit(|part| {
+            let response = match part {
+                BodyPart::HotspotInteraction(interaction) => &interaction.response_identifier,
+                BodyPart::SelectPointInteraction(interaction) => &interaction.response_identifier,
+                BodyPart::GraphicOrderInteraction(interaction) => &interaction.response_identifier,
+                BodyPart::GraphicAssociateInteraction(interaction) => {
+                    &interaction.response_identifier
+                }
+                BodyPart::GraphicGapMatchInteraction(interaction) => {
+                    &interaction.response_identifier
+                }
+                BodyPart::PositionObjectStage(stage) => {
+                    anchored.extend(
+                        stage
+                            .interactions
+                            .iter()
+                            .map(|interaction| interaction.response_identifier.as_str()),
+                    );
+                    return;
+                }
+                _ => return,
+            };
+            anchored.insert(response.as_str());
+        });
+    }
+    anchored
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::AssessmentItem;
+    use crate::test_support::diagnostics;
+    use crate::validate::tests::item_document;
+
+    #[test]
+    fn a_built_in_session_variable_is_not_declared() {
+        let declarations = "  <qti-outcome-declaration identifier=\"completionStatus\" cardinality=\"single\" base-type=\"identifier\"/>";
+        assert_eq!(
+            diagnostics(AssessmentItem::read, &item_document(declarations, "", "")),
+            [
+                "3:3: qti-outcome-declaration declares completionStatus, a built-in variable, which is declared implicitly in an item and must not be declared"
+            ]
+        );
+    }
+
+    /// qti/content-model#Outcome whose name fixes its type
+    #[test]
+    fn score_maxscore_and_passed_have_the_types_the_information_model_fixes() {
+        let declarations = [
+            "  <qti-outcome-declaration identifier=\"SCORE\" cardinality=\"single\" base-type=\"integer\"/>",
+            "  <qti-outcome-declaration identifier=\"MAXSCORE\" cardinality=\"multiple\" base-type=\"float\"/>",
+            "  <qti-outcome-declaration identifier=\"PASSED\" cardinality=\"single\" base-type=\"string\"/>",
+            "  <qti-outcome-declaration identifier=\"PASSED_ALL\" cardinality=\"single\" base-type=\"string\"/>",
+        ];
+        let text = item_document(&declarations.join("\n"), "", "");
+        assert_eq!(
+            diagnostics(AssessmentItem::read, &text),
+            [
+                "3:3: qti-outcome-declaration declares SCORE, which must be a single float (QTI 3.0.1 information model, section 2.2.2.3)",
+                "4:3: qti-outcome-declaration declares MAXSCORE, which must be a single float (QTI 3.0.1 information model, section 2.2.2.3)",
+                "5:3: qti-outcome-declaration declares PASSED, which must be a single boolean (QTI 3.0.1 information model, section 2.2.2.3)",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_variable_other_than_an_outcome_may_be_named_score_maxscore_or_passed() {
+        let declarations = [
+            "  <qti-context-declaration identifier=\"PASSED\" cardinality=\"single\" base-type=\"string\"/>",
+            "  <qti-response-declaration identifier=\"SCORE\" cardinality=\"single\" base-type=\"integer\"/>",
+            "  <qti-template-declaration identifier=\"MAXSCORE\" cardinality=\"multiple\" base-type=\"float\"/>",
+        ];
+        AssessmentItem::read(&item_document(&declarations.join("\n"), "", ""))
+            .expect("the names fix the types of outcome variables alone");
+    }
+}

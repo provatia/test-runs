@@ -1,0 +1,328 @@
+/**
+ * The results of an examination: how many are final and what holds the
+ * others, their release once the examination is closed, each with its
+ * score, and, seldom used, the release of some alone, the export, and the
+ * rescoring with a corrected item, with the progress of the one that runs
+ * and the results it left a score of.
+ */
+import {
+  type ReleaseCounts,
+  type RescoredExamination,
+  type ResultsOfEntry,
+  type Scope,
+  whenShownAfter,
+} from "@provatia/platform-client";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+
+import { type Loaded, useLoaded, usePages } from "../../../api/loading.ts";
+import { useOperation } from "../../../api/operation.ts";
+import { RefusalNotice } from "../../../api/refusal.tsx";
+import { Button, Notice, Popover } from "../../../components/index.ts";
+import { FileButton } from "../../../forms/file-button.tsx";
+import { ChoiceBox, useChoices, useChosen } from "../../../lists/choices.tsx";
+import { Listing } from "../../../lists/listing.tsx";
+import { SearchField } from "../../../lists/search-field.tsx";
+import { examinationsStrings } from "../../../locales/examinations/strings.ts";
+import { useStrings } from "../../../locales/localization.tsx";
+import { Page, UnreadPage } from "../../../navigation/page.tsx";
+import { ActionLink, Link } from "../../../navigation/routing.tsx";
+import { type AttemptOf, AttemptRow, useAttempts } from "./attempts.tsx";
+import { Release } from "./release.tsx";
+
+/** How long the progress of a rescoring is shown before it is read again. */
+const PROGRESS_INTERVAL_MILLISECONDS = 2000;
+
+/**
+ * The progress of the rescoring of `examination`, read again while the page
+ * is shown until it has ended, when `onEnded` is called, and once more
+ * after a while: the assessment platform learns from the kernel's events what
+ * the rescoring did, the last of which may come after its end is seen.
+ */
+function Progress({
+  examination,
+  onEnded,
+}: {
+  readonly examination: Loaded<RescoredExamination>;
+  readonly onEnded: () => void;
+}): ReactNode {
+  const words = examinationsStrings.useStrings().results;
+  const { value, refusal, reload } = examination;
+  const rescoring = value?.rescoring ?? undefined;
+  const wasRunning = useRef(false);
+  useEffect(() => {
+    if (rescoring === undefined) {
+      if (!wasRunning.current) {
+        return;
+      }
+      onEnded();
+      return whenShownAfter(PROGRESS_INTERVAL_MILLISECONDS, () => {
+        wasRunning.current = false;
+        onEnded();
+      });
+    }
+    wasRunning.current = true;
+    return whenShownAfter(PROGRESS_INTERVAL_MILLISECONDS, reload);
+    // A refused reading is followed by another too.
+  }, [rescoring, refusal, reload, onEnded]);
+  return (
+    <p role="status">
+      {rescoring === undefined
+        ? ""
+        : words.rescoringProgress(
+            rescoring.attempts_rescored,
+            rescoring.attempts_rescored + rescoring.attempts_remaining,
+            rescoring.attempts_skipped,
+          )}
+    </p>
+  );
+}
+
+/** The versions that rescorings put in the place of those of the test. */
+function Replacements({
+  examination,
+  scopes,
+}: {
+  readonly examination: RescoredExamination;
+  readonly scopes: readonly Scope[];
+}): ReactNode {
+  const strings = useStrings();
+  const areaStrings = examinationsStrings.useStrings();
+  const { replacements } = examination;
+  return replacements.length === 0 ? null : (
+    <section className="staff-section">
+      <h2>{areaStrings.results.replacements}</h2>
+      <ul className="staff-list">
+        {replacements.map(({ item, qti_identifier: name, version }) => {
+          const named = (
+            <>
+              <code>{name}</code> {strings.content.versionNumber(version)}
+            </>
+          );
+          return (
+            <li key={item}>
+              {scopes.includes("content:read") ? (
+                <Link to={`/item-bank/${item}/versions/${String(version)}`}>
+                  {named}
+                </Link>
+              ) : (
+                named
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+/**
+ * The results of the examination `id`, for a staff member whose scopes are
+ * `scopes`.
+ */
+export function ExaminationResults({
+  id,
+  scopes,
+}: {
+  readonly id: string;
+  readonly scopes: readonly Scope[];
+}): ReactNode {
+  const strings = useStrings();
+  const words = examinationsStrings.useStrings().results;
+  const path = `/v1/examinations/${id}`;
+  const examination = useLoaded<RescoredExamination>(path);
+  const counts = useLoaded<ReleaseCounts>(`${path}/release`);
+  const [sought, setSought] = useState("");
+  const [isNarrowed, setIsNarrowed] = useState(false);
+  const notRescored = counts.value?.not_rescored ?? 0;
+  // A later rescoring may have left none.
+  const showsNotRescored = isNarrowed && notRescored > 0;
+  const filter = new URLSearchParams({
+    ...(sought === "" ? {} : { starts_with: sought }),
+    ...(showsNotRescored ? { not_rescored: "true" } : {}),
+  }).toString();
+  const results = usePages<ResultsOfEntry>(
+    `${path}/results${filter === "" ? "" : `?${filter}`}`,
+  );
+  const pages = useAttempts(results);
+  const releasing = useOperation();
+  const [isChoosing, setIsChoosing] = useState(false);
+  const choices = useChoices<string>();
+  const chosen = useChosen(choices);
+  // What a release takes is what was counted, and no result that became
+  // final since.
+  const final = useMemo(
+    () => counts.value?.releasable_entries ?? [],
+    [counts.value],
+  );
+  const releasable = useMemo(() => new Set(final), [final]);
+  const { reload: reloadResults } = results;
+  const { reload: reloadCounts } = counts;
+  const reload = useCallback(() => {
+    reloadResults();
+    reloadCounts();
+  }, [reloadResults, reloadCounts]);
+  const row = useCallback(
+    (shown: AttemptOf<ResultsOfEntry>) => {
+      const { entry, attempt } = shown;
+      return (
+        <AttemptRow
+          name={entry.name}
+          note={entry.reference}
+          examination={id}
+          row={shown}
+          actions={
+            isChoosing &&
+            releasable.has(entry.entry) &&
+            attempt === entry.attempts[0] ? (
+              <ChoiceBox<string>
+                choices={choices}
+                rowKey={entry.entry}
+                value={entry.entry}
+                label={words.choose(entry.name)}
+              />
+            ) : undefined
+          }
+        />
+      );
+    },
+    [id, words, isChoosing, choices, releasable],
+  );
+  const parent = {
+    to: `/examinations/${id}`,
+    title: examination.value?.title ?? strings.areas.examinations,
+  };
+  if (examination.value === undefined || counts.value === undefined) {
+    return (
+      <UnreadPage
+        title={words.title}
+        parent={parent}
+        refusal={examination.refusal ?? counts.refusal}
+      />
+    );
+  }
+  const { state, title } = examination.value;
+  const { not_final: notFinal, released, results: resultCount } = counts.value;
+  const releases = scopes.includes("results:release") && state === "closed";
+  const toRelease = isChoosing
+    ? final.filter((entry) => chosen.includes(entry))
+    : final;
+  const rescores = scopes.includes("results:write") && state !== "draft";
+  return (
+    <Page
+      title={words.title}
+      parent={parent}
+      lead={
+        <p>
+          {[
+            ...(final.length === 0 ? [] : [words.readyCount(final.length)]),
+            ...(notFinal === 0 ? [] : [words.notFinalCount(notFinal)]),
+            ...(released === 0 ? [] : [words.releasedCount(released)]),
+            ...(state === "published" ? [words.releasedOnceClosed] : []),
+          ].join(" ")}
+        </p>
+      }
+      actions={
+        <>
+          <Popover look="text" label={strings.more}>
+            {releases && final.length > 1 ? (
+              <Button
+                variant="text"
+                onPress={() => {
+                  choices.clear();
+                  setIsChoosing(!isChoosing);
+                }}
+              >
+                {isChoosing ? words.releaseAll : words.releaseSome}
+              </Button>
+            ) : null}
+            <FileButton
+              label={words.export}
+              variant="text"
+              path={`${path}/results/export`}
+              name={`${words.exportFile}.csv`}
+            />
+            {resultCount === 0 ? null : (
+              <>
+                <FileButton
+                  label={words.exportDocuments(resultCount)}
+                  variant="text"
+                  path={`${path}/results/documents`}
+                  name={`${words.exportFile}.zip`}
+                />
+                <p className="provatia-field-description">
+                  {scopes.includes("content:read")
+                    ? words.documentsPurpose
+                    : words.documentsPurposeWithoutAnswers}
+                </p>
+              </>
+            )}
+            {rescores ? (
+              <ActionLink
+                to={`/examinations/${id}/results/rescoring`}
+                variant="text"
+              >
+                {words.rescore}
+              </ActionLink>
+            ) : null}
+            <Button variant="text" onPress={reload}>
+              {strings.refresh}
+            </Button>
+          </Popover>
+          {releases ? (
+            <Release
+              id={id}
+              title={title}
+              entries={toRelease}
+              others={final.length + notFinal - toRelease.length}
+              releasing={releasing}
+              onAnswered={(isReleased) => {
+                if (isReleased) {
+                  choices.clear();
+                  setIsChoosing(false);
+                }
+                reload();
+              }}
+            />
+          ) : null}
+        </>
+      }
+    >
+      <RefusalNotice refusal={releasing.refusal} />
+      <Progress examination={examination} onEnded={reload} />
+      {notRescored === 0 ? null : (
+        <div className="staff-section">
+          <Notice>{words.notRescoredCount(notRescored)}</Notice>
+          <Button
+            onPress={() => {
+              setIsNarrowed(!isNarrowed);
+            }}
+          >
+            {isNarrowed ? words.showEveryResult : words.showNotRescored}
+          </Button>
+        </div>
+      )}
+      <div className="staff-section">
+        {isChoosing ? <p>{words.chooseWhom}</p> : null}
+        {final.length + notFinal + released < 10 ? null : (
+          <SearchField label={strings.findPerson} onSearch={setSought} />
+        )}
+        <Listing
+          label={words.title}
+          pages={pages}
+          rowKey={({ attempt }) => attempt.attempt}
+          emptyText={sought === "" ? words.noResults : strings.nobodyFound}
+        >
+          {row}
+        </Listing>
+      </div>
+      <Replacements examination={examination.value} scopes={scopes} />
+    </Page>
+  );
+}

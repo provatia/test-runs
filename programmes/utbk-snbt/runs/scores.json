@@ -1,0 +1,715 @@
+{
+  "title": "In every subtest a right answer scores 1 and a wrong one 0, Penalaran Umum sums its three groups, each subtest its questions, and the total the subtests, and the practice counts for nothing",
+  "subject": {
+    "test": "../package/test.xml"
+  },
+  "session": {
+    "at": "2027-04-20T07:00:00+07:00",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2027-04-20T07:00:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-20T07:00:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-20T07:00:15+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "penalaran-umum",
+            "item": "PU-INDUKTIF-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-20T07:00:20+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-20T07:00:25+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-20T07:00:30+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "PU-INDUKTIF-02"
+        }
+      }
+    },
+    {
+      "at": "2027-04-20T07:00:35+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-20T07:00:40+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [
+                ["P1", "BENAR"],
+                ["P2", "BENAR"],
+                ["P3", "SALAH"]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-20T07:00:45+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "PU-INDUKTIF-03"
+        }
+      }
+    },
+    {
+      "at": "2027-04-20T07:00:50+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-20T07:00:55+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "integer": 3
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-20T07:01:00+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "PU-DEDUKTIF-01"
+        }
+      }
+    },
+    {
+      "at": "2027-04-20T07:01:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-20T07:01:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-20T07:01:15+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "PU-KUANTITATIF-02"
+        }
+      }
+    },
+    {
+      "at": "2027-04-20T07:01:20+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-20T07:01:25+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [
+                ["P1", "BENAR"],
+                ["P2", "SALAH"],
+                ["P3", "BENAR"]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-20T07:01:30+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "pengetahuan-pemahaman-umum",
+            "item": "PPU-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-20T07:01:35+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-20T07:01:40+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-20T07:01:45+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "PPU-03"
+        }
+      }
+    },
+    {
+      "at": "2027-04-20T07:01:50+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-20T07:01:55+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "integer": 4
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-20T07:02:00+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2027-04-20T07:02:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-20T07:02:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-20T07:02:15+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "PBM-02"
+        }
+      }
+    },
+    {
+      "at": "2027-04-20T07:02:20+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-20T07:02:25+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [
+                ["P1", "BENAR"],
+                ["P2", "BENAR"],
+                ["P3", "SALAH"]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-20T07:02:30+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2027-04-20T07:02:35+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-20T07:02:40+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "C"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-20T07:02:45+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "PK-03"
+        }
+      }
+    },
+    {
+      "at": "2027-04-20T07:02:50+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-20T07:02:55+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "integer": 3
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-20T07:03:00+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2027-04-20T07:03:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-20T07:03:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-20T07:03:15+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "LIP-02"
+        }
+      }
+    },
+    {
+      "at": "2027-04-20T07:03:20+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-20T07:03:25+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [
+                ["P1", "SALAH"],
+                ["P2", "BENAR"],
+                ["P3", "SALAH"]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-20T07:03:30+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2027-04-20T07:03:35+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-20T07:03:40+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "D"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-20T07:03:45+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "LBING-06"
+        }
+      }
+    },
+    {
+      "at": "2027-04-20T07:03:50+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-20T07:03:55+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "integer": 6
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-20T07:04:00+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2027-04-20T07:04:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-20T07:04:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "E"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-20T07:04:15+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "PM-05"
+        }
+      }
+    },
+    {
+      "at": "2027-04-20T07:04:20+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-20T07:04:25+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [
+                ["P1", "SALAH"],
+                ["P2", "BENAR"],
+                ["P3", "SALAH"]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-20T07:04:30+07:00",
+      "input": {
+        "type": "endTest"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "PU": {
+              "base": {
+                "float": 3
+              }
+            },
+            "PPU": {
+              "base": {
+                "float": 1
+              }
+            },
+            "PBM": {
+              "base": {
+                "float": 1
+              }
+            },
+            "PK": {
+              "base": {
+                "float": 1
+              }
+            },
+            "LIP": {
+              "base": {
+                "float": 1
+              }
+            },
+            "LBING": {
+              "base": {
+                "float": 1
+              }
+            },
+            "PM": {
+              "base": {
+                "float": 1
+              }
+            },
+            "SCORE": {
+              "base": {
+                "float": 9
+              }
+            }
+          },
+          "items": {
+            "LATIHAN-01": {
+              "variables": {}
+            },
+            "PU-INDUKTIF-02": {
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 1
+                  }
+                }
+              }
+            },
+            "PU-INDUKTIF-03": {
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 1
+                  }
+                }
+              }
+            },
+            "PU-DEDUKTIF-01": {
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 0
+                  }
+                }
+              }
+            },
+            "PU-KUANTITATIF-02": {
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 0
+                  }
+                }
+              }
+            },
+            "PPU-03": {
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 0
+                  }
+                }
+              }
+            },
+            "PBM-01": {
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 0
+                  }
+                }
+              }
+            },
+            "PBM-02": {
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 1
+                  }
+                }
+              }
+            },
+            "PK-01": {
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 0
+                  }
+                }
+              }
+            },
+            "PK-03": {
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 1
+                  }
+                }
+              }
+            },
+            "LIP-01": {
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 1
+                  }
+                }
+              }
+            },
+            "LIP-02": {
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 0
+                  }
+                }
+              }
+            },
+            "LBING-01": {
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 0
+                  }
+                }
+              }
+            },
+            "LBING-06": {
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 1
+                  }
+                }
+              }
+            },
+            "PM-01": {
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 0
+                  }
+                }
+              }
+            },
+            "PM-05": {
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

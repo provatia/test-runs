@@ -1,0 +1,84 @@
+/*
+ * A field: its label, the native control that takes the text, what it is
+ * for, and why it is refused. `aria-invalid` shows the control refused.
+ */
+.provatia-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--provatia-semantic-space-gap-small);
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.provatia-field-label {
+  padding: 0;
+  font-weight: var(--provatia-semantic-font-weight-strong);
+}
+
+/* A legend is laid out by its fieldset, outside the gaps of the field. */
+legend.provatia-field-label {
+  margin-block-end: var(--provatia-semantic-space-gap-small);
+}
+
+.provatia-field-control {
+  box-sizing: border-box;
+  min-inline-size: var(--provatia-semantic-size-target);
+  max-inline-size: 100%;
+  min-block-size: var(--provatia-semantic-size-target);
+  margin: 0;
+  padding-block: var(--provatia-semantic-space-gap-small);
+  padding-inline: var(--provatia-semantic-space-inset-control-wide);
+  border: var(--provatia-semantic-size-border-default) solid
+    var(--provatia-semantic-color-border-default);
+  border-radius: var(--provatia-semantic-radius-control);
+  background: var(--provatia-semantic-color-surface-default);
+  color: var(--provatia-semantic-color-text-default);
+  font: inherit;
+  transition-property: border-color;
+  transition-duration: var(--provatia-semantic-motion-duration-short);
+  transition-timing-function: var(--provatia-semantic-motion-easing-standard);
+}
+
+.provatia-field-control::placeholder {
+  color: var(--provatia-semantic-color-text-muted);
+  opacity: 1;
+}
+
+textarea.provatia-field-control {
+  padding-block: var(--provatia-semantic-space-inset-control);
+  resize: block;
+}
+
+@media (hover: hover) {
+  .provatia-field-control:hover {
+    border-color: var(--provatia-semantic-color-text-default);
+  }
+}
+
+.provatia-field-control[readonly] {
+  background: var(--provatia-semantic-color-surface-sunken);
+}
+
+.provatia-field-control[aria-invalid="true"] {
+  border-color: var(--provatia-semantic-color-status-error);
+}
+
+.provatia-field-control:is(:disabled, [aria-disabled="true"]) {
+  border-color: var(--provatia-semantic-color-border-subtle);
+  background: var(--provatia-semantic-color-surface-disabled);
+  color: var(--provatia-semantic-color-text-disabled);
+  cursor: not-allowed;
+}
+
+.provatia-field-description {
+  color: var(--provatia-semantic-color-text-muted);
+  font-size: var(--provatia-semantic-font-size-small);
+}
+
+.provatia-field-error {
+  color: var(--provatia-semantic-color-status-error);
+  font-weight: var(--provatia-semantic-font-weight-strong);
+}

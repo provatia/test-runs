@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="rendering-catalog-content" title="Mars" adaptive="false" time-dependent="false" xml:lang="en">
+  <qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="identifier"/>
+  <qti-template-declaration identifier="UNIT" cardinality="single" base-type="identifier"/>
+  <qti-assessment-stimulus-ref identifier="passage" href="passage.xml" title="The passage on Mars"/>
+  <qti-item-body data-catalog-idref="directions-qti-item-body">
+    <p>Mars is <qti-feedback-inline data-catalog-idref="directions-qti-feedback-inline" outcome-identifier="FEEDBACK" identifier="moons" show-hide="show">the fourth planet</qti-feedback-inline> and is <qti-template-inline data-catalog-idref="directions-qti-template-inline" template-identifier="UNIT" identifier="km" show-hide="show">228 million km</qti-template-inline> from the Sun.</p>
+    <qti-feedback-block data-catalog-idref="directions-qti-feedback-block" outcome-identifier="FEEDBACK" identifier="moons" show-hide="show">
+      <qti-content-body>
+        <p>Phobos is the larger moon.</p>
+      </qti-content-body>
+    </qti-feedback-block>
+    <qti-template-block data-catalog-idref="directions-qti-template-block" template-identifier="UNIT" identifier="km" show-hide="show">
+      <qti-content-body>
+        <p>Distances are given in kilometres.</p>
+      </qti-content-body>
+    </qti-template-block>
+    <qti-rubric-block data-catalog-idref="directions-qti-rubric-block" view="candidate" use="instructions">
+      <qti-content-body>
+        <p>Answer from the passage.</p>
+      </qti-content-body>
+    </qti-rubric-block>
+  </qti-item-body>
+  <qti-catalog-info>
+    <qti-catalog id="directions-qti-item-body">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the qti-item-body element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-qti-feedback-inline">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the qti-feedback-inline element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-qti-template-inline">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the qti-template-inline element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-qti-feedback-block">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the qti-feedback-block element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-qti-template-block">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the qti-template-block element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-qti-rubric-block">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the qti-rubric-block element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+  </qti-catalog-info>
+</qti-assessment-item>

@@ -1,0 +1,47 @@
+{
+  "title": "qti-outcome-maximum leaves out an item that does not declare the outcome, and is NULL for a subset that holds an item declaring it without a normal maximum",
+  "features": ["T-9"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.2.7 Outcome Maximum Expression",
+      "quote": "Only variables with single cardinality are considered. If any of the items within the given subset have no declared maximum the result is NULL, otherwise the result has cardinality multiple and base-type float."
+    }
+  ],
+  "interpretations": ["INT-110"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "endTest"
+      },
+      "expect": {
+        "test": {
+          "variables": {
+            "OF_POINTS": {
+              "base": {
+                "float": 5
+              }
+            },
+            "OF_SCORE": {
+              "base": null
+            }
+          }
+        }
+      }
+    }
+  ]
+}

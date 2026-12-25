@@ -1,0 +1,66 @@
+-- Results: what completed attempts produced, and the revisions of each.
+
+-- A result: the status and the number of its current revision are columns,
+-- read without its content.
+
+CREATE TABLE results (
+    tenant_id   uuid        NOT NULL,
+    result_id   uuid        NOT NULL,
+    attempt_id  uuid        NOT NULL,
+    delivery_id uuid        NOT NULL,
+    candidate   text        NOT NULL CHECK (length(candidate) BETWEEN 1 AND 255),
+    -- Whether its attempt is a preview.
+    preview     boolean     NOT NULL,
+    status      text        NOT NULL CHECK (status IN ('pending_external_scoring', 'final')),
+    revision    integer     NOT NULL CHECK (revision > 0),
+    created_at  timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (tenant_id, result_id),
+    UNIQUE (tenant_id, attempt_id),
+    FOREIGN KEY (tenant_id, attempt_id) REFERENCES attempts (tenant_id, attempt_id),
+    FOREIGN KEY (tenant_id, delivery_id) REFERENCES deliveries (tenant_id, delivery_id)
+);
+
+-- The result list finds a delivery's results, those of one candidate, or
+-- those with one status, in order of identifier.
+CREATE INDEX results_delivery ON results (tenant_id, delivery_id, result_id);
+CREATE INDEX results_delivery_candidate ON results (tenant_id, delivery_id, candidate, result_id);
+CREATE INDEX results_delivery_status ON results (tenant_id, delivery_id, status, result_id);
+
+-- A revision of a result's content: the first is written when the attempt
+-- completes, in the same transaction, and none ever changes.
+CREATE TABLE result_revisions (
+    tenant_id  uuid        NOT NULL,
+    result_id  uuid        NOT NULL,
+    revision   integer     NOT NULL CHECK (revision > 0),
+    -- Why the revision was made.
+    reason     text        NOT NULL
+               CHECK (reason IN ('completion', 'external_score', 'external_score_corrected', 'rescored')),
+    -- The result's status as of the revision.
+    status     text        NOT NULL CHECK (status IN ('pending_external_scoring', 'final')),
+    -- The content in its stored form, `src/attempts/result/stored.rs`, which
+    -- carries the version of the form.
+    content    jsonb       NOT NULL,
+    -- The items it records, in the same form: nearly all of a result, so in
+    -- a column of their own, which a list without items does not read.
+    items      jsonb       NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (tenant_id, result_id, revision),
+    FOREIGN KEY (tenant_id, result_id) REFERENCES results (tenant_id, result_id)
+);
+
+ALTER TABLE results ENABLE ROW LEVEL SECURITY;
+ALTER TABLE results FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON results
+    USING (tenant_id = (SELECT provatia_current_tenant()))
+    WITH CHECK (tenant_id = (SELECT provatia_current_tenant()));
+
+ALTER TABLE result_revisions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE result_revisions FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON result_revisions
+    USING (tenant_id = (SELECT provatia_current_tenant()))
+    WITH CHECK (tenant_id = (SELECT provatia_current_tenant()));
+
+-- Revisions never change, and a result changes only its status and current
+-- revision; a result is deleted with its attempt.
+GRANT SELECT, INSERT, DELETE ON results, result_revisions TO provatia_tenant;
+GRANT UPDATE (status, revision) ON results TO provatia_tenant;

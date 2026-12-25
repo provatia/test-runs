@@ -1,0 +1,43 @@
+{
+  "title": "An extended text interaction of the class qti-counter-down shows how many characters of its expected-length remain, spaces included",
+  "features": ["I-19", "Q-5"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-19 QTI Shared Interaction Vocabulary Subset"
+    },
+    {
+      "document": "QTI 3 shared vocabulary and CSS classes",
+      "section": "1.2.3.2 Character Counter Behavior",
+      "quote": "Display a character counter, starting at the value of the expected-length attribute and counting down to 0."
+    }
+  ],
+  "scenarios": ["player/rendering#Characters counted down"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "actions": [
+    {
+      "type": "type",
+      "interaction": "RESPONSE",
+      "text": "Mars has two moons"
+    }
+  ],
+  "expect": {
+    "responses": {
+      "RESPONSE": {
+        "base": {
+          "string": "Mars has two moons"
+        }
+      }
+    },
+    "shown": [
+      {
+        "text": "182",
+        "within": {
+          "interaction": "RESPONSE"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,460 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="rendering-catalog-html-subset" title="The Moon" adaptive="false" time-dependent="false" xml:lang="en">
+  <qti-item-body>
+    <p data-catalog-idref="directions-p">The planets:
+      <a data-catalog-idref="directions-a" href="https://example.org/mercury">Mercury</a>
+      <abbr data-catalog-idref="directions-abbr">AU</abbr>
+      <acronym data-catalog-idref="directions-acronym">NASA</acronym>
+      <b data-catalog-idref="directions-b">Venus</b>
+      <bdi data-catalog-idref="directions-bdi">Earth</bdi>
+      <bdo data-catalog-idref="directions-bdo" dir="ltr">Mars</bdo>
+      <big data-catalog-idref="directions-big">Jupiter</big>
+      <br data-catalog-idref="directions-br"/>
+      <cite data-catalog-idref="directions-cite">The Planets</cite>
+      <code data-catalog-idref="directions-code">orbit()</code>
+      <dfn data-catalog-idref="directions-dfn">aphelion</dfn>
+      <em data-catalog-idref="directions-em">Saturn</em>
+      <i data-catalog-idref="directions-i">Uranus</i>
+      <kbd data-catalog-idref="directions-kbd">M</kbd>
+      <label data-catalog-idref="directions-label">Neptune</label>
+      <q data-catalog-idref="directions-q">a pale blue dot</q>
+      <ruby data-catalog-idref="directions-ruby">
+        <rb data-catalog-idref="directions-rb">Mars</rb>
+        <rp data-catalog-idref="directions-rp">(</rp>
+        <rt data-catalog-idref="directions-rt">red</rt>
+        <rp>)</rp>
+        <rtc data-catalog-idref="directions-rtc">
+          <rt>planet</rt>
+        </rtc>
+      </ruby>
+      <samp data-catalog-idref="directions-samp">687 days</samp>
+      <small data-catalog-idref="directions-small">Ceres</small>
+      <strong data-catalog-idref="directions-strong">Eris</strong>
+      <sub data-catalog-idref="directions-sub">2</sub>
+      <sup data-catalog-idref="directions-sup">3</sup>
+      <tt data-catalog-idref="directions-tt">AU</tt>
+      <var data-catalog-idref="directions-var">r</var>
+      <picture data-catalog-idref="directions-picture">
+        <source data-catalog-idref="directions-source" srcset="moon.svg"/>
+        <img src="moon.svg" alt="The Moon"/>
+      </picture>
+      <object data-catalog-idref="directions-object" type="image/png" data="moon.png">The Moon in a photograph</object>
+    </p>
+    <address data-catalog-idref="directions-address">Mission control</address>
+    <article data-catalog-idref="directions-article">The Moon has no air.</article>
+    <aside data-catalog-idref="directions-aside">The Moon is moving away from Earth.</aside>
+    <blockquote data-catalog-idref="directions-blockquote">
+      <p>That's one small step.</p>
+    </blockquote>
+    <div data-catalog-idref="directions-div">The Moon orbits Earth.
+      <details data-catalog-idref="directions-details" open="true">
+        <summary data-catalog-idref="directions-summary">Phases</summary>
+        <p>The Moon has eight phases.</p>
+      </details>
+    </div>
+    <dl data-catalog-idref="directions-dl">
+      <dt data-catalog-idref="directions-dt">Perigee</dt>
+      <dd data-catalog-idref="directions-dd">The nearest point.</dd>
+    </dl>
+    <figure data-catalog-idref="directions-figure">
+      <img src="moon.svg" alt="The full Moon"/>
+      <figcaption data-catalog-idref="directions-figcaption">The full Moon</figcaption>
+    </figure>
+    <footer data-catalog-idref="directions-footer">Data from the mission.</footer>
+    <h1 data-catalog-idref="directions-h1">The Moon</h1>
+    <h2 data-catalog-idref="directions-h2">Its surface</h2>
+    <h3 data-catalog-idref="directions-h3">Its craters</h3>
+    <h4 data-catalog-idref="directions-h4">Its seas</h4>
+    <h5 data-catalog-idref="directions-h5">Its poles</h5>
+    <h6 data-catalog-idref="directions-h6">Its ice</h6>
+    <header data-catalog-idref="directions-header">Lunar facts</header>
+    <hr data-catalog-idref="directions-hr"/>
+    <nav data-catalog-idref="directions-nav">Facts, phases, and tides</nav>
+    <ol data-catalog-idref="directions-ol">
+      <li data-catalog-idref="directions-li">New Moon</li>
+    </ol>
+    <pre data-catalog-idref="directions-pre">27.3 days</pre>
+    <section data-catalog-idref="directions-section">The tides follow the Moon.</section>
+    <table data-catalog-idref="directions-table">
+      <caption data-catalog-idref="directions-caption">Moons</caption>
+      <colgroup data-catalog-idref="directions-colgroup">
+        <col data-catalog-idref="directions-col"/>
+      </colgroup>
+      <thead data-catalog-idref="directions-thead">
+        <tr data-catalog-idref="directions-tr">
+          <th data-catalog-idref="directions-th">Planet</th>
+        </tr>
+      </thead>
+      <tbody data-catalog-idref="directions-tbody">
+        <tr>
+          <td data-catalog-idref="directions-td">Earth</td>
+        </tr>
+      </tbody>
+      <tfoot data-catalog-idref="directions-tfoot">
+        <tr>
+          <td>One moon</td>
+        </tr>
+      </tfoot>
+    </table>
+    <ul data-catalog-idref="directions-ul">
+      <li>Full Moon</li>
+    </ul>
+    <video width="320" height="180" controls="controls">
+      <track data-catalog-idref="directions-track" kind="captions" src="captions.vtt" srclang="en" label="English"/>
+    </video>
+  </qti-item-body>
+  <qti-catalog-info>
+    <qti-catalog id="directions-p">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the p element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-a">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the a element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-abbr">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the abbr element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-acronym">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the acronym element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-b">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the b element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-bdi">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the bdi element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-bdo">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the bdo element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-big">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the big element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-br">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the br element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-cite">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the cite element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-code">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the code element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-dfn">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the dfn element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-em">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the em element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-i">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the i element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-kbd">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the kbd element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-label">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the label element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-q">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the q element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-ruby">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the ruby element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-rb">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the rb element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-rp">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the rp element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-rt">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the rt element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-rtc">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the rtc element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-samp">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the samp element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-small">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the small element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-strong">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the strong element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-sub">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the sub element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-sup">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the sup element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-tt">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the tt element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-var">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the var element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-picture">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the picture element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-source">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the source element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-object">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the object element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-address">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the address element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-article">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the article element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-aside">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the aside element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-blockquote">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the blockquote element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-div">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the div element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-details">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the details element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-summary">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the summary element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-dl">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the dl element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-dt">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the dt element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-dd">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the dd element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-figure">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the figure element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-figcaption">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the figcaption element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-footer">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the footer element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-h1">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the h1 element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-h2">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the h2 element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-h3">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the h3 element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-h4">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the h4 element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-h5">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the h5 element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-h6">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the h6 element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-header">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the header element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-hr">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the hr element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-nav">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the nav element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-ol">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the ol element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-li">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the li element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-pre">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the pre element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-section">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the section element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-table">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the table element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-caption">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the caption element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-colgroup">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the colgroup element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-col">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the col element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-thead">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the thead element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-tr">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the tr element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-th">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the th element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-tbody">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the tbody element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-td">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the td element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-tfoot">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the tfoot element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-ul">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the ul element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+    <qti-catalog id="directions-track">
+      <qti-card support="additional-directions">
+        <qti-html-content>Directions at the track element.</qti-html-content>
+      </qti-card>
+    </qti-catalog>
+  </qti-catalog-info>
+</qti-assessment-item>

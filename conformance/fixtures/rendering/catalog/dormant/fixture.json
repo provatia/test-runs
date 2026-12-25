@@ -1,0 +1,38 @@
+{
+  "title": "For a candidate without a PNP document, the content that refers to a catalog is shown and none of the catalog's cards is",
+  "features": ["I-14"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.29 CatalogInfo Class Description",
+      "quote": "Content inside CatalogInfo is considered \"dormant\" and is not included for delivery to candidates by default. A candidate's profile (or assessment program settings) will indicate whether the candidate should be presented any of the possible supports included within the CatalogInfo."
+    }
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "text": "Name the larger moon of Mars."
+      }
+    ],
+    "hidden": [
+      {
+        "text": "Name one moon."
+      },
+      {
+        "text": "Press Tab to reach the field."
+      },
+      {
+        "text": "A moon goes around a planet."
+      },
+      {
+        "text": "Mars has two small moons, drawn as dots."
+      },
+      {
+        "text": "Narrator: Mars has two moons."
+      }
+    ]
+  }
+}

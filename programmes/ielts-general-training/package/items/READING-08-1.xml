@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="READING-08-1" title="Soal nomor 48 sampai 54" adaptive="false" time-dependent="false" xml:lang="id" data-questions="7">
+  <qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="directedPair">
+    <qti-correct-response>
+      <qti-value>P1 C</qti-value>
+      <qti-value>P2 D</qti-value>
+      <qti-value>P3 E</qti-value>
+      <qti-value>P4 A</qti-value>
+      <qti-value>P5 B</qti-value>
+      <qti-value>P6 C</qti-value>
+      <qti-value>P7 D</qti-value>
+    </qti-correct-response>
+    <qti-mapping default-value="0">
+      <qti-map-entry map-key="P1 C" mapped-value="1"/>
+      <qti-map-entry map-key="P2 D" mapped-value="1"/>
+      <qti-map-entry map-key="P3 E" mapped-value="1"/>
+      <qti-map-entry map-key="P4 A" mapped-value="1"/>
+      <qti-map-entry map-key="P5 B" mapped-value="1"/>
+      <qti-map-entry map-key="P6 C" mapped-value="1"/>
+      <qti-map-entry map-key="P7 D" mapped-value="1"/>
+    </qti-mapping>
+  </qti-response-declaration>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
+  <qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="identifier"/>
+  <qti-assessment-stimulus-ref identifier="READING-08-passage" href="../stimuli/READING-08-passage.xml"/>
+  <qti-item-body>
+    <qti-match-interaction response-identifier="RESPONSE" max-associations="7">
+      <qti-prompt>Soal nomor 48 sampai 54: pilih satu jawaban dari daftar untuk setiap butir.</qti-prompt>
+      <qti-simple-match-set>
+        <qti-simple-associable-choice identifier="P1" match-max="1">Butir 48</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="P2" match-max="1">Butir 49</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="P3" match-max="1">Butir 50</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="P4" match-max="1">Butir 51</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="P5" match-max="1">Butir 52</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="P6" match-max="1">Butir 53</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="P7" match-max="1">Butir 54</qti-simple-associable-choice>
+      </qti-simple-match-set>
+      <qti-simple-match-set>
+        <qti-simple-associable-choice identifier="A" match-max="7">Jawaban A</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="B" match-max="7">Jawaban B</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="C" match-max="7">Jawaban C</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="D" match-max="7">Jawaban D</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="E" match-max="7">Jawaban E</qti-simple-associable-choice>
+      </qti-simple-match-set>
+    </qti-match-interaction>
+    <qti-feedback-block outcome-identifier="FEEDBACK" identifier="EXPLANATION" show-hide="show">
+      <qti-content-body>
+        <p>Pembahasan soal nomor 48 sampai 54.</p>
+      </qti-content-body>
+    </qti-feedback-block>
+  </qti-item-body>
+  <qti-response-processing>
+    <qti-response-condition>
+      <qti-response-if>
+        <qti-is-null>
+          <qti-variable identifier="RESPONSE"/>
+        </qti-is-null>
+        <qti-set-outcome-value identifier="SCORE">
+          <qti-base-value base-type="float">0.0</qti-base-value>
+        </qti-set-outcome-value>
+      </qti-response-if>
+      <qti-response-else>
+        <qti-set-outcome-value identifier="SCORE">
+          <qti-map-response identifier="RESPONSE"/>
+        </qti-set-outcome-value>
+      </qti-response-else>
+    </qti-response-condition>
+    <qti-set-outcome-value identifier="FEEDBACK">
+      <qti-base-value base-type="identifier">EXPLANATION</qti-base-value>
+    </qti-set-outcome-value>
+  </qti-response-processing>
+</qti-assessment-item>

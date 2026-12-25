@@ -1,0 +1,109 @@
+/** What the screens of an examination show of what the results role lacks. */
+import type { Me } from "@provatia/platform-client";
+import type { ReactNode } from "react";
+import { expect, test } from "vitest";
+
+import { ENGLISH } from "../../../../src/locales/english.ts";
+import { ENGLISH as EXAMINATIONS } from "../../../../src/locales/examinations/english.ts";
+import { CohortScores } from "../../../../src/screens/examinations/cohort-scores.tsx";
+import { ExaminationScreen } from "../../../../src/screens/examinations/examination.tsx";
+import { Examinations } from "../../../../src/screens/examinations/list.tsx";
+import { ExaminationResults } from "../../../../src/screens/examinations/results/examination-results.tsx";
+import { answerRequests, showScreen } from "../../../support.tsx";
+import { DRAFT } from "./support.ts";
+
+const RESULTS = {
+  assignments: [],
+  roles: ["results"],
+  scopes: [
+    "examinations:read",
+    "marks:read",
+    "results:read",
+    "results:release",
+  ],
+} satisfies Partial<Me>;
+
+/** A closed examination whose cohort scores were refused, and rescored. */
+const REFUSED = {
+  ...DRAFT,
+  state: "closed",
+  entries: 30,
+  entries_unreleased: 30,
+  cohort_scores: [{ method: "irt_score", target: "SCORE" }],
+  cohort_scores_refused: "score_out_of_range",
+  cohort_scoring: {
+    computing: false,
+    last_computation: {
+      ended_at: "2027-01-12T08:00:00Z",
+      refusal: { code: "score_out_of_range" },
+    },
+  },
+  replacements: [{ item: "itm_1", qti_identifier: "red", version: 2 }],
+};
+
+/** What `screen` shows once it says `said`, its filled buttons and links. */
+async function shown(screen: ReactNode, said: string) {
+  answerRequests((path) =>
+    path.endsWith("/release")
+      ? {
+          releasable: 0,
+          releasable_entries: [],
+          not_final: 30,
+          released: 0,
+          results: 30,
+          not_rescored: 0,
+        }
+      : path.endsWith("/results") || path.startsWith("/v1/examinations?")
+        ? { data: path.includes("awaiting=true") ? [REFUSED] : [] }
+        : REFUSED,
+  );
+  const { host } = showScreen(screen);
+  await expect.poll(() => host.textContent).toContain(said);
+  return {
+    text: host.textContent,
+    filled: host.querySelectorAll('[data-variant="primary"]').length,
+    links: [...host.querySelectorAll("a")].map((link) =>
+      link.getAttribute("href"),
+    ),
+  };
+}
+
+/** platform/staff-interface#Refused cohort scores that another must mend */
+test("cohort scores refused are explained to the results role, which is offered no filled button and no computation", async () => {
+  const why = EXAMINATIONS.examinations.cohortRefused(
+    EXAMINATIONS.results.cohort.refusals.score_out_of_range,
+  );
+  const address = "/examinations/exm_1/cohort-scores";
+
+  const list = await shown(<Examinations scopes={RESULTS.scopes} />, why);
+  const page = await shown(<ExaminationScreen id="exm_1" me={RESULTS} />, why);
+  const scores = await shown(
+    <CohortScores id="exm_1" me={RESULTS} />,
+    EXAMINATIONS.results.cohort.lastComputation,
+  );
+
+  for (const { filled, links } of [list, page]) {
+    expect(filled).toBe(0);
+    expect(links).toContain(address);
+  }
+  expect(scores.text).toContain(
+    EXAMINATIONS.results.cohort.refusals.score_out_of_range,
+  );
+  expect(scores.text).not.toContain(EXAMINATIONS.results.cohort.computeAgain);
+});
+
+/** platform/staff-interface#Every address as every role */
+test("the results role is led neither to the candidates of an examination nor to a version of a question", async () => {
+  const page = await shown(
+    <ExaminationScreen id="exm_1" me={RESULTS} />,
+    EXAMINATIONS.results.title,
+  );
+  const results = await shown(
+    <ExaminationResults id="exm_1" scopes={RESULTS.scopes} />,
+    ENGLISH.content.versionNumber(2),
+  );
+
+  expect(page.links).not.toContain("/examinations/exm_1/candidates");
+  expect(results.text).toContain("red");
+  expect(results.links).toEqual(["/examinations/exm_1"]);
+});

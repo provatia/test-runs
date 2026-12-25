@@ -1,0 +1,278 @@
+{
+  "title": "A graphic or drawing interaction whose image is a picture, or an object of an image type, is answered on that image",
+  "features": ["Q-3", "Q-7", "Q-8", "Q-9", "Q-10", "Q-18"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.68.5 \"imageSelection\" Attribute Description",
+      "quote": "This is the required base image upon which the hotspots are superposed. The use of the 'object' tag to include the background image is deprecated."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.60.7 \"imageSelection\" Attribute Description",
+      "quote": "The associated image which is given as an image using one of three HTML tags."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.108.3 \"imageSelection\" Attribute Description",
+      "quote": "The image to be used as a stage onto which individual positionObjectInteractions allow the candidate to place their objects."
+    }
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "actions": [
+    {
+      "type": "select",
+      "interaction": "HOTSPOT_PICTURE",
+      "choice": "H2"
+    },
+    {
+      "type": "order",
+      "interaction": "ORDER_PICTURE",
+      "choices": ["H2", "H1"]
+    },
+    {
+      "type": "associate",
+      "interaction": "ASSOCIATE_PICTURE",
+      "pair": ["H1", "H2"]
+    },
+    {
+      "type": "associate",
+      "interaction": "GAPS_PICTURE",
+      "pair": ["G", "H2"]
+    },
+    {
+      "type": "point",
+      "interaction": "POINT_PICTURE",
+      "point": [60, 40]
+    },
+    {
+      "type": "point",
+      "interaction": "POSITION_PICTURE",
+      "point": [200, 100]
+    },
+    {
+      "type": "draw",
+      "interaction": "DRAWING_PICTURE",
+      "points": [
+        [40, 160],
+        [150, 40]
+      ]
+    },
+    {
+      "type": "select",
+      "interaction": "HOTSPOT_OBJECT",
+      "choice": "H2"
+    },
+    {
+      "type": "order",
+      "interaction": "ORDER_OBJECT",
+      "choices": ["H2", "H1"]
+    },
+    {
+      "type": "associate",
+      "interaction": "ASSOCIATE_OBJECT",
+      "pair": ["H1", "H2"]
+    },
+    {
+      "type": "associate",
+      "interaction": "GAPS_OBJECT",
+      "pair": ["G", "H2"]
+    },
+    {
+      "type": "point",
+      "interaction": "POINT_OBJECT",
+      "point": [60, 40]
+    },
+    {
+      "type": "point",
+      "interaction": "POSITION_OBJECT",
+      "point": [200, 100]
+    },
+    {
+      "type": "draw",
+      "interaction": "DRAWING_OBJECT",
+      "points": [
+        [40, 160],
+        [150, 40]
+      ]
+    }
+  ],
+  "expect": {
+    "responses": {
+      "HOTSPOT_PICTURE": {
+        "base": {
+          "identifier": "H2"
+        }
+      },
+      "ORDER_PICTURE": {
+        "list": {
+          "identifier": ["H2", "H1"]
+        }
+      },
+      "ASSOCIATE_PICTURE": {
+        "base": {
+          "pair": ["H1", "H2"]
+        }
+      },
+      "GAPS_PICTURE": {
+        "list": {
+          "directedPair": [["G", "H2"]]
+        }
+      },
+      "POINT_PICTURE": {
+        "base": {
+          "point": [60, 40]
+        }
+      },
+      "POSITION_PICTURE": {
+        "base": {
+          "point": [200, 100]
+        }
+      },
+      "DRAWING_PICTURE": {
+        "base": {
+          "file": {
+            "mime": "image/png"
+          }
+        }
+      },
+      "HOTSPOT_OBJECT": {
+        "base": {
+          "identifier": "H2"
+        }
+      },
+      "ORDER_OBJECT": {
+        "list": {
+          "identifier": ["H2", "H1"]
+        }
+      },
+      "ASSOCIATE_OBJECT": {
+        "base": {
+          "pair": ["H1", "H2"]
+        }
+      },
+      "GAPS_OBJECT": {
+        "list": {
+          "directedPair": [["G", "H2"]]
+        }
+      },
+      "POINT_OBJECT": {
+        "base": {
+          "point": [60, 40]
+        }
+      },
+      "POSITION_OBJECT": {
+        "base": {
+          "point": [200, 100]
+        }
+      },
+      "DRAWING_OBJECT": {
+        "base": {
+          "file": {
+            "mime": "image/png"
+          }
+        }
+      }
+    },
+    "shown": [
+      {
+        "role": "img",
+        "name": "Hotspots",
+        "source": "map.png",
+        "within": {
+          "interaction": "HOTSPOT_PICTURE"
+        }
+      },
+      {
+        "role": "img",
+        "name": "Order",
+        "source": "map.png",
+        "within": {
+          "interaction": "ORDER_PICTURE"
+        }
+      },
+      {
+        "role": "img",
+        "name": "Pairs",
+        "source": "map.png",
+        "within": {
+          "interaction": "ASSOCIATE_PICTURE"
+        }
+      },
+      {
+        "role": "img",
+        "name": "Gaps",
+        "source": "map.png",
+        "within": {
+          "interaction": "GAPS_PICTURE"
+        }
+      },
+      {
+        "role": "img",
+        "name": "Points",
+        "source": "map.png",
+        "within": {
+          "interaction": "POINT_PICTURE"
+        }
+      },
+      {
+        "role": "img",
+        "name": "Stage",
+        "source": "map.png",
+        "within": {
+          "interaction": "POSITION_PICTURE"
+        }
+      },
+      {
+        "role": "img",
+        "name": "Hotspots",
+        "source": "map.png",
+        "within": {
+          "interaction": "HOTSPOT_OBJECT"
+        }
+      },
+      {
+        "role": "img",
+        "name": "Order",
+        "source": "map.png",
+        "within": {
+          "interaction": "ORDER_OBJECT"
+        }
+      },
+      {
+        "role": "img",
+        "name": "Pairs",
+        "source": "map.png",
+        "within": {
+          "interaction": "ASSOCIATE_OBJECT"
+        }
+      },
+      {
+        "role": "img",
+        "name": "Gaps",
+        "source": "map.png",
+        "within": {
+          "interaction": "GAPS_OBJECT"
+        }
+      },
+      {
+        "role": "img",
+        "name": "Points",
+        "source": "map.png",
+        "within": {
+          "interaction": "POINT_OBJECT"
+        }
+      },
+      {
+        "role": "img",
+        "name": "Stage",
+        "source": "map.png",
+        "within": {
+          "interaction": "POSITION_OBJECT"
+        }
+      }
+    ]
+  }
+}

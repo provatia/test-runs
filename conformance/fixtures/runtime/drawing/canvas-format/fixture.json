@@ -1,0 +1,125 @@
+{
+  "title": "A drawing interaction on a PNG canvas rejects a JPEG file and holds a PNG file, the format of its canvas",
+  "features": ["Q-3"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.4 QTI 3.0 Interactions, Q-3 Drawing Interaction"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.4.4.3 Drawing Interaction",
+      "quote": "It must be bound to a response variable with base-type file and single cardinality. The result is a file in the same format as the original image."
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "3.2.20 Drawing Interaction",
+      "quote": "The image specified within one of the aforementioned elements acts as the canvas on which the drawing takes place."
+    }
+  ],
+  "interpretations": ["INT-035"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      },
+      "expect": {
+        "item": {
+          "state": "interacting",
+          "variables": {
+            "RESPONSE": {
+              "base": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:03:00Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "file": {
+                "data": "/9j/4AAQSkZJRgABAQ==",
+                "mime": "image/jpeg",
+                "name": "triangle.jpg"
+              }
+            }
+          }
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "item": {
+          "variables": {
+            "RESPONSE": {
+              "base": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:03:30Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "file": {
+                "data": "iVBORw0KGgo=",
+                "mime": "image/png",
+                "name": "triangle.png"
+              }
+            }
+          }
+        }
+      },
+      "expect": {
+        "item": {
+          "variables": {
+            "RESPONSE": {
+              "base": {
+                "file": {
+                  "mime": "image/png",
+                  "name": "triangle.png"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:03:40Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "item": {
+          "state": "closed",
+          "variables": {
+            "RESPONSE": {
+              "base": {
+                "file": {
+                  "mime": "image/png",
+                  "name": "triangle.png"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

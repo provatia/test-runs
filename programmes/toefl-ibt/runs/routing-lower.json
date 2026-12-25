@@ -1,0 +1,138 @@
+{
+  "title": "A candidate with 11 of the 20 points of Reading's first module meets the lower second module, and Listening after it",
+  "subject": {
+    "test": "../package/test.xml"
+  },
+  "session": {
+    "at": "2027-04-10T09:00:00+07:00",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2027-04-10T09:00:01+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:02+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "G1": {
+            "base": {
+              "string": "ol"
+            }
+          },
+          "G2": {
+            "base": {
+              "string": "ir"
+            }
+          },
+          "G3": {
+            "base": {
+              "string": "ot"
+            }
+          },
+          "G4": {
+            "base": {
+              "string": "nd"
+            }
+          },
+          "G5": {
+            "base": {
+              "string": "rds"
+            }
+          },
+          "G6": {
+            "base": {
+              "string": "fe"
+            }
+          },
+          "G7": {
+            "base": {
+              "string": "o"
+            }
+          },
+          "G8": {
+            "base": {
+              "string": "ple"
+            }
+          },
+          "G9": {
+            "base": {
+              "string": "rk"
+            }
+          },
+          "G10": {
+            "base": {
+              "string": "em"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:03+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "READING1-11"
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:04+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:05+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "C"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:06+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "reading-lower",
+            "item": "READING2L-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:07+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:08+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "listening-router",
+            "item": "LISTENING1-01"
+          }
+        }
+      }
+    }
+  ]
+}

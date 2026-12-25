@@ -1,0 +1,45 @@
+{
+  "title": "A text entry and an extended text interaction bound to integer responses read the number typed in the base each declares",
+  "features": ["Q-5", "Q-20"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.162.2 \"base\" Characteristic Description",
+      "quote": "If the string interaction is bound to a numeric response variable then the base attribute must be used to set the number base in which to interpret the value entered by the candidate."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.48.1 \"base\" Characteristic Description",
+      "quote": "If the string interaction is bound to a numeric response variable then the base attribute must be used to set the number base in which to interpret the value entered by the candidate."
+    }
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "actions": [
+    {
+      "type": "type",
+      "interaction": "BINARY",
+      "text": "111"
+    },
+    {
+      "type": "type",
+      "interaction": "HEXADECIMAL",
+      "text": "2af"
+    }
+  ],
+  "expect": {
+    "responses": {
+      "BINARY": {
+        "base": {
+          "integer": 7
+        }
+      },
+      "HEXADECIMAL": {
+        "base": {
+          "integer": 687
+        }
+      }
+    }
+  }
+}

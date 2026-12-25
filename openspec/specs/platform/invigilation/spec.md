@@ -1,0 +1,264 @@
+# platform/invigilation Specification
+
+## Purpose
+
+Defines what an invigilator, or a proctoring service acting through a platform credential, does while an examination is held: observing its attempts, intervening in them and in the breaks of their candidates, recording incidents, and reporting on the examination.
+
+## Requirements
+
+### Requirement: Observing an examination
+The assessment platform SHALL return to a request with `invigilation:read`, for each entry of an examination, its state, since when it waits while it does, and, for an open attempt as the kernel held it at most 2 seconds before, the attempt's state, the number of items presented and responded to, and the time remaining in each active timed unit, named by its QTI identifier. The response SHALL hold no content of the test.
+
+#### Scenario: Examination in progress
+- **WHEN** an invigilator observes an examination in which 28 entries are admitted, 1 is waiting, and 1 is absent
+- **THEN** each of the 28 is returned with its attempt's state, items responded to, and time remaining, and no response holds an item's title or body
+
+#### Scenario: Attempt in a timed section
+- **WHEN** an invigilator observes an examination in which an attempt has 40 minutes remaining in the test and 10 in its current section `S1`
+- **THEN** the attempt is returned with 40 minutes for the test's identifier and 10 minutes for `S1`
+
+#### Scenario: Waiting since
+- **WHEN** a candidate enters their access code, is refused, and enters it again, and an invigilator observes the examination
+- **THEN** the entry is returned as `waiting` since the second time, and once it is refused again, without one
+
+#### Scenario: Attempt suspended in the kernel
+- **WHEN** another client of the kernel suspends an attempt of an examination that an invigilator has just observed
+- **THEN** an observation shows the attempt suspended within 2 seconds, or as long after as the request takes
+
+### Requirement: Observed entries found and counted
+An observation SHALL be read a page at a time, filterable by room, by the start of the candidate's name or reference, and by where an entry stands: `waiting` for admission, admitted with its open attempt `suspended` or `writing` it, admitted and `not_started`, or `absent`, `completed`, or `withdrawn`. The assessment platform SHALL count the entries that stand each way, with the most time left in an attempt in progress and the timed units active in the open attempts.
+
+#### Scenario: Those who stand one way
+- **WHEN** an invigilator observes the entries that stand `suspended` of an examination in which 28 attempts are in progress, 1 is suspended in the kernel, and 1 entry waits
+- **THEN** the suspended one alone is returned, and the counts are 1 waiting, 1 suspended, and 28 writing
+
+#### Scenario: Candidate found by reference
+- **WHEN** an invigilator observes the entries whose candidate's name or reference starts with `2027-0043` in an examination of the references `2027-0042`, `2027-0043`, and `2027-0044`
+- **THEN** the entry of `2027-0043` alone is returned
+
+### Requirement: Breaks observed
+An observation SHALL give an entry whose attempt is on a candidate's break as `on_break`, apart from those that stand `suspended`, with the time the break started and, where breaks are limited, the time left of them, and SHALL be filterable by it and count it. It SHALL give no other support of the candidate's PNP document.
+
+#### Scenario: One on a break
+- **WHEN** an invigilator observes an examination in which 27 candidates write, 1 is suspended by an invigilator, and 1 started a break at 09:40 with 6 minutes of breaks left
+- **THEN** the counts are 27 writing, 1 suspended, and 1 on a break, and that entry carries 09:40 and 6 minutes
+
+### Requirement: Suspending and resuming an attempt
+A request with `invigilation:write` SHALL suspend the open attempt of an entry and resume a suspended one, through the kernel, and the time of a suspended attempt SHALL stop.
+
+#### Scenario: Candidate taken ill
+- **WHEN** an invigilator suspends an attempt with 30 minutes remaining and resumes it 20 minutes later
+- **THEN** the candidate continues with 30 minutes remaining
+
+### Requirement: Suspending and resuming an examination
+A request with `invigilation:write` SHALL suspend every attempt in progress of an examination, or of the one room it names (`specs/platform/examinations` "Room of an entry"), and resume every suspended one, as they stand when it is carried out and within the staff member's assignments (`specs/platform/access`). It SHALL be answered with the number of attempts changed and each that could not be, with its reason, a failure of the kernel included. An attempt of another room SHALL not change.
+
+#### Scenario: Fire alarm
+- **WHEN** an invigilator suspends an examination in which 28 attempts are in progress, and resumes it 15 minutes later
+- **THEN** 28 attempts are suspended and then in progress again, each with the time remaining it had when it was suspended
+
+#### Scenario: Attempt suspended before the examination was
+- **WHEN** one attempt was suspended by an invigilator 5 minutes before the examination is suspended and resumed
+- **THEN** that attempt is in progress after the examination is resumed
+
+#### Scenario: Fire alarm in one room
+- **WHEN** an administrator suspends the attempts of the room "Lab 2" while 2 attempts are in progress there and 2 in "Lab 3", and resumes them
+- **THEN** the 2 attempts of "Lab 2" are suspended and then in progress again, and the 2 of "Lab 3" stay in progress throughout
+
+### Requirement: Attempt started in a suspension
+An attempt whose start the kernel makes while every attempt of its examination is suspended SHALL be suspended with them, and its candidate SHALL receive no candidate session token until the kernel has suspended it. Where the kernel cannot be reached, the assessment platform SHALL ask for the suspension again, as background work and at the candidate's next request, until the examination is resumed.
+
+#### Scenario: Kernel lost after a start in a suspension
+- **WHEN** an invigilator suspends an examination while the kernel starts a candidate's attempt, the kernel accepts no connection when it is asked to suspend that attempt, and the candidate presses Start again once it does
+- **THEN** the first start is answered with 503, and the second with an attempt that is suspended
+
+#### Scenario: Resumed before the suspension reached the kernel
+- **WHEN** the examination is resumed before the kernel is reachable again, and the candidate presses Start again
+- **THEN** the attempt is in progress
+
+### Requirement: Examination resumed beside a break
+A resumption of an examination, or of a room, SHALL leave an attempt that is on its candidate's break as it is, and a suspension of either SHALL suspend it as `specs/kernel/breaks` "Break and a client's intervention" states.
+
+#### Scenario: Everyone resumed while one is away
+- **WHEN** an invigilator resumes an examination in which 28 attempts are suspended by an invigilator and 1 is on its candidate's break
+- **THEN** 28 attempts are in progress, and the one on a break stays on it
+
+#### Scenario: Fire alarm during a break
+- **WHEN** an invigilator suspends an examination while one candidate is on a break, and resumes it 15 minutes later
+- **THEN** that candidate could not return in between, and their attempt is in progress with the others, the 15 minutes counting as no break
+
+### Requirement: Break ended or held by an invigilator
+A request with `invigilation:write` SHALL end the break of one entry by resuming its attempt, or hold the candidate by suspending it, until an invigilator resumes it.
+
+#### Scenario: Candidate held after a break
+- **WHEN** an invigilator suspends the attempt of an entry on a break, to look into what the candidate did meanwhile
+- **THEN** the candidate cannot return until an invigilator resumes the attempt, with the time left it had when the break started
+
+### Requirement: Granting time
+A request with `invigilation:write` SHALL add from 1 to 86,400 seconds to the maximum time of one timed unit, the test unless the request names another by its QTI identifier, of one open attempt, or of every open attempt of an examination or of the one room the request names, the latter answered as "Suspending and resuming an examination" is. It SHALL refuse with 409 and the code `no_time_limit` a request that, with an attempt open, names no timed unit of the test with a time limit.
+
+#### Scenario: Ten minutes for one candidate
+- **WHEN** an invigilator grants 600 seconds to an attempt with 5 minutes remaining
+- **THEN** the attempt reports 15 minutes remaining
+
+#### Scenario: Network failure in the room
+- **WHEN** an invigilator grants 300 seconds to every open attempt of an examination with 28 open attempts
+- **THEN** each of the 28 attempts has 300 seconds more remaining
+
+#### Scenario: Time for one room
+- **WHEN** an administrator grants 300 seconds to every open attempt of the room "Lab 3" while 2 attempts are open there and 2 in "Lab 2"
+- **THEN** the 2 attempts of "Lab 3" have 300 seconds more remaining, and those of "Lab 2" none
+
+#### Scenario: Time for a section
+- **WHEN** an invigilator grants 300 seconds to the section `S1` of an attempt whose test has no time limit and whose section `S1` has 2 minutes remaining
+- **THEN** the attempt reports 7 minutes remaining in `S1`
+
+#### Scenario: Identifier that names no unit
+- **WHEN** an invigilator grants 300 seconds to `S9` of an attempt whose test has no section `S9`
+- **THEN** the assessment platform refuses with 409 and the code `no_time_limit`
+
+#### Scenario: Test without a time limit
+- **WHEN** an invigilator grants 600 seconds to an attempt whose test has no time limit
+- **THEN** the assessment platform refuses with 409 and the code `no_time_limit`
+
+### Requirement: Time for a unit that has ended
+The assessment platform SHALL refuse, with 409 and the code `timed_unit_ended`, time for a unit in which the attempt can have none any more (`specs/kernel/attempts` "Time granted to a unit that has ended"). In a request for an examination or a room it SHALL name each such attempt among those not changed.
+
+#### Scenario: Section that has ended
+- **WHEN** an invigilator grants 300 seconds to the section `S1` of an attempt whose time in `S1` has run out
+- **THEN** the assessment platform refuses with 409 and the code `timed_unit_ended`
+
+### Requirement: Terminating an attempt
+A request with `invigilation:write` SHALL terminate the open attempt of an entry, which completes it with the responses saved so far. Termination is the measure for misconduct: its attempt has no report (`specs/platform/score-reports` "No report of a terminated attempt") and no rank (`specs/platform/results` "No rank of a terminated attempt"). A candidate taken ill is moved instead (`specs/platform/examinations` "Moving an entry whose attempt is open").
+
+#### Scenario: Candidate removed from the room
+- **WHEN** an invigilator terminates, for a second telephone, an attempt in which 12 of 20 items have a saved response
+- **THEN** the attempt is completed, its result holds the 12 responses, and the entry is `completed`
+
+### Requirement: Incidents
+A request with `invigilation:write` SHALL record an incident for an entry: a text of 1 to 2,000 characters, the time it occurred, which defaults to the time of the request and SHALL NOT be later, and optionally a severity from 0 to 1 and a code of at most 100 characters. An incident SHALL name its recorder and the entry's attempt at the time it occurred.
+
+#### Scenario: Incident recorded by an invigilator
+- **WHEN** an invigilator records for an entry, at 09:40, the incident "Mobile telephone on the desk" with the time 09:37
+- **THEN** the incident is returned with that text, the time 09:37, the invigilator's identifier, and the attempt in progress at 09:37
+
+#### Scenario: Incident flagged by a proctoring service
+- **WHEN** a platform credential records an incident with the severity 0.8 and the code `second_person`
+- **THEN** the incident names the platform credential and holds the severity 0.8 and the code `second_person`
+
+#### Scenario: Time in the future
+- **WHEN** a request records an incident whose time is 5 minutes after the request
+- **THEN** the assessment platform refuses with 422, naming `occurred_at`
+
+### Requirement: Incidents are unalterable
+The assessment platform SHALL offer no operation that changes or deletes an incident, and SHALL remove an incident only with its entry.
+
+#### Scenario: Correcting an incident
+- **WHEN** an invigilator wishes to correct the text of an incident recorded 10 minutes earlier
+- **THEN** the only means is a second incident, and both are listed
+
+### Requirement: Listing incidents
+The assessment platform SHALL list to a request with `invigilation:read` the incidents of an examination, filterable by entry, in the order of the times they occurred. To a staff session bound by assignments (`specs/platform/access` "Operations within the assignments"), the list SHALL hold the incidents of the entries its assignments cover alone, and the incidents of an entry they do not cover SHALL be refused with 403 and the code `not_assigned`.
+
+#### Scenario: Incidents of one entry
+- **WHEN** an examination has 5 incidents, 2 of them for one entry, and an administrator lists the incidents of that entry
+- **THEN** the 2 incidents are returned, the earlier first
+
+#### Scenario: Incidents of another room
+- **WHEN** the invigilator assigned to "Lab 2" lists the incidents of an examination with one incident in "Lab 2" and one in "Lab 3", and then those of the entry in "Lab 3"
+- **THEN** the list holds the incident in "Lab 2" alone, and the second request is refused with 403 and the code `not_assigned`
+
+### Requirement: Incidents named by their candidate
+A list of incidents SHALL give each its candidate's name and reference to a request that also has `candidates:read`.
+
+#### Scenario: Incident named by its candidate
+- **WHEN** a proctoring service records an incident of the entry of "Candidate 1", `2027-0001`, and an administrator lists the incidents of the examination
+- **THEN** the incident is listed with the name "Candidate 1" and the reference `2027-0001`
+
+### Requirement: Record of an entry
+The assessment platform SHALL return to a request with `invigilation:read`, for an entry, one list in order of time of its accepted access codes, admissions, refusals, incidents, its withdrawals and reinstatements, its move to another examination or from one, each with the reason, and the entries of the kernel's activity trail of each of its attempts, an item in it named by its key and, as the marking progress gives it, its number in the test.
+
+#### Scenario: Reconstructing a disputed attempt
+- **WHEN** an entry was admitted at 08:02, suspended at 09:10, resumed at 09:25, readmitted on a second computer at 09:40, and completed at 10:30, with an incident at 09:38
+- **THEN** its record lists those events in that order, each with its time and its actor, between the item views and saved responses of the attempt
+
+#### Scenario: Record after the events are deleted
+- **WHEN** an entry's access code was accepted 91 days ago, and the event log no longer holds the event
+- **THEN** the entry's record still lists it, with its time and its actor
+
+#### Scenario: Entry moved to a make-up examination
+- **WHEN** an invigilator moves an entry to the make-up examination with the reason "Power cut in Lab 2, 09:10 to 10:00"
+- **THEN** the record of the entry withdrawn and that of the entry added each list the move, with the reason, its time, and the invigilator
+
+### Requirement: Interventions on a closed examination
+The assessment platform SHALL refuse with 409 and the code `examination_closed` a suspension, a resumption, a grant of time, or a termination in a closed examination, and SHALL accept an incident for it.
+
+#### Scenario: Incident reported the next day
+- **WHEN** an invigilator records an incident for an entry of an examination closed the day before, with a time during the examination
+- **THEN** the incident is recorded
+
+### Requirement: Report of an examination
+From an examination's close, the assessment platform SHALL return to a request with `invigilation:read` its report: the attendance list; the releases of its start code, the suspensions, resumptions, grants of time, terminations, incidents, withdrawals, and reinstatements, in the order of their times, each with its actor; and the signatures of "Signing the report". It SHALL refuse the report of an examination not closed with 409 and the code `examination_not_closed`.
+
+#### Scenario: Examination of 40 candidates
+- **WHEN** an examination of 40 entries closes, 37 having completed an attempt, 2 absent, and 1 moved to the make-up examination, with 1 incident and 300 seconds granted to each of the 37 attempts at once
+- **THEN** its report lists the 40 entries with those states, the make-up examination beside the one moved, the incident, and the grant to each of the 37 attempts, each with its time and actor
+
+#### Scenario: Attempt the assessment platform suspended
+- **WHEN** the assessment platform suspended an attempt for a request from outside Safe Exam Browser, and the examination is closed
+- **THEN** its report lists the suspension with the assessment platform as its actor
+
+#### Scenario: Report before the close
+- **WHEN** an invigilator reads the report of a published examination
+- **THEN** the assessment platform refuses with 409 and the code `examination_not_closed`
+
+### Requirement: Breaks in the record and the report
+The record of an entry and the report of an examination SHALL list each break with the times it started and ended, and what ended it: the candidate, the limit, or a staff member or platform credential by name. The record SHALL give the item the break started at. A break SHALL be no incident.
+
+#### Scenario: Two breaks in the report
+- **WHEN** an examination is closed in which a candidate took a break from 09:40 to 09:45 that they ended, and one from 10:10 to 10:15 that the limit ended
+- **THEN** its report lists both with those times, the first ended by the candidate and the second by the limit
+
+### Requirement: Breaks kept from readers of results
+No result, export of results, rank, score board, or score report of the assessment platform SHALL say that a candidate was granted or took a break.
+
+#### Scenario: Results exported after a break
+- **WHEN** a staff member with `results:read` and without `invigilation:read` exports the results of an examination in which one candidate took a break
+- **THEN** no column and no value of the export tells which candidate it was
+
+### Requirement: Attendance list
+The attendance list of a report SHALL give, for each entry, its number, its room, its state, the times each of its attempts started and completed, and the examination it was moved to, if any, with its candidate's name and reference only to a request that also has `candidates:read`.
+
+#### Scenario: Report read by a proctoring service
+- **WHEN** a platform credential with `invigilation:read` and without `candidates:read` reads the report
+- **THEN** each entry is given by its number and room, with no name or reference
+
+### Requirement: Signing the report
+A staff session with `invigilation:write` SHALL sign the report of a closed examination, recording the staff member, the time, and the SHA-256 digest of the report as it stood, without its signatures; a staff member SHALL sign again only once the report has changed since their last signature, which stays. No operation SHALL remove a signature, and a signature by a platform credential SHALL be refused with 403 and the code `staff_member_required`.
+
+#### Scenario: Report signed by the invigilator and the coordinator
+- **WHEN** the invigilator and the coordinator of an examination sign its report at 10:05 and 10:07
+- **THEN** the report gives both signatures with their names and times, each as holding what was signed
+
+#### Scenario: Second signature of one staff member
+- **WHEN** the invigilator signs the unchanged report again
+- **THEN** the report holds one signature of the invigilator, made at 10:05
+
+#### Scenario: Signed again after a change
+- **WHEN** an incident is recorded the day after the invigilator signed, and the invigilator signs again
+- **THEN** the report holds both signatures of the invigilator, the first as made on a report that has changed since, and the second as holding what was signed
+
+#### Scenario: Signature by a platform credential
+- **WHEN** a platform credential with `invigilation:write` signs the report
+- **THEN** the assessment platform refuses with 403 and the code `staff_member_required`, and the report holds no new signature
+
+### Requirement: Signatures of the report
+The report SHALL give each signature with the display name its staff member had as they signed, its time, and whether the report still holds what was signed. The name SHALL stay with the signature when the staff member's own is changed or removed, and SHALL go with the examination.
+
+#### Scenario: Signer who left
+- **WHEN** an administrator removes the name of a staff member who signed the report of an examination, and later deletes the examination
+- **THEN** the report gives the signature with the name until then, and no row of the database holds the name afterwards
+
+#### Scenario: Incident recorded after the signatures
+- **WHEN** an invigilator records an incident the day after both signed
+- **THEN** the report lists the incident, and gives both signatures as made on a report that has changed since

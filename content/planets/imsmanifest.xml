@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqtiv3p0_imscpv1p2_v1p0.xsd"
+    identifier="planets-package">
+  <metadata>
+    <schema>QTI Package</schema>
+    <schemaversion>3.0.0</schemaversion>
+  </metadata>
+  <organizations/>
+  <resources>
+    <resource identifier="test" type="imsqti_test_xmlv3p0" href="test.xml">
+      <file href="test.xml"/>
+      <dependency identifierref="item-1"/>
+      <dependency identifierref="item-2"/>
+      <dependency identifierref="item-3"/>
+    </resource>
+    <resource identifier="item-1" type="imsqti_item_xmlv3p0" href="items/item-1.xml">
+      <file href="items/item-1.xml"/>
+      <dependency identifierref="image-mars"/>
+      <dependency identifierref="stylesheet"/>
+    </resource>
+    <resource identifier="item-2" type="imsqti_item_xmlv3p0" href="items/item-2.xml">
+      <file href="items/item-2.xml"/>
+      <dependency identifierref="stylesheet"/>
+    </resource>
+    <resource identifier="item-3" type="imsqti_item_xmlv3p0" href="items/item-3.xml">
+      <file href="items/item-3.xml"/>
+      <dependency identifierref="stylesheet"/>
+    </resource>
+    <resource identifier="image-mars" type="webcontent" href="images/mars.png">
+      <file href="images/mars.png"/>
+    </resource>
+    <resource identifier="stylesheet" type="webcontent" href="styles/planets.css">
+      <file href="styles/planets.css"/>
+      <dependency identifierref="image-starfield"/>
+    </resource>
+    <resource identifier="image-starfield" type="webcontent" href="images/starfield.png">
+      <file href="images/starfield.png"/>
+    </resource>
+  </resources>
+</manifest>
