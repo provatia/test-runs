@@ -1,7 +1,7 @@
 /**
- * Fails unless the proxy of local-services/installation-proxy.yaml bounds
+ * Fails unless the proxy of installation/compose.proxy.yaml bounds
  * what docs/kernel.md, "In front of the services", says it bounds. Run as
- * `node scripts/lib/proxy-bounds.ts <port> <domain> <certificate file>`,
+ * `node installation/test/proxy-bounds.ts <port> <domain> <certificate file>`,
  * with the proxy's HTTPS port on this computer.
  */
 import assert from "node:assert/strict";

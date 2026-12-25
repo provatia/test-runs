@@ -1,6 +1,6 @@
 # Media testing
 
-`@provatia/media-testing` holds the PNG and WAVE encoders that the scripts of `content/` and `conformance/` use to draw and write the committed images and sounds, and that the tests of those scripts and of the npm packages use to decode an image or to make an image or a sound of their own.
+`@provatia/media-testing` holds the PNG and WAVE encoders with which `conformance/generate-media.ts` draws and writes the committed images and sounds, and with which its test and those of the npm packages decode an image, or make an image or a sound of their own.
 
 ## Layout
 

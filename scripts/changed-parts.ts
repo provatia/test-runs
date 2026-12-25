@@ -23,10 +23,15 @@ const END_TO_END = "tools/end-to-end";
 const DOCUMENT = /^openspec\/|\.md$/;
 
 /** Code that the checks alone read. */
-const CHECKED = /^performance\/|^scripts\/(check|test\/)/;
+const CHECKED = /^performance\/|^scripts\/(check|compose\.yaml$|test\/)/;
 
 /** A document or a directory of them, which code names where it reads it. */
 const READ = /^(docs\/[^/]+|(conformance|content|programmes)\/)/;
+
+/** What tests the gallery of any package, and what each of these has. */
+const GALLERY = /^scripts\/(gallery-image\/|test-gallery\.sh$)/;
+const GALLERY_CONFIGURATION =
+  /\/test\/(gallery|pictures)\/playwright\.config\.ts$/;
 
 /** The tests of a crate or package: those of a gallery, a suite, or neither. */
 type Tests = "units" | "galleries" | "suites";
@@ -47,12 +52,26 @@ const NEEDS: Readonly<Record<string, readonly string[]>> = {
   [LTI_TOOL]: ["packages/tokens"],
   // The program whose report it compares.
   [CONFORMANCE]: ["tools/provatia-runtime-adapter"],
+  // The plugins of their builds.
+  "packages/player": ["scripts/bundles"],
+  "packages/staff-interface": ["scripts/bundles"],
+  "packages/candidate-interface": ["scripts/bundles"],
 };
 
+/** What serves the kernel of the suites of `PUBLIC_API`. */
+const PUBLIC_API_KERNEL = [
+  "installation/compose.yaml",
+  "installation/test/compose.public-api.yaml",
+  "installation/create-databases.sh",
+  "scripts/test-public-api.sh",
+];
+
 /** What a suite runs beside the kernel and the package or crate it is of. */
-export const SUITE_NEEDS: Readonly<Record<string, readonly string[]>> = {
+const SUITE_NEEDS: Readonly<Record<string, readonly string[]>> = {
+  [LTI_TOOL]: PUBLIC_API_KERNEL,
+  [PLATFORM]: PUBLIC_API_KERNEL,
   "scripts/test-kernel-api-guide.ts": [],
-  "scripts/test-platform-api-guide.ts": [PLATFORM],
+  "scripts/test-platform-api-guide.ts": [PLATFORM, "tools/platform-testing"],
   "packages/staff-interface": [PLATFORM],
   "packages/candidate-interface": [PLATFORM],
   "tools/end-to-end/launch": [END_TO_END, LTI_TOOL],
@@ -80,15 +99,9 @@ const INSTALLATION = [
   "Dockerfile",
   "Dockerfile.dockerignore",
   "docs/kernel.md",
-  "local-services/installation.yaml",
-  "local-services/installation-host-network.yaml",
-  "local-services/installation-init.sh",
-  "local-services/installation-proxy",
-  "local-services/installation-proxy.yaml",
-  "scripts/lib/administrator-sign-in.ts",
-  "scripts/lib/answering-candidates.ts",
-  "scripts/lib/proxy-bounds.ts",
-  "scripts/test-installation.sh",
+  "installation",
+  "installation/compose.yaml",
+  "installation/create-databases.sh",
 ];
 
 /** What the local start takes. */
@@ -108,6 +121,14 @@ const LOCAL_START = [
  * alone, which CI runs against a kernel whose database nothing else reaches.
  */
 const PUBLIC_API = [LTI_TOOL, PLATFORM];
+
+/** The paths that the tables above name. */
+export const NAMED_PATHS = [
+  INSTALLATION,
+  LOCAL_START,
+  ...Object.entries(NEEDS),
+  ...Object.entries(SUITE_NEEDS),
+].flat(2);
 
 /** The minutes of suites that one machine takes, beside what prepares it. */
 const MACHINE_MINUTES = 20;
@@ -175,16 +196,14 @@ function graphOf(
     [...manifests].map(([directory, { name }]) => [name, directory]),
   );
   const graph = new Map(
-    [INSTALLATION, LOCAL_START, ...Object.entries(SUITE_NEEDS)]
-      .flat(2)
-      .map((name) => [name, [] as readonly string[]]),
+    NAMED_PATHS.map((name) => [name, [] as readonly string[]]),
   );
   for (const [directory, { dependencies, devDependencies }] of manifests) {
     const names = Object.keys({ ...dependencies, ...devDependencies });
-    graph.set(
-      directory,
-      names.flatMap((name) => directories.get(name) ?? []),
-    );
+    graph.set(directory, [
+      ...names.flatMap((name) => directories.get(name) ?? []),
+      ...(NEEDS[directory] ?? []),
+    ]);
   }
   for (const [directory, needs] of crates) {
     graph.set(directory, [...needs, ...(NEEDS[directory] ?? [])]);
@@ -194,11 +213,15 @@ function graphOf(
 
 /**
  * The files whose change a change of `path` counts as: of a document, those
- * of the code that name it, or its directory, in a text.
+ * of the code that name it, or its directory, in a text; and of what tests the
+ * galleries, the configurations of their tests.
  */
 function altering(path: string): string[] {
   if (INSTALLATION.includes(path)) {
     return [path];
+  }
+  if (GALLERY.test(path)) {
+    return trackedFiles(GALLERY_CONFIGURATION).map((file) => file.path);
   }
   const [place] = READ.exec(path) ?? [];
   if (place !== undefined) {
@@ -307,6 +330,7 @@ export function changedParts(paths: readonly string[]) {
     units.add(COMPONENTS);
   }
   const galleries = altered(changes, graph, "galleries");
+  const configurations = trackedFiles(GALLERY_CONFIGURATION);
   const ofSuites = altered(changes, graph, "suites");
   const programs = altered(changes, graph);
   const withScript = (names: ReadonlySet<string>, script: string) =>
@@ -327,7 +351,11 @@ export function changedParts(paths: readonly string[]) {
         : ["filesystem"]
       : [],
     packages: withScript(units, "test"),
-    galleries: withScript(galleries, "test-gallery"),
+    galleries: [...manifests.keys()].filter(
+      (name) =>
+        galleries.has(name) &&
+        configurations.some(({ path }) => path.startsWith(`${name}/`)),
+    ),
     suites: readSuites().filter(
       ({ name }) =>
         ofSuites.has(name) || isAltered([KERNEL, ...(SUITE_NEEDS[name] ?? [])]),
@@ -344,7 +372,7 @@ if (import.meta.main) {
     ...parts,
     crates: parts.crates.map((name) => `--package ${basename(name)}`).join(" "),
     packages: parts.packages.map((name) => `--filter ./${name}`).join(" "),
-    galleries: parts.galleries.map((name) => `--filter ./${name}`).join(" "),
+    galleries: parts.galleries.join(" "),
     kernel: JSON.stringify(parts.kernel),
     suites: JSON.stringify(
       shared(parts.suites.filter(({ name }) => !PUBLIC_API.includes(name))),

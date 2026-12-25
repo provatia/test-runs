@@ -8,17 +8,16 @@ QTI content packages written for this repository, stored unpacked. Each director
 |---|---|
 | `conformance/validate-documents.sh content` | Validates every QTI document against the QTI 3.0.1 XSD and every manifest against the QTI 3 content package manifest XSD |
 | `pnpm generate-sample-items` | Copies the files of `sample/` from the rendering fixtures they come from, which `sample/imsmanifest.xml` names by their paths |
-| `pnpm generate-planet-images` | Draws both images of `planets/`, so the package holds no third-party material; every run draws the same pixels, though another zlib may compress them differently |
 | `pnpm generate-media` | Draws the tone of `operations/`, among the [media of the fixtures](../conformance/README.md#commands) |
 
-`pnpm test` runs `test/`, which checks that the committed files of `sample/` and `planets/` hold what their scripts copy and draw.
+`pnpm test` runs `test/`, which checks that the committed files of `sample/` hold what their script copies.
 
 ## Packages
 
 | Package | Holds what the others do not | Read by |
 |---|---|---|
 | `planets/` | The least that every part of Provatia runs: choice items, a score, and images and a stylesheet shared through dependencies | The tests of the libraries, the kernel, the assessment platform, and the LTI tool, and the [end-to-end tests](../tools/end-to-end/README.md) |
-| `sample/` | An item of each standard interaction and a portable custom interaction, copied byte for byte from the rendering fixtures | The [local start](../docs/kernel.md#local-start), and the tests of `@provatia/player` and the assessment platform |
+| `sample/` | An item of each standard interaction and a portable custom interaction, copied byte for byte from the rendering fixtures | The [local start](../README.md#run-the-whole-system-locally), and the tests of `@provatia/player` and the assessment platform |
 | `operations/` | Uploads, plays, comments, feedback, solutions, and validated responses | The tests of `@provatia/kernel-client`, `@provatia/attempt-controller`, `@provatia/player-components`, and `@provatia/player` |
 | `moons/` | The example of the player guide's [Portable custom interactions](../docs/player.md#portable-custom-interactions) | The gallery of `@provatia/player-components`, the tests of `@provatia/player`, and the end-to-end tests |
 | `portable/` | Two modules that test the frame of a portable custom interaction | The tests of `@provatia/player-components`, `@provatia/player`, and the assessment platform |

@@ -8,16 +8,14 @@
 # kernel's result of the attempt; and opens the invitation link it prints, to
 # find the sample content in the item bank, as the suite local-start of
 # tools/end-to-end does both. The kernel, the page, and the assessment
-# platform serve on ports free on the host. docs/kernel.md#local-start states
-# what it needs.
+# platform serve on ports free on the host. It needs what README.md, "Run the
+# whole system locally", states, and Chromium.
 #
 # kernel/operations#First run
 set -euo pipefail
 cd "$(dirname "$0")/.."
-# shellcheck source=SCRIPTDIR/lib/bounds.sh
-source scripts/lib/bounds.sh
-# shellcheck source=SCRIPTDIR/lib/delivery.sh
-source scripts/lib/delivery.sh
+# shellcheck source=SCRIPTDIR/lib/services.sh
+source scripts/lib/services.sh
 
 # The bound of the local start, which builds the kernel on a clean machine.
 START_SECONDS=3600

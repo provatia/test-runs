@@ -45,7 +45,7 @@ COPY --from=build /notices/kernel /usr/share/doc/provatia-kernel
 # The directory of a filesystem object store, owned by the image's user. A
 # new volume mounted on it receives what the image holds there (Docker
 # documentation, "Volumes", "Populate a volume using a container"), and the
-# kernel of local-services/installation.yaml, whose check imports a package,
+# kernel of installation/compose.yaml, whose check imports a package,
 # stores assets in such a volume.
 COPY --from=build --chown=10001:10001 /var/lib/provatia /var/lib/provatia
 # A user that exists nowhere else, by number, which a runtime's check that

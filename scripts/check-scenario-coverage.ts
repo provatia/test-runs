@@ -2,18 +2,15 @@
  * Fails when no test or fixture names a scenario of `openspec/specs/` or of
  * an active change, when a reference names neither a scenario nor a
  * requirement, when a document or a comment quotes a title that its spec
- * lacks, when one outside `openspec/` names a design decision by its number or
- * by a title that no design has, and when two scenarios of a spec share a
- * title. A scenario that
- * only unticked tasks of its change quote is not asked for yet. A test names
- * one as `<spec>#<title>`, with the spec's directory under `specs/`, at the
- * end of a line or a comment, or before a quote, a backslash, a backtick, a
- * colon, or a period that ends a line, so that a title does not name a
- * shorter one it begins with. A requirement of `openspec/specs/` that an
- * active change modifies or removes has the scenarios of the change's delta
- * in the place of its own.
+ * lacks or cites a decision that no design has, and when two scenarios of a
+ * spec share a title. A scenario that only unticked tasks of its change quote
+ * is not asked for yet. A test names one as `<spec>#<title>`, with the spec's
+ * directory under `specs/`, at the end of a line or a comment, or before a
+ * quote, a backslash, a backtick, a colon, or a period that ends a line, so
+ * that a title does not name a shorter one it begins with. A requirement of
+ * `openspec/specs/` that an active change modifies or removes has the
+ * scenarios of the change's delta in the place of its own.
  */
-import { SPEC_FILE, titlesOf } from "./lib/specs.ts";
 import {
   type Finding,
   placeOf,
@@ -23,6 +20,10 @@ import {
   trackedFiles,
   trackedPaths,
 } from "./lib/workspace.ts";
+
+/** A spec of the main specs or of an active change; its name is the group. */
+const SPEC_FILE =
+  /^openspec\/(?:specs|changes\/(?!archive\/)[^/]+\/specs)\/(.+)\/spec\.md$/;
 
 /** The tasks of an active change; its name is the group. */
 const TASKS_FILE = /^openspec\/changes\/(?!archive\/)([^/]+)\/tasks\.md$/;
@@ -247,35 +248,30 @@ export function unknownQuotations(
 }
 
 /**
- * The design decisions that `files` name by a number, which another order of
- * the design changes, or quote by a title that is in none of `titles`.
+ * The design decisions that `files` cite, one or a list, by a title that is
+ * in none of `titles`. A title may be a link, and JSON escapes its quotes.
  */
 export function unknownDecisions(
   titles: ReadonlySet<string>,
   files: readonly TrackedFile[],
 ): Finding[] {
-  const naming = new RegExp(
-    String.raw`\bdesign${GAP}decision(?:\]\([^)]*\))?${GAP}\\?"\[?([^"\]\\]+)|\bdecisions?${GAP}(\d+)`,
+  const quoted = String.raw`\\?"[^"]+"`;
+  const citation = new RegExp(
+    String.raw`\bdecisions?(?:\]\([^)]*\))?${GAP}(${quoted}(?:,?${GAP}(?:(?:and|or)${GAP})?${quoted})*)`,
     "g",
   );
   const gaps = new RegExp(GAP, "g");
   return files.flatMap((file) =>
-    Array.from(file.text.matchAll(naming)).flatMap(
-      ({ 1: quoted, 2: number = "", index }): Finding[] => {
-        const title = quoted?.replaceAll(gaps, " ");
-        if (title !== undefined && titles.has(title)) {
-          return [];
-        }
-        return [
-          {
+    Array.from(file.text.matchAll(citation)).flatMap(
+      ({ 1: cited = "", index }) =>
+        Array.from(cited.matchAll(/"\[?([^"\]\\]+)[^"]*"/g), ([, title = ""]) =>
+          title.replaceAll(gaps, " "),
+        )
+          .filter((title) => !titles.has(title))
+          .map((title): Finding => ({
             place: placeOf(file, index),
-            message:
-              title === undefined
-                ? `decision ${number} is named by its number: quote its title`
-                : `no design has a decision "${title}"`,
-          },
-        ];
-      },
+            message: `"${title}" is the title of no decision`,
+          })),
     ),
   );
 }
@@ -310,17 +306,17 @@ if (import.meta.main) {
     tasks.map((path) => ({ path, text: read(path) })),
   );
   const files = trackedFiles(/^(?!openspec\/).*(?<!\.md)$/);
-  const titles = new Set([
-    ...titlesOf("Scenario", specs),
-    ...titlesOf("Requirement", specs),
-  ]);
-  const documents = trackedFiles(/^(?!openspec\/).*\.md$/);
+  const titles = new Set(
+    specs.flatMap(({ path, text }) =>
+      titled(text).map(
+        ({ title }) => `${SPEC_FILE.exec(path)?.[1] ?? ""}#${title}`,
+      ),
+    ),
+  );
+  const documents = trackedFiles(/\.md$/);
   const decisions = new Set(
     trackedFiles(/^openspec\/changes\/.+\/design\.md$/).flatMap(({ text }) =>
-      Array.from(
-        text.matchAll(/^#### \d+\. (.+)$/gm),
-        ([, title = ""]) => title,
-      ),
+      Array.from(text.matchAll(/^#### (.+)$/gm), ([, title = ""]) => title),
     ),
   );
   report([
@@ -331,7 +327,7 @@ if (import.meta.main) {
       }),
     ),
     ...unknownReferences(specs, titles, files),
-    ...unknownQuotations(titles, [...files, ...trackedFiles(/\.md$/)]),
+    ...unknownQuotations(titles, [...files, ...documents]),
     ...unknownDecisions(decisions, [...files, ...documents]),
     ...repeatedScenarios(specs),
   ]);

@@ -70,7 +70,7 @@ docker run --detach --publish 8081:8081 --stop-timeout 30 \
   --env PROVATIA_LTI_PUBLIC_URL --env PROVATIA_LTI_KERNEL_URL provatia-lti-tool
 ```
 
-`local-services/installation.yaml` installs the tool beside a kernel, and `pnpm test-installation` launches a learner through it.
+`installation/compose.yaml` installs the tool beside a kernel, and `pnpm test-installation` launches a learner through it.
 
 An upgrade follows [the kernel's](kernel.md#upgrades): back up the database, stop every instance, run `migrate` of the new release, and start the new instances. Launches fail meanwhile, attempts under way go on in the kernel, and scores wait.
 

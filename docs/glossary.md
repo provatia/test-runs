@@ -24,6 +24,7 @@ What each term of Provatia means, in the order a reader meets them. A term is wr
 | platform credential | The secret by which a client of the assessment platform acts for an organisation | API credential (which names the kernel's), key |
 | question | An item, as the staff interface and the endpoints of questions call it and state it: by its kind, its texts, its answers, and its points, without the words of QTI | item (on a screen of the staff interface) |
 | passage | A shared stimulus, by the same rule: a text that several questions are about | stimulus (on a screen of the staff interface), reading |
+| item bank | The content of an organisation: its questions, passages, question sets, and tests. Its area of the staff interface is named "Questions", in Indonesian "Soal", since a teacher would have to ask what an item bank is | question bank, library |
 | question set | A section kept in the item bank by itself, which several tests hold | testlet, pool, section (for one kept by itself) |
 | candidate record | The name, reference, and access needs of a candidate, which only the assessment platform holds | candidate (for the row that holds a name; "candidate" stays the person and the kernel's identifier) |
 | examination | One test version offered to a list of candidates within a window of time | exam, session, sitting |

@@ -79,9 +79,8 @@ flowchart TD
 |---|---|---|
 | Database | PostgreSQL 17 or later | The tests run the oldest version supported |
 | Object store in tests | SeaweedFS | MinIO's repository is archived |
-| Telemetry in tests | OpenTelemetry Collector | |
 | Load, shared between two kernel instances | k6, nginx | k6 is under AGPL-3.0: it is run, and not distributed. nginx is the proxy of an installation too |
 | Containers | Docker with Compose | Podman reads the same files |
-| CI | The workflow format of GitHub Actions | `act` runs it on a laptop, and Forgejo runs it on a server of one's own |
+| CI | The workflow format of GitHub Actions | Forgejo runs it on a server of one's own |
 | Checks | `cargo-deny`, gitleaks, ShellCheck, `xmllint` | Each is run, and not distributed |
 | API guides and scripts | curl, jq, Info-ZIP `zip` | |

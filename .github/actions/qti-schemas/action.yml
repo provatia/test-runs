@@ -6,15 +6,9 @@ runs:
     - shell: bash
       run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends libxml2-utils
     # The script checks what the cache holds as it checks what it fetches.
-    - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      id: kept
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: conformance/sources
         key: qti-schemas-${{ hashFiles('conformance/fetch-sources.sh', 'conformance/sources.sha256') }}
     - shell: bash
       run: conformance/fetch-sources.sh
-    - if: steps.kept.outputs.cache-hit != 'true'
-      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: conformance/sources
-        key: ${{ steps.kept.outputs.cache-primary-key }}

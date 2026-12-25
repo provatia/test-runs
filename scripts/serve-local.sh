@@ -1,27 +1,23 @@
 #!/usr/bin/env bash
 # Starts a local installation: the local services; the kernel serving a
 # tenant whose API credential it prints, with a delivery of the sample test
-# of content/sample/, which covers every standard interaction; the example
-# host page, which runs an attempt of the sample test in the complete
+# of content/sample/, which covers every standard interaction; the player's
+# example page, which runs an attempt of the sample test in the complete
 # player; and the assessment platform, with an organisation bound to the
 # tenant and its first administrator, whose invitation link it prints. The
 # three serve until interrupted, the logs of the kernel and of the
 # assessment platform written to target/provatia-kernel.log and
-# target/provatia-platform.log. docs/kernel.md#local-start states what it
-# needs.
+# target/provatia-platform.log. README.md, "Run the whole system locally",
+# states what it needs.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-# shellcheck source=SCRIPTDIR/lib/bounds.sh
-source scripts/lib/bounds.sh
-# shellcheck source=SCRIPTDIR/lib/delivery.sh
-source scripts/lib/delivery.sh
-# shellcheck source=SCRIPTDIR/lib/secret.sh
-source scripts/lib/secret.sh
+# shellcheck source=SCRIPTDIR/lib/services.sh
+source scripts/lib/services.sh
 
 # A variable already set keeps its value, so that another database, object
-# store, address, or port can be named. The secret key is the development
-# key of docs/platform.md, since the database records the first it is given.
-: "${PROVATIA_DATABASE_URL:=postgres://provatia:provatia@127.0.0.1:5433/provatia_kernel_1}"
+# store, address, or port can be named. The secret key, the bytes 0 to 31,
+# is the same in every run, since the database records the first it is given.
+: "${PROVATIA_DATABASE_URL:=postgres://provatia:provatia@127.0.0.1:5433/provatia_kernel}"
 : "${PROVATIA_OBJECT_STORE_URL:=file://$PWD/target/objects}"
 : "${PROVATIA_LISTEN_ADDRESS:=127.0.0.1:8080}"
 : "${PROVATIA_PAGE_PORT:=8081}"
@@ -68,14 +64,10 @@ fi
 target/debug/provatia-kernel migrate >/dev/null
 target/debug/provatia-platform migrate >/dev/null
 tenant=$(target/debug/provatia-kernel tenant create --name "Sample School")
-credential=$(target/debug/provatia-kernel credential issue --tenant "$tenant" --scope content:read \
-  --scope content:write --scope deliveries:read --scope deliveries:write --scope attempts:read \
-  --scope attempts:write --scope events:read --scope results:read --scope results:score)
+credential=$(target/debug/provatia-kernel credential issue --tenant "$tenant" "${SCOPES[@]/#/--scope=}")
 target/debug/provatia-kernel serve >target/provatia-kernel.log &
 kernel_pid=$!
-# The page, with the player bundle under /bundle/, served compressed as a
-# production server serves them.
-node packages/player/scripts/serve-page.ts scripts/example-host-page.html "$PROVATIA_PAGE_PORT" >/dev/null &
+node packages/player/scripts/serve-page.ts packages/player/example/index.html "$PROVATIA_PAGE_PORT" >/dev/null &
 page_pid=$!
 wait_for 60 probe --fail "$kernel/health/ready"
 wait_for 60 probe --fail "$page"

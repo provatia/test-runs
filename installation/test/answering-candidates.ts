@@ -1,7 +1,7 @@
 /**
  * Candidates who answer while an installation is upgraded or loses a server.
  * Run as
- * `node scripts/lib/answering-candidates.ts <port> <domain> <certificate file> <delivery> [away]`,
+ * `node installation/test/answering-candidates.ts <port> <domain> <certificate file> <delivery> [away]`,
  * with the HTTPS port of the installation's proxy on this computer, and in
  * `PROVATIA_CREDENTIAL` an API credential that starts attempts and reads
  * results. It prints a line once each candidate has an answer acknowledged.

@@ -1,5 +1,5 @@
 # The suites that need a running kernel, which the scripts that start one
-# run by sourcing this file after bounds.sh and secret.sh.
+# run by sourcing this file after services.sh.
 # shellcheck shell=bash
 
 # The URL of the database $1 of this run, as its owner.

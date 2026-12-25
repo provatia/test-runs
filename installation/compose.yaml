@@ -3,7 +3,7 @@
 # docs/platform.md#installation run it. The services share a network of
 # their own, on which each reaches another by its service's name, and the
 # kernel, the tool, and the platform are published on the host's loopback
-# interface alone, which no other address reaches: installation-proxy.yaml
+# interface alone, which no other address reaches: compose.proxy.yaml
 # publishes them further. Each of them connects to PostgreSQL as a role of
 # its own that is no superuser, and no service runs with a capability, gains
 # a privilege, or writes outside its volume and its temporary directories.
@@ -27,7 +27,7 @@ services:
       PROVATIA_LTI_DATABASE_PASSWORD: ${PROVATIA_LTI_DATABASE_PASSWORD:?set the password of the LTI tool's role provatia_lti}
       PROVATIA_PLATFORM_DATABASE_PASSWORD: ${PROVATIA_PLATFORM_DATABASE_PASSWORD:?set the password of the assessment platform's role provatia_platform}
     volumes:
-      - ./installation-init.sh:/docker-entrypoint-initdb.d/init.sh:ro
+      - ./create-databases.sh:/docker-entrypoint-initdb.d/create-databases.sh:ro
       - postgres:/var/lib/postgresql/data
     # The server's socket and lock files, and the temporary files of its
     # entrypoint.

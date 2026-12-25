@@ -14,6 +14,7 @@
     "conformance/*.ts",
     "conformance/test",
     "content",
+    "installation",
     "scripts",
     "vitest.config.ts"
   ]

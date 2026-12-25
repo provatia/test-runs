@@ -12,7 +12,7 @@ import {
   chunk,
   type Manifest,
   staticImportClosure,
-} from "../../../../scripts/lib/bundle-manifest.ts";
+} from "../../../../scripts/bundles/manifest.ts";
 import { startPlanetsAttempt } from "../started-attempts.ts";
 
 /** The directory of the bundle the host page loads. */

@@ -51,7 +51,7 @@ A command reads only the variables its row of "Read by" names; `openapi` reads n
 | `provatia-platform openapi` | Prints the API's OpenAPI description |
 | `provatia-platform --version` | Prints the version of the release |
 
-From a checkout, with the [local services](../local-services/README.md) and a kernel [run locally](../README.md#run-the-kernel-locally), these commands serve the platform and both interfaces on port 8082. The database records the first key it is given, so this development key stays with it:
+From a checkout, with the [local services](../local-services/README.md) and a kernel at `http://127.0.0.1:8080`, these commands serve the platform and both interfaces on port 8082. The database records the first key it is given, so this development key stays with it:
 
 ```sh
 pnpm build
@@ -75,7 +75,7 @@ The repository's `Dockerfile` builds the release image, its target `platform`, a
 docker build --target platform --tag provatia-platform .
 ```
 
-`local-services/installation.yaml` installs it beside the kernel as the service `platform`. Continuing the [kernel's installation](kernel.md#installation), which applies the platform's migrations too, the operator binds an organisation to a tenant and creates its first administrator, whose invitation link the last command prints:
+`installation/compose.yaml` installs it beside the kernel as the service `platform`. Continuing the [kernel's installation](kernel.md#installation), which applies the platform's migrations too, the operator binds an organisation to a tenant and creates its first administrator, whose invitation link the last command prints:
 
 ```sh
 credential=$(installation run --rm --no-deps kernel credential issue --tenant "$tenant" \
@@ -601,7 +601,7 @@ The memory of an instance adds up from its bounds:
 | Results being read with their responses | [64 MiB](#limits) together, as the kernel sends them |
 | **An instance with 2 CPUs, 10,000 waiting, an import, a picture, and the most of results** | **944 MiB** |
 
-A list of results, an export, and a completion pass over the responses as they arrive, and hold none; an export of the table reads and writes 100 entries at a time, and holds of the others an identifier, the release, and whether each is withdrawn, and where the examination ranks, the rank and which attempts are terminated or cancelled. Give its container 1 GiB, as `local-services/installation.yaml` does: the result of one attempt, shown with its responses, is held twice besides, as values and as the answer. Exported packages, and the files of candidates, are [passed on](#limits) and add nothing.
+A list of results, an export, and a completion pass over the responses as they arrive, and hold none; an export of the table reads and writes 100 entries at a time, and holds of the others an identifier, the release, and whether each is withdrawn, and where the examination ranks, the rank and which attempts are terminated or cancelled. Give its container 1 GiB, as `installation/compose.yaml` does: the result of one attempt, shown with its responses, is held twice besides, as values and as the answer. Exported packages, and the files of candidates, are [passed on](#limits) and add nothing.
 
 The process of the release image took at most, in a container of 1 GiB with 2 CPUs, one step after the other:
 

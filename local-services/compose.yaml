@@ -33,14 +33,6 @@ services:
       interval: 2s
       retries: 15
 
-  otel-collector:
-    image: otel/opentelemetry-collector:0.166.0@sha256:5dfb40297a8da893e4e9b6b98d3ddbdd9082f73611170d6381e355e08b235334
-    command: --config=/etc/otelcol/config.yaml
-    volumes:
-      - ./otel-collector.yaml:/etc/otelcol/config.yaml:ro
-    ports:
-      - 127.0.0.1:4319:4318
-
   seaweedfs:
     image: chrislusf/seaweedfs:4.56@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d
     # weed mini serves S3 on port 8333 with no credential configured, so

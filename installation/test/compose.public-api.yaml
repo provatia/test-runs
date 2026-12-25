@@ -1,5 +1,5 @@
-# The kernel of installation.yaml reachable through its HTTP API alone, as
-# scripts/test-public-api.sh runs it after installation.yaml. PostgreSQL
+# The kernel of compose.yaml reachable through its HTTP API alone, as
+# scripts/test-public-api.sh runs it after compose.yaml. PostgreSQL
 # has no network but its loopback interface, since every port of a container
 # on a bridge network is reachable from the host (Docker's "Port publishing"
 # page): the kernel connects to it through its Unix-domain socket, in a

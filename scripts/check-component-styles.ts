@@ -27,7 +27,11 @@ import {
   report,
   type TrackedFile,
   trackedFiles,
+  without,
 } from "./lib/workspace.ts";
+
+/** A comment of CSS or TypeScript. */
+const COMMENT = /\/\*[\s\S]*?\*\//g;
 
 /**
  * The modules of the shared CSS classes of QTI 3, and of the presentation a
@@ -63,7 +67,7 @@ function stylesheets({ path, text }: TrackedFile): string {
   let found = "";
   for (const { index, 0: template } of text.matchAll(/\bcss`[^`]*`/g)) {
     found +=
-      text.slice(end, index).replace(/\S/g, " ") +
+      without(/\S+/g, text.slice(end, index)) +
       template.replace("css`", "    ").replace("`", ";");
     end = index + template.length;
   }
@@ -91,9 +95,7 @@ export function partFindings({ path, text }: TrackedFile): Finding[] {
     return [];
   }
   // The examples of the comments are a host's own.
-  const code = text.replace(/\/\*[\s\S]*?\*\//g, (comment) =>
-    comment.replace(/\S/g, " "),
-  );
+  const code = without(COMMENT, text);
   return [
     ...code.matchAll(DRAWN).flatMap(({ index, 0: tag, 1: name = "" }) => {
       const around = code.slice(code.lastIndexOf("<", index - 1), index);
@@ -116,9 +118,7 @@ export function styleFindings(
   file: TrackedFile,
   tokens: ReadonlySet<string>,
 ): Finding[] {
-  const css = stylesheets(file).replace(/\/\*[\s\S]*?\*\//g, (comment) =>
-    comment.replace(/\S/g, " "),
-  );
+  const css = without(COMMENT, stylesheets(file));
   const declarations = css.matchAll(
     /(?<=[{;]\s*)([a-z-]+)\s*:\s*([^;{}]+)(?=[;}])/g,
   );

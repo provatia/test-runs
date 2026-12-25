@@ -1,21 +1,39 @@
 # Testing
 
-How to run the checks and the tests, what they need, and which committed files are generated. CI runs the same commands (`.github/workflows/ci.yml`), of each those [whose outcome a change can alter](#in-ci). The advisories of the dependencies are read when these change, and once a day besides (`.github/workflows/dependencies.yml`); GitHub ends the daily runs of a public repository in which nothing has happened for 60 days, and tells whoever last changed their time when one fails ([Events that trigger workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)). `act push --job <job>` runs a job locally. A job whose browser tests failed on GitHub keeps their pictures and traces, and the logs of the services, as an artifact for 7 days.
+How to set a checkout up for the checks and the tests, what each command runs, what shows that a part is done, and which committed files are generated.
+
+## Setting up
+
+A checkout needs what [the local start](../README.md#run-the-whole-system-locally) needs, [cargo-deny](https://github.com/EmbarkStudios/cargo-deny), `xmllint` of libxml2, and OpenSSL. These commands then bring everything that the tests use, the [local services](../local-services/README.md) included:
+
+```sh
+pnpm install
+pnpm exec playwright install chromium firefox webkit
+conformance/fetch-sources.sh
+crates/provatia-platform/fonts/fetch-fonts.sh
+docker compose --file local-services/compose.yaml up --detach --wait
+pnpm build
+export PROVATIA_TEST_DATABASE_URL=postgres://provatia:provatia@127.0.0.1:5433/postgres
+export PROVATIA_TEST_S3_ENDPOINT=http://127.0.0.1:8334
+```
+
+On macOS, Chromium asks the system for a microphone even for its fake one, which the tests of recording use: the terminal they run from needs access to the microphone (System Settings, Privacy & Security, Microphone), or they wait for it to the end of their time. WebKit plays the recordings of the staff interface's tests aloud there.
 
 ## Commands
 
-| Command | Runs | Needs |
-|---|---|---|
-| `pnpm check` | Every check that needs no service: formats, lints, types, documentation, the specs, the licences and the layers of the crates, the conventions of `scripts/check-*.ts`, and the [testing programmes](../programmes/README.md#commands) | `pnpm install` and cargo-deny |
-| `cargo test --workspace` | The Rust tests, but those against a running kernel | The [local services](../local-services/README.md), the two variables of [Configuration](#configuration), `xmllint`, the sources that `conformance/fetch-sources.sh` downloads, and the fonts that `crates/provatia-platform/fonts/fetch-fonts.sh` downloads, in which the assessment platform's tests draw score reports |
-| `pnpm -r test` | The npm packages' tests, but those against a running kernel | `pnpm build`, and Chromium, with Firefox and WebKit for the font of formulas, which `pnpm exec playwright install chromium firefox webkit` installs. On macOS, Chromium asks the system for a microphone even for its fake one, which the tests of the recording interaction use: the terminal they run from needs access to the microphone (System Settings, Privacy & Security, Microphone), or they wait for it to the end of their time. On macOS they also play the recordings of the staff interface's tests in WebKit |
-| `pnpm test-with-kernel` | Every suite [against a kernel](#suites-against-a-kernel), which it builds and serves; or those named after it, such as `pnpm test-with-kernel packages/player tools/end-to-end/launch`; or a command, such as `pnpm test-with-kernel pnpm --filter @provatia/player test-screen-reader` | What `cargo test --workspace` needs but the two variables, `pnpm build`, Chromium and WebKit, which `pnpm exec playwright install chromium webkit` installs, curl, jq, and zip. On macOS, the access to the microphone that `pnpm -r test` needs, for the device check of the candidate pages |
-| `pnpm test-public-api` | The same suites, or those named after it, against the kernel's release image, whose database no address of the host reaches | As above, and Docker with host networking |
-| `pnpm test-installation` | The three services installed from their release images, a learner's launch, the first sign-in of an administrator, the bounds of the proxy, and an upgrade and the loss of a database server while candidates answer ([Installation](kernel.md#installation), [Losing a machine](kernel.md#losing-a-machine)) | Docker with host networking, `pnpm build`, cargo, curl, jq, zip, and OpenSSL |
-| `pnpm test-local-start` | `pnpm serve-local` from a clean checkout, and what it prints, used in a browser ([Local start](kernel.md#local-start)) | Docker, Chromium, curl, jq, and zip |
-| `scripts/test-gallery.sh packages/player-components` | The [visual tests](../packages/player-components/README.md#tests) of a gallery, in the container image that took its screenshots, which `scripts/gallery-image` builds; also of `packages/staff-interface`, and of the [candidate pages](../packages/candidate-interface/README.md#tests), `packages/candidate-interface` | Docker, `build-gallery` of the package, `pnpm build` for the candidate pages and the [staff screens](../packages/staff-interface/README.md#tests), and, for the first build of the image, a connection to Ubuntu's archive |
-| `git ls-files -z '*.sh' \| xargs -0 shellcheck` | The shell scripts, which `pnpm check` leaves to CI | ShellCheck |
-| `cargo deny check`, `pnpm audit`, `pnpm audit deprecations`, `gitleaks git .` | Advisories, licences, and layers of the crates; advisories of the npm packages; those marked deprecated; secrets in the history | cargo-deny, a connection to the npm registry, and gitleaks |
+| Command | Runs |
+|---|---|
+| `pnpm check` | Every check that needs no service: formats, lints, types, documentation, the specs, the licences and the layers of the crates, the conventions of `scripts/check-*.ts`, and the [testing programmes](../programmes/README.md#commands) |
+| `cargo test --workspace` | The Rust tests, but those against a running kernel |
+| `pnpm -r test` | The npm packages' tests, but those against a running kernel |
+| `pnpm test-with-kernel` | Every suite [against a kernel](#suites-against-a-kernel), which it builds and serves; or those named after it, such as `pnpm test-with-kernel packages/player tools/end-to-end/launch`; or a command, such as `pnpm test-with-kernel bash`, a shell in which `PROVATIA_URL` names the kernel and `PROVATIA_CREDENTIAL` holds a credential with every scope |
+| `pnpm test-public-api` | The same suites, or those named after it, against the kernel's release image, whose database no address of the host reaches. Docker needs host networking |
+| `pnpm test-installation` | The three services installed from their release images, a learner's launch, the first sign-in of an administrator, the bounds of the proxy, and an upgrade and the loss of a database server while candidates answer ([Installation](kernel.md#installation), [Losing a machine](kernel.md#losing-a-machine)). Docker needs host networking |
+| `pnpm test-local-start` | `pnpm serve-local` from a clean checkout, and what it prints, used in a browser |
+| `scripts/test-gallery.sh packages/player-components` | The [visual tests](../packages/player-components/README.md#tests) of a gallery, after `build-gallery` of the package, in the container image that took its screenshots, `scripts/gallery-image`; also of `packages/staff-interface`, with its [screens](../packages/staff-interface/README.md#tests), and of the [candidate pages](../packages/candidate-interface/README.md#tests), `packages/candidate-interface` |
+| `git ls-files -z '*.sh' \| xargs -0 docker compose --file scripts/compose.yaml run --rm --no-TTY shellcheck` | The shell scripts, by [ShellCheck](https://www.shellcheck.net/) |
+| `docker compose --file scripts/compose.yaml run --rm gitleaks` | Every commit for secrets, by [gitleaks](https://github.com/gitleaks/gitleaks). A worktree is refused, since its history lies outside it |
+| `cargo deny check`, `pnpm audit`, `pnpm audit deprecations` | Advisories, licences, and layers of the crates; advisories of the npm packages; those marked deprecated |
 
 The commands of the [conformance suite](../conformance/README.md#commands) and of [performance](../performance/README.md#measuring) are with them.
 
@@ -39,8 +57,8 @@ The screenshots of a visual test are taken in the container alone, since each sy
 
 | Variable | Value |
 |---|---|
-| `PROVATIA_TEST_DATABASE_URL` | A PostgreSQL server for the tests, with a superuser: `postgres://provatia:provatia@127.0.0.1:5433/postgres` of the local services. Each test creates a database of its own there and removes it. One test of each service migrates and uses it as an owner who is no superuser |
-| `PROVATIA_TEST_S3_ENDPOINT` | An S3-compatible service without authentication: `http://127.0.0.1:8334` of the local services |
+| `PROVATIA_TEST_DATABASE_URL` | A PostgreSQL server for the tests, with a superuser. Each test creates a database of its own there and removes it. One test of each service migrates and uses it as an owner who is no superuser |
+| `PROVATIA_TEST_S3_ENDPOINT` | An S3-compatible service without authentication |
 | `PROVATIA_TEST_OBJECT_STORE` | Where the kernel's tests keep objects when a test does not say: `filesystem`, the default, or `s3`. CI runs both when the kernel itself changes |
 | `PROVATIA_TEST_DATABASE_CLOCK_SHIFT` | How far the clock of each test's database, and of each of a run against a kernel, stands from this computer's, such as `60 s` or `-60 s`: the services read both clocks, which differ where the database runs on another computer. No shift when not set |
 | `PROPTEST_CASES` | How many cases each property test runs: 256 when not set; 60 of the kernel's sequences of requests, each checked against a [model of an attempt](../crates/provatia-kernel/tests/kernel/attempt_model.rs); and 2 of its `adaptive_sequences`, whose CAT engines fail, and `rescoring_sequences`, each case up to 16 attempts or 12 deliveries at once. A longer search names one of them, as in `PROPTEST_CASES=40 cargo test --package provatia-kernel --test kernel adaptive_sequences`, which takes some minutes |
@@ -52,7 +70,7 @@ Runs against a kernel go on at once, each with a kernel, databases whose owners 
 
 ## In CI
 
-`scripts/changed-parts.ts` names what each job runs, from the files that changed. What needs a crate or an npm package is read from the manifests, and what else a job reads stands in the script. A file that nothing there holds, such as `Cargo.lock`, runs everything.
+CI runs the same commands (`.github/workflows/ci.yml`). `scripts/changed-parts.ts` names what each job runs, from the files that changed. What needs a crate or an npm package is read from the manifests, and what else a job reads stands in the script. A file that nothing there holds, such as `Cargo.lock`, runs everything. A job whose browser tests failed keeps their pictures and traces, and the logs of the services, as an artifact for 7 days.
 
 | Change | Runs |
 |---|---|
@@ -66,7 +84,7 @@ Runs against a kernel go on at once, each with a kernel, databases whose owners 
 
 The suites against a kernel are shared among as few machines as keep each under about 30 minutes, by the minutes that `scripts/lib/suites.sh` gives each: correct these when a suite grows. Those of the LTI tool and the assessment platform run against the release image, since they are what shows that a service reaches the kernel through its API alone.
 
-On a laptop, `act push --job <job> --container-options --volume=/tmp:/tmp` runs one job. The installation's job gives certificates that it wrote in `/tmp` to a container beside its own, which finds them only when both see the same `/tmp`. act takes that option on the command line, and ignores it in `.actrc`.
+The advisories and the licences of the dependencies, and the layers of the crates, are read when a manifest changes, and once a day besides (`.github/workflows/dependencies.yml`); GitHub ends the daily runs of a public repository in which nothing has happened for 60 days, and tells whoever last changed their time when one fails ([Events that trigger workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)).
 
 ## Suites against a kernel
 
@@ -78,18 +96,6 @@ On a laptop, `act push --job <job> --container-options --volume=/tmp:/tmp` runs 
 | `test-kernel` of the [npm packages](../packages/) | The client, the attempt controller, the components, the player, and the pages of both interfaces, in a browser whose page has another origin than the kernel |
 | [`tools/end-to-end`](../tools/end-to-end/README.md) | A launch through the LTI tool, answered and scored; attempts through the API alone, with templates, adaptive sections, interventions, rescoring, and erasure; an examination held through both interfaces, from its content to its released results; and each reference simulation of `programmes/` taken as its candidates take it, with every verdict judged against its runs |
 | `against_kernel` of `provatia-kernel-client`, `provatia-lti-tool`, and `provatia-platform` | What each does with a real kernel, and that it sends only requests the API description documents |
-
-## Promises of an API
-
-Every answer a test of the kernel or the assessment platform gets is checked against the API description: its status, its header fields, its body, and its problem code. An answer that the description leaves out fails the test, as does a required member or a header field that the answer leaves out. What no test asks for is found by recording the exchanges, at an absolute path to which each run adds:
-
-```sh
-export PROVATIA_RECORDED_EXCHANGES=/tmp/kernel.jsonl
-cargo test --package provatia-kernel --test kernel
-node scripts/report-api-coverage.ts docs/kernel-api/openapi.json "$PROVATIA_RECORDED_EXCHANGES"
-```
-
-Each line of the report is a promise: a status, a problem code, a header field, or a member of an operation, `met` or `missing`, and the tests that asked for it. `met` says that a test got such an answer, and the test itself what it must hold.
 
 ## Screen reader run
 
@@ -184,5 +190,5 @@ A test or a check compares each with what its command writes:
 | `conformance/reports/` | [Conformance report](../conformance/README.md#conformance-report) |
 | `crates/provatia-qti-runtime/tests/qti_runtime/corpus/` | `PROVATIA_WRITE_CORPUS=<fixture> cargo test --package provatia-qti-runtime corpus`, such as `submission/individual` |
 | The screenshots of a gallery, `packages/*/test/gallery/screenshots/` | `scripts/test-gallery.sh packages/<package> --update-snapshots`, after looking at what changed |
-| The screenshots of the staff interface's screens, `packages/staff-interface/test/pictures/screenshots/` | `scripts/test-gallery.sh packages/staff-interface --config test/pictures --update-snapshots`, after looking at what changed |
-| `content/planets/images/`, `content/sample/`, and the media of the fixtures | `pnpm generate-planet-images`, `pnpm generate-sample-items`, and `pnpm generate-media` |
+| The pictures of an interface's pages, `packages/*/test/pictures/screenshots/` | `scripts/test-gallery.sh packages/<package> --config test/pictures --update-snapshots`, after looking at what changed |
+| `content/sample/`, and the media of the fixtures | `pnpm generate-sample-items`, and `pnpm generate-media` |

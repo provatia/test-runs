@@ -2,9 +2,9 @@ import { FRAME_SCRIPT_HASHES } from "@provatia/player-components/frame-script-ha
 import { STYLESHEET } from "@provatia/tokens";
 import { defineConfig } from "vite";
 
-import { COMPACT_TEMPLATES } from "../../scripts/lib/compact-templates.ts";
-import { PLAYER_LICENSES } from "../../scripts/lib/bundled-licenses.ts";
-import { LATE_PARTS } from "../../scripts/lib/late-parts.ts";
+import { COMPACT_TEMPLATES } from "../../scripts/bundles/compact-templates.ts";
+import { PLAYER_LICENSES } from "../../scripts/bundles/bundled-files.ts";
+import { LATE_PARTS } from "../../scripts/bundles/late-parts.ts";
 
 /**
  * The modules of the chunk `player`, beside which the entry module only

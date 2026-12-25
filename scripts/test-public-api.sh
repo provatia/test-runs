@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Installs the kernel from its release image with
-# local-services/installation.yaml and installation-public-api.yaml, so that
-# its PostgreSQL has no network interface but its loopback one, which the
+# installation/compose.yaml and installation/test/compose.public-api.yaml, so
+# that its PostgreSQL has no network interface but its loopback one, which the
 # script checks, creates a tenant and an API credential through the operator
 # endpoints, and runs the suites that need a kernel, every one or those named,
 # against that one, which they reach through its HTTP API alone.
@@ -14,10 +14,8 @@
 # kernel/api-conventions#Refusal reported by the TypeScript client library
 set -euo pipefail
 cd "$(dirname "$0")/.."
-# shellcheck source=SCRIPTDIR/lib/bounds.sh
-source scripts/lib/bounds.sh
-# shellcheck source=SCRIPTDIR/lib/secret.sh
-source scripts/lib/secret.sh
+# shellcheck source=SCRIPTDIR/lib/services.sh
+source scripts/lib/services.sh
 # shellcheck source=SCRIPTDIR/lib/suites.sh
 source scripts/lib/suites.sh
 
@@ -25,29 +23,19 @@ source scripts/lib/suites.sh
 COMMAND_SECONDS=120
 
 engine_pid=
-PROVATIA_POSTGRES_PASSWORD=$(secret)
-PROVATIA_KERNEL_DATABASE_PASSWORD=$(secret)
-PROVATIA_LTI_DATABASE_PASSWORD=$(secret)
-PROVATIA_PLATFORM_DATABASE_PASSWORD=$(secret)
-PROVATIA_LTI_SECRET_KEY=$(sealing_key)
-PROVATIA_PLATFORM_SECRET_KEY=$(sealing_key)
+installation_secrets
 PROVATIA_OPERATOR_CREDENTIAL=$(secret)
 PROVATIA_CAT_CREDENTIAL_KEY=$(secret)
 PROVATIA_KERNEL_PORT=$(free_port)
 # The kernel's address on the host, at which the suites reach it. The file
 # also hands it to the LTI tool and the assessment platform, which this
-# script does not start, and requires it, as it requires their database
-# passwords, which its PostgreSQL sets for their roles, and their secret
-# keys.
+# script does not start, and requires it, as it requires their secrets.
 PROVATIA_KERNEL_PUBLIC_URL=http://127.0.0.1:$PROVATIA_KERNEL_PORT
-export PROVATIA_POSTGRES_PASSWORD PROVATIA_KERNEL_DATABASE_PASSWORD PROVATIA_LTI_DATABASE_PASSWORD \
-  PROVATIA_PLATFORM_DATABASE_PASSWORD PROVATIA_LTI_SECRET_KEY PROVATIA_PLATFORM_SECRET_KEY \
-  PROVATIA_OPERATOR_CREDENTIAL \
-  PROVATIA_CAT_CREDENTIAL_KEY PROVATIA_KERNEL_PORT PROVATIA_KERNEL_PUBLIC_URL
+export PROVATIA_OPERATOR_CREDENTIAL PROVATIA_CAT_CREDENTIAL_KEY PROVATIA_KERNEL_PORT PROVATIA_KERNEL_PUBLIC_URL
 kernel=$PROVATIA_KERNEL_PUBLIC_URL
 
 installation() {
-  docker compose --file local-services/installation.yaml --file local-services/installation-public-api.yaml \
+  docker compose --file installation/compose.yaml --file installation/test/compose.public-api.yaml \
     --project-name "provatia-public-api-test-$$" "$@"
 }
 cleanup() {
@@ -79,9 +67,7 @@ operator=(--header "Authorization: Bearer $PROVATIA_OPERATOR_CREDENTIAL")
 tenant=$(api "${operator[@]}" "$kernel/v1/tenants" --json '{"name": "Example School", "database": "main"}' |
   jq --raw-output '.id')
 PROVATIA_CREDENTIAL=$(api "${operator[@]}" "$kernel/v1/tenants/$tenant/credentials" \
-  --json '{"scopes": ["content:read", "content:write", "deliveries:read", "deliveries:write",
-    "attempts:read", "attempts:write", "events:read", "results:read", "results:score"]}' |
-  jq --raw-output '.secret')
+  --json "$(jq --null-input '{ scopes: $ARGS.positional }' --args "${SCOPES[@]}")" | jq --raw-output '.secret')
 PROVATIA_URL=$kernel
 export PROVATIA_URL PROVATIA_CREDENTIAL
 

@@ -2,21 +2,20 @@
 # Every check of the repository that needs neither a database, a browser, nor
 # a running kernel: formats, lints, types, documentation, the licences and
 # the layers of the crates, the specs, the conventions of scripts/check-*.ts,
-# and the testing programmes. CI runs the parts a change needs, and checks the
-# programmes with the tests of the crates.
+# and the testing programmes. CI runs the parts a change needs, checks the
+# programmes with the tests of the crates, and leaves the licences and the
+# layers to .github/workflows/dependencies.yml, which a change of what they are
+# read from starts, and which asks for the advisories too.
 #
 # Usage: scripts/check.sh [crates | code | documents]
 #   crates     what compiles the crates
-#   code       the rest but the testing programmes, which holds those of
 #   documents  what a change of documents alone can fail
+#   code       the same, and what the scripts and the npm packages are held to
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 crates() {
   cargo fmt --all --check
-  # The advisories, which change while nothing here does, are for
-  # .github/workflows/dependencies.yml.
-  cargo deny --locked check bans licenses sources
   cargo clippy --workspace --all-targets --locked -- -D warnings
   # --all-targets leaves out the tests that need a running kernel.
   cargo clippy --locked --package provatia-kernel-client --package provatia-lti-tool \
@@ -37,6 +36,8 @@ documents() {
 if (($# > 0)); then
   "$1"
 else
+  # Without the advisories, which change while nothing here does.
+  cargo deny --locked check bans licenses sources
   crates
   pnpm check-programmes
   code

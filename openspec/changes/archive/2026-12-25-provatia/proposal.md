@@ -15,14 +15,14 @@ No self-hostable service stores QTI 3 content without loss, executes all of it, 
 
   | Area | What it holds |
   |---|---|
-  | Organisations and staff | Organisations, staff with six roles, assignments to examinations and rooms, platform credentials, and an audit trail |
+  | Organisations and staff | Organisations; staff added one by one or from a file, with six roles and two-step verification; assignments to examinations and rooms; platform credentials; and an audit trail |
   | Questions | Questions written without a word of QTI on the screen, in six kinds and six more behind one step; passages that several questions share; pictures, sounds, videos with captions, formulas, and help with words; a preview before the save; imported questions changed where nothing of them would be lost; many questions pasted at once |
   | Item bank | Content packages imported and exported; questions found by words, kind, topic, and use; question sets that several tests share |
   | Tests | Tests made from the template of a testing programme, whose structure, times, and scoring stay while an organisation puts its own questions in their places; questions of an imported test exchanged; tests assembled from sections, each with its time, rules for answering, instructions, and score; scores by topic, and pass marks |
-  | Candidates and examinations | Candidate records with access needs and, by choice, photos; examinations with their window, rooms, subjects, and rules of the question screen, and, by choice, a retention once they are closed |
+  | Candidates and examinations | Candidate records, added one by one or from a file, with groups, access needs, and, by choice, photos; examinations with their window, rooms, subjects, and rules of the question screen, and, by choice, a retention once they are closed |
   | Starting | Entry by access code; admission by an invigilator or automatic; a device check, a start code that a coordinator releases, and the candidate's own Start |
   | Conduct | Invigilation, breaks that a candidate granted them takes alone within a limit, incidents, moves to a make-up examination, the report of an examination, and Safe Exam Browser |
-  | Marking and results | Blind marking by item, recorded spoken answers, results released by staff or as each attempt ends, the outcomes candidates read, rank and its cut, cancelling a result, scores computed over a cohort, a public score board, signed score reports, and results as documents of QTI Results Reporting |
+  | Marking and results | Blind marking by item, recorded spoken answers, results released by staff or as each attempt ends, the outcomes candidates read, scores corrected or computed again from a mended question, a candidate withdrawn after the close, rank and its cut, a result its candidate cancels, scores computed over a cohort, a public score board, signed score reports, and results as documents of QTI Results Reporting |
 
 - Support what QTI 3.0.1 content depends on: portable custom interactions, adaptive sections driven by CAT 1.0 engines, and the QTI 3 profile of AccessForAll PNP 3.0.
 - Add `programmes/`, which states what testing programmes ask of what delivers them and shows, by runs, that Provatia meets it: SKD CPNS, PPPK, SKB CPNS, Seleksi Kedinasan, UTBK SNBT, TKA, TKA SD/MI and SMP/MTs, SIMAK UI, TBS LPDP, UKBI Adaptif, TOEFL ITP, TOEFL iBT, TOEIC, PTE Academic, IELTS Academic, IELTS General Training, IELTS for UKVI, JFT-Basic, JLPT, and EPS-TOPIK. For each, a format sheet and a journey sheet drawn from what its owner publishes, a reference simulation that holds nothing of the owner, and a verdict on each demand; one list of demands, those of delivering a real examination included; templates by which an organisation gives the programme with its own questions, named by what they are for; and a coverage matrix generated from the sheets and the verdicts. Rekrutmen Bersama BUMN, UM-PTKIN, UM UGM, and UKOM and UKMPPD wait for sources their owners publish in a form that can be read.
@@ -30,8 +30,13 @@ No self-hostable service stores QTI 3 content without loss, executes all of it, 
 Not in this change:
 
 - What a client can build on either public API: webhooks and notifications; rostering, analytics, and credentials (OneRoster, Caliper, Open Badges, CLR, CASE, LTI Names and Role Provisioning Services); a proctoring service and an adapter for the 1EdTech Proctoring Services specification; psychometric analysis, marker calibration, and agreement statistics; scoring engines; candidate tools such as calculators.
-- Execution of `qti-custom-interaction` and `qti-custom-operator`, whose behaviour QTI leaves to a vendor: content that uses them is stored and exported without loss, and is not delivered.
-- An engine for adaptive tests: it needs calibrated items and a psychometrician, and the CAT standard joins the engines that have both.
+- Of the standards:
+  - The execution of `qti-custom-interaction` and `qti-custom-operator`, whose behaviour QTI leaves to a vendor: content that uses them is stored and exported without loss, and is not delivered.
+  - An engine for adaptive tests: it needs calibrated items and a psychometrician, and the CAT standard joins the engines that have both.
+  - 1EdTech certification, which is an agreement renewed each year, and anything that needs consortium membership.
+- Of organisations and staff:
+  - Sign-in through an institution's identity provider, and passkeys.
+  - Tenant and organisation sign-up, billing, plans, quotas, and limits on the rate of an organisation's requests. The kernel states what each tenant used, from which a control plane bills, and the proxy of an installation bounds what one address asks for.
 - Of writing questions:
 
   | Left out | Why |
@@ -47,22 +52,25 @@ Not in this change:
   | Working on one question at the same time | Two saves make two versions, and the second author is told |
   | An unfinished question on another computer | It is kept in the browser it was begun in, as a new test is |
 
-- Tests assembled by topic, and the review states of an item bank.
-- A template that an organisation makes or changes, whose scoring nothing would have checked, and the questions of a reference simulation in the item bank of a tenant, from which a sample could reach a candidate.
-- An examination of several papers with one result; and grade boundaries that staff set, while a level that a template or a package computes from its score is delivered.
+- Of tests:
+  - Tests assembled by topic, and the review states of an item bank.
+  - A template that an organisation makes or changes, whose scoring nothing would have checked, and the questions of a reference simulation in the item bank of a tenant, from which a sample could reach a candidate.
+  - Grade boundaries that staff set. A level that a template or a package computes from its score is delivered.
+- Of examinations:
+  - What design decision "What Provatia leaves out, and why" leaves out of delivering one, from delivery without a connection to registration and payment.
+  - An examination of several papers with one result.
+  - Entering one from a learning platform through LTI.
 - Of breaks:
   - A break for a candidate whose PNP document does not name `breaks`; an invigilator suspends their attempt.
   - A limit of its own for one candidate, which an invigilator meets by suspending the attempt for longer.
   - Breaks that a test places between its parts for everyone.
   - A PNP document in a launch from a learning platform, and so a break in the LTI tool.
-- Of results: an export of usage data, for the reasons of `design.md`; and importing results, which would have no attempt, no pinned version, and nobody here to rescore them.
-- What decision 121 of `design.md` leaves out of delivering an examination, from delivery without a connection to registration and payment.
-- Entering an examination from a learning platform through LTI.
-- Sign-in through an institution's identity provider, and passkeys.
-- Tenant and organisation sign-up, billing, plans, quotas, and limits on the rate of an organisation's requests. The kernel states what each tenant used, from which a control plane bills, and the proxy of an installation bounds what one address asks for.
-- Interfaces in a language other than English and Indonesian. The content of a test is in any language.
-- The look of a testing programme: its colours, its type, its marks, and the arrangement of its screens; and the visual branding of Provatia itself.
-- 1EdTech certification, which is an agreement renewed each year, and anything that needs consortium membership.
+- Of results:
+  - An export of usage data, as design decision "Usage data is not exported" states.
+  - Importing results, which would have no attempt, no pinned version, and nobody here to rescore them.
+- Of the interfaces:
+  - Languages other than English and Indonesian. The content of a test is in any language.
+  - The look of a testing programme: its colours, its type, its marks, and the arrangement of its screens; and the visual branding of Provatia itself.
 - One directory for each product: the assessment platform's crates and packages are named and bounded so that they can move.
 
 ## Capabilities
@@ -124,7 +132,17 @@ Not in this change:
 | `platform/api-conventions` | Rules common to every endpoint of the assessment platform's API, and its client |
 | `platform/operations` | Running the assessment platform: dependencies, configuration, migrations, health, telemetry, and commands |
 | `platform/performance` | Budgets for entry, admission, and the start when the candidates of an examination arrive together, and for cohort scores and ranks |
-| `platform/staff-interface` | The staff interface: its screens, accessibility, screen sizes, and strings |
+| `platform/staff-interface/navigation` | Signing in, the areas of a staff member's roles, and what a page may load |
+| `platform/staff-interface/actions` | What is asked first, kept, refused, said, and taken back |
+| `platform/staff-interface/loading` | What a screen loads and when, and what it says meanwhile |
+| `platform/staff-interface/accessibility` | Keyboard, screen reader, narrow screens, languages, times, and numbers |
+| `platform/staff-interface/examinations` | Creating an examination, its settings, entries, record, and report |
+| `platform/staff-interface/invigilation` | Admitting candidates and watching over their attempts |
+| `platform/staff-interface/results` | Marking, and reading, correcting, and withdrawing results |
+| `platform/staff-interface/questions` | Writing, pasting, correcting, finding, and previewing questions |
+| `platform/staff-interface/tests` | Making a test from a template or from scratch, and question sets |
+| `platform/staff-interface/candidates` | Candidate records and groups |
+| `platform/staff-interface/settings` | Staff members, the audit trail, retentions, and one's own account |
 | `platform/candidate-interface` | The candidate interface: entry, waiting, the start, the examination, and the released result |
 | `programmes/coverage` | The format sheets, journey sheets, demands, reference simulations, verdicts, what staff write themselves and what a template brings, and coverage matrix by which Provatia states which testing programmes it delivers |
 

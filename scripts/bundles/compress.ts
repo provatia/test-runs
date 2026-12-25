@@ -4,7 +4,7 @@
  * in the file's place to a browser that accepts them, so that it compresses
  * nothing itself.
  *
- * Usage: `node scripts/compress-bundle.ts <directory>`, after the build of
+ * Usage: `node scripts/bundles/compress.ts <directory>`, after the build of
  * the bundle in `directory`, relative to the working directory.
  */
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -13,7 +13,7 @@ import { brotliCompressSync, gzipSync } from "node:zlib";
 
 const [directory] = process.argv.slice(2);
 if (directory === undefined) {
-  console.error("Usage: node scripts/compress-bundle.ts <directory>");
+  console.error("Usage: node scripts/bundles/compress.ts <directory>");
   process.exit(2);
 }
 

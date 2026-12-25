@@ -11,7 +11,7 @@ import { gzipSync } from "node:zlib";
 import { expect, type Page, test } from "@playwright/test";
 import { openHostPage } from "@provatia/browser-testing/host-page";
 
-import { FIRST_ITEM_BUDGET_BYTES } from "../../../../scripts/lib/player-budget.ts";
+import { FIRST_ITEM_BUDGET_BYTES } from "../../../../scripts/bundles/player-budget.ts";
 import { startPlanetsAttempt } from "../started-attempts.ts";
 import { promptVisibleAt, watchPrompt } from "./prompt-visible.ts";
 

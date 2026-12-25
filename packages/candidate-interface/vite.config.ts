@@ -3,10 +3,10 @@ import { readFileSync } from "node:fs";
 import { FRAME_SCRIPT_HASHES } from "@provatia/player-components/frame-script-hashes";
 import { defineConfig, type Plugin } from "vite";
 
-import { COMPACT_TEMPLATES } from "../../scripts/lib/compact-templates.ts";
-import { PLAYER_LICENSES } from "../../scripts/lib/bundled-licenses.ts";
-import { LATE_PARTS } from "../../scripts/lib/late-parts.ts";
-import { RESOLVED_TOKENS } from "../../scripts/lib/resolved-tokens.ts";
+import { COMPACT_TEMPLATES } from "../../scripts/bundles/compact-templates.ts";
+import { PLAYER_LICENSES } from "../../scripts/bundles/bundled-files.ts";
+import { LATE_PARTS } from "../../scripts/bundles/late-parts.ts";
+import { RESOLVED_TOKENS } from "../../scripts/bundles/resolved-tokens.ts";
 
 /**
  * The assessment platform the development server sends the candidate

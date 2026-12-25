@@ -551,7 +551,7 @@ stateDiagram-v2
 
 ## The example page
 
-`packages/player/example/index.html` embeds the player in a school's green and in Indonesian, with a calculator of its own as the tool `calculator`. With [a kernel running](../README.md#run-the-kernel-locally), open the address `serve-example` prints with the query `?base=http://127.0.0.1:8080&token=<candidate session token>`.
+`packages/player/example/index.html` embeds the player in a school's green and in Indonesian, with a calculator of its own as the tool `calculator`. With a kernel running (`pnpm serve-local`), open the address `serve-example` prints with the query `?base=http://127.0.0.1:8080&token=<candidate session token>`.
 
 ## Sources
 

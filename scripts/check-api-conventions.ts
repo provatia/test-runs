@@ -5,25 +5,33 @@
  * `suspension`, or that creates a resource at the singular of its
  * collection ("Names in paths"); a path parameter whose name holds two
  * kinds of value ("Names of path parameters"); a member holding a time
- * whose name does not end in `_at` ("Names of times"); or a `201` of a
- * `POST` to a collection without the `Location` of what it created
- * ("Location of a creation"); or a `PATCH` without a required `If-Match`,
- * its `412` and `428`, and an `ETag` on its `200` and on that of the `GET`
- * of its path ("Changes made on what was read").
+ * whose name does not end in `_at` ("Names of times"); a `201` of a `POST`
+ * to a collection without the `Location` of what it created ("Location of a
+ * creation"); or a `PATCH` without a required `If-Match`, its `412` and
+ * `428`, and an `ETag` on its `200` and on that of the `GET` of its path
+ * ("Changes made on what was read").
  */
 import { type Finding, read, report } from "./lib/workspace.ts";
 
-/** The committed API descriptions. */
-const DESCRIPTIONS = [
-  "docs/kernel-api/openapi.json",
-  "docs/platform-api/openapi.json",
-];
+/** An operation of a description, as far as the rules read it. */
+interface Operation {
+  readonly parameters?: readonly {
+    readonly name: string;
+    readonly in: string;
+    readonly required?: boolean;
+    readonly schema?: unknown;
+  }[];
+  readonly responses?: Readonly<Record<string, { readonly headers?: object }>>;
+}
 
-/**
- * Verbs whose noun names an act of either API, or named one before: a
- * verb spelled as its noun, such as `close` or `release`, is that noun.
- */
-const VERBS = new Map([
+/** An API description, as far as the rules read it. */
+interface Description {
+  readonly paths: Readonly<Record<string, Readonly<Record<string, Operation>>>>;
+  readonly components?: object;
+}
+
+/** The verbs whose noun names an act of either API, and is another word. */
+const NOUNS = new Map([
   ["activate", "activation"],
   ["adjudicate", "adjudication"],
   ["admit", "admission"],
@@ -48,186 +56,141 @@ const VERBS = new Map([
   ["withdraw", "withdrawal"],
 ]);
 
-/** A schema of a description, as far as the checks read it. */
-interface Schema {
-  readonly format?: string;
-  readonly properties?: Record<string, Schema>;
-}
-
-/**
- * The paths of `description`, a JSON text, that a verb names, or whose
- * `POST` creates at the singular of a collection beside it.
- */
-export function apiNameFindings(path: string, description: string): Finding[] {
-  const { paths } = JSON.parse(description) as {
-    paths: Record<string, Record<string, unknown>>;
-  };
-  const routes = Object.keys(paths);
-  const verbs = routes.flatMap((route) =>
+function verbsInPaths({ paths }: Description): Finding[] {
+  return Object.keys(paths).flatMap((route) =>
     route
       .split(/[/-]/)
-      .filter((word) => VERBS.has(word))
+      .filter((word) => NOUNS.has(word))
       .map((word) => ({
-        place: `${path} ${route}`,
-        message: `${word} is a verb; name the act ${String(VERBS.get(word))}`,
+        place: route,
+        message: `${word} is a verb; name the act ${String(NOUNS.get(word))}`,
       })),
   );
-  const singulars = routes
-    .filter((route) => paths[route]?.["post"] !== undefined)
-    .flatMap((route) => {
-      const plural = route.replace(/y$/, "ie") + "s/";
-      return routes.some((other) => other.startsWith(plural))
-        ? [
-            {
-              place: `${path} ${route}`,
-              message: `a creation is a POST to the collection, ${plural}`,
-            },
-          ]
-        : [];
-    });
-  return [...verbs, ...singulars];
 }
 
-/** The members of `description`, a JSON text, that hold a time without `_at`. */
-export function timeNameFindings(path: string, description: string): Finding[] {
-  const findings: Finding[] = [];
-  JSON.parse(description, (_, value: unknown) => {
-    const { properties } = (value ?? {}) as Schema;
-    if (typeof properties === "object") {
-      for (const [name, member] of Object.entries(properties)) {
-        if (member.format === "date-time" && !name.endsWith("_at")) {
-          findings.push({
-            place: `${path} ${name}`,
-            message: "a member holding a time is named <what happens>_at",
-          });
-        }
-      }
-    }
-    return value;
-  });
-  return findings;
+function creationsAtASingular({ paths }: Description): Finding[] {
+  return Object.entries(paths)
+    .filter(([, operations]) => operations["post"] !== undefined)
+    .map(([route]) => ({ route, plural: route.replace(/y$/, "ie") + "s/" }))
+    .filter(({ plural }) =>
+      Object.keys(paths).some((other) => other.startsWith(plural)),
+    )
+    .map(({ route, plural }) => ({
+      place: route,
+      message: `a creation is a POST to the collection, ${plural}`,
+    }));
 }
 
-/** A parameter of an operation, as far as the checks read it. */
-interface Parameter {
-  readonly name: string;
-  readonly in: string;
-  readonly required?: boolean;
-  readonly schema?: unknown;
-}
-
-/** An operation of a description, as far as the checks read it. */
-interface Operation {
-  readonly parameters?: readonly Parameter[];
-  readonly responses?: Record<string, { readonly headers?: object }>;
-}
-
-/**
- * The path parameters of `description`, a JSON text, whose name holds
- * values of two schemas, as `{item}` an item's identifier and its key.
- */
-export function parameterNameFindings(
-  path: string,
-  description: string,
-): Finding[] {
-  const { paths } = JSON.parse(description) as {
-    paths: Record<string, Record<string, Operation>>;
-  };
-  const schemas = new Map<string, Set<string>>();
-  for (const item of Object.values(paths)) {
-    for (const operation of Object.values(item)) {
-      for (const parameter of operation.parameters ?? []) {
-        if (parameter.in === "path") {
-          const held = schemas.get(parameter.name) ?? new Set<string>();
-          held.add(JSON.stringify(parameter.schema));
-          schemas.set(parameter.name, held);
-        }
-      }
-    }
-  }
+/** The path parameters whose name holds values of two schemas. */
+function parametersOfTwoKinds({ paths }: Description): Finding[] {
+  const schemas = Map.groupBy(
+    Object.values(paths)
+      .flatMap((operations) => Object.values(operations))
+      .flatMap(({ parameters = [] }) => parameters)
+      .filter((parameter) => parameter.in === "path"),
+    ({ name }) => name,
+  );
   return [...schemas]
-    .filter(([, held]) => held.size > 1)
+    .filter(
+      ([, held]) =>
+        new Set(held.map(({ schema }) => JSON.stringify(schema))).size > 1,
+    )
     .map(([name]) => ({
-      place: `${path} {${name}}`,
+      place: `{${name}}`,
       message: "a path parameter's name holds one kind of value",
     }));
 }
 
-/**
- * The `POST`s of `description`, a JSON text, to a collection whose members
- * a `GET` reads, whose `201` names no `Location`.
- */
-export function locationFindings(path: string, description: string): Finding[] {
-  const { paths } = JSON.parse(description) as {
-    paths: Record<string, Record<string, Operation>>;
+/** The members within `value` that hold a time and do not end in `_at`. */
+function timesWithoutAt(value: unknown): Finding[] {
+  if (typeof value !== "object" || value === null) return [];
+  const { properties = {} } = value as {
+    readonly properties?: Readonly<Record<string, { format?: string }>>;
   };
+  return [
+    ...Object.entries(properties)
+      .filter(
+        ([name, { format }]) => format === "date-time" && !name.endsWith("_at"),
+      )
+      .map(([name]) => ({
+        place: name,
+        message: "a member holding a time is named <what happens>_at",
+      })),
+    ...Object.values(value).flatMap(timesWithoutAt),
+  ];
+}
+
+/** Whether the answer `status` of `operation` names the header `name`. */
+function answersWith(
+  operation: Operation | undefined,
+  status: string,
+  name: string,
+): boolean {
+  return Object.hasOwn(operation?.responses?.[status]?.headers ?? {}, name);
+}
+
+/** The `POST`s to a collection whose members a `GET` reads. */
+function creationsWithoutALocation({ paths }: Description): Finding[] {
   const readMembers = new Set(
     Object.entries(paths)
-      .filter(([, item]) => item["get"] !== undefined)
+      .filter(([, operations]) => operations["get"] !== undefined)
       .map(([route]) => route.replace(/\/\{[^/}]+\}$/, "/{}")),
   );
   return Object.entries(paths)
     .filter(
-      ([route, item]) =>
+      ([route, { post }]) =>
         readMembers.has(`${route}/{}`) &&
-        item["post"]?.responses?.["201"] !== undefined &&
-        !Object.hasOwn(item["post"].responses["201"].headers ?? {}, "Location"),
+        post?.responses?.["201"] !== undefined &&
+        !answersWith(post, "201", "Location"),
     )
     .map(([route]) => ({
-      place: `${path} ${route}`,
+      place: route,
       message: "the 201 of a creation names what it created in Location",
     }));
 }
 
-/**
- * The `PATCH`es of `description`, a JSON text, that are not made on what
- * was read: without a required `If-Match`, a `412`, or a `428`, or whose
- * `200`, or that of the `GET` of the path, names no `ETag`.
- */
-export function conditionalChangeFindings(
-  path: string,
-  description: string,
-): Finding[] {
-  const { paths } = JSON.parse(description) as {
-    paths: Record<string, Record<string, Operation>>;
-  };
-  return Object.entries(paths).flatMap(([route, item]) => {
-    const change = item["patch"];
-    if (change === undefined) {
-      return [];
-    }
-    const tagged = (operation: Operation | undefined) =>
-      Object.hasOwn(operation?.responses?.["200"]?.headers ?? {}, "ETag");
-    const faults = [
-      ...((change.parameters ?? []).some(
-        (parameter) =>
-          parameter.in === "header" &&
-          parameter.name === "If-Match" &&
-          parameter.required === true,
-      )
+function changesOnWhatWasNotRead({ paths }: Description): Finding[] {
+  return Object.entries(paths).flatMap(([route, { get, patch }]) => {
+    if (patch === undefined) return [];
+    const conditional = patch.parameters?.some(
+      (parameter) =>
+        parameter.in === "header" &&
+        parameter.name === "If-Match" &&
+        parameter.required === true,
+    );
+    return [
+      ...(conditional ? [] : ["a required If-Match"]),
+      ...["412", "428"].filter((status) => !patch.responses?.[status]),
+      ...(answersWith(patch, "200", "ETag") ? [] : ["an ETag on its 200"]),
+      ...(answersWith(get, "200", "ETag")
         ? []
-        : ["a required If-Match"]),
-      ...["412", "428"].filter(
-        (status) => change.responses?.[status] === undefined,
-      ),
-      ...(tagged(change) ? [] : ["an ETag on its 200"]),
-      ...(tagged(item["get"]) ? [] : ["an ETag on the 200 of its GET"]),
-    ];
-    return faults.map((fault) => ({
-      place: `${path} PATCH ${route}`,
-      message: `a change by merge patch names ${fault}`,
+        : ["an ETag on the 200 of its GET"]),
+    ].map((lacking) => ({
+      place: `PATCH ${route}`,
+      message: `a change by merge patch names ${lacking}`,
     }));
   });
 }
 
+/** What breaks a rule in `description`. */
+export function conventionFindings(description: Description): Finding[] {
+  return [
+    ...verbsInPaths(description),
+    ...creationsAtASingular(description),
+    ...parametersOfTwoKinds(description),
+    ...timesWithoutAt(description),
+    ...creationsWithoutALocation(description),
+    ...changesOnWhatWasNotRead(description),
+  ];
+}
+
 if (import.meta.main) {
   report(
-    DESCRIPTIONS.flatMap((path) => [
-      ...apiNameFindings(path, read(path)),
-      ...timeNameFindings(path, read(path)),
-      ...locationFindings(path, read(path)),
-      ...parameterNameFindings(path, read(path)),
-      ...conditionalChangeFindings(path, read(path)),
-    ]),
+    ["docs/kernel-api/openapi.json", "docs/platform-api/openapi.json"].flatMap(
+      (path) =>
+        conventionFindings(JSON.parse(read(path)) as Description).map(
+          ({ place, message }) => ({ place: `${path} ${place}`, message }),
+        ),
+    ),
   );
 }

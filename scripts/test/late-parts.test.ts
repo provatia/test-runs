@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { LATE_PARTS, type Output } from "../lib/late-parts.ts";
+import { LATE_PARTS, type Output } from "../bundles/late-parts.ts";
 
 /** A chunk that imports `imports`, and `dynamicImports` by its code `code`. */
 function chunk(

@@ -15,7 +15,7 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsc --project tsconfig.build.json && vite build && node ../../scripts/compress-bundle.ts dist/bundle",
+    "build": "tsc --project tsconfig.build.json && vite build && node ../../scripts/bundles/compress.ts dist/bundle",
     "check-types": "tsc",
     "serve-example": "node scripts/serve-page.ts example/index.html",
     "serve-page": "node scripts/serve-page.ts",

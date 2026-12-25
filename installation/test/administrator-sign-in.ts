@@ -5,7 +5,7 @@
  * link, signs in, and reads their staff member, whose display name is
  * printed.
  *
- * Usage: `node scripts/lib/administrator-sign-in.ts <invitation link> <email address>`
+ * Usage: `node installation/test/administrator-sign-in.ts <invitation link> <email address>`
  */
 import { fetchWithTimeout } from "../../tools/platform-testing/src/requests.ts";
 import { enrollWithLink } from "../../tools/platform-testing/src/staff-members.ts";

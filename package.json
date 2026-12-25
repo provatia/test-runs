@@ -31,12 +31,11 @@
     "check-unused": "node scripts/check-unused.ts",
     "format": "pnpm check-format --write",
     "generate-media": "node conformance/generate-media.ts",
-    "generate-planet-images": "node content/generate-planet-images.ts",
     "generate-sample-items": "node content/generate-sample-items.ts",
     "lint": "git ls-files -z --cached --others --exclude-standard -- '*.js' '*.ts' '*.tsx' | NODE_OPTIONS=--max-old-space-size=6144 xargs -0 eslint --no-warn-ignored",
     "serve-local": "scripts/serve-local.sh",
     "test": "vitest run",
-    "test-installation": "scripts/test-installation.sh",
+    "test-installation": "installation/test/test.sh",
     "test-local-start": "scripts/test-local-start.sh",
     "test-public-api": "scripts/test-public-api.sh",
     "test-with-kernel": "scripts/test-with-kernel.sh"

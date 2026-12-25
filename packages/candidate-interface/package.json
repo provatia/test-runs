@@ -6,7 +6,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "vite build && vite build --mode board && vite build --mode report && node ../../scripts/compress-bundle.ts dist",
+    "build": "vite build && vite build --mode board && vite build --mode report && node ../../scripts/bundles/compress.ts dist",
     "check-types": "tsc",
     "serve": "vite",
     "test": "vitest run",

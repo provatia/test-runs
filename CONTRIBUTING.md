@@ -7,7 +7,7 @@ How to change Provatia, and the standard every change meets. [README](README.md)
 | Question | Answered by |
 |---|---|
 | What the product does | The specs under `openspec/`, with the scenarios its tests name |
-| Why it is built so | The numbered decisions in the `design.md` of each change under `openspec/changes/archive/` |
+| Why it is built so | The decisions in the `design.md` of each change under `openspec/changes/archive/` |
 | How a change is made, and how good it is | This document |
 | How to operate or use a part | Its guide in `docs/`, or its README |
 
@@ -60,7 +60,7 @@ flowchart LR
   check --> review["Review the diff<br/>against this document"]
 ```
 
-- **Plan.** A change of behaviour starts in the specs, by the rules of `openspec/config.yaml`. It opens an [OpenSpec](https://github.com/Fission-AI/OpenSpec) change under `openspec/changes/`, whose specs, design, and tasks are archived once `main` does what they say. The first change, which added every spec there was, is archived without its copy of them, since a requirement stands once; a later one keeps its own, which tells what it changed. A correction that the specs already require needs neither.
+- **Plan.** A change of behaviour starts in the specs, by the rules of `openspec/config.yaml`. It opens an [OpenSpec](https://github.com/Fission-AI/OpenSpec) change under `openspec/changes/`, whose specs, design, and tasks are archived once `main` does what they say; one that only added specs is archived without its copy of them, since a requirement stands once. A correction that the specs already require needs neither.
 - **Branch.** A branch starts from `main`, never from another branch, and joins `main` within a day: a larger change is parted, each part whole by itself. Before it joins, it takes the latest `main`, and every test that it can alter passes on that state.
 - **Check.** `pnpm check`, and the tests of what changed ([Testing](docs/testing.md)). CI runs what the change can alter.
 - **Commit.** One piece of work, with its tests and documents. The subject is imperative and at most 72 characters; the body says why, and what the check showed.
@@ -150,7 +150,7 @@ Tests count statements, requests, and bytes, so they run on any machine. Time is
 
 ## Names and layout
 
-- One thing has one name, the one in the [glossary](docs/glossary.md), in the specs, the schema, the code, and the logs. Identifiers are in American English, prose in British.
+- One thing has one name, the one in the [glossary](docs/glossary.md), in the specs, the schema, the code, and the logs. Identifiers are in American English, as those of QTI and HTTP beside them are, and prose in British.
 - A name says what the thing is or does, in those words: never the step of a plan that made it, a word that fits anything, such as `core`, `common`, or `utils`, nor an abbreviation the glossary lacks and no standard defines.
 - The directory of a crate or an npm package has its name, without the scope `@provatia/`.
 - A directory holds one kind of thing, and a file one responsibility. Files that change together sit together.
@@ -160,6 +160,13 @@ Tests count statements, requests, and bytes, so they run on any machine. Time is
 
 | Name | Form |
 |---|---|
+| Executable, crate, npm package | `provatia-<what it is>`, `@provatia/<what it is>` |
+| Crate or package of tests | `provatia-test-<x>` stands in for x, and `<x>-testing` holds helpers for tests of x |
+| Environment variable | `PROVATIA_` for the kernel, `PROVATIA_LTI_` and `PROVATIA_PLATFORM_` for its two clients |
+| Migration | `NNNN_<subject>.sql` |
+| Event type, scope | `<resource>.<participle>`, `<resource>:<action>` |
+| Error code of an API | `snake_case` |
+| Custom element, token | `provatia-*`, `--provatia-<tier>-<name>` |
 | Error | `<Subject>Error`, an enum of its causes by `thiserror`; where each cause has a value beside it, such as a database's name, a struct of the value and the causes, `<Subject>Failure` |
 | Quantity | Its unit in the name: `timeout_milliseconds` |
 | Bound | `MAX_` or `MIN_` |
@@ -176,7 +183,7 @@ This holds for documents, comments, commit messages, and specs.
 - Write for a reader in a hurry: the answer first, then the reason. Short sentences and common words.
 - Show before you tell. Take the first of these that fits: a diagram for a flow, a structure, or a state; a table for items that share attributes; a list for separate points; prose for a reason.
 - A comment says what the code cannot: a reason, an invariant, or a source.
-- A design decision is cited by its title, since its number follows its place in the design.
+- A design decision is cited by its title, in quotation marks, which CI looks up.
 - State what is true now. History belongs to version control, and plans to `openspec/`.
 - A number has its unit and its source. A cause has the measurement that showed it.
 - A command or an example runs as written, and CI runs it.

@@ -63,6 +63,11 @@ export function placeOf({ path, text }: TrackedFile, index: number): string {
   return `${path}:${String(text.slice(0, index).split("\n").length)}`;
 }
 
+/** `text` with what `pattern` matches blanked, so that each place in it stays. */
+export function without(pattern: RegExp, text: string): string {
+  return text.replace(pattern, (match) => match.replace(/\S/g, " "));
+}
+
 /** Prints `findings`, and fails the script when there is one. */
 export function report(findings: readonly Finding[]): void {
   for (const { place, message } of findings) {

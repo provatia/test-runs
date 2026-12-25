@@ -8,10 +8,8 @@
 #   scripts/test-with-kernel.sh pnpm --filter @provatia/player test-screen-reader
 set -euo pipefail
 cd "$(dirname "$0")/.."
-# shellcheck source=SCRIPTDIR/lib/bounds.sh
-source scripts/lib/bounds.sh
-# shellcheck source=SCRIPTDIR/lib/secret.sh
-source scripts/lib/secret.sh
+# shellcheck source=SCRIPTDIR/lib/services.sh
+source scripts/lib/services.sh
 # shellcheck source=SCRIPTDIR/lib/suites.sh
 source scripts/lib/suites.sh
 
@@ -51,9 +49,7 @@ cargo build --locked --package provatia-kernel "${PROGRAMS[@]}"
 create_databases kernel lti platform
 target/debug/provatia-kernel migrate >/dev/null
 tenant=$(target/debug/provatia-kernel tenant create --name "Example School")
-PROVATIA_CREDENTIAL=$(target/debug/provatia-kernel credential issue --tenant "$tenant" --scope content:read \
-  --scope content:write --scope deliveries:read --scope deliveries:write --scope attempts:read \
-  --scope attempts:write --scope events:read --scope results:read --scope results:score)
+PROVATIA_CREDENTIAL=$(target/debug/provatia-kernel credential issue --tenant "$tenant" "${SCOPES[@]/#/--scope=}")
 export PROVATIA_CREDENTIAL
 target/debug/provatia-kernel serve >"$work/kernel.log" &
 kernel_pid=$!

@@ -28,12 +28,7 @@ Nothing is released. Every crate and npm package is marked private, so a registr
 
 ## Licences
 
-| What | Licence |
-|---|---|
-| What others build into their own product: the QTI libraries, the player with its components and tokens, and the clients of both APIs | [Apache-2.0](../packages/player/LICENSE) |
-| Everything else: the kernel, the LTI tool, the assessment platform, and its two interfaces | [AGPL-3.0-only](../LICENSE) |
-
-What carries Apache-2.0 depends on nothing under AGPL-3.0, its tests aside; `pnpm check-licences` fails otherwise.
+The [README](../README.md#licence) says which part carries which licence. What carries Apache-2.0 depends on nothing under AGPL-3.0, its tests aside; `pnpm check-licences` fails otherwise.
 
 Each executable is released with the notices of the crates it is built from, which `scripts/crate-notices.sh` gathers, and each bundle for browsers with `third-party-notices.md`, which Vite writes, and beside it the licence of what the bundle holds as text and Vite does not see: a font, and in `requirejs-MIT.txt` RequireJS, which the frame of a portable custom interaction runs. An image holds them in `/usr/share/doc/`; that of the assessment platform holds there too the SIL Open Font License 1.1 of the fonts it draws score reports in, `OFL-Noto.txt` and `OFL-Noto-CJK.txt`, which stand too beside the fonts, unmodified, in `/usr/share/provatia-platform/fonts/`.
 
@@ -72,7 +67,7 @@ Before the first release there is no installed base to upgrade, so every surface
 
 1. Set the new version where [One version](#one-version) says, then run `cargo build --workspace` to update `Cargo.lock`.
 2. Commit the change as `Release <version>`.
-3. Run `act push --concurrent-jobs 1`, since the jobs share one set of local services on one computer, and confirm every job passes. Then run `pnpm test-installation`, which installs the images compiled as they are released: CI compiles them in less time.
+3. Push it, and confirm that every job of CI passes. Then run `pnpm test-installation`, which installs the images compiled as they are released: CI compiles them in less time.
 4. Build the artefacts and check them:
 
    ```sh

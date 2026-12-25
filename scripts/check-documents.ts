@@ -7,8 +7,6 @@
  * - prose uses a term of several words that the column "Not" of
  *   `docs/glossary.md` rules out;
  * - a sentence of 15 words or more stands in two places;
- * - a row of `docs/threat-model.md` names a requirement that no spec has, or
- *   a test that its file does not;
  * - a guide for people names in bold a control that no screen has;
  * - a guide in Indonesian lacks a section, a row, a step, or a paragraph of the
  *   English one, or has one more;
@@ -16,7 +14,6 @@
  */
 import { posix } from "node:path";
 
-import { SPEC_FILE, titlesOf } from "./lib/specs.ts";
 import {
   type Finding,
   placeOf,
@@ -25,6 +22,7 @@ import {
   type TrackedFile,
   trackedFiles,
   trackedPaths,
+  without,
 } from "./lib/workspace.ts";
 
 /** Minimum length, in words, of a sentence that stands in one place only. */
@@ -32,11 +30,6 @@ const MIN_UNIQUE_SENTENCE_WORDS = 15;
 
 /** A path the builds and the tests write, which may be absent. */
 const GENERATED = /\/(?:dist|test-results)\b|\/built-/;
-
-/** `text` with what `pattern` matches blanked, its lines kept. */
-function without(pattern: RegExp, text: string): string {
-  return text.replace(pattern, (match) => match.replace(/\S/g, " "));
-}
 
 /** `text` without its fenced blocks. */
 function withoutBlocks(text: string): string {
@@ -165,38 +158,6 @@ export function repeatedSentences(
 }
 
 /**
- * The rows of `model`, the threat model, whose second cell names none of
- * `requirements`, or whose third names a test that its file, as `readFile`
- * gives it, does not hold.
- */
-export function threatFindings(
-  model: TrackedFile,
-  requirements: ReadonlySet<string>,
-  readFile: (path: string) => string,
-): Finding[] {
-  const rows = model.text.matchAll(
-    /^\|[^|]+\| `specs\/([^`]+)` "([^"]+)" \|(.+)\|$/gm,
-  );
-  return Array.from(rows).flatMap(
-    ({ index, 1: spec = "", 2: title = "", 3: cell = "" }) => {
-      const place = placeOf(model, index);
-      const [, test = "", path = ""] =
-        /^ the test `([^`]+)` of `([^`]+)` $/.exec(cell) ?? [];
-      return [
-        ...(requirements.has(`${spec}#${title}`)
-          ? []
-          : [
-              { place, message: `specs/${spec} has no requirement "${title}"` },
-            ]),
-        ...(test !== "" && readFile(path).includes(test)
-          ? []
-          : [{ place, message: `the row names no test: ${cell.trim()}` }]),
-      ];
-    },
-  );
-}
-
-/**
  * The operations of the API description at `path`, `description` its JSON
  * text, that `guide` leaves out.
  */
@@ -316,13 +277,6 @@ if (import.meta.main) {
       ...(document.path === "docs/glossary.md"
         ? []
         : termFindings(document, terms, defined)),
-      ...(document.path === "docs/threat-model.md"
-        ? threatFindings(
-            document,
-            titlesOf("Requirement", trackedFiles(SPEC_FILE)),
-            read,
-          )
-        : []),
     ]),
     ...repeatedSentences(documents),
     ...unnamedOperations(

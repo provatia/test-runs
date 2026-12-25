@@ -89,7 +89,7 @@ docker build --target platform --tag provatia-platform .
 
 Each holds one statically linked executable and the certificate authorities it verifies servers with, runs as the user and group 10001, and reads its configuration from its environment. The kernel's serves by default, on port 8080, and holds the directory `/var/lib/provatia` for a filesystem object store.
 
-`local-services/installation.yaml` installs the kernel with PostgreSQL, the [LTI tool](lti-tool.md#installing), and the [assessment platform](platform.md#installation):
+`installation/compose.yaml` installs the kernel with PostgreSQL, the [LTI tool](lti-tool.md#installing), and the [assessment platform](platform.md#installation):
 
 | Service | Connects to PostgreSQL as | Published on | Public URL |
 |---|---|---|---|
@@ -102,7 +102,7 @@ Each holds one statically linked executable and the certificate authorities it v
 - Docker starts a service again that stopped by itself, such as one that reached its memory limit, and each one after the host has started again.
 - Compose refuses to start without the four passwords, `PROVATIA_LTI_SECRET_KEY`, `PROVATIA_PLATFORM_SECRET_KEY`, and `PROVATIA_KERNEL_PUBLIC_URL`.
 
-On one machine, no address of the services' network is one the host's browsers reach, so `local-services/installation-host-network.yaml`, given after `installation.yaml`, lets the three share the host's network. PostgreSQL is then published on `127.0.0.1`, at the port `PROVATIA_POSTGRES_PORT` names, or `5434`:
+On one machine, no address of the services' network is one the host's browsers reach, so `installation/compose.host-network.yaml`, given after `compose.yaml`, lets the three share the host's network. PostgreSQL is then published on `127.0.0.1`, at the port `PROVATIA_POSTGRES_PORT` names, or `5434`:
 
 ```sh
 pnpm install
@@ -115,7 +115,7 @@ export PROVATIA_LTI_SECRET_KEY=$(openssl rand -base64 32)
 export PROVATIA_PLATFORM_SECRET_KEY=$(openssl rand -base64 32)
 export PROVATIA_KERNEL_PUBLIC_URL=http://127.0.0.1:8080
 installation() {
-  docker compose --file local-services/installation.yaml --file local-services/installation-host-network.yaml "$@"
+  docker compose --file installation/compose.yaml --file installation/compose.host-network.yaml "$@"
 }
 installation build
 installation up --detach --wait postgres
@@ -156,7 +156,7 @@ Over plain HTTP the proxy sends on to HTTPS only the pages of the assessment pla
 
 The services speak plain HTTP to the proxy, so between machines their network encrypts ([Between the services](data-protection.md#between-the-services)).
 
-`local-services/installation-proxy.yaml` adds such a proxy, nginx, to `installation.yaml`, whose services it leaves unpublished. With the names `kernel`, `lti`, and `exams` of a domain leading to the host, a certificate for all three in `fullchain.pem` and `privkey.pem`, files and not links, of one directory, and the passwords and the key set as above:
+`installation/compose.proxy.yaml` adds such a proxy, nginx, to `compose.yaml`, whose services it leaves unpublished. With the names `kernel`, `lti`, and `exams` of a domain leading to the host, a certificate for all three in `fullchain.pem` and `privkey.pem`, files and not links, of one directory, and the passwords and the key set as above:
 
 ```sh
 export PROVATIA_DOMAIN=example.org
@@ -165,11 +165,11 @@ export PROVATIA_KERNEL_PUBLIC_URL=https://kernel.$PROVATIA_DOMAIN
 export PROVATIA_LTI_PUBLIC_URL=https://lti.$PROVATIA_DOMAIN/
 export PROVATIA_PLATFORM_PUBLIC_URL=https://exams.$PROVATIA_DOMAIN/
 installation() {
-  docker compose --file local-services/installation.yaml --file local-services/installation-proxy.yaml "$@"
+  docker compose --file installation/compose.yaml --file installation/compose.proxy.yaml "$@"
 }
 ```
 
-The other commands are those above. `installation exec proxy nginx -s reload` takes up a renewed certificate. While a service does not answer, the proxy shows `installation-proxy/away.html` in its place, in both languages. Docker must show the proxy the address of each client, which rootless Docker does not by default: every client then counts as one. `pnpm test-installation` shows each bound of this proxy hold.
+The other commands are those above. `installation exec proxy nginx -s reload` takes up a renewed certificate. While a service does not answer, the proxy shows `installation/proxy/away.html` in its place, in both languages. Docker must show the proxy the address of each client, which rootless Docker does not by default: every client then counts as one. `pnpm test-installation` shows each bound of this proxy hold.
 
 ### Clocks
 
@@ -200,12 +200,12 @@ pnpm serve-local
 | Address | Serves until interrupted |
 |---|---|
 | `http://127.0.0.1:8080` | The kernel, whose log is `target/provatia-kernel.log` |
-| `http://127.0.0.1:8081/` | The example host page, `scripts/example-host-page.html`, with the player |
+| `http://127.0.0.1:8081/` | The example host page, `packages/player/example/index.html`, with the player |
 | `http://127.0.0.1:8082/` | The assessment platform, whose log is `target/provatia-platform.log` |
 
 It prints what to open: the page's address, whose query holds the attempt's candidate session token for 12 hours, and the invitation link of the platform's first administrator. It prints the API credential too, which has every scope. Each run creates another tenant, organisation, and administrator.
 
-It needs the [prerequisites](../README.md#prerequisites) of the builds and the [local services](../local-services/README.md), and curl, jq, zip, and `od`. These variables name another place, when set:
+The [README](../README.md#run-the-whole-system-locally) says what it needs. These variables name another place, when set:
 
 | Of | Variables |
 |---|---|
@@ -239,7 +239,7 @@ flowchart LR
   telemetry --> exit["The process exits"]
 ```
 
-Docker ends a container 10 s after its signal unless told otherwise, and with it the requests in progress: `local-services/installation.yaml` grants 30 s, and `docker run` does with `--stop-timeout 30`.
+Docker ends a container 10 s after its signal unless told otherwise, and with it the requests in progress: `installation/compose.yaml` grants 30 s, and `docker run` does with `--stop-timeout 30`.
 
 ## Tenants
 
@@ -648,7 +648,7 @@ The memory of an instance adds up from its bounds:
 | The files of the [adaptive sections](#limits) it creates on their CAT engines, and the requests that send them | 150 MiB, measured with 48 MiB of files |
 | **An instance that also takes content and creates deliveries** | **1,776 MiB** |
 
-Give the kernel's container 1,830 MiB, as `local-services/installation.yaml` does, and 15 MiB more for each file or asset beyond three that it receives at once: the part being filled, and two being sent. An instance that only delivers needs the 778 MiB, and those of its candidates' files.
+Give the kernel's container 1,830 MiB, as `installation/compose.yaml` does, and 15 MiB more for each file or asset beyond three that it receives at once: the part being filled, and two being sent. An instance that only delivers needs the 778 MiB, and those of its candidates' files.
 
 Beside these, ending an attempt takes up to 32 MiB when its responses are as long as they [may be](#limits), about half a million words; files are not among them. While every bound above is reached, the 54 MiB left of 1,830 hold one such end. Beside the 907 MiB that the process was measured to take at most, below, they hold 28 at once.
 

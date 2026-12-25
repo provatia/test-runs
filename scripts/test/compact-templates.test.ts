@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { compactTemplates } from "../lib/compact-templates.ts";
+import { compactTemplates } from "../bundles/compact-templates.ts";
 
 test("a template loses the layout of its source, whatever its expressions hold", () => {
   expect(

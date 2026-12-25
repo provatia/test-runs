@@ -100,7 +100,7 @@ Each service speaks HTTP and leaves TLS to the [proxy in front of it](kernel.md#
 | Connection | Protected by |
 |---|---|
 | Browser, client, or learning platform to a service | TLS of the proxy |
-| Proxy to a service | A network of one machine, as that of `local-services/installation-proxy.yaml`. Between machines, a network that encrypts and lets only its members in, such as WireGuard or a service mesh: a service cannot tell that nothing does |
+| Proxy to a service | A network of one machine, as that of `installation/compose.proxy.yaml`. Between machines, a network that encrypts and lets only its members in, such as WireGuard or a service mesh: a service cannot tell that nothing does |
 | LTI tool or assessment platform to the kernel | TLS, when the kernel's URL is its public `https` address, whose certificate they verify |
 | A service to its database | TLS with `sslmode=verify-full`, without which a service refuses to start for a database on another machine, unless `sslmode=disable` says that the network is private |
 | Kernel to the object store | TLS, when `PROVATIA_S3_ENDPOINT` is an `https` address |

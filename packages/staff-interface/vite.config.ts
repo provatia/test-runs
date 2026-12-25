@@ -4,9 +4,9 @@ import { defineConfig } from "vite";
 import {
   bundledLicense,
   PLAYER_LICENSES,
-} from "../../scripts/lib/bundled-licenses.ts";
-import { LATE_PARTS } from "../../scripts/lib/late-parts.ts";
-import { RESOLVED_TOKENS } from "../../scripts/lib/resolved-tokens.ts";
+} from "../../scripts/bundles/bundled-files.ts";
+import { LATE_PARTS } from "../../scripts/bundles/late-parts.ts";
+import { RESOLVED_TOKENS } from "../../scripts/bundles/resolved-tokens.ts";
 
 /**
  * The assessment platform the development server sends the API's requests

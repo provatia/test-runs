@@ -14,11 +14,13 @@ concurrency:
   group: ci-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
-# Neither a debugger nor a second compilation follows on these machines. What
-# they compile is not kept for others: with the crates that the workspace
-# depends on compiled before, a job compiled for 3 to 14 s less of 66 to 141 s,
-# which fetching them takes too. Of the tests 8 run at once, on 4 processors:
-# 103 of the kernel's took 64 s, and 74 s by 4.
+# The image of these machines brings rustup, and the first command of cargo
+# installs the toolchain that rust-toolchain.toml pins. Neither a debugger nor
+# a second compilation follows. What a job compiles is not kept for others:
+# with the crates that the workspace depends on compiled before, it compiled
+# for 3 to 14 s less of 66 to 141 s, which fetching them takes too. Of the
+# tests 8 run at once, on 4 processors: 103 of the kernel's took 64 s, and
+# 74 s by 4.
 env:
   CARGO_INCREMENTAL: 0
   CARGO_PROFILE_DEV_DEBUG: 0
@@ -47,13 +49,11 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      # For the dependents of a crate.
-      - uses: ./.github/actions/rustup
       - id: parts
         shell: bash
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-        # A push that replaces history, and act, name no commit to compare with.
+        # A push that replaces history names no commit to compare with.
         # A file that moved counts at the path it left too, which something may
         # still read.
         run: |
@@ -73,42 +73,10 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      # Not by `uses: docker://`, which gives the image another home than its
-      # own, where git is told to read a repository whoever owns it. Git then
-      # refuses, and gitleaks finds nothing in no commits, and passes.
-      # A commit of another branch is for the run of that branch.
       - name: Scan every commit for secrets
-        shell: bash
-        run: |
-          docker run --rm --volume "$PWD":/repository \
-            ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
-            git --log-opts="--full-history HEAD" --redact --verbose --no-banner --no-color /repository 2>&1 |
-            tee "$RUNNER_TEMP/scan"
-          grep --quiet --extended-regexp ' [1-9][0-9]* commits scanned' "$RUNNER_TEMP/scan"
-      # The image has no git; act copies a local node_modules/ into the job.
-      - uses: docker://koalaman/shellcheck-alpine:v0.12.0@sha256:6c27438a73fe4eefccc8ec6043f212f3fa13c29d7588abc24338ecd11c4245dd
-        with:
-          entrypoint: sh
-          args: -c "find . -name '*.sh' -not -path './.git/*' -not -path '*/node_modules/*' -exec shellcheck {} +"
-      - uses: ./.github/actions/rustup
-      # The release's archive, checked against the SHA-256 digests that GitHub
-      # states of its files.
-      - name: Install cargo-deny
-        shell: bash
-        run: |
-          version=0.22.3
-          case "$(uname -m)" in
-            x86_64) digest=f035cdae94653ba549241b4ef9e442b35649e9f7f5c1ee462381571763a9ff8c ;;
-            aarch64) digest=7058ed596d0c395c793f8b9da2a5f9c1701bcf80988bead0e3774b30fc15b68d ;;
-            *) echo "no cargo-deny digest for $(uname -m)" >&2; exit 1 ;;
-          esac
-          name=cargo-deny-$version-$(uname -m)-unknown-linux-musl
-          archive=$(mktemp)
-          curl --proto '=https' --tlsv1.2 --retry 5 --retry-all-errors --location --silent --show-error --fail --output "$archive" \
-            "https://github.com/EmbarkStudios/cargo-deny/releases/download/$version/$name.tar.gz"
-          echo "$digest  $archive" | sha256sum --check --quiet
-          tar --extract --gzip --file "$archive" --directory "$HOME/.cargo/bin" --strip-components 1 "$name/cargo-deny"
-          rm "$archive"
+        run: docker compose --file scripts/compose.yaml run --rm gitleaks
+      - name: Check the shell scripts
+        run: git ls-files -z '*.sh' | xargs -0 docker compose --file scripts/compose.yaml run --rm --no-TTY shellcheck
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - run: pnpm install --frozen-lockfile
       - if: needs.changes.outputs.crates || needs.changes.outputs.kernel != '[]'
@@ -128,7 +96,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/rustup
       - uses: ./.github/actions/qti-schemas
       - uses: ./.github/actions/report-fonts
       - run: conformance/validate-documents.sh conformance/fixtures content programmes crates/provatia-platform/src/content/test_templates/written
@@ -179,7 +146,6 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: ./.github/actions/rustup
       - uses: ./.github/actions/qti-schemas
       - run: docker compose --file local-services/compose.yaml up --detach --wait postgres seaweedfs
       # A skipped name that matches no test, as after a module is renamed,
@@ -211,7 +177,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/rustup
       - uses: ./.github/actions/report-fonts
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - run: pnpm install --frozen-lockfile
@@ -226,10 +191,9 @@ jobs:
       - run: pnpm test-with-kernel ${{ matrix.suites }}
       # The pictures and traces of the tests that failed, and the logs of the
       # services they ran against: they hold the credentials of tenants that
-      # end with the runner, and nothing of its environment. act has no place
-      # for them.
+      # end with the runner, and nothing of its environment.
       - name: Keep what the failed tests left
-        if: failure() && !env.ACT
+        if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: failure-${{ github.job }}-${{ strategy.job-index }}-${{ github.run_attempt }}
@@ -239,11 +203,9 @@ jobs:
             tools/*/test-results/
             /tmp/provatia-service-logs-*/
 
-  # On the runner itself, a machine with a container runtime, whose network
-  # the installation's services share with the test learning platform, and the
-  # kernel of the suites with the services they start: these have the local
-  # services' PostgreSQL, apart from the kernel's, which no address of the
-  # runner reaches. One job, since both build the images.
+  # One job, since both build the images. The services that the suites start
+  # have the local services' PostgreSQL, apart from the installed kernel's,
+  # which no address of the machine reaches.
   release-images:
     name: An installation from the release images, and the services against a kernel reachable through its HTTP API alone
     needs: changes
@@ -260,7 +222,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/rustup
       - if: contains(needs.changes.outputs.public-api, 'provatia-platform')
         uses: ./.github/actions/qti-schemas
       - uses: ./.github/actions/report-fonts
@@ -274,10 +235,7 @@ jobs:
           docker compose --file local-services/compose.yaml up --detach --wait postgres
           pnpm test-public-api ${{ needs.changes.outputs.public-api }}
 
-  # On the runner itself, a machine with Docker, curl, jq, and zip, from a
-  # clean checkout, as a developer runs the local start; Chromium, which
-  # the npm packages install, runs its browser test, and nothing is built
-  # before the local start builds it.
+  # As a developer runs it: nothing is built before the local start builds it.
   local-start:
     name: The local start from a clean checkout
     needs: changes
@@ -288,7 +246,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/rustup
       - uses: ./.github/actions/report-fonts
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - run: pnpm install --frozen-lockfile
@@ -296,7 +253,7 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test-local-start
       - name: Keep what the failed tests left
-        if: failure() && !env.ACT
+        if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: failure-${{ github.job }}-${{ github.run_attempt }}
@@ -310,22 +267,24 @@ jobs:
     if: needs.changes.outputs.galleries
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    # The image the committed screenshots were taken in, with the catalog's
-    # Playwright version and the fonts of scripts/gallery-image, which
-    # scripts/test-gallery.sh builds.
-    container: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: scripts/gallery-image/install-fonts.sh
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
-      - run: pnpm --recursive ${{ needs.changes.outputs.galleries }} --if-present build-gallery
-      - run: pnpm --recursive --no-bail --no-sort --workspace-concurrency=1 ${{ needs.changes.outputs.galleries }} test-gallery
+      - name: Build each gallery, and test it in the image of its screenshots
+        shell: bash
+        run: |
+          failed=
+          for package in ${{ needs.changes.outputs.galleries }}; do
+            pnpm --filter "./$package" --if-present build-gallery
+            scripts/test-gallery.sh "$package" || failed=1
+          done
+          [ -z "$failed" ]
       - name: Keep what the failed tests left
-        if: failure() && !env.ACT
+        if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: failure-${{ github.job }}-${{ github.run_attempt }}
@@ -343,8 +302,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # For the conformance runner, which writes the player's report.
-      - uses: ./.github/actions/rustup
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - run: pnpm install --frozen-lockfile
       # Firefox and WebKit show the font of formulas.

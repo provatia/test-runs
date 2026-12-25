@@ -47,8 +47,8 @@ import {
   type Manifest,
   staticImportClosure,
   withSettledNames,
-} from "./lib/bundle-manifest.ts";
-import { FIRST_ITEM_BUDGET_BYTES } from "./lib/player-budget.ts";
+} from "./bundles/manifest.ts";
+import { FIRST_ITEM_BUDGET_BYTES } from "./bundles/player-budget.ts";
 
 /** A page of the assessment platform, with what it loads. */
 interface Interface {

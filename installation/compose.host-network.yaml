@@ -1,8 +1,8 @@
-# The installation of installation.yaml on one machine, whose kernel, LTI
+# The installation of compose.yaml on one machine, whose kernel, LTI
 # tool, and assessment platform share the host's network, so that they
 # reach PostgreSQL, each other, and learning platforms at the addresses of
 # the host's loopback interface, as browsers on the host do;
-# docs/kernel.md#installation runs it after installation.yaml.
+# docs/kernel.md#installation runs it after compose.yaml.
 services:
   postgres:
     ports:

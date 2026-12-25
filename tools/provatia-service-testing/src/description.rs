@@ -62,7 +62,7 @@ impl Description {
     }
 
     /// Fails unless the description describes the answer of `exchange`, with
-    /// each header field it promises for the status, and records it.
+    /// each header field it promises for the status.
     /// A path no endpoint has must be answered 404 with a `Problem`. A CORS
     /// preflight is exempt: it is the protocol by which a browser asks
     /// whether it may call an operation, not an operation.
@@ -90,7 +90,6 @@ impl Description {
             self.validate("not found", &schema, &json_of(body), path);
             return;
         };
-        exchange.record(template);
         let operation = &self.document["paths"][template][method.as_str().to_ascii_lowercase()];
         assert!(
             operation.is_object(),
