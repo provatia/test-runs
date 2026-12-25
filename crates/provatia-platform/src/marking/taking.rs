@@ -8,6 +8,7 @@ use axum::extract::rejection::PathRejection;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
+use provatia_api::text::check_one_line;
 use provatia_api::{fingerprint, from_path};
 use provatia_kernel_client::{BaseType, ContentDescription, QtiValue};
 use serde::Serialize;
@@ -24,10 +25,7 @@ use crate::api::change::{Access, Changed, authorize, change, change_once};
 use crate::api::idempotency::{IdempotencyKey, recorded};
 use crate::api::kernel::{self, ShownStimulus};
 use crate::api::path_id::{PathId, PathIds};
-use crate::api::problem::{
-    ApiError, Code, KernelProblems, MarksWriteChangeProblems, MarksWriteProblems, Problem,
-    ServiceProblems,
-};
+use crate::api::problem::{ApiError, Code, KernelProblems};
 use crate::api::{Created, created};
 use crate::content::readings;
 use crate::database::{Database, organization_transaction};
@@ -35,11 +33,10 @@ use crate::examinations;
 use crate::id::{ExaminationId, FileId, OrganizationId, ResponseToMarkId};
 use crate::records::{AuditRecord, StaffActor};
 use crate::state::ApiState;
-use crate::text::check_one_line;
 
 /// An outcome a marker gives a value, with what the value may be.
 #[derive(Debug, Serialize, ToSchema)]
-pub(crate) struct OutcomeToMark {
+struct OutcomeToMark {
     /// The outcome's identifier.
     identifier: String,
     /// The type of its value: `float` or `integer`.
@@ -102,7 +99,7 @@ pub(crate) struct TakenResponse {
 
 /// One of the two marks of a response awaiting adjudication.
 #[derive(Debug, Serialize, ToSchema)]
-pub(crate) struct MarkToAdjudicate {
+struct MarkToAdjudicate {
     /// The value of each outcome, by its identifier.
     #[schema(value_type = BTreeMap<String, f64>)]
     values: Map<String, Value>,
@@ -195,10 +192,9 @@ async fn shown(
     let organization = authenticated.organization();
     let marker = authenticated.staff_actor();
     let mut transaction = organization_transaction(state.pool(), organization).await?;
-    let examination_title = examinations::load(&mut transaction, held.examination)
+    let examination = examinations::load(&mut transaction, held.examination)
         .await?
-        .ok_or_else(|| not_reserved(held.id))?
-        .title;
+        .ok_or_else(|| not_reserved(held.id))?;
     let marks = marks_to_adjudicate(&mut transaction, held, marker).await?;
     let client = kernel::client_in(state, &mut transaction, organization).await?;
     transaction.commit().await?;
@@ -211,7 +207,7 @@ async fn shown(
     readings::record(state, authenticated, Scope::MarksWrite, version).await?;
     Ok(TakenResponse {
         id: held.id,
-        examination_title,
+        examination_title: examination.settings.title.into(),
         number: held.number,
         title: held.title.clone(),
         kernel_url: state.kernel.url().as_url().to_string(),
@@ -252,11 +248,7 @@ async fn shown(
     ),
     responses(
         (status = 201, description = "The response, reserved to the marker", body = TakenResponse, headers(("Location" = String, description = "The path of the response"))),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        MarksWriteChangeProblems,
-        (status = 404, description = "No examination of the organisation has the identifier, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "No response of the item awaits a mark from the marker: `no_response_to_mark`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "No response of the item awaits a mark from the marker: `no_response_to_mark`"),
         KernelProblems,
     ),
     security(("staff_session" = ["marks:write"]), ("platform_credential" = ["marks:write"])),
@@ -289,11 +281,7 @@ pub(crate) async fn take(
     ),
     responses(
         (status = 201, description = "The response, reserved to the marker", body = TakenResponse, headers(("Location" = String, description = "The path of the response"))),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        MarksWriteChangeProblems,
-        (status = 404, description = "No examination of the organisation has the identifier, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "No response of the item awaits adjudication by the marker: `no_response_to_mark`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "No response of the item awaits adjudication by the marker: `no_response_to_mark`"),
         KernelProblems,
     ),
     security(("staff_session" = ["marks:write"]), ("platform_credential" = ["marks:write"])),
@@ -388,9 +376,7 @@ async fn take_for(
     params(("response" = ResponseToMarkId, Path, description = "The response, reserved to the marker")),
     responses(
         (status = 200, description = "The response", body = TakenResponse),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        MarksWriteProblems,
-        (status = 404, description = "No response reserved to the marker has the identifier, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No response reserved to the marker has the identifier, or it names another type: `not_found`"),
         KernelProblems,
     ),
     security(("staff_session" = ["marks:write"]), ("platform_credential" = ["marks:write"])),
@@ -446,9 +432,7 @@ async fn taken_by(
         (status = 200, description = "The file, as a download", content(("*/*")), headers(
             ("Content-Disposition" = String, description = "`attachment`"),
         )),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        MarksWriteProblems,
-        (status = 404, description = "No response reserved to the marker has the identifier or holds the file, or a path member names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No response reserved to the marker has the identifier or holds the file, or a path member names another type: `not_found`"),
         KernelProblems,
     ),
     security(("staff_session" = ["marks:write"]), ("platform_credential" = ["marks:write"])),
@@ -492,11 +476,7 @@ pub(crate) async fn get_file(
     params(("response" = ResponseToMarkId, Path, description = "The response, reserved to the marker")),
     responses(
         (status = 204, description = "The response is returned"),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        MarksWriteChangeProblems,
-        (status = 404, description = "No response of the organisation has the identifier, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The response is not reserved to the marker: `response_not_reserved`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 409, description = "The response is not reserved to the marker: `response_not_reserved`"),
     ),
     security(("staff_session" = ["marks:write"]), ("platform_credential" = ["marks:write"])),
 )]

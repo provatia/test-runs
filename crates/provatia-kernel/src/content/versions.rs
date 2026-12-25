@@ -1,25 +1,84 @@
-//! Content versions: storing a QTI document as the first version of a new
-//! content object or as the next version of one, and reading versions
-//! back.
+//! Content versions: reading the document of one, storing a QTI document as
+//! the first version of a new content object or as the next version of one,
+//! and reading versions back.
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use axum::extract::Path;
+use axum::extract::rejection::PathRejection;
 use axum::http::header;
 use axum::response::{IntoResponse, Response};
 use provatia_qti::Identifier;
+use serde::Deserialize;
 use serde_json::json;
-use sqlx::postgres::PgRow;
 use uuid::Uuid;
 
 use super::item_summary::ItemSummary;
 use super::roots::{self, PathHolder};
-use super::{ContentKind, Location, modules, referrers, topics};
-use crate::api::authentication::Credential;
-use crate::api::problem::{ApiError, Code};
+use super::{Location, modules, referrers, topics};
+use crate::api::problem::{ApiCredentialProblems, ApiError, Code, Invalid, Problem};
 use crate::database::locks::{self, LockKey, LockMode};
 use crate::database::{Transaction, tenant_transaction, violated_unique_constraint};
 use crate::events::{EventActor, EventType, NewEvent, Resource};
-use crate::id::{RootId, TenantId};
+use crate::id::{ContentId, ContentKind, RootId, TenantId};
+use crate::tenancy::authentication::Credential;
+use crate::tenancy::scope::Scope;
+
+/// The path of a version: the content object's identifier and the version's
+/// number.
+#[derive(Debug, Deserialize)]
+pub(crate) struct VersionPath {
+    content: String,
+    version: String,
+}
+
+#[utoipa::path(
+    get,
+    path = "/content/{content}/versions/{version}",
+    operation_id = "get_content_version",
+    tag = "content",
+    summary = "Retrieve a version of a content object",
+    description = "The version's QTI document, byte for byte as it was submitted, through the API or in a package, \
+                   its inclusions and template location as written.",
+    params(
+        ("content" = ContentId, Path, description = "The content object"),
+        ("version" = u32, Path, minimum = 1, description = "The version's number, counted from 1")
+    ),
+    responses(
+        (status = 200, description = "The version's QTI document", body = String, content_type = "application/xml"),
+        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such content object or version, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
+        ApiCredentialProblems,
+    ),
+    security(("api_credential" = ["content:read"])),
+)]
+pub(crate) async fn get(
+    credential: Credential,
+    path: Result<Path<VersionPath>, PathRejection>,
+) -> Result<Response, ApiError> {
+    credential.require(Scope::ContentRead)?;
+    let mut transaction = tenant_transaction(&credential.database, credential.tenant).await?;
+    let (_, stored) = load(&mut transaction, path?.0).await?;
+    transaction.commit().await?;
+    Ok(xml_response(stored.document))
+}
+
+/// `value`, the parameter `name` of a query, as the number of a version.
+///
+/// # Errors
+///
+/// Refuses what is no whole number from 1.
+pub(super) fn version_number(name: &str, value: Option<String>) -> Result<Option<i32>, ApiError> {
+    value
+        .map(|value| value.parse().ok().filter(|version| *version >= 1))
+        .map(|version| {
+            version.ok_or_else(|| {
+                let invalid = Invalid::field(name, "must be a whole number from 1");
+                ApiError::invalid_request(vec![invalid])
+            })
+        })
+        .transpose()
+}
 
 /// A content version as stored, without its document.
 #[derive(Debug, sqlx::FromRow)]
@@ -103,10 +162,8 @@ pub(super) struct VersionSize {
 /// A QTI document to store as the first version of a new content object.
 #[derive(Debug)]
 pub(super) struct NewDocument<'d> {
-    /// The kind of content the document is.
-    pub(super) kind: ContentKind,
-    /// The identifier of the new content object.
-    pub(super) id: Uuid,
+    /// The new content object.
+    pub(super) id: ContentId,
     /// The QTI identifier the document declares.
     pub(super) qti_identifier: &'d Identifier,
     /// The first version.
@@ -117,9 +174,7 @@ pub(super) struct NewDocument<'d> {
 #[derive(Debug)]
 pub(super) struct NewObject<'d> {
     /// Its identifier.
-    pub(super) id: Uuid,
-    /// The kind of content it is.
-    pub(super) kind: ContentKind,
+    pub(super) id: ContentId,
     /// The QTI identifier its document declares.
     pub(super) qti_identifier: &'d Identifier,
     /// The title its document declares.
@@ -170,7 +225,7 @@ pub(super) async fn insert(
         transaction,
         &[LockKey::QtiIdentifier(
             tenant,
-            new.kind.noun(),
+            new.id.kind.noun(),
             new.qti_identifier,
         )],
         LockMode::Exclusive,
@@ -178,7 +233,6 @@ pub(super) async fn insert(
     .await?;
     let object = NewObject {
         id: new.id,
-        kind: new.kind,
         qti_identifier: new.qti_identifier,
         title: new.version.title,
         item: new.version.item.as_ref(),
@@ -187,11 +241,12 @@ pub(super) async fn insert(
         .await
         .map_err(|error| match violated_unique_constraint(&error) {
             Some("content_objects_qti_identifier") => {
-                identifier_in_use(new.kind, new.qti_identifier.as_str())
+                identifier_in_use(new.id.kind, new.qti_identifier.as_str())
             }
             _ => error.into(),
         })?;
-    insert_version(transaction, tenant, (new.id, 1), location, new.version).await
+    let first = (new.id.uuid, 1);
+    insert_version(transaction, tenant, first, location, new.version).await
 }
 
 /// Stores each of `objects`, new content objects without a version, whose
@@ -208,8 +263,8 @@ pub(super) async fn insert_objects(
     let mut interactions = Vec::with_capacity(objects.len());
     let mut maxima = Vec::with_capacity(objects.len());
     for object in objects {
-        ids.push(object.id);
-        kinds.push(object.kind);
+        ids.push(object.id.uuid);
+        kinds.push(object.id.kind);
         identifiers.push(object.qti_identifier.as_str());
         titles.push(object.title);
         interactions.push(object.item.map(joined_interactions));
@@ -303,12 +358,12 @@ pub(super) async fn list_by_qti_identifiers(
 }
 
 /// The event that `actor` created version `version` of the content object
-/// `resource`.
-pub(super) fn versioned_event(actor: EventActor, resource: Resource, version: i32) -> NewEvent {
+/// `id`.
+pub(super) fn versioned_event(actor: EventActor, id: ContentId, version: i32) -> NewEvent {
     NewEvent {
         kind: EventType::ContentVersioned,
         actor,
-        resource,
+        resource: Resource::Content(id),
         state: json!({ "version": version }),
         preview: false,
     }
@@ -377,18 +432,17 @@ pub(super) async fn insert_versions(
     referrers::replace(transaction, tenant, root, versions).await
 }
 
-/// The QTI identifier of the content object `id` of `kind`, or `None` when
-/// the tenant has no such object.
+/// The QTI identifier of the content object `id`, or `None` when the tenant
+/// has no such object.
 pub(super) async fn load_qti_identifier(
     transaction: &mut Transaction,
-    kind: ContentKind,
-    id: Uuid,
+    id: ContentId,
 ) -> Result<Option<String>, sqlx::Error> {
     sqlx::query_scalar(
         "SELECT qti_identifier FROM content_objects WHERE content_id = $1 AND kind = $2",
     )
-    .bind(id)
-    .bind(kind)
+    .bind(id.uuid)
+    .bind(id.kind)
     .fetch_optional(&mut **transaction)
     .await
 }
@@ -593,72 +647,26 @@ pub(super) async fn list_locations(
         .collect())
 }
 
-/// The content objects of `kind` an import stored a version of in `root`,
-/// each as of that version, in order of path.
-pub(super) async fn list_imported<T>(
-    transaction: &mut Transaction,
-    kind: ContentKind,
-    root: RootId,
-) -> Result<Vec<T>, sqlx::Error>
-where
-    T: for<'r> sqlx::FromRow<'r, PgRow> + Send + Unpin,
-{
-    sqlx::query_as(concat!(
-        "SELECT o.content_id AS id, o.kind, o.qti_identifier, v.title, v.version, ",
-        topic_of_object!(),
-        ", v.root_id AS root, v.path, o.created_at
-         FROM content_versions v
-         JOIN content_objects o ON o.tenant_id = v.tenant_id AND o.content_id = v.content_id
-         WHERE o.kind = $1 AND v.root_id = $2 AND v.imported
-         ORDER BY v.path"
-    ))
-    .bind(kind)
-    .bind(root.uuid())
-    .fetch_all(&mut **transaction)
-    .await
-}
-
-/// The document of version `version` of the content object `id` of `kind`,
-/// as it is stored. `written` is the object's identifier as the path
-/// spells it, and `version` the version's number as it spells it, for the
-/// refusal's detail.
+/// The content object and the version that `path` names, with where the
+/// version is.
 ///
 /// # Errors
 ///
 /// Answers 404 for a version that does not exist.
 pub(super) async fn load(
-    credential: &Credential,
-    kind: ContentKind,
-    id: Uuid,
-    written: &str,
-    version: &str,
-) -> Result<String, ApiError> {
-    let mut transaction = tenant_transaction(&credential.database, credential.tenant).await?;
-    let stored = load_version(&mut transaction, kind, id, written, version).await?;
-    transaction.commit().await?;
-    Ok(stored.document)
-}
-
-/// Version `version` of the content object `id` of `kind`, with where it
-/// is, as [`load`] names them.
-///
-/// # Errors
-///
-/// Answers 404 for a version that does not exist.
-pub(super) async fn load_version(
     transaction: &mut Transaction,
-    kind: ContentKind,
-    id: Uuid,
-    written: &str,
-    version: &str,
-) -> Result<LocatedVersion, ApiError> {
+    path: VersionPath,
+) -> Result<(ContentId, LocatedVersion), ApiError> {
+    let id: ContentId = provatia_api::from_path(&path.content)?;
     let missing = || {
         ApiError::not_found(format!(
-            "the {} {written} has no version {version}",
-            kind.noun()
+            "the {} {id} has no version {}",
+            id.kind.noun(),
+            path.version
         ))
     };
-    let number: i32 = version
+    let number: i32 = path
+        .version
         .parse()
         .ok()
         .filter(|number| *number > 0)
@@ -668,12 +676,12 @@ pub(super) async fn load_version(
          FROM content_objects o JOIN content_versions v USING (tenant_id, content_id)
          WHERE o.content_id = $1 AND o.kind = $2 AND v.version = $3",
     )
-    .bind(id)
-    .bind(kind)
+    .bind(id.uuid)
+    .bind(id.kind)
     .bind(number)
     .fetch_optional(&mut **transaction)
     .await?;
-    stored.ok_or_else(missing)
+    Ok((id, stored.ok_or_else(missing)?))
 }
 
 /// The response with a stored document.

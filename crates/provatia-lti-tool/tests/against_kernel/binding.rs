@@ -59,7 +59,7 @@ async fn launched_delivery(tool: &Installation, deliveries: &[&str]) -> String {
     panic!("attempt {attempt} is in none of {deliveries:?}");
 }
 
-/// lti/tool#Link bound by command
+/// lti/registrations#Link bound by command
 #[tokio::test]
 async fn a_link_bound_by_the_command_starts_its_attempts_in_the_delivery() {
     let (tool, _) = registered_tool().await;
@@ -69,7 +69,7 @@ async fn a_link_bound_by_the_command_starts_its_attempts_in_the_delivery() {
     assert_eq!(launched_delivery(&tool, &[&delivery]).await, delivery);
 }
 
-/// lti/tool#Delivery the tenant does not have
+/// lti/registrations#Delivery the tenant does not have
 #[tokio::test]
 async fn binding_a_delivery_the_tenant_does_not_have_fails_naming_it_and_binds_nothing() {
     let (tool, _) = registered_tool().await;
@@ -84,7 +84,7 @@ async fn binding_a_delivery_the_tenant_does_not_have_fails_naming_it_and_binds_n
     assert_eq!(links, 0);
 }
 
-/// lti/tool#Link bound again
+/// lti/registrations#Link bound again
 #[tokio::test]
 async fn a_link_bound_again_starts_its_attempts_in_the_new_delivery() {
     let (tool, _) = registered_tool().await;
@@ -97,7 +97,7 @@ async fn a_link_bound_again_starts_its_attempts_in_the_new_delivery() {
     assert_eq!(launched_delivery(&tool, &[&first, &second]).await, second);
 }
 
-/// lti/tool#Attempt limit kept when bound again
+/// lti/registrations#Attempt limit kept when bound again
 #[tokio::test]
 async fn a_link_bound_again_without_an_attempt_limit_keeps_its_limit() {
     let (tool, _) = registered_tool().await;

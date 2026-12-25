@@ -366,7 +366,7 @@ mod tests {
         }
     }
 
-    /// lti/tool#Learner sub-role or simple name
+    /// lti/launches#Learner sub-role or simple name
     #[test]
     fn a_learner_is_recognized_by_uri_sub_role_or_simple_name() {
         for role in [

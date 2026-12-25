@@ -50,12 +50,7 @@ pub(crate) fn place(answer: &Answer) -> (String, String) {
 /// The answer to reading the file at `path` of `root` with `session`.
 async fn file(instance: &Instance, session: &str, root: &str, path: &str) -> Answer {
     instance
-        .with_session(
-            Method::GET,
-            &format!("/v1/question-files/{root}/{path}"),
-            session,
-        )
-        .send_checked()
+        .get(&format!("/v1/question-files/{root}/{path}"), session)
         .await
 }
 

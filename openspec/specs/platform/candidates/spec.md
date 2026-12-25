@@ -231,7 +231,7 @@ Only a staff session of an administrator SHALL turn on or off the photos of its 
 - **THEN** within 1 hour no row of the database holds any of them
 
 ### Requirement: Photo of a candidate record
-In an organisation that holds photos, a request with `candidates:write` SHALL store for a candidate record one photo, a JPEG or PNG within the bounds of `specs/platform/questions` "Files of a question", in place of an earlier one, encrypted as `specs/platform/operations` "Secrets the assessment platform reads back" states. It SHALL refuse a photo with 409 and the code `photos_off` where photos are off, and another file with 422, naming `photo`. A candidate record SHALL say whether it holds one.
+In an organisation that holds photos, a request with `candidates:write` SHALL store for a candidate record one photo, a JPEG or PNG within the bounds of `specs/platform/questions` "Files of a question", in place of an earlier one, encrypted as `specs/services/secrets` "Secrets a service reads back" states. It SHALL refuse a photo with 409 and the code `photos_off` where photos are off, and another file with 422, naming `photo`. A candidate record SHALL say whether it holds one.
 
 #### Scenario: Photo stored
 - **WHEN** an invigilator stores a JPEG photo of 180 kB for the candidate record `2027-0042`, and lists the candidate records

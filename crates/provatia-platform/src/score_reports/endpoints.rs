@@ -19,13 +19,12 @@ use serde_json::json;
 use sqlx::PgConnection;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
-use uuid::Uuid;
 
 use super::document::{self, DocumentRequest};
 use super::keys::{self, KeySet};
 use super::{Held, NUMBER_SYMBOLS};
 use crate::admission::bearer::{Bearer, Presented};
-use crate::api::problem::{ApiError, EntryTokenProblems, JsonProblems, Problem, ServiceProblems};
+use crate::api::problem::ApiError;
 use crate::database::{directory_transaction, organization_transaction};
 use crate::examinations::access_codes;
 use crate::id::{EntryId, OrganizationId};
@@ -37,12 +36,12 @@ use crate::turns::{TURN_WAIT, turn};
 /// The most bytes a QR code holds in byte mode at the error correction
 /// level M: 2,331, of version 40 (DENSO WAVE, "Information capacity and
 /// versions of QR Code", read on 2026-12-19).
-pub(crate) const MAX_QR_CODE_BYTES: usize = 2_331;
+const MAX_QR_CODE_BYTES: usize = 2_331;
 
 provatia_api::named_values! {
     /// Whether a report is issued.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    pub enum ReportState("a state of a score report", "Whether a score report is issued, or withdrawn since.") {
+    enum ReportState("a state of a score report", "Whether a score report is issued, or withdrawn since.") {
         /// It holds the values of a final released result.
         Issued = "issued",
         /// It is withdrawn: a value it held changed, its entry was
@@ -54,7 +53,7 @@ provatia_api::named_values! {
 provatia_api::named_values! {
     /// Why the result of an attempt has no report.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    pub enum ReportAbsence("a reason a result has no score report", "Why a released result has no score report.") {
+    pub(crate) enum ReportAbsence("a reason a result has no score report", "Why a released result has no score report.") {
         /// A report is issued once the result is final.
         Pending = "pending",
         /// An invigilator terminated the attempt, which has no report.
@@ -84,46 +83,34 @@ pub(crate) struct ListedReport {
 
 /// The reports of each of `entries`, of the organisation `transaction` acts
 /// for, in the order they were issued.
-///
-/// # Errors
-///
-/// Returns the database's error.
 pub(crate) async fn list(
     transaction: &mut PgConnection,
     entries: &[EntryId],
 ) -> Result<HashMap<EntryId, Vec<ListedReport>>, sqlx::Error> {
-    let entries: Vec<Uuid> = entries.iter().map(|entry| entry.uuid()).collect();
-    let rows: Vec<(Uuid, String, OffsetDateTime, Option<OffsetDateTime>)> = sqlx::query_as(
+    let rows: Vec<(EntryId, String, OffsetDateTime, Option<OffsetDateTime>)> = sqlx::query_as(
         "SELECT entry_id, report_number, issued_at, withdrawn_at FROM score_reports
          WHERE entry_id = ANY($1) ORDER BY issued_at, report_number",
     )
-    .bind(&entries)
+    .bind(entries)
     .fetch_all(transaction)
     .await?;
     let mut listed: HashMap<EntryId, Vec<ListedReport>> = HashMap::new();
     for (entry, number, issued_at, withdrawn_at) in rows {
-        listed
-            .entry(EntryId::from(entry))
-            .or_default()
-            .push(ListedReport {
-                number,
-                state: if withdrawn_at.is_some() {
-                    ReportState::Withdrawn
-                } else {
-                    ReportState::Issued
-                },
-                issued_at,
-                withdrawn_at,
-            });
+        listed.entry(entry).or_default().push(ListedReport {
+            number,
+            state: if withdrawn_at.is_some() {
+                ReportState::Withdrawn
+            } else {
+                ReportState::Issued
+            },
+            issued_at,
+            withdrawn_at,
+        });
     }
     Ok(listed)
 }
 
 /// The number of the issued report of each attempt of `entry` that has one.
-///
-/// # Errors
-///
-/// Returns the database's error.
 pub(crate) async fn load_of_entry(
     transaction: &mut PgConnection,
     entry: EntryId,
@@ -132,7 +119,7 @@ pub(crate) async fn load_of_entry(
         "SELECT attempt_id, report_number FROM score_reports
          WHERE entry_id = $1 AND withdrawn_at IS NULL",
     )
-    .bind(entry.uuid())
+    .bind(entry)
     .fetch_all(&mut *transaction)
     .await?;
     Ok(issued
@@ -209,44 +196,47 @@ fn no_report() -> ApiError {
     ApiError::not_found("no report has this number")
 }
 
-/// A report's row: its organisation, entry, what it holds while issued, its
-/// statement, and its times.
-type ReportRow = (
-    Uuid,
-    Uuid,
-    Option<sqlx::types::Json<Held>>,
-    Option<String>,
-    OffsetDateTime,
-    Option<OffsetDateTime>,
-    Option<OffsetDateTime>,
-);
+/// A report, issued or withdrawn, as the database holds it.
+#[derive(sqlx::FromRow)]
+struct StoredReport {
+    #[sqlx(rename = "entry_id")]
+    entry: EntryId,
+    /// What it holds, while it is issued.
+    #[sqlx(json(nullable))]
+    held: Option<Held>,
+    /// Its signed statement, while it is issued.
+    statement: Option<String>,
+    issued_at: OffsetDateTime,
+    signed_again_at: Option<OffsetDateTime>,
+    withdrawn_at: Option<OffsetDateTime>,
+}
 
 /// The report numbered `typed`, read as an access code is, of whichever
 /// organisation.
-async fn load(state: &ApiState, typed: &str) -> Result<(String, ReportRow), ApiError> {
+async fn load(state: &ApiState, typed: &str) -> Result<(String, StoredReport), ApiError> {
     let number = access_codes::read_symbols(typed, NUMBER_SYMBOLS).ok_or_else(no_report)?;
     let mut directory = directory_transaction(state.pool()).await?;
-    let organization: Option<Uuid> =
+    let organization: Option<OrganizationId> =
         sqlx::query_scalar("SELECT organization_id FROM score_reports WHERE report_number = $1")
             .bind(&number)
             .fetch_optional(&mut *directory)
             .await?;
     directory.commit().await?;
-    let organization = OrganizationId::from(organization.ok_or_else(no_report)?);
+    let organization = organization.ok_or_else(no_report)?;
     let mut transaction = organization_transaction(state.pool(), organization).await?;
-    let row = report_row(&mut transaction, &number).await?;
+    let report = load_stored(&mut transaction, &number).await?;
     transaction.commit().await?;
-    Ok((number, row.ok_or_else(no_report)?))
+    Ok((number, report.ok_or_else(no_report)?))
 }
 
-/// The row of the report numbered `number`, of the organisation
-/// `transaction` acts for.
-async fn report_row(
+/// The report numbered `number`, of the organisation `transaction` acts for,
+/// if it has one.
+async fn load_stored(
     transaction: &mut PgConnection,
     number: &str,
-) -> Result<Option<ReportRow>, sqlx::Error> {
+) -> Result<Option<StoredReport>, sqlx::Error> {
     sqlx::query_as(
-        "SELECT organization_id, entry_id, held, statement, issued_at, signed_again_at, withdrawn_at
+        "SELECT entry_id, held, statement, issued_at, signed_again_at, withdrawn_at
          FROM score_reports WHERE report_number = $1",
     )
     .bind(number)
@@ -269,38 +259,32 @@ async fn report_row(
     params(("report_number" = String, Path, description = "The report's number, of 16 symbols")),
     responses(
         (status = 200, description = "The report", body = LookedUp),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No report has the number: `not_found`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 404, description = "No report has the number: `not_found`"),
     ),
 )]
 pub(crate) async fn look_up(
     State(state): State<ApiState>,
     number: Result<Path<String>, PathRejection>,
 ) -> Result<Json<LookedUp>, ApiError> {
-    let (number, (_, _, held, _, issued_at, signed_again_at, withdrawn_at)) =
-        load(&state, &number?.0).await?;
-    Ok(Json(match held {
-        Some(held) => {
-            let held = held.0;
-            LookedUp {
-                number,
-                state: ReportState::Issued,
-                withdrawn_at: None,
-                organization_name: Some(held.organization_name),
-                examination_title: Some(held.examination_title),
-                name: Some(held.name),
-                entry_number: Some(held.entry_number),
-                completed_at: Some(held.completed_at),
-                outcomes: Some(held.outcomes),
-                issued_at: Some(issued_at),
-                signed_again_at,
-            }
-        }
+    let (number, report) = load(&state, &number?.0).await?;
+    Ok(Json(match report.held {
+        Some(held) => LookedUp {
+            number,
+            state: ReportState::Issued,
+            withdrawn_at: None,
+            organization_name: Some(held.organization_name),
+            examination_title: Some(held.examination_title),
+            name: Some(held.name),
+            entry_number: Some(held.entry_number),
+            completed_at: Some(held.completed_at),
+            outcomes: Some(held.outcomes),
+            issued_at: Some(report.issued_at),
+            signed_again_at: report.signed_again_at,
+        },
         None => LookedUp {
             number,
             state: ReportState::Withdrawn,
-            withdrawn_at,
+            withdrawn_at: report.withdrawn_at,
             organization_name: None,
             examination_title: None,
             name: None,
@@ -327,9 +311,6 @@ pub(crate) async fn look_up(
     params(("organization" = OrganizationId, Path, description = "The organisation")),
     responses(
         (status = 200, description = "The key set", body = KeySet),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No organisation has the identifier: `not_found`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
     ),
 )]
 pub(crate) async fn read_keys(
@@ -404,10 +385,7 @@ pub(crate) struct CandidateReport {
     params(("report_number" = String, Path, description = "The report's number")),
     responses(
         (status = 200, description = "The report", body = CandidateReport),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No issued report of the entry has the number: `not_found`", body = Problem, content_type = "application/problem+json"),
-        EntryTokenProblems,
-        ServiceProblems,
+        (status = 404, description = "No issued report of the entry has the number: `not_found`"),
     ),
     security(("entry_token" = [])),
 )]
@@ -457,15 +435,9 @@ pub(crate) async fn download(
         (status = 200, description = "The document, as an attachment named by the report's number", body = Vec<u8>, content_type = "application/pdf", headers(
             ("Content-Disposition" = String, description = "`attachment`, with the file's name"),
         )),
-        (status = 400, description = "The path or the body cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No issued report of the entry has the number: `not_found`", body = Problem, content_type = "application/problem+json"),
-        JsonProblems,
-        (status = 422, description = "A member is missing or invalid: `invalid_request`", body = Problem, content_type = "application/problem+json"),
-        EntryTokenProblems,
-        ServiceProblems,
-        (status = 503, description = "The database did not answer in time, or others leave no turn to write the document: `temporarily_unavailable`; the request may be repeated", body = Problem, content_type = "application/problem+json", headers(
-            ("Retry-After" = u64, description = "The seconds after which to repeat the request"),
-        )),
+        (status = 404, description = "No issued report of the entry has the number: `not_found`"),
+        (status = 422, description = "A member is missing or invalid: `invalid_request`"),
+        (status = 503, description = "The database did not answer in time, or others leave no turn to write the document: `temporarily_unavailable`; the request may be repeated"),
     ),
     security(("entry_token" = [])),
 )]
@@ -547,13 +519,19 @@ async fn issued_to(
     typed: &str,
 ) -> Result<Downloaded, ApiError> {
     let number = access_codes::read_symbols(typed, NUMBER_SYMBOLS).ok_or_else(no_report)?;
-    let row = report_row(&mut transaction, &number).await?;
+    let report = load_stored(&mut transaction, &number).await?;
     transaction.commit().await?;
-    let (_, entry, held, statement, issued_at, _, _) = row.ok_or_else(no_report)?;
-    let (Some(held), Some(statement)) = (held, statement) else {
+    let Some(StoredReport {
+        entry,
+        held: Some(held),
+        statement: Some(statement),
+        issued_at,
+        ..
+    }) = report
+    else {
         return Err(no_report());
     };
-    if EntryId::from(entry) != bearer.token.entry {
+    if entry != bearer.token.entry {
         return Err(no_report());
     }
     let organization = bearer.organization;
@@ -568,7 +546,7 @@ async fn issued_to(
         .to_string();
     Ok(Downloaded {
         number,
-        held: held.0,
+        held,
         issued_at,
         page,
         qr_code,

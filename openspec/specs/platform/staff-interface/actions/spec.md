@@ -109,7 +109,7 @@ Where the answer to the saving of a question, a passage, a question set, a test,
 - **THEN** the interface says that the examination was changed meanwhile, names no one as having done it, keeps the title just entered, and saves it once the staff member saves again
 
 ### Requirement: A colleague's change first
-A change SHALL send what the staff member changed alone, on the resource as the screen read it (`specs/platform/api-conventions` "Changes made on what was read"). When it has been changed since, the staff interface SHALL say so in plain words and blame nobody, since it may have been the staff member's own change, SHALL show what was saved with what the staff member entered kept in its place, and SHALL save once the staff member asks again.
+A change SHALL send what the staff member changed alone, on the resource as the screen read it (`specs/services/api-conventions` "Changes made on what was read"). When it has been changed since, the staff interface SHALL say so in plain words and blame nobody, since it may have been the staff member's own change, SHALL show what was saved with what the staff member entered kept in its place, and SHALL save once the staff member asks again.
 
 #### Scenario: Settings changed by two people
 - **WHEN** a staff member changes what candidates see in the settings of an examination, a colleague changes its title, and the staff member saves
@@ -218,7 +218,7 @@ The notice that offers to take an action back SHALL go after 6 seconds, and soon
 - **THEN** the notice is gone, and the refusal beside the title is seen whole on a screen 320 CSS pixels wide
 
 ### Requirement: Confirmation where it is asked for
-When the assessment platform asks who a staff member is ("Confirming who one is" of `specs/platform/staff`), the staff interface SHALL ask for their password and code over the page they are on, naming what they are about to do, SHALL keep everything they entered, and SHALL carry the action out once they confirm. Leaving the question SHALL do nothing else.
+When the assessment platform asks who a staff member is ("Confirming who one is" of `specs/platform/sign-in`), the staff interface SHALL ask for their password and code over the page they are on, naming what they are about to do, SHALL keep everything they entered, and SHALL carry the action out once they confirm. Leaving the question SHALL do nothing else.
 
 #### Scenario: Colleague entered before the question
 - **WHEN** an administrator who signed in an hour ago fills in a new staff member and creates them, by the keyboard alone, and confirms with their password and code

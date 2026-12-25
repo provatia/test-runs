@@ -193,7 +193,7 @@ async fn launch(tool: &Installation) -> StatusCode {
         .status
 }
 
-/// lti/tool#Registering a learning platform
+/// lti/registrations#Registering a learning platform
 #[tokio::test]
 async fn a_registered_learning_platform_is_stored_and_its_logins_sent_to_its_authorisation() {
     let tool = Installation::start(KERNEL).await;
@@ -284,7 +284,7 @@ async fn a_deployment_named_twice_is_registered_once() {
     );
 }
 
-/// lti/tool#Credential without a scope the tool uses
+/// lti/registrations#Credential without a scope the tool uses
 #[tokio::test]
 async fn a_registration_with_a_credential_lacking_a_scope_is_refused_naming_it() {
     let database = ToolDatabase::create().await;
@@ -310,7 +310,7 @@ async fn a_registration_with_a_credential_lacking_a_scope_is_refused_naming_it()
     );
 }
 
-/// lti/tool#Credential without a scope the tool uses
+/// lti/registrations#Credential without a scope the tool uses
 #[tokio::test]
 async fn a_change_to_a_credential_lacking_a_scope_is_refused_naming_it() {
     let database = ToolDatabase::create().await;
@@ -395,7 +395,7 @@ async fn a_login_without_a_client_identifier_finds_the_issuers_only_registration
     );
 }
 
-/// lti/tool#Registration changed
+/// lti/registrations#Registration changed
 #[tokio::test]
 async fn a_change_replaces_the_values_given_and_deletes_the_links_of_a_deployment_left_out() {
     let database = ToolDatabase::create().await;
@@ -453,7 +453,7 @@ async fn a_change_replaces_the_values_given_and_deletes_the_links_of_a_deploymen
     assert_eq!(rows(&database, "links").await, 0);
 }
 
-/// lti/tool#Token endpoint without TLS
+/// lti/registrations#Token endpoint without TLS
 #[tokio::test]
 async fn an_endpoint_without_tls_is_refused_but_on_a_loopback_address() {
     let database = ToolDatabase::create().await;
@@ -487,7 +487,7 @@ async fn an_endpoint_without_tls_is_refused_but_on_a_loopback_address() {
 /// The learning platform of the tests takes an assertion for its token
 /// endpoint alone.
 ///
-/// lti/tool#Audience of a learning platform's own
+/// lti/registrations#Audience of a learning platform's own
 #[tokio::test]
 async fn a_token_audience_is_registered_replaced_and_taken_back() {
     let database = ToolDatabase::create().await;
@@ -514,7 +514,7 @@ async fn a_token_audience_is_registered_replaced_and_taken_back() {
     }
 }
 
-/// lti/tool#Deployment added
+/// lti/registrations#Deployment added
 #[tokio::test]
 async fn a_launch_from_a_deployment_added_by_a_change_is_accepted() {
     let tool = Installation::start(KERNEL).await;
@@ -545,7 +545,7 @@ async fn a_launch_from_a_deployment_added_by_a_change_is_accepted() {
     assert_eq!(accepted, StatusCode::NOT_FOUND);
 }
 
-/// lti/tool#Refusal and failure of a command
+/// services/operations#Refusal and failure of a command
 ///
 /// Nothing listens on port 1 of the test's host.
 #[tokio::test]
@@ -578,7 +578,7 @@ async fn a_command_exits_with_2_when_it_refuses_and_with_1_when_the_kernel_does_
     assert_eq!(rows(&database, "registrations").await, 0);
 }
 
-/// lti/tool#Password in the address of an endpoint
+/// lti/registrations#Password in the address of an endpoint
 #[tokio::test]
 async fn a_registration_with_a_password_in_an_address_is_refused() {
     let database = ToolDatabase::create().await;
@@ -598,7 +598,7 @@ async fn a_registration_with_a_password_in_an_address_is_refused() {
     assert_eq!(rows(&database, "registrations").await, 0);
 }
 
-/// lti/tool#Credential of another tenant
+/// lti/registrations#Credential of another tenant
 #[tokio::test]
 async fn a_change_to_a_credential_of_another_tenant_is_refused() {
     let database = ToolDatabase::create().await;
@@ -645,7 +645,7 @@ async fn a_change_that_gives_no_value_is_refused() {
     assert_eq!(output.status.code(), Some(REFUSED), "{output:?}");
 }
 
-/// lti/tool#Registration removed
+/// lti/registrations#Registration removed
 #[tokio::test]
 async fn a_removed_registration_takes_what_the_tool_stores_of_the_learning_platform() {
     let tool = Installation::start(KERNEL).await;

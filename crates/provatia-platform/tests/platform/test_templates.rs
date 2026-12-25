@@ -3,28 +3,20 @@
 
 use std::slice;
 
+use provatia_authoring::templates::TEMPLATES;
 use provatia_platform::access::Role;
-use provatia_platform::content::test_templates::TEMPLATES;
-use reqwest::{Method, StatusCode};
+use reqwest::StatusCode;
 use serde_json::{Value, json};
 
-use crate::instance::{Answer, Instance, SendChecked};
+use crate::instance::Instance;
 use crate::support::signed_in;
-
-/// The answer to a GET of `path` with `session`.
-async fn read(instance: &Instance, session: &str, path: &str) -> Answer {
-    instance
-        .with_session(Method::GET, path, session)
-        .send_checked()
-        .await
-}
 
 /// platform/test-templates#Sections of a template
 #[tokio::test]
 async fn an_author_lists_the_templates_and_reads_the_sections_of_one() {
     let (instance, session) = signed_in(&[Role::Author]).await;
 
-    let listed = read(&instance, &session, "/v1/test-templates").await;
+    let listed = instance.get("/v1/test-templates", &session).await;
     assert_eq!(listed.status(), StatusCode::OK, "{}", listed.text());
     let listed: Value = listed.json();
     let listed = listed["templates"].as_array().expect("the templates");
@@ -41,7 +33,7 @@ async fn an_author_lists_the_templates_and_reads_the_sections_of_one() {
     assert_eq!(first["parts"], Value::Null);
 
     let path = "/v1/test-templates/civil-service-basic-competence";
-    let template = read(&instance, &session, path).await;
+    let template = instance.get(path, &session).await;
     assert_eq!(template.status(), StatusCode::OK, "{}", template.text());
     let template: Value = template.json();
     assert_eq!(template["name"], first["name"]);
@@ -61,7 +53,9 @@ async fn an_author_lists_the_templates_and_reads_the_sections_of_one() {
         ]
     );
 
-    let unknown = read(&instance, &session, "/v1/test-templates/driving-licence").await;
+    let unknown = instance
+        .get("/v1/test-templates/driving-licence", &session)
+        .await;
     assert_eq!(unknown.status(), StatusCode::NOT_FOUND);
     assert_eq!(unknown.json::<Value>()["code"], "not_found");
 }
@@ -72,7 +66,7 @@ async fn a_template_names_the_scores_that_are_estimates_of_the_simulation() {
     let (instance, session) = signed_in(&[Role::Author]).await;
     let path = "/v1/test-templates/workplace-english-listening-and-reading";
 
-    let template: Value = read(&instance, &session, path).await.json();
+    let template: Value = instance.get(path, &session).await.json();
 
     let estimates = template["estimated_scores"].as_array();
     let estimates = estimates.expect("the scores").iter();
@@ -178,9 +172,11 @@ async fn what_leaves_a_template_unfilled_is_refused_by_its_place() {
     ] {
         let path = format!("/v1/test-templates/{template}/tests");
         let answer = instance
-            .with_session(Method::POST, &path, &session)
-            .json(&json!({ "title": "Tryout", "sections": sections }))
-            .send_checked()
+            .post(
+                &path,
+                &session,
+                &json!({ "title": "Tryout", "sections": sections }),
+            )
             .await;
         assert_eq!(
             answer.status(),

@@ -31,9 +31,7 @@ use crate::api::change::{authorize, authorized};
 use crate::api::filter_text;
 use crate::api::kernel::{self, ShownStimulus};
 use crate::api::path_id::{PathId, PathIds};
-use crate::api::problem::{
-    ApiError, Code, KernelProblems, Problem, ResultsReadProblems, StaffUnauthenticatedProblem,
-};
+use crate::api::problem::{ApiError, Code, KernelProblems};
 use crate::candidates::{self, CandidateQuery, CandidateRecord};
 use crate::content::readings;
 use crate::examinations::entries::{self, AdmittedAttempt, Entry, EntryQuery, EntryState};
@@ -288,11 +286,8 @@ impl ResultsFilter {
     params(("examination" = ExaminationId, Path, description = "The examination"), ResultsFilter, PageQuery),
     responses(
         (status = 200, description = "A page of results", body = Page<ResultsOfEntry>),
-        (status = 400, description = "The path or the query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ResultsReadProblems,
-        (status = 404, description = "No examination of the organisation has the identifier, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The examination is a draft: `examination_not_published`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "`starts_with` holds a control character, or `not_rescored`, the limit, or the cursor is invalid: `invalid_request`", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The examination is a draft: `examination_not_published`"),
+        (status = 422, description = "`starts_with` holds a control character, or `not_rescored`, the limit, or the cursor is invalid: `invalid_request`"),
         KernelProblems,
     ),
     security(("staff_session" = ["results:read"]), ("platform_credential" = ["results:read"])),
@@ -368,7 +363,7 @@ pub(crate) async fn marked(
 ) -> Result<BTreeSet<provatia_kernel_client::AttemptId>, sqlx::Error> {
     if examinations
         .iter()
-        .all(|examination| examination.cohort_scores.is_empty())
+        .all(|examination| examination.settings.cohort_scores.is_empty())
     {
         return Ok(BTreeSet::new());
     }
@@ -423,7 +418,7 @@ pub(crate) async fn with_attempts(
 
 /// The results of each of `entries`, in order, each taken from `read`, in the
 /// examination whose test `described` describes.
-pub(crate) fn results_of_each(
+fn results_of_each(
     entries: Vec<AdmittedEntry>,
     mut read: Results,
     described: &ContentDescription,
@@ -452,10 +447,7 @@ pub(crate) fn results_of_each(
     params(("record" = CandidateRecordId, Path, description = "The candidate record"), PageQuery),
     responses(
         (status = 200, description = "A page of results", body = Page<ResultsInExamination>),
-        (status = 400, description = "The path or the query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ResultsReadProblems,
-        (status = 404, description = "No candidate record of the organisation has the identifier, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The limit or the cursor is invalid: `invalid_request`", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "The limit or the cursor is invalid: `invalid_request`"),
         KernelProblems,
     ),
     security(("staff_session" = ["results:read"]), ("platform_credential" = ["results:read"])),
@@ -544,7 +536,7 @@ pub(crate) async fn list_of_candidate_record(
             results.reports = reports.remove(&entry.id).unwrap_or_default();
             ResultsInExamination {
                 examination: examination.id,
-                examination_title: examination.title,
+                examination_title: examination.settings.title.into(),
                 results,
             }
         })
@@ -557,7 +549,7 @@ pub(crate) async fn list_of_candidate_record(
 
 /// An item of a result.
 #[derive(Debug, Serialize, ToSchema)]
-pub(crate) struct ItemOfResult {
+struct ItemOfResult {
     /// The item's key, as the examination's test names it.
     key: String,
     /// The item's number in the examination's test, unless each attempt may
@@ -714,9 +706,7 @@ pub(crate) struct ResultOfOneAttempt {
     params(("attempt" = AttemptId, Path, description = "The attempt, completed")),
     responses(
         (status = 200, description = "The result", body = ResultOfOneAttempt),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ResultsReadProblems,
-        (status = 404, description = "No attempt of an examination of the organisation has the identifier, it names another type, or the attempt is not completed: `not_found`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No attempt of an examination of the organisation has the identifier, it names another type, or the attempt is not completed: `not_found`"),
         KernelProblems,
     ),
     security(("staff_session" = ["results:read"]), ("platform_credential" = ["results:read"])),
@@ -768,7 +758,7 @@ pub(crate) async fn get(
     let status = if cancelled {
         Standing::Cancelled
     } else {
-        Standing::of(&result, &examination.cohort_scores).with_cohort_scores(
+        Standing::of(&result, &examination.settings.cohort_scores).with_cohort_scores(
             &examination,
             &attempt,
             &awaiting_marks,
@@ -781,7 +771,7 @@ pub(crate) async fn get(
     Ok(Json(ResultOfOneAttempt {
         attempt: id,
         examination: examination.id,
-        examination_title: examination.title,
+        examination_title: examination.settings.title.into(),
         entry: entry.id,
         name: record.name,
         reference: record.reference,
@@ -792,7 +782,11 @@ pub(crate) async fn get(
         withdrawals,
         status,
         outcomes: outcomes(&result.test_outcomes, &description),
-        engine_outcomes: EngineOutcome::list(&result, &description, &examination.cohort_scores),
+        engine_outcomes: EngineOutcome::list(
+            &result,
+            &description,
+            &examination.settings.cohort_scores,
+        ),
         sections_cut_short: identifiers(&result.sections_cut_short),
         revisions,
         items: result
@@ -844,10 +838,7 @@ pub(crate) struct AnsweredItem {
     ),
     responses(
         (status = 200, description = "The item", body = AnsweredItem),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        StaffUnauthenticatedProblem,
-        (status = 403, description = "The staff session or the platform credential lacks `results:read` or `content:read`: `missing_scope`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No completed attempt of an examination of the organisation has the identifier, its result names no such item, or the identifier names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No completed attempt of an examination of the organisation has the identifier, its result names no such item, or the identifier names another type: `not_found`"),
         KernelProblems,
     ),
     security(("staff_session" = ["results:read", "content:read"]), ("platform_credential" = ["results:read", "content:read"])),
@@ -901,10 +892,7 @@ pub(crate) async fn get_item(
         (status = 200, description = "The file, as a download", content(("*/*")), headers(
             ("Content-Disposition" = String, description = "`attachment`"),
         )),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        StaffUnauthenticatedProblem,
-        (status = 403, description = "The staff session or the platform credential lacks `results:read` or `content:read`: `missing_scope`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No response of a completed attempt of the identifier, of an examination of the organisation, is the file, or a path member names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No response of a completed attempt of the identifier, of an examination of the organisation, is the file, or a path member names another type: `not_found`"),
         KernelProblems,
     ),
     security(("staff_session" = ["results:read", "content:read"]), ("platform_credential" = ["results:read", "content:read"])),

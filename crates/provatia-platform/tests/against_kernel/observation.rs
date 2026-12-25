@@ -7,7 +7,7 @@ use provatia_platform::id::EntryId;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
-use crate::support::{Published, read, sectioned, taken_attempt, timed_package};
+use crate::support::{Published, sectioned, taken_attempt, timed_package};
 
 /// Answers the choice of the item `I1` of `attempt` as its candidate, who
 /// holds `token`.
@@ -89,18 +89,14 @@ async fn an_observation_of_those_suspended_lists_them_alone_and_counts_each_stan
     assert_eq!(answer.status(), StatusCode::OK);
     let path = format!("/v1/examinations/{}/observation", published.examination);
 
-    let observed = read(
-        &published.instance,
-        &published.session,
-        &format!("{path}?standing=suspended"),
-    )
-    .await;
-    let counts = read(
-        &published.instance,
-        &published.session,
-        &format!("{path}/counts"),
-    )
-    .await;
+    let observed = published
+        .instance
+        .read(&format!("{path}?standing=suspended"), &published.session)
+        .await;
+    let counts = published
+        .instance
+        .read(&format!("{path}/counts"), &published.session)
+        .await;
 
     let observed = observed["data"].as_array().expect("the entries");
     assert_eq!(observed.len(), 1, "{observed:?}");
@@ -190,7 +186,7 @@ async fn an_entry_is_observed_alone_as_its_examination_lists_it() {
             "/v1/examinations/{}/entries/{entry}/observation",
             published.examination
         );
-        read(&published.instance, &published.session, &path).await
+        published.instance.read(&path, &published.session).await
     };
 
     let observed = published.observe().await;

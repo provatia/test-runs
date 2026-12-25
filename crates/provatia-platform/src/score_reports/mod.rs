@@ -25,24 +25,22 @@ use std::collections::{BTreeMap, HashMap, HashSet, hash_map};
 use provatia_kernel_client::{AttemptId, Client};
 use provatia_service::sealing::SealingKeys;
 use serde::{Deserialize, Serialize};
-use sqlx::{PgConnection, PgPool};
+use sqlx::PgConnection;
 use time::OffsetDateTime;
-use uuid::Uuid;
 
-use crate::database::organization_transaction;
 use crate::examinations::access_codes;
 use crate::examinations::entries::{self, AdmittedAttempt, EntryState};
 use crate::examinations::offered_test::tested;
 use crate::examinations::{self, Examination};
 use crate::id::{CandidateRecordId, EntryId, ExaminationId, OrganizationId};
-use crate::kernel::{Kernel, TenantError};
+use crate::kernel::{Tenant, TenantError};
 use crate::organizations;
 use crate::queue::{self, Kind};
 use crate::results::candidate::{CandidateOutcome, outcomes_read};
 use crate::results::{self, Standing};
 
 /// The symbols of a report number: 80 bits.
-pub const NUMBER_SYMBOLS: usize = 16;
+pub(crate) const NUMBER_SYMBOLS: usize = 16;
 
 /// The entries one check reads and writes at once.
 const ENTRIES_AT_ONCE: usize = 100;
@@ -91,8 +89,7 @@ pub async fn queue(transaction: &mut PgConnection, entries: &[EntryId]) -> Resul
     if entries.is_empty() {
         return Ok(());
     }
-    let entries: Vec<Uuid> = entries.iter().map(|entry| entry.uuid()).collect();
-    let selected: Vec<Uuid> = sqlx::query_scalar(
+    let selected: Vec<EntryId> = sqlx::query_scalar(
         "SELECT entry.entry_id FROM entries AS entry
          JOIN examinations AS examination USING (organization_id, examination_id)
          WHERE entry.entry_id = ANY($1)
@@ -101,7 +98,7 @@ pub async fn queue(transaction: &mut PgConnection, entries: &[EntryId]) -> Resul
                            WHERE report.entry_id = entry.entry_id
                              AND report.withdrawn_at IS NULL))",
     )
-    .bind(&entries)
+    .bind(entries)
     .fetch_all(&mut *transaction)
     .await?;
     insert_due(transaction, &selected).await
@@ -117,7 +114,7 @@ pub async fn queue_examination(
     transaction: &mut PgConnection,
     examination: ExaminationId,
 ) -> Result<(), sqlx::Error> {
-    let selected: Vec<Uuid> = sqlx::query_scalar(
+    let selected: Vec<EntryId> = sqlx::query_scalar(
         "SELECT entry.entry_id FROM entries AS entry
          JOIN examinations AS examination USING (organization_id, examination_id)
          WHERE entry.examination_id = $1
@@ -126,7 +123,7 @@ pub async fn queue_examination(
                            WHERE report.entry_id = entry.entry_id
                              AND report.withdrawn_at IS NULL))",
     )
-    .bind(examination.uuid())
+    .bind(examination)
     .fetch_all(&mut *transaction)
     .await?;
     insert_due(transaction, &selected).await
@@ -134,31 +131,29 @@ pub async fn queue_examination(
 
 /// Queues the check of the reports of each entry of `records` that has an
 /// issued report, as after a change of their names or references.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn queue_records(
+pub(crate) async fn queue_records(
     transaction: &mut PgConnection,
     records: &[CandidateRecordId],
 ) -> Result<(), sqlx::Error> {
     if records.is_empty() {
         return Ok(());
     }
-    let records: Vec<Uuid> = records.iter().map(|record| record.uuid()).collect();
-    let selected: Vec<Uuid> = sqlx::query_scalar(
+    let selected: Vec<EntryId> = sqlx::query_scalar(
         "SELECT DISTINCT report.entry_id FROM score_reports AS report
          JOIN entries AS entry USING (organization_id, entry_id)
          WHERE entry.candidate_record_id = ANY($1) AND report.withdrawn_at IS NULL",
     )
-    .bind(&records)
+    .bind(records)
     .fetch_all(&mut *transaction)
     .await?;
     insert_due(transaction, &selected).await
 }
 
 /// Queues each of `entries`, and the work of checking them, due now.
-async fn insert_due(transaction: &mut PgConnection, entries: &[Uuid]) -> Result<(), sqlx::Error> {
+async fn insert_due(
+    transaction: &mut PgConnection,
+    entries: &[EntryId],
+) -> Result<(), sqlx::Error> {
     if entries.is_empty() {
         return Ok(());
     }
@@ -179,11 +174,7 @@ async fn insert_due(transaction: &mut PgConnection, entries: &[Uuid]) -> Result<
 
 /// When the first check of reports left to the organisation `transaction`
 /// acts for is due: now, while an entry is queued.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn load_due(
+pub(crate) async fn load_due(
     transaction: &mut PgConnection,
 ) -> Result<Option<OffsetDateTime>, sqlx::Error> {
     let queued: bool = sqlx::query_scalar("SELECT EXISTS (SELECT FROM due_reports)")
@@ -192,15 +183,13 @@ pub async fn load_due(
     Ok(queued.then(OffsetDateTime::now_utc))
 }
 
-/// An entry queued for a check as the database holds it: the entry, its
-/// changes, its examination, state, whether it is released, its number, and
-/// its candidate's name and reference.
-type QueuedRow = (Uuid, i32, Uuid, String, bool, Option<i32>, String, String);
-
 /// An entry queued for a check, as read before the kernel is asked.
+#[derive(sqlx::FromRow)]
 struct Queued {
+    #[sqlx(rename = "entry_id")]
     entry: EntryId,
     changes: i32,
+    #[sqlx(rename = "examination_id")]
     examination: ExaminationId,
     state: EntryState,
     released: bool,
@@ -209,85 +198,55 @@ struct Queued {
     reference: String,
 }
 
-/// Checks the reports of each entry queued of `organization` against its
-/// results, `ENTRIES_AT_ONCE` at a time, and takes it off the queue unless
-/// it changed meanwhile.
+/// Checks the reports of each entry queued of `tenant` against its results,
+/// `ENTRIES_AT_ONCE` at a time, and takes it off the queue unless it changed
+/// meanwhile.
 ///
 /// # Errors
 ///
 /// Returns why a check failed: what it wrote by then stays written.
-///
-/// # Panics
-///
-/// Panics if the database holds a state of an entry this release does not
-/// name, which its migrations' check refuses.
-pub async fn settle_each(
-    pool: &PgPool,
-    kernel: &Kernel,
-    sealing: &SealingKeys,
-    organization: OrganizationId,
-) -> Result<(), TenantError> {
-    let mut client = None;
+pub async fn settle_each(tenant: &Tenant) -> Result<(), TenantError> {
     loop {
-        let mut transaction = organization_transaction(pool, organization).await?;
+        let mut transaction = tenant.begin().await?;
         // One more than is checked at once, which tells whether more are left.
-        let mut rows: Vec<QueuedRow> = sqlx::query_as(
+        let mut queued: Vec<Queued> = sqlx::query_as(
             "SELECT due.entry_id, due.changes, entry.examination_id, entry.state,
-                        entry.released_at IS NOT NULL, entry.number, record.name, record.reference
+                        entry.released_at IS NOT NULL AS released, entry.number,
+                        record.name, record.reference
                  FROM due_reports AS due
                  JOIN entries AS entry USING (organization_id, entry_id)
                  JOIN candidate_records AS record USING (organization_id, candidate_record_id)
                  ORDER BY due.entry_id LIMIT $1",
         )
-        .bind(i64::try_from(ENTRIES_AT_ONCE + 1).expect("a count"))
+        .bind(i64::try_from(ENTRIES_AT_ONCE + 1).unwrap_or(i64::MAX))
         .fetch_all(&mut *transaction)
         .await?;
-        if rows.is_empty() {
+        if queued.is_empty() {
             return Ok(());
         }
-        let more = rows.len() > ENTRIES_AT_ONCE;
-        rows.truncate(ENTRIES_AT_ONCE);
-        let queued: Vec<Queued> = rows
-            .into_iter()
-            .map(
-                |(entry, changes, examination, state, released, number, name, reference)| Queued {
-                    entry: EntryId::from(entry),
-                    changes,
-                    examination: ExaminationId::from(examination),
-                    state: state.parse().expect("the database holds an entry's state"),
-                    released,
-                    number,
-                    name,
-                    reference,
-                },
-            )
-            .collect();
+        let more = queued.len() > ENTRIES_AT_ONCE;
+        queued.truncate(ENTRIES_AT_ONCE);
         let read = read(&mut transaction, &queued).await?;
         transaction.commit().await?;
-        let client = match &client {
-            Some(client) => client,
-            None => client.insert(kernel.client(pool, sealing, organization).await?),
-        };
-        let expected = expect(client, &queued, &read).await?;
-        let mut transaction = organization_transaction(pool, organization).await?;
+        let expected = expect(tenant.client().await?, &queued, &read).await?;
+        let mut transaction = tenant.begin().await?;
         let entries: Vec<EntryId> = queued.iter().map(|queued| queued.entry).collect();
         // Before the keys, and the keys before the reports, as an erasure
         // and a revocation of a key lock them.
         let left = entries::lock_existing(&mut transaction, &entries).await?;
         update(
             &mut transaction,
-            (sealing, organization),
+            (tenant.keys(), tenant.organization),
             &read.issued,
             (expected, &left),
         )
         .await?;
-        let entries: Vec<Uuid> = entries.iter().map(|entry| entry.uuid()).collect();
         let changes: Vec<i32> = queued.iter().map(|queued| queued.changes).collect();
         sqlx::query(
             "DELETE FROM due_reports AS due USING unnest($1::uuid[], $2::int[]) AS read (entry, changes)
              WHERE due.entry_id = read.entry AND due.changes = read.changes",
         )
-        .bind(&entries)
+        .bind(entries)
         .bind(&changes)
         .execute(&mut *transaction)
         .await?;
@@ -311,7 +270,6 @@ struct Read {
 /// Reads, in `transaction`, what checking `queued` needs of the database.
 async fn read(transaction: &mut PgConnection, queued: &[Queued]) -> Result<Read, sqlx::Error> {
     let entries: Vec<EntryId> = queued.iter().map(|queued| queued.entry).collect();
-    let uuids: Vec<Uuid> = entries.iter().map(|entry| entry.uuid()).collect();
     let mut examinations = HashMap::new();
     for queued in queued {
         if let hash_map::Entry::Vacant(vacant) = examinations.entry(queued.examination) {
@@ -326,7 +284,7 @@ async fn read(transaction: &mut PgConnection, queued: &[Queued]) -> Result<Read,
         "SELECT attempt_id, report_number, held FROM score_reports
          WHERE entry_id = ANY($1) AND withdrawn_at IS NULL",
     )
-    .bind(&uuids)
+    .bind(entries)
     .fetch_all(&mut *transaction)
     .await?;
     Ok(Read {
@@ -380,7 +338,7 @@ async fn expect(client: &Client, queued: &[Queued], read: &Read) -> Result<Expec
             continue;
         }
         let (test, version) = tested(examination);
-        let described = client.describe_test_version(&test, version).await?;
+        let described = client.describe_content_version(&test, version).await?;
         let mut results = results::read(
             client,
             examination,
@@ -400,7 +358,7 @@ async fn expect(client: &Client, queued: &[Queued], read: &Read) -> Result<Expec
             let mut held = Held {
                 organization_name: read.organization_name.clone(),
                 examination: examination.id,
-                examination_title: examination.title.clone(),
+                examination_title: examination.settings.title.clone().into(),
                 name: entry.name.clone(),
                 reference: entry.reference.clone(),
                 entry_number,
@@ -420,7 +378,7 @@ async fn expect(client: &Client, queued: &[Queued], read: &Read) -> Result<Expec
             if !unchanged {
                 held.organization_name.clone_from(&read.organization_name);
             }
-            if examination.score_reports || unchanged {
+            if examination.settings.score_reports || unchanged {
                 expected.insert(attempt.id.clone(), Some((entry.entry, held)));
             }
         }

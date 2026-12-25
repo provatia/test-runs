@@ -63,7 +63,7 @@ An event SHALL identify resources and their state and SHALL NOT contain a candid
 - **THEN** the `candidate.erased` event lists the identifiers of the two attempts and not the candidate identifier
 
 ### Requirement: Ordered retrieval
-The kernel SHALL return a tenant's events in recorded order, after a position the client supplies or from the first event kept, filterable by event type. A read SHALL return at most its `limit` of events (`specs/kernel/api-conventions` "Page size") and the position to read after next: that of the last event returned when it returns its `limit`, and otherwise that of the last visible event, of any type.
+The kernel SHALL return a tenant's events in recorded order, after a position the client supplies or from the first event kept, filterable by event type. A read SHALL return at most its `limit` of events (`specs/services/api-conventions` "Page size") and the position to read after next: that of the last event returned when it returns its `limit`, and otherwise that of the last visible event, of any type.
 
 #### Scenario: Catching up after downtime
 - **WHEN** 120 events were recorded after the position of the last event a client processed, and the client reads after that position with a `limit` of 100 and then after the position the answer returns

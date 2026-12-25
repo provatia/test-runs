@@ -17,8 +17,8 @@ PROVATIA_PLATFORM_DATABASE_URL=$(database_url platform)
 export PROVATIA_LTI_DATABASE_URL PROVATIA_PLATFORM_DATABASE_URL
 
 # Creates a database of this run for each name, with an owner of that name
-# who is no superuser, as an installation has it (docs/kernel.md,
-# "Installation"): the services of every suite do without those rights. The
+# who is no superuser, as an installation has it (docs/installing.md,
+# "On one machine"): the services of every suite do without those rights. The
 # services' roles that the server has already are granted to the owner as
 # PostgreSQL grants a role to the user who creates it. Those of the LTI tool
 # and the assessment platform that it lacks are created at once, by the

@@ -10,7 +10,7 @@
 //! right to left holds its text in logical order as its replacement text
 //! (14.9.4), which is what a reader extracts and speaks.
 
-pub mod fonts;
+pub(crate) mod fonts;
 pub(crate) mod request;
 mod strings;
 #[cfg(test)]
@@ -31,7 +31,7 @@ use krilla::tagging::{
 use qrcode::{Color, EcLevel, QrCode};
 
 use self::fonts::Line;
-pub use self::fonts::{FontError, ReportFonts};
+pub use self::fonts::ReportFonts;
 pub(crate) use self::request::{DocumentRequest, Printed};
 use super::Held;
 

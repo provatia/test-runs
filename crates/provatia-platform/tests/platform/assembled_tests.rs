@@ -12,10 +12,10 @@ use provatia_qti::{
     AssessmentTest, BaseType, Identifier, OutcomeRule, TestPartSection, TimeLimits, View, Views,
 };
 use provatia_service_testing::validate_against_schema;
-use reqwest::{Method, StatusCode};
+use reqwest::StatusCode;
 use serde_json::{Value, json};
 
-use crate::instance::{Instance, SendChecked};
+use crate::instance::Instance;
 
 /// The URL of a kernel no test of this module asks.
 const NO_KERNEL: &str = "http://127.0.0.1:9";
@@ -875,11 +875,7 @@ async fn an_assembly_out_of_its_bounds_is_refused_naming_the_member() {
     ]
     .concat()
     {
-        let answer = instance
-            .with_session(Method::POST, "/v1/tests", &session)
-            .json(&request)
-            .send_checked()
-            .await;
+        let answer = instance.post("/v1/tests", &session, &request).await;
         assert_eq!(answer.status(), StatusCode::UNPROCESSABLE_ENTITY);
         let problem: Value = answer.json();
         assert_eq!(problem["code"], "invalid_request");

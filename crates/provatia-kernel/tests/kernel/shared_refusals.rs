@@ -57,8 +57,8 @@ async fn every_endpoint_of_a_candidate_refuses_a_browser_that_is_not_safe_exam_b
         .await;
 }
 
-/// kernel/operations#Database server gone during requests
-/// kernel/api-conventions#Database too busy for a while
+/// services/operations#Database server gone during requests
+/// services/api-conventions#Database too busy for a while
 #[tokio::test]
 async fn every_endpoint_says_when_to_ask_again_while_the_database_does_not_answer() {
     let installation = Installation::new().await;
@@ -101,8 +101,8 @@ async fn every_endpoint_answers_a_failure_of_the_kernel_without_its_cause() {
         .await;
 }
 
-/// kernel/api-conventions#Idempotency key with a space
-/// kernel/api-conventions#Key reused with a different body
+/// services/api-conventions#Idempotency key with a space
+/// services/api-conventions#Key reused with a different body
 #[tokio::test]
 async fn every_endpoint_that_takes_an_idempotency_key_refuses_an_invalid_one_and_another_s() {
     let installation = Installation::new().await;
@@ -111,7 +111,7 @@ async fn every_endpoint_that_takes_an_idempotency_key_refuses_an_invalid_one_and
     endpoints.all_check_idempotency_keys().await;
 }
 
-/// kernel/api-conventions#Repeated API credential issue
+/// services/api-conventions#Repeated issue of a secret
 #[tokio::test]
 async fn every_endpoint_that_takes_an_idempotency_key_acts_once_for_it() {
     let installation = Installation::new().await;

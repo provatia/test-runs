@@ -12,8 +12,8 @@ use axum::extract::{Query, State};
 use axum::http::StatusCode;
 use provatia_api::{BearerError, InvalidField, Members, RequestError, member, parameter};
 use provatia_kernel_client::{
-    AttemptId, AttemptState, Client, EarlierTokens, ProblemCode,
-    RequestError as KernelRequestError, StartAttempt,
+    AttemptId, AttemptState, EarlierTokens, ProblemCode, RequestError as KernelRequestError,
+    StartAttempt,
 };
 use provatia_qti::pnp::PnpDocument;
 use provatia_service::log;
@@ -31,14 +31,13 @@ use super::entry_tokens::{self, EntryToken, Standing};
 use super::{Candidacy, EntryError, Followed, FollowedEntry, Taking, start_codes};
 use crate::api::change::{Access, Changed, change};
 use crate::api::kernel;
-use crate::api::problem::{
-    ApiError, Code, EntryTokenProblems, JsonProblems, KernelProblems, Problem, ServiceProblems,
-};
+use crate::api::problem::{ApiError, Code, KernelProblems};
 use crate::database::organization_transaction;
 use crate::examinations::entries::{self, EntryState, StartedAttempt};
 use crate::examinations::{self, ExaminationState};
 use crate::id::{self, EntryId, OrganizationId};
 use crate::invigilation::interventions::PersistentIntervention;
+use crate::kernel::Tenant;
 use crate::notifications::Subject;
 use crate::records::event_type::EventType;
 use crate::records::{Actor, Event};
@@ -47,7 +46,7 @@ use crate::state::ApiState;
 
 /// A request to enter an examination with an access code.
 #[derive(ToSchema)]
-pub(crate) struct EnterWithCode {
+struct EnterWithCode {
     /// The access code the invigilator gave the candidate, read without
     /// regard to case, spaces, or hyphens, with `I` and `L` as `1` and `O`
     /// as `0`.
@@ -70,7 +69,7 @@ impl fmt::Debug for EnterWithCode {
 
 /// A request to start the attempt.
 #[derive(ToSchema)]
-pub(crate) struct StartWithCode {
+struct StartWithCode {
     /// The start code the invigilator announces, in an examination that
     /// asks for one, read as an access code is.
     #[schema(min_length = 1, max_length = 100)]
@@ -124,12 +123,9 @@ impl fmt::Debug for Entered {
     request_body(content = EnterWithCode, content_type = "application/json"),
     responses(
         (status = 201, description = "The entry, waiting or as it was, and its entry token", body = Entered),
-        (status = 400, description = "The body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 403, description = "The examination is taken in Safe Exam Browser, whose configuration is at the `configuration` of the problem, and the code was entered in another browser: `safe_exam_browser_required`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The examination opens later, at the `opens_at` of the problem: `examination_not_open`; or the entry has made as many attempts as the examination allows: `attempt_limit_reached`; or the entry is withdrawn: `entry_withdrawn`; or it was moved to another examination, whose `examination_title` and `opens_at` the problem gives: `entry_moved`", body = Problem, content_type = "application/problem+json"),
-        JsonProblems,
-        (status = 422, description = "The access code is missing or not a string: `invalid_request`; or no entry of a published or closed examination has it: `unknown_access_code`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 403, description = "the examination is taken in Safe Exam Browser, whose configuration is at the `configuration` of the problem, and the code was entered in another browser: `safe_exam_browser_required`"),
+        (status = 409, description = "The examination opens later, at the `opens_at` of the problem: `examination_not_open`; or the entry has made as many attempts as the examination allows: `attempt_limit_reached`; or the entry is withdrawn: `entry_withdrawn`; or it was moved to another examination, whose `examination_title` and `opens_at` the problem gives: `entry_moved`"),
+        (status = 422, description = "The access code is missing or not a string: `invalid_request`; or no entry of a published or closed examination has it: `unknown_access_code`"),
     ),
 )]
 pub(crate) async fn enter(
@@ -158,7 +154,7 @@ pub(crate) async fn enter(
             // checked" and "Attempt suspended outside Safe Exam Browser").
             let examination = accepted.examination;
             if accepted.moved_to.is_some()
-                && examination.safe_exam_browser
+                && examination.settings.safe_exam_browser
                 && !hashes.verified(&examination)
             {
                 return Err(ApiError::safe_exam_browser_required(
@@ -275,10 +271,7 @@ impl FollowQuery {
     params(FollowQuery),
     responses(
         (status = 200, description = "The entry, or how the entry token ended", body = FollowedEntry),
-        (status = 400, description = "The query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "`seen` or `wait` is invalid: `invalid_request`", body = Problem, content_type = "application/problem+json"),
-        EntryTokenProblems,
-        ServiceProblems,
+        (status = 422, description = "`seen` or `wait` is invalid: `invalid_request`"),
     ),
     security(("entry_token" = [])),
 )]
@@ -384,12 +377,8 @@ fn grants_breaks(document: &str) -> bool {
     request_body(content = Option<StartWithCode>, content_type = "application/json"),
     responses(
         (status = 200, description = "The kernel, the attempt, and a candidate session token", body = AttemptAccess),
-        (status = 400, description = "The body cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The entry is not admitted with the entry token, or its attempt is completed: `entry_not_admitted`; the examination's `closes_at` has passed, or it is closed or being closed: `admission_closed`; its attempts are suspended until an invigilator resumes them: `examination_suspended`; no coordinator has released its start code: `start_code_not_released`; or the kernel refuses a setting the start gives it, the examination's environment identifier or context values, the entry's context values or additional seconds, or the candidate's PNP document, which leaves the entry admitted with no attempt until staff correct them: `examination_settings_refused`, `errors` naming each as the examination or the entry names it, such as `/context_values/COHRT` or `/additional_seconds/P3`", body = Problem, content_type = "application/problem+json"),
-        (status = 413, description = "The body is longer than the endpoint accepts: `body_too_large`", body = Problem, content_type = "application/problem+json"),
-        (status = 415, description = "A body is sent and is not `application/json`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The body is invalid: `invalid_request`; or the start code is neither the current one nor the one before: `start_code_wrong`", body = Problem, content_type = "application/problem+json"),
-        EntryTokenProblems,
+        (status = 409, description = "The entry is not admitted with the entry token, or its attempt is completed: `entry_not_admitted`; the examination's `closes_at` has passed, or it is closed or being closed: `admission_closed`; its attempts are suspended until an invigilator resumes them: `examination_suspended`; no coordinator has released its start code: `start_code_not_released`; or the kernel refuses a setting the start gives it, the examination's environment identifier or context values, the entry's context values or additional seconds, or the candidate's PNP document, which leaves the entry admitted with no attempt until staff correct them: `examination_settings_refused`, `errors` naming each as the examination or the entry names it, such as `/context_values/COHRT` or `/additional_seconds/P3`"),
+        (status = 422, description = "The body is invalid: `invalid_request`; or the start code is neither the current one nor the one before: `start_code_wrong`"),
         KernelProblems,
     ),
     security(("entry_token" = [])),
@@ -410,7 +399,7 @@ pub(crate) async fn start(
     } = bearer;
     let entry = token.entry;
     let code = request.start_code.as_deref();
-    let (starting, client) = hold(&state, transaction, (organization, token), code).await?;
+    let (starting, tenant) = hold(&state, transaction, (organization, token), code).await?;
     let Candidacy {
         offer,
         candidate,
@@ -418,15 +407,14 @@ pub(crate) async fn start(
         additional_seconds,
         room,
     } = match starting {
-        Starting::Open(open) => {
-            return take(&state, &client, (organization, &secret), open).await;
-        }
+        Starting::Open(open) => return take(&state, &tenant, &secret, open).await,
         Starting::Held(candidacy) => *candidacy,
     };
     let pnp_document = match &offer.offered_supports {
         Some(offered) => Some(offered.added_to(pnp_document.as_deref())),
         None => pnp_document,
     };
+    let client = tenant.client().await?;
     let started = client
         .start_attempt(
             &offer.delivery,
@@ -434,7 +422,7 @@ pub(crate) async fn start(
                 environment_identifier: room.as_deref(),
                 context_values: offer.context_values.by_variable(),
                 pnp_document: pnp_document.as_deref(),
-                // `specs/platform/examinations` "Additional time of an entry".
+                // `specs/platform/entries` "Additional time of an entry".
                 additional_seconds: additional_seconds
                     .iter()
                     .map(|(unit, seconds)| (unit.as_str(), *seconds))
@@ -497,7 +485,7 @@ pub(crate) async fn start(
     // The invigilation screen shows the attempt at once.
     state.readings.forget(&offer.delivery);
     if let Some(suspension) = suspension {
-        carry_out(&state, &client, organization, &suspension).await?;
+        suspension.carry_out(&tenant).await?;
     }
     Ok(Json(AttemptAccess {
         kernel_url: state.kernel.url().as_url().to_string(),
@@ -535,23 +523,10 @@ impl OpenAttempt {
     }
 }
 
-/// Has the kernel, through `client`, make `suspension`, of `organization`.
-async fn carry_out(
-    state: &ApiState,
-    client: &Client,
-    organization: OrganizationId,
-    suspension: &PersistentIntervention,
-) -> Result<(), ApiError> {
-    suspension
-        .carry_out(state.pool(), client, organization)
-        .await
-        .map_err(kernel::tenant_failure)
-}
-
-/// What the start of the entry of `token`, of `organization`, goes on with
-/// in `transaction`, and a client of the kernel to go on: its open attempt;
-/// or, for an admitted entry with none, what its attempt starts with, whose
-/// additional seconds it holds for [`MAX_START`].
+/// What the start of the entry of `token`, of `organization`, goes on with in
+/// `transaction`, and the organisation with a client to go on: its open
+/// attempt; or, for an admitted entry with none, what its attempt starts with,
+/// whose additional seconds it holds for [`MAX_START`].
 ///
 /// # Errors
 ///
@@ -563,19 +538,20 @@ async fn hold(
     mut transaction: Transaction,
     (organization, token): (OrganizationId, EntryToken),
     start_code: Option<&str>,
-) -> Result<(Starting, Client), ApiError> {
+) -> Result<(Starting, Tenant), ApiError> {
+    let tenant = state.tenant(organization);
     let entry = token.entry;
     // The entry is locked from before its additional seconds are read until
     // the start holds them, so that a change of them either comes before the
-    // read or is refused (`specs/platform/examinations` "Additional time of
-    // an entry").
+    // read or is refused (`specs/platform/entries` "Additional time of an
+    // entry").
     let locked = entries::lock(&mut transaction, entry).await?;
     let locked = match super::taking_of(token, locked.as_ref()) {
         Taking::Open(attempt) => {
-            let client = kernel::client_in(state, &mut transaction, organization).await?;
+            tenant.client_in(&mut transaction).await?;
             let open = OpenAttempt::load(&mut transaction, attempt).await?;
             transaction.commit().await?;
-            return Ok((Starting::Open(open), client));
+            return Ok((Starting::Open(open), tenant));
         }
         Taking::Nothing => return Err(not_admitted(entry)),
         Taking::Unstarted => locked.ok_or_else(|| not_admitted(entry))?,
@@ -600,10 +576,10 @@ async fn hold(
         now,
     )
     .await?;
-    let client = kernel::client_in(state, &mut transaction, organization).await?;
+    tenant.client_in(&mut transaction).await?;
     entries::update_starting_until(&mut transaction, entry, Some(MAX_START)).await?;
     transaction.commit().await?;
-    Ok((Starting::Held(Box::new(candidacy)), client))
+    Ok((Starting::Held(Box::new(candidacy)), tenant))
 }
 
 /// The time a start holds its entry's additional seconds at most: as long as
@@ -686,8 +662,7 @@ fn suspended() -> ApiError {
                    attempt, so that a reloaded page continues the attempt and an earlier token is of no use.",
     responses(
         (status = 200, description = "The kernel, the attempt, and its new candidate session token", body = AttemptAccess),
-        (status = 409, description = "The entry is not admitted, or its attempt is completed: `entry_not_admitted`; or it is admitted and its candidate has not started the attempt: `attempt_not_started`", body = Problem, content_type = "application/problem+json"),
-        EntryTokenProblems,
+        (status = 409, description = "The entry is not admitted, or its attempt is completed: `entry_not_admitted`; or it is admitted and its candidate has not started the attempt: `attempt_not_started`"),
         KernelProblems,
     ),
     security(("entry_token" = [])),
@@ -707,10 +682,11 @@ pub(crate) async fn candidate_session_token(
     let entry = token.entry;
     match super::taking_of(token, read.as_ref()) {
         Taking::Open(attempt) => {
-            let client = kernel::client_in(&state, &mut transaction, organization).await?;
+            let tenant = state.tenant(organization);
+            tenant.client_in(&mut transaction).await?;
             let open = OpenAttempt::load(&mut transaction, attempt).await?;
             transaction.commit().await?;
-            take(&state, &client, (organization, &secret), open).await
+            take(&state, &tenant, &secret, open).await
         }
         Taking::Unstarted => Err(ApiError::new(
             Code::AttemptNotStarted,
@@ -720,21 +696,22 @@ pub(crate) async fn candidate_session_token(
     }
 }
 
-/// Has the kernel, through `client`, issue a new candidate session token of
-/// the open attempt the entry token `secret` of `organization` takes, which
-/// revokes the earlier ones, once a suspension of it that waits is made.
+/// Has the kernel issue a new candidate session token of the open attempt the
+/// entry token `secret` of `tenant` takes, which revokes the earlier ones,
+/// once a suspension of it that waits is made.
 async fn take(
     state: &ApiState,
-    client: &Client,
-    (organization, secret): (OrganizationId, &str),
+    tenant: &Tenant,
+    secret: &str,
     OpenAttempt {
         attempt,
         suspension,
     }: OpenAttempt,
 ) -> Result<Json<AttemptAccess>, ApiError> {
     if let Some(suspension) = suspension {
-        carry_out(state, client, organization, &suspension).await?;
+        suspension.carry_out(tenant).await?;
     }
+    let client = tenant.client().await?;
     let issued = client
         .issue_candidate_session_token(&attempt, EarlierTokens::Revoked)
         .await
@@ -762,9 +739,9 @@ async fn take(
     // Another browser readmitted while the kernel issued the token ended this
     // one's entry token, and the attempt would go on here as well. The kernel
     // revokes an attempt's tokens together, so the other asks for a new one.
-    let mut transaction = organization_transaction(state.pool(), organization).await?;
-    let token = entry_tokens::load(&mut transaction, secret).await?;
-    transaction.commit().await?;
+    let token = tenant
+        .read(async |transaction| entry_tokens::load(transaction, secret).await)
+        .await?;
     if token.is_none_or(|token| token.standing != Standing::Admitted) {
         client
             .revoke_candidate_session_tokens(&attempt)

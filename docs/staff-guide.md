@@ -55,7 +55,7 @@ A staff member sees only the areas their roles give: **Examinations**, **Questio
 
 ### First sign-in
 
-The operator gives the first administrator an invitation link ([Creating the first administrator](platform.md#creating-the-first-administrator)). An administrator gives one to everyone else.
+The operator gives the first administrator an invitation link ([The first organisation](installing.md#the-first-organisation)). An administrator gives one to everyone else.
 
 1. Open the link. The page **Set up your sign-in** opens.
 2. Under **Choose a password**, enter a **Password** of 15 to 128 characters, and press **Continue**.
@@ -73,7 +73,7 @@ The link works once: an invitation link for 72 hours, a reset link for 24. If th
 
 If the screen says that these were not accepted, check all three. After several failures, sign-ins are refused for 15 minutes. If you were signed out while working, sign in again: you return to the screen you were on, with what you had entered.
 
-A staff member who has lost their password or their phone asks an administrator to [reset their sign-in](#reset-a-sign-in). When no administrator can sign in, the operator resets one ([Recovering a staff member's sign-in](platform.md#recovering-a-staff-members-sign-in)).
+A staff member who has lost their password or their phone asks an administrator to [reset their sign-in](#reset-a-sign-in). When no administrator can sign in, the operator resets one ([Recovering a staff member's sign-in](operating.md#recovering-a-staff-members-sign-in)).
 
 ## Your account
 
@@ -366,7 +366,7 @@ On a test or a question, **More** › **Export** downloads it. **More** › **De
 
 ### Keep questions secret until the day
 
-An author or an administrator can open every question of their organisation, with its right answer. Where few may know the questions before the day, one organisation writes them, and another holds the examination. The [operator](platform.md#organisations) creates both; whoever works in both has an email address for each.
+An author or an administrator can open every question of their organisation, with its right answer. Where few may know the questions before the day, one organisation writes them, and another holds the examination. The [operator](operating.md#organisations) creates both; whoever works in both has an email address for each.
 
 1. The authors write in the first, and assemble the test there. Where they may not know each other's questions, each group of them has an organisation of its own, and the test is assembled where their packages are imported.
 2. In the second, where nobody is an author, register the candidates in a [group](#candidates) beforehand.

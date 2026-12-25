@@ -17,7 +17,6 @@
   "scripts": {
     "build": "tsc --project tsconfig.build.json && vite build && node ../../scripts/bundles/compress.ts dist/bundle",
     "check-types": "tsc",
-    "serve-example": "node scripts/serve-page.ts example/index.html",
     "serve-page": "node scripts/serve-page.ts",
     "test-budget": "playwright test --project budget",
     "test-kernel": "vitest run --project=kernel && playwright test --project=resume --project=code-budget --project=motion --project=small-screen --project=small-screen-webkit --project=example --project=example-webkit",

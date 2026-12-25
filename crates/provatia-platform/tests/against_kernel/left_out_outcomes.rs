@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use crate::instance::{Answer, SendChecked};
 use crate::publications::{Draft, credentials};
 use crate::release_at_completion::{answer, started};
-use crate::support::{Published, adaptive_package, end, read, the_attempt, within, work_due};
+use crate::support::{Published, adaptive_package, end, the_attempt, within, work_due};
 
 /// The adaptive package of `engine`, which reports no outcome, with the
 /// test outcomes `declared`, as QTI, in place of its own.
@@ -68,7 +68,7 @@ async fn without(declared: &str) -> (Published, String) {
 async fn result(published: &Published, administrator: &str) -> Value {
     let attempt = the_attempt(published).await;
     let path = format!("/v1/attempts/{attempt}/result");
-    read(&published.instance, administrator, &path).await
+    published.instance.read(&path, administrator).await
 }
 
 /// The answer to `session` giving `outcome` of the one attempt `value`.
@@ -91,7 +91,7 @@ async fn recorded(published: &Published) -> i64 {
         .expect("the audit trail")
 }
 
-/// platform/examinations#Ability a CAT engine reports
+/// platform/cohort-scoring#Ability a CAT engine reports
 /// platform/results#Engine that reports no ability
 /// platform/results#Ability given by an administrator
 #[tokio::test]
@@ -300,7 +300,7 @@ async fn an_outcome_is_given_by_who_releases_results_within_its_range_and_no_oth
     assert_eq!(recorded(&published).await, 0);
 }
 
-/// platform/examinations#Human outcome of an adaptive test
+/// platform/cohort-scoring#Human outcome of an adaptive test
 #[tokio::test]
 async fn an_adaptive_test_with_an_outcome_a_person_scores_is_refused_naming_it() {
     let engine = TestCatEngine::start().await;

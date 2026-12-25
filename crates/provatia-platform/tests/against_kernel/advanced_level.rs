@@ -7,7 +7,7 @@ use std::io::{Cursor, Read as _};
 use std::path::Path;
 use std::process::Command;
 
-use provatia_kernel_client::{ContentKind, ResourceId};
+use provatia_kernel_client::ResourceId;
 use provatia_kernel_testing::IssuedCredential;
 use provatia_platform::access::Role;
 use reqwest::header::CONTENT_TYPE;
@@ -21,7 +21,7 @@ use crate::instance::{Instance, SendChecked};
 use crate::kinds_of_question::stored;
 use crate::question_files::{MARS, place, store};
 use crate::support::questions_of_each_kind::{kinds, marked_kinds, question};
-use crate::support::{kernel, read, send, signed_in};
+use crate::support::{kernel, signed_in};
 
 /// The features that sections 3.1.1 to 3.1.6 of the QTI 3 Conformance
 /// Certification Guide ask at the Advanced level, those of delivery alone
@@ -49,15 +49,10 @@ async fn questions(instance: &Instance, session: &str) -> Vec<Value> {
     let passage = json!({
         "title": "The rivers of Mars", "language": "en", "text": "<p>Water ran there.</p>",
     });
-    let request = (Method::POST, "/v1/passages");
-    let passage = send(
-        instance,
-        session,
-        request,
-        Some(&passage),
-        StatusCode::CREATED,
-    )
-    .await;
+    let passage = instance
+        .post("/v1/passages", session, &passage)
+        .await
+        .json_with(StatusCode::CREATED);
     let mut about = question("typed", &json!({ "answer": "number", "accepted": ["4"] }));
     about["passage"] = passage["id"].clone();
     about["instructions"] = json!("<p>Use a pencil and paper.</p>");
@@ -78,8 +73,10 @@ async fn assembled(instance: &Instance, session: &str, questions: &[Value]) -> V
     let (of_set, alone) = items.split_last().expect("a question");
     let (first, others) = alone.split_first().expect("a question");
     let set = json!({ "title": "Rivers", "items": [of_set] });
-    let request = (Method::POST, "/v1/question-sets");
-    let set = send(instance, session, request, Some(&set), StatusCode::CREATED).await;
+    let set = instance
+        .post("/v1/question-sets", session, &set)
+        .await
+        .json_with(StatusCode::CREATED);
     let instructions = "<p>Work without a calculator.</p>";
     let assembly = json!({
         "title": "Mars, whole",
@@ -98,23 +95,20 @@ async fn assembled(instance: &Instance, session: &str, questions: &[Value]) -> V
             ],
         }],
     });
-    let request = (Method::POST, "/v1/tests");
-    send(
-        instance,
-        session,
-        request,
-        Some(&assembly),
-        StatusCode::CREATED,
-    )
-    .await
+    instance
+        .post("/v1/tests", session, &assembly)
+        .await
+        .json_with(StatusCode::CREATED)
 }
 
 /// The package that `session` exports of version 1 of `test`.
 async fn exported(instance: &Instance, session: &str, test: &Value) -> Vec<u8> {
     let answer = instance
-        .with_session(Method::POST, "/v1/exports", session)
-        .json(&json!({ "test": test, "test_version": 1 }))
-        .send_checked()
+        .post(
+            "/v1/exports",
+            session,
+            &json!({ "test": test, "test_version": 1 }),
+        )
         .await;
     assert_eq!(answer.status(), StatusCode::OK, "{}", answer.text());
     answer.body().to_vec()
@@ -172,19 +166,12 @@ async fn features(
 ) -> BTreeMap<(String, String), Vec<String>> {
     let kernel = kernel(credential);
     let mut features = BTreeMap::new();
-    let listed = read(instance, session, "/v1/content?limit=100").await;
+    let listed = instance.read("/v1/content?limit=100", session).await;
     assert!(listed["next_cursor"].is_null(), "one page holds them all");
     for content in listed["data"].as_array().expect("the content") {
         let text = |name: &str| content[name].as_str().expect("a text").to_owned();
-        let kind = match text("kind").as_str() {
-            "test" => ContentKind::Test,
-            "section" => ContentKind::Section,
-            "item" => ContentKind::Item,
-            "stimulus" => ContentKind::Stimulus,
-            other => panic!("content of the kind {other}"),
-        };
         let described = kernel
-            .describe_content_version(kind, &ResourceId::from(text("id")), 1)
+            .describe_content_version(&ResourceId::from(text("id")), 1)
             .await
             .expect("a description");
         features.insert((text("kind"), text("qti_identifier")), described.features);
@@ -242,7 +229,7 @@ async fn a_test_of_each_advanced_feature_is_exported_valid_and_imported_the_same
         imported.text()
     );
     assert_eq!(features(&elsewhere, &stranger, &other).await, written);
-    let tests = read(&elsewhere, &stranger, "/v1/content?kind=test").await;
+    let tests = elsewhere.read("/v1/content?kind=test", &stranger).await;
     let again = files(&exported(&elsewhere, &stranger, &tests["data"][0]["id"]).await);
     assert_eq!(
         again.keys().collect::<Vec<_>>(),

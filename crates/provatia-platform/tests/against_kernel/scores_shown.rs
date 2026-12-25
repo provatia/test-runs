@@ -12,9 +12,7 @@ use serde_json::{Value, json};
 use crate::assembled_tests::{assemble, assembled, imported_items};
 use crate::instance::Instance;
 use crate::pass_marks::{scored_package, take};
-use crate::support::{
-    Published, examination_of, open_window, publish, read, send, signed_in, taken_attempt,
-};
+use crate::support::{Published, examination_of, open_window, publish, signed_in, taken_attempt};
 
 /// Gives each of `items` its topic of `topics`.
 async fn classify(instance: &Instance, session: &str, items: &[String], topics: &[&str]) {
@@ -102,17 +100,12 @@ async fn a_candidate_reads_the_score_of_each_topic_the_items_had_when_the_test_w
     classify(&instance, &session, &items, &["Percentages"]).await;
     let id = test["id"].as_str().expect("an identifier");
     let versions = format!("/v1/tests/{id}/versions");
-    let revision = (Method::POST, versions.as_str());
-    send(
-        &instance,
-        &session,
-        revision,
-        Some(&stated),
-        StatusCode::CREATED,
-    )
-    .await;
+    instance
+        .post(versions.as_str(), &session, &stated)
+        .await
+        .json_with(StatusCode::CREATED);
     let description = format!("/v1/content/{id}/versions/2/description");
-    let revised = read(&instance, &session, &description).await;
+    let revised = instance.read(&description, &session).await;
     let maxima: Vec<&Value> = revised["outcomes"]
         .as_array()
         .expect("the outcomes")
@@ -182,15 +175,10 @@ async fn a_candidate_reads_the_score_of_each_section_by_its_title() {
     let (instance, session, credential) = signed_in(&[Role::Author, Role::Invigilator]).await;
     let items = imported_items(&instance, &session, &scored_package(&[(1, "A"); 4])).await;
     let set = section("Tes Karakteristik Pribadi", &items[3..]);
-    let request = (Method::POST, "/v1/question-sets");
-    let set = send(
-        &instance,
-        &session,
-        request,
-        Some(&set),
-        StatusCode::CREATED,
-    )
-    .await;
+    let set = instance
+        .post("/v1/question-sets", &session, &set)
+        .await
+        .json_with(StatusCode::CREATED);
     let sections = [
         section("Tes Wawasan Kebangsaan", &items[..2]),
         section("Tes Intelegensia Umum", &items[2..3]),

@@ -2,10 +2,10 @@
 //! at completion: what they may give one, and what they may not.
 
 use provatia_platform::access::Role;
-use reqwest::{Method, StatusCode};
+use reqwest::StatusCode;
 use serde_json::{Value, json};
 
-use crate::instance::{Answer, SendChecked, wait_for_locks};
+use crate::instance::{Answer, wait_for_locks};
 use crate::release_at_completion::{read_results, read_review};
 use crate::support::{
     Published, end, examination_members, examination_with_entries, open_window, taken_attempt,
@@ -101,9 +101,11 @@ async fn created(published: &Published, session: &str, members: &Value) -> Answe
     let test = json!({ "id": offered["test"], "version": offered["test_version"] });
     published
         .instance
-        .with_session(Method::POST, "/v1/examinations", session)
-        .json(&examination_members(&test, members))
-        .send_checked()
+        .post(
+            "/v1/examinations",
+            session,
+            &examination_members(&test, members),
+        )
         .await
 }
 

@@ -25,22 +25,8 @@ use crate::staff::passwords::HashError;
 use crate::turns::TURN_WAIT;
 
 pub(crate) use responses::{
-    AdministratorChangeProblems, AdministratorProblems, AdmissionWriteAssignedChangeProblems,
-    AdmissionWriteAssignedProblems, AdmissionWriteChangeProblems, AuditReadProblems,
-    CandidatesReadAssignedProblems, CandidatesReadProblems, CandidatesWriteAssignedChangeProblems,
-    CandidatesWriteChangeProblems, ConfirmedChangeProblems, ContentReadChangeProblems,
-    ContentReadProblems, ContentWriteChangeProblems, CoordinationWriteChangeProblems,
-    EntryTokenProblems, EventsReadProblems, ExaminationCreateProblems,
-    ExaminationSettingsChangeProblems, ExaminationsReadAssignedProblems, ExaminationsReadProblems,
-    ExaminationsWriteAssignedChangeProblems, ExaminationsWriteProblems,
-    ExaminationsWriteWholeChangeProblems, InvigilationReadAssignedProblems,
-    InvigilationReadExaminationProblems, InvigilationReadProblems,
-    InvigilationWriteAssignedChangeProblems, InvigilationWriteChangeProblems,
-    InvigilationWriteExaminationProblems, JsonProblems, KernelProblems, MarksReadProblems,
-    MarksWriteChangeProblems, MarksWriteProblems, MergePatchProblems, PreviewStartProblems,
-    RecordsDeleteChangeProblems, ResultsReadProblems, ResultsReleaseChangeProblems,
-    ResultsWriteChangeProblems, ServiceProblems, SignInLinkProblems, SignatureProblems,
-    StaffSessionProblems, StaffUnauthenticatedProblem, TestsReadProblems, describe_suspension,
+    ENTRY_NOT_ASSIGNED, EXAMINATION_NOT_ASSIGNED, KernelProblems, NO_ADMINISTRATOR,
+    NO_CONFIRMED_ADMINISTRATOR, RECORD_NOT_ASSIGNED, ROOMS_NOT_ASSIGNED, describe_problems,
 };
 
 /// The title of an examination a problem names.
@@ -92,7 +78,6 @@ pub(crate) struct ApiError {
 impl ApiError {
     /// A problem with the `code` of its condition and a `detail` for this
     /// occurrence.
-    #[must_use]
     pub(crate) fn new(code: Code, detail: impl Into<String>) -> Self {
         Self {
             code,
@@ -110,7 +95,6 @@ impl ApiError {
 
     /// The refusal of a deletion of content, with `detail`, since what
     /// `referenced_by` names references it.
-    #[must_use]
     pub(crate) fn content_in_use(detail: impl Into<String>, referenced_by: ReferencedBy) -> Self {
         Self {
             referenced_by: Some(Box::new(referenced_by)),
@@ -120,7 +104,6 @@ impl ApiError {
 
     /// The refusal of an access code, with `detail`, of an examination that
     /// opens at `opens_at`.
-    #[must_use]
     pub(crate) fn examination_not_open(
         detail: impl Into<String>,
         opens_at: OffsetDateTime,
@@ -133,7 +116,6 @@ impl ApiError {
 
     /// The refusal of the access code of an entry moved to the examination
     /// titled `title`, which opens at `opens_at`.
-    #[must_use]
     pub(crate) fn entry_moved(title: &str, opens_at: OffsetDateTime) -> Self {
         Self {
             opens_at: Some(opens_at),
@@ -148,7 +130,6 @@ impl ApiError {
     /// The refusal of a request from outside Safe Exam Browser, with
     /// `detail`, where the browser reads the examination's configuration at
     /// `configuration` when it is given.
-    #[must_use]
     pub(crate) fn safe_exam_browser_required(
         detail: impl Into<String>,
         configuration: Option<String>,
@@ -162,7 +143,6 @@ impl ApiError {
     /// The refusal of a position of the event log after which events are
     /// deleted, for the client to read the resources again and go on after
     /// `position`.
-    #[must_use]
     pub(crate) fn position_expired(position: String) -> Self {
         Self {
             position: Some(Box::new(position)),
@@ -176,7 +156,6 @@ impl ApiError {
 
     /// The problem answered with the `Bearer` challenge of `realm` in the
     /// header `WWW-Authenticate`, with `error` when there is one to report.
-    #[must_use]
     pub(crate) fn with_challenge(
         mut self,
         realm: &'static str,
@@ -188,7 +167,6 @@ impl ApiError {
 
     /// The problem answered with the challenge of a staff session's cookie
     /// in the header `WWW-Authenticate`.
-    #[must_use]
     pub(crate) fn with_session_challenge(mut self) -> Self {
         self.header = Some(Box::new(ProblemHeader::CookieChallenge {
             realm: "staff_session",
@@ -199,7 +177,6 @@ impl ApiError {
     /// The answer to a request whose database server fell silent, which was
     /// given up. What the kernel had done for it is settled as after any
     /// other failure of the database.
-    #[must_use]
     pub(crate) fn of_silence() -> Response {
         Self::new(
             Code::TemporarilyUnavailable,
@@ -211,7 +188,6 @@ impl ApiError {
     /// The refusal of a request the instance has no room for, with `detail`,
     /// and the time to `wait` before it is repeated, in the header
     /// `Retry-After`.
-    #[must_use]
     pub(crate) fn no_room(detail: impl Into<String>, wait: Duration) -> Self {
         Self {
             header: Some(Box::new(ProblemHeader::RetryAfter(wait))),
@@ -220,7 +196,6 @@ impl ApiError {
     }
 
     /// The problem naming `attempts`.
-    #[must_use]
     pub(crate) fn with_attempts(
         mut self,
         attempts: impl IntoIterator<Item = provatia_kernel_client::AttemptId>,
@@ -233,19 +208,16 @@ impl ApiError {
     }
 
     /// The code of the problem.
-    #[must_use]
     pub(crate) const fn code(&self) -> Code {
         self.code
     }
 
     /// The detail of the problem.
-    #[must_use]
     pub(crate) fn detail(&self) -> &str {
         &self.detail
     }
 
     /// The path names no resource of this API.
-    #[must_use]
     pub(crate) fn not_found(detail: impl Into<String>) -> Self {
         Self::new(Code::NotFound, detail)
     }
@@ -253,7 +225,6 @@ impl ApiError {
     /// The assessment platform failed; the request may be repeated.
     /// `message` and `fields` say why, and are logged for the operator; the
     /// client is told nothing of them.
-    #[must_use]
     pub(crate) fn internal(
         message: &str,
         fields: impl IntoIterator<Item = (&'static str, Value)>,
@@ -267,7 +238,6 @@ impl ApiError {
 
     /// The problem with `errors`, the first `MAX_ERRORS_LISTED` of them
     /// listed and the rest counted.
-    #[must_use]
     pub(crate) fn with_errors(mut self, errors: impl IntoIterator<Item = ProblemEntry>) -> Self {
         let (errors, omitted) = capped(errors);
         self.errors = errors;
@@ -384,6 +354,7 @@ impl From<QueryRejection> for ApiError {
 /// status, and the codes are ordered by status.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
+#[schema(as = ProblemCode)]
 pub(crate) enum Code {
     /// The path, query, or JSON body cannot be decoded.
     MalformedRequest,

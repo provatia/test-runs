@@ -16,13 +16,13 @@
 
 use axum::extract::State;
 use provatia_api::{InvalidField, MergePatch, RequestError, json_pointer, member};
+use provatia_authoring::CohortScore;
 use provatia_kernel_client::{
     ANY_TAG, Client, Delivery, DeliveryEnd, DeliveryId, ProblemCode, SafeExamBrowserKeys,
     UpdateDelivery,
 };
-use provatia_service::sealing::SealingKeys;
 use serde::Serialize;
-use serde_json::{Value, json};
+use serde_json::Value;
 use sqlx::{PgConnection, PgPool};
 use thiserror::Error;
 use time::OffsetDateTime;
@@ -39,32 +39,29 @@ use super::kernel_requests::{self, Asked, KernelRequest};
 use super::linking::{self, LINKING_ITEMS, LinkingItems};
 use super::part_schedule::{self, ScheduledPart};
 use super::practice::ReleaseNeeds;
-use super::rank::{self, Rank, RankChange};
+use super::rank::{self, Rank};
+use super::settings::{FaultMembers, set};
 use super::supports::{OfferedSupports, OfferedSupportsError};
 use super::window::{Window, WindowError};
 use super::{
-    Admission, CandidatesRead, DeviceCheck, ExaminationTitle, ResultsReleased, SolutionsShown,
+    Admission, CandidatesRead, DeviceCheck, Examination, ExaminationSettings, ExaminationState,
+    ExaminationTitle, ResultsReleased, SolutionsShown, entries,
 };
-use super::{Examination, ExaminationState, NewExamination, entries};
 use crate::access::Scope;
 use crate::access_needs::{self, SupportNeed};
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, authorize, change};
 use crate::api::kernel;
 use crate::api::path_id::PathId;
-use crate::api::problem::{
-    ApiError, Code, ExaminationSettingsChangeProblems, KernelProblems, MergePatchProblems, Problem,
-};
-use crate::cohort_scoring::{
-    self,
-    settings::{self as cohort_settings, CohortScore},
-};
+use crate::api::problem::{ApiError, Code, KernelProblems};
+use crate::cohort_scoring::{self, settings as cohort_settings};
 use crate::content::deletion;
 use crate::content::test_templates::made_tests;
 use crate::database::organization_transaction;
 use crate::id::{ExaminationId, KernelRequestId, OrganizationId, TestId};
-use crate::kernel::{Kernel, SETTLING_TIME, TenantError, unless_refused};
+use crate::kernel::{SETTLING_TIME, Tenant, TenantError};
 use crate::marking::settings::{self, SettingsChange, SettingsError};
+use crate::queue::Kind;
 use crate::records::event_type::EventType;
 use crate::records::{self, Actor, AuditRecord};
 use crate::results::ranks;
@@ -96,97 +93,97 @@ pub(crate) fn entity_tag(examination: &Examination) -> EntityTag {
     }
     EntityTag::of::<ExaminationChange>(&Changeable {
         examination: examination.clone().into(),
-        linking_items: &examination.linking_items,
+        linking_items: &examination.settings.linking_items,
     })
 }
 
 /// A change to an examination, as a JSON merge patch.
-#[derive(Debug, Default, ToSchema)]
+#[derive(Debug, Clone, Default, ToSchema)]
 #[schema(as = UpdateExamination)]
-pub struct ExaminationChange {
+pub(crate) struct ExaminationChange {
     /// Its title, of 1 to 200 characters.
     #[schema(value_type = Option<String>, min_length = 1, max_length = 200, nullable = false)]
-    pub title: Option<ExaminationTitle>,
+    pub(crate) title: Option<ExaminationTitle>,
     /// The test of the item bank it offers, of a draft. Another than the one
     /// it offers takes the cohort scores with it, unless the request states
     /// `cohort_scores`: the examination then states those of the template
     /// the test was made from, and none for a test made otherwise.
     #[schema(nullable = false)]
-    pub test: Option<TestId>,
+    pub(crate) test: Option<TestId>,
     /// The version of the test it offers, of a draft.
     #[schema(minimum = 1, nullable = false)]
-    pub test_version: Option<i32>,
+    pub(crate) test_version: Option<i32>,
     /// From when an access code is accepted, an RFC 3339 time, of a draft
     /// or a published examination.
     #[schema(value_type = Option<String>, format = DateTime, nullable = false)]
-    pub opens_at: Option<OffsetDateTime>,
+    pub(crate) opens_at: Option<OffsetDateTime>,
     /// After when no attempt starts, an RFC 3339 time later than
     /// `opens_at`, of a draft or a published examination.
     #[schema(value_type = Option<String>, format = DateTime, nullable = false)]
-    pub closes_at: Option<OffsetDateTime>,
+    pub(crate) closes_at: Option<OffsetDateTime>,
     /// When the kernel completes every attempt still open, an RFC 3339 time
     /// no earlier than `closes_at`, or `null` for no end, of a draft or a
     /// published examination.
     #[schema(value_type = Option<String>, format = DateTime)]
-    pub ends_at: Option<DeliveryEnd>,
+    pub(crate) ends_at: Option<DeliveryEnd>,
     /// The attempts each entry may make, from 1 to 10, of a draft.
     #[schema(minimum = 1, maximum = 10, nullable = false)]
-    pub attempt_limit: Option<i32>,
+    pub(crate) attempt_limit: Option<i32>,
     /// How its responses to mark are marked, of a draft.
     #[schema(nullable = false)]
-    pub marking: Option<SettingsChange>,
+    pub(crate) marking: Option<SettingsChange>,
     /// What a candidate reads with their access code once their result is
     /// released, until the first release.
     #[schema(nullable = false)]
-    pub candidates_read: Option<CandidatesRead>,
+    pub(crate) candidates_read: Option<CandidatesRead>,
     /// Who admits its entries, of a draft.
     #[schema(nullable = false)]
-    pub admitted_by: Option<Admission>,
+    pub(crate) admitted_by: Option<Admission>,
     /// What its candidates check before Start, of a draft.
     #[schema(nullable = false)]
-    pub device_check: Option<DeviceCheck>,
+    pub(crate) device_check: Option<DeviceCheck>,
     /// Whether a candidate's end waits until every question is answered, of
     /// a draft.
     #[schema(nullable = false)]
-    pub end_waits_for_answers: Option<bool>,
+    pub(crate) end_waits_for_answers: Option<bool>,
     /// Whether the first option a candidate chooses in a question of one
     /// choice is their final answer, of a draft.
     #[schema(nullable = false)]
-    pub answers_final_when_chosen: Option<bool>,
+    pub(crate) answers_final_when_chosen: Option<bool>,
     /// The share of its attempts, in per cent from 1 to 99, that may draw
     /// an item while enough others remain, or `null` for no limit; of a
     /// draft.
     #[schema(value_type = Option<i32>, minimum = 1, maximum = 99)]
-    pub exposure_limit_percent: Option<Option<i32>>,
+    pub(crate) exposure_limit_percent: Option<member::Change<i32>>,
     /// The minutes, from 0 to 1,440, that the breaks of one attempt may take
     /// together, for the candidates whose PNP document grants them, or
     /// `null` for no limit; of a draft.
     #[schema(value_type = Option<i32>, minimum = 0, maximum = 1440)]
-    pub break_minutes: Option<Option<i32>>,
+    pub(crate) break_minutes: Option<member::Change<i32>>,
     /// The minutes, from 5 to 120, after which its start code changes, or
     /// `null` for no start code; of a draft.
     #[schema(value_type = Option<i32>, minimum = 5, maximum = 120)]
-    pub start_code_minutes: Option<Option<i32>>,
+    pub(crate) start_code_minutes: Option<member::Change<i32>>,
     /// When each test part of its test opens and closes, in the place of
     /// the schedule it had, or `null` for none, of a draft; of a published
     /// examination, a schedule in the place of its own, which its delivery
     /// takes, until an attempt of it starts.
     #[schema(value_type = Option<Vec<ScheduledPart>>, min_items = 1, max_items = 100)]
-    pub part_schedule: Option<Vec<ScheduledPart>>,
+    pub(crate) part_schedule: Option<Vec<ScheduledPart>>,
     /// The QTI identifiers of the items it shares with other examinations
     /// on purpose, in the place of those it listed, of a draft. Needs
     /// `content:read`.
     #[schema(value_type = Option<Vec<String>>, nullable = false, max_items = 1000)]
-    pub linking_items: Option<LinkingItems>,
+    pub(crate) linking_items: Option<LinkingItems>,
     /// The minutes before the end of a time limit at which a candidate is
     /// warned, of a draft.
     #[schema(nullable = false, minimum = 1, maximum = 60)]
-    pub time_warning_minutes: Option<i32>,
+    pub(crate) time_warning_minutes: Option<i32>,
     /// The supports it offers every candidate, as a PNP document, or
     /// `null` for none; of a draft or a published examination, for the
     /// attempts started after the change.
     #[schema(value_type = Option<String>, max_length = 8192)]
-    pub offered_supports: Option<Option<OfferedSupports>>,
+    pub(crate) offered_supports: Option<member::Change<OfferedSupports>>,
     /// The access needs it offers every candidate from now on, whole, which
     /// are written into `offered_supports`, for as long as that changes.
     #[schema(nullable = false)]
@@ -198,51 +195,51 @@ pub struct ExaminationChange {
     /// comes to need more, or that gives another test whose solutions
     /// candidates read, needs it too.
     #[schema(nullable = false)]
-    pub results_released: Option<ResultsReleased>,
+    pub(crate) results_released: Option<ResultsReleased>,
     /// When its candidates read the solutions, of a draft whose candidates
     /// read them; `at_completion` needs what `results_released` needs.
     /// Candidates who come to read the solutions read them `at_close` unless
     /// the request says otherwise, and those who come to read none have no
     /// time for them.
     #[schema(nullable = false)]
-    pub solutions_shown: Option<SolutionsShown>,
+    pub(crate) solutions_shown: Option<SolutionsShown>,
     /// Whether its candidates may cancel the result of an attempt, of a
     /// draft; `true` needs `results:release`.
     #[schema(nullable = false)]
-    pub candidates_may_cancel: Option<bool>,
+    pub(crate) candidates_may_cancel: Option<bool>,
     /// A merge patch of the values of context variables, as
     /// `context_values_schema` describes it.
     #[schema(schema_with = context_values_schema)]
-    pub context_values: Option<Value>,
+    pub(crate) context_values: Option<Value>,
     /// The cohort scores it states, each of a test outcome of its own, in the
     /// place of those it stated, until the first release.
     #[schema(nullable = false)]
-    pub cohort_scores: Option<Vec<CohortScore>>,
+    pub(crate) cohort_scores: Option<Vec<CohortScore>>,
     /// How it ranks its entries, or `null` for no rank, until the first
     /// release.
     #[schema(value_type = Option<Rank>)]
-    pub rank: Option<RankChange>,
+    pub(crate) rank: Option<member::Change<Rank>>,
     /// Whether its score board is on: turned on in a draft alone, and off in
     /// any state; either needs `results:release`.
     #[schema(nullable = false)]
-    pub score_board: Option<bool>,
+    pub(crate) score_board: Option<bool>,
     /// Whether each final result it releases is issued as a score report;
     /// `true` needs `results:release`.
     #[schema(nullable = false)]
-    pub score_reports: Option<bool>,
+    pub(crate) score_reports: Option<bool>,
     /// Whether its candidates read the comments of their markers, in any
     /// state: one whose marker was told otherwise is never shown.
     #[schema(nullable = false)]
-    pub marker_comments_shown: Option<bool>,
+    pub(crate) marker_comments_shown: Option<bool>,
     /// Whether its attempts are taken in Safe Exam Browser, in a draft
     /// alone; `false` also removes its Browser Exam Keys.
     #[schema(nullable = false)]
-    pub safe_exam_browser: Option<bool>,
+    pub(crate) safe_exam_browser: Option<bool>,
     /// The Browser Exam Keys of the versions of Safe Exam Browser its
     /// candidates run, from 1 to 20, in the place of those it listed, until
     /// the close, which its delivery takes at once.
     #[schema(nullable = false, max_items = 20)]
-    pub browser_exam_keys: Option<Vec<String>>,
+    pub(crate) browser_exam_keys: Option<Vec<String>>,
 }
 
 impl ExaminationChange {
@@ -255,15 +252,19 @@ impl ExaminationChange {
             || self
                 .part_schedule
                 .as_ref()
-                .is_some_and(|schedule| *schedule != examination.part_schedule)
+                .is_some_and(|schedule| *schedule != examination.settings.part_schedule)
     }
 
     /// What the change, which makes `given` of `examination`, needs for the
     /// release of its results at completion.
-    fn release_needs(&self, examination: &Examination, given: &NewExamination) -> ReleaseNeeds {
+    fn release_needs(
+        &self,
+        examination: &Examination,
+        given: &ExaminationSettings,
+    ) -> ReleaseNeeds {
         let asks = self.results_released.is_some()
             || self.solutions_shown == Some(SolutionsShown::AtCompletion);
-        ReleaseNeeds::of_change(examination, given, asks)
+        ReleaseNeeds::of_change(&examination.settings, given, asks)
     }
 
     /// The request `members` hold.
@@ -274,13 +275,9 @@ impl ExaminationChange {
             test_version: members.optional("test_version", member::positive_integer),
             opens_at: members.optional("opens_at", member::rfc3339_time),
             closes_at: members.optional("closes_at", member::rfc3339_time),
-            ends_at: members.optional("ends_at", |value| {
-                if value.is_null() {
-                    Ok(DeliveryEnd::Removed)
-                } else {
-                    member::rfc3339_time(value).map(DeliveryEnd::At)
-                }
-            }),
+            ends_at: members
+                .optional("ends_at", member::removable(member::rfc3339_time))
+                .map(|ends_at| end(ends_at.into_value())),
             attempt_limit: members.optional("attempt_limit", attempt_limit),
             marking: settings::read_change(&mut members),
             candidates_read: members.optional("candidates_read", member::enumerated),
@@ -289,37 +286,16 @@ impl ExaminationChange {
             end_waits_for_answers: members.optional("end_waits_for_answers", member::boolean),
             answers_final_when_chosen: members
                 .optional("answers_final_when_chosen", member::boolean),
-            exposure_limit_percent: members.optional("exposure_limit_percent", |value| {
-                if value.is_null() {
-                    Ok(None)
-                } else {
-                    exposure_limit(value).map(Some)
-                }
-            }),
-            break_minutes: members.optional("break_minutes", |value| {
-                if value.is_null() {
-                    Ok(None)
-                } else {
-                    break_minutes(value).map(Some)
-                }
-            }),
-            start_code_minutes: members.optional("start_code_minutes", |value| {
-                if value.is_null() {
-                    Ok(None)
-                } else {
-                    start_code_minutes(value).map(Some)
-                }
-            }),
+            exposure_limit_percent: members
+                .optional("exposure_limit_percent", member::removable(exposure_limit)),
+            break_minutes: members.optional("break_minutes", member::removable(break_minutes)),
+            start_code_minutes: members
+                .optional("start_code_minutes", member::removable(start_code_minutes)),
             part_schedule: part_schedule::read_change(&mut members),
             linking_items: members.optional(LINKING_ITEMS, linking::read),
             time_warning_minutes: members.optional("time_warning_minutes", warning_minutes),
-            offered_supports: members.optional("offered_supports", |value| {
-                if value.is_null() {
-                    Ok(None)
-                } else {
-                    offered_supports(value).map(Some)
-                }
-            }),
+            offered_supports: members
+                .optional("offered_supports", member::removable(offered_supports)),
             offered_needs: access_needs::offered(&mut members, "offered_needs"),
             results_released: members.optional("results_released", member::enumerated),
             solutions_shown: members.optional("solutions_shown", member::enumerated),
@@ -354,7 +330,7 @@ impl ExaminationChange {
 
 /// A change an examination does not take.
 #[derive(Debug, Error)]
-pub enum ChangeError {
+pub(crate) enum ChangeError {
     /// Its times make no window.
     #[error("the times make no window")]
     Window(#[from] WindowError),
@@ -369,105 +345,82 @@ pub enum ChangeError {
     Supports(#[from] OfferedSupportsError),
 }
 
-impl Examination {
-    /// What a request gives the examination, once `change` is made to it.
+impl ExaminationSettings {
+    /// The settings once `change` is made to them.
     ///
     /// # Errors
     ///
     /// Refuses times that do not make a window, marking settings that do
     /// not go together, and values of context variables that are none.
-    pub fn changed_by(&self, change: &ExaminationChange) -> Result<NewExamination, ChangeError> {
-        Ok(NewExamination {
-            title: change
-                .title
-                .clone()
-                .unwrap_or_else(|| ExaminationTitle(self.title.clone())),
-            test: change.test.unwrap_or(self.test),
-            test_version: change.test_version.unwrap_or(self.test_version),
-            window: Window::new(
-                change.opens_at.unwrap_or(self.window.opens_at()),
-                change.closes_at.unwrap_or(self.window.closes_at()),
-                match change.ends_at {
-                    Some(DeliveryEnd::At(ends_at)) => Some(ends_at),
-                    Some(DeliveryEnd::Removed) => None,
-                    None => self.window.ends_at(),
-                },
-            )?,
-            attempt_limit: change.attempt_limit.unwrap_or(self.attempt_limit),
-            marking: match &change.marking {
-                Some(change) => self.marking.changed_by(change)?,
-                None => self.marking,
+    fn changed_by(&self, change: &ExaminationChange) -> Result<Self, ChangeError> {
+        let (mut given, change) = (self.clone(), change.clone());
+        set(&mut given.title, change.title);
+        set(&mut given.test, change.test);
+        set(&mut given.test_version, change.test_version);
+        given.window = Window::new(
+            change.opens_at.unwrap_or(self.window.opens_at()),
+            change.closes_at.unwrap_or(self.window.closes_at()),
+            match change.ends_at {
+                Some(DeliveryEnd::At(ends_at)) => Some(ends_at),
+                Some(DeliveryEnd::Removed) => None,
+                None => self.window.ends_at(),
             },
-            candidates_read: change.candidates_read.unwrap_or(self.candidates_read),
-            admission: change.admitted_by.unwrap_or(self.admission),
-            device_check: change.device_check.unwrap_or(self.device_check),
-            end_waits_for_answers: change
-                .end_waits_for_answers
-                .unwrap_or(self.end_waits_for_answers),
-            answers_final_when_chosen: change
-                .answers_final_when_chosen
-                .unwrap_or(self.answers_final_when_chosen),
-            exposure_limit_percent: change
-                .exposure_limit_percent
-                .unwrap_or(self.exposure_limit_percent),
-            break_minutes: change.break_minutes.unwrap_or(self.break_minutes),
-            start_code_minutes: change.start_code_minutes.unwrap_or(self.start_code_minutes),
-            part_schedule: change
-                .part_schedule
-                .clone()
-                .unwrap_or_else(|| self.part_schedule.clone()),
-            linking_items: change
-                .linking_items
-                .clone()
-                .unwrap_or_else(|| self.linking_items.clone()),
-            time_warning_minutes: change
-                .time_warning_minutes
-                .unwrap_or(self.time_warning_minutes),
-            offered_supports: {
-                let stated = change.offered_supports.as_ref();
-                let held = stated.unwrap_or(&self.offered_supports);
-                match change.offered_needs.clone() {
-                    Some(needs) => OfferedSupports::offering(held.as_ref(), needs)?,
-                    None => held.clone(),
-                }
-            },
-            results_released: change.results_released.unwrap_or(self.results_released),
-            solutions_shown: change.solutions_shown.or(
-                match change.candidates_read.unwrap_or(self.candidates_read) {
-                    CandidatesRead::ScoreResponsesAndSolutions => {
-                        self.solutions_shown.or(Some(SolutionsShown::AtClose))
-                    }
-                    _ => None,
-                },
-            ),
-            candidates_may_cancel: change
-                .candidates_may_cancel
-                .unwrap_or(self.candidates_may_cancel),
-            context_values: match &change.context_values {
-                Some(patch) => self.context_values.patched(patch)?,
-                None => self.context_values.clone(),
-            },
-            cohort_scores: change
-                .cohort_scores
-                .clone()
-                .unwrap_or_else(|| self.cohort_scores.clone()),
-            rank: match &change.rank {
-                Some(RankChange::To(rank)) => Some(rank.clone()),
-                Some(RankChange::Removed) => None,
-                None => self.rank.clone(),
-            },
-            score_board: change.score_board.unwrap_or(self.score_board),
-            score_reports: change.score_reports.unwrap_or(self.score_reports),
-            marker_comments_shown: change
-                .marker_comments_shown
-                .unwrap_or(self.marker_comments_shown),
-            safe_exam_browser: change.safe_exam_browser.unwrap_or(self.safe_exam_browser),
-            browser_exam_keys: match (&change.browser_exam_keys, change.safe_exam_browser) {
-                (Some(keys), _) => keys.clone(),
-                (None, Some(false)) => Vec::new(),
-                (None, _) => self.browser_exam_keys.clone(),
-            },
-        })
+        )?;
+        set(&mut given.attempt_limit, change.attempt_limit);
+        if let Some(change) = change.marking {
+            given.marking = self.marking.changed_by(&change)?;
+        }
+        set(&mut given.candidates_read, change.candidates_read);
+        set(&mut given.admission, change.admitted_by);
+        set(&mut given.device_check, change.device_check);
+        set(
+            &mut given.end_waits_for_answers,
+            change.end_waits_for_answers,
+        );
+        set(
+            &mut given.answers_final_when_chosen,
+            change.answers_final_when_chosen,
+        );
+        let exposure_limit = change
+            .exposure_limit_percent
+            .map(member::Change::into_value);
+        set(&mut given.exposure_limit_percent, exposure_limit);
+        let break_minutes = change.break_minutes.map(member::Change::into_value);
+        set(&mut given.break_minutes, break_minutes);
+        let start_code_minutes = change.start_code_minutes.map(member::Change::into_value);
+        set(&mut given.start_code_minutes, start_code_minutes);
+        set(&mut given.part_schedule, change.part_schedule);
+        set(&mut given.linking_items, change.linking_items);
+        set(&mut given.time_warning_minutes, change.time_warning_minutes);
+        let offered_supports = change.offered_supports.map(member::Change::into_value);
+        set(&mut given.offered_supports, offered_supports);
+        if let Some(needs) = change.offered_needs {
+            given.offered_supports =
+                OfferedSupports::offering(given.offered_supports.as_ref(), needs)?;
+        }
+        set(&mut given.results_released, change.results_released);
+        given.show_solutions(change.solutions_shown);
+        set(
+            &mut given.candidates_may_cancel,
+            change.candidates_may_cancel,
+        );
+        if let Some(patch) = change.context_values {
+            given.context_values = self.context_values.patched(&patch)?;
+        }
+        set(&mut given.cohort_scores, change.cohort_scores);
+        set(&mut given.rank, change.rank.map(member::Change::into_value));
+        set(&mut given.score_board, change.score_board);
+        set(&mut given.score_reports, change.score_reports);
+        set(
+            &mut given.marker_comments_shown,
+            change.marker_comments_shown,
+        );
+        set(&mut given.safe_exam_browser, change.safe_exam_browser);
+        if change.safe_exam_browser == Some(false) {
+            given.browser_exam_keys.clear();
+        }
+        set(&mut given.browser_exam_keys, change.browser_exam_keys);
+        Ok(given)
     }
 }
 
@@ -475,14 +428,10 @@ impl Examination {
 /// what `given` holds, its end being the one the kernel gave its delivery
 /// for `request`, which is settled; returns the examination when that
 /// changed it.
-///
-/// # Errors
-///
-/// Returns the database's error.
 pub(crate) async fn record(
     transaction: &mut PgConnection,
     examination: ExaminationId,
-    given: &NewExamination,
+    given: &ExaminationSettings,
     request: KernelRequestId,
 ) -> Result<Option<Examination>, sqlx::Error> {
     super::update_end_changes(transaction, examination).await?;
@@ -490,54 +439,30 @@ pub(crate) async fn record(
     super::update(transaction, examination, given).await
 }
 
-/// Settles each change of `organization` asked for [`SETTLING_TIME`] ago or
-/// earlier, whose request is no longer at work, as `settle` does, with a
-/// client of its tenant from `kernel`, whose API credential opens with
-/// `key`. One the kernel refuses to settle is logged, and tried again by
-/// the next run.
+/// Settles each change of the end of an examination of `tenant` asked for
+/// [`SETTLING_TIME`] ago or earlier, whose request is no longer at work.
 ///
 /// # Errors
 ///
-/// Returns the failure of the database, of the credential, or of the
-/// kernel itself, which would fail every change.
-pub async fn settle_each(
-    pool: &PgPool,
-    kernel: &Kernel,
-    key: &SealingKeys,
-    organization: OrganizationId,
-) -> Result<(), TenantError> {
-    let mut transaction = organization_transaction(pool, organization).await?;
+/// As [`Tenant::each`].
+pub async fn settle_each(tenant: &Tenant) -> Result<(), TenantError> {
     let asked_by = OffsetDateTime::now_utc() - SETTLING_TIME;
-    let mut requests = kernel_requests::list(&mut transaction, Asked::End).await?;
-    transaction.commit().await?;
+    let mut requests = tenant
+        .read(async |transaction| kernel_requests::list(transaction, Asked::End).await)
+        .await?;
     requests.retain(|request| request.asked_at <= asked_by);
-    if requests.is_empty() {
-        return Ok(());
-    }
-    let client = kernel.client(pool, key, organization).await?;
-    for request in &requests {
-        let done = settle(pool, &client, organization, request).await;
-        unless_refused(
-            done,
-            "the kernel refused to settle the end of an examination, which the next run tries again",
-            ("examination", json!(request.examination.to_string())),
-        )?;
-    }
-    Ok(())
+    let named = |request: &KernelRequest| request.examination.to_string();
+    tenant.each(Kind::Ends, requests, named, settle).await
 }
 
-/// Records, for the actor of `request`, the end, the schedule, and the
-/// Browser Exam Keys that the delivery of its examination now has, read with
-/// `client`. When the window has been changed meanwhile so that it cannot
-/// end then, the delivery is given the examination's end again.
-async fn settle(
-    pool: &PgPool,
-    client: &Client,
-    organization: OrganizationId,
-    request: &KernelRequest,
-) -> Result<(), TenantError> {
+/// Records, for the actor of `request`, the end, the schedule, and the Browser
+/// Exam Keys that the delivery of its examination now has. When the window has
+/// been changed meanwhile so that it cannot end then, the delivery is given
+/// the examination's end again.
+async fn settle(tenant: &Tenant, request: &KernelRequest) -> Result<(), TenantError> {
+    let client = tenant.client().await?;
     loop {
-        let mut transaction = organization_transaction(pool, organization).await?;
+        let mut transaction = tenant.begin().await?;
         let found = super::load(&mut transaction, request.examination).await?;
         let published = found
             .filter(|found| found.state == ExaminationState::Published)
@@ -559,9 +484,9 @@ async fn settle(
                 .map(|keys| keys.browser_exam_keys),
             ..ExaminationChange::default()
         };
-        if read.changed_by(&change).is_err() {
+        if read.settings.changed_by(&change).is_err() {
             let update = UpdateDelivery {
-                ends_at: Some(end(read.window.ends_at())),
+                ends_at: Some(end(read.settings.window.ends_at())),
                 ..UpdateDelivery::default()
             };
             client
@@ -569,14 +494,14 @@ async fn settle(
                 .await?;
             change.ends_at = None;
         }
-        let mut transaction = organization_transaction(pool, organization).await?;
+        let mut transaction = tenant.begin().await?;
         let locked = super::lock(&mut transaction, request.examination).await?;
         let given = locked
             .filter(|locked| {
                 locked.state == ExaminationState::Published
                     && locked.end_changes == read.end_changes
             })
-            .and_then(|locked| locked.changed_by(&change).ok());
+            .and_then(|locked| locked.settings.changed_by(&change).ok());
         let Some(given) = given else {
             continue;
         };
@@ -585,7 +510,7 @@ async fn settle(
         {
             records::write(
                 &mut transaction,
-                organization,
+                tenant.organization,
                 request.actor,
                 &[AuditRecord::new("examination.update", &changed.id)],
                 &[changed.event(EventType::ExaminationChanged)],
@@ -645,12 +570,9 @@ const fn end(ends_at: Option<OffsetDateTime>) -> DeliveryEnd {
         (status = 200, description = "The examination, changed", body = ExaminationView, headers(
             ("ETag" = String, description = "The entity tag of what a change of the examination changes"),
         )),
-        (status = 400, description = "The path or the body cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ExaminationSettingsChangeProblems,
-        (status = 404, description = "No examination of the organisation has the identifier, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The change is none a published examination takes, as a schedule removed: `examination_published`; none a closed one takes, or of an end that has passed: `examination_closed`; of the schedule, after an attempt of it started: `attempt_started`; or of what candidates read, the rank, or the cohort scores, after the first release: `results_released`", body = Problem, content_type = "application/problem+json"),
-        MergePatchProblems,
-        (status = 422, description = "A member is unknown or invalid, the times changed make no window, the marking settings changed do not go together, a value of a context variable is none or one the test does not take, as after a change of the test, named as `/context_values/COHRT`, the schedule of test parts is not one of each part of the test in its order, a part it does not hold named as `/part_schedule/0/test_part`, the test given is being deleted from the item bank, named as `/test`, or the kernel refuses the end, as one not in the future: `invalid_request`", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "the staff session or the platform credential lacks `examinations:write`; or, to release results `at_completion` where an invigilator admits, or where candidates read the solutions and `content:read` is lacking too, or to set `candidates_may_cancel` or `score_reports` to true, or `score_board`, `results:release`; or, to state cohort scores or list linking items, `content:read`: `missing_scope`; or no assignment of the staff member covers every room, in an examination with rooms: `not_assigned`"),
+        (status = 409, description = "The change is none a published examination takes, as a schedule removed: `examination_published`; none a closed one takes, or of an end that has passed: `examination_closed`; of the schedule, after an attempt of it started: `attempt_started`; or of what candidates read, the rank, or the cohort scores, after the first release: `results_released`"),
+        (status = 422, description = "A member is unknown or invalid, the times changed make no window, the marking settings changed do not go together, a value of a context variable is none or one the test does not take, as after a change of the test, named as `/context_values/COHRT`, the schedule of test parts is not one of each part of the test in its order, a part it does not hold named as `/part_schedule/0/test_part`, the test given is being deleted from the item bank, named as `/test`, or the kernel refuses the end, as one not in the future: `invalid_request`"),
         KernelProblems,
     ),
     security(("staff_session" = ["examinations:write"]), ("platform_credential" = ["examinations:write"])),
@@ -700,7 +622,7 @@ pub(crate) async fn update(
                     // Changed since the scopes were looked for.
                     return Ok(Changed::unchanged(None));
                 }
-                if given.test != locked.test {
+                if given.test != locked.settings.test {
                     deletion::refuse_deleted_test(transaction, given.test).await?;
                 }
                 let published = locked.state == ExaminationState::Published;
@@ -716,14 +638,16 @@ pub(crate) async fn update(
                 } else {
                     super::update(transaction, examination, &given).await?
                 };
-                if given.cohort_scores != locked.cohort_scores {
+                if given.cohort_scores != locked.settings.cohort_scores {
                     cohort_scoring::restart(transaction, examination).await?;
                 }
-                if given.title.0 != locked.title || given.score_reports != locked.score_reports {
+                if given.title != locked.settings.title
+                    || given.score_reports != locked.settings.score_reports
+                {
                     score_reports::queue_examination(transaction, examination).await?;
                 }
-                if given.rank != locked.rank
-                    || given.candidates_may_cancel != locked.candidates_may_cancel
+                if given.rank != locked.settings.rank
+                    || given.candidates_may_cancel != locked.settings.candidates_may_cancel
                 {
                     ranks::update(transaction, examination).await?;
                 }
@@ -807,7 +731,7 @@ async fn scores_of_test(
     let read = found(&mut transaction, examination).await?;
     let scores = made_tests::cohort_scores(&mut transaction, test).await?;
     transaction.commit().await?;
-    Ok((test != read.test).then(|| scores.to_vec()))
+    Ok((test != read.settings.test).then(|| scores.to_vec()))
 }
 
 /// What `change` of `examination` needs for the release of its results at
@@ -823,6 +747,7 @@ async fn authorize_release(
     transaction.commit().await?;
     // `permitted` names the faults of a change that cannot be made.
     let needs = read
+        .settings
         .changed_by(change)
         .map_or(ReleaseNeeds::Nothing, |given| {
             change.release_needs(&read, &given)
@@ -854,19 +779,19 @@ async fn restore(
         let (ExaminationState::Published, Some(delivery)) = (read.state, &read.delivery) else {
             return Ok(());
         };
-        if change.part_schedule.is_some() && read.part_schedule.is_empty() {
+        if change.part_schedule.is_some() && read.settings.part_schedule.is_empty() {
             return Ok(());
         }
         let recorded = ExaminationChange {
-            ends_at: change.ends_at.map(|_| end(read.window.ends_at())),
+            ends_at: change.ends_at.map(|_| end(read.settings.window.ends_at())),
             part_schedule: change
                 .part_schedule
                 .as_ref()
-                .map(|_| read.part_schedule.clone()),
+                .map(|_| read.settings.part_schedule.clone()),
             browser_exam_keys: change
                 .browser_exam_keys
                 .as_ref()
-                .map(|_| read.browser_exam_keys.clone()),
+                .map(|_| read.settings.browser_exam_keys.clone()),
             ..ExaminationChange::default()
         };
         update_delivery(&client, delivery, &read, &recorded)
@@ -918,11 +843,11 @@ async fn update_delivery(
 }
 
 /// Checks what `change` gives `examination`, of `organization`, against the
-/// test it gives it, where it changes either: its cohort scores, its rank,
-/// its context values (`specs/platform/examinations` "Context the kernel
+/// test it gives it, where it changes either: its cohort scores, its rank, its
+/// context values (`specs/platform/attempt-settings` "Context the kernel
 /// refuses"), and its schedule of test parts ("Schedule of test parts").
-/// `states_scores` tells whether staff stated its cohort scores, and not
-/// the template of its test.
+/// `states_scores` tells whether staff stated its cohort scores, and not the
+/// template of its test.
 async fn check_with_test(
     state: &ApiState,
     organization: OrganizationId,
@@ -947,9 +872,11 @@ async fn check_with_test(
     let mut transaction = organization_transaction(state.pool(), organization).await?;
     let read = found(&mut transaction, examination).await?;
     transaction.commit().await?;
-    let Ok(given) = read.changed_by(change) else {
+    let published = read.state != ExaminationState::Draft;
+    let given = match read.settings.changed_by(change) {
+        Ok(given) if given.faults(fault_members(change), published).is_empty() => given,
         // `permitted` refuses it, naming each fault.
-        return Ok(());
+        _ => return Ok(()),
     };
     let (test, version) = given.tested();
     let tested = (&test, version);
@@ -1025,7 +952,7 @@ async fn change_delivery(
         part_schedule: change
             .part_schedule
             .clone()
-            .filter(|schedule| *schedule != read.part_schedule),
+            .filter(|schedule| *schedule != read.settings.part_schedule),
         browser_exam_keys: change.browser_exam_keys.clone(),
         ..ExaminationChange::default()
     };
@@ -1080,65 +1007,56 @@ fn solutions_member(change: &ExaminationChange) -> &'static str {
     }
 }
 
-/// Whether `given`, what `change` gives `examination`, offers its candidates
-/// what it offered: what a published examination keeps.
-fn offers_the_same(
-    examination: &Examination,
+/// Whether `given`, what `change` makes of `held`, keeps what a published
+/// examination does: every setting but those named here.
+fn keeps_what_is_published(
+    held: &ExaminationSettings,
     change: &ExaminationChange,
-    given: &NewExamination,
+    given: &ExaminationSettings,
 ) -> bool {
+    let changed = given.clone();
     // A time for solutions that follows from a change of what candidates
     // read changes with it.
-    let solutions_the_same = change
-        .solutions_shown
-        .is_none_or(|shown| examination.solutions_shown == Some(shown));
-    solutions_the_same
-        && given.test == examination.test
-        && given.test_version == examination.test_version
-        && given.attempt_limit == examination.attempt_limit
-        && given.marking == examination.marking
-        && given.admission == examination.admission
-        && given.device_check == examination.device_check
-        && given.end_waits_for_answers == examination.end_waits_for_answers
-        && given.answers_final_when_chosen == examination.answers_final_when_chosen
-        && given.exposure_limit_percent == examination.exposure_limit_percent
-        && given.break_minutes == examination.break_minutes
-        && given.start_code_minutes == examination.start_code_minutes
-        && given.linking_items == examination.linking_items
-        && given.time_warning_minutes == examination.time_warning_minutes
-        && given.results_released == examination.results_released
-        && given.candidates_may_cancel == examination.candidates_may_cancel
-        && given.safe_exam_browser == examination.safe_exam_browser
+    let solutions_shown = match change.solutions_shown {
+        Some(_) => held.solutions_shown,
+        None => given.solutions_shown,
+    };
+    *given
+        == ExaminationSettings {
+            title: changed.title,
+            window: changed.window,
+            candidates_read: changed.candidates_read,
+            part_schedule: changed.part_schedule,
+            offered_supports: changed.offered_supports,
+            solutions_shown,
+            context_values: changed.context_values,
+            cohort_scores: changed.cohort_scores,
+            rank: changed.rank,
+            score_board: changed.score_board,
+            score_reports: changed.score_reports,
+            marker_comments_shown: changed.marker_comments_shown,
+            browser_exam_keys: changed.browser_exam_keys,
+            ..held.clone()
+        }
 }
 
-/// The faults of the settings `given`, what `change` gives `examination`,
-/// that do not go together.
-fn faults_of(
-    given: &NewExamination,
-    examination: &Examination,
-    change: &ExaminationChange,
-) -> Vec<InvalidField> {
-    [
-        given.release_fault(),
-        given.cancel_fault(),
-        given.rank_fault(),
-        given.solutions_fault(solutions_member(change)),
-        given.board_fault(),
-        given.reports_fault(if change.score_reports.is_some() {
-            "score_reports"
+/// The members that name the faults of what `change` makes: those it sets, or
+/// else the ones they do not go with.
+fn fault_members(change: &ExaminationChange) -> FaultMembers {
+    let own = FaultMembers::OF_CREATION;
+    FaultMembers {
+        solutions: solutions_member(change),
+        reports: if change.score_reports.is_some() {
+            own.reports
         } else {
             "candidates_read"
-        }),
-        given.comments_fault(if change.marker_comments_shown.is_some() {
-            "marker_comments_shown"
+        },
+        comments: if change.marker_comments_shown.is_some() {
+            own.comments
         } else {
             "candidates_read"
-        }),
-    ]
-    .into_iter()
-    .flatten()
-    .chain(given.safe_exam_browser_faults(examination.state != ExaminationState::Draft))
-    .collect()
+        },
+    }
 }
 
 /// What a request gives `examination` once `change` is made to it, when its
@@ -1150,8 +1068,9 @@ async fn permitted(
     transaction: &mut PgConnection,
     examination: &Examination,
     change: &ExaminationChange,
-) -> Result<NewExamination, ApiError> {
-    let given = examination.changed_by(change).map_err(|error| {
+) -> Result<ExaminationSettings, ApiError> {
+    let held = &examination.settings;
+    let given = held.changed_by(change).map_err(|error| {
         RequestError::Invalid(match error {
             ChangeError::Window(error) => {
                 vec![InvalidField::new(
@@ -1167,23 +1086,25 @@ async fn permitted(
             )],
         })
     })?;
-    let faults = faults_of(&given, examination, change);
+    let faults = given.faults(
+        fault_members(change),
+        examination.state != ExaminationState::Draft,
+    );
     if !faults.is_empty() {
         return Err(RequestError::Invalid(faults).into());
     }
-    let offers_the_same = offers_the_same(examination, change, &given);
+    let published_kept = keeps_what_is_published(held, change, &given);
     let closing = kernel_requests::load_any(transaction, examination.id, Asked::Close).await?;
     // Every candidate is told of a board before Start
-    // (`specs/platform/examinations` "Score board turned on before the
+    // (`specs/platform/score-board` "Score board turned on before the
     // publication").
-    let board_turned_on = given.score_board && !examination.score_board;
+    let board_turned_on = given.score_board && !held.score_board;
     match examination.state {
         ExaminationState::Draft => {}
         ExaminationState::Published if !closing => {
             // A delivery keeps a schedule it was given.
-            let schedule_removed =
-                given.part_schedule.is_empty() && !examination.part_schedule.is_empty();
-            if !offers_the_same || schedule_removed || board_turned_on {
+            let schedule_removed = given.part_schedule.is_empty() && !held.part_schedule.is_empty();
+            if !published_kept || schedule_removed || board_turned_on {
                 return Err(ApiError::new(
                     Code::ExaminationPublished,
                     format!(
@@ -1201,14 +1122,14 @@ async fn permitted(
             }
         }
         ExaminationState::Published | ExaminationState::Closed => {
-            let same_context = given.context_values == examination.context_values
-                && given.offered_supports == examination.offered_supports
-                && given.part_schedule == examination.part_schedule;
-            if !offers_the_same
+            let same_context = given.context_values == held.context_values
+                && given.offered_supports == held.offered_supports
+                && given.part_schedule == held.part_schedule;
+            if !published_kept
                 || board_turned_on
-                || given.window != examination.window
+                || given.window != held.window
                 || !same_context
-                || given.browser_exam_keys != examination.browser_exam_keys
+                || given.browser_exam_keys != held.browser_exam_keys
             {
                 return Err(closed(examination.id));
             }
@@ -1216,9 +1137,9 @@ async fn permitted(
     }
     // In any state: results released at completion are released while the
     // examination is published.
-    let read_differently = given.candidates_read != examination.candidates_read
-        || given.cohort_scores != examination.cohort_scores
-        || given.rank != examination.rank;
+    let read_differently = given.candidates_read != held.candidates_read
+        || given.cohort_scores != held.cohort_scores
+        || given.rank != held.rank;
     if read_differently
         && entries::load_first_release(transaction, examination.id)
             .await?

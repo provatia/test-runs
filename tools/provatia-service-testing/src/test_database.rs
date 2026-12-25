@@ -59,7 +59,7 @@ impl TestDatabase {
         Self::create_owned(false).await
     }
 
-    /// Creates an empty database as `docs/kernel.md#installation` has it: its
+    /// Creates an empty database as `docs/installing.md#on-one-machine` has it: its
     /// owner, whom [`url`](Self::url) names, is no superuser, and may create
     /// roles. The roles of the services that the server has already are
     /// granted to the owner as PostgreSQL grants a role to the user who

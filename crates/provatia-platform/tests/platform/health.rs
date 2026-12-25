@@ -29,22 +29,3 @@ async fn readiness_and_liveness_answer_200_while_the_database_answers_and_the_ke
     );
     assert_eq!(status(instance.url(), "/health/live").await, StatusCode::OK);
 }
-
-/// platform/operations#Database unreachable
-#[tokio::test]
-async fn readiness_answers_503_and_liveness_200_once_the_database_is_unreachable() {
-    let instance = Instance::start(KERNEL).await;
-
-    instance.database.allow_connections(false).await;
-    let unreachable = readiness_once(instance.url(), StatusCode::SERVICE_UNAVAILABLE).await;
-    let live = status(instance.url(), "/health/live").await;
-    instance.database.allow_connections(true).await;
-
-    assert_eq!(unreachable, Some(StatusCode::SERVICE_UNAVAILABLE));
-    assert_eq!(live, StatusCode::OK);
-    assert_eq!(
-        readiness_once(instance.url(), StatusCode::OK).await,
-        Some(StatusCode::OK),
-        "the database is reachable again"
-    );
-}

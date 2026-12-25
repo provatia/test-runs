@@ -583,7 +583,7 @@ async fn a_start_for_a_candidate_with_a_suspended_attempt_returns_it_still_suspe
     );
 }
 
-/// kernel/api-conventions#Repeated suspension
+/// services/api-conventions#Repeated suspension
 #[tokio::test]
 async fn a_repeated_suspension_returns_the_attempt_as_it_stands_and_suspends_nothing() {
     let attempt = CandidateAttempt::start().await;

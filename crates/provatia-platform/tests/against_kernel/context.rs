@@ -15,10 +15,9 @@ use provatia_kernel_testing::recording::RecordingProxy;
 use provatia_platform::access::Role;
 
 use crate::instance::Answer;
-use crate::instance::SendChecked;
 use crate::support::{
     Published, examination_with_entries, import_package, left, open_window, package_of, publish,
-    read, send, signed_in, with_test_parts,
+    signed_in, with_test_parts,
 };
 
 /// The files of a package of a test of one item, which declares the context
@@ -92,7 +91,7 @@ async fn an_invigilator_reads_of_each_version_whether_it_declares_context_variab
         )
         .await;
 
-    let listed = read(&instance, &invigilator, "/v1/tests").await;
+    let listed = instance.read("/v1/tests", &invigilator).await;
 
     let tests = listed["data"].as_array().expect("the tests");
     let declares = |test: &Value| {
@@ -110,14 +109,15 @@ async fn an_invigilator_reads_of_each_version_whether_it_declares_context_variab
     }
 
     let path = format!("/v1/tests/{}", tests[1]["id"].as_str().expect("a test"));
-    let first = read(&instance, &invigilator, &format!("{path}?version=1")).await;
-    let latest = read(&instance, &invigilator, &path).await;
+    let first = instance
+        .read(&format!("{path}?version=1"), &invigilator)
+        .await;
+    let latest = instance.read(&path, &invigilator).await;
     assert_eq!(latest, tests[1]);
     // The number is that of the latest version, whichever outline is given.
     assert_eq!(declares(&first), (json!(2), json!(false)));
     let absent = instance
-        .with_session(Method::GET, &format!("{path}?version=3"), &invigilator)
-        .send_checked()
+        .get(&format!("{path}?version=3"), &invigilator)
         .await;
     assert_eq!(absent.status(), StatusCode::NOT_FOUND, "{}", absent.text());
 }
@@ -132,7 +132,7 @@ async fn an_examination_says_whether_its_test_declares_context_variables() {
         let examination =
             examination_with_entries(&instance, &session, (&files, 1), &open_window()).await;
         let path = format!("/v1/examinations/{examination}");
-        let held = read(&instance, &session, &path).await;
+        let held = instance.read(&path, &session).await;
         assert_eq!(held["declares_context_variables"], json!(declares));
     }
 }
@@ -178,8 +178,8 @@ async fn outcomes_of(published: &Published, entry: EntryId) -> [Option<QtiValue>
     ["ROOM", "GROUP"].map(|outcome| read.outcomes.get(outcome).cloned())
 }
 
-/// platform/examinations#Room read as the environment identifier
-/// platform/examinations#Context variable of an examination
+/// platform/attempt-settings#Room read as the environment identifier
+/// platform/attempt-settings#Context variable of an examination
 #[tokio::test]
 async fn an_attempt_starts_with_the_entrys_room_and_the_values_the_examination_states_then() {
     // An administrator, whom no assignment bounds to a room.
@@ -229,7 +229,7 @@ fn invalid_fields(answer: &Answer) -> Vec<String> {
         .collect()
 }
 
-/// platform/examinations#Value the test does not declare
+/// platform/attempt-settings#Value the test does not declare
 #[tokio::test]
 async fn a_context_value_the_test_does_not_take_is_refused_naming_it() {
     let published = Published::of_package(&context_package(), 1).await;
@@ -255,8 +255,8 @@ async fn a_context_value_the_test_does_not_take_is_refused_naming_it() {
     assert_eq!(published.read().await.get("context_values"), None);
 }
 
-/// platform/examinations#Every waiting entry admitted with a refused context
-/// platform/examinations#Context corrected after a refusal
+/// platform/attempt-settings#Every waiting entry admitted with a refused context
+/// platform/attempt-settings#Context corrected after a refusal
 #[tokio::test]
 async fn entries_whose_settings_the_kernel_refuses_start_no_attempt_until_they_are_corrected() {
     let published = Published::of_package(&context_package(), 3).await;
@@ -272,17 +272,15 @@ async fn entries_whose_settings_the_kernel_refuses_start_no_attempt_until_they_a
         .execute(&published.instance.database.pool)
         .await
         .expect("the context values");
-    let every = send(
-        &published.instance,
-        &published.session,
-        (
-            Method::POST,
+    let every = published
+        .instance
+        .post(
             &format!("/v1/examinations/{}/admission", published.examination),
-        ),
-        None,
-        StatusCode::OK,
-    )
-    .await;
+            &published.session,
+            None,
+        )
+        .await
+        .json_with(StatusCode::OK);
 
     let mut refusals = Vec::new();
     for token in &tokens {
@@ -320,12 +318,11 @@ async fn the_context_of_a_closed_examination_does_not_change() {
     let published = Published::of_package(&context_package(), 1).await;
     published
         .instance
-        .with_session(
-            Method::POST,
+        .post(
             &format!("/v1/examinations/{}/close", published.examination),
             &published.session,
+            None,
         )
-        .send_checked()
         .await;
     let refused = published
         .change(&json!({ "context_values": { "COHORT": string("B2") } }))
@@ -353,7 +350,7 @@ async fn entry_context(published: &Published, entry: EntryId, values: &Value) ->
     changed.json()
 }
 
-/// platform/examinations#Variable the test does not declare
+/// platform/entries#Variable the test does not declare
 #[tokio::test]
 async fn an_entrys_value_of_a_variable_the_test_does_not_declare_is_refused() {
     let published = Published::of_package(&context_package(), 1).await;
@@ -371,7 +368,7 @@ async fn an_entrys_value_of_a_variable_the_test_does_not_declare_is_refused() {
     assert_eq!(listed[0].get("context_values"), None, "{listed:?}");
 }
 
-/// platform/examinations#Context of an entry too long
+/// platform/entries#Context of an entry too long
 #[tokio::test]
 async fn an_entry_takes_context_values_of_4096_bytes_and_100_values_until_the_close() {
     let published = Published::of_package(&subjects_package(), 1).await;
@@ -402,7 +399,7 @@ async fn an_entry_takes_context_values_of_4096_bytes_and_100_values_until_the_cl
     assert_eq!(closed.json::<Value>()["code"], "examination_closed");
 }
 
-/// platform/examinations#Entry's value over the examination's
+/// platform/entries#Entry's value over the examination's
 #[tokio::test]
 async fn an_entrys_value_takes_the_place_of_the_examinations_in_its_attempt_alone() {
     let published = Published::of_package(&context_package(), 2).await;
@@ -475,7 +472,7 @@ fn subjects_package() -> Vec<(String, Vec<u8>)> {
         .collect()
 }
 
-/// platform/examinations#Subjects a candidate chose
+/// platform/entries#Subjects a candidate chose
 #[tokio::test]
 async fn a_candidate_is_presented_the_test_parts_of_the_subjects_their_entry_names() {
     let published = Published::of_package(&subjects_package(), 1).await;
@@ -528,7 +525,7 @@ fn two_parts() -> Vec<(String, Vec<u8>)> {
     with_test_parts(&context_package(), parts)
 }
 
-/// platform/examinations#After the start
+/// platform/entries#After the start
 #[tokio::test]
 async fn the_additional_time_of_an_entry_changes_only_until_its_attempt_starts() {
     let published = Published::of_package(&two_parts(), 1).await;
@@ -555,7 +552,7 @@ async fn the_additional_time_of_an_entry_changes_only_until_its_attempt_starts()
     assert_eq!(same.status(), StatusCode::OK, "the same time is no change");
 }
 
-/// platform/examinations#Unit the test does not hold
+/// platform/entries#Unit the test does not hold
 #[tokio::test]
 async fn additional_seconds_of_a_unit_the_test_does_not_hold_are_refused() {
     let published = Published::of_package(&two_parts(), 1).await;
@@ -578,18 +575,15 @@ async fn additional_seconds_of_a_unit_the_test_does_not_hold_are_refused() {
     assert_eq!(held.status(), StatusCode::OK, "{}", held.text());
 }
 
-/// platform/examinations#Unit gone from a changed test
+/// platform/entries#Unit gone from a changed test
 #[tokio::test]
 async fn a_draft_whose_entry_names_a_unit_its_new_test_lacks_is_not_published() {
     let (instance, session, _) = signed_in(&[Role::Author, Role::Invigilator]).await;
     let examination =
         examination_with_entries(&instance, &session, (&two_parts(), 1), &open_window()).await;
-    let entries = read(
-        &instance,
-        &session,
-        &format!("/v1/examinations/{examination}/entries"),
-    )
-    .await;
+    let entries = instance
+        .read(&format!("/v1/examinations/{examination}/entries"), &session)
+        .await;
     let entry = entries["data"][0]["id"].as_str().expect("an entry");
     let given = instance
         .patch(
@@ -618,16 +612,13 @@ async fn a_draft_whose_entry_names_a_unit_its_new_test_lacks_is_not_published() 
         invalid_fields(&refused),
         [format!("/entries/{entry}/additional_seconds/P1")]
     );
-    let read = read(
-        &instance,
-        &session,
-        &format!("/v1/examinations/{examination}"),
-    )
-    .await;
+    let read = instance
+        .read(&format!("/v1/examinations/{examination}"), &session)
+        .await;
     assert_eq!(read["state"], "draft");
 }
 
-/// platform/examinations#Accommodation of PPPK
+/// platform/entries#Accommodation of PPPK
 #[tokio::test]
 async fn an_entry_gives_each_part_the_additional_time_it_states() {
     let published = Published::of_package(&two_parts(), 1).await;
@@ -696,7 +687,7 @@ async fn shortened(published: &Published, entry: EntryId) -> Answer {
     .await
 }
 
-/// platform/examinations#Change during the start
+/// platform/entries#Change during the start
 #[tokio::test]
 async fn a_change_of_additional_seconds_while_the_kernel_starts_the_attempt_is_refused() {
     let proxy = RecordingProxy::start().await;
@@ -729,7 +720,7 @@ async fn a_change_of_additional_seconds_while_the_kernel_starts_the_attempt_is_r
     assert_eq!(listed[0]["additional_seconds"], json!({ "P1": 1800 }));
 }
 
-/// platform/examinations#Start that fails
+/// platform/entries#Start that fails
 #[tokio::test]
 async fn a_start_the_kernel_fails_lets_the_additional_seconds_change_at_once() {
     let proxy = RecordingProxy::start().await;
@@ -758,7 +749,7 @@ async fn a_start_the_kernel_fails_lets_the_additional_seconds_change_at_once() {
     );
 }
 
-/// platform/examinations#Start given up
+/// platform/entries#Start given up
 #[tokio::test]
 async fn a_start_given_up_holds_the_additional_seconds_for_60_seconds_at_most() {
     let proxy = RecordingProxy::start().await;

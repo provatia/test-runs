@@ -2,6 +2,7 @@
 //! corrections it needs beyond what utoipa writes.
 
 use axum::Router;
+use axum::http::Method;
 use utoipa::openapi::path::Operation;
 use utoipa::openapi::request_body::RequestBody;
 use utoipa::openapi::schema::{Schema, SchemaType, Type};
@@ -46,7 +47,7 @@ where
         .into_iter()
         .map(|(template, item)| (template.replace("{*", "{"), item))
         .collect();
-    for Operation { request_body, .. } in operations_mut(&mut description) {
+    for (_, Operation { request_body, .. }) in operations_mut(&mut description) {
         if let Some(RefOr::T(body)) = request_body {
             describe_by_schema(body);
         }
@@ -54,21 +55,21 @@ where
     (router, description)
 }
 
-/// Every operation of `description`.
-pub fn operations_mut(description: &mut OpenApi) -> impl Iterator<Item = &mut Operation> {
+/// Every operation of `description`, with its method.
+pub fn operations_mut(description: &mut OpenApi) -> impl Iterator<Item = (Method, &mut Operation)> {
     description.paths.paths.values_mut().flat_map(|item| {
         [
-            &mut item.get,
-            &mut item.put,
-            &mut item.post,
-            &mut item.delete,
-            &mut item.options,
-            &mut item.head,
-            &mut item.patch,
-            &mut item.trace,
+            (Method::GET, &mut item.get),
+            (Method::PUT, &mut item.put),
+            (Method::POST, &mut item.post),
+            (Method::DELETE, &mut item.delete),
+            (Method::OPTIONS, &mut item.options),
+            (Method::HEAD, &mut item.head),
+            (Method::PATCH, &mut item.patch),
+            (Method::TRACE, &mut item.trace),
         ]
         .into_iter()
-        .flatten()
+        .filter_map(|(method, operation)| Some((method, operation.as_mut()?)))
     })
 }
 

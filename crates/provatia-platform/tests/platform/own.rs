@@ -6,12 +6,10 @@ use provatia_platform::database::organization_transaction;
 use provatia_platform::staff::passwords::{HashError, Hashing};
 use provatia_platform::staff::sessions::{self, Credentials, SignInError, SignedIn};
 use provatia_platform::staff::{self, totp};
-use reqwest::{Method, StatusCode};
+use reqwest::StatusCode;
 use serde_json::{Value, json};
 
-use crate::instance::{
-    Answer, Instance, PASSWORD, SendChecked, clear_of_step_end, sealing_key, session_of,
-};
+use crate::instance::{Answer, Instance, PASSWORD, clear_of_step_end, sealing_key, session_of};
 use crate::support::{
     KERNEL, audit_trail, enrolled_administrator, move_codes_back, staff_member_id,
 };
@@ -26,23 +24,21 @@ async fn change_password(
     code: &str,
 ) -> Answer {
     instance
-        .with_session(Method::POST, "/v1/me/password", session)
-        .json(&json!({
-            "current_password": current_password,
-            "password": password,
-            "code": code,
-        }))
-        .send_checked()
+        .post(
+            "/v1/me/password",
+            session,
+            &json!({
+                "current_password": current_password,
+                "password": password,
+                "code": code,
+            }),
+        )
         .await
 }
 
 /// The status of reading one's own staff member with `session`.
 async fn me_status(instance: &Instance, session: &str) -> StatusCode {
-    instance
-        .with_session(Method::GET, "/v1/me", session)
-        .send_checked()
-        .await
-        .status()
+    instance.get("/v1/me", session).await.status()
 }
 
 /// The staff member with `email_address`, as a staff session of theirs names
@@ -102,11 +98,7 @@ async fn a_marker_reads_their_own_roles_and_sets_their_locale() {
         .staff_session(organization, "ani@example.org", &[Role::Marker])
         .await;
 
-    let me: Value = instance
-        .with_session(Method::GET, "/v1/me", &session)
-        .send_checked()
-        .await
-        .json();
+    let me: Value = instance.get("/v1/me", &session).await.json();
     let set = instance
         .patch("/v1/me", &session, &json!({ "locale": "id" }))
         .await;
@@ -118,7 +110,7 @@ async fn a_marker_reads_their_own_roles_and_sets_their_locale() {
     assert_eq!(set.json::<Value>()["locale"], "id");
 }
 
-/// platform/staff#Second browser
+/// platform/sign-in#Second browser
 #[tokio::test]
 async fn a_password_changed_on_one_browser_ends_the_session_of_the_other() {
     let instance = Instance::start(KERNEL).await;
@@ -224,7 +216,7 @@ async fn a_wrong_current_password_and_a_wrong_code_are_refused_alike_and_change_
     assert_eq!(signed_in.status(), StatusCode::NO_CONTENT);
 }
 
-/// platform/staff#Guesses through a staff session
+/// platform/sign-in#Guesses through a staff session
 #[tokio::test]
 async fn ten_wrong_current_passwords_have_the_right_one_refused_as_a_sign_in_is() {
     let instance = Instance::start(KERNEL).await;

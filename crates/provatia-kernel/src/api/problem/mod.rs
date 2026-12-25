@@ -8,7 +8,7 @@ use std::num::NonZeroU32;
 use std::time::Duration;
 
 use axum::extract::rejection::{PathRejection, QueryRejection};
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use provatia_api::{
     BearerError, InvalidField, ProblemHeader, RequestCode, RequestError, UNAVAILABLE_RETRY_AFTER,
@@ -27,7 +27,6 @@ pub(crate) use self::responses::{
 };
 use crate::id::{DeliveryId, TestId};
 use crate::storage::NamingLate;
-use crate::tenancy::TenantLookupError;
 
 /// An error the API answers with.
 #[derive(Debug)]
@@ -121,6 +120,14 @@ impl ApiError {
     pub(crate) fn with_retry_after(mut self, wait: Duration) -> Self {
         self.header = Some(Box::new(ProblemHeader::RetryAfter(wait)));
         self
+    }
+
+    /// The refusal of a request that carries no valid secret of the security
+    /// scheme `scheme`, with its challenge.
+    #[must_use]
+    pub(crate) fn unauthenticated(headers: &HeaderMap, scheme: &'static str, detail: &str) -> Self {
+        let error = provatia_api::bearer_token(headers).map(|_| BearerError::InvalidToken);
+        Self::new(Code::Unauthenticated, detail).with_challenge(scheme, error)
     }
 
     /// The problem answered with the `Bearer` challenge of `realm` in the
@@ -321,20 +328,6 @@ impl From<sqlx::Error> for ApiError {
         ApiError {
             service_failed: true,
             ..problem
-        }
-    }
-}
-
-impl From<TenantLookupError> for ApiError {
-    /// A directory that names a database not configured is the operator's
-    /// to repair.
-    fn from(error: TenantLookupError) -> Self {
-        match error {
-            TenantLookupError::Database(error) => error.into(),
-            TenantLookupError::UnknownDatabase(_) => ApiError::internal(
-                "tenant directory lookup failed",
-                [("error", json!(log::chain(&error)))],
-            ),
         }
     }
 }
@@ -831,13 +824,6 @@ pub(crate) struct TestVersion {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_tenant_not_found_for_a_busy_database_is_answered_as_unavailable() {
-        let busy = TenantLookupError::Database(sqlx::Error::PoolTimedOut);
-        let problem = ApiError::from(busy).into_response();
-        assert_eq!(problem.status(), StatusCode::SERVICE_UNAVAILABLE);
-    }
 
     #[test]
     fn every_temporarily_unavailable_asks_for_a_wait() {

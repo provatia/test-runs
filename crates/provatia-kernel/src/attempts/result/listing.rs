@@ -15,12 +15,12 @@ use uuid::Uuid;
 use super::{AttemptResult, ResultRow, ResultStatus};
 use provatia_api::{InvalidField, member, parameter};
 
-use crate::api::authentication::Credential;
 use crate::api::pagination;
 use crate::api::problem::{ApiCredentialProblems, ApiError, Problem};
 use crate::database::tenant_transaction;
 use crate::deliveries;
 use crate::id::{AttemptId, DeliveryId};
+use crate::tenancy::authentication::Credential;
 use crate::tenancy::scope::Scope;
 use provatia_api::{Page, PageQuery};
 

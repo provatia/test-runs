@@ -25,7 +25,7 @@ provatia_api::named_values! {
     /// candidate pages' (`specs/platform/candidate-interface` "Language of
     /// the candidate pages").
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    pub enum ReportLanguage("a language of report documents", "A language the document of a score report is printed in, as a language tag (RFC 5646).") {
+    pub(crate) enum ReportLanguage("a language of report documents", "A language the document of a score report is printed in, as a language tag (RFC 5646).") {
         /// English.
         English = "en",
         /// Indonesian.

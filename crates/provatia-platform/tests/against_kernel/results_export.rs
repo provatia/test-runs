@@ -54,16 +54,8 @@ async fn an_export_has_a_row_for_each_attempt_and_a_column_for_each_outcome() {
     let administrator = published
         .staff_session("ani@example.org", &[Role::Administrator])
         .await;
-    let export = |session: &str| {
-        published
-            .instance
-            .with_session(
-                Method::GET,
-                &format!("/v1/examinations/{}/results/export", published.examination),
-                session,
-            )
-            .send_checked()
-    };
+    let path = format!("/v1/examinations/{}/results/export", published.examination);
+    let export = async |session: &str| published.instance.get(&path, session).await;
     let refused = export(&published.session).await;
     assert_eq!(refused.status(), StatusCode::FORBIDDEN);
     assert!(

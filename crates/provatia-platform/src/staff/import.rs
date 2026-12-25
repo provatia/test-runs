@@ -1,10 +1,10 @@
 //! The import of staff members from a file of comma-separated values, whose
 //! first record names the columns `name`, `email_address`, `roles`,
 //! `examination`, and `room`: it creates the staff members and gives them
-//! their assignments in one transaction, and answers with the invitation
-//! links it issued (`specs/platform/access` "Import of staff members"). It
-//! changes no name and no role of a staff member, so that an address that
-//! was given to someone else hands them nobody's access.
+//! their assignments in one transaction, and answers with the invitation links
+//! it issued (`specs/platform/staff` "Import of staff members"). It changes no
+//! name and no role of a staff member, so that an address that was given to
+//! someone else hands them nobody's access.
 
 use std::collections::{HashMap, HashSet};
 use std::iter;
@@ -21,14 +21,13 @@ use reqwest::Url;
 use serde::Deserialize;
 use serde_json::json;
 use sqlx::PgConnection;
-use uuid::Uuid;
 
 use super::assignments::{self, MAX_ASSIGNMENTS, Room};
 use super::{DisplayName, EmailAddress, MAX_DISPLAY_NAME_CHARACTERS, NewStaffMember, links};
 use crate::access::Role;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, authorized_administrator, change};
-use crate::api::problem::{ApiError, ConfirmedChangeProblems, Problem, ServiceProblems};
+use crate::api::problem::{ApiError, NO_CONFIRMED_ADMINISTRATOR};
 use crate::csv;
 use crate::database::Database;
 use crate::examinations::MAX_TITLE_CHARACTERS;
@@ -36,7 +35,7 @@ use crate::id::{ExaminationId, OrganizationId, StaffMemberId};
 use crate::imports::{self, ImportError, RowFault};
 use crate::records::{Actor, AuditRecord};
 use crate::state::PublicUrl;
-use crate::text::{TextError, cell, composed, starts_as_formula, time};
+use crate::text::{CellError, cell, composed, starts_as_formula, time};
 
 /// The column of names.
 const NAME: &str = "name";
@@ -88,7 +87,7 @@ fn read(text: &str) -> Result<Vec<ImportRow>, ImportError> {
                 .as_ref()
                 .is_ok_and(|address| starts_as_formula(address.as_str()))
             {
-                fault(EMAIL_ADDRESS, TextError::Formula.to_string());
+                fault(EMAIL_ADDRESS, CellError::Formula.to_string());
             }
             let mut named = imports::names(&roles);
             let roles: Vec<Role> = Role::ALL
@@ -167,12 +166,10 @@ impl ImportQuery {
     request_body(content = String, content_type = "text/csv", description = "Comma-separated values in UTF-8, at most 2 MiB and 10,000 rows after the first line, which is `name,email_address,roles,examination,room`; `roles` holds one or more roles separated by `;`; `examination` holds the title of an examination that is not closed, or its identifier where several have the title, and `room` a room of it, each of which may be empty"),
     responses(
         (status = 200, description = "The rows whose staff member received an invitation link, with two columns more: `invitation_link`, usable once, and `expires_at`", body = String, content_type = "text/csv"),
-        (status = 400, description = "The query cannot be decoded, or the body cannot be read or is not UTF-8: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ConfirmedChangeProblems,
-        (status = 413, description = "The file is longer than 2 MiB: `body_too_large`", body = Problem, content_type = "application/problem+json"),
-        (status = 415, description = "The body is not `text/csv`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "`new_links` is neither `true` nor `false`, the first line does not name the columns, or rows are invalid, which `errors` names: `invalid_request`; or the file holds more than 10,000 rows: `too_many_rows`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 403, description = NO_CONFIRMED_ADMINISTRATOR),
+        (status = 413, description = "The file is longer than 2 MiB: `body_too_large`"),
+        (status = 415, description = "The body is not `text/csv`: `unsupported_media_type`"),
+        (status = 422, description = "`new_links` is neither `true` nor `false`, the first line does not name the columns, or rows are invalid, which `errors` names: `invalid_request`; or the file holds more than 10,000 rows: `too_many_rows`"),
     ),
     security(("staff_session" = [])),
 )]
@@ -459,9 +456,9 @@ fn fault_at(place: usize, column: &'static str, detail: &str) -> RowFault {
 /// The columns of [`Found`], as [`load_each`] reads them.
 type FoundRow = (
     String,
-    Option<Uuid>,
+    Option<StaffMemberId>,
     Option<String>,
-    Option<Vec<String>>,
+    Option<Vec<Role>>,
     bool,
 );
 
@@ -486,11 +483,11 @@ async fn load_each(
         .into_iter()
         .map(|(address, id, name, roles, deactivated)| {
             let held = id.zip(name).zip(roles).map(|((id, name), roles)| Held {
-                id: id.into(),
+                id,
                 name,
                 roles: Role::ALL
                     .into_iter()
-                    .filter(|role| roles.iter().any(|held| held == role.name()))
+                    .filter(|role| roles.contains(role))
                     .collect(),
                 deactivated,
             });
@@ -511,12 +508,9 @@ async fn load_examinations(
         .filter_map(|row| row.examination.as_deref())
         .collect();
     let named: Vec<&str> = named.into_iter().collect();
-    let identifiers: Vec<Uuid> = named
-        .iter()
-        .filter_map(|name| name.parse::<ExaminationId>().ok())
-        .map(ExaminationId::uuid)
-        .collect();
-    let held: Vec<(Uuid, String)> = sqlx::query_as(
+    let identifiers: Vec<ExaminationId> =
+        named.iter().filter_map(|name| name.parse().ok()).collect();
+    let held: Vec<(ExaminationId, String)> = sqlx::query_as(
         "SELECT examination_id, normalize(title) FROM examinations
          WHERE state IN ('draft', 'published')
            AND (examination_id = ANY($1) OR normalize(title) = ANY($2))
@@ -528,7 +522,6 @@ async fn load_examinations(
     .await?;
     let mut examinations: HashMap<String, Vec<ExaminationId>> = HashMap::new();
     for (examination, title) in held {
-        let examination = ExaminationId::from(examination);
         for name in [title, examination.to_string()] {
             examinations.entry(name).or_default().push(examination);
         }
@@ -620,8 +613,8 @@ mod tests {
         assert_eq!(rows[1].room, Some("Lab 2".parse().expect("a room")));
     }
 
-    /// platform/access#Unknown role in one row
-    /// platform/access#Name that is a formula
+    /// platform/staff#Unknown role in one row
+    /// platform/staff#Name that is a formula
     #[test]
     fn every_fault_of_every_row_is_named_with_its_column() {
         let refused = read(&file(&[
@@ -646,7 +639,7 @@ mod tests {
         );
     }
 
-    /// platform/access#Another name and another role
+    /// platform/staff#Another name and another role
     #[test]
     fn a_row_that_differs_from_the_staff_member_or_an_earlier_row_is_refused() {
         let rows = read(&file(&[
@@ -683,7 +676,7 @@ mod tests {
         );
     }
 
-    /// platform/access#Two examinations of one title
+    /// platform/staff#Two examinations of one title
     #[test]
     fn a_row_names_one_examination_by_its_title_or_its_identifier() {
         let [first, second, third] = [(); 3].map(|()| ExaminationId::generate());

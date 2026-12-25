@@ -124,20 +124,19 @@ async fn read_each(client: &TenantClient, paths: &[String]) {
 /// Creates, changes, lists, places, exports, and deletes content of `root`,
 /// the root of an imported planets test.
 async fn author(client: &TenantClient, root: &str) {
-    let post = async |path: &str, title: &str| {
-        let document = item("new", title, None);
-        let created = client
-            .post_document(path, root, "items/new.xml", &document, None)
-            .await;
-        assert_eq!(created.status, StatusCode::CREATED, "{}", created.text());
-        created
-    };
-    let new = post("/v1/items", "New").await.created_id();
+    let path = "items/new.xml";
+    let created = client
+        .create_content(root, path, &item("new", "New", None), None)
+        .await;
+    let new = created.created_id();
     let filed = client
-        .merge_patch(&format!("/v1/items/{new}"), &json!({ "topic": "Ratios" }))
+        .merge_patch(&format!("/v1/content/{new}"), &json!({ "topic": "Ratios" }))
         .await;
     assert_eq!(filed.status, StatusCode::OK, "{}", filed.text());
-    post(&format!("/v1/items/{new}/versions"), "Newer").await;
+    let stored = client
+        .create_version(&new, root, path, &item("new", "Newer", None), None)
+        .await;
+    assert_eq!(stored.status, StatusCode::CREATED, "{}", stored.text());
     read_each(
         client,
         &[
@@ -147,7 +146,7 @@ async fn author(client: &TenantClient, root: &str) {
             "/v1/content?topic=ratios&interactions=qti-choice-interaction&order=newest_first"
                 .to_owned(),
             "/v1/topics".to_owned(),
-            format!("/v1/items/{new}"),
+            format!("/v1/content/{new}"),
             format!("/v1/content/{new}/references"),
             format!("/v1/roots/{root}/file?path=items/new.xml"),
         ],
@@ -157,7 +156,7 @@ async fn author(client: &TenantClient, root: &str) {
         .post_json("/v1/roots", &json!({ "items": [{ "item": new }] }), None)
         .await;
     assert_eq!(placed.status, StatusCode::CREATED, "{}", placed.text());
-    let deleted = client.delete(&format!("/v1/items/{new}")).await;
+    let deleted = client.delete(&format!("/v1/content/{new}")).await;
     assert_eq!(deleted.status, StatusCode::NO_CONTENT, "{}", deleted.text());
 }
 
@@ -201,7 +200,7 @@ async fn work(client: &TenantClient) {
     read_each(
         client,
         &[
-            format!("/v1/tests/{test}/versions/1/description"),
+            format!("/v1/content/{test}/versions/1/description"),
             "/v1/deliveries?state=open".to_owned(),
             format!("/v1/deliveries?test={test}"),
             of_delivery.clone(),
@@ -220,8 +219,8 @@ async fn work(client: &TenantClient) {
     .await;
     let document = provatia_service_testing::content::file("items/item-1.xml");
     let version = client
-        .post_document(
-            &format!("/v1/items/{scored}/versions"),
+        .create_version(
+            &scored,
             &root,
             "items/item-1.xml",
             &String::from_utf8(document).expect("the item is text"),
@@ -251,7 +250,7 @@ async fn work(client: &TenantClient) {
         removed(&client.events("delivery.removed", removed).await),
         "the delivery is removed"
     );
-    let deleted = client.delete(&format!("/v1/tests/{test}")).await;
+    let deleted = client.delete(&format!("/v1/content/{test}")).await;
     assert_eq!(deleted.status, StatusCode::NO_CONTENT, "{}", deleted.text());
 }
 

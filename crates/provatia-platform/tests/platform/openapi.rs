@@ -27,7 +27,7 @@ fn the_committed_description_is_generated_from_the_handlers() {
 fn the_api_guide_lists_every_problem_code_in_the_order_of_the_description() {
     let committed: Value =
         serde_json::from_str(COMMITTED).expect("the committed description is JSON");
-    let described: Vec<&str> = committed["components"]["schemas"]["Code"]["enum"]
+    let described: Vec<&str> = committed["components"]["schemas"]["ProblemCode"]["enum"]
         .as_array()
         .expect("the description lists the problem codes")
         .iter()
@@ -72,7 +72,7 @@ fn every_503_describes_its_wait_and_every_401_its_challenge() {
     }
 }
 
-/// platform/api-conventions#Description retrieved
+/// services/api-conventions#Description retrieved
 #[tokio::test]
 async fn the_description_is_served_without_a_credential_and_names_every_endpoint() {
     let instance = Instance::start(KERNEL).await;

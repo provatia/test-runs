@@ -5,10 +5,13 @@
 //! that scored it.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use axum::Json;
 use axum::extract::rejection::{PathRejection, QueryRejection};
 use axum::extract::{Path, Query, State};
+use provatia_api::QtiValue;
+use provatia_api::member;
 use provatia_qti::{Identifier, View};
 use provatia_qti_runtime::ItemKey;
 use serde::{Deserialize, Serialize};
@@ -16,19 +19,17 @@ use serde_json::Value;
 use utoipa::ToSchema;
 
 use super::super::candidate::AssetGrant;
+use super::super::presentation::{self, Catalogs, PresentedStimulus};
 use super::super::recorded;
 use super::super::session::AttemptSession;
 use super::not_found;
-use provatia_api::member;
-
-use crate::api::authentication::Credential;
 use crate::api::problem::{ApiCredentialProblems, ApiError, Invalid, Problem};
 use crate::asset_urls;
-use crate::content::presentation::{self, Catalogs, PresentedStimulus};
+use crate::asset_urls::AssetUrls;
+use crate::content::cache::ContentCache;
 use crate::id::AttemptId;
-use crate::instance::Instance;
+use crate::tenancy::authentication::Credential;
 use crate::tenancy::scope::Scope;
-use provatia_api::QtiValue;
 
 /// A QTI view other than the candidate's, which selects the rubric blocks
 /// an item shows.
@@ -141,7 +142,8 @@ pub(crate) struct ViewQuery {
 )]
 pub(crate) async fn get_item(
     credential: Credential,
-    State(instance): State<Instance>,
+    State(cache): State<Arc<ContentCache>>,
+    State(asset_urls): State<AssetUrls>,
     path: Result<Path<ResultItemPath>, PathRejection>,
     query: Result<Query<ViewQuery>, QueryRejection>,
 ) -> Result<Json<ResultItemView>, ApiError> {
@@ -161,7 +163,7 @@ pub(crate) async fn get_item(
     let key: ItemKey = key.parse().map_err(|_| missing())?;
     let (mut transaction, attempt) = AttemptSession::begin_completed_item(
         &credential.database,
-        &instance.content_cache,
+        &cache,
         (credential.tenant, id),
         &key,
     )
@@ -175,10 +177,10 @@ pub(crate) async fn get_item(
     let (content, session) = attempt.item(&key)?;
     let delivered_content = attempt.delivered_content(&mut transaction).await?;
     let delivered = delivered_content.item_version(planned.item, planned.version)?;
-    let grant = AssetGrant::current(&mut transaction, &instance, &attempt).await?;
+    let grant = AssetGrant::current(&mut transaction, &asset_urls, &attempt).await?;
     let stimuli = presentation::stimuli(
         &mut transaction,
-        (&instance.content_cache, credential.tenant),
+        (&cache, credential.tenant),
         (&delivered_content, delivered),
         grant.signed(),
         // A role other than the candidate's is given no catalog card.
@@ -203,6 +205,6 @@ pub(crate) async fn get_item(
             .into_iter()
             .map(|(outcome, _)| outcome.clone())
             .collect(),
-        asset_urls_valid_seconds: grant.seconds_valid(&instance, attempt.record.now),
+        asset_urls_valid_seconds: grant.seconds_valid(&asset_urls, attempt.record.now),
     }))
 }

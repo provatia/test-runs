@@ -1,6 +1,6 @@
 # Events
 
-How a client follows what happens in an organisation, such as a proctoring service, a notification relay, or a scoring engine, which `specs/platform/events` requires: a log of each change of state, written in the transaction of the change ([Assessment platform](../platform.md#audit-records-and-events)).
+How a client follows what happens in an organisation, such as a proctoring service, a notification relay, or a scoring engine, which `specs/platform/events` requires: a log of each change of state, written in the transaction of the change.
 
 ## Reading the log
 
@@ -34,7 +34,7 @@ staff "$PROVATIA_PLATFORM_URL/v1/events?limit=2" | jq '.data'
 | Member | Holds |
 |---|---|
 | `position` | Where the event is in the log |
-| `type` | What changed, such as `entry.admitted`: one of the types [Audit records and events](../platform.md#audit-records-and-events) gives for each change |
+| `type` | What changed, such as `entry.admitted`: one of the types that [What is recorded](audit.md#what-is-recorded) gives for each change |
 | `occurred_at` | When the change was made |
 | `actor` | Who made it: the identifier of a staff member or of a platform credential, `candidate`, `operator` for a command of the operator, or `assessment_platform` |
 | `resource` | The identifier of the resource that changed |

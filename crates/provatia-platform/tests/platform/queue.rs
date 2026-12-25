@@ -4,7 +4,7 @@
 
 use std::time::Duration;
 
-use provatia_kernel_client::{AttemptId, CandidateId, KernelUrl, QtiValue, ResourceId};
+use provatia_kernel_client::{AttemptId, CandidateId, QtiValue, ResourceId};
 use provatia_platform::access::Role;
 use provatia_platform::admission::entry_tokens::{self, Standing};
 use provatia_platform::api::idempotency;
@@ -19,15 +19,15 @@ use provatia_platform::id::{
     CandidateRecordId, EntryId, ExaminationId, ItemId, OrganizationId, TestId,
 };
 use provatia_platform::invigilation::interventions::{self, Act};
-use provatia_platform::kernel::Kernel;
 use provatia_platform::marking::corrections::{self, NewCorrection};
 use provatia_platform::marking::marks::{self, NewMark};
 use provatia_platform::marking::{self, NewResponse};
-use provatia_platform::queue::{self, Kind, Work, Worker};
+use provatia_platform::queue::{self, Kind};
 use provatia_platform::records::{Actor, AuditRecord, StaffActor, unconfirmed};
 use provatia_platform::results::ranks;
 use provatia_platform::results::rescorings::{self, Replacement};
 use provatia_platform::staff::{self, NewStaffMember, device_cookies, links};
+use provatia_platform::worker::Worker;
 use provatia_service::transactions::Transaction;
 use provatia_service_testing::{FreezingProxy, StandIn, database_now};
 use reqwest::StatusCode;
@@ -38,7 +38,7 @@ use time::format_description::well_known::Rfc3339;
 use uuid::Uuid;
 
 use crate::instance::exports::{collector, latest_once};
-use crate::instance::{Instance, PlatformDatabase, Served, sealing_key, wait_for_locks};
+use crate::instance::{Instance, PlatformDatabase, Served, kernel_at, sealing_key, wait_for_locks};
 use crate::support::{KERNEL, published_entries};
 
 /// Runs `statement`, with `value` bound as `$1`, on `pool` as the table
@@ -349,13 +349,8 @@ async fn queue_now(pool: &PgPool, organization: OrganizationId, kind: Kind) {
 /// The worker of an instance on `database`, which looks for due work as
 /// soon as it starts, and then every 15 seconds.
 async fn worker(database: &PlatformDatabase) -> Worker {
-    Worker::start(Work {
-        database: Database::open(database.pool.clone())
-            .await
-            .expect("the outbox"),
-        kernel: Kernel::new(KernelUrl::new(KERNEL.parse().expect("a URL")).expect("a kernel URL")),
-        secret_keys: sealing_key(),
-    })
+    let outbox = Database::open(database.pool.clone()).await;
+    Worker::start(outbox.expect("an outbox"), kernel_at(KERNEL))
 }
 
 /// Returns the work queued for `organization` once `ready` holds for it,

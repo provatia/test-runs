@@ -2,6 +2,8 @@
 //! standardised score, and the ability a two-parameter logistic model
 //! estimates, each on the scale an examination states.
 
+use provatia_authoring::CohortScore;
+
 use crate::decimals::hundredths;
 
 /// The ability an estimate is sought within, at either end.
@@ -21,6 +23,15 @@ pub struct Scale {
     pub standard_deviation: f64,
 }
 
+impl From<&CohortScore> for Scale {
+    fn from(score: &CohortScore) -> Self {
+        Self {
+            mean: score.mean,
+            standard_deviation: score.standard_deviation,
+        }
+    }
+}
+
 impl Scale {
     /// The value at `deviations` standard deviations from the mean, rounded
     /// to 2 decimals with halves away from zero.
@@ -35,8 +46,7 @@ impl Scale {
 /// one, or it is empty. The scores are compared, since the mean of equal
 /// scores that a float rounds, such as of 0.1, is not always theirs, which
 /// leaves a deviation above 0.
-#[must_use]
-pub fn mean_and_deviation(cohort: &[f64]) -> Option<(f64, f64)> {
+pub(crate) fn mean_and_deviation(cohort: &[f64]) -> Option<(f64, f64)> {
     let (first, others) = cohort.split_first()?;
     #[expect(clippy::float_cmp, reason = "only equal scores leave no deviation")]
     let all_equal = others.iter().all(|other| other == first);
@@ -61,13 +71,13 @@ pub fn mean_and_deviation(cohort: &[f64]) -> Option<(f64, f64)> {
 /// An item of an ability, with its parameters and whether the attempt
 /// answered it correctly.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct AnsweredItem {
+pub(crate) struct AnsweredItem {
     /// Its discrimination a.
-    pub discrimination: f64,
+    pub(crate) discrimination: f64,
     /// Its difficulty b.
-    pub difficulty: f64,
+    pub(crate) difficulty: f64,
     /// Whether it counts as correct.
-    pub correct: bool,
+    pub(crate) correct: bool,
 }
 
 /// The ability θ from −4 to 4 that makes greatest the standard normal
@@ -79,8 +89,7 @@ pub struct AnsweredItem {
 /// The logarithm of that product is concave, the normal's and each item's
 /// being so, so its slope, −θ + Σ a(u − P(θ)), falls as θ grows and is 0 at
 /// the one greatest value; halving the interval finds where.
-#[must_use]
-pub fn ability(items: &[AnsweredItem]) -> f64 {
+pub(crate) fn ability(items: &[AnsweredItem]) -> f64 {
     let slope = |theta: f64| {
         items.iter().fold(-theta, |slope, item| {
             let answered = if item.correct { 1.0 } else { 0.0 };

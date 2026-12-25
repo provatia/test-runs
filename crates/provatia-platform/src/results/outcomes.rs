@@ -8,6 +8,7 @@ use axum::Json;
 use axum::extract::rejection::PathRejection;
 use axum::extract::{Path, State};
 use provatia_api::{InvalidField, Members, from_path, json_pointer};
+use provatia_authoring::CohortScore;
 use provatia_kernel_client::{
     AttemptResult, BaseType, Cardinality, ContentDescription, ExternalScored, OutcomeDescription,
     OutcomeScore, QtiValue, SupplyScores,
@@ -22,10 +23,8 @@ use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, authorized, change};
 use crate::api::kernel;
-use crate::api::problem::{
-    ApiError, JsonProblems, KernelProblems, Problem, ResultsWriteChangeProblems,
-};
-use crate::cohort_scoring::{self, settings::CohortScore};
+use crate::api::problem::{ApiError, KernelProblems};
+use crate::cohort_scoring;
 use crate::examinations;
 use crate::examinations::entries;
 use crate::examinations::offered_test::described;
@@ -41,7 +40,7 @@ const UNCONFIRMED: &str = "outcome.supply_unconfirmed";
 provatia_api::named_values! {
     /// The type of the numbers an outcome takes.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    pub(crate) enum NumberType(
+    enum NumberType(
         "a type of number",
         "The type of the numbers an outcome takes: any number, or whole ones."
     ) {
@@ -133,7 +132,7 @@ fn is_given_by_staff(outcome: &OutcomeDescription, scores: &[CohortScore]) -> bo
 
 /// A value for an outcome a CAT engine left out.
 #[derive(Debug, ToSchema)]
-pub(crate) struct GiveOutcome {
+struct GiveOutcome {
     /// A number of the outcome's type within its range; or `null`, by which
     /// the candidate has no such score, and the result goes without it.
     #[expect(dead_code, reason = "the schema of the member, which `give` reads")]
@@ -179,11 +178,8 @@ fn value_of(outcome: &OutcomeDescription, given: &Value) -> Result<QtiValue, Api
     request_body(content = GiveOutcome, content_type = "application/json"),
     responses(
         (status = 200, description = "The outcome with its value", body = TestOutcome),
-        (status = 400, description = "The path or the body cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ResultsWriteChangeProblems,
-        (status = 404, description = "No completed attempt of an examination of the organisation has the identifier, it names another type, or the test declares no such outcome for staff to give: `not_found`", body = Problem, content_type = "application/problem+json"),
-        JsonProblems,
-        (status = 422, description = "The value is neither a number of the outcome's type within its range nor `null`: `invalid_request`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No completed attempt of an examination of the organisation has the identifier, it names another type, or the test declares no such outcome for staff to give: `not_found`"),
+        (status = 422, description = "The value is neither a number of the outcome's type within its range nor `null`: `invalid_request`"),
         KernelProblems,
     ),
     security(("staff_session" = ["results:write"]), ("platform_credential" = ["results:write"])),
@@ -222,7 +218,7 @@ pub(crate) async fn give(
         .map_err(failed)?;
     let outcome = description
         .outcome(&identifier)
-        .filter(|outcome| is_given_by_staff(outcome, &examination.cohort_scores))
+        .filter(|outcome| is_given_by_staff(outcome, &examination.settings.cohort_scores))
         .ok_or_else(unknown)?;
     let value = value_of(outcome, &given)?;
     let result = completed(client.get_result_scores(&attempt).await)?.ok_or_else(unknown)?;
@@ -295,10 +291,6 @@ pub(crate) async fn give(
 /// lost, by action and resource, that was given an outcome: the kernel may
 /// have it, and a score may be computed from it. `transaction` acts for their
 /// organisation.
-///
-/// # Errors
-///
-/// Returns the database's error.
 pub(crate) async fn settle_unconfirmed(
     transaction: &mut PgConnection,
     lost: &[(String, String)],

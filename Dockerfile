@@ -1,7 +1,6 @@
 # The release images of the kernel, of the LTI tool, and of the assessment
 # platform, the targets `kernel`, `lti-tool`, and `platform`;
-# docs/kernel.md#installation and docs/platform.md#installation describe
-# them and how to build them.
+# docs/installing.md#images-of-your-own-registry says what they hold.
 #
 # The executables are built in one stage, which the targets share, so that
 # building the images compiles the workspace once.

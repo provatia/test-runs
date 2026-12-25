@@ -8,13 +8,13 @@ use serde_json::json;
 use uuid::Uuid;
 
 use super::{ends, exposures, not_found};
-use crate::api::authentication::Credential;
 use crate::api::problem::{ApiCredentialProblems, ApiError, Code, Problem};
 use crate::cat_engines;
 use crate::database::Transaction;
 use crate::events::{self, EventActor, EventType, NewEvent, Resource};
 use crate::id::{DeliveryId, TenantId};
 use crate::jobs::{self, Job};
+use crate::tenancy::authentication::Credential;
 use crate::tenancy::scope::Scope;
 
 #[utoipa::path(

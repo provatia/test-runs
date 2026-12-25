@@ -122,20 +122,3 @@ export async function startAttempt(
     ).token,
   };
 }
-
-/**
- * The result of `task` for each of `items`, in order, 100 at a time: more
- * than an instance's pool has connections, so that it holds them all after.
- */
-export async function forEachOf<T, R>(
-  items: readonly T[],
-  task: (item: T) => Promise<R>,
-): Promise<R[]> {
-  const results: R[] = [];
-  for (let first = 0; first < items.length; first += 100) {
-    results.push(
-      ...(await Promise.all(items.slice(first, first + 100).map(task))),
-    );
-  }
-  return results;
-}

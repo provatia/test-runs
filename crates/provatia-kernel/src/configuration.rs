@@ -1,6 +1,6 @@
 //! The kernel's configuration, read from `PROVATIA_*` environment variables;
 //! once telemetry export is on, the OpenTelemetry SDK also reads its own.
-//! `docs/kernel.md` lists every variable.
+//! `docs/installing.md#configuration` lists every variable.
 
 use std::fmt;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
@@ -8,7 +8,8 @@ use std::path::{Path, PathBuf};
 use std::str::FromStr;
 use std::time::Duration;
 
-use provatia_service::sealing::{KEY_BYTES, SealingKey, SealingKeys};
+use provatia_service::sealing::SealingKeys;
+use provatia_service::secret_key::SecretKeyVariables;
 use provatia_service::{
     ConfigurationError, Configured, DatabaseUrl, Variables, is_host_without_user_information,
 };
@@ -55,14 +56,13 @@ pub const CAT_CREDENTIAL_KEY: &str = "PROVATIA_CAT_CREDENTIAL_KEY";
 /// The variable holding a second key, whose sealed CAT engine credentials
 /// are read while one key takes the place of another.
 pub const SECOND_CAT_CREDENTIAL_KEY: &str = "PROVATIA_SECOND_CAT_CREDENTIAL_KEY";
+/// The variables of the keys.
+pub const CAT_CREDENTIAL_KEYS: SecretKeyVariables = SecretKeyVariables {
+    first: CAT_CREDENTIAL_KEY,
+    second: SECOND_CAT_CREDENTIAL_KEY,
+};
 /// The variable holding the operator credential.
 pub const OPERATOR_CREDENTIAL: &str = "PROVATIA_OPERATOR_CREDENTIAL";
-
-/// What [`CAT_CREDENTIAL_KEY`] holds.
-const CREDENTIAL_KEY_VALUE: &str = "a key of 32 bytes in 64 hexadecimal digits";
-/// What [`SECOND_CAT_CREDENTIAL_KEY`] holds.
-const SECOND_CREDENTIAL_KEY_VALUE: &str =
-    "a key of 32 bytes in 64 hexadecimal digits, other than that of PROVATIA_CAT_CREDENTIAL_KEY";
 
 /// The name of the database that holds the tenant directory.
 const MAIN: &str = "main";
@@ -94,7 +94,7 @@ pub struct Configuration {
     /// database.
     pub database_pool_size: u32,
     /// The address the HTTP API listens on.
-    pub(crate) listen_address: SocketAddr,
+    pub listen_address: SocketAddr,
     /// The object store that holds binary content.
     pub object_store: ObjectStore,
     /// How long a window of asset URL validity lasts; an asset URL is valid
@@ -102,7 +102,7 @@ pub struct Configuration {
     pub asset_url_window: Duration,
     /// The base URL of the OpenTelemetry collector, without a trailing `/`;
     /// nothing is exported when it is `None`.
-    pub(crate) otlp_endpoint: Option<String>,
+    pub otlp_endpoint: Option<String>,
     /// Whether CAT engines and their token endpoints may be called at
     /// insecure and internal addresses.
     pub(crate) allow_insecure_cat_engines: bool,
@@ -128,7 +128,7 @@ impl Configured for Configuration {
             allow_insecure_cat_engines: allow_insecure_cat_engines(
                 variables.value(ALLOW_INSECURE_CAT_ENGINES),
             )?,
-            cat_credential_keys: cat_credential_keys(variables)?,
+            cat_credential_keys: CAT_CREDENTIAL_KEYS.read_if_set(variables)?,
             operator_credential: operator_credential(variables.value(OPERATOR_CREDENTIAL))?,
         })
     }
@@ -161,20 +161,17 @@ impl Configured for StoresConfiguration {
 pub struct KeyConfiguration {
     /// The configured databases.
     pub databases: DatabaseConfiguration,
-    /// The keys, two of them: the first takes the place of the second.
-    pub(crate) cat_credential_keys: SealingKeys,
+    /// The keys CAT engine credentials are sealed with.
+    pub cat_credential_keys: SealingKeys,
 }
 
 impl Configured for KeyConfiguration {
     const PREFIX: &'static str = PREFIX;
 
     fn from_variables(variables: &Variables) -> Result<Self, ConfigurationError> {
-        variables.required(SECOND_CAT_CREDENTIAL_KEY, SECOND_CREDENTIAL_KEY_VALUE)?;
         Ok(Self {
             databases: DatabaseConfiguration::from_variables(variables)?,
-            cat_credential_keys: cat_credential_keys(variables)?.ok_or_else(|| {
-                ConfigurationError::missing(CAT_CREDENTIAL_KEY, CREDENTIAL_KEY_VALUE)
-            })?,
+            cat_credential_keys: CAT_CREDENTIAL_KEYS.read(variables)?,
         })
     }
 }
@@ -469,40 +466,6 @@ fn allow_insecure_cat_engines(allowed: Option<&str>) -> Result<bool, Configurati
     }
 }
 
-/// The keys that [`CAT_CREDENTIAL_KEY`] and, when set,
-/// [`SECOND_CAT_CREDENTIAL_KEY`] hold.
-fn cat_credential_keys(variables: &Variables) -> Result<Option<SealingKeys>, ConfigurationError> {
-    let key = |variable, requirement| {
-        variables
-            .value(variable)
-            .map(|hex| {
-                sealing_key(hex).ok_or_else(|| ConfigurationError::invalid(variable, requirement))
-            })
-            .transpose()
-    };
-    let second = key(SECOND_CAT_CREDENTIAL_KEY, SECOND_CREDENTIAL_KEY_VALUE)?;
-    let Some(first) = key(CAT_CREDENTIAL_KEY, CREDENTIAL_KEY_VALUE)? else {
-        return match second {
-            Some(_) => Err(ConfigurationError::missing(
-                CAT_CREDENTIAL_KEY,
-                CREDENTIAL_KEY_VALUE,
-            )),
-            None => Ok(None),
-        };
-    };
-    let keys = SealingKeys::new(first, second).ok_or_else(|| {
-        ConfigurationError::invalid(SECOND_CAT_CREDENTIAL_KEY, SECOND_CREDENTIAL_KEY_VALUE)
-    })?;
-    Ok(Some(keys))
-}
-
-/// The key `hex` writes in hexadecimal digits, if it writes one.
-fn sealing_key(hex: &str) -> Option<SealingKey> {
-    let mut key = [0; KEY_BYTES];
-    let decoded = base16ct::mixed::decode(hex, &mut key).ok()?;
-    (decoded.len() == KEY_BYTES).then_some(SealingKey::new(key))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -786,32 +749,11 @@ mod tests {
     }
 
     #[test]
-    fn a_cat_credential_key_is_optional_and_32_bytes_in_hexadecimal() {
+    fn a_key_of_cat_engine_credentials_is_optional() {
         let database = ("PROVATIA_DATABASE_URL", "postgres://localhost/d");
         assert!(valid(&[database]).cat_credential_keys.is_none());
-        let key = "4f".repeat(32);
-        let config = valid(&[database, ("PROVATIA_CAT_CREDENTIAL_KEY", &key)]);
+        let key = "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=";
+        let config = valid(&[database, ("PROVATIA_CAT_CREDENTIAL_KEY", key)]);
         assert!(config.cat_credential_keys.is_some());
-        assert!(!format!("{config:?}").contains(&key));
-        for invalid in [&key[..62], &"zz".repeat(32)] {
-            let error = refused(&[database, ("PROVATIA_CAT_CREDENTIAL_KEY", invalid)]);
-            assert_eq!(error.variable, "PROVATIA_CAT_CREDENTIAL_KEY");
-        }
-    }
-
-    #[test]
-    fn a_second_cat_credential_key_is_another_beside_the_first() {
-        const SECOND: &str = "PROVATIA_SECOND_CAT_CREDENTIAL_KEY";
-        let database = ("PROVATIA_DATABASE_URL", "postgres://localhost/d");
-        let [key, other] = ["4f", "a0"].map(|byte| byte.repeat(32));
-        let first = ("PROVATIA_CAT_CREDENTIAL_KEY", key.as_str());
-        let config = valid(&[database, first, (SECOND, &other)]);
-        assert!(config.cat_credential_keys.is_some());
-        for invalid in [key.as_str(), &other[..62]] {
-            let error = refused(&[database, first, (SECOND, invalid)]);
-            assert_eq!(error.variable, SECOND);
-        }
-        let error = refused(&[database, (SECOND, &other)]);
-        assert_eq!(error.variable, "PROVATIA_CAT_CREDENTIAL_KEY");
     }
 }

@@ -2,11 +2,11 @@
 //! names them, by the same identifier, and nothing else holds their name.
 
 use provatia_platform::access::Role;
-use reqwest::{Method, StatusCode};
+use reqwest::StatusCode;
 use serde_json::{Value, json};
 
-use crate::instance::{Instance, SendChecked};
-use crate::support::{read, rows_of_each_table, send, three_essays};
+use crate::instance::Instance;
+use crate::support::{rows_of_each_table, three_essays};
 
 /// The name of the staff member who left.
 const NAME: &str = "Sari Utami";
@@ -26,7 +26,7 @@ async fn tables_holding(instance: &Instance, text: &str) -> Vec<String> {
     holding
 }
 
-/// platform/access#Name of a marker who left
+/// platform/staff#Name of a marker who left
 /// platform/invigilation#Signer who left
 #[tokio::test]
 async fn what_a_former_staff_member_did_names_them_and_only_their_signature_holds_their_name() {
@@ -38,7 +38,7 @@ async fn what_a_former_staff_member_did_names_them_and_only_their_signature_hold
     let session = published
         .staff_session(ADDRESS, &[Role::Marker, Role::Invigilator])
         .await;
-    let sari = read(instance, &session, "/v1/me").await["id"]
+    let sari = instance.read("/v1/me", &session).await["id"]
         .as_str()
         .expect("an identifier")
         .to_owned();
@@ -48,14 +48,10 @@ async fn what_a_former_staff_member_did_names_them_and_only_their_signature_hold
         .await;
     assert_eq!(named.status(), StatusCode::OK, "{}", named.text());
     let post = async |session: &str, path: &str| {
-        send(
-            instance,
-            session,
-            (Method::POST, path),
-            None,
-            StatusCode::OK,
-        )
-        .await
+        instance
+            .post(path, session, None)
+            .await
+            .json_with(StatusCode::OK)
     };
 
     let examination = format!("/v1/examinations/{}", published.examination);
@@ -84,7 +80,7 @@ async fn what_a_former_staff_member_did_names_them_and_only_their_signature_hold
             format!("{examination}/entries/{entry}/record"),
             format!("{examination}/report"),
         ] {
-            told.push(read(instance, &administrator, &path).await);
+            told.push(instance.read(&path, &administrator).await);
         }
         told
     };
@@ -100,14 +96,10 @@ async fn what_a_former_staff_member_did_names_them_and_only_their_signature_hold
     );
     assert_eq!(tables_holding(instance, ADDRESS).await, ["staff_members"]);
 
-    let removed = send(
-        instance,
-        &administrator,
-        (Method::DELETE, &format!("{member}/name")),
-        None,
-        StatusCode::OK,
-    )
-    .await;
+    let removed = instance
+        .delete(&format!("{member}/name"), &administrator)
+        .await
+        .json_with(StatusCode::OK);
 
     assert_eq!(removed["id"], sari);
     assert_eq!(removed["display_name"], Value::Null);
@@ -116,10 +108,7 @@ async fn what_a_former_staff_member_did_names_them_and_only_their_signature_hold
     assert_eq!(tables_holding(instance, NAME).await, ["report_signatures"]);
     assert_eq!(tables_holding(instance, ADDRESS).await, [""; 0]);
 
-    let deleted = instance
-        .with_session(Method::DELETE, &examination, &administrator)
-        .send_checked()
-        .await;
+    let deleted = instance.delete(&examination, &administrator).await;
     assert_eq!(deleted.status(), StatusCode::NO_CONTENT);
     assert_eq!(tables_holding(instance, NAME).await, [""; 0]);
 }

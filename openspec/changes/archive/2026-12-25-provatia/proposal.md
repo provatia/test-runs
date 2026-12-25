@@ -85,6 +85,9 @@ Not in this change:
 | `qti/test-processing` | A test session: structure, selection within an exposure limit, navigation, branching, adaptive sections, time, outcome processing with test outcomes scored outside it, and test feedback |
 | `qti/content-packages` | Content packages and their manifests, read and written |
 | `qti/conformance-suite` | The public fixtures and coverage matrix against which an implementation of QTI 3.0.1 is verified |
+| `services/operations` | What the three services do alike: configuration, migrations, health, stopping, telemetry, and what a browser may do with an answer |
+| `services/secrets` | The secrets that a service reads back, encrypted under a key that can be replaced |
+| `services/api-conventions` | The rules of every endpoint of both HTTP APIs: paths, names, representation, errors, pagination, changes, and idempotency |
 | `kernel/content-repository` | Content and assets of a tenant as immutable versions, with description, topics, what refers to them, import, and export |
 | `kernel/deliveries` | A pinned test version made available to candidates, the rules of its attempts, the limit of its breaks, its lifetime, and its end |
 | `kernel/attempts` | The attempt: starting, candidate session tokens, observing, suspending, granting time, completing, and erasing |
@@ -96,10 +99,10 @@ Not in this change:
 | `kernel/results` | The record of an attempt's outcomes: revisions, retrieval, external scoring, and rescoring |
 | `kernel/events` | The ordered event log through which clients follow the kernel |
 | `kernel/access` | Tenants, the operator, API credentials and scopes, and candidate session tokens |
-| `kernel/api-conventions` | Rules common to every endpoint of the kernel's API, and its clients |
+| `kernel/api-conventions` | The kernel's kinds of endpoint, the length of a text, and the client libraries built on its API |
 | `kernel/safe-exam-browser` | A delivery's keys of Safe Exam Browser, the check of each request of its open attempts, and the suspension of an attempt a request from another browser reaches |
 | `kernel/performance` | Budgets for candidate operations, and what keeps their cost from growing |
-| `kernel/operations` | Running the kernel: dependencies, configuration, tenant distribution, upgrades, health, telemetry, and administration |
+| `kernel/operations` | Running the kernel beside what every service does: dependencies, storage, tenant distribution, upgrades, readiness, and administration |
 | `player/attempt-controller` | The headless attempt controller: state, operations, breaks, holding and delivering responses, highlights and notes, and following the kernel |
 | `player/design-system` | Design tokens, themes, fonts, the gallery, screen and input rules, and interface strings |
 | `player/rendering` | QTI content and every standard interaction rendered, the recording interaction included |
@@ -108,29 +111,42 @@ Not in this change:
 | `player/portable-custom-interactions` | Portable custom interactions run and isolated |
 | `player/accessibility` | Accessibility of the player, and the supports a PNP document names |
 | `player/performance` | Budgets for the player's code, first render, and responsiveness |
-| `lti/tool` | The LTI 1.3 tool: registration, launch, deep linking, and score publication |
+| `lti/registrations` | Learning platforms and their links, bound to tenants of the kernel by the operator |
+| `lti/messages` | How the tool trusts a message of a learning platform, and signs its own |
+| `lti/launches` | What a launch leads to: a learner's attempt and its limit, the launches that start none, and the tool's pages |
+| `lti/deep-linking` | The picker by which an instructor places a delivery in a course |
+| `lti/score-publication` | Results of the kernel published to the grade book of a learning platform |
+| `lti/personal-data` | What the tool keeps of a person, and its erasure |
+| `lti/operations` | Running the tool beside what every service does: readiness, logs, telemetry, and the loss of its key |
 | `platform/organisations` | Organisations, each bound to one tenant of the kernel: creation, isolation, and removal |
-| `platform/staff` | Staff members: invitation, passwords, two-step verification, staff sessions, and recovery |
-| `platform/access` | The six roles, assignments, platform credentials, and their scopes |
+| `platform/staff` | Staff members: invitation, import, reset, deactivation, and the removal of a name |
+| `platform/sign-in` | Passwords, two-step verification, failed sign-ins, staff sessions, and confirming who one is |
+| `platform/access` | The scopes, the six roles, and platform credentials |
+| `platform/assignments` | What binds an invigilator or a coordinator to an examination or to one room of it |
 | `platform/audit` | The record of every action of a staff member or a platform credential |
 | `platform/item-bank` | Content of an organisation: import, export, listing by kind and topic, versions, where content is used, question sets, the structure of a test, and preview |
 | `platform/questions` | Writing, reading, and changing questions and passages, their files, and what is refused |
 | `platform/test-assembly` | A test assembled from items of the item bank, in parts, sections, and question sets, with its times, rules, instructions, scores, and pass mark |
 | `platform/test-templates` | A test in the form of a testing programme, made from its template and the questions of an organisation |
 | `platform/candidates` | Candidate records, groups, accommodations, photos, and erasure |
-| `platform/examinations` | An examination: its test, window, attempt limit, entries, access codes, rooms, breaks, settings, and states |
+| `platform/examinations` | An examination: its test, window, states, publication, close, deletion, and retention |
+| `platform/attempt-settings` | What an examination states of how its attempts go: their end, schedule, final answers, supports, breaks, and context values |
+| `platform/entries` | Entries: their numbers, access codes, rooms, and additional time, their withdrawal, and their move |
 | `platform/admission` | Entry by access code, waiting, admission and readmission, the start and its start code, and the one usable candidate session token |
 | `platform/invigilation` | Observing and intervening in the attempts of an examination and their breaks, incidents, and the report of an examination |
 | `platform/marking` | Marking by item, blind, with one or two markers, tolerance, and adjudication |
-| `platform/results` | Results, their release, what a candidate reads, rank and its cut, cancelling a result, and export |
+| `platform/results` | Results as staff read them, an outcome that a CAT engine left out, and the export |
+| `platform/results-release` | When results reach the candidates, what a candidate reads, and cancelling a result |
+| `platform/rescoring` | An examination scored again with another version of a question |
+| `platform/ranks` | The ranks of an examination's entries, and their cut |
 | `platform/results-documents` | Results as documents of QTI Results Reporting |
 | `platform/cohort-scoring` | Scores computed over an examination's attempts, or for an ability at each completion: standardised scores and scores from an item response model |
 | `platform/score-board` | The public score board of an examination's released results by entry number |
 | `platform/score-reports` | The signed, numbered report of a released result, its published and revoked keys, its public lookup, its download, and its list for staff |
 | `platform/safe-exam-browser` | An examination taken in Safe Exam Browser: its configuration and keys, the check of its entries' requests, and the quit link |
 | `platform/events` | The ordered event log through which clients follow the assessment platform |
-| `platform/api-conventions` | Rules common to every endpoint of the assessment platform's API, and its client |
-| `platform/operations` | Running the assessment platform: dependencies, configuration, migrations, health, telemetry, and commands |
+| `platform/api-conventions` | The assessment platform's kinds of endpoint, its answers when the kernel fails, requests from other origins, and its client |
+| `platform/operations` | Running the assessment platform beside what every service does: dependencies, commands, instances, and following the kernel |
 | `platform/performance` | Budgets for entry, admission, and the start when the candidates of an examination arrive together, and for cohort scores and ranks |
 | `platform/staff-interface/navigation` | Signing in, the areas of a staff member's roles, and what a page may load |
 | `platform/staff-interface/actions` | What is asked first, kept, refused, said, and taken back |

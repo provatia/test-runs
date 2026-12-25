@@ -15,11 +15,7 @@ use crate::support::{KERNEL, published_entries};
 
 /// The answer to entering `code`.
 async fn enter(instance: &Instance, code: &str) -> Answer {
-    instance
-        .request(Method::POST, "/v1/entry")
-        .json(&json!({ "access_code": code }))
-        .send_checked()
-        .await
+    instance.enter(&code).await
 }
 
 /// The answer to following the entry of `token` with `query`.
@@ -44,7 +40,7 @@ async fn entry_token(instance: &Instance, code: &str) -> String {
 
 /// platform/admission#Code accepted
 /// platform/admission#Organisation of the examination
-/// platform/results#Told before the release
+/// platform/results-release#Told before the release
 #[tokio::test]
 async fn an_access_code_accepted_makes_the_entry_wait_and_gives_an_entry_token() {
     let (instance, _, _, entries) = published_entries(KERNEL, 1).await;
@@ -110,11 +106,7 @@ async fn an_entry_names_the_interface_languages_of_its_pnp_document_in_order() {
     let session = instance
         .staff_session(organization, "rina@example.org", &[Role::Invigilator])
         .await;
-    let listed: Value = instance
-        .with_session(Method::GET, "/v1/candidate-records", &session)
-        .send_checked()
-        .await
-        .json();
+    let listed: Value = instance.get("/v1/candidate-records", &session).await.json();
     let record = listed["data"][0]["id"]
         .as_str()
         .expect("the candidate record");
@@ -175,18 +167,6 @@ async fn an_entry_token_lists_neither_examinations_nor_the_entries_of_its_own() 
     }
 }
 
-/// platform/admission#Wait longer than allowed
-#[tokio::test]
-async fn a_wait_of_56_seconds_is_refused_naming_wait() {
-    let (instance, _, _, entries) = published_entries(KERNEL, 1).await;
-    let (_, code) = entries[0].clone();
-    let token = entry_token(&instance, &code).await;
-    let refused = follow(&instance, &token, "?seen=waiting&wait=56").await;
-    assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
-    let problem: Value = refused.json();
-    assert_eq!(problem["errors"][0]["field"], "wait");
-}
-
 #[tokio::test]
 async fn a_waiting_request_returns_at_once_for_a_state_it_has_not_seen() {
     let (instance, _, _, entries) = published_entries(KERNEL, 1).await;
@@ -211,35 +191,6 @@ async fn a_waiting_request_returns_the_state_unchanged_once_its_wait_elapses() {
         .json();
     assert_eq!(followed["state"], "waiting");
     assert!(started.elapsed() >= Duration::from_secs(1));
-}
-
-/// A change committed and notified by another instance wakes the request
-/// waiting for it, which reads the entry again.
-#[tokio::test]
-async fn a_change_another_instance_notifies_wakes_the_waiting_request() {
-    let (instance, _, _, entries) = published_entries(KERNEL, 1).await;
-    let (entry, code) = entries[0].clone();
-    let token = entry_token(&instance, &code).await;
-    let started = Instant::now();
-    let waiting = follow(&instance, &token, "?seen=waiting&wait=30");
-    let other_instance = async {
-        tokio::time::sleep(Duration::from_millis(500)).await;
-        // An admission asks a kernel, which this suite runs without.
-        sqlx::query("UPDATE entries SET state = 'admitted' WHERE entry_id = $1")
-            .bind(entry.uuid())
-            .execute(&instance.database.pool)
-            .await
-            .expect("the entry admitted");
-        sqlx::query("SELECT pg_notify('provatia_entry', $1)")
-            .bind(entry.uuid().to_string())
-            .execute(&instance.database.pool)
-            .await
-            .expect("the change notified");
-    };
-    let (followed, ()) = tokio::join!(waiting, other_instance);
-    let followed: Value = followed.json();
-    assert_eq!(followed["state"], "admitted");
-    assert!(started.elapsed() < Duration::from_secs(10));
 }
 
 /// A candidate's change is no request of a staff session, a platform

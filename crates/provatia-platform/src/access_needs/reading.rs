@@ -22,9 +22,9 @@ pub(crate) struct OtherNeeds {
     /// setting after its support's and a slash, as
     /// `text-appearance/font-color`, and an element of another namespace as
     /// `ext:` and its name.
-    pub stated: Vec<String>,
+    pub(crate) stated: Vec<String>,
     /// The supports it prohibits, by the names of their elements.
-    pub prohibited: Vec<String>,
+    pub(crate) prohibited: Vec<String>,
 }
 
 /// The access needs the stored PNP document `text` states, and what it

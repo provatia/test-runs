@@ -422,7 +422,7 @@ async fn every_table(instance: &Instance) -> Vec<String> {
     .expect("the rows")
 }
 
-/// platform/staff#Staff member listed after an invitation
+/// platform/sign-in#Staff member listed after an invitation
 #[tokio::test]
 async fn no_answer_log_record_or_row_holds_a_staff_members_secret_but_the_answer_that_discloses_it()
 {
@@ -468,12 +468,7 @@ async fn no_row_holds_the_secret_of_a_platform_credential_or_an_entry_token() {
     let issued: Value = instance
         .platform_credential(&administrator, &["examinations:read"])
         .await;
-    let entered: Value = instance
-        .request(Method::POST, "/v1/entry")
-        .json(&json!({ "access_code": entries[0].1 }))
-        .send_checked()
-        .await
-        .json();
+    let entered: Value = instance.enter(&entries[0].1).await.json();
 
     let tables = every_table(&instance).await;
 

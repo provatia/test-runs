@@ -23,7 +23,7 @@ provatia_api::named_values! {
     /// A support the player gives in an attempt of the platform, by the name
     /// of its element in a PNP document.
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-    pub enum Need(
+    pub(crate) enum Need(
         "a support the player gives",
         "A support the player gives a candidate, by the name of its element in a PNP document."
     ) {
@@ -85,18 +85,18 @@ impl Need {
 
 /// A support, with the one setting it takes, if it takes one.
 #[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
-pub struct SupportNeed {
+pub(crate) struct SupportNeed {
     /// The support.
-    pub support: Need,
+    pub(crate) support: Need,
     /// Of `text-appearance`, the size of the text in points, where 12 is the
     /// size without it.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false, exclusive_minimum = 0)]
-    pub font_size: Option<f64>,
+    pub(crate) font_size: Option<f64>,
     /// Of `magnification`, how many times as large everything is.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false, exclusive_minimum = 0)]
-    pub zoom: Option<f64>,
+    pub(crate) zoom: Option<f64>,
     /// Of `keyword-translation` and `sign-language`, the language, as a
     /// BCP 47 tag.
     #[serde(
@@ -104,7 +104,7 @@ pub struct SupportNeed {
         serialize_with = "optional_tag"
     )]
     #[schema(value_type = String, required = false, nullable = false)]
-    pub language: Option<Language>,
+    pub(crate) language: Option<Language>,
 }
 
 impl SupportNeed {
@@ -145,19 +145,19 @@ pub(crate) struct AccessNeeds {
     /// The additional testing time, absent for none.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
-    pub more_time: Option<MoreTime>,
+    pub(crate) more_time: Option<MoreTime>,
     /// Whether the candidate may take breaks.
-    pub breaks: bool,
+    pub(crate) breaks: bool,
     /// The languages of the interface, as BCP 47 tags, the first the player
     /// has being the one it shows.
     #[serde(serialize_with = "tags")]
     #[schema(value_type = Vec<String>, max_items = 20)]
-    pub interface_languages: Vec<Language>,
+    pub(crate) interface_languages: Vec<Language>,
     /// The supports that are on from the start, none of them among those
     /// offered.
-    pub active: Vec<SupportNeed>,
+    pub(crate) active: Vec<SupportNeed>,
     /// The supports the candidate may turn on.
-    pub offered: Vec<SupportNeed>,
+    pub(crate) offered: Vec<SupportNeed>,
 }
 
 /// Writes `languages` as their tags.

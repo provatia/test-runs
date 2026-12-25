@@ -6,7 +6,7 @@
 pub(crate) mod endpoints;
 pub mod erasures;
 pub mod groups;
-pub mod import;
+pub(crate) mod import;
 pub mod photos;
 
 use std::collections::{HashMap, HashSet};
@@ -20,10 +20,9 @@ use provatia_qti::pnp::{AdditionalTime, AdditionalTimeError, PnpDocument};
 use sqlx::{PgConnection, Postgres, QueryBuilder};
 use thiserror::Error;
 use time::OffsetDateTime;
-use uuid::Uuid;
 
 use crate::id::{CandidateRecordId, GroupId, OrganizationId, StaffMemberId};
-use crate::text::{TextError, cell};
+use crate::text::{CellError, cell};
 
 /// The characters a candidate's name holds at most.
 const MAX_NAME_CHARACTERS: usize = 200;
@@ -33,7 +32,7 @@ const MAX_REFERENCE_CHARACTERS: usize = 100;
 const CANDIDATE_BYTES: usize = 16;
 /// The bytes of UTF-8 a PNP document holds at most, the kernel's bound
 /// (`docs/kernel-api/accommodations.md`).
-pub const MAX_PNP_DOCUMENT_BYTES: usize = 65_536;
+pub(crate) const MAX_PNP_DOCUMENT_BYTES: usize = 65_536;
 
 /// A candidate's name: 1 to 200 characters, none a control character,
 /// which an exported file writes in a cell, so not starting as a formula.
@@ -42,14 +41,13 @@ pub struct CandidateName(String);
 
 impl CandidateName {
     /// The name's text.
-    #[must_use]
-    pub fn as_str(&self) -> &str {
+    pub(crate) fn as_str(&self) -> &str {
         &self.0
     }
 }
 
 impl FromStr for CandidateName {
-    type Err = TextError;
+    type Err = CellError;
 
     fn from_str(name: &str) -> Result<Self, Self::Err> {
         cell(name, MAX_NAME_CHARACTERS).map(Self)
@@ -64,14 +62,13 @@ pub struct CandidateReference(String);
 
 impl CandidateReference {
     /// The reference's text.
-    #[must_use]
-    pub fn as_str(&self) -> &str {
+    pub(crate) fn as_str(&self) -> &str {
         &self.0
     }
 }
 
 impl FromStr for CandidateReference {
-    type Err = TextError;
+    type Err = CellError;
 
     fn from_str(reference: &str) -> Result<Self, Self::Err> {
         cell(reference, MAX_REFERENCE_CHARACTERS).map(Self)
@@ -92,21 +89,20 @@ impl PnpDocumentText {
     /// Returns each violation of the profile, with its place, and refuses
     /// additional testing time that adds none, with which the kernel
     /// starts no attempt.
-    pub fn read(text: String) -> Result<Self, PnpDocumentError> {
+    pub(crate) fn read(text: String) -> Result<Self, PnpDocumentError> {
         AdditionalTime::declared(&PnpDocument::read(&text)?)?;
         Ok(Self(text))
     }
 
     /// The document's text.
-    #[must_use]
-    pub fn as_str(&self) -> &str {
+    pub(crate) fn as_str(&self) -> &str {
         &self.0
     }
 }
 
 /// Why a text is no PNP document an attempt can start with.
 #[derive(Debug, Error)]
-pub enum PnpDocumentError {
+pub(crate) enum PnpDocumentError {
     /// It violates the profile.
     #[error(transparent)]
     Profile(#[from] DocumentError),
@@ -117,41 +113,27 @@ pub enum PnpDocumentError {
 
 /// A candidate record, without its PNP document, which
 /// [`load_pnp_documents`] reads where it is needed.
-#[derive(Debug)]
+#[derive(Debug, sqlx::FromRow)]
 pub struct CandidateRecord {
     /// Its identifier.
+    #[sqlx(rename = "candidate_record_id")]
     pub id: CandidateRecordId,
     /// The candidate's name.
-    pub name: String,
+    pub(crate) name: String,
     /// The candidate's reference.
-    pub reference: String,
+    pub(crate) reference: String,
     /// The candidate identifier of the candidate's attempts in the kernel.
-    pub candidate: CandidateId,
+    #[sqlx(try_from = "String")]
+    pub(crate) candidate: CandidateId,
     /// When it was created.
-    pub created_at: OffsetDateTime,
+    pub(crate) created_at: OffsetDateTime,
 }
 
-/// The columns of a candidate record, as [`CandidateRecord::from`] reads
-/// them.
-type Row = (Uuid, String, String, String, OffsetDateTime);
-
-/// The columns [`Row`] holds, in its order.
+/// The columns of a [`CandidateRecord`].
 macro_rules! candidate_record_columns {
     () => {
         "candidate_record_id, name, reference, candidate, created_at"
     };
-}
-
-impl From<Row> for CandidateRecord {
-    fn from((id, name, reference, candidate, created_at): Row) -> Self {
-        Self {
-            id: CandidateRecordId::from(id),
-            name,
-            reference,
-            candidate: CandidateId::from(candidate),
-            created_at,
-        }
-    }
 }
 
 /// A candidate record to create.
@@ -197,14 +179,14 @@ pub async fn insert(
 /// # Panics
 ///
 /// As [`insert`].
-pub async fn insert_each(
+pub(crate) async fn insert_each(
     transaction: &mut PgConnection,
     organization: OrganizationId,
     records: &[NewCandidateRecord<'_>],
 ) -> Result<Vec<CandidateRecord>, StorageError> {
-    let ids: Vec<Uuid> = records
+    let ids: Vec<CandidateRecordId> = records
         .iter()
-        .map(|_| CandidateRecordId::generate().uuid())
+        .map(|_| CandidateRecordId::generate())
         .collect();
     let names: Vec<&str> = records.iter().map(|record| record.name.as_str()).collect();
     let references: Vec<&str> = records
@@ -216,7 +198,7 @@ pub async fn insert_each(
         .iter()
         .map(|record| record.pnp_document.map(PnpDocumentText::as_str))
         .collect();
-    let rows: Vec<Row> = sqlx::query_as(concat!(
+    Ok(sqlx::query_as(concat!(
         "INSERT INTO candidate_records
            (organization_id, candidate_record_id, name, reference, candidate, pnp_document)
          SELECT $1, * FROM unnest($2::uuid[], $3::text[], $4::text[], $5::text[], $6::text[])
@@ -225,51 +207,41 @@ pub async fn insert_each(
          RETURNING ",
         candidate_record_columns!()
     ))
-    .bind(organization.uuid())
+    .bind(organization)
     .bind(&ids)
     .bind(&names)
     .bind(&references)
     .bind(&identifiers)
     .bind(&pnp_documents)
     .fetch_all(transaction)
-    .await?;
-    Ok(rows.into_iter().map(CandidateRecord::from).collect())
+    .await?)
 }
 
 /// The candidate record `record`, of the organisation `transaction` acts
 /// for, if it has one.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn load(
+pub(crate) async fn load(
     transaction: &mut PgConnection,
     record: CandidateRecordId,
 ) -> Result<Option<CandidateRecord>, sqlx::Error> {
-    let row: Option<Row> = sqlx::query_as(concat!(
+    sqlx::query_as(concat!(
         "SELECT ",
         candidate_record_columns!(),
         " FROM candidate_records WHERE candidate_record_id = $1"
     ))
-    .bind(record.uuid())
+    .bind(record)
     .fetch_optional(transaction)
-    .await?;
-    Ok(row.map(CandidateRecord::from))
+    .await
 }
 
 /// Locks `record`, of the organisation `transaction` acts for, until the
 /// transaction ends against a change and a deletion, so that a change read
 /// before it is made is not overtaken by another.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn lock(
+pub(crate) async fn lock(
     transaction: &mut PgConnection,
     record: CandidateRecordId,
 ) -> Result<(), sqlx::Error> {
     sqlx::query("SELECT FROM candidate_records WHERE candidate_record_id = $1 FOR NO KEY UPDATE")
-        .bind(record.uuid())
+        .bind(record)
         .execute(transaction)
         .await?;
     Ok(())
@@ -279,15 +251,11 @@ pub async fn lock(
 /// one of `references`, locked until the transaction ends against a change
 /// and a deletion, and not against a new membership or entry, which refers
 /// to a record and leaves it as it is.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn lock_by_references(
+pub(crate) async fn lock_by_references(
     transaction: &mut PgConnection,
     references: &[&str],
 ) -> Result<Vec<CandidateRecord>, sqlx::Error> {
-    let rows: Vec<Row> = sqlx::query_as(concat!(
+    sqlx::query_as(concat!(
         "SELECT ",
         candidate_record_columns!(),
         " FROM candidate_records WHERE reference = ANY($1)
@@ -295,21 +263,16 @@ pub async fn lock_by_references(
     ))
     .bind(references)
     .fetch_all(transaction)
-    .await?;
-    Ok(rows.into_iter().map(CandidateRecord::from).collect())
+    .await
 }
 
 /// Gives each candidate record of `names`, of the organisation
 /// `transaction` acts for, the name beside it.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn update_names(
+pub(crate) async fn update_names(
     transaction: &mut PgConnection,
     names: &[(CandidateRecordId, &CandidateName)],
 ) -> Result<(), sqlx::Error> {
-    let records: Vec<Uuid> = names.iter().map(|(record, _)| record.uuid()).collect();
+    let records: Vec<CandidateRecordId> = names.iter().map(|(record, _)| *record).collect();
     let names: Vec<&str> = names.iter().map(|(_, name)| name.as_str()).collect();
     sqlx::query(
         "UPDATE candidate_records SET name = given.name
@@ -331,7 +294,7 @@ pub async fn update_names(
 ///
 /// Refuses a reference another candidate record of the organisation has,
 /// and returns the database's error.
-pub async fn update_name_and_reference(
+pub(crate) async fn update_name_and_reference(
     transaction: &mut PgConnection,
     record: CandidateRecordId,
     name: Option<&CandidateName>,
@@ -346,7 +309,7 @@ pub async fn update_name_and_reference(
          WHERE candidate_record_id = $1
            AND (name, reference) IS DISTINCT FROM (coalesce($2, name), coalesce($3, reference))",
     )
-    .bind(record.uuid())
+    .bind(record)
     .bind(name.map(CandidateName::as_str))
     .bind(reference.map(CandidateReference::as_str))
     .execute(transaction)
@@ -356,47 +319,34 @@ pub async fn update_name_and_reference(
 
 /// The PNP document of each candidate record of `records`, of the
 /// organisation `transaction` acts for, that holds one.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn load_pnp_documents(
+pub(crate) async fn load_pnp_documents(
     transaction: &mut PgConnection,
     records: &[CandidateRecordId],
 ) -> Result<HashMap<CandidateRecordId, String>, sqlx::Error> {
-    let records: Vec<Uuid> = records.iter().map(|record| record.uuid()).collect();
-    let rows: Vec<(Uuid, String)> = sqlx::query_as(
+    let rows: Vec<(CandidateRecordId, String)> = sqlx::query_as(
         "SELECT candidate_record_id, pnp_document FROM candidate_records
          WHERE candidate_record_id = ANY($1) AND pnp_document IS NOT NULL",
     )
-    .bind(&records)
+    .bind(records)
     .fetch_all(transaction)
     .await?;
-    Ok(rows
-        .into_iter()
-        .map(|(record, pnp_document)| (CandidateRecordId::from(record), pnp_document))
-        .collect())
+    Ok(rows.into_iter().collect())
 }
 
 /// Those of `records`, of the organisation `transaction` acts for, that hold
 /// a PNP document, which is not read.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn list_with_pnp_document(
+pub(crate) async fn list_with_pnp_document(
     transaction: &mut PgConnection,
     records: &[CandidateRecordId],
 ) -> Result<HashSet<CandidateRecordId>, sqlx::Error> {
-    let records: Vec<Uuid> = records.iter().map(|record| record.uuid()).collect();
-    let rows: Vec<Uuid> = sqlx::query_scalar(
+    let held: Vec<_> = sqlx::query_scalar(
         "SELECT candidate_record_id FROM candidate_records
          WHERE candidate_record_id = ANY($1) AND pnp_document IS NOT NULL",
     )
-    .bind(&records)
+    .bind(records)
     .fetch_all(transaction)
     .await?;
-    Ok(rows.into_iter().map(CandidateRecordId::from).collect())
+    Ok(held.into_iter().collect())
 }
 
 /// The candidate record `record`, of the organisation `transaction` acts
@@ -406,23 +356,32 @@ pub async fn list_with_pnp_document(
 /// # Errors
 ///
 /// Returns the database's error, or a stored document that does not read.
-pub async fn load_with_interface_languages(
+pub(crate) async fn load_with_interface_languages(
     transaction: &mut PgConnection,
     record: CandidateRecordId,
 ) -> Result<Option<(CandidateRecord, Vec<String>)>, sqlx::Error> {
-    let row: Option<(Uuid, String, String, String, OffsetDateTime, Option<String>)> =
-        sqlx::query_as(concat!(
-            "SELECT ",
-            candidate_record_columns!(),
-            ", pnp_document FROM candidate_records WHERE candidate_record_id = $1"
-        ))
-        .bind(record.uuid())
-        .fetch_optional(transaction)
-        .await?;
-    let Some((id, name, reference, candidate, created_at, document)) = row else {
+    #[derive(sqlx::FromRow)]
+    struct WithDocument {
+        #[sqlx(flatten)]
+        record: CandidateRecord,
+        pnp_document: Option<String>,
+    }
+    let held: Option<WithDocument> = sqlx::query_as(concat!(
+        "SELECT ",
+        candidate_record_columns!(),
+        ", pnp_document FROM candidate_records WHERE candidate_record_id = $1"
+    ))
+    .bind(record)
+    .fetch_optional(transaction)
+    .await?;
+    let Some(WithDocument {
+        record,
+        pnp_document,
+    }) = held
+    else {
         return Ok(None);
     };
-    let languages = match document {
+    let languages = match pnp_document {
         Some(document) => PnpDocument::read(&document)
             .map_err(|error| sqlx::Error::Decode(Box::new(error)))?
             .interface_languages()
@@ -430,18 +389,13 @@ pub async fn load_with_interface_languages(
             .collect(),
         None => Vec::new(),
     };
-    let record = CandidateRecord::from((id, name, reference, candidate, created_at));
     Ok(Some((record, languages)))
 }
 
 /// Gives the candidate record `record`, of the organisation `transaction`
 /// acts for, `pnp_document`, or none, and returns whether that changed it:
 /// not when the record does not exist or is as given.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn update_pnp_document(
+pub(crate) async fn update_pnp_document(
     transaction: &mut PgConnection,
     record: CandidateRecordId,
     pnp_document: Option<&PnpDocumentText>,
@@ -450,7 +404,7 @@ pub async fn update_pnp_document(
         "UPDATE candidate_records SET pnp_document = $2
          WHERE candidate_record_id = $1 AND pnp_document IS DISTINCT FROM $2",
     )
-    .bind(record.uuid())
+    .bind(record)
     .bind(pnp_document.map(PnpDocumentText::as_str))
     .execute(transaction)
     .await?;
@@ -459,40 +413,31 @@ pub async fn update_pnp_document(
 
 /// Those of `records` that the organisation `transaction` acts for holds,
 /// each locked against its erasure until the transaction ends.
-///
-/// # Errors
-///
-/// Returns the database's error.
 pub(crate) async fn lock_held(
     transaction: &mut PgConnection,
     records: &[CandidateRecordId],
 ) -> Result<HashSet<CandidateRecordId>, sqlx::Error> {
-    let records: Vec<Uuid> = records.iter().map(|record| record.uuid()).collect();
-    let held: Vec<Uuid> = sqlx::query_scalar(
+    let held: Vec<_> = sqlx::query_scalar(
         "SELECT candidate_record_id FROM candidate_records
          WHERE candidate_record_id = ANY($1) FOR KEY SHARE",
     )
-    .bind(&records)
+    .bind(records)
     .fetch_all(transaction)
     .await?;
-    Ok(held.into_iter().map(CandidateRecordId::from).collect())
+    Ok(held.into_iter().collect())
 }
 
 /// Deletes the candidate record `record`, of the organisation `transaction`
 /// acts for, with its group memberships, its entries, and all they hold,
 /// and returns its candidate identifier, if it exists.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn delete(
+pub(crate) async fn delete(
     transaction: &mut PgConnection,
     record: CandidateRecordId,
 ) -> Result<Option<CandidateId>, sqlx::Error> {
     let candidate: Option<String> = sqlx::query_scalar(
         "DELETE FROM candidate_records WHERE candidate_record_id = $1 RETURNING candidate",
     )
-    .bind(record.uuid())
+    .bind(record)
     .fetch_optional(transaction)
     .await?;
     Ok(candidate.map(CandidateId::from))
@@ -509,7 +454,6 @@ pub async fn delete_left(
     transaction: &mut PgConnection,
     records: &[CandidateRecordId],
 ) -> Result<Vec<(CandidateRecordId, CandidateId)>, sqlx::Error> {
-    let records: Vec<Uuid> = records.iter().map(|record| record.uuid()).collect();
     // Locked before they are looked at: an entry or a membership another
     // transaction adds is then stored, and seen by the deletion, or refused
     // once its record is gone.
@@ -517,10 +461,10 @@ pub async fn delete_left(
         "SELECT FROM candidate_records WHERE candidate_record_id = ANY($1)
          ORDER BY candidate_record_id FOR UPDATE",
     )
-    .bind(&records)
+    .bind(records)
     .execute(&mut *transaction)
     .await?;
-    let deleted: Vec<(Uuid, String)> = sqlx::query_as(
+    let deleted: Vec<(CandidateRecordId, String)> = sqlx::query_as(
         "DELETE FROM candidate_records AS record
          WHERE candidate_record_id = ANY($1)
              AND NOT EXISTS (SELECT FROM entries
@@ -529,42 +473,36 @@ pub async fn delete_left(
                              WHERE candidate_record_id = record.candidate_record_id)
          RETURNING candidate_record_id, candidate",
     )
-    .bind(&records)
+    .bind(records)
     .fetch_all(transaction)
     .await?;
     Ok(deleted
         .into_iter()
-        .map(|(record, candidate)| {
-            (
-                CandidateRecordId::from(record),
-                CandidateId::from(candidate),
-            )
-        })
+        .map(|(record, candidate)| (record, CandidateId::from(candidate)))
         .collect())
 }
 
 /// Which candidate records a list holds.
 #[derive(Debug, Clone, Copy, Default)]
-pub struct CandidateQuery<'a> {
+pub(crate) struct CandidateQuery<'a> {
     /// Only these candidate records, if given.
-    pub records: Option<&'a [CandidateRecordId]>,
+    pub(crate) records: Option<&'a [CandidateRecordId]>,
     /// Only the members of this group, if given.
-    pub group: Option<GroupId>,
+    pub(crate) group: Option<GroupId>,
     /// Only the candidate records whose name or reference starts with this
     /// text, compared without regard to case, if given.
-    pub starting: Option<&'a str>,
+    pub(crate) starting: Option<&'a str>,
     /// Only the candidate records this staff member reads within their
-    /// assignments, if given (`specs/platform/access` "Lists within the
+    /// assignments, if given (`specs/platform/assignments` "Lists within the
     /// assignments").
-    pub within_assignments_of: Option<StaffMemberId>,
+    pub(crate) within_assignments_of: Option<StaffMemberId>,
     /// The page, or every record when `None`.
-    pub page: Option<PageRequest>,
+    pub(crate) page: Option<PageRequest>,
 }
 
 impl<'a> CandidateQuery<'a> {
     /// The candidate records `records`.
-    #[must_use]
-    pub fn of(records: &'a [CandidateRecordId]) -> Self {
+    pub(crate) fn of(records: &'a [CandidateRecordId]) -> Self {
         Self {
             records: Some(records),
             ..Self::default()
@@ -576,11 +514,7 @@ impl<'a> CandidateQuery<'a> {
 /// `query` asks for, in order of identifier; with a page, one more than the
 /// page holds when another follows. The statement holds the conditions given
 /// alone, so that its plan is one for them.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn list(
+pub(crate) async fn list(
     transaction: &mut PgConnection,
     query: &CandidateQuery<'_>,
 ) -> Result<Vec<CandidateRecord>, sqlx::Error> {
@@ -598,7 +532,7 @@ pub async fn list(
                  JOIN group_members AS member USING (organization_id, candidate_record_id)
                  WHERE member.group_id = ",
             )
-            .push_bind(group.uuid());
+            .push_bind(group);
         push_conditions(&mut statement, query, "record");
     } else {
         statement.push("candidate_records AS record WHERE true");
@@ -606,8 +540,7 @@ pub async fn list(
     }
     statement.push(" ORDER BY candidate_record_id");
     push_limit(&mut statement, query);
-    let rows: Vec<Row> = statement.build_query_as().fetch_all(transaction).await?;
-    Ok(rows.into_iter().map(CandidateRecord::from).collect())
+    statement.build_query_as().fetch_all(transaction).await
 }
 
 /// The candidate records of `query` that the staff member `staff_member`
@@ -667,7 +600,7 @@ fn push_within_assignments(
                   WHERE candidate_record_id = covered.candidate_record_id LIMIT 1) AS record
                  WHERE assignment.staff_member_id = "
             ))
-            .push_bind(staff_member.uuid())
+            .push_bind(staff_member)
             .push(" AND ")
             .push(assignment)
             .push(")");
@@ -684,7 +617,6 @@ fn push_conditions(
     of: &'static str,
 ) {
     if let Some(records) = query.records {
-        let records: Vec<Uuid> = records.iter().map(|record| record.uuid()).collect();
         statement
             .push(" AND ")
             .push(of)
@@ -700,7 +632,7 @@ fn push_conditions(
                 ".candidate_record_id IN (SELECT candidate_record_id FROM group_members
                  WHERE group_id = ",
             )
-            .push_bind(group.uuid())
+            .push_bind(group)
             .push(")");
     }
     if let Some(starting) = query.starting {
@@ -790,11 +722,13 @@ fn random_candidate() -> String {
 
 #[cfg(test)]
 mod tests {
+    use provatia_api::text::TextError;
+
     use super::*;
 
     /// The refusal of text longer than `max_characters`, or of none.
-    fn length(max_characters: usize) -> TextError {
-        TextError::Length { max_characters }
+    fn length(max_characters: usize) -> CellError {
+        TextError::Length { max_characters }.into()
     }
 
     #[test]

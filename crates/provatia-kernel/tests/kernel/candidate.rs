@@ -18,8 +18,7 @@ use crate::support::documents::{
     section, section_ref, stimulus, templated_item, test, timed_planets,
 };
 use crate::support::{
-    CandidateAttempt, ORIGIN, ObservedKernel, SCOPES, Tenant, TenantClient, attempt_uuid, choice,
-    image_source,
+    CandidateAttempt, ORIGIN, ObservedKernel, SCOPES, Tenant, attempt_uuid, choice, image_source,
 };
 
 /// The counter of the test contents an instance builds, each with the
@@ -136,28 +135,6 @@ fn built(exports: &[Bytes]) -> Option<i64> {
             _ => None,
         })
         .max()
-}
-
-/// Creates `documents`, each a collection, a path, and a QTI document, in
-/// order in the root `root` of `client`'s tenant, and returns the
-/// identifier of the last.
-async fn post_documents(
-    client: &TenantClient,
-    root: &str,
-    documents: impl IntoIterator<Item = (&str, &str, String)>,
-) -> String {
-    let mut created = Value::Null;
-    for (collection, path, document) in documents {
-        let response = client
-            .post_document(collection, root, path, &document, None)
-            .await;
-        assert_eq!(response.status, StatusCode::CREATED, "{}", response.text());
-        created = response.json();
-    }
-    created["id"]
-        .as_str()
-        .expect("the content has an identifier")
-        .to_owned()
 }
 
 /// kernel/candidate-session#Retrieving an item
@@ -444,7 +421,7 @@ async fn a_second_retrieval_of_an_item_version_does_not_recompute_its_candidate_
     );
 }
 
-/// kernel/api-conventions#Player embedded on another origin
+/// services/api-conventions#Player embedded on another origin
 #[tokio::test]
 async fn a_page_on_another_origin_may_call_a_candidate_endpoint_and_read_when_to_repeat_it() {
     let attempt = CandidateAttempt::start().await;
@@ -491,18 +468,12 @@ async fn an_item_presenting_a_stimulus_in_a_section_with_a_rubric_carries_both()
         let client = &tenant.client;
         root = client.create_root().await;
         let documents = [
+            ("stimuli/passage.xml", stimulus("passage", "The red planet")),
             (
-                "/v1/stimuli",
-                "stimuli/passage.xml",
-                stimulus("passage", "The red planet"),
-            ),
-            (
-                "/v1/items",
                 "items/q1.xml",
                 item("q1", "Red planet", Some("../stimuli/passage.xml")),
             ),
             (
-                "/v1/tests",
                 "test.xml",
                 test(
                     "planets",
@@ -519,7 +490,7 @@ async fn an_item_presenting_a_stimulus_in_a_section_with_a_rubric_carries_both()
                 ),
             ),
         ];
-        post_documents(client, &root, documents).await
+        client.create_each(&root, documents).await[2].clone()
     })
     .await;
     let view = attempt.item().await.json();
@@ -557,9 +528,8 @@ async fn an_item_of_a_section_document_carries_the_rubric_blocks_of_the_test_and
         let client = &tenant.client;
         root = client.create_root().await;
         let documents = [
-            ("/v1/items", "items/q1.xml", item("q1", "Red planet", None)),
+            ("items/q1.xml", item("q1", "Red planet", None)),
             (
-                "/v1/sections",
                 "sections/moons.xml",
                 section(
                     "moons",
@@ -574,7 +544,6 @@ async fn an_item_of_a_section_document_carries_the_rubric_blocks_of_the_test_and
                 ),
             ),
             (
-                "/v1/tests",
                 "test.xml",
                 test(
                     "planets",
@@ -588,7 +557,7 @@ async fn an_item_of_a_section_document_carries_the_rubric_blocks_of_the_test_and
                 ),
             ),
         ];
-        post_documents(client, &root, documents).await
+        client.create_each(&root, documents).await[2].clone()
     })
     .await;
     let view = attempt.item().await.json();

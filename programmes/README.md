@@ -26,7 +26,7 @@ flowchart LR
 | `cargo run --package provatia-programmes -- write-simulations <directory> [<programme>...]` | Writes the [reference simulation](#reference-simulation) of each programme named, such as `skd-cpns`, or of all, to the directory of its name in `<directory>` | The same |
 | `cargo run --package provatia-programmes -- run -- target/debug/provatia-runtime-adapter` | Writes each reference simulation, and runs every [script](#runs-and-verdicts) on it through the adapter given after `--`, after `cargo build --workspace`, and prints the verdict on each; with `--browser <directory>`, judges the runs in a browser whose results the directory holds too, and without it does not judge `unmet` a verdict that names one, which may be the run that fails | A verdict that its runs do not bear out |
 | `pnpm test-with-kernel tools/end-to-end/simulations` | Takes each reference simulation as a candidate through the assessment platform, then runs every script and judges every verdict: the [suite `simulations`](../tools/end-to-end/README.md#simulations), which CI runs | A verdict that its runs do not bear out |
-| `conformance/validate-documents.sh <directory> crates/provatia-platform/src/content/test_templates/written` | Validates the reference simulations written to `<directory>`, and the test templates, against the XSDs, as CI does | A document does not validate |
+| `conformance/validate-documents.sh <directory> crates/provatia-authoring/src/templates/written` | Validates the reference simulations written to `<directory>`, and the test templates, against the XSDs, as CI does | A document does not validate |
 | `cargo test --package provatia-programmes` | Tests each rule of the check, the writer, the agreement of verdicts with runs, what staff write themselves and what a template brings, and the matrix, on sheets the tests hold, and takes each [template filled](#test-templates) with the questions of its reference simulation | |
 
 ## Taking a reference simulation
@@ -246,7 +246,7 @@ A question that plays a recording begins with a media interaction that starts it
 
 ## Test templates
 
-A test template is the test of a testing programme without its questions, which an author fills with their own (`specs/platform/test-templates`). `write` writes the templates to `crates/provatia-platform/src/content/test_templates/written/`, from which the assessment platform takes them: `<id>.xml`, the test of each; `templates.json`, what an author reads of them; `instructions.xml`, the page of instructions that they hold; and `mod.rs`, which takes all of it in.
+A test template is the test of a testing programme without its questions, which an author fills with their own (`specs/platform/test-templates`). `write` writes the templates to `crates/provatia-authoring/src/templates/written/`, from which the assessment platform takes them: `<id>.xml`, the test of each; `templates.json`, what an author reads of them; `instructions.xml`, the page of instructions that they hold; and `mod.rs`, which takes all of it in.
 
 `templates.json` here holds:
 

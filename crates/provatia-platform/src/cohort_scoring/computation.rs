@@ -4,11 +4,12 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
+use provatia_authoring::{CohortScore, Method};
 use provatia_kernel_client::{AttemptId, AttemptResult, QtiValue, ScoredItem};
 use time::OffsetDateTime;
 
-use super::estimates::{self, AnsweredItem};
-use super::settings::{CohortScore, Method, Structure};
+use super::estimates::{self, AnsweredItem, Scale};
+use super::settings::Structure;
 use crate::decimals::settled;
 use crate::id::EntryId;
 
@@ -18,7 +19,7 @@ const SCORE: &str = "SCORE";
 provatia_api::named_values! {
     /// Why a computation of cohort scores wrote no score.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    pub enum Refusal(
+    pub(crate) enum Refusal(
         "a refusal of cohort scores",
         "Why a computation of an examination's cohort scores wrote no score."
     ) {
@@ -40,11 +41,11 @@ provatia_api::named_values! {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Refused {
     /// Why.
-    pub refusal: Refusal,
+    pub(crate) refusal: Refusal,
     /// The item, by its identifier in the test, that it names.
-    pub item: Option<String>,
+    pub(crate) item: Option<String>,
     /// The attempt that it names.
-    pub attempt: Option<AttemptId>,
+    pub(crate) attempt: Option<AttemptId>,
 }
 
 impl Refused {
@@ -81,18 +82,18 @@ pub struct Completed {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Written<'a> {
     /// The attempt.
-    pub attempt: &'a AttemptId,
+    pub(crate) attempt: &'a AttemptId,
     /// The revision its result is at.
-    pub revision: u32,
+    pub(crate) revision: u32,
     /// The test outcome.
-    pub outcome: &'a str,
+    pub(crate) outcome: &'a str,
     /// The value, or `None` for NULL, which settles the outcome of an
     /// attempt the score does not cover.
     pub value: Option<f64>,
 }
 
 /// The bounds an outcome declares, its normal minimum and maximum.
-pub type Bounds = (Option<f64>, Option<f64>);
+pub(crate) type Bounds = (Option<f64>, Option<f64>);
 
 /// The scores `scores` write to `attempts`, those of each score within the
 /// bounds its target declares in `bounds`, at its position, and NULL to
@@ -229,7 +230,7 @@ fn standardised(score: &CohortScore, covered: &[&Completed]) -> Result<Vec<f64>,
             .or_insert(started);
     }
     let cohort: Vec<f64> = last.values().map(|(_, value)| *value).collect();
-    let scale = score.scale();
+    let scale = Scale::from(score);
     Ok(match estimates::mean_and_deviation(&cohort) {
         Some((mean, deviation)) => raw
             .into_iter()
@@ -262,7 +263,7 @@ fn abilities(
                     parameters(item, (discrimination.as_str(), difficulty.as_str())).transpose()
                 })
                 .collect::<Result<Vec<AnsweredItem>, Refused>>()?;
-            Ok(score.scale().at(estimates::ability(&items)))
+            Ok(Scale::from(score).at(estimates::ability(&items)))
         })
         .collect()
 }
@@ -301,7 +302,6 @@ mod tests {
     use provatia_kernel_client::QtiIdentifier;
 
     use super::*;
-    use crate::cohort_scoring::settings;
 
     fn float(value: f64) -> Value {
         json!({ "base": { "float": value } })
@@ -338,7 +338,7 @@ mod tests {
     }
 
     fn score(settings: &Value) -> CohortScore {
-        settings::from_database(json!([settings])).remove(0)
+        serde_json::from_value(settings.clone()).expect("a cohort score")
     }
 
     fn standardised_score() -> CohortScore {
@@ -622,7 +622,7 @@ mod tests {
         }]);
         assert_eq!(
             values(&written),
-            some(&[ability_score(None).scale().at(alone)])
+            some(&[Scale::from(&ability_score(None)).at(alone)])
         );
     }
 
@@ -641,7 +641,7 @@ mod tests {
         }]);
         assert_eq!(
             values(&written),
-            some(&[ability_score(None).scale().at(wrong)])
+            some(&[Scale::from(&ability_score(None)).at(wrong)])
         );
     }
 

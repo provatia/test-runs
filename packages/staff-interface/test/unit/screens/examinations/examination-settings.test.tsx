@@ -814,7 +814,7 @@ test("the settings of a draft in Safe Exam Browser offer its quit password to a 
   expect(other.textContent).not.toContain(show);
 });
 
-/** platform/examinations#Schedule of a part the test does not hold */
+/** platform/attempt-settings#Schedule of a part the test does not hold */
 test("the times of each test part are entered by part, and a refusal is shown at the part and the time it names", async () => {
   const sent: unknown[] = [];
   const fetching = vi

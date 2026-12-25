@@ -1,0 +1,164 @@
+# platform/ranks Specification
+
+## Purpose
+
+Defines the ranks of an examination's entries by their outcomes, and the cut that a rank decides: what an examination states of them, when they are computed, and who reads them.
+
+## Requirements
+
+### Requirement: Rank of an examination
+An examination MAY state a `rank`: as `outcomes`, 1 to 5 outcome variables the test version declares at test level, of single cardinality and base type `integer` or `float`, in the order "Rank" compares them, and as `shown_to_candidates` whether its candidates read their rank, which SHALL be false where they read `nothing`. An examination that states none SHALL rank no entry.
+
+#### Scenario: Rank of SKD CPNS
+- **WHEN** an administrator states the rank by `SCORE`, `TKP`, `TIU`, and `TWK`, read by the candidates
+- **THEN** the examination is returned with that rank, in that order
+
+#### Scenario: Rank by a text outcome
+- **WHEN** an administrator states the rank by `LEVEL`, which the test declares of base type `identifier`
+- **THEN** the assessment platform refuses with 422, naming `/rank/outcomes/0`
+
+#### Scenario: Six outcomes of a rank
+- **WHEN** an administrator states the rank by six outcomes
+- **THEN** the assessment platform refuses with 422, naming `/rank/outcomes`
+
+#### Scenario: Rank read where candidates read nothing
+- **WHEN** an administrator states a rank read by the candidates of an examination whose candidates read `nothing`
+- **THEN** the assessment platform refuses with 422, naming `/rank/shown_to_candidates`
+
+### Requirement: Rank
+In an examination that states a rank, the assessment platform SHALL rank each entry that is not withdrawn by its last completed attempt that is not cancelled, once its result is `final` and no choice to cancel it is open: by the rank's first outcome, highest first, then by each next outcome in turn, a NULL value below every other. Entries equal in every outcome SHALL share a rank, and the next SHALL have the rank that counts them all, as 1, 2, 2, 4. Until then, the entry SHALL have no rank.
+
+#### Scenario: Tie broken by the next outcome
+- **WHEN** an examination ranks by `SCORE` and then `TKP`, and three final results hold `SCORE` 412, 398, and 398 with `TKP` 170, 165, and 172
+- **THEN** their entries have the ranks 1, 3, and 2, of 3 ranked
+
+#### Scenario: Tie in every outcome
+- **WHEN** an examination ranks by `SCORE` and then `TKP`, and four final results hold `SCORE` 400, 380, 380, and 350, the two of 380 with the same `TKP`
+- **THEN** their entries have the ranks 1, 2, 2, and 4
+
+#### Scenario: Withdrawn entry left out
+- **WHEN** an examination ranks by `SCORE`, and of three final results holding 412, 398, and 380 the entry of 398 is withdrawn
+- **THEN** the other two have the ranks 1 and 2, of 2 ranked
+
+#### Scenario: Result not yet final left unranked
+- **WHEN** an examination that ranks has 120 entries with a completed attempt, 1 of them awaiting a mark
+- **THEN** 119 entries are ranked, and the one awaiting a mark has no rank until its result is final
+
+#### Scenario: Last attempt awaiting a mark after a final one
+- **WHEN** an entry's first attempt is final with `SCORE` 400, and its second, completed later, awaits a mark
+- **THEN** the entry has no rank until the second attempt's result is final, and is then ranked by the second
+
+#### Scenario: Second attempt before its choice
+- **WHEN** an entry of an examination whose candidates may cancel a result, with an attempt limit of 2, has a first attempt kept with `SCORE` 400, and a second completed with `SCORE` 450 whose candidate has not chosen
+- **THEN** the entry has no rank until the choice is made, and is then ranked by 450 if the second is kept, or by 400 if it is cancelled
+
+### Requirement: Equal values of a rank
+"Rank" SHALL compare two values of an outcome rounded to 8 decimals, so that one score computed in two ways, which floating-point arithmetic may leave as two numbers, is equal.
+
+#### Scenario: One score computed in two ways
+- **WHEN** an examination ranks by `NILAI_AKHIR`, and two final results hold the same score as 4.2 and as 4.199999999999999
+- **THEN** their entries share a rank, and where that rank is the last within a cut, both are within it
+
+### Requirement: No rank of a terminated attempt
+An entry SHALL have no rank, and SHALL NOT be counted among the ranked, where a request of `specs/platform/invigilation` "Terminating an attempt" completed its last completed attempt, or one that only cancelled ones follow. No earlier attempt SHALL rank in its place, and a cancel of the terminated attempt's result SHALL change nothing. An attempt completed by a close or by a move SHALL be ranked as any other.
+
+#### Scenario: Entry terminated for misconduct
+- **WHEN** an examination ranks by `SCORE` with a cut of 1 place and the multiple 2, and an invigilator terminated the attempt of the first of four entries, which hold 420, 410, 400, and 390
+- **THEN** the first has no rank and is neither within the cut nor outside it, and the others have the ranks 1, 2, and 3, of 3 ranked, the first two of them within the cut
+
+#### Scenario: Terminated attempt after a final one
+- **WHEN** an entry's first attempt is final with `SCORE` 400, and an invigilator terminates its second, whose result its candidate then cancels
+- **THEN** the entry has no rank
+
+#### Scenario: Attempts ended by a close or a move
+- **WHEN** a close on request ends the attempt of one entry, a move that was undone completed that of another, and both results are final
+- **THEN** both entries are ranked
+
+#### Scenario: Termination the kernel refused
+- **WHEN** a candidate ends their attempt as an invigilator asks to terminate it, and the kernel refuses the termination
+- **THEN** the entry is ranked
+
+### Requirement: Ranks while results change
+Each change of what the ranks of an examination depend on SHALL show in them within 30 seconds, and changes alone SHALL have them computed at most once every 15 seconds, however many there are. An entry a change leaves without a rank SHALL be returned without one at once.
+
+#### Scenario: Changes in a short time
+- **WHEN** the ranks of an examination were computed at 10:00:00, and entries of it are withdrawn at 10:00:02, 10:00:05, and 10:00:09
+- **THEN** the ranks are computed once for the three, no sooner than 10:00:15, and leave out all three by 10:00:32
+
+#### Scenario: Withdrawn entry read before the next computation
+- **WHEN** an administrator withdraws the first of three ranked entries, and reads the results a second later
+- **THEN** the withdrawn entry has no rank
+
+### Requirement: Ranks at a close, a release, and an export
+As an examination closes, as the rank it states changes, as a request or the close releases its results, and as its results are exported, its ranks SHALL hold every change made before, so that no release and no export gives a rank from before a change.
+
+#### Scenario: Release after the last mark
+- **WHEN** in a closed examination that ranks two entries, the mark of the second makes its result final, and an administrator releases the results a second later
+- **THEN** each candidate reads their rank, of 2 ranked
+
+#### Scenario: Export after a change
+- **WHEN** the first of three ranked entries is withdrawn, and an administrator exports the results a second later
+- **THEN** the export gives the other two the ranks 1 and 2, and the withdrawn one none
+
+### Requirement: Reading a rank
+To a request with `results:read`, each entry's rank and the number of entries ranked SHALL be returned with the results of its examination. A candidate of an examination whose candidates read their rank SHALL read theirs, and the number ranked, with their result once the examination is closed, and before it SHALL read that the rank is given from the close, with the examination's `closes_at`.
+
+#### Scenario: Rank read by a candidate
+- **WHEN** a candidate whose result was released at completion reads it before the close, and again after it, in an examination whose candidates read their rank and whose `closes_at` is 2027-01-31T23:59:00Z
+- **THEN** the first reading holds no rank and says that the rank is given from the close, at 2027-01-31T23:59:00Z, and the second holds the rank 2 of 119
+
+### Requirement: Reading why an entry has no rank
+The results of an examination returned to a request with `results:read` SHALL say of each attempt whether a request terminated it. A candidate whose entry "No rank of a terminated attempt" leaves without a rank SHALL NOT read that one is given from the close.
+
+#### Scenario: Terminated attempt read by staff
+- **WHEN** an administrator reads the results of an examination that ranks, in which an invigilator terminated the attempt of one entry and a close on request ended that of another
+- **THEN** the first entry has no rank and its attempt is returned as terminated, and the second has its rank and its attempt is not
+
+#### Scenario: Terminated attempt read by its candidate
+- **WHEN** a candidate whose attempt was terminated reads their result before the close, in an examination whose candidates read their rank
+- **THEN** the reading does not say that a rank is given
+
+### Requirement: Cut of a rank
+A rank MAY state a `cut` ("Cut by rank"): `places`, a whole number from 1 to 1,000,000; `multiple`, from 1 to 100 with at most 2 decimals; `label`, 1 to 200 characters naming the programme's rule, none a control character; and optionally `eligible`, a test outcome of single cardinality and base type `boolean` that a result holds true to be within the cut. The assessment platform SHALL refuse another value of each with 422, naming it.
+
+#### Scenario: Cut of Seleksi Kedinasan
+- **WHEN** an administrator states a rank by `SCORE`, `TKP`, `TIU`, and `TWK` with the cut of 120 places, the multiple 3, the label "3 × kebutuhan, Peraturan Menteri PANRB Nomor 13 Tahun 2026, Pasal 13", and `eligible` `LULUS_PG`
+- **THEN** the examination is returned with that rank and cut
+
+#### Scenario: Multiple of three decimals
+- **WHEN** an administrator states a cut with the multiple 1.125
+- **THEN** the assessment platform refuses with 422, naming `/rank/cut/multiple`
+
+#### Scenario: Eligibility by a number
+- **WHEN** an administrator states a cut whose `eligible` is `SCORE`, which the test declares of base type `float`
+- **THEN** the assessment platform refuses with 422, naming `/rank/cut/eligible`
+
+### Requirement: Cut by rank
+In an examination whose rank states a cut ("Cut of a rank"), the assessment platform SHALL place a ranked entry within the cut when its result holds the cut's `eligible` outcome true, where the cut names one, and fewer such entries rank above it than the cut's places times its multiple, rounded down; every entry tied at the cut is thus within it. Every other ranked entry SHALL be outside the cut, and an entry without a rank neither.
+
+#### Scenario: Three times the places, with a tie at the cut
+- **WHEN** a cut of 2 places and the multiple 3 applies to 10 ranked entries whose ranks are 1, 2, 3, 4, 5, 6, 6, 8, 9, and 10
+- **THEN** the 7 entries of the ranks 1 to 6 are within the cut, and the 3 others outside it
+
+#### Scenario: Multiple that leaves a fraction
+- **WHEN** a cut of 7 places and the multiple 1.5 applies to 12 entries ranked 1 to 12
+- **THEN** the entries ranked 1 to 10 are within the cut, and those ranked 11 and 12 outside it
+
+#### Scenario: Entry below a threshold
+- **WHEN** a cut of 1 place and the multiple 2, whose `eligible` is `LULUS_PG`, applies to entries ranked 1, 2, and 3, of which the first holds `LULUS_PG` false
+- **THEN** the entries ranked 2 and 3 are within the cut, and the first outside it
+
+#### Scenario: Entry without a rank at the cut
+- **WHEN** an entry of that examination awaits a mark
+- **THEN** it is neither within the cut nor outside it, and is not counted for the others
+
+### Requirement: Reading the cut
+To a request with `results:read`, whether each entry is within the cut, and how many are, SHALL be returned with the results of its examination. A candidate who reads their rank ("Reading a rank") SHALL read with it whether they are within the cut, with its label, and words of their locale saying that the cut applies that rule of the testing programme and is no decision of its owner.
+
+#### Scenario: Cut read by a candidate
+- **WHEN** a candidate ranked 2 of 119, within a cut labelled "3 × kebutuhan, Peraturan Menteri PANRB Nomor 13 Tahun 2026, Pasal 13", reads their result after the close
+- **THEN** the candidate reads the rank 2 of 119, that they are within the cut, the label, and that the cut applies the programme's rule and is no decision of its owner
+
+#### Scenario: Cut read by staff
+- **WHEN** an administrator reads the results of that examination, in which 360 entries are within the cut
+- **THEN** each entry is returned within the cut or outside it, with 360 within it

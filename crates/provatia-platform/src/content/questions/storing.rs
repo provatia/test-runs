@@ -5,13 +5,13 @@ use std::fmt::Display;
 use std::str::FromStr;
 
 use provatia_api::fingerprint;
+use provatia_authoring::questions::passage::Passage;
+use provatia_authoring::questions::spoken::{MODULE, module_path};
+use provatia_authoring::questions::{Answers, Question};
 use provatia_kernel_client::{Client, PlacedItem, ProblemCode, RequestError, ResourceId, RootId};
 use provatia_qti::Identifier;
 use serde_json::json;
 
-use super::documents::passage::Passage;
-use super::documents::spoken::{MODULE, module_path};
-use super::documents::{Answers, Question};
 use super::places::{Place, no_root};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
@@ -124,10 +124,6 @@ impl Written<'_> {
 /// Stores in `root`, with `client` and under the idempotency key `key`, the
 /// module that `question` loads, if any, which another question of the root
 /// may have stored.
-///
-/// # Errors
-///
-/// Returns the failure of the kernel.
 pub(crate) async fn store_module(
     client: &Client,
     root: &RootId,
@@ -220,12 +216,11 @@ pub(crate) async fn store<I: Copy + Display + FromStr>(
     let document = written.document(&place.identifier);
     let asked = async {
         let place = (&place.root, place.path.as_str());
-        let kind = kind.of_kernel();
         match content {
-            None => client.create_content(kind, place, document, &key).await,
+            None => client.create_content(place, document, &key).await,
             Some(content) => {
                 let content = ResourceId::from(content.to_string());
-                let next = (kind, &content, written.follows());
+                let next = (&content, written.follows());
                 client
                     .create_content_version(next, place, document, &key)
                     .await

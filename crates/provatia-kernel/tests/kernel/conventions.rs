@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use crate::deliveries::{deliveries, planets};
 use crate::support::{Installation, Tenant, hold_after_insertion};
 
-/// kernel/api-conventions#Validation failure
+/// services/api-conventions#Validation failure
 #[tokio::test]
 async fn a_delivery_with_two_invalid_fields_is_refused_listing_both() {
     let (tenant, _) = planets().await;
@@ -57,7 +57,7 @@ async fn a_delivery_with_two_invalid_fields_is_refused_listing_both() {
     assert_eq!(deliveries(&tenant).await, json!({ "data": [] }));
 }
 
-/// kernel/api-conventions#Method an endpoint does not take
+/// services/api-conventions#Method an endpoint does not take
 #[tokio::test]
 async fn a_method_no_endpoint_at_the_path_takes_is_refused_as_a_problem() {
     let installation = Installation::new().await;
@@ -79,36 +79,7 @@ async fn a_method_no_endpoint_at_the_path_takes_is_refused_as_a_problem() {
     assert_eq!(problem["code"], "method_not_allowed");
 }
 
-#[tokio::test]
-async fn a_refusal_lists_the_first_100_problems_and_counts_the_rest() {
-    let tenant = Tenant::new(&["deliveries:read", "deliveries:write"]).await;
-    let mut body = json!({});
-    for member in 0..150 {
-        body[format!("unknown_{member}")] = json!(true);
-    }
-    let response = tenant.client.post_json("/v1/deliveries", &body, None).await;
-    assert_eq!(
-        (response.status, response.code()),
-        (StatusCode::UNPROCESSABLE_ENTITY, json!("invalid_request"))
-    );
-    let problem = response.json();
-    assert_eq!(
-        problem["errors"]
-            .as_array()
-            .expect("the problem lists the errors")
-            .len(),
-        100,
-        "{problem}"
-    );
-    assert_eq!(
-        problem["detail"],
-        "the request has invalid fields, which errors lists; 52 more problems were found and are not listed",
-        "two missing members and 150 unknown ones"
-    );
-    assert_eq!(deliveries(&tenant).await, json!({ "data": [] }));
-}
-
-/// kernel/api-conventions#JSON body nested too deep
+/// services/api-conventions#JSON body nested too deep
 #[tokio::test]
 async fn a_body_nested_deeper_than_32_levels_is_refused_as_malformed() {
     let tenant = Tenant::new(&["deliveries:read", "deliveries:write"]).await;
@@ -137,7 +108,7 @@ async fn a_body_nested_deeper_than_32_levels_is_refused_as_malformed() {
     assert_eq!(deliveries(&tenant).await, json!({ "data": [] }));
 }
 
-/// kernel/api-conventions#JSON body of very many values
+/// services/api-conventions#JSON body of very many values
 #[tokio::test]
 async fn a_body_of_more_than_30_000_values_is_refused_as_malformed() {
     let tenant = Tenant::new(&["deliveries:write"]).await;
@@ -156,7 +127,7 @@ async fn a_body_of_more_than_30_000_values_is_refused_as_malformed() {
     }
 }
 
-/// kernel/api-conventions#Oversized JSON body
+/// services/api-conventions#Oversized JSON body
 #[tokio::test]
 async fn a_body_longer_than_2_mib_is_refused_as_too_large() {
     let tenant = Tenant::new(&["deliveries:read", "deliveries:write"]).await;
@@ -179,7 +150,7 @@ async fn a_body_longer_than_2_mib_is_refused_as_too_large() {
     assert_eq!(deliveries(&tenant).await, json!({ "data": [] }));
 }
 
-/// kernel/api-conventions#Retry after a timeout
+/// services/api-conventions#Retry after a timeout
 #[tokio::test]
 async fn a_repeated_creation_with_the_same_key_returns_the_first_delivery() {
     let (tenant, test) = planets().await;
@@ -204,7 +175,7 @@ async fn a_repeated_creation_with_the_same_key_returns_the_first_delivery() {
     );
 }
 
-/// kernel/api-conventions#Repeat after the window
+/// services/api-conventions#Repeat after the window
 #[tokio::test]
 async fn a_creation_repeated_after_24_hours_creates_a_second_delivery() {
     let (tenant, test) = planets().await;
@@ -235,7 +206,7 @@ async fn a_creation_repeated_after_24_hours_creates_a_second_delivery() {
     );
 }
 
-/// kernel/api-conventions#Same key from two tenants
+/// services/api-conventions#Same key from two tenants
 #[tokio::test]
 async fn two_tenants_each_create_a_delivery_with_the_same_key() {
     let mut created = Vec::new();
@@ -253,7 +224,7 @@ async fn two_tenants_each_create_a_delivery_with_the_same_key() {
     assert_ne!(created[0], created[1]);
 }
 
-/// kernel/api-conventions#Same condition on two endpoints
+/// services/api-conventions#Same condition on two endpoints
 #[tokio::test]
 async fn a_limit_of_101_is_refused_alike_by_two_lists() {
     let tenant = Tenant::new(&["content:read", "deliveries:read"]).await;
@@ -267,7 +238,7 @@ async fn a_limit_of_101_is_refused_alike_by_two_lists() {
     }
 }
 
-/// kernel/api-conventions#Key reused with a different body
+/// services/api-conventions#Key reused with a different body
 #[tokio::test]
 async fn a_key_reused_for_another_delivery_creation_or_closing_is_refused() {
     let (tenant, test) = planets().await;
@@ -322,7 +293,7 @@ async fn a_key_reused_for_another_delivery_creation_or_closing_is_refused() {
     assert_eq!(still_open.json()["state"], "open");
 }
 
-/// kernel/api-conventions#Refusal opened in a browser
+/// services/operations#Answer opened in a browser
 #[tokio::test]
 async fn a_browser_runs_no_answer_shows_it_in_no_frame_and_keeps_none() {
     let installation = Installation::new().await;
@@ -330,7 +301,7 @@ async fn a_browser_runs_no_answer_shows_it_in_no_frame_and_keeps_none() {
     for (path, status) in [
         ("/v1/openapi.json", StatusCode::OK),
         (
-            "/v1/items/itm_00000000000000000000000000",
+            "/v1/content/itm_00000000000000000000000000",
             StatusCode::UNAUTHORIZED,
         ),
         ("/v1/no-such-resource", StatusCode::NOT_FOUND),

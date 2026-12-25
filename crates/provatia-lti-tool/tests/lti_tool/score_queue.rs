@@ -133,7 +133,7 @@ async fn the_position_moves_once_from_the_position_read_and_adds_its_scores_once
 /// The longest that a launch may carry, which no compression of the database
 /// shortens.
 ///
-/// lti/tool#Identifiers of the longest length
+/// lti/messages#Identifiers of the longest length
 #[tokio::test]
 async fn the_score_of_the_longest_line_item_and_subject_waits() {
     let tool = Installation::start(KERNEL).await;
@@ -146,8 +146,8 @@ async fn the_score_of_the_longest_line_item_and_subject_waits() {
     assert_eq!(pending(pool).await, ["att_a"]);
 }
 
-/// lti/tool#Claim without the score scope
-/// lti/tool#Link without a line item
+/// lti/score-publication#Claim without the score scope
+/// lti/score-publication#Link without a line item
 #[tokio::test]
 async fn an_attempt_without_a_line_item_through_another_platform_or_unlaunched_adds_no_score() {
     let tool = Installation::start(KERNEL).await;
@@ -188,7 +188,7 @@ async fn an_attempt_without_a_line_item_through_another_platform_or_unlaunched_a
 /// Both registrations' followers read the event of one result, and between
 /// the two reads a launch through the second takes the attempt over.
 ///
-/// lti/tool#Attempt taken over between two reads
+/// lti/score-publication#Attempt taken over between two reads
 #[tokio::test]
 async fn a_result_read_through_two_registrations_waits_to_be_published_once() {
     let tool = Installation::start(KERNEL).await;
@@ -334,8 +334,8 @@ async fn a_score_replaced_while_it_is_published_leaves_the_later_one_to_publish(
 /// The identifiers sort against the order in which the attempts started, as
 /// those of kernel instances whose clocks differ may.
 ///
-/// lti/tool#Earlier attempt rescored after a later one was scored
-/// lti/tool#Both attempts rescored
+/// lti/score-publication#Earlier attempt rescored after a later one was scored
+/// lti/score-publication#Both attempts rescored
 #[tokio::test]
 async fn no_score_of_an_earlier_attempt_follows_that_of_a_later_one() {
     let tool = Installation::start(KERNEL).await;
@@ -417,8 +417,8 @@ async fn deleting_a_score_replaced_while_it_was_published_leaves_the_later_one()
     );
 }
 
-/// lti/tool#Learning platform temporarily unavailable
-/// lti/tool#Learning platform down for a week
+/// lti/score-publication#Learning platform temporarily unavailable
+/// lti/score-publication#Learning platform down for a week
 #[tokio::test]
 async fn a_failed_score_waits_twice_as_long_each_time_and_is_deleted_after_a_week() {
     let tool = Installation::start(KERNEL).await;
@@ -477,7 +477,7 @@ async fn a_failed_score_waits_twice_as_long_each_time_and_is_deleted_after_a_wee
     assert_eq!(fail_once().await, (Retry::Expired, None));
 }
 
-/// lti/tool#Candidate erased
+/// lti/personal-data#Candidate erased
 #[tokio::test]
 async fn an_erased_attempt_is_deleted_with_its_score_and_timestamp_and_other_learners_kept() {
     let tool = Installation::start(KERNEL).await;

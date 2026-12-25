@@ -57,7 +57,7 @@ The result of an attempt SHALL say how it came about, in order of time: when the
 - **THEN** the marker stands with the mark 4, and the colleague after them with the score 5 and the reason, and who released it, each with the time
 
 ### Requirement: Terminated attempts are said
-Each list of results SHALL say of an attempt that a request terminated that it was ended for misconduct, which is why its entry has no rank (`specs/platform/results` "No rank of a terminated attempt") and no score report.
+Each list of results SHALL say of an attempt that a request terminated that it was ended for misconduct, which is why its entry has no rank (`specs/platform/ranks` "No rank of a terminated attempt") and no score report.
 
 #### Scenario: Attempt ended for misconduct
 - **WHEN** an administrator opens the results of an examination that ranks, in which an invigilator terminated the attempt of one of two candidates
@@ -71,7 +71,7 @@ Where a CAT engine's failure cut a section of an attempt short, the staff interf
 - **THEN** the candidate's row says that it was cut short, no other row does, and the result names "Planets"
 
 ### Requirement: Scores a rescoring left are said
-Where a rescoring left the score of a question as it was (`specs/platform/results` "Scores a rescoring left"), the result of the attempt SHALL say, with the question, which version it was not scored with and why, and what can be done, and SHALL lead a staff member with `results:write` to rescoring the examination with another version of that question.
+Where a rescoring left the score of a question as it was (`specs/platform/rescoring` "Scores a rescoring left"), the result of the attempt SHALL say, with the question, which version it was not scored with and why, and what can be done, and SHALL lead a staff member with `results:write` to rescoring the examination with another version of that question.
 
 #### Scenario: Rescoring that left a score
 - **WHEN** an administrator opens the result of a candidate who tried a question twice, in an examination that was then rescored with version 2 of it
@@ -82,7 +82,7 @@ Where a rescoring left the score of a question as it was (`specs/platform/result
 - **THEN** the result says so with the question, and that a version showing the same numbers can score it
 
 ### Requirement: Results with a score a rescoring left are found
-The results of an examination SHALL say in how many of them a rescoring left a score (`specs/platform/results` "Results with a score a rescoring left"), also when the assessment platform learns of it only after the rescoring was seen to end, and SHALL lead to those alone. Each list of results SHALL say so of the attempt.
+The results of an examination SHALL say in how many of them a rescoring left a score (`specs/platform/rescoring` "Results with a score a rescoring left"), also when the assessment platform learns of it only after the rescoring was seen to end, and SHALL lead to those alone. Each list of results SHALL say so of the attempt.
 
 #### Scenario: Results that kept a score
 - **WHEN** a rescoring left the score of one of two candidates, and an administrator opens the results of the examination and chooses those that kept a score

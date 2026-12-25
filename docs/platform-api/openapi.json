@@ -1092,7 +1092,7 @@
             }
           },
           "400": {
-            "description": "The body is not JSON: `malformed_request`",
+            "description": "The body cannot be decoded: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1160,7 +1160,7 @@
             }
           },
           "422": {
-            "description": "The name or the reference is missing, of a length outside its bounds, holds a control character, or starts as a spreadsheet's formula, the PNP document is longer than 65,536 bytes or violates the profile, each violation named with its line and column, or declares additional testing time that adds none, or the idempotency key is not one: `invalid_request`; or the idempotency key was used for another request: `idempotency_key_reused`",
+            "description": "The name or the reference is missing, of a length outside its bounds, holds a control character, or starts as a spreadsheet's formula, the PNP document is longer than 65,536 bytes or violates the profile, each violation named with its line and column, or declares additional testing time that adds none: `invalid_request`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1245,7 +1245,7 @@
             }
           },
           "400": {
-            "description": "The body cannot be read, or is not UTF-8: `malformed_request`",
+            "description": "The body cannot be decoded: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1443,7 +1443,7 @@
             }
           },
           "404": {
-            "description": "No candidate record of the organisation has the identifier, or it names another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1557,7 +1557,7 @@
             }
           },
           "404": {
-            "description": "No candidate record of the organisation has the identifier, or it names another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1708,7 +1708,7 @@
             }
           },
           "404": {
-            "description": "No candidate record of the organisation has the identifier, or it names another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1887,7 +1887,7 @@
             }
           },
           "400": {
-            "description": "The path cannot be decoded, or the body cannot be read: `malformed_request`",
+            "description": "The path or the body cannot be decoded: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1925,7 +1925,7 @@
             }
           },
           "404": {
-            "description": "No candidate record of the organisation has the identifier, or it names another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2076,7 +2076,7 @@
             }
           },
           "404": {
-            "description": "No candidate record of the organisation has the identifier, or it names another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2220,7 +2220,7 @@
             }
           },
           "404": {
-            "description": "No candidate record of the organisation has the identifier, or it names another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2541,7 +2541,7 @@
             }
           },
           "404": {
-            "description": "No content object of the item bank has the identifier: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2655,7 +2655,7 @@
             }
           },
           "404": {
-            "description": "No content object of the item bank has the identifier: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2816,7 +2816,7 @@
             }
           },
           "404": {
-            "description": "No content object of the item bank has the identifier: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3018,7 +3018,7 @@
             }
           },
           "404": {
-            "description": "No content object of the item bank has the identifier: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3506,7 +3506,7 @@
             }
           },
           "400": {
-            "description": "The body is not JSON: `malformed_request`",
+            "description": "The body cannot be decoded: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4972,7 +4972,7 @@
             }
           },
           "400": {
-            "description": "The body is not JSON: `malformed_request`",
+            "description": "The body cannot be decoded: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5030,7 +5030,7 @@
             }
           },
           "422": {
-            "description": "A member is missing or invalid, `closes_at` is no later than `opens_at`, `ends_at` is earlier than `closes_at`, the marking settings do not go together, Safe Exam Browser is required in an examination that admits automatically, a context value is one the test does not take, a variable it does not declare or a value not of each declaration's type, named as `/context_values/COHRT`, or the schedule of test parts is not one of each part of the test in its order, a part it does not hold named as `/part_schedule/0/test_part`, or the test is being deleted from the item bank, named as `/test`: `invalid_request`; or the `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
+            "description": "A member is missing or invalid, `closes_at` is no later than `opens_at`, `ends_at` is earlier than `closes_at`, the marking settings do not go together, Safe Exam Browser is required in an examination that admits automatically, a context value is one the test does not take, a variable it does not declare or a value not of each declaration's type, named as `/context_values/COHRT`, or the schedule of test parts is not one of each part of the test in its order, a part it does not hold named as `/part_schedule/0/test_part`, or the test is being deleted from the item bank, named as `/test`: `invalid_request`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5296,7 +5296,7 @@
             }
           },
           "404": {
-            "description": "No examination of the organisation has the identifier, or it names another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5400,7 +5400,7 @@
             }
           },
           "403": {
-            "description": "The staff session or the platform credential lacks `examinations:write`, or for a closed examination `records:delete`: `missing_scope`; or, in an examination with rooms, no assignment of the staff member covers every room: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`; or the operator has suspended the organisation: `organization_suspended`",
+            "description": "The staff session or the platform credential lacks `examinations:write`, or for a closed examination `records:delete`: `missing_scope`; or no assignment of the staff member covers every room, in an examination with rooms: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`; or the operator has suspended the organisation: `organization_suspended`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5410,7 +5410,7 @@
             }
           },
           "404": {
-            "description": "No examination of the organisation has the identifier, or it names another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5571,7 +5571,7 @@
             }
           },
           "403": {
-            "description": "The staff session or the platform credential lacks `examinations:write`; or, to release results `at_completion` where an invigilator admits, or where candidates read the solutions and `content:read` is lacking too, or to set `candidates_may_cancel` or `score_reports` to true, or `score_board`, `results:release`; or, to state cohort scores or list linking items, `content:read`: `missing_scope`; or, in an examination with rooms, no assignment of the staff member covers every room: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`; or the operator has suspended the organisation: `organization_suspended`",
+            "description": "The staff session or the platform credential lacks `examinations:write`; or, to release results `at_completion` where an invigilator admits, or where candidates read the solutions and `content:read` is lacking too, or to set `candidates_may_cancel` or `score_reports` to true, or `score_board`, `results:release`; or, to state cohort scores or list linking items, `content:read`: `missing_scope`; or no assignment of the staff member covers every room, in an examination with rooms: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`; or the operator has suspended the organisation: `organization_suspended`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5581,7 +5581,7 @@
             }
           },
           "404": {
-            "description": "No examination of the organisation has the identifier, or it names another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5812,7 +5812,7 @@
             }
           },
           "404": {
-            "description": "No examination of the organisation has the identifier, or it names another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5973,7 +5973,7 @@
             }
           },
           "404": {
-            "description": "No examination of the organisation has the identifier, or it names another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6013,7 +6013,7 @@
             }
           },
           "422": {
-            "description": "The body is invalid: `invalid_request`; or the `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
+            "description": "The body is invalid: `invalid_request`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6135,7 +6135,7 @@
             }
           },
           "403": {
-            "description": "The staff session or the platform credential lacks `examinations:write`: `missing_scope`; or, in an examination with rooms, no assignment of the staff member covers every room: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`; or the operator has suspended the organisation: `organization_suspended`",
+            "description": "The staff session or the platform credential lacks `examinations:write`: `missing_scope`; or no assignment of the staff member covers every room, in an examination with rooms: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`; or the operator has suspended the organisation: `organization_suspended`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6145,7 +6145,7 @@
             }
           },
           "404": {
-            "description": "No examination of the organisation has the identifier, or it names another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6297,7 +6297,7 @@
             }
           },
           "404": {
-            "description": "No examination of the organisation has the identifier, or it names another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6479,7 +6479,7 @@
             }
           },
           "404": {
-            "description": "No examination of the organisation has the identifier, or it names another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6619,7 +6619,7 @@
             }
           },
           "403": {
-            "description": "The staff session or the platform credential lacks `examinations:write`: `missing_scope`; or, in an examination with rooms, no assignment of the staff member covers the entry: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`",
+            "description": "The staff session or the platform credential lacks `examinations:write`: `missing_scope`; or no assignment of the staff member covers the entry, in an examination with rooms: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6629,7 +6629,7 @@
             }
           },
           "404": {
-            "description": "No examination of the organisation has the identifier, or it names another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6669,7 +6669,7 @@
             }
           },
           "422": {
-            "description": "The body names neither candidate records nor a group, or both, or one the organisation does not hold, or a room outside 1 to 100 characters: `invalid_request`; or the examination is published and would have more than 999,999 entries: `too_many_entries`; or the `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
+            "description": "The body names neither candidate records nor a group, or both, or one the organisation does not hold, or a room outside 1 to 100 characters: `invalid_request`; or the examination is published and would have more than 999,999 entries: `too_many_entries`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6799,7 +6799,7 @@
             }
           },
           "403": {
-            "description": "The staff session or the platform credential lacks `examinations:read`: `missing_scope`; or, in an examination with rooms, no assignment of the staff member covers the entry: `not_assigned`",
+            "description": "The staff session or the platform credential lacks `examinations:read`: `missing_scope`; or no assignment of the staff member covers the entry, in an examination with rooms: `not_assigned`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6809,7 +6809,7 @@
             }
           },
           "404": {
-            "description": "No entry of an examination of the organisation has the identifiers: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6922,7 +6922,7 @@
             }
           },
           "403": {
-            "description": "The staff session or the platform credential lacks `examinations:write`: `missing_scope`; or, in an examination with rooms, no assignment of the staff member covers the entry: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`",
+            "description": "The staff session or the platform credential lacks `examinations:write`: `missing_scope`; or no assignment of the staff member covers the entry, in an examination with rooms: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -6932,7 +6932,7 @@
             }
           },
           "404": {
-            "description": "No entry of an examination of the organisation has the identifiers: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7092,7 +7092,7 @@
             }
           },
           "403": {
-            "description": "The staff session or the platform credential lacks `examinations:write`: `missing_scope`; or, in an examination with rooms, no assignment of the staff member covers the entry: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`; or the operator has suspended the organisation: `organization_suspended`",
+            "description": "The staff session or the platform credential lacks `examinations:write`: `missing_scope`; or no assignment of the staff member covers the entry, in an examination with rooms: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`; or the operator has suspended the organisation: `organization_suspended`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7102,7 +7102,7 @@
             }
           },
           "404": {
-            "description": "No entry of an examination of the organisation has the identifiers: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7301,7 +7301,7 @@
             }
           },
           "403": {
-            "description": "The staff session or the platform credential lacks `examinations:write`: `missing_scope`; or, in an examination with rooms, no assignment of the staff member covers the entry: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`",
+            "description": "The staff session or the platform credential lacks `examinations:write`: `missing_scope`; or no assignment of the staff member covers the entry, in an examination with rooms: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7311,7 +7311,7 @@
             }
           },
           "404": {
-            "description": "No entry of an examination of the organisation has the identifiers: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7462,7 +7462,7 @@
             }
           },
           "403": {
-            "description": "The staff session or the platform credential lacks `admission:write`: `missing_scope`; or, in an examination with rooms, no assignment of the staff member covers the entry: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`",
+            "description": "The staff session or the platform credential lacks `admission:write`: `missing_scope`; or no assignment of the staff member covers the entry, in an examination with rooms: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7472,7 +7472,7 @@
             }
           },
           "404": {
-            "description": "No entry of an examination of the organisation has the identifiers: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7605,7 +7605,7 @@
             }
           },
           "400": {
-            "description": "The path cannot be decoded, or the body is not JSON: `malformed_request`",
+            "description": "The path or the body cannot be decoded: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7633,7 +7633,7 @@
             }
           },
           "403": {
-            "description": "The staff session or the platform credential lacks `invigilation:write`: `missing_scope`; or, in an examination with rooms, no assignment of the staff member covers the entry: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`",
+            "description": "The staff session or the platform credential lacks `invigilation:write`: `missing_scope`; or no assignment of the staff member covers the entry, in an examination with rooms: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7643,7 +7643,7 @@
             }
           },
           "404": {
-            "description": "No entry of an examination of the organisation has the identifiers: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7673,7 +7673,7 @@
             }
           },
           "422": {
-            "description": "The text is missing, a member is outside its bounds or holds a control character, or the time is later than the request: `invalid_request`; or the `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
+            "description": "The text is missing, a member is outside its bounds or holds a control character, or the time is later than the request: `invalid_request`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7786,7 +7786,7 @@
             }
           },
           "400": {
-            "description": "The path cannot be decoded, or the body is not JSON: `malformed_request`",
+            "description": "The path or the body cannot be decoded: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7814,7 +7814,7 @@
             }
           },
           "403": {
-            "description": "The staff session or the platform credential lacks `examinations:write`: `missing_scope`; or, in an examination with rooms, no assignment of the staff member covers the entry: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`",
+            "description": "The staff session or the platform credential lacks `examinations:write`: `missing_scope`; or no assignment of the staff member covers the entry, in an examination with rooms: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7824,7 +7824,7 @@
             }
           },
           "404": {
-            "description": "No entry of an examination of the organisation has the identifiers: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7864,7 +7864,7 @@
             }
           },
           "422": {
-            "description": "The reason is missing or outside its bounds, or the other examination is unknown or the entry's own: `invalid_request`; or the other examination is published and has 999,999 entries: `too_many_entries`; or the `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
+            "description": "The reason is missing or outside its bounds, or the other examination is unknown or the entry's own: `invalid_request`; or the other examination is published and has 999,999 entries: `too_many_entries`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7986,7 +7986,7 @@
             }
           },
           "403": {
-            "description": "The staff session or the platform credential lacks `invigilation:read`: `missing_scope`; or, in an examination with rooms, no assignment of the staff member covers the entry: `not_assigned`; or the operator has suspended the organisation: `organization_suspended`",
+            "description": "The staff session or the platform credential lacks `invigilation:read`: `missing_scope`; or no assignment of the staff member covers the entry, in an examination with rooms: `not_assigned`; or the operator has suspended the organisation: `organization_suspended`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7996,7 +7996,7 @@
             }
           },
           "404": {
-            "description": "No entry of an examination of the organisation has the identifiers: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8123,7 +8123,7 @@
             }
           },
           "403": {
-            "description": "The staff session or the platform credential lacks `admission:write`: `missing_scope`; or, in an examination with rooms, no assignment of the staff member covers the entry: `not_assigned`",
+            "description": "The staff session or the platform credential lacks `admission:write`: `missing_scope`; or no assignment of the staff member covers the entry, in an examination with rooms: `not_assigned`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8265,7 +8265,7 @@
             }
           },
           "403": {
-            "description": "The staff session or the platform credential lacks `invigilation:read`: `missing_scope`; or, in an examination with rooms, no assignment of the staff member covers the entry: `not_assigned`; or the operator has suspended the organisation: `organization_suspended`",
+            "description": "The staff session or the platform credential lacks `invigilation:read`: `missing_scope`; or no assignment of the staff member covers the entry, in an examination with rooms: `not_assigned`; or the operator has suspended the organisation: `organization_suspended`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8275,7 +8275,7 @@
             }
           },
           "404": {
-            "description": "No entry of an examination of the organisation has the identifiers: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8406,7 +8406,7 @@
             }
           },
           "403": {
-            "description": "The staff session or the platform credential lacks `admission:write`: `missing_scope`; or, in an examination with rooms, no assignment of the staff member covers the entry: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`",
+            "description": "The staff session or the platform credential lacks `admission:write`: `missing_scope`; or no assignment of the staff member covers the entry, in an examination with rooms: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8416,7 +8416,7 @@
             }
           },
           "404": {
-            "description": "No entry of an examination of the organisation has the identifiers: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8576,7 +8576,7 @@
             }
           },
           "403": {
-            "description": "The staff session or the platform credential lacks `examinations:write`, or for a closed examination `results:release`: `missing_scope`; or, in an examination with rooms, no assignment of the staff member covers the entry: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`",
+            "description": "The staff session or the platform credential lacks `examinations:write`, or for a closed examination `results:release`: `missing_scope`; or no assignment of the staff member covers the entry, in an examination with rooms: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8586,7 +8586,7 @@
             }
           },
           "404": {
-            "description": "No entry of an examination of the organisation has the identifiers: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8616,7 +8616,7 @@
             }
           },
           "415": {
-            "description": "The body is not `application/json`: `unsupported_media_type`",
+            "description": "A body is sent and is not `application/json`: `unsupported_media_type`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8626,7 +8626,7 @@
             }
           },
           "422": {
-            "description": "The reason is outside its bounds, or missing in a closed examination: `invalid_request`; or the `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
+            "description": "The reason is outside its bounds, or missing in a closed examination: `invalid_request`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8767,7 +8767,7 @@
             }
           },
           "403": {
-            "description": "The staff session or the platform credential lacks `invigilation:write`: `missing_scope`; or, in an examination with rooms, no assignment of the staff member covers the entry: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`; or the operator has suspended the organisation: `organization_suspended`",
+            "description": "The staff session or the platform credential lacks `invigilation:write`: `missing_scope`; or no assignment of the staff member covers the entry, in an examination with rooms: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`; or the operator has suspended the organisation: `organization_suspended`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8777,7 +8777,7 @@
             }
           },
           "404": {
-            "description": "No entry of an examination of the organisation has the identifiers: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8928,7 +8928,7 @@
             }
           },
           "403": {
-            "description": "The staff session or the platform credential lacks `invigilation:write`: `missing_scope`; or, in an examination with rooms, no assignment of the staff member covers the entry: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`; or the operator has suspended the organisation: `organization_suspended`",
+            "description": "The staff session or the platform credential lacks `invigilation:write`: `missing_scope`; or no assignment of the staff member covers the entry, in an examination with rooms: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`; or the operator has suspended the organisation: `organization_suspended`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -8938,7 +8938,7 @@
             }
           },
           "404": {
-            "description": "No entry of an examination of the organisation has the identifiers: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9089,7 +9089,7 @@
             }
           },
           "403": {
-            "description": "The staff session or the platform credential lacks `invigilation:write`: `missing_scope`; or, in an examination with rooms, no assignment of the staff member covers the entry: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`; or the operator has suspended the organisation: `organization_suspended`",
+            "description": "The staff session or the platform credential lacks `invigilation:write`: `missing_scope`; or no assignment of the staff member covers the entry, in an examination with rooms: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`; or the operator has suspended the organisation: `organization_suspended`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9099,7 +9099,7 @@
             }
           },
           "404": {
-            "description": "No entry of an examination of the organisation has the identifiers: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9232,7 +9232,7 @@
             }
           },
           "400": {
-            "description": "The path cannot be decoded, or the body is not JSON: `malformed_request`",
+            "description": "The path or the body cannot be decoded: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9260,7 +9260,7 @@
             }
           },
           "403": {
-            "description": "The staff session or the platform credential lacks `invigilation:write`: `missing_scope`; or, in an examination with rooms, no assignment of the staff member covers the entry: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`; or the operator has suspended the organisation: `organization_suspended`",
+            "description": "The staff session or the platform credential lacks `invigilation:write`: `missing_scope`; or no assignment of the staff member covers the entry, in an examination with rooms: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`; or the operator has suspended the organisation: `organization_suspended`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9270,7 +9270,7 @@
             }
           },
           "404": {
-            "description": "No entry of an examination of the organisation has the identifiers: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9310,7 +9310,7 @@
             }
           },
           "422": {
-            "description": "The body is invalid, or the `Idempotency-Key` header is: `invalid_request`, or names another request: `idempotency_key_reused`",
+            "description": "The body is invalid: `invalid_request`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9450,7 +9450,7 @@
             }
           },
           "403": {
-            "description": "The staff session or the platform credential lacks `examinations:write`, or for a closed examination `results:release`: `missing_scope`; or, in an examination with rooms, no assignment of the staff member covers the entry: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`",
+            "description": "The staff session or the platform credential lacks `examinations:write`, or for a closed examination `results:release`: `missing_scope`; or no assignment of the staff member covers the entry, in an examination with rooms: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9460,7 +9460,7 @@
             }
           },
           "404": {
-            "description": "No entry of an examination of the organisation has the identifiers: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9490,7 +9490,7 @@
             }
           },
           "415": {
-            "description": "The body is not `application/json`: `unsupported_media_type`",
+            "description": "A body is sent and is not `application/json`: `unsupported_media_type`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9500,7 +9500,7 @@
             }
           },
           "422": {
-            "description": "The reason is outside its bounds, or missing in a closed examination: `invalid_request`; or the `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
+            "description": "The reason is outside its bounds, or missing in a closed examination: `invalid_request`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9653,7 +9653,7 @@
             }
           },
           "403": {
-            "description": "The staff session or the platform credential lacks `invigilation:read`: `missing_scope`; or, in an examination with rooms, no assignment of the staff member covers the entry: `not_assigned`",
+            "description": "The staff session or the platform credential lacks `invigilation:read`: `missing_scope`; or no assignment of the staff member covers the entry, in an examination with rooms: `not_assigned`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9663,7 +9663,7 @@
             }
           },
           "404": {
-            "description": "No examination of the organisation has the identifier, or it names another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9822,7 +9822,7 @@
             }
           },
           "404": {
-            "description": "No examination of the organisation has the identifier, or it names another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -9991,7 +9991,7 @@
             }
           },
           "404": {
-            "description": "No examination of the organisation has the identifier, or it names another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10134,7 +10134,7 @@
             }
           },
           "404": {
-            "description": "No examination of the organisation has the identifier, or it names another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10316,7 +10316,7 @@
             }
           },
           "404": {
-            "description": "No examination of the organisation has the identifier, or it names another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10458,7 +10458,7 @@
             }
           },
           "404": {
-            "description": "No examination of the organisation has the identifier, or it names another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10589,7 +10589,7 @@
             }
           },
           "403": {
-            "description": "The staff session or the platform credential lacks `examinations:write`: `missing_scope`; or, in an examination with rooms, no assignment of the staff member covers every room: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`; or the operator has suspended the organisation: `organization_suspended`",
+            "description": "The staff session or the platform credential lacks `examinations:write`: `missing_scope`; or no assignment of the staff member covers every room, in an examination with rooms: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`; or the operator has suspended the organisation: `organization_suspended`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10599,7 +10599,7 @@
             }
           },
           "404": {
-            "description": "No examination of the organisation has the identifier, or it names another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10639,7 +10639,7 @@
             }
           },
           "422": {
-            "description": "The examination has more than 999,999 entries: `too_many_entries`; it is taken in Safe Exam Browser and lists no Browser Exam Key, named as `/browser_exam_keys`: `invalid_request`; its test uses a feature the kernel does not deliver: `content_not_deliverable`; the item bank lacks its test version, the body is invalid or lacks the credentials of a CAT engine, or the examination's context values or an entry's context values or additional seconds name what its test does not hold, as `/entries/{entry}/additional_seconds/P3`: `invalid_request`; a CAT engine is at an address the kernel does not call: `cat_engine_refused`; its item pool differs from the section's: `item_pool_mismatch`; or the `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
+            "description": "The examination has more than 999,999 entries: `too_many_entries`; it is taken in Safe Exam Browser and lists no Browser Exam Key, named as `/browser_exam_keys`: `invalid_request`; its test uses a feature the kernel does not deliver: `content_not_deliverable`; the item bank lacks its test version, the body is invalid or lacks the credentials of a CAT engine, or the examination's context values or an entry's context values or additional seconds name what its test does not hold, as `/entries/{entry}/additional_seconds/P3`: `invalid_request`; a CAT engine is at an address the kernel does not call: `cat_engine_refused`; its item pool differs from the section's: `item_pool_mismatch`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10772,7 +10772,7 @@
             }
           },
           "404": {
-            "description": "No examination of the organisation has the identifier, or it names another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10911,7 +10911,7 @@
             }
           },
           "404": {
-            "description": "No examination of the organisation has the identifier, or it names another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -10951,7 +10951,7 @@
             }
           },
           "422": {
-            "description": "The body is invalid, or names an entry the examination does not have: `invalid_request`; or the `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
+            "description": "The body is invalid, or names an entry the examination does not have: `invalid_request`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11064,7 +11064,7 @@
             }
           },
           "403": {
-            "description": "The staff session or the platform credential lacks `invigilation:read`: `missing_scope`; or, in an examination with rooms, no assignment of the staff member covers one of its entries: `not_assigned`",
+            "description": "The staff session or the platform credential lacks `invigilation:read`: `missing_scope`; or no assignment of the staff member covers one of its entries, in an examination with rooms: `not_assigned`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11074,7 +11074,7 @@
             }
           },
           "404": {
-            "description": "No examination of the organisation has the identifier, or it names another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11206,7 +11206,7 @@
             }
           },
           "403": {
-            "description": "The staff session or the platform credential lacks `invigilation:write`: `missing_scope`; the request is a platform credential's: `staff_member_required`; or, in an examination with rooms, no assignment of the staff member covers one of its entries: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`",
+            "description": "The staff session or the platform credential lacks `invigilation:write`: `missing_scope`; or the request is a platform credential's: `staff_member_required`; or no assignment of the staff member covers one of its entries, in an examination with rooms: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11216,7 +11216,7 @@
             }
           },
           "404": {
-            "description": "No examination of the organisation has the identifier, or it names another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11373,7 +11373,7 @@
             }
           },
           "404": {
-            "description": "No examination of the organisation has the identifier, or it names another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11413,7 +11413,7 @@
             }
           },
           "422": {
-            "description": "The body is invalid, the test does not present the item, or the kernel does not accept the version, such as one that declares another response or another externally scored outcome: `invalid_request`; or the version uses a feature the kernel does not deliver: `content_not_deliverable`; or the `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
+            "description": "The body is invalid, the test does not present the item, or the kernel does not accept the version, such as one that declares another response or another externally scored outcome: `invalid_request`; or the version uses a feature the kernel does not deliver: `content_not_deliverable`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11575,7 +11575,7 @@
             }
           },
           "404": {
-            "description": "No examination of the organisation has the identifier, or it names another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11723,7 +11723,7 @@
             }
           },
           "404": {
-            "description": "No examination of the organisation has the identifier, or it names another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11856,7 +11856,7 @@
             }
           },
           "404": {
-            "description": "No examination of the organisation has the identifier, or it names another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12007,7 +12007,7 @@
             }
           },
           "404": {
-            "description": "No examination of the organisation has the identifier, or it names another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12047,7 +12047,7 @@
             }
           },
           "422": {
-            "description": "The body is invalid: `invalid_request`; or the `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
+            "description": "The body is invalid: `invalid_request`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12183,7 +12183,7 @@
             }
           },
           "404": {
-            "description": "No examination of the organisation has the identifier: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12306,7 +12306,7 @@
             }
           },
           "403": {
-            "description": "The staff session or the platform credential lacks `invigilation:write`: `missing_scope`; or, in an examination with rooms, no assignment of the staff member covers one of its entries: `not_assigned`",
+            "description": "The staff session or the platform credential lacks `invigilation:write`: `missing_scope`; or no assignment of the staff member covers one of its entries, in an examination with rooms: `not_assigned`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12316,7 +12316,7 @@
             }
           },
           "404": {
-            "description": "No examination of the organisation has the identifier, or it names another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12439,7 +12439,7 @@
             }
           },
           "403": {
-            "description": "The staff session or the platform credential lacks `invigilation:read`: `missing_scope`; or, in an examination with rooms, no assignment of the staff member covers one of its entries: `not_assigned`",
+            "description": "The staff session or the platform credential lacks `invigilation:read`: `missing_scope`; or no assignment of the staff member covers one of its entries, in an examination with rooms: `not_assigned`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12449,7 +12449,7 @@
             }
           },
           "404": {
-            "description": "No examination of the organisation has the identifier, or it names another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12579,7 +12579,7 @@
             }
           },
           "403": {
-            "description": "The staff session or the platform credential lacks `coordination:write`: `missing_scope`; or, in an examination with rooms, no assignment of the staff member covers one of its entries: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`",
+            "description": "The staff session or the platform credential lacks `coordination:write`: `missing_scope`; or no assignment of the staff member covers one of its entries, in an examination with rooms: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12589,7 +12589,7 @@
             }
           },
           "404": {
-            "description": "No examination of the organisation has the identifier, or it names another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12750,7 +12750,7 @@
             }
           },
           "404": {
-            "description": "No examination of the organisation has the identifier, or it names another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12790,7 +12790,7 @@
             }
           },
           "422": {
-            "description": "The body is invalid: `invalid_request`; or the `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
+            "description": "The body is invalid: `invalid_request`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12894,7 +12894,7 @@
             }
           },
           "400": {
-            "description": "The path cannot be decoded, or the body is not JSON: `malformed_request`",
+            "description": "The path or the body cannot be decoded: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12932,7 +12932,7 @@
             }
           },
           "404": {
-            "description": "No examination of the organisation has the identifier, or it names another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -12972,7 +12972,7 @@
             }
           },
           "422": {
-            "description": "The body is invalid, or the `Idempotency-Key` header is: `invalid_request`, or names another request: `idempotency_key_reused`",
+            "description": "The body is invalid: `invalid_request`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13061,7 +13061,7 @@
             }
           },
           "400": {
-            "description": "The body is not JSON: `malformed_request`",
+            "description": "The body cannot be decoded: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13099,7 +13099,7 @@
             }
           },
           "413": {
-            "description": "The body is longer than 2 MiB: `body_too_large`",
+            "description": "The body is longer than the endpoint accepts: `body_too_large`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13355,7 +13355,7 @@
             }
           },
           "400": {
-            "description": "The body is not JSON: `malformed_request`",
+            "description": "The body cannot be decoded: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13423,7 +13423,7 @@
             }
           },
           "422": {
-            "description": "The name is missing, of a length outside its bounds, or holds a control character, or the idempotency key is not one: `invalid_request`; or the idempotency key was used for another request: `idempotency_key_reused`",
+            "description": "The name is missing, of a length outside its bounds, or holds a control character: `invalid_request`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13553,7 +13553,7 @@
             }
           },
           "404": {
-            "description": "No group of the organisation has the identifier, or it names another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13667,7 +13667,7 @@
             }
           },
           "404": {
-            "description": "No group of the organisation has the identifier, or it names another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -13818,7 +13818,7 @@
             }
           },
           "404": {
-            "description": "No group of the organisation has the identifier, or it names another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14019,7 +14019,7 @@
             }
           },
           "404": {
-            "description": "No group of the organisation has the identifier, or it names another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14360,7 +14360,7 @@
             }
           },
           "400": {
-            "description": "The body is not JSON: `malformed_request`",
+            "description": "The body cannot be decoded: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14524,7 +14524,7 @@
             }
           },
           "400": {
-            "description": "The body is not JSON: `malformed_request`",
+            "description": "The body cannot be decoded: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14660,7 +14660,7 @@
             }
           },
           "400": {
-            "description": "The body is not JSON: `malformed_request`",
+            "description": "The body cannot be decoded: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -15240,7 +15240,7 @@
             }
           },
           "400": {
-            "description": "The body is not JSON: `malformed_request`",
+            "description": "The body cannot be decoded: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -15420,7 +15420,7 @@
             }
           },
           "400": {
-            "description": "The body cannot be read: `malformed_request`",
+            "description": "The body cannot be decoded: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -15478,7 +15478,7 @@
             }
           },
           "422": {
-            "description": "The kernel refused the package: `invalid_content`; or the `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
+            "description": "The kernel refused the package: `invalid_content`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -15581,7 +15581,7 @@
             }
           },
           "400": {
-            "description": "The body is not JSON: `malformed_request`",
+            "description": "The body cannot be decoded: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -15629,7 +15629,7 @@
             }
           },
           "413": {
-            "description": "The body is longer than 2 MiB: `body_too_large`",
+            "description": "The body is longer than the endpoint accepts: `body_too_large`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -15649,7 +15649,7 @@
             }
           },
           "422": {
-            "description": "The body states no passage, each member at fault named: `invalid_request`; the kernel refused the document of the passage: `invalid_content`; or the `Idempotency-Key` header names another request: `idempotency_key_reused`",
+            "description": "The body states no passage, each member at fault named: `invalid_request`; the kernel refused the document of the passage: `invalid_content`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -15915,7 +15915,7 @@
             }
           },
           "400": {
-            "description": "The path cannot be decoded, or the body is not JSON: `malformed_request`",
+            "description": "The path or the body cannot be decoded: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -15973,7 +15973,7 @@
             }
           },
           "413": {
-            "description": "The body is longer than 2 MiB: `body_too_large`",
+            "description": "The body is longer than the endpoint accepts: `body_too_large`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -15993,7 +15993,7 @@
             }
           },
           "422": {
-            "description": "The body states no passage, each member at fault named: `invalid_request`; the kernel refused the document of the passage: `invalid_content`; or the `Idempotency-Key` header names another request: `idempotency_key_reused`",
+            "description": "The body states no passage, each member at fault named: `invalid_request`; the kernel refused the document of the passage: `invalid_content`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -16222,7 +16222,7 @@
             }
           },
           "400": {
-            "description": "The body is not JSON: `malformed_request`",
+            "description": "The body cannot be decoded: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -16280,7 +16280,7 @@
             }
           },
           "422": {
-            "description": "A member is missing or invalid, or unknown, or `expires_at` is not to come: `invalid_request`; or the `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
+            "description": "A member is missing or invalid, or unknown, or `expires_at` is not to come: `invalid_request`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -16395,7 +16395,7 @@
             }
           },
           "404": {
-            "description": "No platform credential of the organisation has the identifier, or it names another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -16520,7 +16520,7 @@
             }
           },
           "404": {
-            "description": "No platform credential of the organisation has the identifier, or it names another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -16608,7 +16608,7 @@
             }
           },
           "400": {
-            "description": "The body is not JSON: `malformed_request`",
+            "description": "The body cannot be decoded: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -16666,7 +16666,7 @@
             }
           },
           "413": {
-            "description": "The body is longer than 2 MiB: `body_too_large`",
+            "description": "The body is longer than the endpoint accepts: `body_too_large`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -16812,7 +16812,7 @@
             }
           },
           "404": {
-            "description": "No preview of the organisation has the identifier: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -16922,7 +16922,7 @@
             }
           },
           "400": {
-            "description": "The body or the query cannot be read: `malformed_request`",
+            "description": "The query or the body cannot be decoded: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -16970,7 +16970,7 @@
             }
           },
           "422": {
-            "description": "The file is of no format taken or beyond its bounds, naming `/file`, the root is none of the organisation's, naming `/root`, or the `Idempotency-Key` header is invalid: `invalid_request`; or the key names another request: `idempotency_key_reused`",
+            "description": "The file is of no format taken or beyond its bounds, naming `/file`, the root is none of the organisation's, naming `/root`: `invalid_request`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17209,7 +17209,7 @@
             }
           },
           "400": {
-            "description": "The body is not JSON: `malformed_request`",
+            "description": "The body cannot be decoded: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17257,7 +17257,7 @@
             }
           },
           "413": {
-            "description": "The body is longer than 2 MiB: `body_too_large`",
+            "description": "The body is longer than the endpoint accepts: `body_too_large`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17277,7 +17277,7 @@
             }
           },
           "422": {
-            "description": "The body is invalid, or names an item or a version the item bank lacks: `invalid_request`; the kernel refused the document of the set: `invalid_content`; or the `Idempotency-Key` header names another request: `idempotency_key_reused`",
+            "description": "The body is invalid, or names an item or a version the item bank lacks: `invalid_request`; the kernel refused the document of the set: `invalid_content`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17697,7 +17697,7 @@
             }
           },
           "400": {
-            "description": "The path cannot be decoded, or the body is not JSON: `malformed_request`",
+            "description": "The path or the body cannot be decoded: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17735,7 +17735,7 @@
             }
           },
           "404": {
-            "description": "No section of the item bank has the identifier: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17755,7 +17755,7 @@
             }
           },
           "413": {
-            "description": "The body is longer than 2 MiB: `body_too_large`",
+            "description": "The body is longer than the endpoint accepts: `body_too_large`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17775,7 +17775,7 @@
             }
           },
           "422": {
-            "description": "The body is invalid, or names an item or a version the item bank lacks: `invalid_request`; the kernel refused the document of the set: `invalid_content`; or the `Idempotency-Key` header names another request: `idempotency_key_reused`",
+            "description": "The body is invalid, or names an item or a version the item bank lacks: `invalid_request`; the kernel refused the document of the set: `invalid_content`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17878,7 +17878,7 @@
             }
           },
           "400": {
-            "description": "The body is not JSON: `malformed_request`",
+            "description": "The body cannot be decoded: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17926,7 +17926,7 @@
             }
           },
           "413": {
-            "description": "The body is longer than 2 MiB: `body_too_large`",
+            "description": "The body is longer than the endpoint accepts: `body_too_large`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -17946,7 +17946,7 @@
             }
           },
           "422": {
-            "description": "The body states no question, each member at fault named: `invalid_request`; the kernel refused the document of the question: `invalid_content`; or the `Idempotency-Key` header names another request: `idempotency_key_reused`",
+            "description": "The body states no question, each member at fault named: `invalid_request`; the kernel refused the document of the question: `invalid_content`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -18212,7 +18212,7 @@
             }
           },
           "400": {
-            "description": "The path cannot be decoded, or the body is not JSON: `malformed_request`",
+            "description": "The path or the body cannot be decoded: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -18270,7 +18270,7 @@
             }
           },
           "413": {
-            "description": "The body is longer than 2 MiB: `body_too_large`",
+            "description": "The body is longer than the endpoint accepts: `body_too_large`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -18290,7 +18290,7 @@
             }
           },
           "422": {
-            "description": "The body states no question, each member at fault named: `invalid_request`; the kernel refused the document of the question: `invalid_content`; or the `Idempotency-Key` header names another request: `idempotency_key_reused`",
+            "description": "The body states no question, each member at fault named: `invalid_request`; the kernel refused the document of the question: `invalid_content`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -18385,7 +18385,7 @@
             }
           },
           "404": {
-            "description": "No organisation has the identifier: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -18721,7 +18721,7 @@
             }
           },
           "404": {
-            "description": "No response of the organisation has the identifier, or it names another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -18761,7 +18761,7 @@
             }
           },
           "422": {
-            "description": "The outcome is none of the response's, the value is not of its type, outside its range, or the score it has, or the reason is missing or of a length outside its bounds: `invalid_request`; or the `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
+            "description": "The outcome is none of the response's, the value is not of its type, outside its range, or the score it has, or the reason is missing or of a length outside its bounds: `invalid_request`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -19020,7 +19020,7 @@
             }
           },
           "404": {
-            "description": "No response of the organisation has the identifier, or it names another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -19160,7 +19160,7 @@
             }
           },
           "404": {
-            "description": "No response of the organisation has the identifier, or it names another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -19200,7 +19200,7 @@
             }
           },
           "422": {
-            "description": "A value is missing, not of its outcome's type, outside its range, or of no outcome to mark, or the comment is invalid: `invalid_request`; or the `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
+            "description": "A value is missing, not of its outcome's type, outside its range, or of no outcome to mark, or the comment is invalid: `invalid_request`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -19316,7 +19316,7 @@
             }
           },
           "404": {
-            "description": "No response of the organisation has the identifier, or it names another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -19517,6 +19517,16 @@
               }
             }
           },
+          "403": {
+            "description": "The operator has suspended the organisation: `organization_suspended`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "404": {
             "description": "No examination with the identifier has its score board on: `not_found`",
             "content": {
@@ -19548,7 +19558,7 @@
             }
           },
           "503": {
-            "description": "The database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+            "description": "The kernel did not answer, or failed: `kernel_unavailable`; or the database did not answer in time: `temporarily_unavailable`; the request may be repeated",
             "headers": {
               "Retry-After": {
                 "schema": {
@@ -19601,7 +19611,7 @@
             }
           },
           "400": {
-            "description": "The body is not JSON: `malformed_request`",
+            "description": "The body cannot be decoded: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -19807,7 +19817,7 @@
             }
           },
           "400": {
-            "description": "The body is not JSON: `malformed_request`",
+            "description": "The body cannot be decoded: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -19935,7 +19945,7 @@
             "description": "The password is set"
           },
           "400": {
-            "description": "The body is not JSON: `malformed_request`",
+            "description": "The body cannot be decoded: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -20291,7 +20301,7 @@
             }
           },
           "400": {
-            "description": "The body is not JSON: `malformed_request`",
+            "description": "The body cannot be decoded: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -20359,7 +20369,7 @@
             }
           },
           "422": {
-            "description": "A member is missing or invalid, or unknown: `invalid_request`; or the `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
+            "description": "A member is missing or invalid, or unknown: `invalid_request`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -20448,7 +20458,7 @@
             }
           },
           "400": {
-            "description": "The query cannot be decoded, or the body cannot be read or is not UTF-8: `malformed_request`",
+            "description": "The query or the body cannot be decoded: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -20629,7 +20639,7 @@
             }
           },
           "404": {
-            "description": "No staff member of the organisation has the identifier, or it names another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -20735,7 +20745,7 @@
             }
           },
           "400": {
-            "description": "The path cannot be decoded, or the body is not JSON: `malformed_request`",
+            "description": "The path or the body cannot be decoded: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -20773,7 +20783,7 @@
             }
           },
           "404": {
-            "description": "No staff member of the organisation has the identifier, or it names another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -20966,7 +20976,7 @@
             }
           },
           "404": {
-            "description": "No staff member of the organisation has the identifier, or it names another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -21111,7 +21121,7 @@
             }
           },
           "404": {
-            "description": "No staff member of the organisation has the identifier, or it names another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -21247,7 +21257,7 @@
             }
           },
           "404": {
-            "description": "No staff member of the organisation has the identifier, or it names another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -21382,7 +21392,7 @@
             }
           },
           "404": {
-            "description": "No staff member of the organisation has the identifier, or it names another type: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -21610,7 +21620,7 @@
             }
           },
           "404": {
-            "description": "No template of the release has the identifier: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -21722,7 +21732,7 @@
             }
           },
           "400": {
-            "description": "The path cannot be decoded, or the body is not JSON: `malformed_request`",
+            "description": "The path or the body cannot be decoded: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -21770,7 +21780,7 @@
             }
           },
           "413": {
-            "description": "The body is longer than 2 MiB: `body_too_large`",
+            "description": "The body is longer than the endpoint accepts: `body_too_large`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -21790,7 +21800,7 @@
             }
           },
           "422": {
-            "description": "The body is invalid, names what the item bank lacks, or gives a section or a place other points than it asks for: `invalid_request`; the kernel refused the test: `invalid_content`; or the `Idempotency-Key` header names another request: `idempotency_key_reused`",
+            "description": "The body is invalid, names what the item bank lacks, or gives a section or a place other points than it asks for: `invalid_request`; the kernel refused the test: `invalid_content`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -22045,7 +22055,7 @@
             }
           },
           "400": {
-            "description": "The body is not JSON: `malformed_request`",
+            "description": "The body cannot be decoded: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -22103,7 +22113,7 @@
             }
           },
           "413": {
-            "description": "The body is longer than 2 MiB: `body_too_large`",
+            "description": "The body is longer than the endpoint accepts: `body_too_large`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -22123,7 +22133,7 @@
             }
           },
           "422": {
-            "description": "The body is invalid, or names an item or a version the item bank lacks: `invalid_request`; the kernel refused the test: `invalid_content`; or the `Idempotency-Key` header names another request: `idempotency_key_reused`",
+            "description": "The body is invalid, or names an item or a version the item bank lacks: `invalid_request`; the kernel refused the test: `invalid_content`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -22400,7 +22410,7 @@
             }
           },
           "404": {
-            "description": "No test of the item bank has the identifier: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -22533,7 +22543,7 @@
             }
           },
           "404": {
-            "description": "No test of the item bank has the identifier: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -22655,7 +22665,7 @@
             }
           },
           "400": {
-            "description": "The path cannot be decoded, or the body is not JSON: `malformed_request`",
+            "description": "The path or the body cannot be decoded: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -22713,7 +22723,7 @@
             }
           },
           "413": {
-            "description": "The body is longer than 2 MiB: `body_too_large`",
+            "description": "The body is longer than the endpoint accepts: `body_too_large`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -22733,7 +22743,7 @@
             }
           },
           "422": {
-            "description": "The body is invalid, or names a place the test lacks, an item or a version the item bank lacks, or a question of other points: `invalid_request`; the kernel refused the test: `invalid_content`; or the `Idempotency-Key` header names another request: `idempotency_key_reused`",
+            "description": "The body is invalid, or names a place the test lacks, an item or a version the item bank lacks, or a question of other points: `invalid_request`; the kernel refused the test: `invalid_content`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -22856,7 +22866,7 @@
             }
           },
           "404": {
-            "description": "No test of the item bank has the identifier: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -22978,7 +22988,7 @@
             }
           },
           "400": {
-            "description": "The path cannot be decoded, or the body is not JSON: `malformed_request`",
+            "description": "The path or the body cannot be decoded: `malformed_request`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -23016,7 +23026,7 @@
             }
           },
           "404": {
-            "description": "No test of the item bank has the identifier: `not_found`",
+            "description": "No resource has the identifiers in the path, or one names another type: `not_found`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -23036,7 +23046,7 @@
             }
           },
           "413": {
-            "description": "The body is longer than 2 MiB: `body_too_large`",
+            "description": "The body is longer than the endpoint accepts: `body_too_large`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -23056,7 +23066,7 @@
             }
           },
           "422": {
-            "description": "The body is invalid, or names an item or a version the item bank lacks: `invalid_request`; the kernel refused the test: `invalid_content`; or the `Idempotency-Key` header names another request: `idempotency_key_reused`",
+            "description": "The body is invalid, or names an item or a version the item bank lacks: `invalid_request`; the kernel refused the test: `invalid_content`. The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -23261,7 +23271,7 @@
               "accepted": {
                 "type": "array",
                 "items": {
-                  "$ref": "#/components/schemas/Number"
+                  "$ref": "#/components/schemas/AcceptedNumber"
                 },
                 "description": "A number, which counts by its value: `3.5`, `3.50`, and `3,5` are the\nsame. Where every accepted number is whole, a whole number is typed."
               },
@@ -23298,6 +23308,11 @@
           }
         ],
         "description": "What a candidate types, and the 1 to 20 answers accepted, the first of\nwhich a review shows as the right one."
+      },
+      "AcceptedNumber": {
+        "type": "string",
+        "description": "A number, without zeros that say nothing.",
+        "example": "3.5"
       },
       "AccessNeeds": {
         "type": "object",
@@ -23807,7 +23822,7 @@
             "description": "Its points, 1 when a request states none, which it gives for what its\nkind says; absent where its options or its parts have their own."
           },
           "text": {
-            "$ref": "#/components/schemas/Text",
+            "$ref": "#/components/schemas/QuestionText",
             "description": "Its text: one or more blocks, such as paragraphs, in the markup of\nQTI's HTML subset. A sound stands by itself between them. A question\nin parts may have none."
           }
         }
@@ -23875,7 +23890,7 @@
             "default": "after_test"
           },
           "instructions": {
-            "$ref": "#/components/schemas/Text",
+            "$ref": "#/components/schemas/QuestionText",
             "description": "What candidates read with each of its items, such as how to answer:\na text of a question, without pictures and sounds."
           },
           "least_time_seconds": {
@@ -23994,7 +24009,7 @@
         ],
         "properties": {
           "instructions": {
-            "$ref": "#/components/schemas/Text",
+            "$ref": "#/components/schemas/QuestionText",
             "description": "What candidates read with each of its items, such as how to answer:\na text of a question, without pictures and sounds."
           },
           "items": {
@@ -24229,7 +24244,7 @@
         "description": "The identifier of an audit record.",
         "pattern": "^aud_[0-7][0-9a-hjkmnp-tv-z]{25}$"
       },
-      "Awaited": {
+      "AwaitedOfStaff": {
         "type": "object",
         "description": "What an examination awaits of the staff, as far as the scopes of the\nrequest read it.",
         "required": [
@@ -24908,105 +24923,6 @@
           }
         }
       },
-      "Code": {
-        "type": "string",
-        "description": "The stable, machine-readable condition of a problem. Each code has one\nstatus, and the codes are ordered by status.",
-        "enum": [
-          "malformed_request",
-          "unauthenticated",
-          "sign_in_failed",
-          "missing_scope",
-          "reauthentication_failed",
-          "confirmation_required",
-          "administrator_required",
-          "not_assigned",
-          "staff_member_required",
-          "cross_origin_request",
-          "safe_exam_browser_required",
-          "organization_suspended",
-          "not_found",
-          "method_not_allowed",
-          "password_not_set",
-          "enrollment_not_started",
-          "email_address_in_use",
-          "last_administrator",
-          "staff_member_active",
-          "former_staff_member",
-          "reference_in_use",
-          "group_name_in_use",
-          "photos_off",
-          "photo_not_shown",
-          "examination_closed",
-          "examination_published",
-          "admission_closed",
-          "examination_changed",
-          "examination_not_published",
-          "examination_not_closed",
-          "result_not_final",
-          "cohort_scoring_in_progress",
-          "no_cohort_scores",
-          "results_not_released",
-          "attempt_not_reviewable",
-          "result_chosen",
-          "choice_closed",
-          "results_released",
-          "examination_not_open",
-          "configuration_not_served",
-          "no_quit_password",
-          "attempt_limit_reached",
-          "entry_not_waiting",
-          "entry_waiting",
-          "attempt_open",
-          "attempt_started",
-          "no_open_attempt",
-          "attempt_suspended",
-          "attempt_not_suspended",
-          "no_time_limit",
-          "timed_unit_ended",
-          "entry_not_admitted",
-          "attempt_not_started",
-          "examination_suspended",
-          "examination_settings_refused",
-          "entry_moved",
-          "entry_withdrawn",
-          "entry_exists",
-          "start_code_closed",
-          "start_code_not_released",
-          "no_response_to_mark",
-          "response_not_reserved",
-          "response_not_settled",
-          "response_scored",
-          "result_cancelled",
-          "qti_identifier_in_use",
-          "test_not_assembled",
-          "test_assembled",
-          "questions_not_exchangeable",
-          "test_changed",
-          "not_a_question_set",
-          "question_not_editable",
-          "content_in_use",
-          "position_expired",
-          "precondition_failed",
-          "body_too_large",
-          "unsupported_media_type",
-          "invalid_request",
-          "too_many_rows",
-          "idempotency_key_reused",
-          "password_too_common",
-          "invalid_content",
-          "content_not_deliverable",
-          "cat_engine_refused",
-          "item_pool_mismatch",
-          "too_many_entries",
-          "unknown_access_code",
-          "start_code_wrong",
-          "precondition_required",
-          "internal_error",
-          "cat_engine_failed",
-          "temporarily_unavailable",
-          "kernel_unavailable"
-        ]
-      },
       "CohortScore": {
         "type": "object",
         "description": "A cohort score an examination states, as the API writes it and the\ndatabase holds it. The members its method does not use are absent.",
@@ -25130,7 +25046,7 @@
         ],
         "properties": {
           "explanation": {
-            "$ref": "#/components/schemas/Text",
+            "$ref": "#/components/schemas/QuestionText",
             "description": "Why the right answer is right, which candidates read only where\ntheir review shows it. It holds no sound."
           },
           "help": {
@@ -25142,7 +25058,7 @@
             "maxItems": 50
           },
           "instructions": {
-            "$ref": "#/components/schemas/Text",
+            "$ref": "#/components/schemas/QuestionText",
             "description": "What candidates are told before the text, such as how to work."
           },
           "language": {
@@ -25657,7 +25573,7 @@
       },
       "Cut": {
         "type": "object",
-        "description": "The cut of a rank (`specs/platform/results` \"Cut by rank\"): an entry is\nwithin it when fewer eligible entries rank above it than the places\ntimes the multiple, rounded down.",
+        "description": "The cut of a rank (`specs/platform/ranks` \"Cut by rank\"): an entry is\nwithin it when fewer eligible entries rank above it than the places times\nthe multiple, rounded down.",
         "required": [
           "places",
           "multiple",
@@ -26129,7 +26045,7 @@
             "description": "The entry."
           },
           "reason": {
-            "$ref": "#/components/schemas/Code",
+            "$ref": "#/components/schemas/ProblemCode",
             "description": "The code of the problem a request on the entry alone would have been\nanswered with."
           }
         }
@@ -26165,7 +26081,7 @@
             "minimum": 1
           },
           "guide": {
-            "$ref": "#/components/schemas/Text",
+            "$ref": "#/components/schemas/QuestionText",
             "description": "How to mark an answer, which markers read beside each and candidates\nnever do."
           },
           "least_words": {
@@ -26504,7 +26420,7 @@
             "description": "The examination."
           },
           {
-            "$ref": "#/components/schemas/Awaited",
+            "$ref": "#/components/schemas/AwaitedOfStaff",
             "description": "What it awaits."
           },
           {
@@ -27024,7 +26940,7 @@
         ],
         "properties": {
           "explanation": {
-            "$ref": "#/components/schemas/Text",
+            "$ref": "#/components/schemas/QuestionText",
             "description": "What the words mean, for `glossary-on-screen`."
           },
           "id": {
@@ -27635,7 +27551,7 @@
       "ListedExamination": {
         "allOf": [
           {
-            "$ref": "#/components/schemas/Awaited",
+            "$ref": "#/components/schemas/AwaitedOfStaff",
             "description": "What it awaits."
           },
           {
@@ -28445,7 +28361,7 @@
             "description": "The entry."
           },
           "reason": {
-            "$ref": "#/components/schemas/Code",
+            "$ref": "#/components/schemas/ProblemCode",
             "description": "Why: `result_not_final`."
           }
         }
@@ -28478,11 +28394,6 @@
           "shown_otherwise",
           "score_out_of_range"
         ]
-      },
-      "Number": {
-        "type": "string",
-        "description": "A number, without zeros that say nothing.",
-        "example": "3.5"
       },
       "NumberType": {
         "type": "string",
@@ -29383,7 +29294,7 @@
             "items": {
               "allOf": [
                 {
-                  "$ref": "#/components/schemas/Awaited",
+                  "$ref": "#/components/schemas/AwaitedOfStaff",
                   "description": "What it awaits."
                 },
                 {
@@ -30159,7 +30070,7 @@
             "description": "The sounds of the text, one for each file."
           },
           "text": {
-            "$ref": "#/components/schemas/Text",
+            "$ref": "#/components/schemas/QuestionText",
             "description": "Its text: one or more blocks, such as paragraphs, in the markup of\nQTI's HTML subset. A sound stands by itself between them."
           },
           "title": {
@@ -30507,7 +30418,7 @@
             "description": "With `result_not_final` of a computation of cohort scores: the\nattempts that await a mark."
           },
           "code": {
-            "$ref": "#/components/schemas/Code",
+            "$ref": "#/components/schemas/ProblemCode",
             "description": "The condition, stable across releases and endpoints."
           },
           "configuration": {
@@ -30558,6 +30469,105 @@
             "description": "Always `about:blank`: `code` identifies the condition."
           }
         }
+      },
+      "ProblemCode": {
+        "type": "string",
+        "description": "The stable, machine-readable condition of a problem. Each code has one\nstatus, and the codes are ordered by status.",
+        "enum": [
+          "malformed_request",
+          "unauthenticated",
+          "sign_in_failed",
+          "missing_scope",
+          "reauthentication_failed",
+          "confirmation_required",
+          "administrator_required",
+          "not_assigned",
+          "staff_member_required",
+          "cross_origin_request",
+          "safe_exam_browser_required",
+          "organization_suspended",
+          "not_found",
+          "method_not_allowed",
+          "password_not_set",
+          "enrollment_not_started",
+          "email_address_in_use",
+          "last_administrator",
+          "staff_member_active",
+          "former_staff_member",
+          "reference_in_use",
+          "group_name_in_use",
+          "photos_off",
+          "photo_not_shown",
+          "examination_closed",
+          "examination_published",
+          "admission_closed",
+          "examination_changed",
+          "examination_not_published",
+          "examination_not_closed",
+          "result_not_final",
+          "cohort_scoring_in_progress",
+          "no_cohort_scores",
+          "results_not_released",
+          "attempt_not_reviewable",
+          "result_chosen",
+          "choice_closed",
+          "results_released",
+          "examination_not_open",
+          "configuration_not_served",
+          "no_quit_password",
+          "attempt_limit_reached",
+          "entry_not_waiting",
+          "entry_waiting",
+          "attempt_open",
+          "attempt_started",
+          "no_open_attempt",
+          "attempt_suspended",
+          "attempt_not_suspended",
+          "no_time_limit",
+          "timed_unit_ended",
+          "entry_not_admitted",
+          "attempt_not_started",
+          "examination_suspended",
+          "examination_settings_refused",
+          "entry_moved",
+          "entry_withdrawn",
+          "entry_exists",
+          "start_code_closed",
+          "start_code_not_released",
+          "no_response_to_mark",
+          "response_not_reserved",
+          "response_not_settled",
+          "response_scored",
+          "result_cancelled",
+          "qti_identifier_in_use",
+          "test_not_assembled",
+          "test_assembled",
+          "questions_not_exchangeable",
+          "test_changed",
+          "not_a_question_set",
+          "question_not_editable",
+          "content_in_use",
+          "position_expired",
+          "precondition_failed",
+          "body_too_large",
+          "unsupported_media_type",
+          "invalid_request",
+          "too_many_rows",
+          "idempotency_key_reused",
+          "password_too_common",
+          "invalid_content",
+          "content_not_deliverable",
+          "cat_engine_refused",
+          "item_pool_mismatch",
+          "too_many_entries",
+          "unknown_access_code",
+          "start_code_wrong",
+          "precondition_required",
+          "internal_error",
+          "cat_engine_failed",
+          "temporarily_unavailable",
+          "kernel_unavailable"
+        ]
       },
       "ProblemEntry": {
         "oneOf": [
@@ -30872,7 +30882,7 @@
         ],
         "properties": {
           "instructions": {
-            "$ref": "#/components/schemas/Text",
+            "$ref": "#/components/schemas/QuestionText",
             "description": "What candidates read with each of its items, such as how to answer:\na text of a question, without pictures and sounds."
           },
           "items": {
@@ -30956,6 +30966,11 @@
             "minimum": 1
           }
         }
+      },
+      "QuestionText": {
+        "type": "string",
+        "description": "The text of a question, as the markup of its blocks. The last of them\nmay be words in no paragraph.",
+        "example": "<p>Which planet is known as the red planet?</p>"
       },
       "QuestionsOfPart": {
         "type": "object",
@@ -32585,7 +32600,7 @@
             "description": "Whether it tests listening, so that no candidate is shown what is\nheard."
           },
           "transcript": {
-            "$ref": "#/components/schemas/Text",
+            "$ref": "#/components/schemas/QuestionText",
             "description": "What is heard, for candidates whose access needs ask for it."
           }
         }
@@ -32599,7 +32614,7 @@
         ],
         "properties": {
           "guide": {
-            "$ref": "#/components/schemas/Text",
+            "$ref": "#/components/schemas/QuestionText",
             "description": "How to mark an answer, which markers read beside each and candidates\nnever do."
           },
           "prepare_seconds": {
@@ -33427,11 +33442,6 @@
           }
         }
       },
-      "Text": {
-        "type": "string",
-        "description": "The text of a question, as the markup of its blocks. The last of them\nmay be words in no paragraph.",
-        "example": "<p>Which planet is known as the red planet?</p>"
-      },
       "TimeLimits": {
         "type": "object",
         "description": "The time limits of a test, a test part, or a section, in seconds.",
@@ -33475,7 +33485,7 @@
             "example": "id"
           },
           "text": {
-            "$ref": "#/components/schemas/Text",
+            "$ref": "#/components/schemas/QuestionText",
             "description": "The words in it."
           }
         }

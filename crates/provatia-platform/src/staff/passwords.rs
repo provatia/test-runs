@@ -155,8 +155,7 @@ impl Password {
     /// address, and their organisation's. Compared without regard to case,
     /// and whole: one that holds a name beside words of its own is not
     /// blocked (NIST SP 800-63B-4, section 3.1.1.2).
-    #[must_use]
-    pub fn is_blocked(&self, names: &[&str]) -> bool {
+    pub(crate) fn is_blocked(&self, names: &[&str]) -> bool {
         let password = self.0.to_lowercase();
         COMMON.contains(&password) || is_made_of(&password, names)
     }
@@ -167,7 +166,7 @@ impl Password {
     /// # Errors
     ///
     /// Returns why the hash was not computed.
-    pub async fn hash(self, hashing: &Hashing) -> Result<String, HashError> {
+    pub(crate) async fn hash(self, hashing: &Hashing) -> Result<String, HashError> {
         let turn = hashing.turn().await?;
         turn.compute(move || hash(&self.0)).await
     }
@@ -204,7 +203,7 @@ pub struct PasswordLengthError;
 /// # Errors
 ///
 /// Returns why the hash was not computed.
-pub async fn matches(
+pub(crate) async fn matches(
     turn: Turn,
     entered: String,
     stored: Option<String>,

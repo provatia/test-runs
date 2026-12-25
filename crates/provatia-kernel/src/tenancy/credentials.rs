@@ -3,6 +3,8 @@
 //! the command line or through the operator endpoints; and the API
 //! credential of a request, which a client reads.
 
+use std::sync::Arc;
+
 use axum::Json;
 use axum::extract::rejection::{PathRejection, QueryRejection};
 use axum::extract::{Path, Query, State};
@@ -20,7 +22,6 @@ use super::scope::Scope;
 use super::{Directory, TenantLookupError, tenants};
 use provatia_api::member;
 
-use crate::api::authentication::{Credential, Operator};
 use crate::api::body::Members;
 use crate::api::idempotency::{Claim, IdempotencyKey};
 use crate::api::problem::{
@@ -28,8 +29,8 @@ use crate::api::problem::{
 };
 use crate::database::{Database, directory_transaction, tenant_transaction, uninterrupted};
 use crate::id::{CredentialId, TenantId};
-use crate::instance::Instance;
 use crate::secret;
+use crate::tenancy::authentication::{Credential, Operator};
 use provatia_api::{Page, PageQuery, fingerprint};
 
 /// The columns of an API credential, as [`ApiCredential`] reads them.
@@ -323,7 +324,7 @@ struct IssuedCredential {
 )]
 pub(crate) async fn issue_credential(
     _: Operator,
-    State(instance): State<Instance>,
+    State(directory): State<Arc<Directory>>,
     tenant: Result<Path<String>, PathRejection>,
     idempotency_key: IdempotencyKey,
     body: Result<Members, ApiError>,
@@ -333,10 +334,11 @@ pub(crate) async fn issue_credential(
     // The credential and the key are committed on two databases, so a client
     // that leaves between them does not keep its repeat from finding the
     // credential.
-    let issued = uninterrupted(async move {
-        issue_once(instance.directory(), tenant, &idempotency_key, &request).await
-    })
-    .await?;
+    let issued =
+        uninterrupted(
+            async move { issue_once(&directory, tenant, &idempotency_key, &request).await },
+        )
+        .await?;
     Ok((
         StatusCode::CREATED,
         [(
@@ -368,15 +370,13 @@ pub(crate) async fn issue_credential(
 )]
 pub(crate) async fn list_credentials(
     _: Operator,
-    State(instance): State<Instance>,
+    State(directory): State<Arc<Directory>>,
     tenant: Result<Path<String>, PathRejection>,
     page: Result<Query<PageQuery>, QueryRejection>,
 ) -> Result<Json<Page<ApiCredential>>, ApiError> {
     let tenant: TenantId = provatia_api::from_path(&tenant?.0)?;
     let page = page?.0.validate()?;
-    let database = tenant_database(instance.directory(), tenant)
-        .await
-        .map_err(problem)?;
+    let database = tenant_database(&directory, tenant).await.map_err(problem)?;
     let credentials = list(&database, tenant, page.after(), page.rows_to_fetch())
         .await
         .map_err(problem)?;
@@ -406,15 +406,13 @@ pub(crate) async fn list_credentials(
 )]
 pub(crate) async fn get_credential(
     _: Operator,
-    State(instance): State<Instance>,
+    State(directory): State<Arc<Directory>>,
     path: Result<Path<(String, String)>, PathRejection>,
 ) -> Result<Json<ApiCredential>, ApiError> {
     let Path((tenant, credential)) = path?;
     let tenant: TenantId = provatia_api::from_path(&tenant)?;
     let credential: CredentialId = provatia_api::from_path(&credential)?;
-    let database = tenant_database(instance.directory(), tenant)
-        .await
-        .map_err(problem)?;
+    let database = tenant_database(&directory, tenant).await.map_err(problem)?;
     load(&database, tenant, credential)
         .await
         .map(Json)
@@ -445,17 +443,16 @@ pub(crate) async fn get_credential(
 )]
 pub(crate) async fn revoke_credential(
     _: Operator,
-    State(instance): State<Instance>,
+    State(directory): State<Arc<Directory>>,
     path: Result<Path<(String, String)>, PathRejection>,
     idempotency_key: IdempotencyKey,
 ) -> Result<Json<ApiCredential>, ApiError> {
     let Path((tenant, credential)) = path?;
     let tenant: TenantId = provatia_api::from_path(&tenant)?;
     let credential: CredentialId = provatia_api::from_path(&credential)?;
-    let directory = instance.directory();
     // Looked up before the key's transaction opens, so that the request
     // holds one connection of the directory's pool at a time.
-    let database = tenant_database(directory, tenant).await.map_err(problem)?;
+    let database = tenant_database(&directory, tenant).await.map_err(problem)?;
     let mut keys = directory_transaction(directory.databases.directory()).await?;
     let fingerprint = fingerprint(
         "revoke credential",

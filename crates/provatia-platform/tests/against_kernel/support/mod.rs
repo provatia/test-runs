@@ -24,7 +24,6 @@ use provatia_platform::examinations::{changes, closing};
 use provatia_platform::following::{Follower, Following};
 use provatia_platform::id::{EntryId, OrganizationId};
 use provatia_platform::invigilation::interventions;
-use provatia_platform::kernel::Kernel;
 use provatia_platform::metrics::Lags;
 use reqwest::header::CONTENT_TYPE;
 use reqwest::{Method, StatusCode, Url};
@@ -33,7 +32,7 @@ use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 use uuid::Uuid;
 
-use crate::instance::{Answer, Instance, PlatformDatabase, SendChecked, sealing_key};
+use crate::instance::{Answer, Instance, PlatformDatabase, SendChecked, kernel_at};
 
 pub(crate) use packages::{
     SUBJECTS_TAKEN, adaptive_package, chosen_subjects, essay_package, examination_package,
@@ -128,25 +127,6 @@ pub(crate) async fn organization_of(instance: &Instance) -> OrganizationId {
         .await
         .expect("the organisation");
     OrganizationId::from(organization)
-}
-
-/// The JSON answer to a request with `session` to `path`, with `body` if
-/// any, which must have the status `status`.
-pub(crate) async fn send(
-    instance: &Instance,
-    session: &str,
-    (method, path): (Method, &str),
-    body: Option<&Value>,
-    status: StatusCode,
-) -> Value {
-    let request = instance.with_session(method, path, session);
-    let request = match body {
-        Some(body) => request.json(body),
-        None => request,
-    };
-    let answer = request.send_checked().await;
-    assert_eq!(answer.status(), status, "{path}: {}", answer.text());
-    answer.json()
 }
 
 /// The times of an examination open from 2047-01-11T08:00:00Z to 12:00
@@ -284,34 +264,23 @@ pub(crate) async fn examination_of(
     (test, entries): (&Value, usize),
     window: &Value,
 ) -> String {
-    let examination = send(
-        instance,
-        session,
-        (Method::POST, "/v1/examinations"),
-        Some(&examination_members(test, window)),
-        StatusCode::CREATED,
-    )
-    .await;
-    let held = send(
-        instance,
-        session,
-        (Method::GET, "/v1/candidate-records"),
-        None,
-        StatusCode::OK,
-    )
-    .await["data"]
+    let examination = instance
+        .post(
+            "/v1/examinations",
+            session,
+            &examination_members(test, window),
+        )
+        .await
+        .json_with(StatusCode::CREATED);
+    let held = instance
+        .get("/v1/candidate-records", session)
+        .await
+        .json_with(StatusCode::OK)["data"]
         .as_array()
         .map_or(0, Vec::len);
     let mut records = Vec::new();
     for number in held + 1..=held + entries {
-        let record = send(
-            instance,
-            session,
-            (Method::POST, "/v1/candidate-records"),
-            Some(&json!({ "name": format!("Candidate {number}"), "reference": format!("2027-{number:04}") })),
-            StatusCode::CREATED,
-        )
-        .await;
+        let record = instance.post("/v1/candidate-records", session, &json!({ "name": format!("Candidate {number}"), "reference": format!("2027-{number:04}") })).await.json_with(StatusCode::CREATED);
         records.push(record["id"].clone());
     }
     let id = examination["id"]
@@ -320,14 +289,14 @@ pub(crate) async fn examination_of(
         .to_owned();
     // A request that enters candidates names one at least.
     if !records.is_empty() {
-        send(
-            instance,
-            session,
-            (Method::POST, &format!("/v1/examinations/{id}/entries")),
-            Some(&json!({ "candidate_records": records })),
-            StatusCode::OK,
-        )
-        .await;
+        instance
+            .post(
+                &format!("/v1/examinations/{id}/entries"),
+                session,
+                &json!({ "candidate_records": records }),
+            )
+            .await
+            .json_with(StatusCode::OK);
     }
     id
 }
@@ -335,12 +304,11 @@ pub(crate) async fn examination_of(
 /// The answer to the publication of `examination`.
 pub(crate) async fn publish(instance: &Instance, session: &str, examination: &str) -> Answer {
     instance
-        .with_session(
-            Method::POST,
+        .post(
             &format!("/v1/examinations/{examination}/publication"),
             session,
+            None,
         )
-        .send_checked()
         .await
 }
 
@@ -362,14 +330,7 @@ pub(crate) async fn access_codes(
     let mut codes = Vec::new();
     let mut path = format!("/v1/examinations/{examination}/access-codes");
     loop {
-        let page = send(
-            instance,
-            session,
-            (Method::GET, &path),
-            None,
-            StatusCode::OK,
-        )
-        .await;
+        let page = instance.get(&path, session).await.json_with(StatusCode::OK);
         codes.extend(
             page["data"]
                 .as_array()
@@ -650,16 +611,6 @@ pub(crate) async fn import_package(
         .await
 }
 
-/// The JSON answer to a GET of `path` with `session`, which must succeed.
-pub(crate) async fn read(instance: &Instance, session: &str, path: &str) -> Value {
-    let answer = instance
-        .with_session(Method::GET, path, session)
-        .send_checked()
-        .await;
-    assert_eq!(answer.status(), StatusCode::OK, "{path}: {}", answer.text());
-    answer.json()
-}
-
 /// Every row of every table of the database, each as its JSON text, in
 /// which a column of bytes is written in hexadecimal.
 pub(crate) async fn every_row(instance: &Instance) -> String {
@@ -706,19 +657,14 @@ pub(crate) fn left(body: &Value, unit: &str) -> f64 {
 
 /// Runs the queue's work of the examinations of `published` now.
 pub(crate) async fn run_queue(published: &Published) {
-    let database = Database::open(published.instance.database.pool.clone())
-        .await
-        .expect("the outbox of another instance");
-    let kernel =
-        Kernel::new(KernelUrl::new(provatia_kernel_testing::kernel_url()).expect("a kernel URL"));
-    let organization = published.organization().await;
-    closing::close_due(&database, &kernel, &sealing_key(), organization)
+    let tenant = published.tenant().await;
+    closing::close_due(&tenant)
         .await
         .expect("the closes are carried out");
-    changes::settle_each(database.pool(), &kernel, &sealing_key(), organization)
+    changes::settle_each(&tenant)
         .await
         .expect("the ends are settled");
-    interventions::settle_each(database.pool(), &kernel, &sealing_key(), organization)
+    interventions::settle_each(&tenant)
         .await
         .expect("the interventions are settled");
 }
@@ -839,8 +785,7 @@ async fn follower(instance: &Instance, kernel_url: Url) -> Follower {
         database: Database::open(instance.database.pool.clone())
             .await
             .expect("the outbox of a second instance"),
-        secret_keys: sealing_key(),
-        kernel: Kernel::new(KernelUrl::new(kernel_url).expect("a kernel URL")),
+        kernel: kernel_at(kernel_url.as_str()),
         descriptions: Arc::default(),
         numberings: Arc::default(),
         lags: Lags::default(),

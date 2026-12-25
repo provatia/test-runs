@@ -32,7 +32,7 @@ It needs [rustup](https://rustup.rs/), [pnpm](https://pnpm.io/installation), [Do
 
 It prints what to open: the address at which that page runs the sample test, for 12 hours, and the invitation link with which an administrator sets a password and opens the staff interface. It prints an API credential of the kernel with every scope too. Each run creates another tenant, organisation, and administrator. The variables at the head of `scripts/serve-local.sh` name other ports, databases, and stores.
 
-The guides for [staff](docs/staff-guide.md) and [candidates](docs/candidate-guide.md) go on from there, and [Installation](docs/kernel.md#installation) puts it on a server.
+The guides for [staff](docs/staff-guide.md) and [candidates](docs/candidate-guide.md) go on from there, and [Installing](docs/installing.md) puts it on a server.
 
 ## Components
 
@@ -81,7 +81,7 @@ flowchart LR
 
 | Path | Holds |
 |---|---|
-| `crates/` | The Rust crates: the QTI and LTI libraries, the kernel's client, the kernel, the LTI tool, the assessment platform, what the three services share, and what the APIs of the kernel and the assessment platform share |
+| `crates/` | The Rust crates: the QTI and LTI libraries, the kernel's client, the kernel, the LTI tool, the assessment platform with its writing of QTI documents, what the three services share, and what the APIs of the kernel and the assessment platform share |
 | `packages/` | The npm packages of the player: the kernel's client, the attempt controller, the design tokens, the player's components, and the complete player; and those of the assessment platform: its client, the staff interface with its components, and the candidate interface |
 | `tools/` | Crates and packages used only by tests and checks, never released |
 | `conformance/` | Conformance fixtures, the coverage matrix, and the interpretation record |
@@ -105,11 +105,11 @@ Each crate, package, and directory with a README describes itself there.
 |---|---|
 | Write questions, hold an examination, and release its results | The staff guide, in [English](docs/staff-guide.md) and in [Indonesian](docs/staff-guide.id.md) |
 | Take an examination, or check a score report | The candidate guide, in [English](docs/candidate-guide.md) and in [Indonesian](docs/candidate-guide.id.md) |
-| Install and operate Provatia | The guides of the [kernel](docs/kernel.md), the [assessment platform](docs/platform.md), and the [LTI tool](docs/lti-tool.md) |
+| Install Provatia, and keep it running | [Installing](docs/installing.md), and then [Operating](docs/operating.md) |
 | Build on it | The HTTP APIs of the [kernel](docs/kernel-api/README.md) and of the [assessment platform](docs/platform-api/README.md), and the [player](docs/player.md) |
 | Judge how it protects an examination and its people | The [threat model](docs/threat-model.md), [Data protection](docs/data-protection.md), and [how to report a vulnerability](SECURITY.md) |
 | Know what a release holds and may change | [Releasing](docs/releasing.md), and [Dependencies](docs/dependencies.md) |
-| Change it | [Contributing](CONTRIBUTING.md), the [glossary](docs/glossary.md), and [Testing](docs/testing.md); an AI agent reads [AGENTS.md](AGENTS.md) besides |
+| Change it | [Contributing](CONTRIBUTING.md), the [glossary](docs/glossary.md), [Testing](docs/testing.md), and how the [kernel](docs/kernel.md), the [assessment platform](docs/platform.md), and the [LTI tool](docs/lti-tool.md) work; an AI agent reads [AGENTS.md](AGENTS.md) besides |
 
 ## Licence
 

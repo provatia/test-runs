@@ -5,18 +5,15 @@
 
 use std::time::Duration;
 
-use provatia_kernel_client::{
-    ANY_TAG, AttemptState, DeliveryEnd, DeliveryState, KernelUrl, UpdateDelivery,
-};
+use provatia_kernel_client::{ANY_TAG, AttemptState, DeliveryEnd, DeliveryState, UpdateDelivery};
 use provatia_platform::access::Role;
 use provatia_platform::examinations::changes;
-use provatia_platform::kernel::Kernel;
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
-use crate::instance::{Answer, sealing_key};
+use crate::instance::Answer;
 use crate::support::{
     Published, examination_with_entries, from_now, kernel, open_window, pass, publish, signed_in,
     within,
@@ -69,16 +66,9 @@ async fn settle(published: &Published) {
         .execute(pool)
         .await
         .expect("the requests made earlier");
-    let kernel =
-        Kernel::new(KernelUrl::new(provatia_kernel_testing::kernel_url()).expect("a kernel URL"));
-    changes::settle_each(
-        pool,
-        &kernel,
-        &sealing_key(),
-        published.organization().await,
-    )
-    .await
-    .expect("the changes are settled");
+    changes::settle_each(&published.tenant().await)
+        .await
+        .expect("the changes are settled");
 }
 
 /// The answer to a change of the end to `ends_at` that fails between the

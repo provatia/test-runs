@@ -311,7 +311,7 @@ mod tests {
         assert!(!format!("{kept:?}").contains("secret-token"));
     }
 
-    /// lti/tool#Client assertion
+    /// lti/messages#Client assertion
     #[test]
     fn a_client_assertion_expires_5_minutes_after_it_is_issued() {
         let url =

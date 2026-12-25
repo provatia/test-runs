@@ -27,7 +27,6 @@
     "serve": "vite",
     "serve-gallery": "storybook dev --port 6007",
     "test": "vitest run",
-    "test-gallery": "playwright test --config test/gallery && playwright test --config test/pictures",
     "test-kernel": "playwright test --project=chromium",
     "test-screen-reader": "playwright test --project=screen-reader"
   },

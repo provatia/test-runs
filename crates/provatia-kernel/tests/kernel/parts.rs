@@ -20,12 +20,12 @@ async fn attempt_in_an_imported_root(tenant: Tenant, moons: &str) -> CandidateAt
             .expect("the import names its root")
             .to_owned();
         let created = client
-            .post_document("/v1/items", &root, "api/moons.xml", moons, None)
+            .create_content(&root, "api/moons.xml", moons, None)
             .await;
         assert_eq!(created.status, StatusCode::CREATED, "{}", created.text());
         let stored = client
             .get(&format!(
-                "/v1/items/{}/versions/1",
+                "/v1/content/{}/versions/1",
                 created.json()["id"]
                     .as_str()
                     .expect("the item has an identifier")
@@ -33,8 +33,7 @@ async fn attempt_in_an_imported_root(tenant: Tenant, moons: &str) -> CandidateAt
             .await;
         assert_eq!(stored.text(), moons, "the item is stored as submitted");
         let test = client
-            .post_document(
-                "/v1/tests",
+            .create_content(
                 &root,
                 "api/test.xml",
                 &test("moons", &item_ref("I1", "moons.xml")),
@@ -128,7 +127,7 @@ async fn a_document_whose_inclusion_or_template_resolves_to_nothing_is_refused()
         (templated, "../rptemplates/absent.xml"),
     ] {
         let response = client
-            .post_document("/v1/items", &root, "items/q1.xml", &document, None)
+            .create_content(&root, "items/q1.xml", &document, None)
             .await;
         assert_eq!(
             (response.status, response.code()),
@@ -160,13 +159,11 @@ async fn an_inclusion_with_a_fallback_resolves_to_its_fallback_where_the_root_ho
             r#"<qti-item-body><xi:include xmlns:xi="http://www.w3.org/2001/XInclude" href="absent.xml"><xi:fallback><p>No passage</p></xi:fallback></xi:include>"#,
         );
         let created = client
-            .post_document("/v1/items", &root, "items/q1.xml", &fallback, None)
+            .create_content(&root, "items/q1.xml", &fallback, None)
             .await;
         assert_eq!(created.status, StatusCode::CREATED, "{}", created.text());
         let test = client
-            .post_document(
-                "/v1/tests",
-                &root,
+            .create_content(&root,
                 "test.xml",
                 &test("fallback", &item_ref("I1", "items/q1.xml")),
                 None,
@@ -206,7 +203,7 @@ async fn an_item_whose_parts_hold_more_than_16_mib_is_refused() {
         "../rptemplates/half-credit.xml",
     );
     let refused = client
-        .post_document("/v1/items", root, "items/other.xml", &item, None)
+        .create_content(root, "items/other.xml", &item, None)
         .await;
     assert_eq!(
         (refused.status, refused.code()),

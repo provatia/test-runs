@@ -296,7 +296,7 @@ test("a result cancelled at the end leaves the page with its outcomes, and the t
   expect(held.token()).toBeUndefined();
 });
 
-/** platform/results#Result kept */
+/** platform/results-release#Result kept */
 test("a result kept at the end is shown released where results are released at completion, and said to be kept otherwise", async () => {
   const released = await offered("at_completion");
   released.endpoints.choose.mockResolvedValueOnce(

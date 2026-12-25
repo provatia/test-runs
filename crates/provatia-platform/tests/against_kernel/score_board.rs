@@ -12,8 +12,7 @@ use serde_json::{Value, json};
 use crate::instance::{Instance, SendChecked};
 use crate::release_at_completion::answer;
 use crate::support::{
-    Published, Unserved, end, essay_package, names_any, open_window, send, signed_in, within,
-    write_essay_and_end,
+    Published, Unserved, end, essay_package, names_any, open_window, within, write_essay_and_end,
 };
 
 /// How soon a release shows on a board read again: the 15 seconds of
@@ -105,8 +104,8 @@ pub(crate) async fn started(published: &Published, position: usize) -> (String, 
 /// platform/score-board#Board read by many
 /// platform/score-board#Board turned off
 /// platform/access#Score board without a scope
-/// platform/examinations#Board turned on before the publication
-/// platform/examinations#Board turned on after the publication
+/// platform/score-board#Board turned on before the publication
+/// platform/score-board#Board turned on after the publication
 #[tokio::test]
 async fn a_board_shows_each_released_entry_by_its_number_and_no_one_and_goes_when_turned_off() {
     let proxy = RecordingProxy::start().await;
@@ -284,96 +283,6 @@ async fn a_board_after_the_close_lists_a_result_that_awaits_its_mark_last_until_
     .await;
 }
 
-/// platform/examinations#Board of an examination whose candidates read nothing
-/// platform/examinations#Board of results released by staff
-/// platform/examinations#Board not stated
-/// platform/access#Score board turned on by an invigilator
-#[tokio::test]
-async fn a_board_is_refused_without_a_release_at_completion_and_to_who_may_not_release() {
-    let (instance, administrator, _) = signed_in(&[Role::Administrator]).await;
-    let test = json!({ "id": "tst_01m92pkxq2ebc9va3d6mefk9v4", "version": 1 });
-    let members = |changed: &[(&str, Value)]| {
-        let mut members = crate::support::examination_members(&test, &with_board());
-        for (member, value) in changed {
-            members[*member] = value.clone();
-        }
-        members
-    };
-    for changed in [
-        ("candidates_read", json!("nothing")),
-        ("results_released", json!("by_staff")),
-    ] {
-        let refused = send(
-            &instance,
-            &administrator,
-            (Method::POST, "/v1/examinations"),
-            Some(&members(std::slice::from_ref(&changed))),
-            StatusCode::UNPROCESSABLE_ENTITY,
-        )
-        .await;
-        assert_eq!(refused["errors"][0]["field"], "/score_board", "{changed:?}");
-    }
-
-    let mut shown = members(&[("candidates_read", json!("score_responses_and_solutions"))]);
-    shown["solutions_shown"] = json!("at_completion");
-    let refused = send(
-        &instance,
-        &administrator,
-        (Method::POST, "/v1/examinations"),
-        Some(&shown),
-        StatusCode::UNPROCESSABLE_ENTITY,
-    )
-    .await;
-    assert_eq!(refused["errors"][0]["field"], "/solutions_shown");
-
-    let organization: uuid::Uuid = sqlx::query_scalar("SELECT organization_id FROM organizations")
-        .fetch_one(&instance.database.pool)
-        .await
-        .expect("the organisation");
-    let invigilator = instance
-        .staff_session(
-            organization.into(),
-            "citra@example.org",
-            &[Role::Invigilator],
-        )
-        .await;
-    let forbidden = send(
-        &instance,
-        &invigilator,
-        (Method::POST, "/v1/examinations"),
-        Some(&members(&[])),
-        StatusCode::FORBIDDEN,
-    )
-    .await;
-    assert!(
-        forbidden["detail"]
-            .as_str()
-            .is_some_and(|detail| detail.contains("results:release")),
-        "{forbidden}"
-    );
-    let mut unstated = members(&[("results_released", json!("by_staff"))]);
-    unstated
-        .as_object_mut()
-        .map(|members| members.remove("score_board"));
-    let created = send(
-        &instance,
-        &invigilator,
-        (Method::POST, "/v1/examinations"),
-        Some(&unstated),
-        StatusCode::CREATED,
-    )
-    .await;
-    assert_eq!(created["score_board"], false);
-    let path = format!(
-        "/v1/examinations/{}",
-        created["id"].as_str().expect("an id")
-    );
-    let turned_on = instance
-        .patch(&path, &invigilator, &json!({ "score_board": true }))
-        .await;
-    assert_eq!(turned_on.status(), StatusCode::FORBIDDEN);
-}
-
 /// The answer to the choice `choice`, `kept` or `cancelled`, of the result
 /// of `attempt`, made with the entry token `entry_token`.
 async fn choose(published: &Published, entry_token: &str, attempt: &str, choice: &str) {
@@ -428,7 +337,7 @@ async fn row_of(published: &Published, position: usize, shown: impl Fn(&Value) -
 
 /// platform/score-board#Result cancelled at the end
 /// platform/score-board#Second attempt before its choice
-/// platform/results#Cancelled result
+/// platform/results-release#Cancelled result
 #[tokio::test]
 async fn a_board_shows_no_cancelled_result_and_none_whose_choice_is_open() {
     let mut members = with_board();

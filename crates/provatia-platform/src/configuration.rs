@@ -5,7 +5,7 @@
 //! commands of report keys a [`KeyConfiguration`], `staff
 //! create-administrator` and `staff reset` a [`LinkConfiguration`], and the
 //! others a [`DatabaseConfiguration`].
-//! `docs/platform.md` lists every variable.
+//! `docs/installing.md#configuration` lists every variable.
 
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::PathBuf;
@@ -75,7 +75,7 @@ pub struct Configuration {
     pub listen_address: SocketAddr,
     /// The staff interface's base URL, whose origin is the only one a
     /// changing request with a staff session may come from.
-    pub public_url: Url,
+    pub(crate) public_url: Url,
     /// The keys the secrets the assessment platform reads back are sealed
     /// under.
     pub secret_keys: SealingKeys,

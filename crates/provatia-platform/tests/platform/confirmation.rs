@@ -47,9 +47,11 @@ async fn move_confirmations_back(instance: &Instance, by: &str) {
 /// The answer to a confirmation in `session` with `password` and `code`.
 async fn confirm(instance: &Instance, session: &str, password: &str, code: &str) -> Answer {
     instance
-        .with_session(Method::POST, "/v1/me/confirmation", session)
-        .json(&json!({ "password": password, "code": code }))
-        .send_checked()
+        .post(
+            "/v1/me/confirmation",
+            session,
+            &json!({ "password": password, "code": code }),
+        )
         .await
 }
 
@@ -61,30 +63,24 @@ async fn confirmed(instance: &Instance, session: &str, enrolled: &Enrolled) -> S
     session_of(&answer)
 }
 
-/// The answer to a request without a body to `path` with `session`.
-async fn send(instance: &Instance, method: Method, path: &str, session: &str) -> Answer {
-    instance
-        .with_session(method, path, session)
-        .send_checked()
-        .await
-}
-
 /// The answer to the creation of a staff member with `email_address`.
 async fn create(instance: &Instance, session: &str, email_address: &str) -> Answer {
     instance
-        .with_session(Method::POST, "/v1/staff-members", session)
-        .json(&json!({
-            "email_address": email_address,
-            "display_name": "Budi Santoso",
-            "roles": ["marker"],
-        }))
-        .send_checked()
+        .post(
+            "/v1/staff-members",
+            session,
+            &json!({
+                "email_address": email_address,
+                "display_name": "Budi Santoso",
+                "roles": ["marker"],
+            }),
+        )
         .await
 }
 
 /// The staff sessions `session` lists.
 async fn sessions(instance: &Instance, session: &str) -> Vec<Value> {
-    let listed = send(instance, Method::GET, "/v1/me/staff-sessions", session).await;
+    let listed = instance.get("/v1/me/staff-sessions", session).await;
     assert_eq!(listed.status(), StatusCode::OK);
     let page: Value = listed.json();
     page["data"].as_array().expect("a page").clone()
@@ -95,7 +91,7 @@ fn assert_confirmation_required(answer: &Answer) {
     assert_eq!(answer.json::<Value>()["code"], "confirmation_required");
 }
 
-/// platform/staff#Ten colleagues added
+/// platform/sign-in#Ten colleagues added
 #[tokio::test]
 async fn ten_staff_members_are_created_after_one_confirmation() {
     let (instance, ani, session) = an_hour_after_the_sign_in().await;
@@ -124,7 +120,7 @@ async fn ten_staff_members_are_created_after_one_confirmation() {
     assert_eq!(imported.columns(["invitation_link"]).len(), 2);
 }
 
-/// platform/staff#Confirmation of 10 minutes ago
+/// platform/sign-in#Confirmation of 10 minutes ago
 #[tokio::test]
 async fn a_credential_is_issued_10_minutes_after_a_confirmation_only_once_confirmed_again() {
     let (instance, ani, session) = an_hour_after_the_sign_in().await;
@@ -140,7 +136,7 @@ async fn a_credential_is_issued_10_minutes_after_a_confirmation_only_once_confir
     };
 
     assert_confirmation_required(&issue(&session).await);
-    let listed = send(&instance, Method::GET, "/v1/platform-credentials", &session).await;
+    let listed = instance.get("/v1/platform-credentials", &session).await;
     assert_eq!(listed.json::<Value>()["data"], json!([]));
 
     let session = confirmed(&instance, &session, &ani).await;
@@ -149,7 +145,7 @@ async fn a_credential_is_issued_10_minutes_after_a_confirmation_only_once_confir
     assert!(issued.json::<Value>()["secret"].is_string());
 }
 
-/// platform/staff#Confirmation in another browser
+/// platform/sign-in#Confirmation in another browser
 #[tokio::test]
 async fn a_confirmation_in_one_browser_confirms_nothing_in_another() {
     let (instance, ani, first) = an_hour_after_the_sign_in().await;
@@ -164,15 +160,15 @@ async fn a_confirmation_in_one_browser_confirms_nothing_in_another() {
 
     let first = confirmed(&instance, &first, &ani).await;
 
-    let refused = send(&instance, Method::POST, &reset, &second).await;
+    let refused = instance.post(&reset, &second, None).await;
     assert_confirmation_required(&refused);
-    let me = send(&instance, Method::GET, "/v1/me", &budi).await;
+    let me = instance.get("/v1/me", &budi).await;
     assert_eq!(me.status(), StatusCode::OK);
-    let made = send(&instance, Method::POST, &reset, &first).await;
+    let made = instance.post(&reset, &first, None).await;
     assert_eq!(made.status(), StatusCode::OK, "{}", made.text());
 }
 
-/// platform/staff#Unattended screen
+/// platform/sign-in#Unattended screen
 #[tokio::test]
 async fn a_colleague_is_made_no_administrator_from_an_unattended_screen() {
     let (instance, _, session) = an_hour_after_the_sign_in().await;
@@ -193,7 +189,7 @@ async fn a_colleague_is_made_no_administrator_from_an_unattended_screen() {
 
     assert_eq!(wrong.status(), StatusCode::FORBIDDEN);
     assert_eq!(wrong.json::<Value>()["code"], "reauthentication_failed");
-    let budi: Value = send(&instance, Method::GET, &path, &session).await.json();
+    let budi: Value = instance.get(&path, &session).await.json();
     assert_eq!(budi["roles"], json!(["marker"]));
     assert_eq!(budi["email_address"], "budi@example.org");
     let failed = (
@@ -207,7 +203,7 @@ async fn a_colleague_is_made_no_administrator_from_an_unattended_screen() {
     );
 }
 
-/// platform/staff#Colleague renamed
+/// platform/sign-in#Colleague renamed
 #[tokio::test]
 async fn a_name_is_changed_beside_the_roles_a_colleague_has_without_a_confirmation() {
     let (instance, _, session) = an_hour_after_the_sign_in().await;
@@ -231,7 +227,7 @@ async fn a_name_is_changed_beside_the_roles_a_colleague_has_without_a_confirmati
     assert_eq!(renamed.status(), StatusCode::OK, "{}", renamed.text());
 }
 
-/// platform/staff#Cookie taken before a confirmation
+/// platform/sign-in#Cookie taken before a confirmation
 #[tokio::test]
 async fn a_cookie_taken_before_a_confirmation_is_refused_after_it() {
     let (instance, ani, taken) = an_hour_after_the_sign_in().await;
@@ -240,12 +236,12 @@ async fn a_cookie_taken_before_a_confirmation_is_refused_after_it() {
     let as_thief = create(&instance, &taken, "somebody@example.org").await;
 
     assert_eq!(as_thief.status(), StatusCode::UNAUTHORIZED);
-    let me = send(&instance, Method::GET, "/v1/me", &session).await;
+    let me = instance.get("/v1/me", &session).await;
     assert_eq!(me.status(), StatusCode::OK);
     assert_eq!(sessions(&instance, &session).await.len(), 1);
 }
 
-/// platform/staff#Session left open on another computer
+/// platform/sign-in#Session left open on another computer
 #[tokio::test]
 async fn a_staff_member_ends_their_session_on_another_computer() {
     let instance = Instance::start(KERNEL).await;
@@ -270,14 +266,14 @@ async fn a_staff_member_ends_their_session_on_another_computer() {
         listed[0]["id"].as_str().expect("an identifier")
     );
     move_confirmations_back(&instance, "1 hour").await;
-    assert_confirmation_required(&send(&instance, Method::DELETE, &path, &own).await);
+    assert_confirmation_required(&instance.delete(&path, &own).await);
 
     let own = confirmed(&instance, &own, &ani).await;
-    let ended = send(&instance, Method::DELETE, &path, &own).await;
+    let ended = instance.delete(&path, &own).await;
     assert_eq!(ended.status(), StatusCode::NO_CONTENT);
-    let again = send(&instance, Method::DELETE, &path, &own).await;
+    let again = instance.delete(&path, &own).await;
     assert_eq!(again.status(), StatusCode::NOT_FOUND);
-    let next = send(&instance, Method::GET, "/v1/me", &shared).await;
+    let next = instance.get("/v1/me", &shared).await;
     assert_eq!(next.status(), StatusCode::UNAUTHORIZED);
     assert_eq!(sessions(&instance, &own).await.len(), 1);
     let actions: Vec<String> = audit_trail(&instance)
@@ -291,7 +287,7 @@ async fn a_staff_member_ends_their_session_on_another_computer() {
     );
 }
 
-/// platform/staff#Session of a colleague
+/// platform/sign-in#Session of a colleague
 #[tokio::test]
 async fn a_staff_member_neither_sees_nor_ends_the_session_of_a_colleague() {
     let instance = Instance::start(KERNEL).await;
@@ -306,22 +302,18 @@ async fn a_staff_member_neither_sees_nor_ends_the_session_of_a_colleague() {
         "/v1/me/staff-sessions/{}",
         of_ani[0]["id"].as_str().expect("an identifier")
     );
-    let refused = send(&instance, Method::DELETE, &path, &budi).await;
-    let others = send(
-        &instance,
-        Method::POST,
-        "/v1/me/staff-sessions/end-others",
-        &budi,
-    )
-    .await;
+    let refused = instance.delete(&path, &budi).await;
+    let others = instance
+        .post("/v1/me/staff-sessions/end-others", &budi, None)
+        .await;
 
     assert_eq!(refused.status(), StatusCode::NOT_FOUND);
     assert_eq!(others.json::<Value>(), json!({ "ended": 0 }));
-    let me = send(&instance, Method::GET, "/v1/me", &session).await;
+    let me = instance.get("/v1/me", &session).await;
     assert_eq!(me.status(), StatusCode::OK);
 }
 
-/// platform/staff#Every other session ended
+/// platform/sign-in#Every other session ended
 #[tokio::test]
 async fn a_staff_member_ends_every_other_session_of_theirs_at_once() {
     let instance = Instance::start(KERNEL).await;
@@ -332,13 +324,9 @@ async fn a_staff_member_ends_every_other_session_of_theirs_at_once() {
         move_codes_back(&instance, ANI).await;
     }
     let end = async || {
-        send(
-            &instance,
-            Method::POST,
-            "/v1/me/staff-sessions/end-others",
-            &signed_in[1],
-        )
-        .await
+        instance
+            .post("/v1/me/staff-sessions/end-others", &signed_in[1], None)
+            .await
     };
     move_confirmations_back(&instance, "1 hour").await;
     assert_confirmation_required(&end().await);
@@ -349,7 +337,7 @@ async fn a_staff_member_ends_every_other_session_of_theirs_at_once() {
 
     let mut answers = Vec::new();
     for session in &signed_in {
-        let me = send(&instance, Method::GET, "/v1/me", session).await;
+        let me = instance.get("/v1/me", session).await;
         answers.push(me.status().as_u16());
     }
     assert_eq!(answers, [401, 200, 401]);

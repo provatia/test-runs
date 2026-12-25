@@ -15,14 +15,14 @@ use provatia_qti_package::{
 use provatia_service::log;
 use uuid::Uuid;
 
-use super::documents::{self, QtiDocument};
+use super::documents::{self, Document};
 use super::roots;
-use super::{ContentKind, Location, packages};
-use crate::api::authentication::Credential;
+use super::{Location, packages};
 use crate::api::blocking;
 use crate::api::problem::{ApiError, Code, Invalid};
 use crate::database::{Transaction, tenant_transaction};
 use crate::id::{RootId, TenantId};
+use crate::tenancy::authentication::Credential;
 
 /// A part of a root, as an export reads it.
 #[derive(Debug, sqlx::FromRow)]
@@ -38,10 +38,10 @@ pub(super) struct RootPart {
 
 /// A document read with its parts.
 #[derive(Debug)]
-pub(super) struct Resolved<D> {
+pub(super) struct Resolved {
     /// The document read, its template's rules in the place of its
     /// reference to a template that is not standard.
-    pub(super) document: D,
+    pub(super) document: Document,
     /// The document's tree, its inclusions resolved.
     pub(super) tree: Element,
 }
@@ -173,11 +173,11 @@ pub(super) fn too_many_part_bytes() -> String {
 /// Refuses a root the tenant does not have, when the document needs a part,
 /// and a document that does not read with its parts, or whose parts hold
 /// more than [`MAX_PART_BYTES`] (`invalid_content`).
-pub(super) async fn read_submitted<D: QtiDocument>(
+pub(super) async fn read_submitted(
     credential: &Credential,
     location: &Location,
     text: &str,
-) -> Result<Resolved<D>, ApiError> {
+) -> Result<Resolved, ApiError> {
     let mut source = Source::Tenant {
         credential,
         root: location.root,
@@ -195,9 +195,9 @@ pub(super) async fn read_submitted<D: QtiDocument>(
 ///
 /// # Errors
 ///
-/// Answers 500 when a document does not read with its parts, which storing
-/// it checked.
-pub(super) async fn read_stored<D: QtiDocument>(
+/// Answers 500 when a document does not read with its parts as a `D`, which
+/// storing it checked.
+pub(super) async fn read_stored<D: TryFrom<Document> + Send + 'static>(
     transaction: &mut Transaction,
     documents: Vec<(Location, String)>,
 ) -> Result<Vec<D>, ApiError> {
@@ -210,18 +210,25 @@ pub(super) async fn read_stored<D: QtiDocument>(
 /// # Errors
 ///
 /// As [`read_stored`].
-pub(super) async fn read_stored_keeping<D: QtiDocument, T: Send + 'static>(
+pub(super) async fn read_stored_keeping<D, T>(
     transaction: &mut Transaction,
     documents: Vec<(Location, String)>,
     keep: fn(D) -> T,
-) -> Result<Vec<T>, ApiError> {
+) -> Result<Vec<T>, ApiError>
+where
+    D: TryFrom<Document> + 'static,
+    T: Send + 'static,
+{
     let mut source = Source::Transaction(transaction);
-    let keep = move |resolved: Resolved<D>| keep(resolved.document);
+    let keep = move |resolved: Resolved| D::try_from(resolved.document).ok().map(keep);
     Box::pin(read_all(&mut source, documents, keep))
         .await?
         .into_iter()
         .map(|read| {
-            read.map_err(|unreadable| ApiError::unusable_stored("content", &unreadable.reason))
+            read.map_err(|unreadable| ApiError::unusable_stored("content", &unreadable.reason))?
+                .ok_or_else(|| {
+                    ApiError::unusable_stored("content", "a document is of another kind")
+                })
         })
         .collect()
 }
@@ -230,9 +237,9 @@ pub(super) async fn read_stored_keeping<D: QtiDocument, T: Send + 'static>(
 ///
 /// # Errors
 ///
-/// Answers 500 when the document does not read with its parts, which
+/// Answers 500 when the document does not read with its parts as a `D`, which
 /// storing it checked.
-pub(super) async fn read_stored_one<D: QtiDocument>(
+pub(super) async fn read_stored_one<D: TryFrom<Document> + Send + 'static>(
     transaction: &mut Transaction,
     location: &Location,
     text: &str,
@@ -383,10 +390,10 @@ struct RootParts {
 /// `source`, and gives what `keep` keeps of each, or why it does not read,
 /// in their order. The parts the documents need are read together, round by
 /// round: a round reads those that the parts of the round before it name.
-async fn read_all<D: QtiDocument, T: Send + 'static>(
+async fn read_all<T: Send + 'static>(
     source: &mut Source<'_>,
     documents: Vec<(Location, String)>,
-    keep: impl Fn(Resolved<D>) -> T + Copy + Send + 'static,
+    keep: impl Fn(Resolved) -> T + Copy + Send + 'static,
 ) -> Result<Vec<Result<T, Box<Unreadable>>>, ApiError> {
     let mut pending = documents
         .into_iter()
@@ -396,10 +403,10 @@ async fn read_all<D: QtiDocument, T: Send + 'static>(
                 place,
                 root: location.root,
                 path: stored_path(&location)?,
-                stage: Stage::Text(text),
+                progress: Progress::Text(text),
             })
         })
-        .collect::<Result<Vec<Reading<D>>, ApiError>>()?;
+        .collect::<Result<Vec<Reading>, ApiError>>()?;
     let limits = source.limits();
     let mut fetched = Fetched::new();
     let mut read = BTreeMap::new();
@@ -453,7 +460,7 @@ fn stored_path(location: &Location) -> Result<PackagePath, ApiError> {
 }
 
 /// A document being read with its parts.
-struct Reading<D> {
+struct Reading {
     /// Its place among the documents read together.
     place: usize,
     /// The root whose parts it is read with.
@@ -461,11 +468,11 @@ struct Reading<D> {
     /// Its path within the root.
     path: PackagePath,
     /// How far it is read.
-    stage: Stage<D>,
+    progress: Progress,
 }
 
 /// How far a document is read with the parts read so far.
-enum Stage<D> {
+enum Progress {
     /// Its text, which no step parsed.
     Text(String),
     /// Its tree, whose inclusions need parts.
@@ -473,23 +480,23 @@ enum Stage<D> {
     /// The document, its inclusions resolved, whose response processing
     /// template `template` needs parts.
     Templated {
-        resolved: Resolved<D>,
+        resolved: Box<Resolved>,
         template: PackagePath,
     },
 }
 
 /// What a step of reading a document gives.
-enum Step<D, T> {
+enum Step<T> {
     /// The document, or what is kept of it.
     Read(T),
     /// The document read as far as the parts allow, and the parts it needs
     /// that no earlier round read.
-    Needs(Box<Reading<D>>, BTreeSet<PackagePath>),
+    Needs(Box<Reading>, BTreeSet<PackagePath>),
 }
 
-impl<D, T> Step<D, T> {
+impl<T> Step<T> {
     /// The step with what `keep` keeps of the document read.
-    fn map<U>(self, keep: impl FnOnce(T) -> U) -> Step<D, U> {
+    fn map<U>(self, keep: impl FnOnce(T) -> U) -> Step<U> {
         match self {
             Step::Read(read) => Step::Read(keep(read)),
             Step::Needs(reading, needed) => Step::Needs(reading, needed),
@@ -497,50 +504,45 @@ impl<D, T> Step<D, T> {
     }
 }
 
-impl<D: QtiDocument> Reading<D> {
+impl Reading {
     /// Reads the document as far as `root`, what is known of the parts of
     /// its root, allows, its inclusions expanding it within `limits`.
     ///
     /// # Errors
     ///
     /// Fails when the document cannot be read, whatever parts are added.
-    fn step(
-        self,
-        root: &mut RootParts,
-        limits: Limits,
-    ) -> Result<Step<D, Resolved<D>>, Box<Unreadable>> {
+    fn step(self, root: &mut RootParts, limits: Limits) -> Result<Step<Resolved>, Box<Unreadable>> {
         let Self {
             place,
             root: id,
             path,
-            stage,
+            progress,
         } = self;
-        let needs = |path, stage, needed| {
+        let needs = |path, progress, needed| {
             let reading = Self {
                 place,
                 root: id,
                 path,
-                stage,
+                progress,
             };
             Ok(Step::Needs(Box::new(reading), needed))
         };
-        let mut tree = match stage {
-            Stage::Text(text) => {
-                xml::parse(&text).map_err(|error| Unreadable::document(D::KIND, error))?
-            }
-            Stage::Tree(tree) => tree,
-            Stage::Templated { resolved, template } => {
-                return match score(resolved, &path, &template, root, limits)? {
+        let mut tree = match progress {
+            Progress::Text(text) => xml::parse(&text).map_err(Unreadable::document)?,
+            Progress::Tree(tree) => tree,
+            Progress::Templated { resolved, template } => {
+                return match score(*resolved, &path, &template, root, limits)? {
                     Scored::Read(resolved) => Ok(Step::Read(resolved)),
                     Scored::Needs(resolved, needed) => {
-                        needs(path, Stage::Templated { resolved, template }, needed)
+                        let resolved = Box::new(resolved);
+                        needs(path, Progress::Templated { resolved, template }, needed)
                     }
                 };
             }
         };
         let included = match root.included(&tree, &path) {
             Ok(included) => included,
-            Err(needed) => return needs(path, Stage::Tree(tree), needed),
+            Err(needed) => return needs(path, Progress::Tree(tree), needed),
         };
         resolve_inclusions(&mut tree, &path, &included, limits).map_err(|error| {
             Unreadable::files(
@@ -549,8 +551,8 @@ impl<D: QtiDocument> Reading<D> {
             )
         })?;
         let document = require_asset_files(&tree)
-            .and_then(|()| D::read_tree(&tree))
-            .map_err(|error| Unreadable::document(D::KIND, error))?;
+            .and_then(|()| Document::read_tree(&tree))
+            .map_err(Unreadable::document)?;
         let template = document.own_template().map(|(template, location)| {
             location
                 .as_deref()
@@ -567,7 +569,10 @@ impl<D: QtiDocument> Reading<D> {
                 place,
                 root: id,
                 path,
-                stage: Stage::Templated { resolved, template },
+                progress: Progress::Templated {
+                    resolved: Box::new(resolved),
+                    template,
+                },
             }
             .step(root, limits),
         }
@@ -575,22 +580,22 @@ impl<D: QtiDocument> Reading<D> {
 }
 
 /// What scoring a document by its template gives.
-enum Scored<D> {
+enum Scored {
     /// The document, scored by the template.
-    Read(Resolved<D>),
+    Read(Resolved),
     /// The document as it was, and the parts the template needs.
-    Needs(Resolved<D>, BTreeSet<PackagePath>),
+    Needs(Resolved, BTreeSet<PackagePath>),
 }
 
 /// Gives `resolved`, the document at `path`, the rules of the response
 /// processing template it names, the part at `target`.
-fn score<D: QtiDocument>(
-    mut resolved: Resolved<D>,
+fn score(
+    mut resolved: Resolved,
     path: &PackagePath,
     target: &PackagePath,
     root: &mut RootParts,
     limits: Limits,
-) -> Result<Scored<D>, Box<Unreadable>> {
+) -> Result<Scored, Box<Unreadable>> {
     if root.absent.contains(target) {
         // The document names the template that its location resolved to.
         let (template, location) = resolved.document.own_template().unwrap_or_default();
@@ -600,10 +605,9 @@ fn score<D: QtiDocument>(
     let Some(processing) = root.templates.get(target) else {
         return Ok(Scored::Needs(resolved, needed));
     };
-    resolved
-        .document
-        .score_by(processing)
-        .map_err(|error| Unreadable::scored(path, error))?;
+    if let Document::Item(item) = &mut resolved.document {
+        documents::score_by(item, processing).map_err(|error| Unreadable::scored(path, error))?;
+    }
     Ok(Scored::Read(resolved))
 }
 
@@ -685,11 +689,11 @@ struct Unreadable {
 }
 
 impl Unreadable {
-    /// The document does not parse, or does not read as `kind`.
-    fn document(kind: ContentKind, error: DocumentError) -> Self {
+    /// The document does not parse, or does not read as content.
+    fn document(error: DocumentError) -> Self {
         let reason = log::chain(&error);
         Self {
-            problem: documents::invalid(kind, error),
+            problem: documents::invalid(error),
             reason,
         }
     }

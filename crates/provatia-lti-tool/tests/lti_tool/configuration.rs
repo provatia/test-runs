@@ -28,13 +28,13 @@ async fn assert_refused(variables: &[(&str, &str)], refused: &str) {
     assert_eq!(keys, 0, "the tool generated no signing key");
 }
 
-/// lti/tool#Required variable missing
+/// services/operations#Required variable missing
 #[tokio::test]
 async fn serving_without_the_public_url_exits_with_status_2_naming_it() {
     assert_refused(&[], configuration::PUBLIC_URL).await;
 }
 
-/// lti/tool#Address of the kernel with a path
+/// services/operations#Address of the kernel with a path
 #[tokio::test]
 async fn serving_with_a_path_in_the_kernels_address_exits_with_status_2_naming_it() {
     let variables = [

@@ -7,8 +7,8 @@
 //! of its resource links to a delivery; `provatia-lti-tool key rotate`
 //! rotates the signing key, and `provatia-lti-tool replace-key` and
 //! `replace-lost-key` replace the key the tool's secrets are sealed under.
-//! Each command reads the environment variables
-//! it uses; `docs/lti-tool.md` lists the commands and the variables.
+//! Each command reads the environment variables it uses, which
+//! `docs/installing.md` lists, as `docs/operating.md` the commands.
 
 use std::error::Error;
 use std::num::NonZeroU32;
@@ -20,24 +20,23 @@ use provatia_kernel_client::{ApiCredential, Client, DeliveryId, KernelUrl, Reque
 use provatia_lti::{Platform, is_https_or_loopback};
 use provatia_lti_tool::binding::Binding;
 use provatia_lti_tool::configuration::{
-    Configuration, DatabaseConfiguration, KernelConfiguration, KeyConfiguration, SECRET_KEYS,
+    Configuration, DatabaseConfiguration, KernelConfiguration, KeyConfiguration,
 };
+use provatia_lti_tool::database::DATABASE;
 use provatia_lti_tool::id::RegistrationId;
-use provatia_lti_tool::key_replacement;
 use provatia_lti_tool::links::{self, Link};
 use provatia_lti_tool::registrations::{
     self, IssuerRegistration, Registration, RegistrationChange, RegistrationError,
 };
-use provatia_lti_tool::signing_keys::{self, Insertion};
-use provatia_lti_tool::{database, serve};
-use provatia_service::schema::SchemaError;
-use provatia_service::sealing::SealingKeys;
-use provatia_service::secret_key::SecretKeyError;
+use provatia_lti_tool::signing_keys::{self, NewKey};
+use provatia_lti_tool::state::ToolState;
+use provatia_lti_tool::{key_replacement, metrics, score_publication};
 use provatia_service::{
-    RefusalError, is_web_url_without_user_information, log, read_secret_line, refused_if,
+    Process, RefusalError, is_web_url_without_user_information, log, read_secret_line, refused_if,
     run_command,
 };
 use reqwest::Url;
+use serde_json::json;
 use sqlx::PgPool;
 
 /// The executable's name, which its messages begin with.
@@ -201,7 +200,7 @@ enum KeyCommand {
 
 fn main() -> ExitCode {
     match Cli::parse().command {
-        Command::Serve => run_command(PROGRAM, serve_tool),
+        Command::Serve => run_command(PROGRAM, serve),
         Command::Migrate => run_command(PROGRAM, migrate),
         Command::Platform(platform) => run_command(PROGRAM, |configuration| {
             manage_platform(*platform, configuration)
@@ -215,18 +214,27 @@ fn main() -> ExitCode {
     }
 }
 
-/// Serves the tool as `configuration` says.
-async fn serve_tool(configuration: Configuration) -> Result<(), Box<dyn Error>> {
-    let pool = open(&configuration.database_url, &configuration.secret_keys).await?;
-    Ok(serve::serve(configuration, pool).await?)
+/// Serves the tool as `configuration` says, and publishes scores, with a
+/// signing key generated first when the tool has none.
+async fn serve(configuration: Configuration) -> Result<(), Box<dyn Error>> {
+    let pool = DATABASE
+        .open_sealed(&configuration.database_url, &configuration.secret_keys)
+        .await?;
+    let process = Process::start(PROGRAM, configuration.otlp_endpoint.as_deref())?;
+    metrics::report_waiting(pool.clone());
+    let address = configuration.listen_address;
+    let login_url = json!(configuration.public_urls.login.as_str());
+    let state = ToolState::load(pool, configuration).await?;
+    // It publishes until the process ends.
+    let _publication = score_publication::spawn(state.clone());
+    Ok(process
+        .serve(state, address, [("login_url", login_url)])
+        .await?)
 }
 
 /// Applies the schema's migrations to the database `configuration` names.
 async fn migrate(configuration: DatabaseConfiguration) -> Result<(), Box<dyn Error>> {
-    let pool = connect(&configuration.database_url).await?;
-    database::migrate(&pool)
-        .await
-        .map_err(|error| format!("migration failed: {}", log::chain(&error)))?;
+    DATABASE.migrate(&configuration.database_url).await?;
     println!("migrated");
     Ok(())
 }
@@ -237,7 +245,9 @@ async fn manage_platform(
     command: PlatformCommand,
     configuration: KernelConfiguration,
 ) -> Result<(), Box<dyn Error>> {
-    let pool = open(&configuration.database_url, &configuration.secret_keys).await?;
+    let pool = DATABASE
+        .open_sealed(&configuration.database_url, &configuration.secret_keys)
+        .await?;
     match command {
         PlatformCommand::Register {
             issuer,
@@ -308,18 +318,18 @@ async fn manage_platform(
 /// Seals the tool's secrets again under the first key of `configuration`.
 async fn replace_key(configuration: KeyConfiguration) -> Result<(), Box<dyn Error>> {
     let keys = &configuration.secret_keys;
-    let second = SECRET_KEYS.replaced(keys)?;
-    let pool = open(&configuration.database_url, keys).await?;
-    let replaced = key_replacement::replace(&pool, keys, second).await?;
-    database::update_sealing_key(&pool, keys.first()).await?;
+    let replaced = DATABASE
+        .replace_key(&configuration.database_url, keys, async |pool, second| {
+            key_replacement::replace(pool, keys, second).await
+        })
+        .await?;
     println!("{replaced}");
     Ok(())
 }
 
 /// Goes on under the first key of `configuration` without the one lost.
 async fn replace_lost_key(configuration: KeyConfiguration) -> Result<(), Box<dyn Error>> {
-    let pool = connect(&configuration.database_url).await?;
-    check_schema(&pool).await?;
+    let pool = DATABASE.open(&configuration.database_url).await?;
     Ok(key_replacement::replace_lost(&pool, &configuration.secret_keys).await?)
 }
 
@@ -348,7 +358,9 @@ async fn manage_link(
     command: LinkCommand,
     configuration: KernelConfiguration,
 ) -> Result<(), Box<dyn Error>> {
-    let pool = open(&configuration.database_url, &configuration.secret_keys).await?;
+    let pool = DATABASE
+        .open_sealed(&configuration.database_url, &configuration.secret_keys)
+        .await?;
     match command {
         LinkCommand::Bind {
             issuer,
@@ -397,45 +409,18 @@ async fn manage_key(
     command: KeyCommand,
     configuration: KeyConfiguration,
 ) -> Result<(), Box<dyn Error>> {
-    let pool = open(&configuration.database_url, &configuration.secret_keys).await?;
+    let pool = DATABASE
+        .open_sealed(&configuration.database_url, &configuration.secret_keys)
+        .await?;
     match command {
         KeyCommand::Rotate => {
-            let rotated =
-                signing_keys::insert(&pool, &configuration.secret_keys, Insertion::Rotation)
-                    .await?
-                    .ok_or("no signing key is stored")?;
+            let rotated = signing_keys::insert(&pool, &configuration.secret_keys, NewKey::Rotation)
+                .await?
+                .ok_or("no signing key is stored")?;
             println!("rotated to key {rotated}");
         }
     }
     Ok(())
-}
-
-/// A pool of connections to the tool's database at `url`, which holds the
-/// migrations of this release and whose secrets are sealed under one of
-/// `keys`.
-async fn open(url: &str, keys: &SealingKeys) -> Result<PgPool, Box<dyn Error>> {
-    let pool = connect(url).await?;
-    check_schema(&pool).await?;
-    database::check_sealing_key(&pool, keys)
-        .await
-        .map_err(|error| refused_if(SecretKeyError::is_refusal, error))?;
-    Ok(pool)
-}
-
-/// Checks that this release may serve the database of `pool`, and refuses
-/// to run on one it may not.
-async fn check_schema(pool: &PgPool) -> Result<(), Box<dyn Error>> {
-    database::check_schema(pool)
-        .await
-        .map_err(|error| refused_if(SchemaError::is_refusal, error))
-}
-
-/// A pool of connections to the tool's database at `url`, whichever
-/// migrations it holds.
-async fn connect(url: &str) -> Result<PgPool, Box<dyn Error>> {
-    Ok(database::connect(url)
-        .await
-        .map_err(|error| format!("cannot connect to the database: {}", log::chain(&error)))?)
 }
 
 /// `credential`, once the kernel at `kernel_url` returns it with every scope
@@ -462,10 +447,10 @@ async fn checked(
 
 /// The API credential on the first line of standard input.
 fn read_api_credential() -> Result<ApiCredential, Box<dyn Error>> {
-    let secret = read_secret_line(
+    read_secret_line(
         "give the API credential of the learning platform's tenant on standard input",
-    )?;
-    Ok(ApiCredential::new(secret).map_err(RefusalError::new)?)
+        ApiCredential::new,
+    )
 }
 
 /// The URL `text` of an endpoint of a learning platform: `https`, or `http`

@@ -25,10 +25,7 @@ use super::passwords::{Hashing, Password};
 use super::sessions::{self, Credentials, SignInError, SignedIn};
 use super::{device_cookies, totp};
 use crate::api::change::{Access, Changed, change};
-use crate::api::problem::{
-    ApiError, Code, JsonProblems, Problem, ServiceProblems, SignInLinkProblems,
-    StaffSessionProblems,
-};
+use crate::api::problem::{ApiError, Code};
 use crate::api::session::{
     StaffSession, device_cookie, removed_cookie, session_cookie, set_cookie, set_device_cookie,
 };
@@ -40,7 +37,7 @@ use crate::records::{Actor, AuditRecord};
 /// A sign-in: an email address, its password, and a one-time password. Its
 /// `Debug` form shows the email address alone.
 #[derive(ToSchema)]
-pub(crate) struct StartStaffSession {
+struct StartStaffSession {
     /// The email address, compared without regard to case.
     email_address: String,
     /// The password.
@@ -90,16 +87,11 @@ impl fmt::Debug for StartStaffSession {
     request_body(content = StartStaffSession, content_type = "application/json"),
     responses(
         (status = 204, description = "The staff session started", headers(("Set-Cookie" = String, description = "The staff session's cookie, and the device cookie"))),
-        (status = 400, description = "The body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 401, description = "The sign-in is not accepted: `sign_in_failed`", body = Problem, content_type = "application/problem+json", headers(
+        (status = 401, description = "The sign-in is not accepted: `sign_in_failed`", headers(
             ("WWW-Authenticate" = String, description = "The challenge `Cookie realm=\"staff_session\"`, of the cookie an accepted sign-in sets"),
         )),
-        JsonProblems,
-        (status = 422, description = "A member is missing or is not a string: `invalid_request`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
-        (status = 503, description = "The database did not answer in time, or others leave no turn to check the password: `temporarily_unavailable`; the request may be repeated", body = Problem, content_type = "application/problem+json", headers(
-            ("Retry-After" = u64, description = "The seconds after which to repeat the request"),
-        )),
+        (status = 422, description = "A member is missing or is not a string: `invalid_request`"),
+        (status = 503, description = "The database did not answer in time, or others leave no turn to check the password: `temporarily_unavailable`; the request may be repeated"),
     ),
 )]
 pub(crate) async fn sign_in(
@@ -167,9 +159,6 @@ pub(crate) async fn sign_in(
     description = "Ends the request's staff session and removes its cookie.",
     responses(
         (status = 204, description = "The staff session ended", headers(("Set-Cookie" = String, description = "The removal of the staff session's cookie"))),
-        StaffSessionProblems,
-        (status = 403, description = "The request comes from another origin than the assessment platform's: `cross_origin_request`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
     ),
     security(("staff_session" = [])),
 )]
@@ -202,7 +191,7 @@ const REALM: &str = "sign_in_link";
 
 /// A password to set through a sign-in link.
 #[derive(Debug, ToSchema)]
-pub(crate) struct SetPassword {
+struct SetPassword {
     /// The password: any text of 15 to 128 characters.
     #[schema(value_type = String, min_length = 15, max_length = 128)]
     password: Password,
@@ -218,7 +207,7 @@ impl SetPassword {
 
 /// A code that confirms an enrolment. Its `Debug` form omits it.
 #[derive(ToSchema)]
-pub(crate) struct ConfirmEnrollment {
+struct ConfirmEnrollment {
     /// The code of 6 digits the disclosed secret gives now.
     code: String,
 }
@@ -255,14 +244,8 @@ impl fmt::Debug for ConfirmEnrollment {
     request_body(content = SetPassword, content_type = "application/json"),
     responses(
         (status = 204, description = "The password is set"),
-        (status = 400, description = "The body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        SignInLinkProblems,
-        JsonProblems,
-        (status = 422, description = "The password has fewer than 15 characters or more than 128: `invalid_request`; or it is a commonly used password, or made of names known of the staff member: `password_too_common`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
-        (status = 503, description = "The database did not answer in time, or others leave no turn to check the password: `temporarily_unavailable`; the request may be repeated", body = Problem, content_type = "application/problem+json", headers(
-            ("Retry-After" = u64, description = "The seconds after which to repeat the request"),
-        )),
+        (status = 422, description = "The password has fewer than 15 characters or more than 128: `invalid_request`; or it is a commonly used password, or made of names known of the staff member: `password_too_common`"),
+        (status = 503, description = "The database did not answer in time, or others leave no turn to check the password: `temporarily_unavailable`; the request may be repeated"),
     ),
     security(("sign_in_link" = [])),
 )]
@@ -314,9 +297,7 @@ pub(crate) struct Enrollment {
                    bits for its staff member, which replaces any the link disclosed before, and discloses it.",
     responses(
         (status = 200, description = "The secret, disclosed in this response alone", body = Enrollment),
-        SignInLinkProblems,
-        (status = 409, description = "No password was set through the link: `password_not_set`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 409, description = "No password was set through the link: `password_not_set`"),
     ),
     security(("sign_in_link" = [])),
 )]
@@ -361,12 +342,8 @@ pub(crate) async fn start_enrollment(
     request_body(content = ConfirmEnrollment, content_type = "application/json"),
     responses(
         (status = 204, description = "The enrolment is complete", headers(("Set-Cookie" = String, description = "The device cookie"))),
-        (status = 400, description = "The body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        SignInLinkProblems,
-        (status = 409, description = "No enrolment was started through the link: `enrollment_not_started`", body = Problem, content_type = "application/problem+json"),
-        JsonProblems,
-        (status = 422, description = "The code is not one the secret gives now: `invalid_request`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 409, description = "No enrolment was started through the link: `enrollment_not_started`"),
+        (status = 422, description = "The code is not one the secret gives now: `invalid_request`"),
     ),
     security(("sign_in_link" = [])),
 )]

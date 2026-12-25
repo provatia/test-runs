@@ -1,75 +1,70 @@
-//! What a kernel instance holds while it serves: the parts its handlers
-//! reach, and its workers.
+//! A kernel instance: the parts its handlers reach and its workers, whether
+//! it can serve, and how it stops.
 
 use std::sync::Arc;
-use std::time::Duration;
 
-use provatia_service::log;
+use axum::Router;
+use axum::extract::FromRef;
+use provatia_service::health::reachable;
 use provatia_service::notifications::Listener;
+use provatia_service::{Service, log};
+use serde_json::json;
+use sqlx::PgPool;
 use thiserror::Error;
 use tokio::sync::watch;
 use tokio::time::Instant;
 
-use crate::api::problem::{ApiError, Code};
-use crate::asset_urls::keys::AssetKeys;
+use crate::asset_urls::AssetUrls;
+use crate::attempts::bulk_jobs::BulkJobs;
 use crate::attempts::deadlines::Deadlines;
-use crate::cat_engines::calls::CatEngineCalls;
+use crate::attempts::engine_calls::CatEngineCalls;
 use crate::cat_engines::{CatEngines, CredentialKeys};
 use crate::collection::Collector;
 use crate::configuration::{Configuration, OperatorCredential};
 use crate::content::cache::ContentCache;
-use crate::content::documents::MAX_HELD_DOCUMENT_BYTES;
-use crate::content::packages::MAX_HELD_PACKAGE_BYTES;
-use crate::content::turns::Turns;
-use crate::database::{Database, DatabaseListenError, Databases};
+use crate::content::creation::DocumentTurns;
+use crate::content::packages::PackageTurns;
+use crate::database::{DatabaseListenError, Databases};
 use crate::deliveries::ends::DeliveryEnds;
+use crate::endpoints;
 use crate::expiry::Expiry;
-use crate::id::TenantId;
-use crate::jobs::BulkJobs;
 use crate::metrics::Gauges;
 use crate::queue::{Work, Worker};
 use crate::storage::Storage;
-use crate::tenancy::tenants::TenantState;
 use crate::tenancy::{Directory, Refresher};
 
-/// The parts of a kernel instance that every handler reaches.
+/// The parts of a kernel instance, of which a handler names in its arguments
+/// those it takes, and the tasks that go on beside the requests.
 #[derive(Debug, Clone)]
 pub struct Instance {
     /// The tenant directory, with the configured databases.
     directory: Arc<Directory>,
     /// The credential of the operator endpoints, if one is configured.
-    pub(crate) operator_credential: Option<Arc<OperatorCredential>>,
+    operator_credential: Option<Arc<OperatorCredential>>,
     /// The object store.
-    pub(crate) storage: Storage,
-    /// How long a window of asset URL validity lasts.
-    pub(crate) asset_url_window: Duration,
+    storage: Storage,
+    /// What asset URLs are signed with.
+    asset_urls: AssetUrls,
     /// The instance's cache of the content attempts read.
-    pub(crate) content_cache: Arc<ContentCache>,
-    /// The instance's cache of the tenants' asset keys.
-    pub(crate) asset_keys: Arc<AssetKeys>,
+    content_cache: Arc<ContentCache>,
     /// The client of CAT engines.
-    pub(crate) cat_engines: Arc<CatEngines>,
+    cat_engines: Arc<CatEngines>,
     /// The keys CAT engine credentials are sealed with, when one is
     /// configured.
-    pub(crate) cat_credential_keys: Option<CredentialKeys>,
-    /// The turns of the packages the instance imports and exports, of which
-    /// it holds the models and the files of one at a time, and at most
-    /// [`MAX_HELD_PACKAGE_BYTES`].
-    pub(crate) packages: Turns,
-    /// The turns of the documents sent alone that the instance reads and
-    /// stores, of which it holds the models of one at a time, and at most
-    /// [`MAX_HELD_DOCUMENT_BYTES`] of those that wait.
-    pub(crate) documents: Turns,
+    cat_credential_keys: Option<CredentialKeys>,
+    /// The turns of the packages it imports and exports.
+    packages: PackageTurns,
+    /// The turns of the documents sent alone.
+    documents: DocumentTurns,
     /// The listeners that wake the requests waiting for changes, one per
     /// database, which stop with the instance's last copy.
     _listeners: Arc<[Listener]>,
     /// The workers that process the deadlines that have passed, the ends of
     /// deliveries, the bulk jobs, and the calls to CAT engines, one of each
-    /// per database, which stop as [`Instance::stop_working`] says, or with
+    /// per database, which stop as [`Service::stop_working`] says, or with
     /// the instance's last copy.
     workers: Arc<[Worker]>,
-    /// What the workers do, which also tells readiness whether the instance
-    /// is stopping.
+    /// What the workers do.
     work: Arc<watch::Sender<Work>>,
     /// The task that reads the suspended tenants of the directory, which
     /// stops with the instance's last copy.
@@ -115,7 +110,7 @@ impl Instance {
                 "CAT engines and their token endpoints are called at http URLs and internal addresses",
                 [(
                     "variable",
-                    serde_json::json!(crate::configuration::ALLOW_INSECURE_CAT_ENGINES),
+                    json!(crate::configuration::ALLOW_INSECURE_CAT_ENGINES),
                 )],
             );
         }
@@ -172,35 +167,88 @@ impl Instance {
             directory,
             operator_credential: configuration.operator_credential.clone().map(Arc::new),
             storage,
-            asset_url_window: configuration.asset_url_window,
+            asset_urls: AssetUrls {
+                window: configuration.asset_url_window,
+                keys: Arc::default(),
+            },
             content_cache,
-            asset_keys: Arc::default(),
             cat_engines,
             cat_credential_keys,
-            packages: Turns::new(MAX_HELD_PACKAGE_BYTES),
-            documents: Turns::new(MAX_HELD_DOCUMENT_BYTES),
+            packages: PackageTurns::default(),
+            documents: DocumentTurns::default(),
             _listeners: listeners.into(),
             workers,
             work: Arc::new(work),
         })
     }
+}
 
-    /// Whether the instance serves as usual, and has not begun to stop.
-    pub(crate) fn serving(&self) -> bool {
-        *self.work.borrow() == Work::Claim
+/// Gives the handlers that name one of these parts the instance's.
+macro_rules! parts {
+    ($($name:ident: $part:ty),* $(,)?) => {$(
+        impl FromRef<Instance> for $part {
+            fn from_ref(instance: &Instance) -> Self {
+                instance.$name.clone()
+            }
+        }
+    )*};
+}
+
+parts! {
+    directory: Arc<Directory>,
+    operator_credential: Option<Arc<OperatorCredential>>,
+    storage: Storage,
+    asset_urls: AssetUrls,
+    content_cache: Arc<ContentCache>,
+    cat_engines: Arc<CatEngines>,
+    cat_credential_keys: Option<CredentialKeys>,
+    packages: PackageTurns,
+    documents: DocumentTurns,
+}
+
+impl Service for Instance {
+    fn router(&self) -> Router {
+        endpoints::router(self.clone())
     }
 
-    /// Begins to stop the instance: its readiness answers 503, and its
-    /// workers claim no more rows and finish the ones they hold.
-    pub(crate) fn stop_claiming(&self) {
+    fn pools(&self) -> Vec<(String, PgPool)> {
+        self.directory
+            .databases()
+            .by_name()
+            .map(|(name, database)| (name.to_string(), database.pool().clone()))
+            .collect()
+    }
+
+    /// Whether the object store answers, and the instance knows which
+    /// tenants are suspended, as authenticating a request requires.
+    async fn ready(&self) -> bool {
+        let known = self.directory.suspensions_known();
+        if !known {
+            log::warning(
+                "a dependency is not reachable",
+                [("dependency", json!("tenant directory"))],
+            );
+        }
+        reachable("object store", self.storage.check_reachable()).await && known
+    }
+
+    /// Has the workers claim no more rows, and finish the ones they hold.
+    fn stop_claiming(&self) {
         self.work.send_replace(Work::Finish);
+    }
+
+    /// Stops the wait of every waiting request, which returns the state it
+    /// reads.
+    fn stop_waiting(&self) {
+        for database in self.directory.databases().all() {
+            database.waiting().stop();
+        }
     }
 
     /// Stops the workers, which claim no more rows: each finishes the rows
     /// it holds until `finish_by`, and then releases those it still holds,
     /// unprocessed, until `deadline`.
-    pub(crate) async fn stop_working(&self, finish_by: Instant, deadline: Instant) {
-        self.stop_claiming();
+    async fn stop_working(&self, finish_by: Instant, deadline: Instant) {
         for worker in self.workers.iter() {
             worker.stopped(finish_by).await;
         }
@@ -208,62 +256,6 @@ impl Instance {
         for worker in self.workers.iter() {
             worker.stopped(deadline).await;
         }
-    }
-
-    /// Stops the wait of every waiting request, which returns the state it
-    /// reads, as when the instance stops serving.
-    pub(crate) fn stop_waiting(&self) {
-        for database in self.directory.databases().all() {
-            database.waiting().stop();
-        }
-    }
-
-    /// The tenant directory.
-    pub(crate) fn directory(&self) -> &Directory {
-        &self.directory
-    }
-
-    /// Refuses a request whose secret or grant is verified while `tenant`,
-    /// its tenant, is suspended, with the challenge of `realm` when the
-    /// request authenticates in one, and while the instance cannot tell
-    /// whether the tenant is suspended.
-    ///
-    /// # Errors
-    ///
-    /// Returns the 403 or the 503 problem.
-    pub(crate) fn require_active(
-        &self,
-        tenant: TenantId,
-        realm: Option<&'static str>,
-    ) -> Result<(), ApiError> {
-        match self.directory.state(tenant) {
-            Some(TenantState::Active) => Ok(()),
-            Some(TenantState::Suspended | TenantState::Deleting) => {
-                let refusal = ApiError::new(Code::TenantSuspended, "the tenant is suspended");
-                Err(match realm {
-                    Some(realm) => refusal.with_challenge(realm, None),
-                    None => refusal,
-                })
-            }
-            None => Err(ApiError::new(
-                Code::TemporarilyUnavailable,
-                "the kernel instance has not read the suspended tenants for too long to tell whether the tenant is one",
-            )),
-        }
-    }
-
-    /// The database that holds `tenant`'s data, or `None` when the tenant
-    /// directory has no such tenant.
-    ///
-    /// # Errors
-    ///
-    /// Returns the problem of a directory that cannot be read, or that
-    /// names a database not configured.
-    pub(crate) async fn tenant_database(
-        &self,
-        tenant: TenantId,
-    ) -> Result<Option<Database>, ApiError> {
-        Ok(self.directory.database(tenant).await?)
     }
 }
 

@@ -31,7 +31,8 @@ use crate::database::{Database, tenant_transaction, unless_server_gone};
 use crate::id::TenantId;
 use crate::leases::{InstallationLease, LeasedWork};
 use crate::storage::{NAMING_DEADLINE, Storage, Written, WrittenKind};
-use crate::tenancy::{Directory, TenantLookupError, deletion, tenants};
+use crate::tenancy::{Directory, TenantLookupError, tenants};
+use crate::tenant_deletion;
 
 /// The margin beyond [`NAMING_DEADLINE`] before an object no row names is
 /// removed: time for a commit sent before the deadline to end, which the
@@ -244,7 +245,7 @@ async fn collect_tenant(
     // A request that outlasted the deletion of its tenant may have written an
     // object no row names. The objects of a tenant the directory knows
     // nothing of are another installation's, and stay.
-    if database.is_none() && !deletion::is_deleted(directory, tenant).await? {
+    if database.is_none() && !tenant_deletion::is_deleted(directory, tenant).await? {
         return Ok(Some(Collected::default()));
     }
     let mut collected = Collected::default();

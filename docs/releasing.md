@@ -15,9 +15,9 @@ How Provatia is versioned, what a release may change in each surface clients dep
 | `provatia-kernel-<version>-<target>.tar.gz` | The kernel binary, built in release mode for the host's target, one of those `deny.toml` lists, with the licence and the notices of the crates it is built from |
 | `provatia-lti-tool-<version>-<target>.tar.gz` | The LTI tool binary, likewise |
 | `provatia-platform-<version>-<target>.tar.gz` | The assessment platform binary, likewise |
-| `provatia-kernel-<version>-<platform>.oci.tar` | The kernel's [release image](kernel.md#installation), the root `Dockerfile`'s target `kernel` tagged `provatia-kernel:<version>`, as an OCI image layout archive built for the Docker server's platform, such as `linux-amd64`; `docker load --input` loads it |
+| `provatia-kernel-<version>-<platform>.oci.tar` | The kernel's [release image](installing.md#on-one-machine), the root `Dockerfile`'s target `kernel` tagged `provatia-kernel:<version>`, as an OCI image layout archive built for the Docker server's platform, such as `linux-amd64`; `docker load --input` loads it |
 | `provatia-lti-tool-<version>-<platform>.oci.tar` | The LTI tool's image, its target `lti-tool` tagged `provatia-lti-tool:<version>`, likewise |
-| `provatia-platform-<version>-<platform>.oci.tar` | The [assessment platform's image](platform.md#installation), its target `platform` tagged `provatia-platform:<version>`, likewise |
+| `provatia-platform-<version>-<platform>.oci.tar` | The [assessment platform's image](installing.md#on-one-machine), its target `platform` tagged `provatia-platform:<version>`, likewise |
 | `provatia-<package>-<version>.tgz` | Each npm package, as `pnpm pack` makes it |
 | `provatia-<name>-<version>.cdx.json` | The software bill of materials of each executable and npm package, in the CycloneDX 1.6 form: what it is built from, with versions and licences. Those of an image are the ones of its executable and of the bundles it serves |
 | `SHA256SUMS` | The SHA-256 checksum of every other file |
@@ -60,7 +60,7 @@ Before the first release there is no installed base to upgrade, so every surface
 | HTTP API under `/v1` | Frozen. A release may add endpoints, optional request members, response members, event types, and error codes. A change that would make a working client fail is made under a new path prefix. Clients ignore response members and event types they do not know |
 | Database schema and stored attempt state | The upgrade rules of the [design](../openspec/changes/archive/2026-12-25-provatia/design.md), "Upgrades replace instances one at a time", which keep attempts running while instances are replaced (`specs/kernel/operations`) |
 | JSON the assessment platform stores in the form its API returns, such as the assembly of a test | It may gain an optional member. It never loses or renames one, since what customers have stored holds it |
-| [Test templates](platform.md#test-templates) | It may add one, and change the parts, times, points, and scoring of one. It never drops or renames one, nor changes which outcomes its cohort scores name: an examination of a test made from it by an earlier release takes these scores, whose outcomes that test must have. Another form is another template |
+| [Test templates](platform-api/item-bank.md#test-templates) | It may add one, and change the parts, times, points, and scoring of one. It never drops or renames one, nor changes which outcomes its cohort scores name: an examination of a test made from it by an earlier release takes these scores, whose outcomes that test must have. Another form is another template |
 | Crates and npm packages | Semantic Versioning, applied to their documented public items |
 
 ## Making a release

@@ -58,7 +58,7 @@ The entry page SHALL enter with the access code that the fragment of its address
 - **THEN** the candidate waits, having typed nothing, neither the address of the page nor one the tab goes back to holds the code, no request but the entry carried it, and the page loaded again enters no second time
 
 ### Requirement: Entry after the close
-For a code accepted after admission has ended or the examination is closed, the entry page SHALL say so and what `specs/platform/results` "What a candidate reads" gives.
+For a code accepted after admission has ended or the examination is closed, the entry page SHALL say so and what `specs/platform/results-release` "What a candidate reads" gives.
 
 #### Scenario: After the end of admission
 - **WHEN** a candidate who has made no attempt enters the access code after the examination's `closes_at`
@@ -203,7 +203,7 @@ The candidate interface SHALL also say how an attempt ended that ended while the
 - **THEN** the page says that the time is up and that the responses saved are kept
 
 ### Requirement: Released result
-For an access code of a released entry, in an examination whose candidates read anything but `nothing`, the candidate interface SHALL show what `specs/platform/results` "What a candidate reads" and "Reading a rank" give, with the candidate's name: each outcome with its label, value, and declared maximum, and the rank and number ranked where given. It SHALL say that a result awaiting a mark may still change, and SHALL offer the review the examination allows, in the player's review mode.
+For an access code of a released entry, in an examination whose candidates read anything but `nothing`, the candidate interface SHALL show what `specs/platform/results-release` "What a candidate reads" gives, with the candidate's name: each outcome with its label, value, and declared maximum, and the rank and number ranked where given (`specs/platform/ranks`). It SHALL say that a result awaiting a mark may still change, and offer the review the examination allows, in the player's review mode.
 
 #### Scenario: Result with a review of responses
 - **WHEN** a candidate whose result of 32 of 40 is released, in an examination whose candidates read `score_and_responses`, enters the access code
@@ -226,14 +226,14 @@ For an access code of a released entry, in an examination whose candidates read 
 - **THEN** the page says that the examination is closed and shows no score and no control for a review
 
 ### Requirement: Outcomes without a value
-The candidate interface SHALL show no outcome that `specs/platform/results` "Scores without a value" leaves out, such as the score of a part the candidate was not presented, and SHALL show one that rests on a score still awaited by its label, with the words that it awaits a mark in the place of its value and maximum.
+The candidate interface SHALL show no outcome that `specs/platform/results-release` "Scores without a value" leaves out, such as the score of a part the candidate was not presented, and SHALL show one that rests on a score still awaited by its label, with the words that it awaits a mark in the place of its value and maximum.
 
 #### Scenario: Score of a part not taken
 - **WHEN** a candidate who took Listening and Reading of TOEIC, and not Speaking and Writing, enters the access code of their final result
 - **THEN** the page shows the total, Listening, and Reading, and no row of Speaking or Writing
 
 ### Requirement: Comments of markers on the result page
-A result SHALL show each comment that `specs/platform/results` "Comment of a marker" gives, under the number of its question where it has one, as the plain text the marker wrote, with its line breaks, and SHALL say of one whose score was corrected that it was written before.
+A result SHALL show each comment that `specs/platform/results-release` "Comment of a marker" gives, under the number of its question where it has one, as the plain text the marker wrote, with its line breaks, and SHALL say of one whose score was corrected that it was written before.
 
 #### Scenario: Comment that holds markup
 - **WHEN** a candidate reads a result whose comment for question 3 is `Use <b>more</b> detail`, a line break, and `See line 2.`
@@ -421,7 +421,7 @@ In an examination whose results are released at completion, the start page and t
 - **THEN** the review shows the responses of the first attempt, and the start page then stands as the entry does
 
 ### Requirement: Choosing to keep or cancel a result
-Where the examination's candidates may cancel a result, the end page SHALL show the outcomes of `specs/platform/results` "Cancelling a result", with their labels and maxima, and the controls Keep the result and Cancel the result. Cancelling SHALL be confirmed in a second step that says that a cancelled result is never released and that the choice cannot be undone. After the choice the page SHALL say which was made, and show the result where it is kept and released at completion.
+Where the examination's candidates may cancel a result, the end page SHALL show the outcomes of `specs/platform/results-release` "Cancelling a result", with their labels and maxima, and the controls Keep the result and Cancel the result. Cancelling SHALL be confirmed in a second step that says that a cancelled result is never released and that the choice cannot be undone. After the choice the page SHALL say which was made, and show the result where it is kept and released at completion.
 
 #### Scenario: Result cancelled
 - **WHEN** a candidate of the reference simulation of TOEFL iBT reads `READING` 4.5 and `LISTENING` 5.0 at the end, presses Cancel the result, and confirms
@@ -462,7 +462,7 @@ The pages of the candidate interface SHALL be served with a permissions policy t
 - **THEN** the candidate pages are served with the policy `camera=()`, and the camera is refused
 
 ### Requirement: Start code on the start page
-Where the examination states a start code (`specs/platform/examinations` "Start code setting"), the start page SHALL take it in a field beside Start, SHALL say that the invigilator announces it, and, when the start is refused for it, SHALL say under the field whether the code is wrong or not yet released, keeping the code typed.
+Where the examination states a start code (`specs/platform/admission` "Start code setting"), the start page SHALL take it in a field beside Start, SHALL say that the invigilator announces it, and, when the start is refused for it, SHALL say under the field whether the code is wrong or not yet released, keeping the code typed.
 
 #### Scenario: Code announced and typed
 - **WHEN** a candidate types the code the invigilator announced and presses Start
@@ -473,7 +473,7 @@ Where the examination states a start code (`specs/platform/examinations` "Start 
 - **THEN** the page says under the field that the code is wrong, keeps it in the field, selected, and shows no item
 
 ### Requirement: Device check before Start
-Where the examination's `device_check` is `sound` or `sound_and_microphone` (`specs/platform/examinations` "Device check setting"), the start page SHALL offer Start only after the candidate has played a sample sound and said that they heard it, and, for `sound_and_microphone`, recorded up to 5 seconds from the microphone and said that they heard it played back.
+Where the examination's `device_check` is `sound` or `sound_and_microphone` (`specs/platform/admission` "Device check setting"), the start page SHALL offer Start only after the candidate has played a sample sound and said that they heard it, and, for `sound_and_microphone`, recorded up to 5 seconds from the microphone and said that they heard it played back.
 
 #### Scenario: Headset and microphone checked
 - **WHEN** a candidate of an examination whose `device_check` is `sound_and_microphone` plays the sound, says they heard it, records 5 seconds, hears it back, and says they heard it

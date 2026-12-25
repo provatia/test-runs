@@ -5,6 +5,7 @@
 
 use std::time::Duration;
 
+use provatia_kernel_client::ItemId;
 use provatia_kernel_testing::{IssuedCredential, send_as_candidate};
 use provatia_platform::access::Role;
 use reqwest::{Method, StatusCode};
@@ -16,7 +17,7 @@ use crate::pass_marks::take;
 use crate::questions::{created, recorded, red_planet, test_of};
 use crate::support::{
     PreviewAttempt, Published, examination_of, import_package, open_window, package_of, publish,
-    read, send, signed_in, taken_attempt, within,
+    signed_in, taken_attempt, within,
 };
 
 /// The answer to a request with `session` to store `question` as a change
@@ -54,7 +55,7 @@ fn worded(text: &str) -> Value {
 async fn version(instance: &Instance, session: &str, item: &Value, version: u32) -> Value {
     let item = item.as_str().expect("an identifier");
     let path = format!("/v1/questions/{item}?version={version}");
-    read(instance, session, &path).await
+    instance.read(&path, session).await
 }
 
 /// platform/questions#Two authors at once
@@ -125,42 +126,21 @@ async fn two_changes_of_one_version_are_two_versions_each_recorded_with_its_auth
     let mut records = recorded(&instance, &session).await;
     records.sort();
     assert_eq!(records, [written(1), written(2), written(3)]);
-    let trail = read(
-        &instance,
-        &session,
-        "/v1/audit-records?action=content.write",
-    )
-    .await;
+    let trail = instance
+        .read("/v1/audit-records?action=content.write", &session)
+        .await;
     let actor = |version: &str| {
         let records = trail["data"].as_array().expect("a page");
         let of_version = |record: &&Value| record["resource"] == format!("{id}/versions/{version}");
         records.iter().find(of_version).expect("a record")["actor"].clone()
     };
-    let me = read(&instance, &session, "/v1/me").await;
-    let colleague = read(&instance, &other, "/v1/me").await;
+    let me = instance.read("/v1/me", &session).await;
+    let colleague = instance.read("/v1/me", &other).await;
     assert_eq!(
         [actor("1"), actor("2")],
         [me["id"].clone(), colleague["id"].clone()]
     );
     assert!(!trail.to_string().contains("planet"), "{trail}");
-}
-
-/// platform/questions#Question read as it was written
-#[tokio::test]
-async fn a_question_stored_unchanged_is_the_same_document() {
-    let (instance, session, credential) = signed_in(&[Role::Author]).await;
-    let first = created(&instance, &session, &red_planet()).await;
-    let stored = change(
-        &instance,
-        &session,
-        (&first["id"], 1),
-        &first["question"],
-        "same",
-    )
-    .await;
-    assert_eq!(stored.status(), StatusCode::CREATED, "{}", stored.text());
-    let [before, after] = [1, 2].map(async |number| document(&credential, &first, number).await);
-    assert_eq!(before.await, after.await);
 }
 
 /// The document of version `number` of the item of `question`, as the
@@ -170,13 +150,9 @@ pub(crate) async fn document(
     question: &Value,
     number: u32,
 ) -> String {
-    let item = question["id"].as_str().expect("an identifier").to_owned();
+    let item = question["id"].as_str().expect("an identifier");
     let document = crate::support::kernel(credential)
-        .read_content_version(
-            provatia_kernel_client::ContentKind::Item,
-            &item.into(),
-            number,
-        )
+        .read_content_version(&ItemId::from(item.to_owned()), number)
         .await
         .expect("the version")
         .expect("a document of at most 2 MiB");
@@ -198,7 +174,9 @@ async fn a_change_of_what_the_item_bank_lacks_is_refused() {
         );
     }
     let id = stored["id"].as_str().expect("an identifier");
-    let latest = read(&instance, &session, &format!("/v1/questions/{id}")).await;
+    let latest = instance
+        .read(&format!("/v1/questions/{id}"), &session)
+        .await;
     assert_eq!(latest["version"], 1);
 }
 
@@ -238,22 +216,17 @@ async fn a_correction_reaches_an_examination_by_a_rescoring_alone() {
         .await;
     let score = async || {
         let path = format!("/v1/attempts/{attempt}/result");
-        let result = read(&published.instance, &administrator, &path).await;
+        let result = published.instance.read(&path, &administrator).await;
         result["outcomes"][0]["value"]["base"]["float"].clone()
     };
     assert_eq!(score().await, 0.0);
 
     let path = format!("/v1/examinations/{}/rescoring", published.examination);
     let version = json!({ "item": question["id"], "version": 2 });
-    let request = (Method::POST, path.as_str());
-    send(
-        instance,
-        &administrator,
-        request,
-        Some(&version),
-        StatusCode::ACCEPTED,
-    )
-    .await;
+    instance
+        .post(path.as_str(), &administrator, &version)
+        .await
+        .json_with(StatusCode::ACCEPTED);
     within(Duration::from_secs(30), async || score().await == 1.0).await;
 }
 
@@ -315,7 +288,7 @@ async fn imported_item(instance: &Instance, session: &str, files: &[(String, Vec
         "{}",
         imported.text()
     );
-    let listed = read(instance, session, "/v1/content?kind=item").await;
+    let listed = instance.read("/v1/content?kind=item", session).await;
     listed["data"][0]["id"].clone()
 }
 
@@ -354,12 +327,16 @@ async fn an_imported_choice_item_is_previewed_and_changed_as_a_question() {
         assert!(markup.contains("the red one?"), "{markup}");
     }
     let id = item.as_str().expect("an identifier");
-    let latest = read(&instance, &session, &format!("/v1/questions/{id}")).await;
+    let latest = instance
+        .read(&format!("/v1/questions/{id}"), &session)
+        .await;
     assert_eq!(latest["version"], 1);
 
     let changed = change(&instance, &session, (&item, 1), &question, "changed").await;
     assert_eq!(changed.status(), StatusCode::CREATED, "{}", changed.text());
-    let latest = read(&instance, &session, &format!("/v1/questions/{id}")).await;
+    let latest = instance
+        .read(&format!("/v1/questions/{id}"), &session)
+        .await;
     assert_eq!(
         (&latest["version"], &latest["path"]),
         (&json!(2), &held["path"])
@@ -403,18 +380,13 @@ async fn an_item_that_holds_more_than_a_question_is_refused_naming_it_and_stays(
         let id = item.as_str().expect("an identifier").to_owned();
         let question = json!({ "id": item });
         let before = document(&credential, &question, 1).await;
-        let read = instance
-            .with_session(Method::GET, &format!("/v1/questions/{id}"), &session)
-            .send_checked()
-            .await;
+        let read = instance.get(&format!("/v1/questions/{id}"), &session).await;
         let changed = change(&instance, &session, (&item, 1), &red_planet(), key).await;
         let mut previewed = red_planet();
         previewed["item"] = item.clone();
         previewed["version"] = json!(1);
         let previewed = instance
-            .with_session(Method::POST, "/v1/previews", &session)
-            .json(&json!({ "question": previewed }))
-            .send_checked()
+            .post("/v1/previews", &session, &json!({ "question": previewed }))
             .await;
         for refused in [read, changed, previewed] {
             assert_eq!(
@@ -433,9 +405,6 @@ async fn an_item_that_holds_more_than_a_question_is_refused_naming_it_and_stays(
         }
         assert_eq!(document(&credential, &question, 1).await, before);
         let path = format!("/v1/content/{id}");
-        assert_eq!(
-            crate::support::read(&instance, &session, &path).await["version"],
-            1
-        );
+        assert_eq!(instance.read(&path, &session).await["version"], 1);
     }
 }

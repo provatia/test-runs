@@ -4,6 +4,8 @@
 use std::process::{Child, Stdio};
 use std::time::Duration;
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD as BASE64;
 use provatia_kernel::configuration::{
     ALLOW_INSECURE_CAT_ENGINES, CAT_CREDENTIAL_KEY, DatabaseName, SECOND_CAT_CREDENTIAL_KEY,
 };
@@ -34,10 +36,7 @@ const POOL: [&str; 2] = ["Q1", "Q2"];
 fn variables(keys: &[u8]) -> Vec<(&'static str, String)> {
     [CAT_CREDENTIAL_KEY, SECOND_CAT_CREDENTIAL_KEY]
         .into_iter()
-        .zip(
-            keys.iter()
-                .map(|key| format!("{key:02x}").repeat(KEY_BYTES)),
-        )
+        .zip(keys.iter().map(|key| BASE64.encode([*key; KEY_BYTES])))
         .chain([(ALLOW_INSECURE_CAT_ENGINES, "true".to_owned())])
         .collect()
 }
@@ -132,7 +131,7 @@ async fn sealed_credentials(connection: &mut PgConnection) -> Vec<u8> {
         .expect("the credentials are read")
 }
 
-/// kernel/adaptive-delivery#Key replaced during an adaptive attempt
+/// services/secrets#Key replaced during an adaptive attempt
 #[tokio::test]
 async fn an_adaptive_attempt_goes_on_under_the_key_that_took_the_place_of_another() {
     let engine = TestCatEngine::start().await;
@@ -191,7 +190,7 @@ async fn sealed_under_the_old_key(engine: &TestCatEngine) -> (Installation, PgPo
     (installation, database)
 }
 
-/// kernel/adaptive-delivery#Key replacement interrupted
+/// services/secrets#Replacement interrupted
 #[tokio::test]
 async fn a_replacement_that_is_killed_goes_on_with_what_is_left() {
     let engine = TestCatEngine::start().await;

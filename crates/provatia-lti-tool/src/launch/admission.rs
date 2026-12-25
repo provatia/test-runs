@@ -105,7 +105,7 @@ mod tests {
 
     /// The kernel may complete an attempt whose time is up after it lists it
     /// as open, and a start would then begin another beyond the limit.
-    /// lti/tool#Relaunch mid-attempt
+    /// lti/launches#Relaunch mid-attempt
     #[tokio::test]
     async fn an_attempt_listed_as_open_within_a_limit_is_shown_without_a_start() {
         let open = "att_01m92qk88xekcvsskd1yrmwf1d";

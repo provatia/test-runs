@@ -2,6 +2,8 @@
 //! (`specs/kernel/breaks`): a suspension for the reason `break`, which its
 //! candidate, a client, or the limit of the delivery ends.
 
+use std::sync::Arc;
+
 use axum::Json;
 use axum::extract::rejection::PathRejection;
 use axum::extract::{Path, State};
@@ -15,12 +17,12 @@ use super::interventions::{self, Effect};
 use super::session::{AttemptSession, Restore};
 use super::timers;
 use super::trail::{self, SuspensionReason, TrailKind};
-use crate::api::authentication::Candidate;
 use crate::api::body::Members;
 use crate::api::problem::{ApiError, BreakProblems, CandidateSessionTokenProblems, Code, Problem};
+use crate::attempts::authentication::Candidate;
+use crate::content::cache::ContentCache;
 use crate::events::EventActor;
 use crate::id::AttemptId;
-use crate::instance::Instance;
 
 /// The breaks of an attempt, as its record and its delivery hold them.
 #[derive(Debug, Clone, sqlx::FromRow)]
@@ -213,16 +215,16 @@ impl ReturnFromBreak {
 )]
 pub(crate) async fn take(
     candidate: Candidate,
-    State(instance): State<Instance>,
+    State(cache): State<Arc<ContentCache>>,
     attempt: Result<Path<String>, PathRejection>,
     body: Result<Members, ApiError>,
 ) -> Result<Json<AttemptStatus>, ApiError> {
-    let verified = candidate.verify(&instance).await?;
+    let verified = candidate.verify(&cache).await?;
     let id = verified.attempt(&attempt?.0)?;
     let TakeBreak { save } = TakeBreak::read(body)?;
     let (mut transaction, mut attempt) = AttemptSession::begin(
         verified.opening,
-        &instance.content_cache,
+        &cache,
         (candidate.tenant, id),
         Restore::Current,
     )
@@ -293,16 +295,16 @@ pub(crate) async fn take(
 )]
 pub(crate) async fn end(
     candidate: Candidate,
-    State(instance): State<Instance>,
+    State(cache): State<Arc<ContentCache>>,
     attempt: Result<Path<String>, PathRejection>,
     body: Result<Members, ApiError>,
 ) -> Result<Json<AttemptStatus>, ApiError> {
-    let verified = candidate.verify(&instance).await?;
+    let verified = candidate.verify(&cache).await?;
     let id = verified.attempt(&attempt?.0)?;
     let ReturnFromBreak { r#break: ended } = ReturnFromBreak::read(body)?;
     let (mut transaction, mut attempt) = AttemptSession::begin(
         verified.opening,
-        &instance.content_cache,
+        &cache,
         (candidate.tenant, id),
         Restore::Resumed,
     )

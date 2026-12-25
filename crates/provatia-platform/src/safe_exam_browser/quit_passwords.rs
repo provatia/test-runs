@@ -18,9 +18,7 @@ use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, change};
 use crate::api::path_id::PathId;
-use crate::api::problem::{
-    ApiError, Code, InvigilationWriteExaminationProblems, Problem, ServiceProblems,
-};
+use crate::api::problem::{ApiError, Code, EXAMINATION_NOT_ASSIGNED};
 use crate::examinations::endpoints::found;
 use crate::examinations::{self, ExaminationState, access_codes};
 use crate::id::{ExaminationId, OrganizationId};
@@ -97,8 +95,8 @@ pub(crate) async fn held(
          ON CONFLICT (organization_id, examination_id)
          DO UPDATE SET sealed_password = excluded.sealed_password",
     )
-    .bind(organization.uuid())
-    .bind(examination.uuid())
+    .bind(organization)
+    .bind(examination)
     .bind(sealed)
     .execute(transaction)
     .await?;
@@ -114,7 +112,7 @@ async fn load(
 ) -> Result<Option<String>, sqlx::Error> {
     let sealed: Option<Vec<u8>> =
         sqlx::query_scalar("SELECT sealed_password FROM quit_passwords WHERE examination_id = $1")
-            .bind(examination.uuid())
+            .bind(examination)
             .fetch_optional(transaction)
             .await?;
     Ok(sealed.and_then(|sealed| {
@@ -155,11 +153,8 @@ fn none(detail: String) -> ApiError {
     params(("examination" = ExaminationId, Path, description = "The examination")),
     responses(
         (status = 200, description = "The quit password", body = QuitPassword),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        InvigilationWriteExaminationProblems,
-        (status = 404, description = "No examination of the organisation has the identifier, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The examination is not taken in Safe Exam Browser; or it is published, and its password was sealed under a key that is lost: `no_quit_password`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 403, description = EXAMINATION_NOT_ASSIGNED),
+        (status = 409, description = "The examination is not taken in Safe Exam Browser; or it is published, and its password was sealed under a key that is lost: `no_quit_password`"),
     ),
     security(("staff_session" = ["invigilation:write"]), ("platform_credential" = ["invigilation:write"])),
 )]
@@ -178,7 +173,7 @@ pub(crate) async fn disclose(
         async |transaction| {
             let read = found(transaction, examination).await?;
             assignments::require_examination(transaction, actor, examination).await?;
-            if !read.safe_exam_browser {
+            if !read.settings.safe_exam_browser {
                 return Err(none(format!(
                     "the examination {examination} is not taken in Safe Exam Browser"
                 )));

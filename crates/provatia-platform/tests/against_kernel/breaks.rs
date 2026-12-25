@@ -4,14 +4,14 @@
 //! act on them.
 
 use provatia_platform::access::Role;
-use reqwest::{Method, StatusCode};
+use reqwest::StatusCode;
 use serde_json::{Value, json};
 use time::OffsetDateTime;
 
-use crate::instance::{Instance, SendChecked};
+use crate::instance::Instance;
 use crate::support::{
-    Published, examination_with_entries, open_window, publish, read, send, signed_in,
-    taken_attempt, timed_package, with_test_parts,
+    Published, examination_with_entries, open_window, publish, signed_in, taken_attempt,
+    timed_package, with_test_parts,
 };
 
 /// A PNP document that grants breaks, with `supports` besides.
@@ -38,7 +38,7 @@ async fn draft(
     });
     let examination = examination_with_entries(instance, session, (files, entries), &window).await;
     let path = format!("/v1/examinations/{examination}");
-    let listed = read(instance, session, &format!("{path}/entries")).await;
+    let listed = instance.read(&format!("{path}/entries"), session).await;
     let records = listed["data"]
         .as_array()
         .expect("the entries")
@@ -71,7 +71,7 @@ async fn give(instance: &Instance, session: &str, record: &str, document: &str) 
     .await;
 }
 
-/// platform/examinations#Ten minutes of breaks
+/// platform/attempt-settings#Ten minutes of breaks
 #[tokio::test]
 async fn the_limit_of_breaks_of_an_examination_is_that_of_its_delivery() {
     let mut members = open_window();
@@ -89,14 +89,14 @@ async fn the_limit_of_breaks_of_an_examination_is_that_of_its_delivery() {
     assert_eq!(published.read().await["break_minutes"], json!(10));
 }
 
-/// platform/examinations#End too early for the breaks
-/// platform/examinations#End late enough
-/// platform/examinations#Breaks without a limit
+/// platform/attempt-settings#End too early for the breaks
+/// platform/attempt-settings#End late enough
+/// platform/attempt-settings#Breaks without a limit
 #[tokio::test]
 async fn a_draft_tells_how_many_may_not_finish_before_its_end_with_their_breaks() {
     let (instance, session, _) = signed_in(&[Role::Administrator]).await;
     let (path, records) = draft(&instance, &session, &timed_package(1..=1, 7_200), 30).await;
-    let unfit = async || read(&instance, &session, &path).await["unfit_breaks"].clone();
+    let unfit = async || instance.read(&path, &session).await["unfit_breaks"].clone();
     assert_eq!(unfit().await, json!({ "entries": 0 }));
 
     give(&instance, &session, &records[0], &granting_breaks("")).await;
@@ -143,7 +143,7 @@ async fn a_draft_tells_how_many_may_not_finish_before_its_end_with_their_breaks(
 /// The time an entry is given takes the place of its candidate's
 /// additional time, in each test part it names.
 ///
-/// platform/examinations#Time of the test parts
+/// platform/attempt-settings#Time of the test parts
 #[tokio::test]
 async fn the_times_of_the_test_parts_together_are_the_time_of_a_test_without_its_own() {
     let part = |number: u32| {
@@ -159,13 +159,13 @@ async fn the_times_of_the_test_parts_together_are_the_time_of_a_test_without_its
     let (path, records) = draft(&instance, &session, &files, 1).await;
     give(&instance, &session, &records[0], &granting_breaks("")).await;
 
-    let read_first = read(&instance, &session, &path).await;
+    let read_first = instance.read(&path, &session).await;
     assert_eq!(
         read_first["unfit_breaks"],
         json!({ "entries": 1, "finishes_at": "2047-01-11T11:15:00Z" })
     );
 
-    let entries = read(&instance, &session, &format!("{path}/entries")).await;
+    let entries = instance.read(&format!("{path}/entries"), &session).await;
     let entry = entries["data"][0]["id"].as_str().expect("an entry");
     let own = json!({ "additional_seconds": { "P2": 600 } });
     change(
@@ -176,21 +176,17 @@ async fn the_times_of_the_test_parts_together_are_the_time_of_a_test_without_its
     )
     .await;
     assert_eq!(
-        read(&instance, &session, &path).await["unfit_breaks"]["finishes_at"],
+        instance.read(&path, &session).await["unfit_breaks"]["finishes_at"],
         "2047-01-11T11:25:00Z"
     );
 
     let id = path.rsplit('/').next().expect("an identifier");
     let published = publish(&instance, &session, id).await;
     assert_eq!(published.status(), StatusCode::OK, "{}", published.text());
-    let published = send(
-        &instance,
-        &session,
-        (Method::GET, &path),
-        None,
-        StatusCode::OK,
-    )
-    .await;
+    let published = instance
+        .get(&path, &session)
+        .await
+        .json_with(StatusCode::OK);
     assert_eq!(published.get("unfit_breaks"), None);
 }
 
@@ -263,7 +259,7 @@ async fn writing(entries: usize) -> (Published, Away) {
 /// What is at `path` below the examination.
 async fn below(published: &Published, path: &str) -> Value {
     let path = format!("/v1/examinations/{}/{path}", published.examination);
-    read(&published.instance, &published.session, &path).await
+    published.instance.read(&path, &published.session).await
 }
 
 /// The first entry's attempt, as the kernel holds it now.
@@ -425,13 +421,12 @@ async fn the_record_and_the_report_list_each_break_with_what_ended_it() {
     let ani = published
         .staff_session("ani@example.org", &[Role::Invigilator])
         .await;
-    let ani_id = read(&published.instance, &ani, "/v1/me").await["id"].clone();
+    let ani_id = published.instance.read("/v1/me", &ani).await["id"].clone();
     away.leave("break-2").await;
     let path = format!("/v1/examinations/{}/entries/{entry}", published.examination);
     let ended = published
         .instance
-        .with_session(Method::POST, &format!("{path}/resumption"), &ani)
-        .send_checked()
+        .post(&format!("{path}/resumption"), &ani, None)
         .await;
     assert_eq!(ended.status(), StatusCode::OK, "{}", ended.text());
     away.leave("break-3").await;
@@ -454,7 +449,7 @@ async fn the_record_and_the_report_list_each_break_with_what_ended_it() {
     .await
     .expect("a break the limit ended");
 
-    let rina = read(&published.instance, &published.session, "/v1/me").await["id"].clone();
+    let rina = published.instance.read("/v1/me", &published.session).await["id"].clone();
     let record = below(&published, &format!("entries/{entry}/record")).await;
     let report = below(&published, "report").await;
 
@@ -513,10 +508,9 @@ async fn no_export_of_results_tells_who_took_a_break() {
     let path = format!("/v1/examinations/{}/results", published.examination);
     let export = published
         .instance
-        .with_session(Method::GET, &format!("{path}/export"), &administrator)
-        .send_checked()
+        .get(&format!("{path}/export"), &administrator)
         .await;
-    let results = read(&published.instance, &administrator, &path).await;
+    let results = published.instance.read(&path, &administrator).await;
 
     assert_eq!(export.status(), StatusCode::OK);
     assert_eq!(export.columns(["reference"]).len(), 2);

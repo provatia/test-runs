@@ -4,7 +4,6 @@
 pub(crate) mod authenticated;
 pub(crate) mod change;
 pub(crate) mod completion;
-pub(crate) mod health;
 pub mod idempotency;
 pub(crate) mod kernel;
 pub(crate) mod path_id;
@@ -14,8 +13,7 @@ pub(crate) mod session;
 use axum::Json;
 use axum::http::{HeaderName, StatusCode, header};
 use provatia_api::InvalidField;
-
-use crate::text::check_one_line;
+use provatia_api::text::check_one_line;
 
 /// The answer to a creation: 201, the path at which a `GET` reads what it
 /// created in `Location`, which RFC 9110, section 15.3.2, takes to

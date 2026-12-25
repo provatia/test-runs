@@ -133,7 +133,7 @@ async fn sealed_under_the_old_key() -> (Installation, RegistrationId) {
     Installation::serve_executable(KERNEL, UNUSED_CREDENTIAL, EXECUTABLE, &ahead).await
 }
 
-/// lti/tool#Copy of the database
+/// services/secrets#Copy of the database
 #[tokio::test]
 async fn a_dump_of_the_database_holds_no_secret_in_clear() {
     let tool = Installation::start(KERNEL).await;
@@ -156,7 +156,7 @@ async fn a_dump_of_the_database_holds_no_secret_in_clear() {
     }
 }
 
-/// lti/tool#Secret moved to another row
+/// services/secrets#Secret moved to another row
 #[tokio::test]
 async fn a_secret_moved_to_another_row_or_tenant_does_not_open() {
     let tool = Installation::start(KERNEL).await;
@@ -218,7 +218,7 @@ fn assert_unopened<T>(read: Result<T, sqlx::Error>) {
     );
 }
 
-/// lti/tool#Another key
+/// services/secrets#Another key
 #[tokio::test]
 async fn a_command_given_another_key_is_refused_with_what_to_do() {
     let (tool, _) = sealed_under_the_old_key().await;
@@ -244,7 +244,7 @@ async fn a_command_given_another_key_is_refused_with_what_to_do() {
     assert_eq!(login(&tool, "provatia-tool").await, StatusCode::SEE_OTHER);
 }
 
-/// lti/tool#Key replaced while the tool serves
+/// services/secrets#Key replaced while the LTI tool serves
 #[tokio::test]
 async fn a_key_is_replaced_while_an_instance_that_seals_under_the_old_one_serves() {
     let (tool, registration) = sealed_under_the_old_key().await;
@@ -288,7 +288,7 @@ async fn a_key_is_replaced_while_an_instance_that_seals_under_the_old_one_serves
     served().await;
 }
 
-/// lti/tool#Replacement interrupted
+/// services/secrets#Replacement interrupted
 #[tokio::test]
 async fn a_replacement_that_is_killed_leaves_every_secret_readable_and_goes_on() {
     let (tool, _) = sealed_under_the_old_key().await;
@@ -312,7 +312,7 @@ async fn a_replacement_that_is_killed_leaves_every_secret_readable_and_goes_on()
     );
 }
 
-/// lti/tool#Second key taken away too soon
+/// services/secrets#Second key taken away too soon
 #[tokio::test]
 async fn the_new_key_serves_alone_only_once_the_old_one_is_replaced() {
     let (mut tool, _) = sealed_under_the_old_key().await;
@@ -360,7 +360,7 @@ async fn a_replacement_ends_beside_a_value_that_does_not_open() {
     );
 }
 
-/// lti/tool#Tool that goes on under another key
+/// lti/operations#Tool that goes on under another key
 #[tokio::test]
 async fn a_tool_whose_key_is_lost_goes_on_under_another() {
     let (mut tool, _) = sealed_under_the_old_key().await;

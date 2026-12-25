@@ -96,7 +96,7 @@ const SUITE_NEEDS: Readonly<Record<string, readonly string[]>> = {
 };
 
 /**
- * What an installation from the release images takes, the guide whose commands
+ * What an installation from the release images takes, the guides whose commands
  * its test gives included.
  */
 const INSTALLATION = [
@@ -108,7 +108,8 @@ const INSTALLATION = [
   "tools/provatia-test-learning-platform",
   "Dockerfile",
   "Dockerfile.dockerignore",
-  "docs/kernel.md",
+  "docs/installing.md",
+  "docs/operating.md",
   "installation",
   "installation/compose.yaml",
   "installation/create-databases.sh",

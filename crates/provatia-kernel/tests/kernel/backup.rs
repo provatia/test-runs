@@ -1,4 +1,4 @@
-//! The backup of an installation, restored as `docs/kernel.md#backup`
+//! The backup of an installation, restored as `docs/operating.md#backup`
 //! describes.
 
 use provatia_kernel::configuration::DatabaseName;

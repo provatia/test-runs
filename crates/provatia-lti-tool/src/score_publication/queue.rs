@@ -16,8 +16,9 @@ use crate::database::registration_transaction;
 use crate::id::RegistrationId;
 use crate::launch::{attempts, starts};
 
-/// When a score whose publication failed is tried again (`specs/lti/tool`,
-/// "Learning platform temporarily unavailable").
+/// When a score whose publication failed is tried again
+/// (`specs/lti/score-publication` "Learning platform temporarily
+/// unavailable").
 pub const RETRIES: RetrySchedule = RetrySchedule {
     first_wait: Duration::from_mins(1),
     longest_wait: Duration::from_hours(1),

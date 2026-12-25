@@ -84,7 +84,7 @@ impl ThroughProxy {
     }
 }
 
-/// platform/operations#Database server gone during requests
+/// services/operations#Database server gone during requests
 #[tokio::test]
 async fn requests_whose_server_is_gone_are_answered_and_leave_the_instance_its_connections() {
     let instance = ThroughProxy::new().await;
@@ -109,7 +109,7 @@ async fn requests_whose_server_is_gone_are_answered_and_leave_the_instance_its_c
     }
 }
 
-/// platform/operations#Database server stopped during requests
+/// services/operations#Database server stopped during requests
 #[tokio::test]
 async fn requests_whose_connections_the_server_ends_are_answered_and_the_next_is_served() {
     let instance = ThroughProxy::new().await;
@@ -128,7 +128,7 @@ async fn requests_whose_connections_the_server_ends_are_answered_and_the_next_is
     assert_eq!(instance.read().await.status(), StatusCode::OK);
 }
 
-/// platform/operations#Database server gone between requests
+/// services/operations#Database server gone between requests
 #[tokio::test]
 async fn the_first_request_after_the_server_was_replaced_is_served_though_every_connection_is_lost()
 {

@@ -2,7 +2,7 @@
 //! assessment platform writes and serves for each, and the check of each
 //! request of its entries (`specs/platform/safe-exam-browser`).
 
-pub mod configuration;
+pub(crate) mod configuration;
 pub(crate) mod endpoints;
 pub(crate) mod quit_passwords;
 
@@ -13,11 +13,11 @@ use axum::http::request::Parts;
 use axum::http::{HeaderMap, Uri};
 use provatia_api::InvalidField;
 use provatia_api::safe_exam_browser::{MAX_BROWSER_EXAM_KEYS, key};
+use provatia_authoring::QuestionKind;
 use provatia_kernel_client::ContentDescription;
 use serde_json::Value;
 
 use self::configuration::Configuration;
-use crate::content::question_kind::QuestionKind;
 use crate::examinations::{DeviceCheck, Examination};
 use crate::state::{ApiState, PublicUrl};
 
@@ -33,14 +33,13 @@ impl Hashes {
     /// Whether the request carries the hashes of the keys of `examination`,
     /// published (`specs/kernel/safe-exam-browser` "Hashes of Safe Exam
     /// Browser").
-    #[must_use]
     pub(crate) fn verified(&self, examination: &Examination) -> bool {
         examination.config_key.as_ref().is_some_and(|config_key| {
             provatia_api::safe_exam_browser::verified(
                 &self.headers,
                 &self.uri,
                 config_key,
-                &examination.browser_exam_keys,
+                &examination.settings.browser_exam_keys,
             )
         })
     }
@@ -74,8 +73,7 @@ impl<S: Send + Sync> FromRequestParts<S> for Hashes {
 /// for the candidate interface and the kernel of `state`, which is quit with
 /// `quit_password` and allows the microphone where the device check records
 /// the candidate's voice or the test records a spoken answer.
-#[must_use]
-pub fn configuration_of(
+pub(crate) fn configuration_of(
     state: &ApiState,
     examination: &Examination,
     described: &ContentDescription,
@@ -86,7 +84,7 @@ pub fn configuration_of(
         examination.id,
         (&candidate_interface, state.kernel.url().as_url()),
         quit_password,
-        examination.device_check == DeviceCheck::SoundAndMicrophone
+        examination.settings.device_check == DeviceCheck::SoundAndMicrophone
             || QuestionKind::of_content(&described.interactions).contains(&QuestionKind::Spoken),
     )
 }
@@ -112,7 +110,7 @@ pub(crate) fn read<E: From<provatia_api::RequestError>>(
 /// # Errors
 ///
 /// Returns why the member is refused.
-pub fn listed_keys(value: &Value) -> Result<Vec<String>, String> {
+pub(crate) fn listed_keys(value: &Value) -> Result<Vec<String>, String> {
     value
         .as_array()
         .filter(|keys| keys.len() <= MAX_BROWSER_EXAM_KEYS)
@@ -130,7 +128,7 @@ pub fn listed_keys(value: &Value) -> Result<Vec<String>, String> {
 ///
 /// Names each key that is not 64 hexadecimal digits, as
 /// `/browser_exam_keys/0`.
-pub fn browser_exam_keys(listed: &[String]) -> Result<Vec<String>, Vec<InvalidField>> {
+pub(crate) fn browser_exam_keys(listed: &[String]) -> Result<Vec<String>, Vec<InvalidField>> {
     let mut faults = Vec::new();
     let keys = listed
         .iter()

@@ -1,5 +1,7 @@
 //! A candidate's moves between the items of an attempt.
 
+use std::sync::Arc;
+
 use axum::Json;
 use axum::extract::rejection::PathRejection;
 use axum::extract::{Path, State};
@@ -12,15 +14,17 @@ use super::candidate::{ItemView, current_view, present_current};
 use super::completion;
 use super::following::{AttemptStatus, PositionChange};
 use super::rejections::{Input, input_rejected};
-use super::session::{AttemptSession, Restore, timestamp};
+use super::session::{AttemptSession, Restore};
 use super::trail::{self, Action, TrailKind};
-use crate::api::authentication::Candidate;
 use crate::api::body::{self, Members};
 use crate::api::problem::{ApiError, CandidateSessionTokenProblems, Code, Problem};
+use crate::asset_urls::AssetUrls;
+use crate::attempts::authentication::Candidate;
+use crate::content::cache::ContentCache;
 use crate::database::Transaction;
 use crate::events::EventActor;
 use crate::id::AttemptId;
-use crate::instance::Instance;
+use crate::timestamps::timestamp;
 
 /// A move, stated from the position it was made from.
 #[derive(Debug)]
@@ -235,11 +239,12 @@ impl ToSchema for MoveOutcome {
 )]
 pub(crate) async fn move_candidate(
     candidate: Candidate,
-    State(instance): State<Instance>,
+    State(cache): State<Arc<ContentCache>>,
+    State(asset_urls): State<AssetUrls>,
     attempt: Result<Path<String>, PathRejection>,
     body: Result<Members, ApiError>,
 ) -> Result<Json<MoveOutcome>, ApiError> {
-    let verified = candidate.verify(&instance).await?;
+    let verified = candidate.verify(&cache).await?;
     let id = verified.attempt(&attempt?.0)?;
     let MoveCandidate { save, from, to } = MoveCandidate::read(body)?;
     // Ending a test part closes its items and runs outcome processing,
@@ -248,19 +253,20 @@ pub(crate) async fn move_candidate(
         Destination::Item(to) => Restore::Moved(to),
         Destination::EndOfTestPart => Restore::All,
     };
-    let (mut transaction, mut attempt) = AttemptSession::begin(
-        verified.opening,
-        &instance.content_cache,
-        (candidate.tenant, id),
-        restore,
-    )
-    .await?;
+    let (mut transaction, mut attempt) =
+        AttemptSession::begin(verified.opening, &cache, (candidate.tenant, id), restore).await?;
     attempt.require_in_progress()?;
     let current = attempt.current_key()?;
     // Asked before the position: a late copy may find the candidate back at
     // the item it was made from.
     if trail::holds(&mut transaction, id, (TrailKind::Navigated, None), &save).await? {
-        let view = current_view(&mut transaction, &candidate, &instance, &mut attempt).await?;
+        let view = current_view(
+            &mut transaction,
+            &candidate,
+            (&cache, &asset_urls),
+            &mut attempt,
+        )
+        .await?;
         transaction.commit().await?;
         return Ok(Json(MoveOutcome::Item(Box::new(view))));
     }
@@ -336,7 +342,13 @@ pub(crate) async fn move_candidate(
         transaction.commit().await?;
         return Ok(Json(MoveOutcome::Status(Box::new(status))));
     }
-    let view = current_view(&mut transaction, &candidate, &instance, &mut attempt).await?;
+    let view = current_view(
+        &mut transaction,
+        &candidate,
+        (&cache, &asset_urls),
+        &mut attempt,
+    )
+    .await?;
     transaction.commit().await?;
     Ok(Json(MoveOutcome::Item(Box::new(view))))
 }

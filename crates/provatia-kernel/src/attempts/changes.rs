@@ -3,6 +3,7 @@
 //! bytes the attempt's responses may take.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use provatia_qti::Identifier;
 use provatia_qti_runtime::{HeldKeys, ItemKey};
@@ -18,11 +19,11 @@ use super::rejections::item_not_open;
 use super::session::{AttemptSession, Following};
 use super::trail::{self, Action, TrailKind};
 
-use crate::api::authentication::Candidate;
 use crate::api::problem::{ApiError, Code};
+use crate::attempts::authentication::Candidate;
+use crate::content::cache::ContentCache;
 use crate::database::{Opening, Transaction};
 use crate::id::AttemptId;
-use crate::instance::Instance;
 use provatia_api::QtiValue;
 
 /// The path of an item of an attempt.
@@ -105,19 +106,14 @@ pub(super) struct Change<'a> {
 /// when `input` refuses it.
 pub(super) async fn record(
     candidate: &Candidate,
-    instance: &Instance,
+    cache: &Arc<ContentCache>,
     (opening, id): (Opening<'_>, AttemptId),
     item: ItemKey,
     change: Change<'_>,
     input: impl FnOnce(&mut AttemptSession<HeldKeys>, &ItemKey, OffsetDateTime) -> Result<(), ApiError>,
 ) -> Result<(SavedResponses, bool), ApiError> {
-    let (transaction, attempt) = AttemptSession::begin_item(
-        opening,
-        &instance.content_cache,
-        (candidate.tenant, id),
-        &item,
-    )
-    .await?;
+    let (transaction, attempt) =
+        AttemptSession::begin_item(opening, cache, (candidate.tenant, id), &item).await?;
     let (transaction, _, acknowledgment, applied) =
         record_in(candidate, (transaction, attempt), item, change, input).await?;
     transaction.commit().await?;

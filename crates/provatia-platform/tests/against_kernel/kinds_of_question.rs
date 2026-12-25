@@ -5,19 +5,19 @@ use std::time::Duration;
 
 use provatia_kernel_testing::{IssuedCredential, move_to_item, upload_as_candidate};
 use provatia_platform::access::Role;
-use reqwest::{Method, StatusCode};
+use reqwest::StatusCode;
 use serde_json::{Value, json};
 
 use crate::changed_questions::{change, document};
-use crate::instance::{Instance, SendChecked};
+use crate::instance::Instance;
 use crate::passages::test_of_questions;
 use crate::question_files::{MARS, place, store};
 use crate::questions::create;
 use crate::release_at_completion::{read_results, read_review, started};
 use crate::support::questions_of_each_kind::{EXPLANATION, GUIDE, kinds, marked_kinds, question};
 use crate::support::{
-    PreviewAttempt, Published, end, examination_of, open_window, publish, read, respond,
-    respond_to_each, signed_in, within,
+    PreviewAttempt, Published, end, examination_of, open_window, publish, respond, respond_to_each,
+    signed_in, within,
 };
 
 /// `questions`, each created with `session`.
@@ -151,11 +151,7 @@ async fn a_marker_reads_the_guide_and_hears_the_recording_and_the_candidate_read
         let recorded = &reserved["responses"]["RESPONSE"]["base"]["file"];
         if let Some(file) = recorded["id"].as_str() {
             let path = format!("/v1/responses/{response}/files/{file}");
-            let heard = published
-                .instance
-                .with_session(Method::GET, &path, &marker)
-                .send_checked()
-                .await;
+            let heard = published.instance.get(&path, &marker).await;
             assert_eq!(heard.body(), RECORDING);
         }
         let refused = published
@@ -198,7 +194,9 @@ async fn a_text_shows_its_formula_its_picture_and_its_sound_as_it_states() {
     let stored: Value = stored.json();
     assert_eq!(stored["root"], root.as_str());
     let id = stored["id"].as_str().expect("an identifier");
-    let held = read(&instance, &session, &format!("/v1/questions/{id}")).await;
+    let held = instance
+        .read(&format!("/v1/questions/{id}"), &session)
+        .await;
     let sounds = &held["question"]["sounds"];
     assert_eq!(sounds[0]["tests_listening"], true, "{sounds}");
     assert_eq!(sounds[0]["plays"], 2, "{sounds}");

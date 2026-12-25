@@ -60,10 +60,10 @@ async fn an_unknown_credential_is_unauthenticated() {
 async fn a_version_is_refused_for_a_missing_scope_before_its_path_is_read() {
     let tenant = Tenant::new(&["content:write"]).await;
     for path in [
-        "/v1/items/not-an-item/versions/1",
-        "/v1/items/not-an-item/versions/1/description",
-        "/v1/tests/not-a-test/versions/1",
-        "/v1/tests/not-a-test/versions/1/description",
+        "/v1/content/not-an-item/versions/1",
+        "/v1/content/not-an-item/versions/1/description",
+        "/v1/content/not-a-test/versions/1",
+        "/v1/content/not-a-test/versions/1/description",
     ] {
         let response = tenant.client.get(path).await;
         assert_eq!(

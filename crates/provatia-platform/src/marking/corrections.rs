@@ -15,13 +15,11 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use provatia_api::{InvalidField, Members, json_pointer, member};
 use provatia_kernel_client::{Client, OutcomeScore, QtiValue, RequestError, SupplyScores};
-use provatia_service::sealing::SealingKeys;
 use serde::Serialize;
 use serde_json::{Value, json};
-use sqlx::{PgConnection, PgPool};
+use sqlx::PgConnection;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
-use uuid::Uuid;
 
 use super::marks::endpoints::{markable, number, outcome_value, scored_item};
 use super::{HeldResponse, ResponseState};
@@ -31,21 +29,18 @@ use crate::api::change::{Access, Changed, change_once};
 use crate::api::idempotency::{IdempotencyKey, recorded};
 use crate::api::kernel;
 use crate::api::path_id::PathId;
-use crate::api::problem::{
-    ApiError, Code, JsonProblems, KernelProblems, Problem, ResultsWriteChangeProblems,
-};
+use crate::api::problem::{ApiError, Code, KernelProblems};
 use crate::cohort_scoring;
 use crate::database::organization_transaction;
 use crate::id::{CorrectionId, OrganizationId, ResponseToMarkId};
-use crate::kernel::{Kernel, SETTLING_TIME, TenantError, unless_refused};
+use crate::kernel::{SETTLING_TIME, Tenant, TenantError};
 use crate::queue::{self, Kind};
 use crate::records::event_type::EventType;
 use crate::records::{self, Actor, AuditRecord, StaffActor};
 use crate::state::ApiState;
-use crate::text::bounded_lines;
 
 /// The characters a correction's reason holds at most.
-pub const MAX_REASON_CHARACTERS: usize = 2_000;
+pub(crate) const MAX_REASON_CHARACTERS: usize = 2_000;
 
 /// A correction to insert.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -63,67 +58,44 @@ pub struct NewCorrection<'a> {
 }
 
 /// A correction.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Correction {
+#[derive(Debug, Clone, PartialEq, sqlx::FromRow)]
+pub(crate) struct Correction {
     /// Its identifier.
-    pub id: CorrectionId,
+    #[sqlx(rename = "correction_id")]
+    pub(crate) id: CorrectionId,
     /// The response it corrects.
-    pub response: ResponseToMarkId,
+    #[sqlx(rename = "response_id")]
+    pub(crate) response: ResponseToMarkId,
     /// Who gave it.
-    pub corrector: StaffActor,
+    #[sqlx(flatten)]
+    pub(crate) corrector: StaffActor,
     /// The outcome whose score it replaces.
-    pub outcome: String,
+    pub(crate) outcome: String,
     /// The score, in the JSON binding of QTI values.
-    pub value: QtiValue,
+    #[sqlx(json)]
+    pub(crate) value: QtiValue,
     /// Why.
-    pub reason: String,
+    pub(crate) reason: String,
     /// When it was given.
-    pub recorded_at: OffsetDateTime,
+    pub(crate) recorded_at: OffsetDateTime,
 }
 
-/// The columns of a correction, as [`Correction::read`] reads them.
-type Row = (
-    Uuid,
-    Uuid,
-    String,
-    Uuid,
-    String,
-    Value,
-    String,
-    OffsetDateTime,
-);
-
-/// The columns of [`Row`], in its order.
+/// The columns of a [`Correction`].
 macro_rules! correction_columns {
     () => {
-        "correction_id, response_id, corrector, corrector_id, outcome, value, reason, recorded_at"
+        "correction_id, response_id, corrector AS actor, corrector_id AS actor_id, outcome, value,
+         reason, recorded_at"
     };
 }
 
 impl Correction {
     /// Whether the correction is what `given` asks for.
-    #[must_use]
-    pub fn repeats(&self, given: &NewCorrection<'_>) -> bool {
+    pub(crate) fn repeats(&self, given: &NewCorrection<'_>) -> bool {
         self.response == given.response
             && self.corrector == given.corrector
             && self.outcome == given.outcome
             && self.value.number() == given.value.number()
             && self.reason == given.reason
-    }
-
-    /// The correction `row` holds.
-    fn read(
-        (id, response, corrector, corrector_id, outcome, value, reason, recorded_at): Row,
-    ) -> Result<Self, sqlx::Error> {
-        Ok(Self {
-            id: CorrectionId::from(id),
-            response: ResponseToMarkId::from(response),
-            corrector: StaffActor::read(&corrector, corrector_id)?,
-            outcome,
-            value: QtiValue(value),
-            reason,
-            recorded_at,
-        })
     }
 }
 
@@ -147,9 +119,9 @@ pub async fn insert_pending(
             value, reason, pending, recorded_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, true, $9)",
     )
-    .bind(organization.uuid())
-    .bind(id.uuid())
-    .bind(correction.response.uuid())
+    .bind(organization)
+    .bind(id)
+    .bind(correction.response)
     .bind(correction.corrector.kind())
     .bind(correction.corrector.uuid())
     .bind(correction.outcome)
@@ -164,11 +136,7 @@ pub async fn insert_pending(
 
 /// When the first of the pending corrections of the organisation `transaction`
 /// acts for is to be settled, or `None` when it has none.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn load_due(
+pub(crate) async fn load_due(
     transaction: &mut PgConnection,
 ) -> Result<Option<OffsetDateTime>, sqlx::Error> {
     sqlx::query_scalar(
@@ -180,59 +148,44 @@ pub async fn load_due(
 }
 
 /// The recorded corrections of `responses`, in the order they were given.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn list(
+pub(crate) async fn list(
     transaction: &mut PgConnection,
     responses: &[ResponseToMarkId],
 ) -> Result<Vec<Correction>, sqlx::Error> {
-    let responses: Vec<Uuid> = responses.iter().map(|response| response.uuid()).collect();
-    let rows: Vec<Row> = sqlx::query_as(concat!(
+    sqlx::query_as(concat!(
         "SELECT ",
         correction_columns!(),
         " FROM corrections WHERE response_id = ANY($1) AND NOT pending ORDER BY correction_id"
     ))
-    .bind(&responses)
+    .bind(responses)
     .fetch_all(transaction)
-    .await?;
-    rows.into_iter().map(Correction::read).collect()
+    .await
 }
 
 /// The pending correction of `response`, if it has one.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn load_pending(
+async fn load_pending(
     transaction: &mut PgConnection,
     response: ResponseToMarkId,
 ) -> Result<Option<Correction>, sqlx::Error> {
-    let row: Option<Row> = sqlx::query_as(concat!(
+    sqlx::query_as(concat!(
         "SELECT ",
         correction_columns!(),
         " FROM corrections WHERE response_id = $1 AND pending"
     ))
-    .bind(response.uuid())
+    .bind(response)
     .fetch_optional(transaction)
-    .await?;
-    row.map(Correction::read).transpose()
+    .await
 }
 
 /// Makes the pending correction `correction` one given now, as a request
 /// that asks the kernel for it again does, so that it is settled no earlier
 /// than one first asked for now.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn update_recorded_at(
+pub(crate) async fn update_recorded_at(
     transaction: &mut PgConnection,
     correction: CorrectionId,
 ) -> Result<(), sqlx::Error> {
     sqlx::query("UPDATE corrections SET recorded_at = $2 WHERE correction_id = $1 AND pending")
-        .bind(correction.uuid())
+        .bind(correction)
         .bind(OffsetDateTime::now_utc())
         .execute(transaction)
         .await?;
@@ -240,33 +193,25 @@ pub async fn update_recorded_at(
 }
 
 /// Records the pending correction `correction`, and whether it was pending.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn update_pending(
+pub(crate) async fn update_pending(
     transaction: &mut PgConnection,
     correction: CorrectionId,
 ) -> Result<bool, sqlx::Error> {
     let recorded =
         sqlx::query("UPDATE corrections SET pending = false WHERE correction_id = $1 AND pending")
-            .bind(correction.uuid())
+            .bind(correction)
             .execute(transaction)
             .await?;
     Ok(recorded.rows_affected() == 1)
 }
 
 /// Deletes the correction `correction` when it is pending.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn delete_pending(
+pub(crate) async fn delete_pending(
     transaction: &mut PgConnection,
     correction: CorrectionId,
 ) -> Result<(), sqlx::Error> {
     sqlx::query("DELETE FROM corrections WHERE correction_id = $1 AND pending")
-        .bind(correction.uuid())
+        .bind(correction)
         .execute(transaction)
         .await?;
     Ok(())
@@ -275,11 +220,7 @@ pub async fn delete_pending(
 /// Has the kernel take the score `value` for `outcome` of `response`, as the
 /// pending correction `correction`, whose identifier is the request's
 /// idempotency key, so that the correction asked for again adds no revision.
-///
-/// # Errors
-///
-/// Returns the kernel's refusal, or the failure of the request.
-pub async fn supply(
+pub(crate) async fn supply(
     client: &Client,
     response: &HeldResponse,
     correction: CorrectionId,
@@ -302,76 +243,49 @@ pub async fn supply(
         .map(|_| ())
 }
 
-/// Settles each pending correction of `organization` given
-/// [`SETTLING_TIME`] ago or earlier, whose request is no longer at work,
-/// with a client of its tenant from `kernel`, whose API credential opens
-/// with `key`: one the kernel has taken is recorded with who gave it, and
-/// one it has not is deleted. One whose response the kernel refuses to read
-/// is logged, and tried again by the next run.
+/// Settles each pending correction of `tenant` given [`SETTLING_TIME`] ago or
+/// earlier, whose request is no longer at work: one the kernel has taken is
+/// recorded with who gave it, and one it has not is deleted.
 ///
 /// # Errors
 ///
-/// Returns the failure of the database, of the credential, or of the
-/// kernel itself, which would fail every correction.
-pub async fn settle_each(
-    pool: &PgPool,
-    kernel: &Kernel,
-    key: &SealingKeys,
-    organization: OrganizationId,
-) -> Result<(), TenantError> {
+/// As [`Tenant::each`].
+pub async fn settle_each(tenant: &Tenant) -> Result<(), TenantError> {
     let given_by = OffsetDateTime::now_utc() - SETTLING_TIME;
-    let mut transaction = organization_transaction(pool, organization).await?;
-    let mut pending = list_pending(&mut transaction).await?;
-    transaction.commit().await?;
+    let mut pending = tenant.read(list_pending).await?;
     pending.retain(|correction| correction.recorded_at <= given_by);
-    if pending.is_empty() {
-        return Ok(());
-    }
-    let client = kernel.client(pool, key, organization).await?;
-    for correction in &pending {
-        let done = settle(pool, &client, organization, correction).await;
-        unless_refused(
-            done,
-            "the kernel refused to settle a correction, which the next run tries again",
-            ("response", json!(correction.response.to_string())),
-        )?;
-    }
-    Ok(())
+    let named = |correction: &Correction| correction.response.to_string();
+    tenant.each(Kind::Corrections, pending, named, settle).await
 }
 
 /// The pending corrections of the organisation `transaction` acts for, in
 /// the order they were given.
 async fn list_pending(transaction: &mut PgConnection) -> Result<Vec<Correction>, sqlx::Error> {
-    let rows: Vec<Row> = sqlx::query_as(concat!(
+    sqlx::query_as(concat!(
         "SELECT ",
         correction_columns!(),
         " FROM corrections WHERE pending ORDER BY correction_id"
     ))
     .fetch_all(transaction)
-    .await?;
-    rows.into_iter().map(Correction::read).collect()
+    .await
 }
 
 /// Records `correction` with who gave it when the kernel has taken its
 /// score, and deletes it otherwise.
-async fn settle(
-    pool: &PgPool,
-    client: &Client,
-    organization: OrganizationId,
-    correction: &Correction,
-) -> Result<(), TenantError> {
-    let mut transaction = organization_transaction(pool, organization).await?;
-    let held = super::load(&mut transaction, correction.response).await?;
-    transaction.commit().await?;
+async fn settle(tenant: &Tenant, correction: &Correction) -> Result<(), TenantError> {
+    let held = tenant
+        .read(async |transaction| super::load(transaction, correction.response).await)
+        .await?;
     let Some(held) = held else {
         // Erased, and the correction with it.
         return Ok(());
     };
+    let client = tenant.client().await?;
     let item = client.get_item_scores(&held.attempt, &held.key).await?;
     let taken = item.outcomes.iter().any(|(outcome, score)| {
         outcome.as_str() == correction.outcome && score.number() == correction.value.number()
     });
-    let mut transaction = organization_transaction(pool, organization).await?;
+    let mut transaction = tenant.begin().await?;
     super::lock(&mut transaction, held.id).await?;
     let pending = load_pending(&mut transaction, held.id).await?;
     if pending.as_ref() != Some(correction) {
@@ -383,7 +297,7 @@ async fn settle(
         cohort_scoring::make_due(&mut transaction, &[held.examination]).await?;
         records::write(
             &mut transaction,
-            organization,
+            tenant.organization,
             Actor::from_staff(correction.corrector),
             &[AuditRecord::new("score.correct", &held.id)],
             &[held.event(EventType::ScoreCorrected, ResponseState::Settled)],
@@ -435,7 +349,7 @@ impl From<Correction> for CorrectionView {
 
 /// A request to correct a score.
 #[derive(Debug, ToSchema)]
-pub(crate) struct CorrectScore {
+struct CorrectScore {
     /// The outcome whose score is replaced, by its identifier, one of the
     /// response's outcomes.
     #[schema(min_length = 1, max_length = 1024)]
@@ -456,8 +370,7 @@ impl CorrectScore {
         let outcome = members.required("outcome", member::string);
         let value = members.required("value", |value| Ok(value.clone()));
         let reason = members.required("reason", |value| {
-            bounded_lines(&member::string(value)?, MAX_REASON_CHARACTERS)
-                .map_err(|error| error.to_string())
+            member::lines(value, MAX_REASON_CHARACTERS)
         });
         members.finish(
             outcome
@@ -487,12 +400,8 @@ impl CorrectScore {
     request_body(content = CorrectScore, content_type = "application/json"),
     responses(
         (status = 201, description = "The correction", body = CorrectionView),
-        (status = 400, description = "The path or the body cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ResultsWriteChangeProblems,
-        (status = 404, description = "No response of the organisation has the identifier, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The response is not settled: `response_not_settled`", body = Problem, content_type = "application/problem+json"),
-        JsonProblems,
-        (status = 422, description = "The outcome is none of the response's, the value is not of its type, outside its range, or the score it has, or the reason is missing or of a length outside its bounds: `invalid_request`; or the `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The response is not settled: `response_not_settled`"),
+        (status = 422, description = "The outcome is none of the response's, the value is not of its type, outside its range, or the score it has, or the reason is missing or of a length outside its bounds: `invalid_request`"),
         KernelProblems,
     ),
     security(("staff_session" = ["results:write"]), ("platform_credential" = ["results:write"])),

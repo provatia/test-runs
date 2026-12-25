@@ -6,13 +6,16 @@ mod configuration;
 mod database;
 pub mod frame_scripts;
 pub mod headers;
+pub mod health;
 pub mod key_replacement;
 pub mod log;
 pub mod notifications;
+mod process;
 pub mod schema;
 pub mod sealing;
 pub mod secret_key;
 mod serve;
+mod service_database;
 pub mod telemetry;
 pub mod transactions;
 
@@ -23,9 +26,11 @@ pub use configuration::{
 };
 pub use database::{
     DATABASE_CONNECT_TIMEOUT, connect_options, is_database_unavailable, pool_attributes,
-    pool_options, report_pool_use, within,
+    pool_options, within,
 };
-pub use serve::{EXIT_MARGIN, ListenError, Listener, SHUTDOWN, Shutdown, TERMINATION_PERIOD};
+pub use process::{Process, Service, app};
+pub use serve::{ListenError, SHUTDOWN, Shutdown, TERMINATION_PERIOD};
+pub use service_database::ServiceDatabase;
 
 /// The version of the release, which every crate and executable shares.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

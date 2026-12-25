@@ -1,7 +1,6 @@
 //! The tool's metrics: its launches and its score publications by outcome,
 //! and the scores waiting to be published, which every instance reads from
-//! the tool's database every [`GAUGES_READ_INTERVAL`] and reports as last
-//! read.
+//! the tool's database every 5 seconds and reports as last read.
 
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 use std::time::Duration;
@@ -83,7 +82,7 @@ struct Waiting {
 
 /// Registers the gauges of the scores waiting, and reads them from `pool`
 /// until the process ends.
-pub(crate) fn report_waiting(pool: PgPool) {
+pub fn report_waiting(pool: PgPool) {
     // `None` before the first read, and after a read failed.
     let read: Arc<Mutex<Option<Waiting>>> = Arc::default();
     let last_read =

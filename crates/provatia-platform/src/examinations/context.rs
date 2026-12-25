@@ -1,12 +1,12 @@
 //! The context of an examination's attempts: values of context variables,
-//! which the kernel is given with each attempt the assessment platform
-//! starts (`specs/platform/examinations` "Context of the attempts").
-//! The module `held` checks that the test declares each variable, with
-//! its base type.
+//! which the kernel is given with each attempt the assessment platform starts
+//! (`specs/platform/attempt-settings` "Context of the attempts"). The module
+//! `held` checks that the test declares each variable, with its base type.
 
 use std::collections::BTreeMap;
 
 use provatia_kernel_client::QtiValue;
+use serde::Serialize;
 use serde_json::{Map, Value};
 use thiserror::Error;
 use utoipa::openapi::Ref;
@@ -32,7 +32,7 @@ pub(crate) fn values_patch_schema(description: &str) -> Object {
 /// How long the values of context variables may be: in bytes of their JSON,
 /// and in JSON values, counted as those of a request's body.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ContextBound {
+pub(crate) struct ContextBound {
     bytes: usize,
     values: usize,
 }
@@ -42,22 +42,23 @@ pub struct ContextBound {
 /// variables, each a value or a list of hundreds. Read as values, 64 KiB of
 /// records of empty objects took 6.4 MB, read for each examination of a list
 /// and each candidate admitted; 1,000 values take about 0.5 MB. Chosen.
-pub const OF_EXAMINATION: ContextBound = ContextBound {
+const OF_EXAMINATION: ContextBound = ContextBound {
     bytes: 65_536,
     values: 1_000,
 };
 
 /// The bound of an entry's values, which are read with the entry: room for
 /// the subjects a candidate chose, a sixteenth of an examination's. Chosen.
-pub const OF_ENTRY: ContextBound = ContextBound {
+pub(crate) const OF_ENTRY: ContextBound = ContextBound {
     bytes: 4_096,
     values: 100,
 };
 
 /// The value of each context variable an examination states, by identifier,
 /// in the JSON binding of QTI values.
-#[derive(Debug, Clone, PartialEq, Default)]
-pub struct ContextValues(BTreeMap<String, QtiValue>);
+#[derive(Debug, Clone, PartialEq, Default, Serialize)]
+#[serde(into = "String")]
+pub(crate) struct ContextValues(BTreeMap<String, QtiValue>);
 
 impl ContextValues {
     /// The values the members of `values` hold.
@@ -67,7 +68,7 @@ impl ContextValues {
     /// Refuses a value that is not of the form of the JSON binding of QTI
     /// values, naming its variable, and values longer than an examination's
     /// bound.
-    pub fn read(values: Map<String, Value>) -> Result<Self, ContextError> {
+    pub(crate) fn read(values: Map<String, Value>) -> Result<Self, ContextError> {
         Self::read_within(values, OF_EXAMINATION)
     }
 
@@ -76,10 +77,7 @@ impl ContextValues {
     /// # Errors
     ///
     /// As [`Self::read`], with `bound`.
-    pub fn read_within(
-        values: Map<String, Value>,
-        bound: ContextBound,
-    ) -> Result<Self, ContextError> {
+    fn read_within(values: Map<String, Value>, bound: ContextBound) -> Result<Self, ContextError> {
         if let Some((variable, _)) = values.iter().find(|(_, value)| !is_binding(value)) {
             return Err(ContextError::NoBinding(variable.clone()));
         }
@@ -101,7 +99,7 @@ impl ContextValues {
     /// # Errors
     ///
     /// As [`Self::read`].
-    pub fn patched(&self, patch: &Value) -> Result<Self, ContextError> {
+    pub(crate) fn patched(&self, patch: &Value) -> Result<Self, ContextError> {
         self.patched_within(patch, OF_EXAMINATION)
     }
 
@@ -110,7 +108,11 @@ impl ContextValues {
     /// # Errors
     ///
     /// As [`Self::read_within`].
-    pub fn patched_within(&self, patch: &Value, bound: ContextBound) -> Result<Self, ContextError> {
+    pub(crate) fn patched_within(
+        &self,
+        patch: &Value,
+        bound: ContextBound,
+    ) -> Result<Self, ContextError> {
         let mut values = Value::Object(self.to_members());
         provatia_api::merge_patch(&mut values, patch);
         match values {
@@ -122,8 +124,7 @@ impl ContextValues {
     /// These values, with those of `over` in the place of these for each
     /// variable `over` names, as an entry's take the place of its
     /// examination's.
-    #[must_use]
-    pub fn with(&self, over: &Self) -> Self {
+    pub(crate) fn with(&self, over: &Self) -> Self {
         let mut values = self.0.clone();
         values.extend(
             over.0
@@ -134,14 +135,12 @@ impl ContextValues {
     }
 
     /// Whether no variable has a value.
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub(crate) fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
 
     /// The values by variable, as an attempt starts with them.
-    #[must_use]
-    pub fn by_variable(&self) -> BTreeMap<&str, &QtiValue> {
+    pub(crate) fn by_variable(&self) -> BTreeMap<&str, &QtiValue> {
         self.0
             .iter()
             .map(|(variable, value)| (variable.as_str(), value))
@@ -149,8 +148,7 @@ impl ContextValues {
     }
 
     /// The values as the members of a JSON object.
-    #[must_use]
-    pub fn to_members(&self) -> Map<String, Value> {
+    pub(crate) fn to_members(&self) -> Map<String, Value> {
         self.0
             .iter()
             .map(|(variable, value)| (variable.clone(), value.0.clone()))
@@ -162,16 +160,27 @@ impl ContextValues {
     pub(crate) fn to_json(&self) -> String {
         Value::Object(self.to_members()).to_string()
     }
+}
 
-    /// The values `json` holds, as [`Self::to_json`] writes them.
-    pub(crate) fn from_json(json: &str) -> Result<Self, serde_json::Error> {
-        serde_json::from_str(json).map(Self)
+impl From<ContextValues> for String {
+    /// The values as [`ContextValues::to_json`] writes them.
+    fn from(values: ContextValues) -> Self {
+        values.to_json()
+    }
+}
+
+impl TryFrom<String> for ContextValues {
+    type Error = serde_json::Error;
+
+    /// The values `held` holds, as [`Self::to_json`] writes them.
+    fn try_from(held: String) -> Result<Self, Self::Error> {
+        serde_json::from_str(&held).map(Self)
     }
 }
 
 /// Values of context variables an examination does not take.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
-pub enum ContextError {
+pub(crate) enum ContextError {
     /// The value of the variable named is not of the form of the JSON
     /// binding.
     #[error(
@@ -226,7 +235,7 @@ mod tests {
         let read = read(&values).expect("values of the binding");
         assert_eq!(Value::Object(read.to_members()), values);
         assert_eq!(
-            ContextValues::from_json(&read.to_json()).expect("the stored form"),
+            ContextValues::try_from(read.to_json()).expect("the stored form"),
             read
         );
     }
@@ -259,7 +268,7 @@ mod tests {
         );
     }
 
-    /// platform/examinations#Context of an entry too long
+    /// platform/entries#Context of an entry too long
     #[test]
     fn an_entrys_values_are_bounded_to_4096_bytes_and_100_values() {
         let within = |values: &Value| {

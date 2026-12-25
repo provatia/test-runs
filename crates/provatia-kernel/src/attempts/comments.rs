@@ -1,5 +1,7 @@
 //! A candidate's comment on an item.
 
+use std::sync::Arc;
+
 use axum::Json;
 use axum::extract::rejection::PathRejection;
 use axum::extract::{Path, State};
@@ -8,13 +10,13 @@ use utoipa::ToSchema;
 
 use super::changes::{Change, ItemPath, SavedResponses, path_item_key, record};
 use super::rejections::{Input, input_rejected};
-use super::session::timestamp;
 
-use crate::api::authentication::Candidate;
 use crate::api::body::Members;
 use crate::api::problem::{ApiError, CandidateSessionTokenProblems, Problem};
+use crate::attempts::authentication::Candidate;
+use crate::content::cache::ContentCache;
 use crate::id::AttemptId;
-use crate::instance::Instance;
+use crate::timestamps::timestamp;
 
 /// The longest comment a candidate saves on an item, in bytes of UTF-8:
 /// 10,000, chosen for a note to the test's authors, which the 750 kbit/s
@@ -89,7 +91,7 @@ impl SaveComment {
 )]
 pub(crate) async fn comment(
     candidate: Candidate,
-    State(instance): State<Instance>,
+    State(cache): State<Arc<ContentCache>>,
     path: Result<Path<ItemPath>, PathRejection>,
     body: Result<Members, ApiError>,
 ) -> Result<Json<SavedResponses>, ApiError> {
@@ -97,7 +99,7 @@ pub(crate) async fn comment(
         attempt,
         item_key: item,
     }) = path?;
-    let verified = candidate.verify(&instance).await?;
+    let verified = candidate.verify(&cache).await?;
     let id = verified.attempt(&attempt)?;
     let item = path_item_key(&item)?;
     let request = SaveComment::read(body)?;
@@ -108,7 +110,7 @@ pub(crate) async fn comment(
     };
     let (saved, _) = record(
         &candidate,
-        &instance,
+        &cache,
         (verified.opening, id),
         item,
         change,

@@ -20,10 +20,7 @@ use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, act_once, authorized};
 use crate::api::idempotency::IdempotencyKey;
 use crate::api::path_id::PathId;
-use crate::api::problem::{
-    ApiError, Code, CoordinationWriteChangeProblems, InvigilationReadExaminationProblems, Problem,
-    ServiceProblems,
-};
+use crate::api::problem::{ApiError, Code, EXAMINATION_NOT_ASSIGNED};
 use crate::examinations::endpoints::found;
 use crate::examinations::{self, Examination, ExaminationState, access_codes};
 use crate::id::{ExaminationId, OrganizationId};
@@ -43,16 +40,16 @@ pub(crate) struct StartCode {
     /// The code of the current period: 6 symbols of the alphabet of access
     /// codes.
     #[schema(min_length = 6, max_length = 6, example = "K7M2QX")]
-    pub code: String,
+    pub(crate) code: String,
     /// When the next period begins, with another code.
     #[serde(with = "time::serde::rfc3339")]
-    pub changes_at: OffsetDateTime,
+    pub(crate) changes_at: OffsetDateTime,
 }
 
 /// The periods of a released start code: what its codes are drawn
 /// from.
 #[derive(Clone, PartialEq, Eq)]
-pub(crate) struct Periods {
+struct Periods {
     secret: Vec<u8>,
     released_at: OffsetDateTime,
     period: Duration,
@@ -76,7 +73,6 @@ impl Periods {
     }
 
     /// The code of the period `now` is in, and when it changes.
-    #[must_use]
     fn at(&self, now: OffsetDateTime) -> StartCode {
         let period = self.period_at(now);
         // An examination's window is far shorter than `i32::MAX` periods.
@@ -89,7 +85,6 @@ impl Periods {
 
     /// Whether a candidate who typed `typed` at `now` typed the code of the
     /// current period or of the one before, read as an access code is.
-    #[must_use]
     fn accepts(&self, typed: &str, now: OffsetDateTime) -> bool {
         let Some(typed) = access_codes::read_symbols(typed, SYMBOLS) else {
             return false;
@@ -120,10 +115,6 @@ impl std::fmt::Debug for Periods {
 /// `organization`, which `transaction` acts for, whose code changes every
 /// `minutes`; `None` before its release, or when its secret was sealed
 /// under a key lost since (`specs/platform/operations` "Loss of the key").
-///
-/// # Errors
-///
-/// Returns the database's error.
 async fn load(
     transaction: &mut PgConnection,
     key: &SealingKeys,
@@ -133,7 +124,7 @@ async fn load(
     let row: Option<(Vec<u8>, OffsetDateTime)> = sqlx::query_as(
         "SELECT sealed_secret, released_at FROM start_codes WHERE examination_id = $1",
     )
-    .bind(examination.uuid())
+    .bind(examination)
     .fetch_optional(transaction)
     .await?;
     Ok(row.and_then(|(sealed, released_at)| {
@@ -167,8 +158,8 @@ async fn insert(
          ON CONFLICT (organization_id, examination_id)
          DO UPDATE SET sealed_secret = excluded.sealed_secret, released_at = excluded.released_at",
     )
-    .bind(organization.uuid())
-    .bind(examination.uuid())
+    .bind(organization)
+    .bind(examination)
     .bind(sealed)
     .bind(now)
     .execute(transaction)
@@ -234,12 +225,8 @@ pub(crate) async fn require(
     params(("examination" = ExaminationId, Path, description = "The examination"), IdempotencyKey),
     responses(
         (status = 200, description = "The start code of the current period", body = StartCode),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        CoordinationWriteChangeProblems,
-        (status = 404, description = "No examination of the organisation has the identifier, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The examination states no start code, is not published, or is outside the time of its release: `start_code_closed`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 403, description = EXAMINATION_NOT_ASSIGNED),
+        (status = 409, description = "The examination states no start code, is not published, or is outside the time of its release: `start_code_closed`"),
     ),
     security(("staff_session" = ["coordination:write"]), ("platform_credential" = ["coordination:write"])),
 )]
@@ -284,6 +271,7 @@ pub(crate) async fn release(
         async |transaction| {
             let held = found(transaction, examination).await?;
             let minutes = held
+                .settings
                 .start_code_minutes
                 .ok_or_else(|| not_released(examination))?;
             let released = load(transaction, key, (organization, examination), minutes)
@@ -308,11 +296,8 @@ pub(crate) async fn release(
     params(("examination" = ExaminationId, Path, description = "The examination")),
     responses(
         (status = 200, description = "The start code of the current period", body = StartCode),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        InvigilationReadExaminationProblems,
-        (status = 404, description = "No examination of the organisation has the identifier, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "No coordinator has released the start code: `start_code_not_released`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 403, description = EXAMINATION_NOT_ASSIGNED),
+        (status = 409, description = "No coordinator has released the start code: `start_code_not_released`"),
     ),
     security(("staff_session" = ["invigilation:read"]), ("platform_credential" = ["invigilation:read"])),
 )]
@@ -326,7 +311,7 @@ pub(crate) async fn get(
     let (mut transaction, _) =
         authorized(state.pool(), organization, actor, Scope::InvigilationRead).await?;
     let held = held_for(&mut transaction, actor, examination).await?;
-    let released = match held.start_code_minutes {
+    let released = match held.settings.start_code_minutes {
         Some(minutes) => {
             load(
                 &mut transaction,
@@ -343,9 +328,9 @@ pub(crate) async fn get(
     Ok(Json(released.at(OffsetDateTime::now_utc())))
 }
 
-/// The examination `examination`, of the organisation `transaction` acts
-/// for, once `actor` may release or read its start code
-/// (`specs/platform/access` "Operations on an examination within the
+/// The examination `examination`, of the organisation `transaction` acts for,
+/// once `actor` may release or read its start code
+/// (`specs/platform/assignments` "Operations on an examination within the
 /// assignments").
 async fn held_for(
     transaction: &mut PgConnection,
@@ -360,9 +345,9 @@ async fn held_for(
 /// The minutes of the start code of `examination` once it may be released
 /// at `now`.
 fn releasable(examination: &Examination, now: OffsetDateTime) -> Result<i32, ApiError> {
-    let window =
-        examination.window.opens_at() - RELEASED_BEFORE_OPENING..examination.window.closes_at();
-    match examination.start_code_minutes {
+    let window = examination.settings.window.opens_at() - RELEASED_BEFORE_OPENING
+        ..examination.settings.window.closes_at();
+    match examination.settings.start_code_minutes {
         Some(minutes)
             if examination.state == ExaminationState::Published && window.contains(&now) =>
         {

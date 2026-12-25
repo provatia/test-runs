@@ -4,7 +4,7 @@
 #[cfg(test)]
 mod scripts;
 
-use provatia_platform::content::test_templates::{PlacedQuestion, fill};
+use provatia_authoring::templates::{PlacedQuestion, fill};
 use provatia_qti::{AssessmentSection, AssessmentTest, Identifier, SectionMember, TestPartSection};
 
 use crate::Result;
@@ -53,10 +53,10 @@ fn with_questions(
         }
         held.push(questions);
     }
-    let placed: Vec<Vec<PlacedQuestion<'_>>> = held
+    let placed = held
         .iter()
         .map(|questions| {
-            let first = questions.iter().map(|versions| versions[0].1);
+            let first = questions.iter().map(|versions| versions[0].1.to_owned());
             first.map(PlacedQuestion::Item).collect()
         })
         .collect();
@@ -64,7 +64,7 @@ fn with_questions(
         &template.document,
         Identifier::from_static("FILLED"),
         "Filled".to_owned(),
-        &placed,
+        placed,
     ))
 }
 

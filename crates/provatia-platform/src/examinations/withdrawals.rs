@@ -1,10 +1,10 @@
-//! Withdrawals of entries and their reinstatements: an entry whose
-//! candidate will not sit, or whose result does not stand, leaves the
-//! examination with its access code, its rank, and its score reports, and
-//! comes back as it was. Until the close whoever changes the examination
-//! asks for either, and from then on whoever releases its results, with a
-//! reason (`specs/platform/examinations` "Withdrawal after the close"). The
-//! module owns the table `entry_withdrawals`.
+//! Withdrawals of entries and their reinstatements: an entry whose candidate
+//! will not sit, or whose result does not stand, leaves the examination with
+//! its access code, its rank, and its score reports, and comes back as it was.
+//! Until the close whoever changes the examination asks for either, and from
+//! then on whoever releases its results, with a reason
+//! (`specs/platform/entries` "Withdrawal after the close"). The module owns
+//! the table `entry_withdrawals`.
 
 use axum::Json;
 use axum::extract::State;
@@ -14,7 +14,6 @@ use serde_json::{Value, json};
 use sqlx::PgConnection;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
-use uuid::Uuid;
 
 use super::ExaminationState;
 use super::endpoints::{not_published, unknown};
@@ -27,9 +26,7 @@ use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, act_once};
 use crate::api::idempotency::IdempotencyKey;
 use crate::api::path_id::PathIds;
-use crate::api::problem::{
-    ApiError, Code, JsonProblems, Problem, ServiceProblems, StaffUnauthenticatedProblem,
-};
+use crate::api::problem::{ApiError, Code};
 use crate::cohort_scoring;
 use crate::database::organization_transaction;
 use crate::id::{EntryId, ExaminationId};
@@ -39,24 +36,26 @@ use crate::records::{Actor, AuditRecord, Event};
 use crate::results::ranks;
 use crate::score_reports;
 use crate::state::ApiState;
-use crate::text::bounded;
 
 /// The characters a reason holds at most.
 const MAX_REASON_CHARACTERS: usize = 500;
 
 /// A withdrawal of an entry, or its reinstatement.
-#[derive(Debug, Clone, Serialize, ToSchema)]
+#[derive(Debug, Clone, Serialize, ToSchema, sqlx::FromRow)]
 pub(crate) struct Withdrawal {
     /// The entry.
+    #[sqlx(rename = "entry_id")]
     #[serde(skip)]
     #[schema(ignore)]
     pub(crate) entry: EntryId,
     /// Which of the two: `entry.withdrawn` or `entry.reinstated`.
     #[serde(rename = "type")]
+    #[sqlx(rename = "event_type")]
     #[schema(value_type = String)]
     pub(crate) kind: EventType,
     /// Who asked for it: the identifier of a staff member or of a platform
     /// credential.
+    #[sqlx(flatten)]
     #[schema(value_type = String)]
     pub(crate) actor: Actor,
     /// When.
@@ -71,49 +70,32 @@ pub(crate) struct Withdrawal {
 /// The withdrawals and the reinstatements of the entries of `examination`,
 /// or of its entry `entry` alone, of the organisation `transaction` acts
 /// for, in the order they were made.
-///
-/// # Errors
-///
-/// Returns the database's error.
 pub(crate) async fn list(
     transaction: &mut PgConnection,
     examination: ExaminationId,
     entry: Option<EntryId>,
 ) -> Result<Vec<Withdrawal>, sqlx::Error> {
-    let rows: Vec<(Uuid, String, Option<String>, String, Uuid, OffsetDateTime)> = sqlx::query_as(
+    sqlx::query_as(
         "SELECT made.entry_id, made.event_type, made.reason, made.actor, made.actor_id,
                 made.occurred_at
          FROM entry_withdrawals AS made JOIN entries USING (organization_id, entry_id)
          WHERE entries.examination_id = $1 AND ($2::uuid IS NULL OR made.entry_id = $2)
          ORDER BY made.occurred_at, made.entry_id",
     )
-    .bind(examination.uuid())
-    .bind(entry.map(EntryId::uuid))
+    .bind(examination)
+    .bind(entry)
     .fetch_all(transaction)
-    .await?;
-    rows.into_iter()
-        .map(|(entry, kind, reason, actor, actor_id, occurred_at)| {
-            Ok(Withdrawal {
-                entry: EntryId::from(entry),
-                kind: kind
-                    .parse()
-                    .map_err(|_| sqlx::Error::Decode("the event of a withdrawal".into()))?,
-                actor: Actor::read(&actor, Some(actor_id))?,
-                occurred_at,
-                reason,
-            })
-        })
-        .collect()
+    .await
 }
 
 /// Why an entry is withdrawn, reinstated, or moved, as `value` states it.
 pub(super) fn reason(value: &Value) -> Result<String, String> {
-    bounded(&member::string(value)?, MAX_REASON_CHARACTERS).map_err(|error| error.to_string())
+    member::line(value, MAX_REASON_CHARACTERS)
 }
 
 /// A request to withdraw an entry or to reinstate it.
 #[derive(Debug, Default, ToSchema)]
-pub(crate) struct EntryReason {
+struct EntryReason {
     /// Why, in 1 to 500 characters, none a control character; it is required
     /// once the examination is closed.
     #[schema(required = false, nullable = false, min_length = 1, max_length = 500)]
@@ -153,14 +135,9 @@ impl EntryReason {
     request_body(content = Option<EntryReason>, content_type = "application/json"),
     responses(
         (status = 200, description = "The entry, withdrawn", body = EntryView),
-        (status = 400, description = "The path or the body cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        StaffUnauthenticatedProblem,
-        (status = 403, description = "The staff session or the platform credential lacks `examinations:write`, or for a closed examination `results:release`: `missing_scope`; or, in an examination with rooms, no assignment of the staff member covers the entry: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No entry of an examination of the organisation has the identifiers: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "An attempt of the entry is open: `attempt_open`; the entry is waiting: `entry_waiting`; the examination is a draft, whose entries are deleted: `examination_not_published`; or it was closed as the request was made: `examination_changed`", body = Problem, content_type = "application/problem+json"),
-        JsonProblems,
-        (status = 422, description = "The reason is outside its bounds, or missing in a closed examination: `invalid_request`; or the `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 403, description = "the staff session or the platform credential lacks `examinations:write`, or for a closed examination `results:release`: `missing_scope`; or no assignment of the staff member covers the entry, in an examination with rooms: `not_assigned`"),
+        (status = 409, description = "An attempt of the entry is open: `attempt_open`; the entry is waiting: `entry_waiting`; the examination is a draft, whose entries are deleted: `examination_not_published`; or it was closed as the request was made: `examination_changed`"),
+        (status = 422, description = "The reason is outside its bounds, or missing in a closed examination: `invalid_request`"),
     ),
     security(("staff_session" = ["examinations:write"]), ("platform_credential" = ["examinations:write"]), ("staff_session" = ["results:release"]), ("platform_credential" = ["results:release"])),
 )]
@@ -236,14 +213,9 @@ pub(crate) async fn withdraw(
     request_body(content = Option<EntryReason>, content_type = "application/json"),
     responses(
         (status = 200, description = "The entry, reinstated", body = EntryView),
-        (status = 400, description = "The path or the body cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        StaffUnauthenticatedProblem,
-        (status = 403, description = "The staff session or the platform credential lacks `examinations:write`, or for a closed examination `results:release`: `missing_scope`; or, in an examination with rooms, no assignment of the staff member covers the entry: `not_assigned`; or the request comes from another origin than the assessment platform's: `cross_origin_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No entry of an examination of the organisation has the identifiers: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The entry was moved to another examination: `entry_moved`; the examination is a draft: `examination_not_published`; or it was closed as the request was made: `examination_changed`", body = Problem, content_type = "application/problem+json"),
-        JsonProblems,
-        (status = 422, description = "The reason is outside its bounds, or missing in a closed examination: `invalid_request`; or the `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 403, description = "the staff session or the platform credential lacks `examinations:write`, or for a closed examination `results:release`: `missing_scope`; or no assignment of the staff member covers the entry, in an examination with rooms: `not_assigned`"),
+        (status = 409, description = "The entry was moved to another examination: `entry_moved`; the examination is a draft: `examination_not_published`; or it was closed as the request was made: `examination_changed`"),
+        (status = 422, description = "The reason is outside its bounds, or missing in a closed examination: `invalid_request`"),
     ),
     security(("staff_session" = ["examinations:write"]), ("platform_credential" = ["examinations:write"]), ("staff_session" = ["results:release"]), ("platform_credential" = ["results:release"])),
 )]
@@ -393,8 +365,8 @@ async fn insert(
                                         actor_id, occurred_at)
          VALUES (provatia_current_organization(), $1, $2, $3, $4, $5, statement_timestamp())",
     )
-    .bind(entry.uuid())
-    .bind(kind.name())
+    .bind(entry)
+    .bind(kind)
     .bind(reason)
     .bind(actor.kind())
     .bind(actor.id())

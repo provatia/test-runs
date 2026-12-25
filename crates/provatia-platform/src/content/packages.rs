@@ -14,7 +14,7 @@ use provatia_api::{
     MAX_BODY_READ_TIME, MAX_PACKAGE_BYTES, Members, RequestError, fingerprint, held_length, member,
     read_limited, require_media_type,
 };
-use provatia_kernel_client::{ExportContent, ExportedItem, Import, Imported, ProblemCode};
+use provatia_kernel_client::{ContentObject, ExportContent, ExportedItem, Import, ProblemCode};
 use provatia_service::log;
 use serde::Serialize;
 use serde_json::json;
@@ -31,10 +31,7 @@ use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, change, change_once};
 use crate::api::idempotency::{IdempotencyKey, reused};
 use crate::api::kernel;
-use crate::api::problem::{
-    ApiError, Code, ContentReadChangeProblems, ContentWriteChangeProblems, KernelProblems, Problem,
-    ProblemEntry,
-};
+use crate::api::problem::{ApiError, Code, KernelProblems, ProblemEntry};
 use crate::id::{ItemId, TestId};
 use crate::records::event_type::EventType;
 use crate::records::{AuditRecord, Event, unconfirmed};
@@ -89,7 +86,7 @@ pub(crate) async fn room_for(
 
 /// A content object an import created or gave a new version.
 #[derive(Debug, Clone, Serialize, ToSchema)]
-pub(crate) struct ImportedContent {
+struct ImportedContent {
     /// Its identifier in the kernel, with the prefix of its kind.
     id: String,
     /// Its kind.
@@ -125,7 +122,7 @@ impl From<Import> for ImportedPackage {
 /// The content objects of `kind` an import stored, as the API writes them.
 fn imported<I: fmt::Display>(
     kind: ContentKind,
-    content: Vec<Imported<I>>,
+    content: Vec<ContentObject<I>>,
 ) -> impl Iterator<Item = ImportedContent> {
     content.into_iter().map(move |imported| ImportedContent {
         id: imported.id.to_string(),
@@ -148,15 +145,11 @@ fn imported<I: fmt::Display>(
     request_body(content = Vec<u8>, content_type = "application/zip", description = "The package, at most 128 MiB"),
     responses(
         (status = 201, description = "The content objects the import stored", body = ImportedPackage),
-        (status = 400, description = "The body cannot be read: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ContentWriteChangeProblems,
-        (status = 413, description = "The package is longer than 128 MiB: `body_too_large`", body = Problem, content_type = "application/problem+json"),
-        (status = 415, description = "The body is not `application/zip`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The kernel refused the package: `invalid_content`; or the `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
+        (status = 413, description = "The package is longer than 128 MiB: `body_too_large`"),
+        (status = 415, description = "The body is not `application/zip`: `unsupported_media_type`"),
+        (status = 422, description = "The kernel refused the package: `invalid_content`"),
         KernelProblems,
-        (status = 503, description = "The kernel did not answer, or failed: `kernel_unavailable`; or the database did not answer in time, or other imports leave no room for the package: `temporarily_unavailable`; the request may be repeated", body = Problem, content_type = "application/problem+json", headers(
-            ("Retry-After" = u64, description = "The seconds after which to repeat the request"),
-        )),
+        (status = 503, description = "The kernel did not answer, or failed: `kernel_unavailable`; or the database did not answer in time, or other imports leave no room for the package: `temporarily_unavailable`; the request may be repeated"),
     ),
     security(("staff_session" = ["content:write"]), ("platform_credential" = ["content:write"])),
 )]
@@ -258,7 +251,7 @@ pub(crate) async fn import(
 /// A request to export a test version, with what it pins, or a set of item
 /// versions.
 #[derive(Debug)]
-pub(crate) enum ExportRequest {
+enum ExportRequest {
     /// The test, and the number of its version.
     TestVersion(provatia_kernel_client::TestId, u32),
     /// The item versions.
@@ -382,11 +375,7 @@ impl ToSchema for ExportRequest {}
     request_body(content = ExportRequest, content_type = "application/json"),
     responses(
         (status = 200, description = "The content package", body = Vec<u8>, content_type = "application/zip"),
-        (status = 400, description = "The body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ContentReadChangeProblems,
-        (status = 413, description = "The body is longer than 2 MiB: `body_too_large`", body = Problem, content_type = "application/problem+json"),
-        (status = 415, description = "The body is not `application/json`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The body is invalid, names a version the item bank lacks, or names content the kernel cannot write as one package of at most 128 MiB: `invalid_request`", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "The body is invalid, names a version the item bank lacks, or names content the kernel cannot write as one package of at most 128 MiB: `invalid_request`"),
         KernelProblems,
     ),
     security(("staff_session" = ["content:read"]), ("platform_credential" = ["content:read"])),

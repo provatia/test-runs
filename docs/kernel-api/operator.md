@@ -1,6 +1,6 @@
 # Operator endpoints
 
-Creating, listing, retrieving, suspending, and reinstating tenants, reading what each uses, and issuing, retrieving, listing, and revoking their API credentials, which "Operator endpoints", "Operator credential", "Tenant placement", "Use of a tenant", "Tenant suspension", and "API credentials" in `specs/kernel/access` require. A control plane, such as one that signs up and bills customers, uses these endpoints; on the host, without the operator credential, each command of `provatia-kernel tenant` and `provatia-kernel credential` but `tenant delete` has the effect of the endpoint of the same name ([Kernel](../kernel.md#commands)).
+Creating, listing, retrieving, suspending, and reinstating tenants, reading what each uses, and issuing, retrieving, listing, and revoking their API credentials, which "Operator endpoints", "Operator credential", "Tenant placement", "Use of a tenant", "Tenant suspension", and "API credentials" in `specs/kernel/access` require. A control plane, such as one that signs up and bills customers, uses these endpoints; on the host, without the operator credential, each command of `provatia-kernel tenant` and `provatia-kernel credential` but `tenant delete` has the effect of the endpoint of the same name ([Commands](../operating.md#commands)).
 
 ```mermaid
 sequenceDiagram
@@ -18,7 +18,7 @@ sequenceDiagram
 
 ## The operator credential
 
-An operator endpoint takes only the operator credential, which `PROVATIA_OPERATOR_CREDENTIAL` sets ([Kernel](../kernel.md#configuration)), as a bearer token. Each operation that creates or changes a tenant or a credential accepts an [idempotency key](conventions.md#idempotency). It authorises no other endpoint, and no API credential authorises an operator endpoint: each is refused with `unauthenticated` and the challenge [Secrets and scopes](conventions.md#secrets-and-scopes) describes, whose realm here is `operator_credential`. A kernel configured without one refuses every request to an operator endpoint. A request whose database does not answer in time is refused with `503` and `temporarily_unavailable` ([Errors](conventions.md#errors)), and may be repeated.
+An operator endpoint takes only the operator credential, which `PROVATIA_OPERATOR_CREDENTIAL` sets ([Configuration](../installing.md#configuration)), as a bearer token. Each operation that creates or changes a tenant or a credential accepts an [idempotency key](conventions.md#idempotency). It authorises no other endpoint, and no API credential authorises an operator endpoint: each is refused with `unauthenticated` and the challenge [Secrets and scopes](conventions.md#secrets-and-scopes) describes, whose realm here is `operator_credential`. A kernel configured without one refuses every request to an operator endpoint. A request whose database does not answer in time is refused with `503` and `temporarily_unavailable` ([Errors](conventions.md#errors)), and may be repeated.
 
 ```http
 Authorization: Bearer <operator credential>

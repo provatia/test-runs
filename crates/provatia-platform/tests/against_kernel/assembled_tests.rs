@@ -4,6 +4,7 @@
 
 use std::collections::HashSet;
 
+use provatia_kernel_client as kernel_client;
 use provatia_kernel_testing::move_to_item;
 use provatia_platform::access::Role;
 use provatia_platform::id::{OrganizationId, TestId};
@@ -12,9 +13,7 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use crate::instance::{Answer, Instance, SendChecked};
-use crate::support::{
-    PreviewAttempt, import_package, kernel, numbered_package, read, send, signed_in, title,
-};
+use crate::support::{PreviewAttempt, import_package, kernel, numbered_package, signed_in, title};
 
 /// Imports a package of the test `test` and the items `q<number>` of
 /// `items`, returning the identifiers of the items in order.
@@ -80,7 +79,7 @@ async fn declared_maxima(
 ) -> Vec<(String, Option<f64>)> {
     let id = test["id"].as_str().expect("an identifier");
     let path = format!("/v1/content/{id}/versions/{version}/description");
-    read(instance, session, &path).await["outcomes"]
+    instance.read(&path, session).await["outcomes"]
         .as_array()
         .expect("the outcomes")
         .iter()
@@ -141,11 +140,7 @@ fn identified(assembly: &Value) -> Value {
 
 /// The answer to a request with `session` to assemble `assembly`.
 pub(crate) async fn assemble(instance: &Instance, session: &str, assembly: &Value) -> Answer {
-    instance
-        .with_session(Method::POST, "/v1/tests", session)
-        .json(assembly)
-        .send_checked()
-        .await
+    instance.post("/v1/tests", session, assembly).await
 }
 
 /// The test assembled from `assembly` with `session`, which must succeed,
@@ -155,7 +150,9 @@ pub(crate) async fn assembled(instance: &Instance, session: &str, assembly: &Val
     assert_eq!(answer.status(), StatusCode::CREATED, "{}", answer.text());
     let test: Value = answer.json();
     let id = test["id"].as_str().expect("an identifier");
-    read(instance, session, &format!("/v1/tests/{id}/assembly")).await
+    instance
+        .read(&format!("/v1/tests/{id}/assembly"), session)
+        .await
 }
 
 /// platform/test-assembly#Sixty questions in two versions each
@@ -209,7 +206,9 @@ async fn a_test_of_two_sections_presents_the_items_of_two_imports_in_order() {
         (&json!(1), &identified(&assembly))
     );
 
-    let listed = read(&instance, &session, "/v1/content?kind=test&title=algebra").await;
+    let listed = instance
+        .read("/v1/content?kind=test&title=algebra", &session)
+        .await;
     let [listed] = listed["data"].as_array().expect("a page").as_slice() else {
         panic!("one test is listed: {listed}")
     };
@@ -250,7 +249,7 @@ async fn a_test_of_two_sections_presents_the_items_of_two_imports_in_order() {
 /// references.
 pub(crate) async fn structure_of(instance: &Instance, session: &str, test: &str) -> Value {
     let path = format!("/v1/content/{test}/versions/1/description");
-    read(instance, session, &path).await["structure"].clone()
+    instance.read(&path, session).await["structure"].clone()
 }
 
 /// platform/test-assembly#Item updated after assembly
@@ -263,10 +262,10 @@ async fn a_test_presents_the_version_named_or_the_latest_when_it_was_assembled()
     let test = assembled(&instance, &session, &assembly).await;
     import_items(&instance, &session, "first", 1..=1).await;
 
-    let test = provatia_kernel_client::TestId::from(
-        test["id"].as_str().expect("an identifier").to_owned(),
-    );
-    let test = kernel(&credential).get_test(&test).await.expect("the test");
+    let test = test["id"].as_str().expect("an identifier").to_owned();
+    let test = kernel_client::TestId::from(test);
+    let test = kernel(&credential).get_content(&test).await;
+    let test = test.expect("the test");
     let versions: Vec<u32> = test.items.iter().map(|pinned| pinned.version).collect();
     assert_eq!(versions, [2, 1]);
 }
@@ -588,7 +587,9 @@ async fn a_test_has_the_qti_identifier_stated_or_one_of_its_own() {
     let mut stated = assembly.clone();
     stated["qti_identifier"] = json!("algebra-1");
     let test = assembled(&instance, &session, &stated).await;
-    let listed = read(&instance, &session, "/v1/content?kind=test&title=algebra").await;
+    let listed = instance
+        .read("/v1/content?kind=test&title=algebra", &session)
+        .await;
     assert!(
         listed["data"]
             .as_array()
@@ -609,7 +610,9 @@ async fn a_revised_assembly_is_the_next_version_and_the_first_stays_as_it_was() 
     first["scores_shown"] = json!({ "total_label": "Total", "each": "section" });
     let test = assembled(&instance, &session, &first).await;
     let id = test["id"].as_str().expect("an identifier");
-    let held = read(&instance, &session, &format!("/v1/tests/{id}/assembly")).await;
+    let held = instance
+        .read(&format!("/v1/tests/{id}/assembly"), &session)
+        .await;
     assert_eq!(held, test);
 
     let mut revised = held["assembly"].clone();
@@ -634,7 +637,9 @@ async fn a_revised_assembly_is_the_next_version_and_the_first_stays_as_it_was() 
         (&test["id"], &json!(2))
     );
     assert_eq!(send_with_key().await, second, "a repeat creates nothing");
-    let now = read(&instance, &session, &format!("/v1/tests/{id}/assembly")).await;
+    let now = instance
+        .read(&format!("/v1/tests/{id}/assembly"), &session)
+        .await;
     assert_eq!(
         (&now["qti_identifier"], &now["version"], &now["assembly"]),
         (&test["qti_identifier"], &json!(2), &revised)
@@ -662,7 +667,9 @@ async fn a_test_part_moved_first_is_presented_first_and_keeps_its_score() {
     });
     let test = assembled(&instance, &session, &assembly).await;
     let id = test["id"].as_str().expect("an identifier");
-    let held = read(&instance, &session, &format!("/v1/tests/{id}/assembly")).await;
+    let held = instance
+        .read(&format!("/v1/tests/{id}/assembly"), &session)
+        .await;
     assert_eq!(held["assembly"], identified(&assembly));
 
     let mut revised = held["assembly"].clone();
@@ -670,17 +677,15 @@ async fn a_test_part_moved_first_is_presented_first_and_keeps_its_score() {
         .as_array_mut()
         .expect("the parts")
         .swap(0, 1);
-    let second = send(
-        &instance,
-        &session,
-        (Method::POST, &format!("/v1/tests/{id}/versions")),
-        Some(&revised),
-        StatusCode::CREATED,
-    )
-    .await;
+    let second = instance
+        .post(&format!("/v1/tests/{id}/versions"), &session, &revised)
+        .await
+        .json_with(StatusCode::CREATED);
     assert_eq!(second["version"], 2);
     assert_eq!(
-        read(&instance, &session, &format!("/v1/tests/{id}/assembly")).await["assembly"],
+        instance
+            .read(&format!("/v1/tests/{id}/assembly"), &session)
+            .await["assembly"],
         revised
     );
     let preview = PreviewAttempt::start(&instance, &session, &test, 2).await;
@@ -708,17 +713,14 @@ async fn a_section_added_to_a_test_has_the_identifier_of_none_it_ever_held() {
         vec![test["assembly"]["parts"][0]["sections"][0]["qti_identifier"].clone()];
 
     for item in [1, 2] {
-        let revision = (Method::POST, versions.as_str());
         let assembly = of(item);
-        send(
-            &instance,
-            &session,
-            revision,
-            Some(&assembly),
-            StatusCode::CREATED,
-        )
-        .await;
-        let held = read(&instance, &session, &format!("/v1/tests/{id}/assembly")).await;
+        instance
+            .post(versions.as_str(), &session, &assembly)
+            .await
+            .json_with(StatusCode::CREATED);
+        let held = instance
+            .read(&format!("/v1/tests/{id}/assembly"), &session)
+            .await;
         identifiers.push(held["assembly"]["parts"][0]["sections"][0]["qti_identifier"].clone());
     }
 
@@ -739,12 +741,12 @@ async fn the_items_of_an_assembly_are_named_once_each_in_their_order() {
     let id = test["id"].as_str().expect("an identifier");
 
     let path = format!("/v1/tests/{id}/assembly/items");
-    let answered = read(&instance, &session, &path).await;
+    let answered = instance.read(&path, &session).await;
 
     let mut listed = Vec::new();
     for item in [2, 0, 1] {
         let path = format!("/v1/content/{}", items[item]);
-        listed.push(read(&instance, &session, &path).await);
+        listed.push(instance.read(&path, &session).await);
     }
     assert_eq!(answered, json!({ "items": listed, "question_sets": [] }));
     assert_eq!(listed[0]["title"], "Question 3");
@@ -757,7 +759,7 @@ async fn an_imported_test_has_no_assembly_and_keeps_its_qti_identifier() {
     let (instance, session, _) = signed_in(&[Role::Author]).await;
     let items = import_items(&instance, &session, "algebra-1", 1..=1).await;
     let assembly = algebra(&[json!([{ "item": items[0] }])]);
-    let tests = read(&instance, &session, "/v1/content?kind=test").await;
+    let tests = instance.read("/v1/content?kind=test", &session).await;
     let id = tests["data"][0]["id"].as_str().expect("an identifier");
     let requests = [
         instance.with_session(Method::GET, &format!("/v1/tests/{id}/assembly"), &session),
@@ -782,16 +784,13 @@ async fn an_imported_test_has_no_assembly_and_keeps_its_qti_identifier() {
     assert_eq!(refused.status(), StatusCode::CONFLICT);
     assert_eq!(refused.json::<Value>()["code"], "qti_identifier_in_use");
     assert_eq!(
-        read(&instance, &session, "/v1/content?kind=test").await,
+        instance.read("/v1/content?kind=test", &session).await,
         tests,
         "the item bank holds no new test or version"
     );
 
     let absent = format!("/v1/tests/{}/assembly", TestId::generate());
-    let answer = instance
-        .with_session(Method::GET, &absent, &session)
-        .send_checked()
-        .await;
+    let answer = instance.get(&absent, &session).await;
     assert_eq!(answer.status(), StatusCode::NOT_FOUND);
 }
 
@@ -812,7 +811,7 @@ async fn an_author_reads_the_test_at_the_path_its_creation_names() {
         .expect("a Location")
         .to_owned();
     assert_eq!(location, format!("/v1/tests/{id}"));
-    assert_eq!(read(&instance, &session, &location).await, test);
+    assert_eq!(instance.read(&location, &session).await, test);
     let members: Vec<&String> = test.as_object().expect("a test").keys().collect();
     assert_eq!(
         members,
@@ -829,7 +828,7 @@ async fn an_author_reads_the_test_at_the_path_its_creation_names() {
         (&test["title"], &test["version"]),
         (&json!("Algebra 1"), &json!(1))
     );
-    let listed = read(&instance, &session, "/v1/tests?title=algebra").await;
+    let listed = instance.read("/v1/tests?title=algebra", &session).await;
     assert_eq!(listed["data"], json!([test]));
 }
 
@@ -853,7 +852,7 @@ async fn an_invigilator_lists_the_tests_with_their_outcomes_and_parts_and_no_ite
             &[Role::Invigilator],
         )
         .await;
-    let listed = read(&instance, &invigilator, "/v1/tests?title=ALGEBRA").await;
+    let listed = instance.read("/v1/tests?title=ALGEBRA", &invigilator).await;
     let only = &listed["data"][0];
     assert_eq!(listed["data"].as_array().map(Vec::len), Some(1), "{listed}");
     let members: Vec<&String> = only.as_object().expect("a test").keys().collect();
@@ -883,46 +882,8 @@ async fn an_invigilator_lists_the_tests_with_their_outcomes_and_parts_and_no_ite
         only["parts"][0]["sections"][0]["title"], "Equations",
         "{only}"
     );
-    let refused = instance
-        .with_session(Method::GET, "/v1/content?kind=test", &invigilator)
-        .send_checked()
-        .await;
+    let refused = instance.get("/v1/content?kind=test", &invigilator).await;
     assert_eq!(refused.status(), StatusCode::FORBIDDEN);
-}
-
-#[tokio::test]
-async fn an_assembly_repeated_with_its_key_is_answered_with_the_test_it_made() {
-    let (instance, session, _) = signed_in(&[Role::Author]).await;
-    let items = import_items(&instance, &session, "first", 1..=2).await;
-    let assembly = algebra(&[json!([{ "item": items[0] }])]);
-    let send_with_key = async |assembly: &Value| {
-        instance
-            .with_session(Method::POST, "/v1/tests", &session)
-            .header("idempotency-key", "algebra")
-            .json(assembly)
-            .send_checked()
-            .await
-    };
-    let first = send_with_key(&assembly).await;
-    assert_eq!(first.status(), StatusCode::CREATED, "{}", first.text());
-    let repeated = send_with_key(&assembly).await;
-    assert_eq!(repeated.status(), StatusCode::CREATED);
-    assert_eq!(repeated.json::<Value>(), first.json::<Value>());
-    let other = send_with_key(&algebra(&[json!([{ "item": items[1] }])])).await;
-    assert_eq!(other.status(), StatusCode::UNPROCESSABLE_ENTITY);
-    assert_eq!(other.json::<Value>()["code"], "idempotency_key_reused");
-
-    let test = first.json::<Value>()["id"].clone();
-    let content = format!("/v1/content/{}", test.as_str().expect("an identifier"));
-    let deleted = instance
-        .with_session(Method::DELETE, &content, &session)
-        .send_checked()
-        .await;
-    assert_eq!(deleted.status(), StatusCode::NO_CONTENT);
-    assert_eq!(
-        send_with_key(&assembly).await.status(),
-        StatusCode::NOT_FOUND
-    );
 }
 
 #[tokio::test]

@@ -3,7 +3,7 @@
 //! they are changed.
 
 use provatia_platform::access::Role;
-use reqwest::{Method, StatusCode};
+use reqwest::StatusCode;
 use serde_json::{Value, json};
 
 use crate::assembled_tests::{imported_items, structure_of};
@@ -12,9 +12,7 @@ use crate::instance::Instance;
 use crate::pass_marks::scored_package;
 use crate::question_files::{place, store};
 use crate::support::questions_of_each_kind::question;
-use crate::support::{
-    examination_members, import_package, open_window, package_of, read, send, signed_in,
-};
+use crate::support::{examination_members, import_package, open_window, package_of, signed_in};
 
 /// The members of `stated`, at any depth, that `held` holds otherwise or
 /// lacks, by their pointers.
@@ -58,30 +56,22 @@ async fn keeps(
         let held = answer.get(name);
         held.map_or_else(Vec::new, |held| lost(&members, held, ""))
     };
-    let created = send(
-        instance,
-        session,
-        (Method::POST, collection),
-        Some(stated),
-        StatusCode::CREATED,
-    )
-    .await;
+    let created = instance
+        .post(collection, session, stated)
+        .await
+        .json_with(StatusCode::CREATED);
     assert_eq!(answered(&created), Vec::<String>::new());
     let path = format!("{collection}/{}", id_of(&created));
     let mut change = members.clone();
     if ["/v1/questions", "/v1/passages"].contains(&collection) {
         change["version"] = json!(1);
     }
-    let changed = send(
-        instance,
-        session,
-        (Method::POST, &format!("{path}/versions")),
-        Some(&change),
-        StatusCode::CREATED,
-    )
-    .await;
+    let changed = instance
+        .post(&format!("{path}/versions"), session, &change)
+        .await
+        .json_with(StatusCode::CREATED);
     assert_eq!(answered(&changed), Vec::<String>::new());
-    let read = read(instance, session, &format!("{path}{held}")).await;
+    let read = instance.read(&format!("{path}{held}"), session).await;
     assert_eq!(lost(&members, &read[name], ""), Vec::<String>::new());
     created
 }
@@ -353,15 +343,10 @@ async fn an_examination_keeps_everything_it_states() {
     for (name, value) in first.as_object().expect("the members") {
         stated[name] = value.clone();
     }
-    let request = (Method::POST, "/v1/examinations");
-    let created = send(
-        &instance,
-        &session,
-        request,
-        Some(&stated),
-        StatusCode::CREATED,
-    )
-    .await;
+    let created = instance
+        .post("/v1/examinations", &session, &stated)
+        .await
+        .json_with(StatusCode::CREATED);
     assert_eq!(lost(&stated, &created, ""), Vec::<String>::new());
 
     let path = format!("/v1/examinations/{}", id_of(&created));
@@ -383,6 +368,6 @@ async fn an_examination_keeps_everything_it_states() {
     assert_eq!(changed.status(), StatusCode::OK, "{}", changed.text());
     let changed: Value = changed.json();
     assert_eq!(lost(&restated, &changed, ""), Vec::<String>::new());
-    let held = read(&instance, &session, &path).await;
+    let held = instance.read(&path, &session).await;
     assert_eq!(lost(&changed, &held, ""), Vec::<String>::new());
 }

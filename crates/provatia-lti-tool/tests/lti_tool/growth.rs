@@ -12,10 +12,11 @@ use axum::http::StatusCode;
 use axum::routing::post;
 use provatia_kernel_client::DeliveryId;
 use provatia_lti_tool::binding::Binding;
+use provatia_lti_tool::database::DATABASE;
+use provatia_lti_tool::deep_links;
 use provatia_lti_tool::links::{self, Link};
 use provatia_lti_tool::score_publication;
 use provatia_lti_tool::state::ToolState;
-use provatia_lti_tool::{database, deep_links};
 use provatia_lti_tool_testing::{DEPLOYMENT_ID, Installation};
 use provatia_service_testing::{LocalServer, StatementLog};
 use tokio::sync::Barrier;
@@ -23,7 +24,7 @@ use tokio::sync::Barrier;
 use crate::support::{KERNEL, UNUSED_CREDENTIAL, kernel, stop};
 
 /// The scores of a learning platform published at once
-/// (`specs/lti/tool` "Several scores at once").
+/// (`specs/lti/score-publication` "Several scores at once").
 const AT_ONCE: usize = 8;
 
 /// How long a full round waits for one score more, which must not come:
@@ -100,7 +101,7 @@ async fn wait_for(tool: &Installation, service: &ScoreService, count: usize) {
     }
 }
 
-/// lti/tool#Several scores at once
+/// lti/score-publication#Several scores at once
 #[tokio::test]
 async fn the_scores_of_an_examination_are_published_eight_at_once_and_read_its_test_once() {
     let kernel = kernel(StatusCode::OK, 2.0, 3.0).await;
@@ -171,7 +172,8 @@ async fn a_launch_of_a_bound_link_reads_it_in_one_statement() {
         .expect("a deep link");
     let log = StatementLog::start(tool.database.test_database()).await;
     // The sessions opened from now on log their statements.
-    let pool = database::connect(tool.database.url())
+    let pool = DATABASE
+        .open(tool.database.url())
         .await
         .expect("the database is reachable");
     let mut sent = Vec::new();

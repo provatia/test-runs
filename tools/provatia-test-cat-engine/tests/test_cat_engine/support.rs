@@ -117,3 +117,15 @@ pub(crate) async fn create_section(client: &Client, settings: &SectionSettings) 
         .expect("a section identifier")
         .to_owned()
 }
+
+/// The session the engine creates in `section`, and its first state.
+pub(crate) async fn create_session(client: &Client, section: &str) -> (String, Value) {
+    let path = format!("sections/{section}/sessions");
+    let (status, mut created) = client.send(Method::POST, &path, Some(json!({}))).await;
+    assert_eq!(status, StatusCode::CREATED, "{created}");
+    let session = created["sessionIdentifier"]
+        .as_str()
+        .expect("a session")
+        .to_owned();
+    (session, created["sessionState"].take())
+}

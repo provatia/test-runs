@@ -51,7 +51,7 @@ A request with `invigilation:write` SHALL suspend the open attempt of an entry a
 - **THEN** the candidate continues with 30 minutes remaining
 
 ### Requirement: Suspending and resuming an examination
-A request with `invigilation:write` SHALL suspend every attempt in progress of an examination, or of the one room it names (`specs/platform/examinations` "Room of an entry"), and resume every suspended one, as they stand when it is carried out and within the staff member's assignments (`specs/platform/access`). It SHALL be answered with the number of attempts changed and each that could not be, with its reason, a failure of the kernel included. An attempt of another room SHALL not change.
+A request with `invigilation:write` SHALL suspend every attempt in progress of an examination, or of the one room it names (`specs/platform/entries` "Room of an entry"), and resume every suspended one, as they stand when it is carried out and within the staff member's assignments (`specs/platform/assignments`). It SHALL be answered with the number of attempts changed and each that could not be, with its reason, a failure of the kernel included. An attempt of another room SHALL not change.
 
 #### Scenario: Fire alarm
 - **WHEN** an invigilator suspends an examination in which 28 attempts are in progress, and resumes it 15 minutes later
@@ -129,7 +129,7 @@ The assessment platform SHALL refuse, with 409 and the code `timed_unit_ended`, 
 - **THEN** the assessment platform refuses with 409 and the code `timed_unit_ended`
 
 ### Requirement: Terminating an attempt
-A request with `invigilation:write` SHALL terminate the open attempt of an entry, which completes it with the responses saved so far. Termination is the measure for misconduct: its attempt has no report (`specs/platform/score-reports` "No report of a terminated attempt") and no rank (`specs/platform/results` "No rank of a terminated attempt"). A candidate taken ill is moved instead (`specs/platform/examinations` "Moving an entry whose attempt is open").
+A request with `invigilation:write` SHALL terminate the open attempt of an entry, which completes it with the responses saved so far. Termination is the measure for misconduct: its attempt has no report (`specs/platform/score-reports` "No report of a terminated attempt") and no rank (`specs/platform/ranks` "No rank of a terminated attempt"). A candidate taken ill is moved instead (`specs/platform/entries` "Moving an entry whose attempt is open").
 
 #### Scenario: Candidate removed from the room
 - **WHEN** an invigilator terminates, for a second telephone, an attempt in which 12 of 20 items have a saved response
@@ -158,7 +158,7 @@ The assessment platform SHALL offer no operation that changes or deletes an inci
 - **THEN** the only means is a second incident, and both are listed
 
 ### Requirement: Listing incidents
-The assessment platform SHALL list to a request with `invigilation:read` the incidents of an examination, filterable by entry, in the order of the times they occurred. To a staff session bound by assignments (`specs/platform/access` "Operations within the assignments"), the list SHALL hold the incidents of the entries its assignments cover alone, and the incidents of an entry they do not cover SHALL be refused with 403 and the code `not_assigned`.
+The assessment platform SHALL list to a request with `invigilation:read` the incidents of an examination, filterable by entry, in the order of the times they occurred. To a staff session bound by assignments (`specs/platform/assignments` "Operations within the assignments"), the list SHALL hold the incidents of the entries its assignments cover alone, and the incidents of an entry they do not cover SHALL be refused with 403 and the code `not_assigned`.
 
 #### Scenario: Incidents of one entry
 - **WHEN** an examination has 5 incidents, 2 of them for one entry, and an administrator lists the incidents of that entry

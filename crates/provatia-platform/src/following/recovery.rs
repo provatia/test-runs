@@ -17,41 +17,39 @@ use provatia_kernel_client::{
 };
 use provatia_service::log;
 use serde_json::json;
-use sqlx::PgPool;
 use time::OffsetDateTime;
 
 use super::{Following, apply, effects, update};
 use crate::candidates::erasures;
 use crate::cohort_scoring;
-use crate::database::{in_background, organization_transaction};
+use crate::database::in_background;
 use crate::examinations::{self, entries};
-use crate::id::OrganizationId;
-use crate::kernel::{ATTEMPTS_A_REQUEST, REQUESTS_AT_ONCE, TenantError};
+use crate::kernel::{ATTEMPTS_A_REQUEST, REQUESTS_AT_ONCE, Tenant, TenantError};
 
 /// The events applied in one transaction, as many as a page of the log
 /// holds.
 const EVENTS_AT_ONCE: usize = 100;
 
-/// Brings `organization` up to date with the kernel, read with `client`, and
-/// moves its position from the first of `positions`, after which events are
-/// deleted, to the second. The second was taken before the resources are
-/// read, so that what changes meanwhile is in the log after it, and an event
-/// read here and there has one effect. A failure leaves the position, so that
-/// the next read begins again and finds less left to do.
+/// Brings `tenant` up to date with the kernel, and moves its position from the
+/// first of `positions`, after which events are deleted, to the second. The
+/// second was taken before the resources are read, so that what changes
+/// meanwhile is in the log after it, and an event read here and there has one
+/// effect. A failure leaves the position, so that the next read begins again
+/// and finds less left to do.
 pub(super) async fn read_again(
     following: &Following,
-    client: &Client,
-    organization: OrganizationId,
+    tenant: &Tenant,
     (expired, latest): (&EventPosition, &EventPosition),
 ) -> Result<(), TenantError> {
+    let organization = tenant.organization;
     log::warning(
         "the kernel's events after those applied are deleted; its resources are read again",
         [("organization", json!(organization.to_string()))],
     );
-    let pool = following.database.pool();
-    let (open, closed) = list_deliveries(pool, client, organization).await?;
-    let attempts = attempts_to_read(pool, client, organization, &open).await?;
-    let revised = list_revised(pool, client, organization).await?;
+    let client = tenant.client().await?;
+    let (open, closed) = list_deliveries(tenant).await?;
+    let attempts = attempts_to_read(tenant, &open).await?;
+    let revised = list_revised(tenant).await?;
 
     let event = |kind: &EventType, resource: &str, state: EventState| Event {
         position: latest.clone(),
@@ -109,17 +107,17 @@ pub(super) async fn read_again(
         .collect();
 
     for page in events.chunks(EVENTS_AT_ONCE) {
-        let (effects, failure) = effects(following, client, organization, page).await?;
+        let (effects, failure) = effects(following, tenant, page).await?;
         if let Some(error) = failure {
             return Err(error);
         }
-        let applying = apply(following, organization, (Some(expired), expired), &effects);
+        let applying = apply(tenant, (Some(expired), expired), &effects);
         if !in_background(applying).await? {
             return Ok(());
         }
     }
     let moving = async {
-        let mut transaction = organization_transaction(pool, organization).await?;
+        let mut transaction = tenant.begin().await?;
         if update(&mut transaction, organization, Some(expired), latest).await? {
             erasures::queue_again(&mut transaction).await?;
             cohort_scoring::make_each_due(&mut transaction).await?;
@@ -130,19 +128,11 @@ pub(super) async fn read_again(
     in_background(moving).await
 }
 
-/// The deliveries of the published examinations of `organization`: those
-/// open in the kernel, and those closed.
-async fn list_deliveries(
-    pool: &PgPool,
-    client: &Client,
-    organization: OrganizationId,
-) -> Result<(Vec<Delivery>, Vec<Delivery>), TenantError> {
-    let reading = async {
-        let mut transaction = organization_transaction(pool, organization).await?;
-        let deliveries = examinations::list_published_deliveries(&mut transaction).await?;
-        transaction.commit().await?;
-        Ok::<_, sqlx::Error>(deliveries)
-    };
+/// The deliveries of the published examinations of `tenant`: those open in the
+/// kernel, and those closed.
+async fn list_deliveries(tenant: &Tenant) -> Result<(Vec<Delivery>, Vec<Delivery>), TenantError> {
+    let client = tenant.client().await?;
+    let reading = tenant.read(examinations::list_published_deliveries);
     let held: Vec<Option<Delivery>> = stream::iter(in_background(reading).await?)
         .map(
             async |delivery| match client.get_delivery(&delivery).await {
@@ -161,29 +151,22 @@ async fn list_deliveries(
         .partition(|delivery| delivery.state == DeliveryState::Open))
 }
 
-/// The attempts of `organization` whose events may be among those deleted,
-/// each with whether its completion is applied: those whose result is not
-/// known to be final, and those completed in the deliveries `open` that no
-/// entry has. In a closed one, such an attempt is none of an entry's
+/// The attempts of `tenant` whose events may be among those deleted, each with
+/// whether its completion is applied: those whose result is not known to be
+/// final, and those completed in the deliveries `open` that no entry has. In a
+/// closed one, such an attempt is none of an entry's
 /// (`specs/platform/admission` "Start not recorded before the close").
 async fn attempts_to_read(
-    pool: &PgPool,
-    client: &Client,
-    organization: OrganizationId,
+    tenant: &Tenant,
     open: &[Delivery],
 ) -> Result<BTreeMap<AttemptId, bool>, TenantError> {
     let mut unrecorded = Vec::new();
     for delivery in open {
-        unrecorded.append(&mut list_unrecorded(pool, client, organization, &delivery.id).await?);
+        unrecorded.append(&mut list_unrecorded(tenant, &delivery.id).await?);
     }
     // Read after them, so that an attempt whose start is recorded meanwhile
     // is among the one or the other.
-    let reading = async {
-        let mut transaction = organization_transaction(pool, organization).await?;
-        let attempts = entries::list_unfinalized_attempts(&mut transaction).await?;
-        transaction.commit().await?;
-        Ok::<_, sqlx::Error>(attempts)
-    };
+    let reading = tenant.read(entries::list_unfinalized_attempts);
     let mut attempts: BTreeMap<AttemptId, bool> =
         in_background(reading).await?.into_iter().collect();
     for attempt in unrecorded {
@@ -192,14 +175,13 @@ async fn attempts_to_read(
     Ok(attempts)
 }
 
-/// The attempts completed in `delivery`, of an examination of
-/// `organization`, that no entry has: the start of each was not recorded.
+/// The attempts completed in `delivery`, of an examination of `tenant`, that
+/// no entry has: the start of each was not recorded.
 async fn list_unrecorded(
-    pool: &PgPool,
-    client: &Client,
-    organization: OrganizationId,
+    tenant: &Tenant,
     delivery: &DeliveryId,
 ) -> Result<Vec<AttemptId>, TenantError> {
+    let client = tenant.client().await?;
     let mut unrecorded = Vec::new();
     let mut cursor: Option<Cursor> = None;
     loop {
@@ -210,13 +192,8 @@ async fn list_unrecorded(
         };
         let page = client.list_attempts(delivery, &query).await?;
         let mut listed: Vec<AttemptId> = page.data.into_iter().map(|attempt| attempt.id).collect();
-        let reading = async {
-            let mut transaction = organization_transaction(pool, organization).await?;
-            let recorded = entries::list_by_attempt(&mut transaction, &listed).await?;
-            transaction.commit().await?;
-            Ok::<_, sqlx::Error>(recorded)
-        };
-        let recorded = in_background(reading).await?;
+        let list = async |transaction: &mut _| entries::list_by_attempt(transaction, &listed).await;
+        let recorded = in_background(tenant.read(list)).await?;
         listed.retain(|attempt| !recorded.contains_key(attempt));
         unrecorded.append(&mut listed);
         cursor = page.next_cursor;
@@ -226,20 +203,12 @@ async fn list_unrecorded(
     }
 }
 
-/// The attempts of `organization` whose result, known to be final, has a
-/// revision in the kernel later than the one kept, as a score corrected or a
-/// rescoring makes.
-async fn list_revised(
-    pool: &PgPool,
-    client: &Client,
-    organization: OrganizationId,
-) -> Result<Vec<AttemptId>, TenantError> {
-    let reading = async {
-        let mut transaction = organization_transaction(pool, organization).await?;
-        let kept = entries::list_kept_revisions(&mut transaction).await?;
-        transaction.commit().await?;
-        Ok::<_, sqlx::Error>(kept)
-    };
+/// The attempts of `tenant` whose result, known to be final, has a revision in
+/// the kernel later than the one kept, as a score corrected or a rescoring
+/// makes.
+async fn list_revised(tenant: &Tenant) -> Result<Vec<AttemptId>, TenantError> {
+    let client = tenant.client().await?;
+    let reading = tenant.read(entries::list_kept_revisions);
     let mut revised = Vec::new();
     for (delivery, kept) in in_background(reading).await? {
         let attempts: Vec<AttemptId> = kept.keys().cloned().collect();

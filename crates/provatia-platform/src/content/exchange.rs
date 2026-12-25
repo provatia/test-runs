@@ -10,6 +10,7 @@ use std::sync::Arc;
 use axum::Json;
 use axum::extract::State;
 use provatia_api::{InvalidField, Members, RequestError, member};
+use provatia_authoring::QuestionKind;
 use provatia_kernel_client::{
     self as kernel_client, Client, ContentDescription, PlacedSection, QtiIdentifier, ResourceId,
 };
@@ -20,7 +21,6 @@ use serde_json::json;
 use utoipa::ToSchema;
 
 use super::endpoints::{missing, read_failure, version};
-use super::question_kind::QuestionKind;
 use super::questions::places::Place;
 use super::questions::storing::{self, Target, Written};
 use super::test_assembly::endpoints::{Test, read};
@@ -31,9 +31,7 @@ use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::idempotency::{IdempotencyKey, Once};
 use crate::api::path_id::PathId;
-use crate::api::problem::{
-    ApiError, Code, ContentReadProblems, ContentWriteChangeProblems, KernelProblems, Problem,
-};
+use crate::api::problem::{ApiError, Code, KernelProblems};
 use crate::api::{Created, created, kernel};
 use crate::database::organization_transaction;
 use crate::id::{ItemId, OrganizationId, TestId};
@@ -53,7 +51,7 @@ pub(crate) struct QuestionsOfTest {
 
 /// The questions of a test part.
 #[derive(Debug, Serialize, ToSchema)]
-pub(crate) struct QuestionsOfPart {
+struct QuestionsOfPart {
     /// The QTI identifier of the test part.
     identifier: String,
     /// Its title, when it declares one.
@@ -66,7 +64,7 @@ pub(crate) struct QuestionsOfPart {
 
 /// The questions that a section holds itself.
 #[derive(Debug, Serialize, ToSchema)]
-pub(crate) struct QuestionsOfSection {
+struct QuestionsOfSection {
     /// The QTI identifier of the section.
     identifier: String,
     /// Its title.
@@ -101,7 +99,7 @@ pub(crate) struct PlacedQuestion {
 
 /// An exchange of questions, as a request states it.
 #[derive(Debug, ToSchema)]
-pub(crate) struct QuestionExchange {
+struct QuestionExchange {
     /// The version of the test in which they are exchanged, its latest.
     #[schema(minimum = 1)]
     version: u32,
@@ -112,7 +110,7 @@ pub(crate) struct QuestionExchange {
 
 /// A question that takes the place of another.
 #[derive(Debug, ToSchema)]
-pub(crate) struct ExchangedQuestion {
+struct ExchangedQuestion {
     /// The place, as the questions of the test name it.
     #[schema(value_type = String)]
     place: Identifier,
@@ -146,10 +144,7 @@ pub(crate) struct ExchangedTest {
     params(("test" = TestId, Path, description = "The test's identifier in the kernel")),
     responses(
         (status = 200, description = "The questions", body = QuestionsOfTest),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ContentReadProblems,
-        (status = 404, description = "No test of the item bank has the identifier: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The test was assembled, so its assembly is revised instead: `test_assembled`; or it uses a file of its package, which its next version would lack, or is too large: `questions_not_exchangeable`", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The test was assembled, so its assembly is revised instead: `test_assembled`; or it uses a file of its package, which its next version would lack, or is too large: `questions_not_exchangeable`"),
         KernelProblems,
     ),
     security(("staff_session" = ["content:read"]), ("platform_credential" = ["content:read"])),
@@ -224,13 +219,9 @@ pub(crate) async fn list(
     request_body(content = QuestionExchange, content_type = "application/json"),
     responses(
         (status = 201, description = "The test, as of its latest version, the one created by this request or the first with the idempotency key unless another was created since", body = ExchangedTest, headers(("Location" = String, description = "The path of the version created"))),
-        (status = 400, description = "The path cannot be decoded, or the body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ContentWriteChangeProblems,
-        (status = 404, description = "No test of the item bank has the identifier, or it has no such version: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The test has a later version than the one named: `test_changed`; it was assembled, so its assembly is revised instead: `test_assembled`; or it uses a file of its package, which its next version would lack, or is too large: `questions_not_exchangeable`", body = Problem, content_type = "application/problem+json"),
-        (status = 413, description = "The body is longer than 2 MiB: `body_too_large`", body = Problem, content_type = "application/problem+json"),
-        (status = 415, description = "The body is not `application/json`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The body is invalid, or names a place the test lacks, an item or a version the item bank lacks, or a question of other points: `invalid_request`; the kernel refused the test: `invalid_content`; or the `Idempotency-Key` header names another request: `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No test of the item bank has the identifier, or it has no such version: `not_found`"),
+        (status = 409, description = "The test has a later version than the one named: `test_changed`; it was assembled, so its assembly is revised instead: `test_assembled`; or it uses a file of its package, which its next version would lack, or is too large: `questions_not_exchangeable`"),
+        (status = 422, description = "The body is invalid, or names a place the test lacks, an item or a version the item bank lacks, or a question of other points: `invalid_request`; the kernel refused the test: `invalid_content`"),
         KernelProblems,
     ),
     security(("staff_session" = ["content:write"]), ("platform_credential" = ["content:write"])),
@@ -396,8 +387,8 @@ async fn exchangeable(
     let content = ResourceId::from(test.to_string());
     let id = kernel_client::TestId::from(test.to_string());
     let held = match version {
-        None => client.get_test(&id).await,
-        Some(version) => client.get_test_as_of(&id, version).await,
+        None => client.get_content(&id).await,
+        Some(version) => client.get_content_as_of(&id, version).await,
     }
     .map_err(|error| match version {
         None => missing(&error, &content),
@@ -425,7 +416,7 @@ async fn exchangeable(
     if !sets.iter().all(|(set, _)| written.contains_key(set)) {
         return Err(refused("it refers to a section of its package"));
     }
-    let document = client.read_test_version(&id, held.version).await;
+    let document = client.read_content_version(&id, held.version).await;
     let document = document
         .map_err(|error| read_failure(&error, &content, held.version))?
         .and_then(|document| String::from_utf8(document).ok())

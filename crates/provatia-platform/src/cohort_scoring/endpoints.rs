@@ -19,7 +19,7 @@ use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, act_once};
 use crate::api::idempotency::IdempotencyKey;
 use crate::api::path_id::PathId;
-use crate::api::problem::{ApiError, Code, Problem, ResultsWriteChangeProblems, ServiceProblems};
+use crate::api::problem::{ApiError, Code};
 use crate::examinations::endpoints::unknown;
 use crate::examinations::{self, Examination, ExaminationState};
 use crate::id::ExaminationId;
@@ -95,15 +95,11 @@ impl From<LastComputation> for LastComputationView {
 
 /// Where the cohort scores of `examination`, of the organisation
 /// `transaction` acts for, stand; `None` when it states none.
-///
-/// # Errors
-///
-/// Returns the database's error.
 pub(crate) async fn view(
     transaction: &mut PgConnection,
     examination: &Examination,
 ) -> Result<Option<CohortScoringView>, sqlx::Error> {
-    if examination.cohort_scores.is_empty() {
+    if examination.settings.cohort_scores.is_empty() {
         return Ok(None);
     }
     let mut standing = super::list(transaction, &[examination.id]).await?;
@@ -125,12 +121,7 @@ pub(crate) async fn view(
     params(("examination" = ExaminationId, Path, description = "The examination, closed"), IdempotencyKey),
     responses(
         (status = 202, description = "A computation is due", body = CohortScoringView),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ResultsWriteChangeProblems,
-        (status = 404, description = "No examination of the organisation has the identifier, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The examination is not closed: `examination_not_closed`; an attempt awaits a mark, which `attempts` names: `result_not_final`; a computation of its cohort scores is at work: `cohort_scoring_in_progress`; or it states no cohort scores: `no_cohort_scores`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 409, description = "The examination is not closed: `examination_not_closed`; an attempt awaits a mark, which `attempts` names: `result_not_final`; a computation of its cohort scores is at work: `cohort_scoring_in_progress`; or it states no cohort scores: `no_cohort_scores`"),
     ),
     security(("staff_session" = ["results:write"]), ("platform_credential" = ["results:write"])),
 )]
@@ -187,7 +178,7 @@ async fn refuse(transaction: &mut PgConnection, examination: &Examination) -> Re
             format!("the examination {id} is not closed"),
         ));
     }
-    if examination.cohort_scores.is_empty() {
+    if examination.settings.cohort_scores.is_empty() {
         return Err(ApiError::new(
             Code::NoCohortScores,
             format!("the examination {id} states no cohort scores"),

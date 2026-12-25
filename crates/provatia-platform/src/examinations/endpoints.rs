@@ -10,6 +10,7 @@ use axum::extract::{Query, State};
 use axum::http::StatusCode;
 use provatia_api::member::{self, Enumeration};
 use provatia_api::{InvalidField, Members, Page, PageQuery, RequestError, json_pointer, parameter};
+use provatia_authoring::CohortScore;
 use provatia_kernel_client::{Client, ContentDescription, RescoringProgress};
 use provatia_service::log;
 use serde::{Deserialize, Serialize};
@@ -29,15 +30,16 @@ use super::practice::ReleaseNeeds;
 use super::rank::{self, Rank};
 use super::retention;
 use super::settings::{
-    DEFAULT_WARNING_MINUTES, MAX_ATTEMPT_LIMIT, MAX_BREAK_MINUTES, MAX_EXPOSURE_LIMIT_PERCENT,
+    FaultMembers, MAX_ATTEMPT_LIMIT, MAX_BREAK_MINUTES, MAX_EXPOSURE_LIMIT_PERCENT,
     MAX_START_CODE_MINUTES, MAX_WARNING_MINUTES, MIN_ATTEMPT_LIMIT, MIN_EXPOSURE_LIMIT_PERCENT,
-    MIN_START_CODE_MINUTES, MIN_WARNING_MINUTES,
+    MIN_START_CODE_MINUTES, MIN_WARNING_MINUTES, set,
 };
 use super::supports::{OfferedSupports, OfferedSupportsError};
 use super::window::{Window, WindowError};
 use super::{
     Admission, CandidatesRead, DeviceCheck, Examination, ExaminationOrder, ExaminationQuery,
-    ExaminationState, ExaminationTitle, NewExamination, ResultsReleased, SolutionsShown, entries,
+    ExaminationSettings, ExaminationState, ExaminationTitle, ResultsReleased, SolutionsShown,
+    entries,
 };
 use crate::access::Scope;
 use crate::access_needs::{self, SupportNeed};
@@ -45,13 +47,10 @@ use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, authorize, authorized, change_once};
 use crate::api::idempotency::{IdempotencyKey, recorded};
 use crate::api::path_id::PathId;
-use crate::api::problem::{
-    ApiError, Code, ExaminationCreateProblems, ExaminationsReadProblems, JsonProblems,
-    KernelProblems, Problem, ServiceProblems,
-};
+use crate::api::problem::{ApiError, Code, KernelProblems};
 use crate::api::{Created, created, kernel};
 use crate::cohort_scoring::endpoints::{self as cohort_endpoints, CohortScoringView};
-use crate::cohort_scoring::settings::{self as cohort_settings, CohortScore};
+use crate::cohort_scoring::settings as cohort_settings;
 use crate::content::test_templates::made_tests;
 use crate::content::{deletion, outlines};
 use crate::database::organization_transaction;
@@ -214,48 +213,49 @@ pub(crate) struct ExaminationView {
 
 impl From<Examination> for ExaminationView {
     fn from(examination: Examination) -> Self {
+        let settings = examination.settings;
         let (needs, others) = access_needs::stated_in(
-            examination
+            settings
                 .offered_supports
                 .as_ref()
                 .map(OfferedSupports::as_str),
         );
         Self {
             id: examination.id,
-            title: examination.title,
-            test: examination.test,
-            test_version: examination.test_version,
-            opens_at: examination.window.opens_at(),
-            closes_at: examination.window.closes_at(),
-            ends_at: examination.window.ends_at(),
-            attempt_limit: examination.attempt_limit,
-            marking: examination.marking.stated(),
-            candidates_read: examination.candidates_read,
-            admitted_by: examination.admission,
-            device_check: examination.device_check,
-            end_waits_for_answers: examination.end_waits_for_answers,
-            answers_final_when_chosen: examination.answers_final_when_chosen,
-            exposure_limit_percent: examination.exposure_limit_percent,
-            break_minutes: examination.break_minutes,
-            start_code_minutes: examination.start_code_minutes,
-            part_schedule: examination.part_schedule,
-            time_warning_minutes: examination.time_warning_minutes,
+            title: settings.title.into(),
+            test: settings.test,
+            test_version: settings.test_version,
+            opens_at: settings.window.opens_at(),
+            closes_at: settings.window.closes_at(),
+            ends_at: settings.window.ends_at(),
+            attempt_limit: settings.attempt_limit,
+            marking: settings.marking.into(),
+            candidates_read: settings.candidates_read,
+            admitted_by: settings.admission,
+            device_check: settings.device_check,
+            end_waits_for_answers: settings.end_waits_for_answers,
+            answers_final_when_chosen: settings.answers_final_when_chosen,
+            exposure_limit_percent: settings.exposure_limit_percent,
+            break_minutes: settings.break_minutes,
+            start_code_minutes: settings.start_code_minutes,
+            part_schedule: settings.part_schedule,
+            time_warning_minutes: settings.time_warning_minutes,
             offered_needs: needs.offered,
             other_offered: others.stated,
-            offered_supports: examination
+            offered_supports: settings
                 .offered_supports
                 .map(|supports| supports.as_str().to_owned()),
-            results_released: examination.results_released,
-            solutions_shown: examination.solutions_shown,
-            candidates_may_cancel: examination.candidates_may_cancel,
-            context_values: examination.context_values.to_members(),
-            cohort_scores: examination.cohort_scores,
-            rank: examination.rank,
-            score_board: examination.score_board,
-            score_reports: examination.score_reports,
-            marker_comments_shown: examination.marker_comments_shown,
-            safe_exam_browser: examination.safe_exam_browser,
-            browser_exam_keys: examination.browser_exam_keys,
+            results_released: settings.results_released,
+            solutions_shown: settings.solutions_shown,
+            candidates_may_cancel: settings.candidates_may_cancel,
+            context_values: settings.context_values.to_members(),
+            cohort_scores: settings.cohort_scores,
+            rank: settings.rank,
+            score_board: settings.score_board,
+            score_reports: settings.score_reports,
+            marker_comments_shown: settings.marker_comments_shown,
+            safe_exam_browser: settings.safe_exam_browser,
+            browser_exam_keys: settings.browser_exam_keys,
             config_key: examination.config_key,
             state: examination.state,
             delivery: examination.delivery.map(|delivery| delivery.to_string()),
@@ -265,12 +265,13 @@ impl From<Examination> for ExaminationView {
 }
 
 /// A request to create an examination, as a draft.
-#[derive(Debug, ToSchema)]
+#[derive(ToSchema)]
 #[expect(
+    dead_code,
     clippy::struct_excessive_bools,
-    reason = "each holds of an examination or not, apart from the others"
+    reason = "describes the body, which `Requested::read` reads"
 )]
-pub(crate) struct CreateExamination {
+struct CreateExamination {
     /// Its title, of 1 to 200 characters.
     #[schema(value_type = String, min_length = 1, max_length = 200)]
     title: ExaminationTitle,
@@ -354,10 +355,6 @@ pub(crate) struct CreateExamination {
     /// The access needs it offers every candidate, which are written into
     /// `offered_supports`.
     #[schema(required = false, nullable = false)]
-    #[expect(
-        dead_code,
-        reason = "read into `offered_supports`; the field describes the member"
-    )]
     offered_needs: Option<Vec<SupportNeed>>,
     /// When its results are released: `by_staff`, when omitted, or
     /// `at_completion`, which needs no standardised cohort score, and
@@ -421,146 +418,99 @@ pub(crate) struct CreateExamination {
     browser_exam_keys: Vec<String>,
 }
 
-impl CreateExamination {
+/// The examination that a [`CreateExamination`] asks for.
+struct Requested {
+    settings: ExaminationSettings,
+    /// Whether it lists linking items, be it none.
+    lists_linking_items: bool,
+    /// Whether it states cohort scores, be it none, so that those of the
+    /// template of its test do not take their place.
+    states_cohort_scores: bool,
+}
+
+impl Requested {
     /// The request `members` hold.
     fn read(mut members: Members<ApiError>) -> Result<Self, ApiError> {
         let title = members.required("title", member::parsed);
-        let test = members.required("test", member::identifier::<TestId>);
+        let test = members.required("test", member::identifier);
         let test_version = members.required("test_version", member::positive_integer);
         let opens_at = members.required("opens_at", member::rfc3339_time);
         let closes_at = members.required("closes_at", member::rfc3339_time);
         let ends_at = members.optional("ends_at", member::rfc3339_time);
         let attempt_limit = members.required("attempt_limit", attempt_limit);
         let marking = settings::read(&mut members);
-        let candidates_read = members
-            .optional("candidates_read", member::enumerated::<CandidatesRead>)
-            .unwrap_or(CandidatesRead::Nothing);
-        let admitted_by = members
-            .optional("admitted_by", member::enumerated::<Admission>)
-            .unwrap_or_default();
-        let device_check = members
-            .optional("device_check", member::enumerated::<DeviceCheck>)
-            .unwrap_or_default();
+        let candidates_read = members.optional("candidates_read", member::enumerated);
+        let admission = members.optional("admitted_by", member::enumerated);
+        let device_check = members.optional("device_check", member::enumerated);
         let end_waits_for_answers = flag(&mut members, "end_waits_for_answers");
         let answers_final_when_chosen = flag(&mut members, "answers_final_when_chosen");
         let exposure_limit_percent = members.optional("exposure_limit_percent", exposure_limit);
         let break_minutes = members.optional("break_minutes", break_minutes);
         let start_code_minutes = members.optional("start_code_minutes", start_code_minutes);
-        let part_schedule = part_schedule::read(&mut members).unwrap_or_default();
+        let part_schedule = part_schedule::read(&mut members);
         let linking_items = members.optional(LINKING_ITEMS, linking::read);
-        let time_warning_minutes = members
-            .optional("time_warning_minutes", warning_minutes)
-            .unwrap_or(DEFAULT_WARNING_MINUTES);
-        let (offered_supports, offered_needs) = stated_supports(&mut members);
-        let results_released = members
-            .optional("results_released", member::enumerated::<ResultsReleased>)
-            .unwrap_or_default();
-        let solutions_shown =
-            members.optional("solutions_shown", member::enumerated::<SolutionsShown>);
+        let time_warning_minutes = members.optional("time_warning_minutes", warning_minutes);
+        let offered_supports = stated_supports(&mut members);
+        let results_released = members.optional("results_released", member::enumerated);
+        let solutions_shown = members.optional("solutions_shown", member::enumerated);
         let candidates_may_cancel = flag(&mut members, "candidates_may_cancel");
         let cohort_scores = cohort_settings::read(&mut members);
         let rank = rank::read(&mut members);
         let score_board = flag(&mut members, "score_board");
         let score_reports = flag(&mut members, "score_reports");
         let marker_comments_shown = flag(&mut members, "marker_comments_shown");
-        let (safe_exam_browser, browser_exam_keys) = safe_exam_browser::read(&mut members);
+        let (safe_exam_browser, listed_keys) = safe_exam_browser::read(&mut members);
         let context_values = members.optional("context_values", context_object);
-        if let Some(Err(error)) = opens_at
-            .zip(closes_at)
-            .map(|(opens_at, closes_at)| Window::new(opens_at, closes_at, ends_at))
-        {
-            members.fault(misplaced(error), &error.to_string());
+        let window = opens_at.zip(closes_at).and_then(|(opens_at, closes_at)| {
+            Window::new(opens_at, closes_at, ends_at)
+                .map_err(|error| members.fault(misplaced(error), &error.to_string()))
+                .ok()
+        });
+        let lists_linking_items = linking_items.is_some();
+        let states_cohort_scores = cohort_scores.is_some();
+        let stated = title
+            .zip(test.zip(test_version))
+            .zip(window)
+            .zip(attempt_limit);
+        let stated = stated.map(|(((title, test), window), attempt_limit)| {
+            let mut settings = ExaminationSettings::new(title, test, window);
+            settings.attempt_limit = attempt_limit;
+            settings.marking = marking;
+            set(&mut settings.candidates_read, candidates_read);
+            set(&mut settings.admission, admission);
+            set(&mut settings.device_check, device_check);
+            settings.end_waits_for_answers = end_waits_for_answers;
+            settings.answers_final_when_chosen = answers_final_when_chosen;
+            settings.exposure_limit_percent = exposure_limit_percent;
+            settings.break_minutes = break_minutes;
+            settings.start_code_minutes = start_code_minutes;
+            set(&mut settings.part_schedule, part_schedule);
+            set(&mut settings.linking_items, linking_items);
+            set(&mut settings.time_warning_minutes, time_warning_minutes);
+            settings.offered_supports = offered_supports;
+            set(&mut settings.results_released, results_released);
+            settings.show_solutions(solutions_shown);
+            settings.candidates_may_cancel = candidates_may_cancel;
+            set(&mut settings.cohort_scores, cohort_scores);
+            settings.rank = rank;
+            settings.score_board = score_board;
+            settings.score_reports = score_reports;
+            settings.marker_comments_shown = marker_comments_shown;
+            settings.safe_exam_browser = safe_exam_browser;
+            settings
+        });
+        let mut settings = members.finish(stated)?;
+        if let Some(values) = context_values {
+            settings.context_values = ContextValues::read(values)
+                .map_err(|error| RequestError::Invalid(vec![no_context(&error)]))?;
         }
-        let request = title
-            .zip(test)
-            .zip(test_version)
-            .zip(opens_at.zip(closes_at))
-            .zip(attempt_limit)
-            .map(
-                |((((title, test), test_version), (opens_at, closes_at)), attempt_limit)| Self {
-                    title,
-                    test,
-                    test_version,
-                    opens_at,
-                    closes_at,
-                    ends_at,
-                    attempt_limit,
-                    marking,
-                    candidates_read,
-                    admitted_by,
-                    device_check,
-                    end_waits_for_answers,
-                    answers_final_when_chosen,
-                    exposure_limit_percent,
-                    break_minutes,
-                    start_code_minutes,
-                    part_schedule,
-                    linking_items,
-                    time_warning_minutes,
-                    offered_supports,
-                    offered_needs,
-                    results_released,
-                    solutions_shown,
-                    candidates_may_cancel,
-                    context_values: ContextValues::default(),
-                    cohort_scores,
-                    rank,
-                    score_board,
-                    score_reports,
-                    marker_comments_shown,
-                    safe_exam_browser,
-                    browser_exam_keys: Vec::new(),
-                },
-            );
-        let request = members.finish(request)?;
+        settings.browser_exam_keys =
+            safe_exam_browser::browser_exam_keys(&listed_keys).map_err(RequestError::Invalid)?;
         Ok(Self {
-            context_values: context_values
-                .map_or(Ok(ContextValues::default()), ContextValues::read)
-                .map_err(|error| RequestError::Invalid(vec![no_context(&error)]))?,
-            browser_exam_keys: safe_exam_browser::browser_exam_keys(&browser_exam_keys)
-                .map_err(RequestError::Invalid)?,
-            ..request
+            settings,
+            lists_linking_items,
+            states_cohort_scores,
         })
-    }
-
-    /// The examination the request creates.
-    fn examination(self) -> NewExamination {
-        NewExamination {
-            title: self.title,
-            test: self.test,
-            test_version: self.test_version,
-            window: Window::new(self.opens_at, self.closes_at, self.ends_at)
-                .expect("the request was read with a window"),
-            attempt_limit: self.attempt_limit,
-            marking: self.marking,
-            candidates_read: self.candidates_read,
-            admission: self.admitted_by,
-            device_check: self.device_check,
-            end_waits_for_answers: self.end_waits_for_answers,
-            answers_final_when_chosen: self.answers_final_when_chosen,
-            exposure_limit_percent: self.exposure_limit_percent,
-            break_minutes: self.break_minutes,
-            start_code_minutes: self.start_code_minutes,
-            part_schedule: self.part_schedule,
-            linking_items: self.linking_items.unwrap_or_default(),
-            time_warning_minutes: self.time_warning_minutes,
-            offered_supports: self.offered_supports,
-            results_released: self.results_released,
-            // Candidates who read the solutions read them from the close
-            // unless the request says otherwise.
-            solutions_shown: self.solutions_shown.or((self.candidates_read
-                == CandidatesRead::ScoreResponsesAndSolutions)
-                .then_some(SolutionsShown::AtClose)),
-            candidates_may_cancel: self.candidates_may_cancel,
-            context_values: self.context_values,
-            cohort_scores: self.cohort_scores.unwrap_or_default(),
-            rank: self.rank,
-            score_board: self.score_board,
-            score_reports: self.score_reports,
-            marker_comments_shown: self.marker_comments_shown,
-            safe_exam_browser: self.safe_exam_browser,
-            browser_exam_keys: self.browser_exam_keys,
-        }
     }
 }
 
@@ -628,13 +578,10 @@ pub(crate) fn offered_supports(value: &Value) -> Result<OfferedSupports, String>
 }
 
 /// The supports that the members `offered_supports` and `offered_needs` of
-/// `members` offer together, and the needs of the second.
-fn stated_supports(
-    members: &mut Members<ApiError>,
-) -> (Option<OfferedSupports>, Option<Vec<SupportNeed>>) {
+/// `members` offer together.
+fn stated_supports(members: &mut Members<ApiError>) -> Option<OfferedSupports> {
     let supports = members.optional("offered_supports", offered_supports);
-    let needs = access_needs::offered(members, "offered_needs");
-    let offered = match needs.clone() {
+    match access_needs::offered(members, "offered_needs") {
         None => supports,
         Some(needs) => {
             OfferedSupports::offering(supports.as_ref(), needs).unwrap_or_else(|error| {
@@ -642,8 +589,7 @@ fn stated_supports(
                 None
             })
         }
-    };
-    (offered, needs)
+    }
 }
 
 /// The fault of the member `offered_needs`, whose needs `offered_supports`
@@ -672,10 +618,8 @@ pub(crate) const fn misplaced(error: WindowError) -> &'static str {
     request_body(content = CreateExamination, content_type = "application/json"),
     responses(
         (status = 201, description = "The examination, a draft", body = ExaminationView, headers(("Location" = String, description = "The path of the examination"))),
-        (status = 400, description = "The body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ExaminationCreateProblems,
-        JsonProblems,
-        (status = 422, description = "A member is missing or invalid, `closes_at` is no later than `opens_at`, `ends_at` is earlier than `closes_at`, the marking settings do not go together, Safe Exam Browser is required in an examination that admits automatically, a context value is one the test does not take, a variable it does not declare or a value not of each declaration's type, named as `/context_values/COHRT`, or the schedule of test parts is not one of each part of the test in its order, a part it does not hold named as `/part_schedule/0/test_part`, or the test is being deleted from the item bank, named as `/test`: `invalid_request`; or the `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "the staff session or the platform credential lacks `examinations:write`; or, to release results `at_completion` where an invigilator admits, or where candidates read the solutions and `content:read` is lacking too, or to set `candidates_may_cancel` or `score_reports` to true, or `score_board`, `results:release`; or, to state cohort scores or list linking items, `content:read`: `missing_scope`"),
+        (status = 422, description = "A member is missing or invalid, `closes_at` is no later than `opens_at`, `ends_at` is earlier than `closes_at`, the marking settings do not go together, Safe Exam Browser is required in an examination that admits automatically, a context value is one the test does not take, a variable it does not declare or a value not of each declaration's type, named as `/context_values/COHRT`, or the schedule of test parts is not one of each part of the test in its order, a part it does not hold named as `/part_schedule/0/test_part`, or the test is being deleted from the item bank, named as `/test`: `invalid_request`"),
         KernelProblems,
     ),
     security(("staff_session" = ["examinations:write"]), ("platform_credential" = ["examinations:write"])),
@@ -687,34 +631,23 @@ pub(crate) async fn create(
     members: Members<ApiError>,
 ) -> Result<Created<ExaminationView>, ApiError> {
     let once = key.of(members.fingerprint("create examination", &[]));
-    let request = CreateExamination::read(members)?;
-    let linked = request.linking_items.is_some();
-    let has_scores = request.cohort_scores.is_some();
-    let mut request = request.examination();
+    let Requested {
+        settings: mut request,
+        lists_linking_items,
+        states_cohort_scores,
+    } = Requested::read(members)?;
     let organization = authenticated.organization();
     let actor = authenticated.actor();
     // Before the database or the kernel is asked what the test holds.
     authorize(state.pool(), organization, actor, Scope::ExaminationsWrite).await?;
     let states_scores = !request.cohort_scores.is_empty();
-    if !has_scores {
+    if !states_cohort_scores {
         let mut transaction = organization_transaction(state.pool(), organization).await?;
         let scores = made_tests::cohort_scores(&mut transaction, request.test).await?;
         request.cohort_scores = scores.to_vec();
         transaction.commit().await?;
     }
-    let faults: Vec<_> = [
-        request.release_fault(),
-        request.cancel_fault(),
-        request.rank_fault(),
-        request.solutions_fault("solutions_shown"),
-        request.board_fault(),
-        request.reports_fault("score_reports"),
-        request.comments_fault("marker_comments_shown"),
-    ]
-    .into_iter()
-    .flatten()
-    .chain(request.safe_exam_browser_faults(false))
-    .collect();
+    let faults = request.faults(FaultMembers::OF_CREATION, false);
     if !faults.is_empty() {
         return Err(RequestError::Invalid(faults).into());
     }
@@ -727,7 +660,7 @@ pub(crate) async fn create(
         // (`specs/platform/access` "Write scopes of results and records").
         authorize(state.pool(), organization, actor, Scope::ResultsRelease).await?;
     }
-    if linked || states_scores {
+    if lists_linking_items || states_scores {
         // Cohort scores and linking items name what the test holds, which
         // `content:read` reads (`specs/platform/access` "Cohort scores stated
         // with the content", `specs/platform/examinations` "Items listed for
@@ -891,12 +824,12 @@ impl ListedExamination {
     fn new(examination: Examination, awaited: Awaited) -> Self {
         Self {
             id: examination.id,
-            title: examination.title,
+            title: examination.settings.title.into(),
             state: examination.state,
-            opens_at: examination.window.opens_at(),
-            closes_at: examination.window.closes_at(),
-            admitted_by: examination.admission,
-            candidates_read: examination.candidates_read,
+            opens_at: examination.settings.window.opens_at(),
+            closes_at: examination.settings.window.closes_at(),
+            admitted_by: examination.settings.admission,
+            candidates_read: examination.settings.candidates_read,
             awaited,
         }
     }
@@ -914,10 +847,7 @@ impl ListedExamination {
     params(ExaminationFilter, PageQuery),
     responses(
         (status = 200, description = "A page of examinations", body = Page<ListedExamination>),
-        (status = 400, description = "The query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ExaminationsReadProblems,
-        (status = 422, description = "The state, `awaiting`, the order, the limit, or the cursor is invalid: `invalid_request`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 422, description = "The state, `awaiting`, the order, the limit, or the cursor is invalid: `invalid_request`"),
     ),
     security(("staff_session" = ["examinations:read"]), ("platform_credential" = ["examinations:read"])),
 )]
@@ -1229,7 +1159,7 @@ async fn test_description(
     clippy::struct_field_names,
     reason = "each count is named as the kernel's API names it"
 )]
-pub(crate) struct Progress {
+struct Progress {
     /// The attempts evaluated again so far.
     attempts_rescored: u64,
     /// The attempts skipped, whose stored state the kernel cannot use and
@@ -1266,9 +1196,6 @@ impl From<RescoringProgress> for Progress {
         (status = 200, description = "The examination", body = ExaminationInFull, headers(
             ("ETag" = String, description = "The entity tag of what a change of the examination changes"),
         )),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ExaminationsReadProblems,
-        (status = 404, description = "No examination of the organisation has the identifier, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
         KernelProblems,
     ),
     security(("staff_session" = ["examinations:read"]), ("platform_credential" = ["examinations:read"])),
@@ -1314,7 +1241,7 @@ pub(crate) async fn get(
                 &mut transaction,
                 examination,
                 described,
-                &found.linking_items,
+                &found.settings.linking_items,
                 reads_content,
             )
             .await?;
@@ -1328,7 +1255,7 @@ pub(crate) async fn get(
         }
         None => (None, None),
     };
-    let linking_items = reads_content.then(|| found.linking_items.clone());
+    let linking_items = reads_content.then(|| found.settings.linking_items.clone());
     let tag = changes::entity_tag(&found);
     Ok(Tagged::new(
         tag,

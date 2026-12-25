@@ -12,12 +12,12 @@ use provatia_platform::database::organization_transaction;
 use provatia_platform::id::{ExaminationId, GroupId, StaffMemberId, TestId};
 use provatia_platform::records::{self, Actor, AuditRecord};
 use provatia_service_testing::{LocalServer, StandIn};
-use reqwest::{Method, StatusCode};
+use reqwest::StatusCode;
 use serde_json::{Value, json};
 use time::{Duration, OffsetDateTime};
 use uuid::Uuid;
 
-use crate::instance::{Instance, PlatformDatabase, SendChecked};
+use crate::instance::{Instance, PlatformDatabase};
 use crate::support::KERNEL;
 
 /// Fills an organisation with 100,000 audit records, 50,000 candidate
@@ -233,13 +233,7 @@ async fn each_filter_of_a_list_reads_through_its_index() {
     for (path, table, indexes) in filtered_lists() {
         let (answer, plans) = instance
             .database
-            .plans_of(
-                organization,
-                table,
-                instance
-                    .with_session(Method::GET, &path, &session)
-                    .send_checked(),
-            )
+            .plans_of(organization, table, instance.get(&path, &session))
             .await;
         assert_eq!(answer.status(), StatusCode::OK, "{path}: {}", answer.text());
         assert!(!plans.is_empty(), "{path} reads {table}");
@@ -332,9 +326,7 @@ async fn the_examinations_that_share_items_are_found_through_the_items_index() {
         .plans_of(
             organization,
             "examination_items",
-            instance
-                .with_session(Method::GET, &path, &session)
-                .send_checked(),
+            instance.get(&path, &session),
         )
         .await;
 
@@ -405,13 +397,7 @@ async fn what_is_kept_of_the_content_of_a_page_reads_through_its_key() {
     ] {
         let (answer, plans) = instance
             .database
-            .plans_of(
-                organization,
-                table,
-                instance
-                    .with_session(Method::GET, path, &session)
-                    .send_checked(),
-            )
+            .plans_of(organization, table, instance.get(path, &session))
             .await;
         assert_eq!(answer.status(), StatusCode::OK, "{path}: {}", answer.text());
         let listed = answer.json::<Value>()["data"][0].clone();

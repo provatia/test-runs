@@ -310,7 +310,7 @@ test("the supports offered to every candidate are sent as access needs once they
   });
 });
 
-/** platform/examinations#Answers final when chosen */
+/** platform/attempt-settings#Answers final when chosen */
 test("answers final when chosen are read, created, and changed as the examination states them", () => {
   const final = { ...EXAMINATION, answers_final_when_chosen: true };
   expect(settingsOf(final).finalWhenChosen).toBe(true);
@@ -325,7 +325,7 @@ test("answers final when chosen are read, created, and changed as the examinatio
   ).toEqual({ answers_final_when_chosen: true });
 });
 
-/** platform/examinations#Exposure limit */
+/** platform/attempt-settings#Exposure limit */
 test("an exposure limit is read, created, changed, and removed as the examination states it", () => {
   const limited = { ...EXAMINATION, exposure_limit_percent: 40 };
   expect(settingsOf(limited).exposureLimit).toBe("40");
@@ -363,7 +363,7 @@ test("a limit of breaks is read, created, changed, and removed as the examinatio
   ).toEqual({ break_minutes: null });
 });
 
-/** platform/examinations#Subtests of SIMAK UI */
+/** platform/attempt-settings#Subtests of SIMAK UI */
 test("a schedule of test parts is read, created, moved, and removed as the examination states it", () => {
   const part_schedule = [
     {

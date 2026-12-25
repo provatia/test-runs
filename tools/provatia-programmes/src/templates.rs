@@ -6,12 +6,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 
-use provatia_platform::cohort_scoring::settings::CohortScore;
-use provatia_platform::content::question_kind::QuestionKind;
-use provatia_platform::content::test_templates::{
+use provatia_authoring::templates::{
     TemplateGroup, TemplateId, TemplatePart, TemplatePlace, TemplateSection, TemplateSummary,
     TemplateText, TestTemplate,
 };
+use provatia_authoring::{CohortScore, QuestionKind};
 use provatia_qti::decimal;
 use serde::Deserialize;
 use serde_json::Value;
@@ -27,7 +26,7 @@ use crate::{PROGRAMMES, Result, estimates};
 pub(crate) const TEMPLATES: &str = "templates.json";
 
 /// The directory the templates are written to, from the repository root.
-pub(crate) const WRITTEN: &str = "crates/provatia-platform/src/content/test_templates/written";
+pub(crate) const WRITTEN: &str = "crates/provatia-authoring/src/templates/written";
 
 /// The file of the page of instructions, in [`WRITTEN`].
 const INSTRUCTIONS: &str = "instructions.xml";
@@ -439,7 +438,7 @@ pub(crate) fn files(templates: &[Template]) -> Result<BTreeMap<String, Vec<u8>>>
         String::new(),
         "/// The page of instructions that a section of 0 questions holds, by its QTI".to_owned(),
         "/// identifier, which another text gives another.".to_owned(),
-        "pub(super) const INSTRUCTIONS: (&str, &str) = (".to_owned(),
+        "pub const INSTRUCTIONS: (&str, &str) = (".to_owned(),
         format!(r#"    "{identifier}","#),
         format!(r#"    include_str!("{INSTRUCTIONS}"),"#),
         ");".to_owned(),

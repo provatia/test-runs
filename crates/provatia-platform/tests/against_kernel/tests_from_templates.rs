@@ -4,9 +4,9 @@
 
 use std::time::Duration;
 
+use provatia_authoring::templates::TEMPLATES;
 use provatia_kernel_testing::{IssuedCredential, move_to_item};
 use provatia_platform::access::Role;
-use provatia_platform::content::test_templates::TEMPLATES;
 use provatia_qti::{AssessmentTest, SectionMember, TestPartSection};
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
@@ -23,7 +23,7 @@ use crate::release_at_completion::started;
 use crate::support::questions_of_each_kind::question;
 use crate::support::{
     PreviewAttempt, Published, SCOPES, end, examination_members, examination_of, import_package,
-    open_window, organization_of, publish, read, respond, respond_to_each, send, signed_in, within,
+    open_window, organization_of, publish, respond, respond_to_each, signed_in, within,
 };
 
 /// The template whose scores are standardised over the cohort, one for each
@@ -71,11 +71,7 @@ fn questions<'a>(stated: &'a mut Value, section: &str) -> &'a mut Value {
 /// `template`.
 async fn ask(instance: &Instance, session: &str, template: &str, stated: &Value) -> Answer {
     let path = format!("/v1/test-templates/{template}/tests");
-    instance
-        .with_session(Method::POST, &path, session)
-        .json(stated)
-        .send_checked()
-        .await
+    instance.post(&path, session, stated).await
 }
 
 /// The test `stated` made from `template` with `session`.
@@ -108,8 +104,10 @@ async fn passages(instance: &Instance, session: &str, item: &str) -> Vec<Value> 
             "instructions": format!("<p>Read passage {number}.</p>"),
             "items": vec![json!({ "item": item }); count],
         });
-        let request = (Method::POST, "/v1/question-sets");
-        let set = send(instance, session, request, Some(&set), StatusCode::CREATED).await;
+        let set = instance
+            .post("/v1/question-sets", session, &set)
+            .await
+            .json_with(StatusCode::CREATED);
         sets.push(json!({ "question_set": set["id"] }));
     }
     sets
@@ -243,7 +241,9 @@ async fn places(
     let document = instance.with_session(Method::GET, &path, session);
     let document = document.send_checked().await;
     let document = AssessmentTest::read(document.text()).expect("the document of the test");
-    let listed = read(instance, session, &format!("/v1/tests/{test}/questions")).await;
+    let listed = instance
+        .read(&format!("/v1/tests/{test}/questions"), session)
+        .await;
     assert_eq!(listed["version"], version);
     let listed = listed["parts"].as_array().expect("the test parts").iter();
     let listed = listed.flat_map(|part| part["sections"].as_array().expect("the sections"));
@@ -294,7 +294,7 @@ async fn pages_between_subtests(bank: (&Instance, &str), test: (&str, u32)) -> [
 
 /// The pages of instructions in the item bank that `session` reads.
 async fn pages(instance: &Instance, session: &str) -> Vec<String> {
-    let listed = read(instance, session, "/v1/content?kind=item").await;
+    let listed = instance.read("/v1/content?kind=item", session).await;
     let listed = listed["data"].as_array().expect("the items").iter();
     let pages = listed.filter(|item| item["title"] == "Petunjuk");
     let pages = pages.filter_map(|page| page["id"].as_str());
@@ -400,16 +400,9 @@ async fn what_does_not_give_the_points_asked_for_is_refused_by_its_place() {
     let planets = provatia_service_testing::content::files();
     let planets = imported_items(&instance, &session, &planets).await;
     let set = json!({ "title": "Ratios", "items": [{ "item": items[0] }, { "item": planets[0] }] });
-    let request = (Method::POST, "/v1/question-sets");
-    let set = send(
-        &instance,
-        &session,
-        request,
-        Some(&set),
-        StatusCode::CREATED,
-    )
-    .await;
-    let tests = async || read(&instance, &session, "/v1/content?kind=test").await["data"].clone();
+    let set = instance.post("/v1/question-sets", &session, &set).await;
+    let set = set.json_with(StatusCode::CREATED);
+    let tests = async || instance.read("/v1/content?kind=test", &session).await["data"].clone();
     let before = tests().await;
     let civil = "civil-service-basic-competence";
     let staged = "academic-english-in-stages";
@@ -518,7 +511,7 @@ async fn a_test_keeps_the_version_named_and_its_template_until_deleted_and_has_n
         assert!(shown.contains("The second."), "{shown}");
     }
     let id = test["id"].as_str().expect("an identifier");
-    let held = read(&instance, &session, &format!("/v1/tests/{id}")).await;
+    let held = instance.read(&format!("/v1/tests/{id}"), &session).await;
     assert_eq!(held["template"], template);
     assert_eq!(held, test);
 
@@ -530,22 +523,23 @@ async fn a_test_keeps_the_version_named_and_its_template_until_deleted_and_has_n
             "sections": [{ "title": "Tryout", "items": [{ "item": first["id"] }] }],
         }],
     });
-    for (method, path, body) in [
-        (Method::GET, "assembly", None),
-        (Method::GET, "assembly/items", None),
-        (Method::POST, "versions", Some(&assembly)),
+    let of_test = |path: &str| format!("/v1/tests/{id}/{path}");
+    for refused in [
+        instance.get(&of_test("assembly"), &session).await,
+        instance.get(&of_test("assembly/items"), &session).await,
+        instance
+            .post(&of_test("versions"), &session, &assembly)
+            .await,
     ] {
-        let request = (method, &*format!("/v1/tests/{id}/{path}"));
-        let refused = send(&instance, &session, request, body, StatusCode::CONFLICT).await;
-        assert_eq!(refused["code"], "test_not_assembled", "{path}");
+        let refused = refused.json_with(StatusCode::CONFLICT);
+        assert_eq!(refused["code"], "test_not_assembled");
     }
 
     // A preview would hold it.
     let other = made(&instance, &session, template, &stated).await;
     let other = other["id"].as_str().expect("an identifier");
     let deleted = instance
-        .with_session(Method::DELETE, &format!("/v1/content/{other}"), &session)
-        .send_checked()
+        .delete(&format!("/v1/content/{other}"), &session)
         .await;
     assert_eq!(
         deleted.status(),
@@ -626,7 +620,7 @@ async fn a_coordinators_examination_holds_the_cohort_scores_of_its_tests_templat
     assert_eq!(published.status(), StatusCode::OK, "{}", published.text());
 }
 
-/// platform/examinations#Examination of an imported test
+/// platform/cohort-scoring#Examination of an imported test
 /// platform/test-templates#Released at completion
 /// platform/test-templates#Other scores stated
 /// platform/test-templates#Scores that staff stated, and another test
@@ -640,11 +634,7 @@ async fn an_examination_of_a_template_states_other_cohort_scores_or_none_and_wai
         let mut members = examination_members(&test, &open_window());
         let given = given.as_object().expect("members").clone();
         members.as_object_mut().expect("members").extend(given);
-        instance
-            .with_session(Method::POST, "/v1/examinations", &session)
-            .json(&members)
-            .send_checked()
-            .await
+        instance.post("/v1/examinations", &session, &members).await
     };
     let files = scored_package(&[(1, "A")]);
     let imported: Value = import_package(&instance, &session, &files).await.json();

@@ -9,13 +9,12 @@ use std::time::Duration;
 use provatia_api::{new_secret, secret_digest, secret_owner};
 use sqlx::PgConnection;
 use time::OffsetDateTime;
-use uuid::Uuid;
 
 use crate::id::{EntryId, ExaminationId, OrganizationId, resource};
 use crate::queue::{self, Kind};
 
 /// How long an entry token lasts from its issue.
-pub const ENTRY_TOKEN_LIFETIME: Duration = Duration::from_hours(12);
+pub(crate) const ENTRY_TOKEN_LIFETIME: Duration = Duration::from_hours(12);
 
 provatia_api::named_values! {
     /// What an entry token is good for.
@@ -70,7 +69,6 @@ impl Standing {
     /// How the entry token ended, if it has. It authorises no request then,
     /// and is kept until it expires to say so to its browser, which may
     /// have asked nothing at that moment.
-    #[must_use]
     pub(crate) const fn end(self) -> Option<EntryTokenEnd> {
         match self {
             Self::Waiting | Self::Admitted | Self::Reading => None,
@@ -82,12 +80,13 @@ impl Standing {
 }
 
 /// An entry token, without its secret.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::FromRow)]
 pub struct EntryToken {
     /// The entry it was issued for.
-    pub entry: EntryId,
+    #[sqlx(rename = "entry_id")]
+    pub(crate) entry: EntryId,
     /// What it is good for.
-    pub standing: Standing,
+    pub(crate) standing: Standing,
 }
 
 /// Issues an entry token of `entry`, of the organisation `organization`,
@@ -107,10 +106,10 @@ pub async fn insert(
         "INSERT INTO entry_tokens (organization_id, secret_digest, entry_id, standing, expires_at)
          VALUES ($1, $2, $3, $4, now() + make_interval(secs => $5))",
     )
-    .bind(organization.uuid())
+    .bind(organization)
     .bind(secret_digest(&secret))
-    .bind(entry.uuid())
-    .bind(standing.name())
+    .bind(entry)
+    .bind(standing)
     .bind(ENTRY_TOKEN_LIFETIME.as_secs_f64())
     .execute(&mut *transaction)
     .await?;
@@ -124,47 +123,31 @@ pub async fn insert(
 /// # Errors
 ///
 /// Returns the database's error.
-///
-/// # Panics
-///
-/// Panics if the database holds a standing this release does not name,
-/// which its migrations' check refuses.
 pub async fn load(
     transaction: &mut PgConnection,
     secret: &str,
 ) -> Result<Option<EntryToken>, sqlx::Error> {
-    let token: Option<(Uuid, String)> = sqlx::query_as(
+    sqlx::query_as(
         "SELECT entry_id, standing FROM entry_tokens
          WHERE secret_digest = $1 AND expires_at > now()",
     )
     .bind(secret_digest(secret))
     .fetch_optional(transaction)
-    .await?;
-    Ok(token.map(|(entry, standing)| EntryToken {
-        entry: EntryId::from(entry),
-        standing: standing
-            .parse()
-            .expect("the database holds a standing of an entry token"),
-    }))
+    .await
 }
 
 /// Gives the entry token of each of `entries` with the standing `from`, if
 /// any, the standing `to`.
-///
-/// # Errors
-///
-/// Returns the database's error.
 pub(crate) async fn update_standing(
     transaction: &mut PgConnection,
     entries: &[EntryId],
     from: Standing,
     to: Standing,
 ) -> Result<(), sqlx::Error> {
-    let entries: Vec<Uuid> = entries.iter().map(|entry| entry.uuid()).collect();
     sqlx::query("UPDATE entry_tokens SET standing = $3 WHERE entry_id = ANY($1) AND standing = $2")
-        .bind(&entries)
-        .bind(from.name())
-        .bind(to.name())
+        .bind(entries)
+        .bind(from)
+        .bind(to)
         .execute(transaction)
         .await?;
     Ok(())
@@ -172,31 +155,22 @@ pub(crate) async fn update_standing(
 
 /// The entries of `examination`, of the organisation `transaction` acts
 /// for, that a browser may be following: those with an entry token.
-///
-/// # Errors
-///
-/// Returns the database's error.
 pub(crate) async fn list_followed(
     transaction: &mut PgConnection,
     examination: ExaminationId,
 ) -> Result<Vec<EntryId>, sqlx::Error> {
-    let entries: Vec<Uuid> = sqlx::query_scalar(
+    sqlx::query_scalar(
         "SELECT DISTINCT token.entry_id FROM entries AS entry
          JOIN entry_tokens AS token USING (organization_id, entry_id)
          WHERE entry.examination_id = $1",
     )
-    .bind(examination.uuid())
+    .bind(examination)
     .fetch_all(transaction)
-    .await?;
-    Ok(entries.into_iter().map(EntryId::from).collect())
+    .await
 }
 
 /// Deletes the expired entry tokens of the organisation `transaction` acts
 /// for.
-///
-/// # Errors
-///
-/// Returns the database's error.
 pub(crate) async fn delete_expired(transaction: &mut PgConnection) -> Result<(), sqlx::Error> {
     sqlx::query("DELETE FROM entry_tokens WHERE expires_at <= now()")
         .execute(transaction)
@@ -206,10 +180,6 @@ pub(crate) async fn delete_expired(transaction: &mut PgConnection) -> Result<(),
 
 /// When the first of the entry tokens of the organisation `transaction` acts
 /// for expires, or `None` when it has none.
-///
-/// # Errors
-///
-/// Returns the database's error.
 pub(crate) async fn load_first_expiry(
     transaction: &mut PgConnection,
 ) -> Result<Option<OffsetDateTime>, sqlx::Error> {
@@ -220,7 +190,6 @@ pub(crate) async fn load_first_expiry(
 
 /// The organisation the entry token `secret` names, if it is written as
 /// one is issued.
-#[must_use]
 pub(crate) fn organization_of(secret: &str) -> Option<OrganizationId> {
     secret_owner::<resource::Organization>(secret)
 }

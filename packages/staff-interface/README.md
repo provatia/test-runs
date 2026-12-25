@@ -4,9 +4,10 @@ The staff interface of the assessment platform: the single-page application in w
 
 ## Use
 
-With the assessment platform served locally as [Assessment platform](../../docs/platform.md#commands) describes, and its `PROVATIA_PLATFORM_PUBLIC_URL` set to `http://127.0.0.1:5173/`:
+With the [whole system served locally](../../README.md#run-the-whole-system-locally) by the first command, the second in another terminal:
 
 ```sh
+PROVATIA_PLATFORM_PUBLIC_URL=http://127.0.0.1:5173/ pnpm serve-local
 pnpm --filter @provatia/staff-interface serve
 ```
 

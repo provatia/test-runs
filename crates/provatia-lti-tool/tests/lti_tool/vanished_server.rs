@@ -5,10 +5,11 @@ use std::time::{Duration, Instant};
 
 use axum::http::StatusCode;
 use provatia_kernel_client::{AttemptId, EventPosition};
+use provatia_lti_tool::database::DATABASE;
+use provatia_lti_tool::score_publication;
 use provatia_lti_tool::score_publication::Unrecorded;
 use provatia_lti_tool::score_publication::queue::{self, ResultRevision};
 use provatia_lti_tool::state::ToolState;
-use provatia_lti_tool::{database, endpoints, score_publication};
 use provatia_lti_tool_testing::Installation;
 use provatia_service_testing::{
     FreezingProxy, LocalServer, LogCapture, end_waiting_connections, http_client, wait_for_locks,
@@ -58,7 +59,7 @@ async fn vanish(
 /// The state of `tool` on its database through a proxy, for a follower.
 async fn behind_a_proxy(tool: &Installation) -> (FreezingProxy, ToolState) {
     let (proxy, url) = FreezingProxy::before(tool.database.url()).await;
-    let pool = database::connect(&url).await.expect("the database");
+    let pool = DATABASE.open(&url).await.expect("the database");
     let state = ToolState::load(pool, tool.configuration.clone()).await;
     (proxy, state.expect("a signing key"))
 }
@@ -71,7 +72,7 @@ async fn within_a_minute(gone: Instant, mut holds: impl AsyncFnMut() -> bool) {
     }
 }
 
-/// lti/tool#Database server gone during requests
+/// services/operations#Database server gone during requests
 #[tokio::test]
 async fn requests_whose_server_is_gone_are_answered_and_leave_the_tool_its_connections() {
     let tool = Installation::start(KERNEL).await;
@@ -79,9 +80,9 @@ async fn requests_whose_server_is_gone_are_answered_and_leave_the_tool_its_conne
     let configuration = tool.configuration.clone();
     // The tool connects on the server's runtime, as `Installation` does.
     let served = LocalServer::start(async move {
-        let pool = database::connect(&url).await.expect("the database");
+        let pool = DATABASE.open(&url).await.expect("the database");
         let state = ToolState::load(pool, configuration).await;
-        endpoints::router(state.expect("a signing key"))
+        provatia_service::app(&state.expect("a signing key"))
     })
     .await;
     let key_set = served.url().join("jwks").expect("a path");
@@ -113,7 +114,7 @@ async fn requests_whose_server_is_gone_are_answered_and_leave_the_tool_its_conne
     }
 }
 
-/// lti/tool#Database server stopped during requests
+/// services/operations#Database server stopped during requests
 #[tokio::test]
 async fn a_request_whose_connection_the_server_ends_is_answered_and_the_next_is_served() {
     let tool = Installation::start(KERNEL).await;
@@ -138,16 +139,16 @@ async fn a_request_whose_connection_the_server_ends_is_answered_and_the_next_is_
     assert_eq!(next.status(), StatusCode::OK);
 }
 
-/// lti/tool#Request while the database server is gone
+/// services/operations#Request while the database server is gone
 #[tokio::test]
 async fn a_request_that_finds_no_server_is_answered_with_the_page_that_says_to_try_again() {
     let tool = Installation::start(KERNEL).await;
     let (proxy, url) = FreezingProxy::before(tool.database.url()).await;
     let configuration = tool.configuration.clone();
     let served = LocalServer::start(async move {
-        let pool = database::connect(&url).await.expect("the database");
+        let pool = DATABASE.open(&url).await.expect("the database");
         let state = ToolState::load(pool, configuration).await;
-        endpoints::router(state.expect("a signing key"))
+        provatia_service::app(&state.expect("a signing key"))
     })
     .await;
     proxy.freeze();
@@ -167,7 +168,7 @@ async fn a_request_that_finds_no_server_is_answered_with_the_page_that_says_to_t
     }
 }
 
-/// lti/tool#Database server gone while scores are followed
+/// lti/score-publication#Database server gone while scores are followed
 #[tokio::test]
 async fn a_follower_whose_server_is_gone_reads_the_event_log_again() {
     let logged = json!({

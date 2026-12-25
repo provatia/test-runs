@@ -16,6 +16,7 @@ use provatia_kernel_client::{
 };
 use serde::{Deserialize, Serialize};
 use sqlx::PgConnection;
+use sqlx::types::Json;
 use utoipa::ToSchema;
 
 use crate::examinations::held::QTI_CONTEXT;
@@ -25,70 +26,69 @@ use crate::kernel::REQUESTS_AT_ONCE;
 /// The outline of a test version.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
 #[schema(as = TestOutline)]
-pub struct Outline {
+pub(crate) struct Outline {
     /// The outcome variables the test declares at test level, in order.
-    pub outcomes: Vec<DeclaredOutcome>,
+    pub(crate) outcomes: Vec<DeclaredOutcome>,
     /// Its test parts, in order.
-    pub parts: Vec<OutlinedPart>,
+    pub(crate) parts: Vec<OutlinedPart>,
     /// Whether the test or an item of it declares a context variable that
     /// the staff interface has a field for: a single string, integer, float,
     /// boolean, or identifier, or several identifiers. `QTI_CONTEXT` does
     /// not count.
-    pub declares_context_variables: bool,
+    pub(crate) declares_context_variables: bool,
 }
 
 /// An outcome variable a test declares.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
-pub struct DeclaredOutcome {
+pub(crate) struct DeclaredOutcome {
     /// Its identifier.
-    pub identifier: String,
+    pub(crate) identifier: String,
     /// What the test says it means, its `interpretation`, when it does.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
-    pub label: Option<String>,
+    pub(crate) label: Option<String>,
     /// How many values it holds.
     #[schema(value_type = String)]
-    pub cardinality: Cardinality,
+    pub(crate) cardinality: Cardinality,
     /// The type of its values; absent for a record.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schema(value_type = Option<String>, required = false, nullable = false)]
-    pub base_type: Option<BaseType>,
+    pub(crate) base_type: Option<BaseType>,
     /// The greatest value it normally takes, when declared.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
-    pub maximum: Option<f64>,
+    pub(crate) maximum: Option<f64>,
 }
 
 /// A test part, with its sections.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
-pub struct OutlinedPart {
+pub(crate) struct OutlinedPart {
     /// Its QTI identifier.
-    pub identifier: String,
+    pub(crate) identifier: String,
     /// Its title, when it declares one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
-    pub title: Option<String>,
+    pub(crate) title: Option<String>,
     /// Its sections, those held by another section included, in document
     /// order.
-    pub sections: Vec<OutlinedSection>,
+    pub(crate) sections: Vec<OutlinedSection>,
 }
 
 /// A section of a test part.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
-pub struct OutlinedSection {
+pub(crate) struct OutlinedSection {
     /// Its QTI identifier.
-    pub identifier: String,
+    pub(crate) identifier: String,
     /// Its title.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
-    pub title: Option<String>,
+    pub(crate) title: Option<String>,
 }
 
 impl Outline {
     /// The outline of the test `described` describes, from its outcomes
     /// and its structure.
-    #[must_use]
-    pub fn of(described: &ContentDescription) -> Self {
+    pub(crate) fn of(described: &ContentDescription) -> Self {
         let outcomes = described
             .outcomes
             .iter()
@@ -154,19 +154,11 @@ fn has_field(variable: &ContextVariableDescription) -> bool {
 }
 
 /// A test, as the kernel identifies it, and the number of a version.
-pub type TestVersion = (TestId, u32);
+pub(crate) type TestVersion = (TestId, u32);
 
 /// The outline of each of `versions`, of `organization`, as the organisation
 /// `transaction` acts for keeps it; one not kept is left out.
-///
-/// # Errors
-///
-/// Returns the database's error.
-///
-/// # Panics
-///
-/// Panics if the database holds an outline this release does not read.
-pub async fn list(
+pub(crate) async fn list(
     transaction: &mut PgConnection,
     versions: &[TestVersion],
 ) -> Result<BTreeMap<TestVersion, Outline>, sqlx::Error> {
@@ -174,7 +166,7 @@ pub async fn list(
         .iter()
         .map(|(test, version)| (test.as_str(), i32::try_from(*version).unwrap_or(i32::MAX)))
         .unzip();
-    let rows: Vec<(String, i32, serde_json::Value)> = sqlx::query_as(
+    let rows: Vec<(String, i32, Json<Outline>)> = sqlx::query_as(
         "SELECT test_id, version, outline FROM test_outlines
          WHERE (test_id, version) IN (SELECT * FROM unnest($1::text[], $2::integer[]))",
     )
@@ -184,9 +176,8 @@ pub async fn list(
     .await?;
     Ok(rows
         .into_iter()
-        .map(|(test, version, outline)| {
+        .map(|(test, version, Json(outline))| {
             let version = u32::try_from(version).expect("a version is positive");
-            let outline = serde_json::from_value(outline).expect("the database holds an outline");
             ((TestId::from(test), version), outline)
         })
         .collect())
@@ -194,11 +185,7 @@ pub async fn list(
 
 /// Asks the kernel, with `client`, for the outline of each of `versions`:
 /// its description, [`REQUESTS_AT_ONCE`] at a time.
-///
-/// # Errors
-///
-/// Returns the kernel's refusal, or the failure of a request to it.
-pub async fn read(
+pub(crate) async fn read(
     client: &Client,
     versions: &[TestVersion],
 ) -> Result<Vec<(TestVersion, Outline)>, RequestError> {
@@ -217,22 +204,18 @@ async fn read_one(
     client: &Client,
     (test, version): (&TestId, u32),
 ) -> Result<(TestVersion, Outline), RequestError> {
-    let described = client.describe_test_version(test, version).await?;
+    let described = client.describe_content_version(test, version).await?;
     Ok(((test.clone(), version), Outline::of(&described)))
 }
 
 /// Keeps `outlines` for the organisation `organization`, which
 /// `transaction` acts for; one kept already stays as it is.
 ///
-/// # Errors
-///
-/// Returns the database's error.
-///
 /// # Panics
 ///
 /// Panics if an outline cannot be written as JSON, which none of finite
 /// numbers fails to be.
-pub async fn insert(
+pub(crate) async fn insert(
     transaction: &mut PgConnection,
     organization: OrganizationId,
     outlines: &[(TestVersion, Outline)],
@@ -257,7 +240,7 @@ pub async fn insert(
          SELECT $1, * FROM unnest($2::text[], $3::integer[], $4::jsonb[])
          ON CONFLICT DO NOTHING",
     )
-    .bind(organization.uuid())
+    .bind(organization)
     .bind(&tests)
     .bind(&versions)
     .bind(&kept)
@@ -268,11 +251,10 @@ pub async fn insert(
 
 /// Deletes the outlines of every version of `test`, which the kernel no
 /// longer holds.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn delete(transaction: &mut PgConnection, test: &ResourceId) -> Result<(), sqlx::Error> {
+pub(crate) async fn delete(
+    transaction: &mut PgConnection,
+    test: &ResourceId,
+) -> Result<(), sqlx::Error> {
     sqlx::query("DELETE FROM test_outlines WHERE test_id = $1")
         .bind(test.as_str())
         .execute(transaction)

@@ -14,6 +14,7 @@ use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
 use provatia_api::{InvalidField, Members, member};
+use provatia_authoring::questions::Question;
 use provatia_kernel_client::{
     AttemptQuery, AttemptState, CandidateId, CatEngineCredentials, Client, ContentKind,
     ContentQuery, CreateDelivery, Delivery, ItemToPlace, PlacedItem, ProblemCode, QtiValue,
@@ -21,17 +22,15 @@ use provatia_kernel_client::{
 };
 use provatia_qti::Identifier;
 use provatia_service::log;
-use provatia_service::sealing::SealingKeys;
 use serde::Serialize;
 use serde_json::json;
-use sqlx::{PgConnection, PgPool};
+use sqlx::PgConnection;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
 use super::cat_engines::EngineCredentials;
 use super::endpoints::version;
-use super::questions::documents::Question;
 use super::questions::endpoints as questions;
 use super::questions::requests::{self, ChangedQuestion, PreviewedQuestion};
 use super::questions::storing::store_module;
@@ -47,13 +46,9 @@ use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, authorize, change};
 use crate::api::kernel;
 use crate::api::path_id::PathId;
-use crate::api::problem::{
-    ApiError, ContentReadChangeProblems, KernelProblems, PreviewStartProblems, Problem,
-    ServiceProblems,
-};
-use crate::database::organization_transaction;
+use crate::api::problem::{ApiError, KernelProblems};
 use crate::id::{self, ItemId, OrganizationId, PreviewId};
-use crate::kernel::{Kernel, SETTLING_TIME, TenantError, deliveries_titled, unless_refused};
+use crate::kernel::{HeldIdentifier, SETTLING_TIME, Tenant, TenantError, deliveries_titled};
 use crate::queue::{self, Kind};
 use crate::records::AuditRecord;
 use crate::state::ApiState;
@@ -62,20 +57,20 @@ use crate::state::ApiState;
 /// than the 24 hours `specs/platform/item-bank` "Previews are removed"
 /// allows, which leaves the kernel the hour to remove the delivery's data
 /// before the test of one item goes. Chosen, not measured.
-pub const LIFETIME: time::Duration = time::Duration::hours(23);
+pub(crate) const LIFETIME: time::Duration = time::Duration::hours(23);
 
 /// A preview.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, sqlx::FromRow)]
 pub struct Preview {
     /// Its identifier.
-    pub id: PreviewId,
+    #[sqlx(rename = "preview_id")]
+    pub(crate) id: PreviewId,
     /// The test it takes a version of, or `None` for a preview of an item or
     /// of an unsaved question, which takes a test of its own of that one.
-    pub test: Option<TestId>,
+    #[sqlx(rename = "test_id", try_from = "HeldIdentifier")]
+    pub(crate) test: Option<TestId>,
     /// When it began.
-    pub started_at: OffsetDateTime,
-    /// When it was ended, if it was.
-    pub ended_at: Option<OffsetDateTime>,
+    pub(crate) started_at: OffsetDateTime,
 }
 
 /// The start of a preview's name, before its identifier.
@@ -85,39 +80,24 @@ impl Preview {
     /// The name of what the preview creates in the kernel: the QTI
     /// identifier of its test of one item and of its item, the title of its
     /// delivery, and the candidate identifier of its attempt.
-    #[must_use]
-    pub fn name(&self) -> String {
+    pub(crate) fn name(&self) -> String {
         format!("{NAME_PREFIX}{}", self.id)
     }
 }
 
 /// Whether `qti_identifier` is the name of a preview, and what bears it its
 /// test of one item or its item, which the item bank does not hold.
-#[must_use]
-pub fn is_name(qti_identifier: &str) -> bool {
+pub(crate) fn is_name(qti_identifier: &str) -> bool {
     qti_identifier
         .strip_prefix(NAME_PREFIX)
         .is_some_and(|id| id.parse::<PreviewId>().is_ok())
 }
 
-/// The columns of [`Row`], in its order.
+/// The columns of a [`Preview`].
 macro_rules! preview_columns {
     () => {
-        "preview_id, test_id, started_at, ended_at"
+        "preview_id, test_id, started_at"
     };
-}
-/// A preview as the database holds it.
-type Row = (Uuid, Option<String>, OffsetDateTime, Option<OffsetDateTime>);
-
-impl From<Row> for Preview {
-    fn from((id, test, started_at, ended_at): Row) -> Self {
-        Self {
-            id: PreviewId::from(id),
-            test: test.map(TestId::from),
-            started_at,
-            ended_at,
-        }
-    }
 }
 
 /// Records a preview, beginning now, of a version of `test`, or of an item
@@ -136,14 +116,13 @@ pub async fn insert(
         id: PreviewId::generate(),
         test,
         started_at: OffsetDateTime::now_utc(),
-        ended_at: None,
     };
     sqlx::query(
         "INSERT INTO previews (organization_id, preview_id, test_id, started_at)
          VALUES ($1, $2, $3, $4)",
     )
-    .bind(organization.uuid())
-    .bind(preview.id.uuid())
+    .bind(organization)
+    .bind(preview.id)
     .bind(preview.test.as_ref().map(TestId::as_str))
     .bind(preview.started_at)
     .execute(&mut *transaction)
@@ -154,59 +133,45 @@ pub async fn insert(
 
 /// The preview `preview`, of the organisation `transaction` acts for, if
 /// it has one.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn load(
+pub(crate) async fn load(
     transaction: &mut PgConnection,
     preview: PreviewId,
 ) -> Result<Option<Preview>, sqlx::Error> {
-    let row: Option<Row> = sqlx::query_as(concat!(
+    sqlx::query_as(concat!(
         "SELECT ",
         preview_columns!(),
         " FROM previews WHERE preview_id = $1"
     ))
-    .bind(preview.uuid())
+    .bind(preview)
     .fetch_optional(transaction)
-    .await?;
-    Ok(row.map(Preview::from))
+    .await
 }
 
 /// The previews of the organisation `transaction` acts for that are to be
 /// removed: those ended, and those that began at or before `began_by`.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn list(
+pub(crate) async fn list(
     transaction: &mut PgConnection,
     began_by: OffsetDateTime,
 ) -> Result<Vec<Preview>, sqlx::Error> {
-    let rows: Vec<Row> = sqlx::query_as(concat!(
+    sqlx::query_as(concat!(
         "SELECT ",
         preview_columns!(),
         " FROM previews WHERE ended_at IS NOT NULL OR started_at <= $1 ORDER BY started_at"
     ))
     .bind(began_by)
     .fetch_all(transaction)
-    .await?;
-    Ok(rows.into_iter().map(Preview::from).collect())
+    .await
 }
 
 /// Ends `preview`, and returns whether it was not ended before.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn update_ended(
+async fn update_ended(
     transaction: &mut PgConnection,
     preview: PreviewId,
 ) -> Result<bool, sqlx::Error> {
     let now = OffsetDateTime::now_utc();
     let ended =
         sqlx::query("UPDATE previews SET ended_at = $2 WHERE preview_id = $1 AND ended_at IS NULL")
-            .bind(preview.uuid())
+            .bind(preview)
             .bind(now)
             .execute(&mut *transaction)
             .await?;
@@ -216,11 +181,7 @@ pub async fn update_ended(
 
 /// When the first of the previews of the organisation `transaction` acts for
 /// is to be removed, or `None` when it has none.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn load_due(
+pub(crate) async fn load_due(
     transaction: &mut PgConnection,
 ) -> Result<Option<OffsetDateTime>, sqlx::Error> {
     sqlx::query_scalar(
@@ -232,67 +193,44 @@ pub async fn load_due(
 }
 
 /// Deletes `preview`, once the kernel holds nothing for it.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn delete(transaction: &mut PgConnection, preview: PreviewId) -> Result<(), sqlx::Error> {
+pub(crate) async fn delete(
+    transaction: &mut PgConnection,
+    preview: PreviewId,
+) -> Result<(), sqlx::Error> {
     sqlx::query("DELETE FROM previews WHERE preview_id = $1")
-        .bind(preview.uuid())
+        .bind(preview)
         .execute(transaction)
         .await?;
     Ok(())
 }
 
-/// Removes the previews of `organization` that [`list`] finds now, as
-/// [`remove`] does, with a client of its tenant from `kernel`, whose API
-/// credential opens with `key`. A removal the kernel refuses is logged and
-/// keeps no other preview from its own; the next run tries it again.
+/// Removes the previews of `tenant` that [`list`] finds now, as [`remove`]
+/// does.
 ///
 /// # Errors
 ///
-/// Returns the failure of the database, of the credential, or of the
-/// kernel itself, which would fail every removal.
-pub async fn remove_due(
-    pool: &PgPool,
-    kernel: &Kernel,
-    key: &SealingKeys,
-    organization: OrganizationId,
-) -> Result<(), TenantError> {
-    let mut transaction = organization_transaction(pool, organization).await?;
-    let due = list(&mut transaction, OffsetDateTime::now_utc() - LIFETIME).await?;
-    transaction.commit().await?;
-    if due.is_empty() {
-        return Ok(());
-    }
-    let client = kernel.client(pool, key, organization).await?;
-    for preview in &due {
-        let done = remove(pool, &client, organization, preview).await;
-        unless_refused(
-            done,
-            "a preview was not removed, which the next run tries again",
-            ("preview", json!(preview.id.to_string())),
-        )?;
-    }
-    Ok(())
+/// As [`Tenant::each`].
+pub(crate) async fn remove_due(tenant: &Tenant) -> Result<(), TenantError> {
+    let ended_by = OffsetDateTime::now_utc() - LIFETIME;
+    let due = tenant
+        .read(async |transaction| list(transaction, ended_by).await)
+        .await?;
+    let named = |preview: &Preview| preview.id.to_string();
+    tenant.each(Kind::Previews, due, named, remove).await
 }
 
-/// Removes what the kernel holds for `preview`, of `organization`, with
-/// `client`: terminates the open attempts of its delivery and deletes the
-/// delivery, and deletes its test of one item, and then its item, once the
-/// kernel has removed the delivery's data, which refers to them, on a later
-/// call. The preview is deleted once nothing is left and no request that started it is still
-/// at work, [`SETTLING_TIME`] after it began. Each step is repeated safely.
+/// Removes what the kernel holds for `preview`, of `tenant`: terminates the
+/// open attempts of its delivery and deletes the delivery, and deletes its
+/// test of one item, and then its item, once the kernel has removed the
+/// delivery's data, which refers to them, on a later call. The preview is
+/// deleted once nothing is left and no request that started it is still at
+/// work, [`SETTLING_TIME`] after it began. Each step is repeated safely.
 ///
 /// # Errors
 ///
 /// Returns the failure of the database or of the kernel.
-pub async fn remove(
-    pool: &PgPool,
-    client: &Client,
-    organization: OrganizationId,
-    preview: &Preview,
-) -> Result<(), TenantError> {
+pub(crate) async fn remove(tenant: &Tenant, preview: &Preview) -> Result<(), TenantError> {
+    let client = tenant.client().await?;
     let test_of_one_item = match preview.test {
         Some(_) => None,
         None => created(client, preview, ContentKind::Test).await?,
@@ -309,19 +247,19 @@ pub async fn remove(
     // The kernel removes the delivery's data in the background, and refuses
     // the test until it has.
     if let Some(test) = &test_of_one_item
-        && !deleted(client, ContentKind::Test, test).await?
+        && !deleted(client, test).await?
     {
         return Ok(());
     }
     // Looked for after the test, which a request creates after it.
     if preview.test.is_none()
         && let Some(item) = created(client, preview, ContentKind::Item).await?
-        && !deleted(client, ContentKind::Item, &item).await?
+        && !deleted(client, &item).await?
     {
         return Ok(());
     }
     if preview.started_at + SETTLING_TIME <= OffsetDateTime::now_utc() {
-        let mut transaction = organization_transaction(pool, organization).await?;
+        let mut transaction = tenant.begin().await?;
         delete(&mut transaction, preview.id).await?;
         transaction.commit().await?;
     }
@@ -346,14 +284,10 @@ async fn created(
     Ok(page.data.into_iter().next().map(|content| content.id))
 }
 
-/// Deletes `content` of `kind`, and returns whether the kernel holds it no
-/// more, which it does while something refers to it.
-async fn deleted(
-    client: &Client,
-    kind: ContentKind,
-    content: &ResourceId,
-) -> Result<bool, RequestError> {
-    match client.delete_content(kind, content).await {
+/// Deletes `content`, and returns whether the kernel holds it no more, which
+/// it does while something refers to it.
+async fn deleted(client: &Client, content: &ResourceId) -> Result<bool, RequestError> {
+    match client.delete_content(content).await {
         Ok(()) => Ok(true),
         Err(error) if error.is_refused_with(&ProblemCode::NotFound) => Ok(true),
         Err(error) if error.is_refused_with(&ProblemCode::ContentInUse) => Ok(false),
@@ -405,7 +339,7 @@ enum Subject {
 
 /// A request to start a preview.
 #[derive(Debug)]
-pub(crate) struct StartPreview {
+struct StartPreview {
     /// What the preview takes.
     previewed: Previewed,
     /// The environment identifier the attempt's items read.
@@ -511,14 +445,11 @@ impl fmt::Debug for PreviewAccess {
     request_body(content = Object, content_type = "application/json", description = "`test` and `test_version`, or `item` and `version`, or `question`, as `POST /questions` takes it, or with the `item` it is a change of, as `POST /questions/{item}/versions` does; and optionally `environment_identifier`, `context_values`, and `cat_engine_credentials`, as a delivery and an attempt of the kernel take them"),
     responses(
         (status = 201, description = "The preview, and its attempt's access", body = PreviewAccess),
-        (status = 400, description = "The body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        PreviewStartProblems,
-        (status = 404, description = "No item of the item bank has the identifier that a change of a question names, or it has no version of the number it changes: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The version that a change of a question names holds what a question does not, which `errors` names: `question_not_editable`", body = Problem, content_type = "application/problem+json"),
-        (status = 413, description = "The body is longer than 2 MiB: `body_too_large`", body = Problem, content_type = "application/problem+json"),
-        (status = 415, description = "The body is not `application/json`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The body is invalid, names a version the item bank lacks, a context the kernel refuses, or lacks the credentials of a CAT engine: `invalid_request`; the kernel refused the document of the question: `invalid_content`; the test uses a feature the kernel does not deliver: `content_not_deliverable`; a CAT engine is at an address the kernel does not call: `cat_engine_refused`; or its item pool differs from the section's: `item_pool_mismatch`", body = Problem, content_type = "application/problem+json"),
-        (status = 502, description = "A CAT engine could not be reached, or did not accept a call; the request may be repeated: `cat_engine_failed`", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = "the staff session or the platform credential lacks `content:read`, or, to preview a question, `content:write`: `missing_scope`"),
+        (status = 404, description = "No item of the item bank has the identifier that a change of a question names, or it has no version of the number it changes: `not_found`"),
+        (status = 409, description = "The version that a change of a question names holds what a question does not, which `errors` names: `question_not_editable`"),
+        (status = 422, description = "The body is invalid, names a version the item bank lacks, a context the kernel refuses, or lacks the credentials of a CAT engine: `invalid_request`; the kernel refused the document of the question: `invalid_content`; the test uses a feature the kernel does not deliver: `content_not_deliverable`; a CAT engine is at an address the kernel does not call: `cat_engine_refused`; or its item pool differs from the section's: `item_pool_mismatch`"),
+        (status = 502, description = "A CAT engine could not be reached, or did not accept a call; the request may be repeated: `cat_engine_failed`"),
         KernelProblems,
     ),
     security(("staff_session" = ["content:read"]), ("platform_credential" = ["content:read"])),
@@ -560,7 +491,7 @@ pub(crate) async fn start(
     .await?;
     let started = take(&state, &client, &preview, &request, subject).await;
     if started.is_err() {
-        end_at_once(&state, &client, organization, preview.id).await;
+        end_at_once(&state.tenant(organization), preview.id).await;
     }
     Ok((StatusCode::CREATED, Json(started?)))
 }
@@ -577,10 +508,6 @@ pub(crate) async fn start(
     params(("preview" = PreviewId, Path, description = "The preview")),
     responses(
         (status = 204, description = "The preview is ended"),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ContentReadChangeProblems,
-        (status = 404, description = "No preview of the organisation has the identifier: `not_found`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
     ),
     security(("staff_session" = ["content:read"]), ("platform_credential" = ["content:read"])),
 )]
@@ -590,7 +517,8 @@ pub(crate) async fn end(
     PathId(preview): PathId<PreviewId>,
 ) -> Result<StatusCode, ApiError> {
     let organization = authenticated.organization();
-    let client = change(
+    let tenant = state.tenant(organization);
+    let opens = change(
         &state.database,
         organization,
         authenticated.actor(),
@@ -600,18 +528,16 @@ pub(crate) async fn end(
                 .await?
                 .ok_or_else(|| ApiError::not_found(format!("no preview is {preview}")))?;
             let ended = update_ended(transaction, preview).await?;
-            // A credential that does not open leaves the preview to the
-            // queue, which removes it as it removes one left open.
-            let client = kernel::client_in(&state, transaction, organization)
-                .await
-                .ok();
+            // A credential that does not open leaves the preview to the queue,
+            // which removes it as it removes one left open.
+            let opens = tenant.client_in(transaction).await.is_ok();
             let record = AuditRecord::new("preview.end", &preview);
-            Ok(Changed::recorded_if(ended, client, record))
+            Ok(Changed::recorded_if(ended, opens, record))
         },
     )
     .await?;
-    if let Some(client) = client {
-        end_at_once(&state, &client, organization, preview).await;
+    if opens {
+        end_at_once(&tenant, preview).await;
     }
     Ok(StatusCode::NO_CONTENT)
 }
@@ -742,11 +668,11 @@ async fn take(
                 .map_err(|error| refusal(&error))?;
             let document = question.document(&identifier);
             let item = client
-                .create_content(ContentKind::Item, (&root, &path), document, &key("item"))
+                .create_content((&root, &path), document, &key("item"))
                 .await
                 .map_err(|error| refusal(&error))?;
             let placed = PlacedItem {
-                item: item.id.as_str().to_owned().into(),
+                item: item.id,
                 version: item.version,
                 path,
             };
@@ -762,7 +688,7 @@ async fn take(
         None,
     );
     let created = client
-        .create_test(&root, &format!("{name}-test.xml"), document, &key("test"))
+        .create_content((&root, &format!("{name}-test.xml")), document, &key("test"))
         .await
         .map_err(|error| kernel::failure(&error))?;
     let version = (&created.id, created.version);
@@ -829,22 +755,16 @@ async fn attempt(
     })
 }
 
-/// Ends `preview`, of `organization`, and removes what the kernel holds for
-/// it with `client`; what is left, or a failure, which is logged, leaves
-/// the rest to the queue.
-async fn end_at_once(
-    state: &ApiState,
-    client: &Client,
-    organization: OrganizationId,
-    preview: PreviewId,
-) {
+/// Ends `preview`, of `tenant`, and removes what the kernel holds for it; what
+/// is left, or a failure, which is logged, leaves the rest to the queue.
+async fn end_at_once(tenant: &Tenant, preview: PreviewId) {
     let removed = async {
-        let mut transaction = organization_transaction(state.pool(), organization).await?;
+        let mut transaction = tenant.begin().await?;
         update_ended(&mut transaction, preview).await?;
         let ended = load(&mut transaction, preview).await?;
         transaction.commit().await?;
         match ended {
-            Some(ended) => remove(state.pool(), client, organization, &ended).await,
+            Some(ended) => remove(tenant, &ended).await,
             None => Ok(()),
         }
     }

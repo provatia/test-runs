@@ -307,7 +307,7 @@ async fn a_test_takes_the_items_another_test_holds_without_reading_them() {
         .replace(r#"identifier="planets""#, r#"identifier="planets-again""#);
     let created = tenant
         .client
-        .post_document("/v1/tests", root, "again.xml", &document, None)
+        .create_content(root, "again.xml", &document, None)
         .await;
     assert_eq!(created.status, StatusCode::CREATED, "{}", created.text());
     let again = created.json()["id"]

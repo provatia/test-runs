@@ -5,7 +5,7 @@
 use provatia_platform::access::Role;
 use provatia_platform::id::{ExaminationId, OrganizationId};
 use reqwest::{Method, StatusCode};
-use serde_json::{Value, json};
+use serde_json::Value;
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
@@ -222,12 +222,7 @@ async fn a_code_is_released_from_30_minutes_before_the_opening_until_the_close()
 #[tokio::test]
 async fn a_coordinator_releases_the_code_and_admits_but_reads_no_results() {
     let released = Released::open().await;
-    let entered = released
-        .instance
-        .request(Method::POST, "/v1/entry")
-        .json(&json!({ "access_code": released.codes[0] }))
-        .send_checked()
-        .await;
+    let entered = released.instance.enter(&released.codes[0]).await;
     assert_eq!(entered.status(), StatusCode::CREATED);
 
     let release = released
@@ -235,21 +230,18 @@ async fn a_coordinator_releases_the_code_and_admits_but_reads_no_results() {
         .await;
     let admitted = released
         .instance
-        .with_session(
-            Method::POST,
+        .post(
             &format!("/v1/examinations/{}/admission", released.examination),
             &released.coordinator,
+            None,
         )
-        .send_checked()
         .await;
     let results = released
         .instance
-        .with_session(
-            Method::GET,
+        .get(
             &format!("/v1/examinations/{}/results", released.examination),
             &released.coordinator,
         )
-        .send_checked()
         .await;
 
     assert_eq!(release.status(), StatusCode::OK);
@@ -263,7 +255,7 @@ async fn a_coordinator_releases_the_code_and_admits_but_reads_no_results() {
     );
 }
 
-/// platform/operations#Copy of the database
+/// services/secrets#Copy of the database
 #[tokio::test]
 async fn no_row_holds_a_start_code_secret_that_can_be_read() {
     let released = Released::open().await;

@@ -4,6 +4,7 @@
 
 use std::iter;
 
+use provatia_authoring::references::{item_ref, section_ref, unused};
 use provatia_kernel_client::PlacedItem;
 use provatia_qti::content::{
     CommonAttributes, DefinedRubricUse, FlowStatic, RubricUse, TestRubricBlock,
@@ -13,26 +14,25 @@ use provatia_qti::expression::{
     Variable, VariadicOperator,
 };
 use provatia_qti::{
-    AssessmentItemRef, AssessmentSection, AssessmentSectionRef, AssessmentTest, BaseType,
-    BaseValue, Cardinality, Controls, Identifier, Identifiers, ItemSessionControl, Lexical,
-    Location, NumberOrVariable, Ordering, OutcomeDeclaration, OutcomeProcessing, OutcomeRule,
-    SectionAssembly, SectionMember, Selection, SetValue, SubmissionMode, TestPart, TestPartSection,
-    TimeLimits, View, Views, decimal,
+    AssessmentSection, AssessmentTest, BaseType, BaseValue, Cardinality, Controls, Identifier,
+    Identifiers, ItemSessionControl, Lexical, Location, NumberOrVariable, Ordering,
+    OutcomeDeclaration, OutcomeProcessing, OutcomeRule, SectionAssembly, SectionMember, Selection,
+    SetValue, SubmissionMode, TestPart, TestPartSection, TimeLimits, View, Views, decimal,
 };
 use reqwest::Url;
 
 use super::{
     Assembly, AssemblyPart, AssemblySection, ExplanationsShown, NavigationMode, PartSection, Rules,
-    ScoreScale, ShownEach, unused,
+    ScoreScale, ShownEach,
 };
 use crate::content::question_sets::{self, StoredSet};
 
 /// The identifier of the outcome a test sums its items' scores in, and of
 /// the outcome of each item it sums.
-pub const SCORE: &str = "SCORE";
+pub(crate) const SCORE: &str = "SCORE";
 
 /// The identifier of the outcome that says whether a candidate passed.
-pub const PASS: &str = "PASS";
+pub(crate) const PASS: &str = "PASS";
 
 /// The most that a score out of 100 reaches.
 const FULL_SCORE: f64 = 100.0;
@@ -41,9 +41,9 @@ const FULL_SCORE: f64 = 100.0;
 #[derive(Debug)]
 pub struct PlacedSet {
     /// The path of its section in the root.
-    pub path: String,
+    pub(crate) path: String,
     /// The version placed.
-    pub stored: StoredSet,
+    pub(crate) stored: StoredSet,
 }
 
 /// How many items each section of `assembly` has, and how many of them each
@@ -73,9 +73,9 @@ pub(super) fn extents(
 #[derive(Debug)]
 pub struct Maxima {
     /// The test's.
-    pub test: Option<f64>,
+    pub(crate) test: Option<f64>,
     /// Each test part's, in order, with those of its sections.
-    pub parts: Vec<(Option<f64>, Vec<Option<f64>>)>,
+    pub(crate) parts: Vec<(Option<f64>, Vec<Option<f64>>)>,
 }
 
 impl Maxima {
@@ -189,8 +189,7 @@ impl TopicScores {
     }
 
     /// How many scores they are.
-    #[must_use]
-    pub fn count(&self) -> usize {
+    pub(crate) fn count(&self) -> usize {
         self.topics.len() + usize::from(self.without_topic.is_some())
     }
 
@@ -291,7 +290,7 @@ pub fn document(
                 let identifier = Identifier::try_from(unused("I", &mut used))
                     .expect("a letter and a number are a QTI identifier");
                 let category = topic.map(|topic| categories[topic][0].clone());
-                item_ref(identifier, &placed.path, category)
+                item_ref(identifier, href(&placed.path), category)
             });
             let members = members.collect();
             let identifier = identified(stated.qti_identifier.as_deref());
@@ -306,7 +305,7 @@ pub fn document(
                 }
             }
             let identifier = identified(stated.qti_identifier.as_deref());
-            TestPartSection::SectionRef(section_ref(identifier, &set.path))
+            TestPartSection::SectionRef(section_ref(identifier, href(&set.path)))
         }
     };
     let parts = assembly
@@ -666,41 +665,6 @@ pub(in crate::content) fn section(
         },
         rubric_blocks: instructions(stated.instructions.as_deref()),
         members,
-        location: Location::NOWHERE,
-    }
-}
-
-/// The reference `identifier` of a section to the item at `path` of its root,
-/// of the category `category`, if any.
-pub(in crate::content) fn item_ref(
-    identifier: Identifier,
-    path: &str,
-    category: Option<Identifier>,
-) -> SectionMember {
-    SectionMember::ItemRef(Box::new(AssessmentItemRef {
-        identifier,
-        required: None,
-        fixed: None,
-        class: None,
-        href: href(path),
-        category: category.map(|category| Identifiers(vec![category])),
-        extensions: Vec::new(),
-        controls: controls(None),
-        variable_mappings: Vec::new(),
-        weights: Vec::new(),
-        template_defaults: Vec::new(),
-        location: Location::NOWHERE,
-    }))
-}
-
-/// The reference `identifier` of a test to the section of a question set at
-/// `path` of its root.
-pub(in crate::content) fn section_ref(identifier: Identifier, path: &str) -> AssessmentSectionRef {
-    AssessmentSectionRef {
-        identifier,
-        class: None,
-        href: href(path),
-        extensions: Vec::new(),
         location: Location::NOWHERE,
     }
 }

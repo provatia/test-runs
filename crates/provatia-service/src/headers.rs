@@ -9,7 +9,7 @@ use tower_http::set_header::SetResponseHeaderLayer;
 /// subdomains, as OWASP ASVS 5.0.0 requirement 3.4.1 asks at level 2. A
 /// browser keeps it only from a response it received over HTTPS (RFC 6797,
 /// section 8.1), so a service published over HTTPS, behind the proxy of
-/// docs/kernel.md "In front of the services", is reached over HTTPS alone,
+/// docs/installing.md "In front of the services", is reached over HTTPS alone,
 /// and one reached over HTTP, such as on a developer's computer, is not
 /// affected.
 const STRICT_TRANSPORT: HeaderValue =
@@ -21,7 +21,7 @@ const STRICT_TRANSPORT: HeaderValue =
 /// other; and, unless it states another, `Referrer-Policy: same-origin`
 /// (requirement 3.4.5), so that a browser tells no other site its address,
 /// which may hold a grant or the number of a score report.
-pub fn with_security_headers<S: Clone + Send + Sync + 'static>(router: Router<S>) -> Router<S> {
+pub(crate) fn with_security_headers(router: Router) -> Router {
     router
         .layer(SetResponseHeaderLayer::overriding(
             header::STRICT_TRANSPORT_SECURITY,

@@ -6,8 +6,8 @@ use provatia_qti::{AssessmentItem, AssessmentTest, Feature};
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 
-use crate::support::Tenant;
 use crate::support::documents::{item, item_ref, section, section_ref, stimulus, test};
+use crate::support::{Tenant, TenantClient};
 
 /// The feature identifiers `features` lists, as the API writes them.
 fn tokens(features: impl IntoIterator<Item = Feature>) -> Value {
@@ -25,15 +25,10 @@ fn text_entry_item(identifier: &str) -> String {
     )
 }
 
-/// The description of version 1 of the content object of the
-/// representation `object`, at `collection`.
-async fn description_of(tenant: &Tenant, collection: &str, object: &Value) -> Value {
-    let id = object["id"]
-        .as_str()
-        .expect("a content object has an identifier");
-    let response = tenant
-        .client
-        .get(&format!("{collection}/{id}/versions/1/description"))
+/// The description of version 1 of the content object `id`.
+async fn description_of(client: &TenantClient, id: &str) -> Value {
+    let response = client
+        .get(&format!("/v1/content/{id}/versions/1/description"))
         .await;
     assert_eq!(response.status, StatusCode::OK);
     response.json()
@@ -53,7 +48,7 @@ async fn the_planets_tests_description_lists_its_outcomes_with_their_ranges() {
         .as_str()
         .expect("the import holds a test");
     let description = client
-        .get(&format!("/v1/tests/{test}/versions/1/description"))
+        .get(&format!("/v1/content/{test}/versions/1/description"))
         .await;
     assert_eq!(description.status, StatusCode::OK);
     let planets_test = String::from_utf8(provatia_service_testing::content::file("test.xml"))
@@ -99,7 +94,7 @@ async fn the_planets_tests_description_lists_its_outcomes_with_their_ranges() {
         .as_str()
         .expect("the import holds an item");
     let description = client
-        .get(&format!("/v1/items/{item}/versions/1/description"))
+        .get(&format!("/v1/content/{item}/versions/1/description"))
         .await
         .json();
     assert_eq!(description["kind"], "item");
@@ -127,9 +122,7 @@ async fn a_tests_structure_gives_its_time_limits_titles_and_how_many_items_are_p
     );
     let page = q1.replace("\"10\"", "\"0\"").replace("q1", "page");
     for (path, item) in [("items/q1.xml", &q1), ("items/page.xml", &page)] {
-        let created = client
-            .post_document("/v1/items", &root, path, item, None)
-            .await;
+        let created = client.create_content(&root, path, item, None).await;
         assert_eq!(created.status, StatusCode::CREATED, "{}", created.text());
     }
     let references = format!(
@@ -148,12 +141,9 @@ async fn a_tests_structure_gives_its_time_limits_titles_and_how_many_items_are_p
             r#" identifier="P1""#,
             r#" identifier="P1" title="Astronomy""#,
         );
-    let created = client
-        .post_document("/v1/tests", &root, "test.xml", &timed, None)
-        .await;
-    assert_eq!(created.status, StatusCode::CREATED, "{}", created.text());
+    let created = client.create_content(&root, "test.xml", &timed, None).await;
 
-    let description = description_of(&tenant, "/v1/tests", &created.json()).await;
+    let description = description_of(client, &created.created_id()).await;
 
     assert_eq!(
         description["questions"],
@@ -193,7 +183,7 @@ async fn a_tool_reads_a_tests_score_range_from_its_description() {
         .as_str()
         .expect("the import holds a test");
     let description = client
-        .get(&format!("/v1/tests/{test}/versions/1/description"))
+        .get(&format!("/v1/content/{test}/versions/1/description"))
         .await
         .json();
     let score = &description["outcomes"][0];
@@ -213,11 +203,10 @@ async fn an_outcome_scored_by_a_person_is_described_as_scored_externally() {
         r#"<qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" external-scored="human" normal-minimum="1" normal-maximum="5" view="candidate scorer" interpretation="Points for the essay"/>"#,
     );
     let created = client
-        .post_document("/v1/items", &root, "items/essay.xml", &essay, None)
+        .create_content(&root, "items/essay.xml", &essay, None)
         .await;
-    assert_eq!(created.status, StatusCode::CREATED, "{}", created.text());
 
-    let description = description_of(&tenant, "/v1/items", &created.json()).await;
+    let description = description_of(client, &created.created_id()).await;
 
     assert_eq!(
         description["outcomes"][0],
@@ -259,23 +248,16 @@ async fn a_test_versions_description_lists_the_items_it_pins_and_their_interacti
   <qti-response-declaration"#,
     );
     let documents = [
-        ("/v1/items", "items/q1.xml", item("q1", "Red planet", None)),
-        ("/v1/items", "items/q2.xml", subjects),
-        ("/v1/sections", "sections/further.xml", further),
-        ("/v1/tests", "test.xml", planets),
+        ("items/q1.xml", item("q1", "Red planet", None)),
+        ("items/q2.xml", subjects),
+        ("sections/further.xml", further),
+        ("test.xml", planets),
     ];
-    let mut created = Vec::new();
-    for (collection, path, document) in documents {
-        let response = client
-            .post_document(collection, &root, path, &document, None)
-            .await;
-        assert_eq!(response.status, StatusCode::CREATED, "{}", response.text());
-        created.push(response.json());
-    }
+    let created = client.create_each(&root, documents).await;
     let adaptive_sections =
         json!([{ "identifier": "further", "engine": "https://cat.example.org/engine" }]);
 
-    let description = description_of(&tenant, "/v1/tests", &created[3]).await;
+    let description = description_of(client, &created[3]).await;
     assert_eq!(
         (
             &description["kind"],
@@ -317,7 +299,7 @@ async fn a_test_versions_description_lists_the_items_it_pins_and_their_interacti
     );
     // Each item is named by its own identifier, and not by its reference's.
     assert_eq!(description["items"], json!(["q1", "q2"]));
-    let description = description_of(&tenant, "/v1/sections", &created[2]).await;
+    let description = description_of(client, &created[2]).await;
     assert_eq!(
         (
             &description["kind"],
@@ -351,9 +333,9 @@ async fn a_description_lists_the_features_extensions_and_misfit_rules_of_its_doc
 </qti-assessment-item>
 "#;
     let response = client
-        .post_document("/v1/items", &root, "items/orbit.xml", orbit, None)
+        .create_content(&root, "items/orbit.xml", orbit, None)
         .await;
-    let description = description_of(&tenant, "/v1/items", &response.json()).await;
+    let description = description_of(client, &response.created_id()).await;
     let features = AssessmentItem::read(orbit)
         .expect("the item reads")
         .conformance_features();
@@ -375,15 +357,14 @@ async fn a_description_lists_the_features_extensions_and_misfit_rules_of_its_doc
     );
 
     let response = client
-        .post_document(
-            "/v1/stimuli",
+        .create_content(
             &root,
             "stimuli/passage.xml",
             &stimulus("passage", "The red planet"),
             None,
         )
         .await;
-    let description = description_of(&tenant, "/v1/stimuli", &response.json()).await;
+    let description = description_of(client, &response.created_id()).await;
     assert_eq!(
         (
             &description["kind"],

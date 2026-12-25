@@ -11,10 +11,10 @@ use serde_json::{Value, json};
 use time::format_description::well_known::Rfc3339;
 use time::{OffsetDateTime, UtcOffset};
 
-use crate::instance::{Answer, SendChecked};
+use crate::instance::Answer;
 use crate::support::{
-    Published, examination_members, import_package, left, numbered_package, open_window, send,
-    signed_in, taken_attempt, with_test_parts,
+    Published, examination_members, import_package, left, numbered_package, open_window, signed_in,
+    taken_attempt, with_test_parts,
 };
 
 /// The offset of Western Indonesian Time, in which the times of SIMAK UI
@@ -117,7 +117,7 @@ async fn observed(published: &Published, unit: &str) -> Vec<f64> {
         .collect()
 }
 
-/// platform/examinations#Subtests of SIMAK UI
+/// platform/attempt-settings#Subtests of SIMAK UI
 /// platform/examinations#Rules of an examination given to the delivery
 #[tokio::test]
 async fn a_candidate_admitted_after_the_first_part_closed_begins_in_the_next() {
@@ -141,7 +141,7 @@ async fn a_candidate_admitted_after_the_first_part_closed_begins_in_the_next() {
     );
 }
 
-/// platform/examinations#Schedule changed after a start
+/// platform/attempt-settings#Schedule changed after a start
 #[tokio::test]
 async fn the_schedule_of_an_examination_an_attempt_of_which_started_does_not_change() {
     let given = schedule(-1, 30, 60);
@@ -158,7 +158,7 @@ async fn the_schedule_of_an_examination_an_attempt_of_which_started_does_not_cha
     assert_eq!(delivery_schedule(&published).await, Some(delivered(&given)));
 }
 
-/// platform/examinations#Schedule of a part the test does not hold
+/// platform/attempt-settings#Schedule of a part the test does not hold
 #[tokio::test]
 async fn a_schedule_of_a_part_the_test_does_not_hold_is_refused_naming_it() {
     let (instance, session, _) = signed_in(&[Role::Author, Role::Invigilator]).await;
@@ -169,11 +169,7 @@ async fn a_schedule_of_a_part_the_test_does_not_hold_is_refused_naming_it() {
     let mut physics = schedule(0, 30, 60);
     physics[0]["test_part"] = json!("physics");
     members["part_schedule"] = physics.clone();
-    let created = instance
-        .with_session(Method::POST, "/v1/examinations", &session)
-        .json(&members)
-        .send_checked()
-        .await;
+    let created = instance.post("/v1/examinations", &session, &members).await;
     let fields = |answer: &Answer| {
         assert_eq!(
             answer.status(),
@@ -194,14 +190,10 @@ async fn a_schedule_of_a_part_the_test_does_not_hold_is_refused_naming_it() {
         .as_object_mut()
         .expect("the members")
         .remove("part_schedule");
-    let draft = send(
-        &instance,
-        &session,
-        (Method::POST, "/v1/examinations"),
-        Some(&members),
-        StatusCode::CREATED,
-    )
-    .await;
+    let draft = instance
+        .post("/v1/examinations", &session, &members)
+        .await
+        .json_with(StatusCode::CREATED);
     let changed = instance
         .patch(
             &format!("/v1/examinations/{}", draft["id"].as_str().expect("an id")),
@@ -279,13 +271,11 @@ async fn time_granted_in_a_scheduled_part_closes_it_later_by_the_time() {
 
     let granted = published
         .instance
-        .with_session(
-            Method::POST,
+        .post(
             &format!("/v1/examinations/{}/time", published.examination),
             &published.session,
+            &json!({ "seconds": 300, "unit": "math" }),
         )
-        .json(&json!({ "seconds": 300, "unit": "math" }))
-        .send_checked()
         .await;
 
     assert_eq!(

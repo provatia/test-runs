@@ -22,7 +22,7 @@ For a test with adaptive sections, the kernel SHALL require, when the delivery i
 - **THEN** the delivery names its engines and contains no credential
 
 ### Requirement: CAT engine credentials at rest
-The kernel SHALL store CAT engine credentials only encrypted, under the key of `PROVATIA_CAT_CREDENTIAL_KEY`, 32 bytes written in hexadecimal, and SHALL refuse with the code `content_not_deliverable` a delivery of a test with adaptive sections while it has no key.
+The kernel SHALL store CAT engine credentials only encrypted, under the key of `PROVATIA_CAT_CREDENTIAL_KEY`, 32 bytes written in base64, and SHALL refuse with the code `content_not_deliverable` a delivery of a test with adaptive sections while it has no key.
 
 #### Scenario: Copy of the database with CAT engine credentials
 - **WHEN** someone holds a copy of a database with a delivery that was created with CAT engine credentials
@@ -31,17 +31,6 @@ The kernel SHALL store CAT engine credentials only encrypted, under the key of `
 #### Scenario: Adaptive test without a key
 - **WHEN** a client creates a delivery of a test with an adaptive section on a kernel whose `PROVATIA_CAT_CREDENTIAL_KEY` is not set
 - **THEN** the kernel refuses, saying that it holds no key, and creates no section on the engine
-
-### Requirement: Replacement of the credential key
-The kernel SHALL also read what is encrypted under the key of `PROVATIA_SECOND_CAT_CREDENTIAL_KEY`, and encrypt under that of `PROVATIA_CAT_CREDENTIAL_KEY` alone. `provatia-kernel replace-key` SHALL encrypt every stored CAT engine credential again under the latter, those of queued calls included, while instances serve, and SHALL exit with status 0, printing how many it encrypted, once none is left under the second key. Run again, it SHALL go on where it stopped.
-
-#### Scenario: Key replaced during an adaptive attempt
-- **WHEN** a candidate is at the first stage of an adaptive section, an operator runs `provatia-kernel replace-key`, and the kernel is then given the new key alone
-- **THEN** the candidate receives the next stage, and no row holds a credential encrypted under the old key
-
-#### Scenario: Key replacement interrupted
-- **WHEN** a run of `provatia-kernel replace-key` is killed after it encrypted one of two credentials, and the operator runs it again
-- **THEN** the second run encrypts the other
 
 ### Requirement: CAT engines of a delivery
 The kernel SHALL take the CAT engine credentials of at most 16 CAT engines with a delivery, one entry for each, and SHALL refuse with the code `content_not_deliverable` a test whose CAT engine reference is no URL or whose adaptive section's metadata file is no JSON object, which CAT 1.0 sends to the engine as one.

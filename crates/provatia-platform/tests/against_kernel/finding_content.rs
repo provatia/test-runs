@@ -15,12 +15,12 @@ use crate::questions::{create, created};
 use crate::support::questions_of_each_kind::question;
 use crate::support::{
     PreviewAttempt, Unserved, examination_of, import_package, numbered_package, open_window,
-    package_of, read, signed_in, signed_in_to, within, work_due,
+    package_of, signed_in, signed_in_to, within, work_due,
 };
 
 /// The entries of a page that the assessment platform lists at `path`.
 async fn listed(instance: &Instance, session: &str, path: &str) -> Vec<Value> {
-    let page = read(instance, session, path).await;
+    let page = instance.read(path, session).await;
     page["data"].as_array().expect("a page").clone()
 }
 
@@ -30,7 +30,7 @@ pub(crate) async fn page_by_page(instance: &Instance, session: &str, path: &str)
     let mut entries = Vec::new();
     let mut query = "?limit=1".to_owned();
     loop {
-        let page = read(instance, session, &format!("{path}{query}")).await;
+        let page = instance.read(&format!("{path}{query}"), session).await;
         entries.extend(page["data"].as_array().expect("a page").clone());
         let Some(cursor) = page["next_cursor"].as_str() else {
             return entries;
@@ -265,10 +265,7 @@ async fn questions_are_listed_with_their_points_and_by_their_identifiers() {
     // The last is not asked for, and so is not listed.
     ids.pop();
     let gone = format!("/v1/content/{}", ids[3]);
-    let deleted = instance
-        .with_session(Method::DELETE, &gone, &session)
-        .send_checked()
-        .await;
+    let deleted = instance.delete(&gone, &session).await;
     assert_eq!(
         deleted.status(),
         StatusCode::NO_CONTENT,
@@ -294,10 +291,7 @@ async fn questions_are_listed_with_their_points_and_by_their_identifiers() {
     let many = vec![ids[0].as_str(); 101].join(",");
     for refused in ["itm_moons", "att_00000000000000000000000001", &many] {
         let path = format!("/v1/content?ids={refused}");
-        let answer = instance
-            .with_session(Method::GET, &path, &session)
-            .send_checked()
-            .await;
+        let answer = instance.get(&path, &session).await;
         assert_eq!(answer.status(), StatusCode::UNPROCESSABLE_ENTITY);
         assert_eq!(answer.json::<Value>()["errors"][0]["field"], "ids");
     }

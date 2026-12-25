@@ -12,7 +12,7 @@ use crate::id::RegistrationId;
 pub(super) const LIFETIME: Duration = Duration::from_mins(10);
 
 /// The maximum number of logins of one registration that wait at once,
-/// which "Waiting logins are bounded" in `specs/lti/tool` sets and
+/// which "Waiting logins are bounded" in `specs/lti/messages` sets and
 /// derives: it keeps a flood of unauthenticated login initiations from
 /// growing the table without refusing a launch the kernel could serve.
 const MAX_WAITING: i64 = 100_000;

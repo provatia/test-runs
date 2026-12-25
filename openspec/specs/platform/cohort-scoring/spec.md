@@ -2,12 +2,68 @@
 
 ## Purpose
 
-Defines the scores the assessment platform computes over the attempts of an examination once it is closed, or, for an ability, as each attempt is completed where results are released then, from the settings of `specs/platform/examinations` "Cohort scoring settings": a standardised score and an ability from a two-parameter logistic model, each written to the kernel as an external score before the results are released.
+Defines the scores the assessment platform computes over the attempts of an examination once it is closed, or, for an ability, as each attempt is completed where results are released then, from the settings the examination states: a standardised score and an ability from a two-parameter logistic model, each written to the kernel as an external score before the results are released.
 
 ## Requirements
 
+### Requirement: Cohort scoring settings
+An examination MAY state as `cohort_scores` cohort scores, as many as its test declares outcomes `externalMachine`, each of which SHALL have its `method`, `standardised` or `irt_2pl`, the `mean` and `standard_deviation` of its scale, each of at most 2 decimals and the second greater than 0, and its `target`: a test outcome that the test version declares `externalMachine`, of single cardinality and base type `float`, which no other of its cohort scores targets.
+
+#### Scenario: Standardised score of a subtest
+- **WHEN** an administrator states a cohort score `standardised` from `PU_RAW` with the mean 500 and the standard deviation 100, written to the test outcome `PU_STD`, which the test declares `externalMachine`
+- **THEN** the examination is returned with that cohort score
+
+#### Scenario: Scale of three decimals
+- **WHEN** an administrator states a cohort score with the standard deviation 68.625
+- **THEN** the assessment platform refuses with 422, naming its `standard_deviation`
+
+#### Scenario: Two scores of one outcome
+- **WHEN** an administrator states two cohort scores, from `PU_RAW` and from `PPU_RAW`, both written to `PU_STD`
+- **THEN** the assessment platform refuses with 422, naming the `target` of the second
+
+#### Scenario: Target that is not externally scored
+- **WHEN** an administrator states a cohort score written to the test outcome `SCORE`, which outcome processing sets
+- **THEN** the assessment platform refuses with 422, naming `/cohort_scores/0/target`
+
+#### Scenario: Twenty-one cohort scores
+- **WHEN** an administrator states 21 cohort scores
+- **THEN** the assessment platform refuses with 422, naming `/cohort_scores`
+
+### Requirement: Cohort scores that a request leaves out
+An examination created without `cohort_scores` SHALL hold those that the template of its test states (`specs/platform/test-templates` "Cohort scores of a template"), and none where its test was not made from a template.
+
+#### Scenario: Examination of an imported test
+- **WHEN** a coordinator creates an examination of an imported test without `cohort_scores`
+- **THEN** the examination is returned with none
+
+### Requirement: Sources of a cohort score
+A `standardised` cohort score SHALL name as `source` a test outcome of single cardinality and base type `integer` or `float`. An `irt_2pl` one SHALL name as `discrimination` and `difficulty` the identifiers of the two item outcome variables whose default values carry each item's parameters. Either MAY name as `items_of` a test part or section, which bounds the attempts it covers and the items an ability uses, the whole test otherwise.
+
+#### Scenario: Ability over one subject
+- **WHEN** an administrator states an `irt_2pl` cohort score with the `discrimination` `IRT_A`, the `difficulty` `IRT_B`, and `items_of` the test part `math`
+- **THEN** the examination is returned with that cohort score
+
+#### Scenario: Part the test does not hold
+- **WHEN** an administrator states an `irt_2pl` cohort score with `items_of` `physics`, and the test holds no test part or section `physics`
+- **THEN** the assessment platform refuses with 422, naming `/cohort_scores/0/items_of`
+
+### Requirement: Test outcomes scored outside the kernel
+The assessment platform SHALL refuse to publish an examination whose test declares a test outcome `human` or `externalMachine` that none of its cohort scores targets, and any change of `cohort_scores` that would leave one so, with 422 naming the outcome, since nothing else would score it. An outcome `externalMachine` of a test with an adaptive section SHALL be accepted, since the section's CAT engine can set it (`specs/platform/results` "Outcome a CAT engine left out").
+
+#### Scenario: Test outcome no cohort score targets
+- **WHEN** an administrator publishes an examination whose test declares the test outcome `PK_STD` `externalMachine`, and whose one cohort score targets `PU_STD`
+- **THEN** the assessment platform refuses with 422, naming `PK_STD`, and the examination is still a draft
+
+#### Scenario: Ability a CAT engine reports
+- **WHEN** an administrator publishes an examination without cohort scores, whose test has an adaptive section and declares the test outcome `THETA` `externalMachine`
+- **THEN** the examination is published
+
+#### Scenario: Human outcome of an adaptive test
+- **WHEN** an administrator publishes an examination whose test has an adaptive section and declares the test outcome `INTERVIEW` `human`
+- **THEN** the assessment platform refuses with 422, naming `INTERVIEW`
+
 ### Requirement: Attempts a cohort score covers
-A cohort score SHALL be computed over, and written to, every completed attempt of the examination that is not cancelled (`specs/platform/results` "Cancelling a result"), whose entry is not withdrawn, and, where the score names `items_of`, that entered that test part or section; it SHALL write NULL to each other such attempt that did not enter it, so that its result does not await the score. A terminated attempt is covered as any other, since its result awaits the score too.
+A cohort score SHALL be computed over, and written to, every completed attempt of the examination that is not cancelled (`specs/platform/results-release` "Cancelling a result"), whose entry is not withdrawn, and, where the score names `items_of`, that entered that test part or section; it SHALL write NULL to each other such attempt that did not enter it, so that its result does not await the score. A terminated attempt is covered as any other, since its result awaits the score too.
 
 #### Scenario: Subject not taken
 - **WHEN** a cohort score written to the test outcome `PHYS_STD` names `items_of` the test part `physics`, and 40 of 100 completed attempts entered that test part
@@ -107,7 +163,7 @@ The assessment platform SHALL compute every cohort score of an examination withi
 - **THEN** within 60 seconds after the rescoring ends every attempt's `PU_STD` is computed again over the new values, and the candidate of a released entry reads the new one
 
 ### Requirement: Abilities at completion
-In an examination whose results are released `at_completion`, whose cohort scores are thus `irt_2pl` (`specs/platform/examinations` "When results are released"), the assessment platform SHALL compute them for each attempt, in place of "When cohort scores are computed": within 10 seconds after the kernel records its completion and before its entry is released, or, where its result awaits a mark, within 10 seconds after the last mark.
+In an examination whose results are released `at_completion`, whose cohort scores are thus `irt_2pl` (`specs/platform/results-release` "When results are released"), the assessment platform SHALL compute them for each attempt, in place of "When cohort scores are computed": within 10 seconds after the kernel records its completion and before its entry is released, or, where its result awaits a mark, within 10 seconds after the last mark.
 
 #### Scenario: Ability at the end
 - **WHEN** an examination whose results are released `at_completion` states one `irt_2pl` cohort score with the mean 500 and the standard deviation 100 over three items whose discrimination and difficulty are 1.0 and −1, 1.5 and 0, and 0.8 and 1, and a candidate who answered the first two correctly and the third wrongly ends the attempt at 10:15:00, while 30 others are in progress
@@ -168,6 +224,13 @@ A refused computation SHALL write no score, and SHALL be refused with `no_comple
 #### Scenario: Score beyond its declared maximum
 - **WHEN** a `standardised` cohort score is written to an outcome declared with a maximum of 800, and one attempt's value is 812.45
 - **THEN** the computation is refused with `score_out_of_range`, naming that attempt, and no result changes
+
+### Requirement: Refused cohort scores in the list
+With each examination it lists, and with one read alone, the assessment platform SHALL return to a request with `results:read` the code of its last cohort score computation where that was refused ("Last computation reported").
+
+#### Scenario: Cohort scores refused
+- **WHEN** an administrator lists the examinations, one of which is closed with a last cohort score computation refused with `score_out_of_range`
+- **THEN** that examination is returned with `score_out_of_range`, and the others with no code
 
 ### Requirement: Last computation reported
 The assessment platform SHALL return, with an examination that states cohort scores, to a request with `results:read`, when its last computation ended, and, if it was refused, the code and what the refusal names.

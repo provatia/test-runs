@@ -14,7 +14,7 @@ fn run(arguments: &[&str], variables: &[(&str, &str)]) -> Output {
         .expect("the kernel binary runs")
 }
 
-/// kernel/operations#Missing database URL
+/// services/operations#Required variable missing
 #[test]
 fn starting_without_the_database_url_exits_naming_the_variable() {
     for command in ["serve", "migrate"] {
@@ -28,7 +28,7 @@ fn starting_without_the_database_url_exits_naming_the_variable() {
     }
 }
 
-/// kernel/operations#Invalid value
+/// services/operations#Invalid value
 /// kernel/candidate-session#Validity window too short
 /// kernel/access#Short operator credential
 #[test]
@@ -75,7 +75,7 @@ fn an_invalid_value_exits_naming_the_variable() {
     }
 }
 
-/// kernel/operations#Command given the database URLs alone
+/// services/operations#Command given the database URLs alone
 #[tokio::test]
 async fn the_commands_on_the_databases_run_without_an_object_store() {
     // Each command of the installation runs with its database URL variables
@@ -88,7 +88,7 @@ async fn the_commands_on_the_databases_run_without_an_object_store() {
     assert_eq!(listed.lines().count(), 1, "{listed}");
 }
 
-/// kernel/operations#Refusal and failure of a command
+/// services/operations#Refusal and failure of a command
 ///
 /// Nothing listens on port 1 of the test's host.
 #[tokio::test]

@@ -18,7 +18,7 @@ use provatia_kernel_client::{
 const READING_LIFETIME: Duration = Duration::from_secs(2);
 
 /// The open attempts of a delivery, by identifier.
-pub type Attempts = Arc<BTreeMap<AttemptId, Attempt>>;
+pub(crate) type Attempts = Arc<BTreeMap<AttemptId, Attempt>>;
 
 /// The last reading of a delivery's open attempts and when it ended, locked
 /// while it is read, so that the requests that ask meanwhile wait for it.
@@ -27,16 +27,12 @@ type Reading = Arc<tokio::sync::Mutex<Option<(Instant, Attempts)>>>;
 /// The readings of an instance, one for each delivery observed within the
 /// last 2 seconds.
 #[derive(Debug, Default)]
-pub struct Readings(Mutex<BTreeMap<DeliveryId, Reading>>);
+pub(crate) struct Readings(Mutex<BTreeMap<DeliveryId, Reading>>);
 
 impl Readings {
     /// The open attempts of `delivery`, as the kernel held them at most 2
     /// seconds ago: those of the last reading, or read now with `client`.
-    ///
-    /// # Errors
-    ///
-    /// Returns the kernel's refusal, or the failure of a request to it.
-    pub async fn read(
+    pub(crate) async fn read(
         &self,
         client: &Client,
         delivery: &DeliveryId,
@@ -56,7 +52,7 @@ impl Readings {
     /// Forgets the reading of `delivery`, an attempt of which a request of
     /// this instance has changed, so that the next request shows the change.
     /// A reading under way answers those that wait for it, and no other.
-    pub fn forget(&self, delivery: &DeliveryId) {
+    pub(crate) fn forget(&self, delivery: &DeliveryId) {
         self.0
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -100,11 +96,7 @@ async fn list(
 /// for a close, which may miss none. Those suspended are read before and after
 /// the others: one in progress at first, and suspended before it was listed
 /// so, is among the last.
-///
-/// # Errors
-///
-/// Returns the kernel's refusal, or the failure of a request to it.
-pub async fn list_to_close(
+pub(crate) async fn list_to_close(
     client: &Client,
     delivery: &DeliveryId,
 ) -> Result<BTreeSet<AttemptId>, RequestError> {
@@ -122,11 +114,7 @@ pub async fn list_to_close(
 
 /// The identifiers of the attempts of `delivery` suspended for another
 /// reason than a break of their candidate, read with `client`.
-///
-/// # Errors
-///
-/// Returns the kernel's refusal, or the failure of a request to it.
-pub async fn list_to_resume(
+pub(crate) async fn list_to_resume(
     client: &Client,
     delivery: &DeliveryId,
 ) -> Result<BTreeSet<AttemptId>, RequestError> {

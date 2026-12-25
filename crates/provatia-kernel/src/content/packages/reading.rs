@@ -18,9 +18,10 @@ use serde_json::json;
 use super::{CHUNK_BYTES, MAX_HELD_PACKAGE_BYTES};
 use crate::api::problem::{ApiError, Code, Invalid};
 use crate::content::assets::Passing;
-use crate::content::documents::QtiDocument;
+use crate::content::documents::score_by;
 use crate::content::item_summary::ItemSummary;
-use crate::content::{ContentKind, parts, test_content, topics};
+use crate::content::{parts, test_content, topics};
+use crate::id::ContentKind;
 
 /// The resource types the kernel imports: documents, the parts of items,
 /// and web content.
@@ -211,19 +212,17 @@ fn package_documents(package: &Package) -> Result<Vec<PackagedDocument>, ApiErro
                     [("item", json!(path.as_str()))],
                 )
             })?;
-            scored
-                .score_by(&template.processing)
-                .map_err(|diagnostics| {
-                    ApiError::new(
-                        Code::InvalidContent,
-                        "an item is invalid scored by the template of the package it names",
-                    )
-                    .with_errors(
-                        diagnostics
-                            .into_iter()
-                            .map(|diagnostic| Invalid::file_diagnostic(path.as_str(), &diagnostic)),
-                    )
-                })?;
+            score_by(&mut scored, &template.processing).map_err(|diagnostics| {
+                ApiError::new(
+                    Code::InvalidContent,
+                    "an item is invalid scored by the template of the package it names",
+                )
+                .with_errors(
+                    diagnostics
+                        .into_iter()
+                        .map(|diagnostic| Invalid::file_diagnostic(path.as_str(), &diagnostic)),
+                )
+            })?;
         }
         let images: ItemImages = image_files(&scored)
             .into_iter()

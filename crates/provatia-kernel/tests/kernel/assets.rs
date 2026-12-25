@@ -463,7 +463,7 @@ async fn a_byte_range_of_an_asset_is_served_alone() {
 }
 
 /// kernel/content-repository#Asset read by its path
-/// kernel/api-conventions#Asset that loads from another site
+/// services/operations#Asset that loads from another site
 ///
 /// An asset is served from the kernel's origin; one opened as a page must
 /// not act as a page of that origin.
@@ -728,13 +728,7 @@ async fn a_grant_reaches_the_assets_of_a_replacement_item_in_another_root() {
     let document = String::from_utf8(provatia_service_testing::content::file("items/item-1.xml"))
         .expect("the item is UTF-8");
     let version = client
-        .post_document(
-            &format!("/v1/items/{item}/versions"),
-            &other_root,
-            "items/item-1.xml",
-            &document,
-            None,
-        )
+        .create_version(&item, &other_root, "items/item-1.xml", &document, None)
         .await;
     assert_eq!(version.status, StatusCode::CREATED, "{}", version.text());
     let now = OffsetDateTime::now_utc();

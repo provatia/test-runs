@@ -4,27 +4,11 @@
 
 use provatia_platform::access::Role;
 use provatia_platform::id::ExaminationId;
-use reqwest::{Method, StatusCode};
+use reqwest::StatusCode;
 use serde_json::{Value, json};
 
-use crate::instance::{Answer, Instance, PASSWORD, SendChecked};
+use crate::instance::{Answer, Instance, PASSWORD};
 use crate::support::{KERNEL, published_entries, signed_in};
-
-/// The answer to a request with `session` to `path`, with `body` if any.
-async fn send(
-    instance: &Instance,
-    session: &str,
-    (method, path): (Method, &str),
-    body: Option<&Value>,
-) -> Answer {
-    let request = instance.with_session(method, path, session);
-    match body {
-        Some(body) => request.json(body),
-        None => request,
-    }
-    .send_checked()
-    .await
-}
 
 /// Asserts that `answer` refuses `field` alone as invalid.
 fn assert_refused(answer: &Answer, field: &str) {
@@ -44,7 +28,7 @@ fn assert_refused(answer: &Answer, field: &str) {
     assert_eq!(fields, [field], "{problem}");
 }
 
-/// platform/api-conventions#Null character in a name
+/// services/api-conventions#Null character in a JSON body
 #[tokio::test]
 async fn a_null_character_in_a_member_is_refused_naming_it_and_leaves_no_record() {
     let (instance, session) = signed_in(&Role::ALL).await;
@@ -94,17 +78,12 @@ async fn a_null_character_in_a_member_is_refused_naming_it_and_leaves_no_record(
         let member = body.pointer_mut(field).expect("the member");
         *member = json!(format!("{}\0", member.as_str().expect("a text")));
 
-        let refused = send(&instance, &session, (Method::POST, path), Some(&body)).await;
+        let refused = instance.post(path, &session, &body).await;
 
         assert_refused(&refused, field);
     }
     let pnp_document = "<access-for-all-pnp xmlns=\"http://www.imsglobal.org/xsd/qti/qtiv3p0/imsafa3p0pnp_v1p0\">\0</access-for-all-pnp>";
-    let refused = send(
-        &instance,
-        &session,
-        (Method::POST, "/v1/candidate-records"),
-        Some(&json!({ "name": "Budi Santoso", "reference": "2027-0042", "pnp_document": pnp_document })),
-    )
+    let refused = instance.post("/v1/candidate-records", &session, &json!({ "name": "Budi Santoso", "reference": "2027-0042", "pnp_document": pnp_document }))
     .await;
     assert_refused(&refused, "/pnp_document");
     let records: i64 = sqlx::query_scalar("SELECT count(*) FROM candidate_records")
@@ -114,7 +93,7 @@ async fn a_null_character_in_a_member_is_refused_naming_it_and_leaves_no_record(
     assert_eq!(records, 0);
 }
 
-/// platform/api-conventions#Null character in a filter
+/// services/api-conventions#Null character in a query
 #[tokio::test]
 async fn a_null_character_in_a_filter_is_refused_naming_the_parameter() {
     let (instance, session) = signed_in(&Role::ALL).await;
@@ -128,13 +107,9 @@ async fn a_null_character_in_a_filter_is_refused_naming_the_parameter() {
         (&format!("{examination}/observation"), "starts_with"),
         (&format!("{examination}/results"), "starts_with"),
     ] {
-        let refused = send(
-            &instance,
-            &session,
-            (Method::GET, &format!("{path}?{parameter}=2027%00")),
-            None,
-        )
-        .await;
+        let refused = instance
+            .get(&format!("{path}?{parameter}=2027%00"), &session)
+            .await;
 
         assert_refused(&refused, parameter);
     }
@@ -147,16 +122,13 @@ async fn an_item_key_with_a_null_character_names_no_response_to_mark() {
         .staff_session(organization, "ani@example.org", &[Role::Marker])
         .await;
 
-    let refused = send(
-        &instance,
-        &session,
-        (
-            Method::POST,
+    let refused = instance
+        .post(
             &format!("/v1/examinations/{examination}/items/ESSAY%00/next-response"),
-        ),
-        None,
-    )
-    .await;
+            &session,
+            None,
+        )
+        .await;
 
     assert_eq!(refused.status(), StatusCode::CONFLICT);
     assert_eq!(refused.json::<Value>()["code"], "no_response_to_mark");

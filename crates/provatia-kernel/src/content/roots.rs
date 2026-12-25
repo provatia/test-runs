@@ -18,16 +18,16 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use super::{ContentKind, Location, assets, nfc, parts, versions};
-use crate::api::authentication::Credential;
+use super::{Location, assets, nfc, parts, versions};
 use crate::api::body::Members;
 use crate::api::idempotency::{Claim, IdempotencyKey};
 use crate::api::problem::{ApiCredentialProblems, ApiError, Code, Invalid, Problem};
 use crate::database::locks::{self, LockKey, LockMode};
 use crate::database::{Transaction, tenant_transaction};
-use crate::id::{AssetId, ItemId, RootId, SectionId, TenantId};
-use crate::instance::Instance;
+use crate::id::{AssetId, ContentId, ContentKind, ItemId, RootId, SectionId, TenantId};
+use crate::storage::Storage;
 use crate::storage::{AssetObject, StoredAsset};
+use crate::tenancy::authentication::Credential;
 use crate::tenancy::scope::Scope;
 
 /// The maximum number of items a root is created holding, and that of
@@ -295,10 +295,11 @@ impl Placing {
                 self.refused.push(Invalid::field(pointer, reason));
             };
             let Some((version, location)) = located else {
-                let (noun, written) = (kind.noun(), kind.identifier(*id));
+                let noun = kind.noun();
+                let id = ContentId { kind, uuid: *id };
                 refuse(match wanted {
-                    Some(version) => format!("the {noun} {written} has no version {version}"),
-                    None => format!("no {noun} has the identifier {written}"),
+                    Some(version) => format!("the {noun} {id} has no version {version}"),
+                    None => format!("no {noun} has the identifier {id}"),
                 });
                 continue;
             };
@@ -388,7 +389,7 @@ pub(crate) struct FileQuery {
 )]
 pub(crate) async fn file(
     credential: Credential,
-    State(instance): State<Instance>,
+    State(storage): State<Storage>,
     root: Result<Path<String>, PathRejection>,
     query: Result<Query<FileQuery>, QueryRejection>,
 ) -> Result<Response, ApiError> {
@@ -431,8 +432,7 @@ pub(crate) async fn file(
         ));
     }
     let (digest, object, media_type) = asset.ok_or_else(nothing)?;
-    let asset = instance
-        .storage
+    let asset = storage
         .load(credential.tenant, &AssetObject { digest, object })
         .await?;
     Ok(assets::response(media_type, asset))

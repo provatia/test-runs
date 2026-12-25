@@ -16,7 +16,7 @@ use thiserror::Error;
 
 /// The media type of comma-separated values (RFC 7111, section 5): in
 /// UTF-8, with a first line that names the columns.
-pub const MEDIA_TYPE: &str = "text/csv; charset=utf-8; header=present";
+pub(crate) const MEDIA_TYPE: &str = "text/csv; charset=utf-8; header=present";
 
 /// A record of comma-separated values.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -25,30 +25,13 @@ pub struct Record {
     /// keep.
     pub fields: Vec<String>,
     /// How many fields it has.
-    pub field_count: usize,
+    pub(crate) field_count: usize,
 }
 
 /// The records of a text, in order, each read when it is asked for. A line
 /// break at the end of the text ends the last record. A record against the
 /// format ends the iteration with its fault, since where the next record
 /// starts is unknown.
-///
-/// # Examples
-///
-/// ```
-/// use provatia_platform::csv::{Record, Records};
-///
-/// let mut records = Records::new("a,\"b, \"\"c\"\"\"\r\n1,2,3\n", 2);
-/// assert_eq!(
-///     records.next(),
-///     Some(Ok(Record { fields: vec!["a".into(), "b, \"c\"".into()], field_count: 2 }))
-/// );
-/// assert_eq!(
-///     records.next(),
-///     Some(Ok(Record { fields: vec!["1".into(), "2".into()], field_count: 3 }))
-/// );
-/// assert_eq!(records.next(), None);
-/// ```
 #[derive(Debug)]
 pub struct Records<'a> {
     rest: &'a str,
@@ -104,19 +87,11 @@ impl Iterator for Records<'_> {
 /// as section 2 of the RFC writes one, and a field enclosed in double
 /// quotes when it holds a comma, a double quote, or a line break.
 ///
-/// # Examples
-///
-/// ```
-/// let written = provatia_platform::csv::write([["reference", "name"], ["1", "b, \"c\""]]);
-/// assert_eq!(written, "reference,name\r\n1,\"b, \"\"c\"\"\"\r\n");
-/// ```
-///
 /// # Panics
 ///
 /// Panics if writing to memory fails, or text written is not UTF-8, which
 /// neither does.
-#[must_use]
-pub fn write(
+pub(crate) fn write(
     records: impl IntoIterator<Item = impl IntoIterator<Item = impl AsRef<str>>>,
 ) -> String {
     const WRITTEN: &str = "records are written to memory";
@@ -220,10 +195,21 @@ mod tests {
             ["2027-0042", "Santoso, Budi", ""],
             ["2027-0043", "Dewi\r\n\"Citra\"", "line\nbreak"],
         ];
+        let written = write(records);
         assert_eq!(
-            fields(&write(records)).expect("comma-separated values"),
-            records
+            written,
+            "2027-0042,\"Santoso, Budi\",\r\n2027-0043,\"Dewi\r\n\"\"Citra\"\"\",\"line\nbreak\"\r\n"
         );
+        assert_eq!(fields(&written).expect("comma-separated values"), records);
+    }
+
+    #[test]
+    fn a_field_beyond_those_kept_is_counted() {
+        let kept = Record {
+            fields: vec!["1".to_owned(), "2".to_owned()],
+            field_count: 3,
+        };
+        assert_eq!(Records::new("1,2,3\n", 2).next(), Some(Ok(kept)));
     }
 
     #[test]

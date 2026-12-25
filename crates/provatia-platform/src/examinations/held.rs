@@ -1,12 +1,12 @@
 //! What the settings of an examination and of its entries name in its test:
 //! the timed units an entry gives additional seconds, and the context
-//! variables whose values the examination or an entry states. They are
-//! checked against the test version's description when staff save them and
-//! when the examination is published, as the kernel checks them when an
-//! attempt starts (`specs/kernel/accommodations` "Additional time for each
-//! timed unit", `specs/kernel/attempts` "Context for the attempt"), so that
-//! a candidate's start never meets them (`specs/platform/examinations`
-//! "Additional time of an entry" and "Context the kernel refuses").
+//! variables whose values the examination or an entry states. They are checked
+//! against the test version's description when staff save them and when the
+//! examination is published, as the kernel checks them when an attempt starts
+//! (`specs/kernel/accommodations` "Additional time for each timed unit",
+//! `specs/kernel/attempts` "Context for the attempt"), so that a candidate's
+//! start never meets them (`specs/platform/entries` "Additional time of an
+//! entry" and `specs/platform/attempt-settings` "Context the kernel refuses").
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;

@@ -28,17 +28,17 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use super::assets::{self, RootAsset};
+use super::packages::PackageTurns;
 use super::parts::{self, RootPart};
 use super::versions::{self, ExportedVersion, VersionSize};
-use super::{ContentKind, modules, packages, pins, topics};
-use crate::api::authentication::Credential;
+use super::{modules, packages, pins, topics};
 use crate::api::blocking;
 use crate::api::body::Members;
 use crate::api::problem::{ApiError, ContentTurnProblems, Invalid, Problem};
 use crate::database::{Transaction, tenant_transaction, uninterrupted};
-use crate::id::{ItemId, RootId, TenantId, TestId};
-use crate::instance::Instance;
+use crate::id::{ContentKind, ItemId, RootId, TenantId, TestId};
 use crate::storage::{AssetObject, Storage};
+use crate::tenancy::authentication::Credential;
 use crate::tenancy::scope::Scope;
 
 /// The maximum number of item versions one export names, so that the work
@@ -297,7 +297,8 @@ struct ExportedItem {
 )]
 pub(crate) async fn export(
     credential: Credential,
-    State(instance): State<Instance>,
+    State(PackageTurns(packages)): State<PackageTurns>,
+    State(storage): State<Storage>,
     body: Result<Members, ApiError>,
 ) -> Result<Response, ApiError> {
     credential.require(Scope::ContentRead)?;
@@ -318,12 +319,12 @@ pub(crate) async fn export(
     transaction.commit().await?;
     // Room and the turn are awaited in no transaction. Versions never change, but
     // one may be deleted meanwhile, which its read finds.
-    let held = instance.packages.room_for(held).await?;
-    let turn = instance.packages.take().await?;
+    let held = packages.room_for(held).await?;
+    let turn = packages.take().await?;
     // Writing the package goes on when the client leaves, so the turn does too.
     let archive = uninterrupted(async move {
         let _turn = turn;
-        let of = (&credential, &instance.storage);
+        let of = (&credential, &storage);
         archive(of, &exported, &versions, sizes, layout).await
     })
     .await?;
@@ -1047,8 +1048,8 @@ fn stored_package_path(path: &str) -> Result<PackagePath, ApiError> {
 mod tests {
     use axum::body::to_bytes;
 
-    use super::super::turns::Turns;
     use super::*;
+    use crate::turns::Turns;
 
     /// kernel/content-repository#Export a client does not receive
     #[tokio::test(start_paused = true)]

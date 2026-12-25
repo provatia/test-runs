@@ -246,7 +246,7 @@ async fn a_refused_score_keeps_its_status_only() {
     assert!(!format!("{error:?}").contains("learner-1"), "{error:?}");
 }
 
-/// lti/tool#Access token reused
+/// lti/score-publication#Access token reused
 #[tokio::test]
 async fn one_access_token_serves_the_scores_published_within_its_lifetime() {
     let [key, _] = &*KEYS;
@@ -266,7 +266,7 @@ async fn one_access_token_serves_the_scores_published_within_its_lifetime() {
 
 /// The stand-in answers the token endpoint and the score service alike.
 ///
-/// lti/tool#Audience of a learning platform's own
+/// lti/registrations#Audience of a learning platform's own
 #[tokio::test]
 async fn a_client_assertion_is_for_the_audience_the_learning_platform_names() {
     let [key, _] = &*KEYS;
@@ -295,7 +295,7 @@ async fn a_client_assertion_is_for_the_audience_the_learning_platform_names() {
 /// The learning platform grants a token for an assertion that names its
 /// deployment alone.
 ///
-/// lti/tool#Scores of two deployments
+/// lti/score-publication#Scores of two deployments
 #[tokio::test]
 async fn an_access_token_is_asked_for_each_deployment_and_names_it() {
     let [key, _] = &*KEYS;
@@ -355,7 +355,7 @@ async fn an_access_token_whose_lifetime_no_clock_reaches_serves_one_score() {
     );
 }
 
-/// lti/tool#Access token expired
+/// lti/score-publication#Access token expired
 #[tokio::test]
 async fn a_kept_access_token_the_score_service_refuses_is_replaced() {
     let [key, _] = &*KEYS;

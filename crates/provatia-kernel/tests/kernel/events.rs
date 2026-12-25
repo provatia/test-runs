@@ -116,7 +116,7 @@ async fn create_item(client: &TenantClient, root: &str, identifier: &str) -> Str
     let response = client
         .send(
             client
-                .request(Method::POST, "/v1/items")
+                .request(Method::POST, "/v1/content")
                 .query(&[("root", root), ("path", &format!("{identifier}.xml"))])
                 .header("content-type", "application/xml")
                 .body(document),
@@ -168,16 +168,16 @@ async fn record_every_event_type(client: &TenantClient) {
     assert_eq!(updated.status, StatusCode::OK, "{}", updated.text());
     let test = client.get(&delivery_path).await.json()["test"]
         .as_str()
-        .map(|test| format!("/v1/tests/{test}"))
+        .map(|test| format!("/v1/content/{test}"))
         .expect("the delivery names its test");
     let test = client.get(&test).await.json();
     let item = test["items"][0]["item"]
         .as_str()
         .expect("the test pins an item");
-    let delivered = client.get(&format!("/v1/items/{item}/versions/1")).await;
+    let delivered = client.get(&format!("/v1/content/{item}/versions/1")).await;
     let revised = client
-        .post_document(
-            &format!("/v1/items/{item}/versions"),
+        .create_version(
+            item,
             test["root"].as_str().expect("the test has a root"),
             "items/scan.xml",
             delivered.text(),
@@ -215,7 +215,7 @@ async fn record_every_event_type(client: &TenantClient) {
     assert_eq!(deleted.status, StatusCode::ACCEPTED, "{}", deleted.text());
     let unused = create_item(client, &client.create_root().await, "unused").await;
     let deleted = client
-        .send(client.request(Method::DELETE, &format!("/v1/items/{unused}")))
+        .send(client.request(Method::DELETE, &format!("/v1/content/{unused}")))
         .await;
     assert_eq!(deleted.status, StatusCode::NO_CONTENT, "{}", deleted.text());
 }
@@ -1064,7 +1064,7 @@ async fn a_position_before_the_events_kept_is_refused_with_one_to_go_on_after() 
 /// The whole wait is longer than the silence of the database after which a
 /// request is given up, so the test fails when a wait holds a connection.
 ///
-/// kernel/operations#Wait longer than a silence
+/// services/operations#Wait longer than a silence
 #[tokio::test]
 async fn requests_that_wait_for_as_long_as_they_may_are_answered_at_the_end_of_their_wait() {
     let attempt = attempt().await;

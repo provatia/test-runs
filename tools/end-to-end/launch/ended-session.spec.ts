@@ -6,7 +6,7 @@ import { planetsItems } from "@provatia/kernel-testing/planets-package";
 
 import { learningPlatformUrl, RESOURCE_LINK } from "./addresses.ts";
 
-/** lti/tool#Answer after the session ended */
+/** lti/launches#Answer after the session ended */
 test("a learner who answers after the session ended reads to launch again, and the answer is sent then", async ({
   page,
 }) => {

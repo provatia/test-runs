@@ -2,9 +2,39 @@
 
 ## Purpose
 
-Defines the score board of an examination: a public page of the candidate interface that lists, by entry number, the released results of an examination whose results are released as each attempt ends, while staff keep it on with the setting of `specs/platform/examinations` "Score board setting".
+Defines the score board of an examination: a public page of the candidate interface that lists, by entry number, the released results of an examination whose results are released as each attempt ends, while staff keep it on.
 
 ## Requirements
+
+### Requirement: Score board setting
+An examination SHALL state as `score_board` whether its score board is on, `false` unless the request states otherwise. It MAY be on only in an examination whose results are released `at_completion` and whose candidates read anything but `nothing`, and is turned on or off only with `results:release` (`specs/platform/access` "Write scopes of results and records").
+
+#### Scenario: Board of an examination whose candidates read nothing
+- **WHEN** an administrator turns on the score board of an examination whose results are released `at_completion` and whose candidates read `nothing`
+- **THEN** the assessment platform refuses with 422, naming `score_board`
+
+#### Scenario: Board not stated
+- **WHEN** an invigilator creates an examination without stating its score board
+- **THEN** the examination is returned with its score board off
+
+#### Scenario: Board of results released by staff
+- **WHEN** an administrator turns on the score board of an examination whose results are released `by_staff`
+- **THEN** the assessment platform refuses with 422, naming `score_board`
+
+### Requirement: Score board turned on before the publication
+A score board SHALL be turned on only while its examination is a draft, so that every candidate is told of it before Start (`specs/platform/candidate-interface` "Score board told to the candidate"), and MAY be turned off in any state.
+
+#### Scenario: Board turned on before the publication
+- **WHEN** an administrator turns on the score board of a draft examination whose results are released `at_completion` and whose candidates read `score`, and publishes it at 09:00
+- **THEN** the examination is returned with its score board on, and the board's address answers from 09:00 without signing in
+
+#### Scenario: Board turned on after the publication
+- **WHEN** an administrator turns on the score board of a published examination
+- **THEN** the assessment platform refuses with 409 and the code `examination_published`, and the board is off
+
+#### Scenario: Board turned on after the close
+- **WHEN** an administrator turns on the score board of a closed examination
+- **THEN** the assessment platform refuses with 409 and the code `examination_closed`, and the board is off
 
 ### Requirement: Board reachable only while on
 The assessment platform SHALL answer a request for an examination's score board, without a token or a sign-in, only while the board is on, and SHALL answer one for a board that is off, of an examination that was deleted, or of an identifier no examination has, with the same 404.
@@ -18,7 +48,7 @@ The assessment platform SHALL answer a request for an examination's score board,
 - **THEN** the assessment platform answers 404, as for an examination that does not exist, and the open page says that the board is no longer shown and shows no value
 
 ### Requirement: What the board shows
-The board SHALL show the examination's title and, for each released entry that is not withdrawn, its number and the values of the first 20 outcomes its candidates read (`specs/platform/examinations` "Outcomes candidates read"), with labels and maxima, held by its last completed attempt neither cancelled nor open to a choice to cancel it (`specs/platform/results` "Cancelling a result"). It SHALL show no unreleased entry, and no value of an attempt in progress or resting on a score still awaited.
+The board SHALL show the examination's title and, for each released entry that is not withdrawn, its number and the values of the first 20 outcomes its candidates read, with labels and maxima, held by its last completed attempt neither cancelled nor open to a choice to cancel it (`specs/platform/results-release` "Outcomes candidates read" and "Cancelling a result"). It SHALL show no unreleased entry, and no value of an attempt in progress or resting on a score still awaited.
 
 #### Scenario: Board of SKD CPNS
 - **WHEN** an examination's candidates read `SCORE`, `TWK`, `TIU`, and `TKP`, and the entry numbered 4817 is released with 60, 75, and 120 in the three sections and 255 in all
@@ -37,7 +67,7 @@ The board SHALL show the examination's title and, for each released entry that i
 - **THEN** the row of 77 shows 400 until the choice, then 450 if the second is kept, or 400 still if it is cancelled
 
 ### Requirement: No row of a terminated attempt
-The board SHALL leave out an entry that `specs/platform/results` "No rank of a terminated attempt" leaves without a rank, also in an examination that states none.
+The board SHALL leave out an entry that `specs/platform/ranks` "No rank of a terminated attempt" leaves without a rank, also in an examination that states none.
 
 #### Scenario: Attempt terminated for misconduct
 - **WHEN** an invigilator terminates the attempt of the entry numbered 1305, and its result is released

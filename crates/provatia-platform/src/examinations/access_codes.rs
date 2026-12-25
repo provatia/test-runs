@@ -26,10 +26,7 @@ use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, act_once, change, held_scopes};
 use crate::api::idempotency::IdempotencyKey;
 use crate::api::path_id::{PathId, PathIds};
-use crate::api::problem::{
-    ApiError, ExaminationsWriteAssignedChangeProblems, ExaminationsWriteProblems, Problem,
-    ServiceProblems,
-};
+use crate::api::problem::{ApiError, ENTRY_NOT_ASSIGNED};
 use crate::candidates::{self, CandidateQuery};
 use crate::csv;
 use crate::id::{EntryId, ExaminationId, OrganizationId};
@@ -41,20 +38,20 @@ use crate::state::{ApiState, PublicUrl};
 /// without `I`, `L`, `O`, and `U`.
 pub(crate) const ALPHABET: &[u8; 32] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 /// The symbols of an access code: 60 bits.
-pub const SYMBOLS: usize = 12;
+pub(crate) const SYMBOLS: usize = 12;
 
 /// An entry's access code, with what storage holds of it: the code sealed,
 /// and its digest.
 pub struct IssuedCode {
     /// The entry the code admits.
-    pub entry: EntryId,
+    pub(crate) entry: EntryId,
     /// The code, as a candidate types it.
     pub access_code: String,
     /// The code sealed under the key, for the entry alone.
     pub sealed: Vec<u8>,
     /// The digest, keyed by the key, by which the entry page finds the
     /// entry.
-    pub digest: [u8; 32],
+    pub(crate) digest: [u8; 32],
 }
 
 impl fmt::Debug for IssuedCode {
@@ -89,18 +86,7 @@ pub fn issue(key: &SealingKeys, organization: OrganizationId, entry: EntryId) ->
 /// The access code a candidate typed as `typed`, read without regard to
 /// case, spaces, or hyphens, with `I` and `L` as `1` and `O` as `0`; `None`
 /// when that is no access code.
-///
-/// # Examples
-///
-/// ```
-/// use provatia_platform::examinations::access_codes::read;
-///
-/// assert_eq!(read("7k3m-9qx2-t4hw").as_deref(), Some("7K3M9QX2T4HW"));
-/// assert_eq!(read("OAIB 2C3D 4E5F").as_deref(), Some("0A1B2C3D4E5F"));
-/// assert_eq!(read("7K3M9QX2T4H"), None);
-/// ```
-#[must_use]
-pub fn read(typed: &str) -> Option<String> {
+pub(crate) fn read(typed: &str) -> Option<String> {
     read_symbols(typed, SYMBOLS)
 }
 
@@ -110,7 +96,6 @@ pub fn read(typed: &str) -> Option<String> {
 /// # Panics
 ///
 /// Panics if the operating system cannot supply random bytes.
-#[must_use]
 pub(crate) fn draw(symbols: usize) -> String {
     let mut random = vec![0; symbols];
     getrandom::fill(&mut random).expect("the operating system supplies random bytes");
@@ -120,7 +105,6 @@ pub(crate) fn draw(symbols: usize) -> String {
 /// The symbols of the alphabet of access codes that `bytes` give, one for
 /// each byte taken modulo 32, which leaves each symbol of uniform bytes
 /// uniform, since 256 is a multiple of 32.
-#[must_use]
 pub(crate) fn symbols_of(bytes: &[u8]) -> String {
     bytes
         .iter()
@@ -131,7 +115,6 @@ pub(crate) fn symbols_of(bytes: &[u8]) -> String {
 /// The `symbols` symbols of the alphabet of access codes `typed` holds,
 /// read as [`read`] reads an access code; `None` when it holds no such
 /// symbols.
-#[must_use]
 pub(crate) fn read_symbols(typed: &str, symbols: usize) -> Option<String> {
     let code: String = typed
         .chars()
@@ -169,7 +152,6 @@ pub(crate) fn open(
 }
 
 /// The digest of the access code `code`, keyed by `key`.
-#[must_use]
 pub(crate) fn digest(key: &SealingKey, code: &[u8]) -> [u8; 32] {
     key.digest(&[b"access_code".as_slice(), code].concat())
 }
@@ -197,7 +179,7 @@ fn entry_url(public_url: &PublicUrl, access_code: &str) -> String {
 
 /// An entry's access code, with the candidate it admits.
 #[derive(Serialize, ToSchema)]
-pub(crate) struct DisclosedAccessCode {
+struct DisclosedAccessCode {
     /// The entry the code admits.
     entry: EntryId,
     /// The entry's number, by which a list for a request without
@@ -328,12 +310,8 @@ impl DisclosureQuery {
     params(("examination" = ExaminationId, Path, description = "The examination"), DisclosureQuery, PageQuery),
     responses(
         (status = 200, description = "The access codes", content((Page<DisclosedAccessCode> = "application/json"), (String = "text/csv"))),
-        (status = 400, description = "The path or the query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ExaminationsWriteProblems,
-        (status = 404, description = "No examination of the organisation has the identifier, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The examination is a draft, whose entries have no access code: `examination_not_published`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The format is none of those named, or the limit or the cursor is invalid: `invalid_request`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 409, description = "The examination is a draft, whose entries have no access code: `examination_not_published`"),
+        (status = 422, description = "The format is none of those named, or the limit or the cursor is invalid: `invalid_request`"),
     ),
     security(("staff_session" = ["examinations:write"]), ("platform_credential" = ["examinations:write"])),
 )]
@@ -483,12 +461,8 @@ pub(crate) struct ReplacedAccessCode {
     ),
     responses(
         (status = 200, description = "The entry, with its new access code", body = ReplacedAccessCode),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ExaminationsWriteAssignedChangeProblems,
-        (status = 404, description = "No entry of an examination of the organisation has the identifiers: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The examination is a draft, whose entries have no access code: `examination_not_published`; or it is closed: `examination_closed`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 403, description = ENTRY_NOT_ASSIGNED),
+        (status = 409, description = "The examination is a draft, whose entries have no access code: `examination_not_published`; or it is closed: `examination_closed`"),
     ),
     security(("staff_session" = ["examinations:write"]), ("platform_credential" = ["examinations:write"])),
 )]
@@ -540,8 +514,8 @@ mod tests {
 
     use super::*;
 
-    /// platform/examinations#Code typed in lower case with hyphens
-    /// platform/examinations#Letter O typed for zero
+    /// platform/entries#Code typed in lower case with hyphens
+    /// platform/entries#Letter O typed for zero
     #[test]
     fn a_typed_code_is_read_whatever_its_case_its_spaces_and_the_letters_like_digits() {
         assert_eq!(read("7k3m-9qx2-t4hw").as_deref(), Some("7K3M9QX2T4HW"));

@@ -33,8 +33,11 @@ const MAX_KEY_BYTES: usize = 255;
 ///     provatia_api::idempotency_key(&headers).unwrap().as_deref(),
 ///     Some("create-1")
 /// );
-/// headers.insert("idempotency-key", HeaderValue::from_static("a b"));
-/// assert!(provatia_api::idempotency_key(&headers).is_err());
+/// for refused in ["a b", "a\tb", "", &"a".repeat(256)] {
+///     headers.insert("idempotency-key", HeaderValue::from_str(refused)?);
+///     assert!(provatia_api::idempotency_key(&headers).is_err());
+/// }
+/// # Ok::<(), axum::http::header::InvalidHeaderValue>(())
 /// ```
 pub fn idempotency_key(headers: &HeaderMap) -> Result<Option<String>, RequestError> {
     let Some(value) = headers.get(IDEMPOTENCY_KEY_HEADER) else {

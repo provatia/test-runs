@@ -5,9 +5,6 @@
 use std::process::Output;
 
 use provatia_platform::database;
-use provatia_service::sealing::SealingKey;
-use provatia_service::sealing::SealingKeys;
-use provatia_service::secret_key::SecretKeyError;
 use provatia_service_testing::{TestDatabase, foreign_keys_without_an_index};
 
 use crate::instance::{PlatformDatabase, Served, command};
@@ -25,36 +22,6 @@ fn run(subcommand: &str, url: &str) -> Output {
     .expect("the assessment platform runs and exits")
 }
 
-/// platform/operations#Migrations applied twice
-#[tokio::test]
-async fn migrations_applied_twice_are_each_recorded_once() {
-    let database = TestDatabase::create().await;
-    let first = run("migrate", database.url());
-    let second = run("migrate", database.url());
-    assert!(
-        first.status.success(),
-        "{}",
-        String::from_utf8_lossy(&first.stderr)
-    );
-    assert!(
-        second.status.success(),
-        "{}",
-        String::from_utf8_lossy(&second.stderr)
-    );
-
-    let recorded: Vec<(i64, i64)> = sqlx::query_as(
-        "SELECT version, count(*) FROM _sqlx_migrations GROUP BY version ORDER BY version",
-    )
-    .fetch_all(&database.pool())
-    .await
-    .expect("the record of the migrations applied");
-    assert!(!recorded.is_empty(), "the migrations are recorded");
-    assert!(
-        recorded.iter().all(|(_, count)| *count == 1),
-        "{recorded:?}"
-    );
-}
-
 #[tokio::test]
 async fn a_user_who_is_no_superuser_migrates_the_database_and_serves_it() {
     let database = PlatformDatabase::create_as_installed().await;
@@ -62,7 +29,7 @@ async fn a_user_who_is_no_superuser_migrates_the_database_and_serves_it() {
     let _served = Served::start(&database, executable, KERNEL, &[]).await;
 }
 
-/// platform/operations#Serving without migrating
+/// services/operations#Migration forgotten
 #[tokio::test]
 async fn serving_an_empty_database_exits_with_status_2_naming_the_migration_command() {
     let database = TestDatabase::create().await;
@@ -203,23 +170,6 @@ async fn the_directory_role_cannot_read_an_organizations_table() {
         refused.code().as_deref(),
         Some(INSUFFICIENT_PRIVILEGE),
         "{refused}"
-    );
-}
-
-#[tokio::test]
-async fn the_first_key_read_is_recorded_and_another_refused() {
-    let database = PlatformDatabase::create().await;
-    let key = SealingKeys::from(SealingKey::new([7; 32]));
-    database::check_sealing_key(&database.pool, &key)
-        .await
-        .expect("the first key is recorded");
-    database::check_sealing_key(&database.pool, &key)
-        .await
-        .expect("the key recorded is accepted");
-    let other = database::check_sealing_key(&database.pool, &SealingKey::new([8; 32]).into()).await;
-    assert!(
-        other.is_err_and(|error| matches!(error, SecretKeyError::Other(_))),
-        "another key is refused"
     );
 }
 

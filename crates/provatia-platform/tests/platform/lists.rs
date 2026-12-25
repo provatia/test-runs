@@ -34,7 +34,7 @@ const TWO_OF_EACH: &str = "
         SELECT organization_id, gen_random_uuid(), now(), 'operator', action, 'none'
         FROM organizations, unnest(ARRAY['staff_member.create', 'staff_member.reset']) AS action;";
 
-/// platform/api-conventions#Iterating to the end
+/// services/api-conventions#Iterating to the end
 #[tokio::test]
 async fn each_list_goes_on_from_its_cursor_to_its_end() {
     let (instance, organization, examination, _) = published_entries(KERNEL, 2).await;

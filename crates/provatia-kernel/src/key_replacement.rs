@@ -4,12 +4,12 @@
 use std::time::Duration;
 
 use provatia_service::key_replacement::{self, BATCH, Pass, Replaced};
+use provatia_service::sealing::{SealingKey, SealingKeys};
 use sqlx::{AssertSqlSafe, PgPool};
 use thiserror::Error;
 use uuid::Uuid;
 
 use crate::cat_engines::CredentialKeys;
-use crate::configuration::KeyConfiguration;
 use crate::database::{Database, tenant_transaction};
 use crate::id::{DeliveryId, TenantId};
 use crate::tenancy::{Directory, TenantLookupError, tenants};
@@ -48,8 +48,8 @@ pub enum KeyReplacementError {
     Database(#[from] sqlx::Error),
 }
 
-/// Seals under the first key of `configuration` the credentials of every
-/// tenant of `directory` that are sealed under the second, and ends once none
+/// Seals under the first of `keys` the credentials of every tenant of
+/// `directory` that are sealed under `second`, the other, and ends once none
 /// is left.
 ///
 /// A queued call copies the credentials of its delivery. So the calls come
@@ -61,14 +61,15 @@ pub enum KeyReplacementError {
 /// Returns that a tenant's database cannot be found, or its error.
 pub async fn replace(
     directory: &Directory,
-    configuration: &KeyConfiguration,
+    keys: &SealingKeys,
+    second: &SealingKey,
 ) -> Result<Replaced, KeyReplacementError> {
-    let keys = &CredentialKeys::new(configuration.cat_credential_keys.clone());
-    let mut replaced = DELIVERIES.replace(directory, keys).await?;
+    let keys = &CredentialKeys::new(keys.clone());
+    let mut replaced = DELIVERIES.replace(directory, keys, second).await?;
     for database in directory.databases().all() {
         readers_ended(database.pool()).await?;
     }
-    replaced += CALLS.replace(directory, keys).await?;
+    replaced += CALLS.replace(directory, keys, second).await?;
     Ok(replaced)
 }
 
@@ -98,12 +99,12 @@ async fn readers_ended(pool: &PgPool) -> Result<(), sqlx::Error> {
 
 impl Table {
     /// Seals again the credentials of the table, of every tenant of
-    /// `directory`, until none is left under the second of `keys` but what
-    /// does not open.
+    /// `directory`, until none is left under `second` but what does not open.
     async fn replace(
         self,
         directory: &Directory,
         keys: &CredentialKeys,
+        second: &SealingKey,
     ) -> Result<Replaced, KeyReplacementError> {
         key_replacement::repeat(async || {
             let mut pass = Pass::default();
@@ -111,7 +112,7 @@ impl Table {
                 let tenant = TenantId::from(tenant);
                 // One that is deleted meanwhile has no database any more.
                 if let Some(database) = directory.database(tenant).await? {
-                    pass += self.seal_again(&database, tenant, keys).await?;
+                    pass += self.seal_again(&database, tenant, keys, second).await?;
                 }
             }
             Ok(pass)
@@ -119,13 +120,14 @@ impl Table {
         .await
     }
 
-    /// Seals again those of `tenant` that no other transaction holds,
-    /// [`BATCH`] at a time.
+    /// Seals again those of `tenant` under `second` that no other transaction
+    /// holds, [`BATCH`] at a time.
     async fn seal_again(
         self,
         database: &Database,
         tenant: TenantId,
         keys: &CredentialKeys,
+        second: &SealingKey,
     ) -> Result<Pass, sqlx::Error> {
         let Self { name, row } = self;
         let select = format!(
@@ -139,9 +141,6 @@ impl Table {
              WHERE stored.{row} = again.row AND stored.engine = again.engine"
         );
         let mut done = Pass::default();
-        let Some(second) = keys.second() else {
-            return Ok(done);
-        };
         let mut after = (Uuid::nil(), String::new());
         loop {
             let mut transaction = tenant_transaction(database, tenant).await?;

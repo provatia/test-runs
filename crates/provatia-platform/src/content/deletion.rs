@@ -17,12 +17,10 @@ use axum::extract::rejection::PathRejection;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use provatia_api::InvalidField;
-use provatia_kernel_client::{Client, DeliveryId, Problem, ProblemCode, RequestError, ResourceId};
-use provatia_service::sealing::SealingKeys;
+use provatia_kernel_client::{DeliveryId, Problem, ProblemCode, RequestError, ResourceId};
 use serde_json::json;
-use sqlx::{PgConnection, PgPool};
+use sqlx::PgConnection;
 use time::OffsetDateTime;
-use uuid::Uuid;
 
 use super::ContentKind;
 use super::endpoints::{content_object, missing};
@@ -30,15 +28,12 @@ use super::test_templates::made_tests;
 use super::{outlines, question_sets, test_assembly};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
-use crate::api::kernel;
-use crate::api::problem::{
-    ApiError, KernelProblems, PinningTestVersion, Problem as ApiProblem, ReferencedBy,
-    StaffUnauthenticatedProblem,
-};
+use crate::api::change::authorized;
+use crate::api::problem::{ApiError, KernelProblems, PinningTestVersion, ReferencedBy};
 use crate::database::organization_transaction;
 use crate::examinations::{self, ContentReferences, Examination, ExaminationQuery};
 use crate::id::{OrganizationId, TestId};
-use crate::kernel::{Kernel, SETTLING_TIME, TenantError, unless_refused};
+use crate::kernel::{SETTLING_TIME, Tenant, TenantError};
 use crate::queue::{self, Kind};
 use crate::records::event_type::EventType;
 use crate::records::{self, Actor, AuditRecord, Event, StaffActor};
@@ -46,7 +41,7 @@ use crate::state::ApiState;
 
 /// What the kernel answers a deletion with.
 #[derive(Debug)]
-pub enum Deleted {
+pub(crate) enum Deleted {
     /// The content object is gone.
     Gone,
     /// What the problem's `referenced_by` names references the content
@@ -75,7 +70,7 @@ pub async fn insert_deletion(
          ON CONFLICT (organization_id, content_id) DO UPDATE
          SET actor = EXCLUDED.actor, actor_id = EXCLUDED.actor_id, asked_at = EXCLUDED.asked_at",
     )
-    .bind(organization.uuid())
+    .bind(organization)
     .bind(content.as_str())
     .bind(actor.kind())
     .bind(actor.uuid())
@@ -133,11 +128,7 @@ pub(crate) async fn refuse_deleted_test(
 
 /// When the first of the deletions of content of the organisation
 /// `transaction` acts for is to be settled, or `None` when it has none.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn load_due(
+pub(crate) async fn load_due(
     transaction: &mut PgConnection,
 ) -> Result<Option<OffsetDateTime>, sqlx::Error> {
     sqlx::query_scalar("SELECT min(asked_at) + make_interval(secs => $1) FROM content_deletions")
@@ -146,103 +137,89 @@ pub async fn load_due(
         .await
 }
 
-/// Has the kernel delete `content`, a content object of `kind` of
-/// `organization` whose deletion was asked for, with `client`, and settles
-/// the deletion: recorded with who asked for it when the content object is
-/// gone, or dropped when the kernel refuses it. Without an answer of the
-/// kernel it stays to be settled.
+/// Has the kernel delete `content`, a content object of `kind` of `tenant`
+/// whose deletion was asked for, and settles the deletion: recorded with who
+/// asked for it when the content object is gone, or dropped when the kernel
+/// refuses it. Without an answer of the kernel it stays to be settled.
 ///
 /// # Errors
 ///
 /// Returns [`TenantError`] when the database fails, or the kernel does not
 /// answer or refuses for another reason than a reference.
-pub async fn delete(
-    pool: &PgPool,
-    client: &Client,
-    organization: OrganizationId,
+pub(crate) async fn delete(
+    tenant: &Tenant,
     (kind, content): (ContentKind, &ResourceId),
 ) -> Result<Deleted, TenantError> {
-    let Err(error) = client.delete_content(kind.of_kernel(), content).await else {
-        record(pool, organization, (kind, content)).await?;
+    let client = tenant.client().await?;
+    let Err(error) = client.delete_content(content).await else {
+        record(tenant, (kind, content)).await?;
         return Ok(Deleted::Gone);
     };
     match error {
         // Another request deleted it meanwhile.
         RequestError::Problem(problem) if problem.code == ProblemCode::NotFound => {
-            record(pool, organization, (kind, content)).await?;
+            record(tenant, (kind, content)).await?;
             Ok(Deleted::Gone)
         }
         RequestError::Problem(problem) if problem.code == ProblemCode::ContentInUse => {
-            drop_deletion(pool, organization, content).await?;
+            drop_deletion(tenant, content).await?;
             Ok(Deleted::InUse(problem.into()))
         }
         failure => {
             if failure.is_refusal() {
-                drop_deletion(pool, organization, content).await?;
+                drop_deletion(tenant, content).await?;
             }
             Err(failure.into())
         }
     }
 }
 
-/// Settles each deletion of `organization` asked for [`SETTLING_TIME`] ago
-/// or earlier, whose request is no longer at work: recorded with who asked
-/// for it when the kernel holds the content object no more, and dropped when
-/// it does, since the request was answered with a failure and changed
-/// nothing. The kernel is asked with a client of its tenant from `kernel`,
-/// whose API credential opens with `key`.
+/// Settles each deletion of `tenant` asked for [`SETTLING_TIME`] ago or
+/// earlier, whose request is no longer at work.
 ///
 /// # Errors
 ///
-/// Returns [`TenantError`] when the database fails, the API credential cannot
-/// be read, or the kernel does not answer.
-pub async fn settle_each(
-    pool: &PgPool,
-    kernel: &Kernel,
-    key: &SealingKeys,
-    organization: OrganizationId,
-) -> Result<(), TenantError> {
-    let mut transaction = organization_transaction(pool, organization).await?;
-    let contents: Vec<String> =
-        sqlx::query_scalar("SELECT content_id FROM content_deletions WHERE asked_at <= $1")
-            .bind(OffsetDateTime::now_utc() - SETTLING_TIME)
-            .fetch_all(&mut *transaction)
-            .await?;
-    transaction.commit().await?;
-    if contents.is_empty() {
-        return Ok(());
-    }
-    let client = kernel.client(pool, key, organization).await?;
-    for content in contents.into_iter().map(ResourceId::from) {
-        let Some(kind) = ContentKind::of(&content) else {
-            continue;
-        };
-        match client.get_content(kind.of_kernel(), &content).await {
-            Ok(_) => drop_deletion(pool, organization, &content).await?,
-            Err(error) if error.is_refused_with(&ProblemCode::NotFound) => {
-                record(pool, organization, (kind, &content)).await?;
-            }
-            Err(error) => {
-                unless_refused(
-                    Err(error.into()),
-                    "the kernel refused to settle the deletion of content, which the next run tries again",
-                    ("content", json!(content.to_string())),
-                )?;
-            }
-        }
-    }
-    Ok(())
+/// As [`Tenant::each`].
+pub async fn settle_each(tenant: &Tenant) -> Result<(), TenantError> {
+    let due: Vec<String> = tenant
+        .read(async |transaction| {
+            sqlx::query_scalar("SELECT content_id FROM content_deletions WHERE asked_at <= $1")
+                .bind(OffsetDateTime::now_utc() - SETTLING_TIME)
+                .fetch_all(transaction)
+                .await
+        })
+        .await?;
+    let due = due.into_iter().map(ResourceId::from);
+    tenant
+        .each(Kind::ContentDeletions, due, ToString::to_string, settle)
+        .await
 }
 
-/// Records, in `organization`, that `content`, of `kind`, is deleted, with
-/// who asked for it, unless its deletion is settled; what the assessment
-/// platform keeps of it goes with it.
+/// Settles the deletion of `content`: recorded with who asked for it when the
+/// kernel holds the content object no more, and dropped when it does, since
+/// the request was answered with a failure and changed nothing.
+async fn settle(tenant: &Tenant, content: &ResourceId) -> Result<(), TenantError> {
+    let Some(kind) = ContentKind::of(content) else {
+        return Ok(());
+    };
+    let client = tenant.client().await?;
+    match client.get_content(content).await {
+        Ok(_) => Ok(drop_deletion(tenant, content).await?),
+        Err(error) if error.is_refused_with(&ProblemCode::NotFound) => {
+            Ok(record(tenant, (kind, content)).await?)
+        }
+        Err(error) => Err(error.into()),
+    }
+}
+
+/// Records, in `tenant`, that `content`, of `kind`, is deleted, with who asked
+/// for it, unless its deletion is settled; what the assessment platform keeps
+/// of it goes with it.
 async fn record(
-    pool: &PgPool,
-    organization: OrganizationId,
+    tenant: &Tenant,
     (kind, content): (ContentKind, &ResourceId),
 ) -> Result<(), sqlx::Error> {
-    let mut transaction = organization_transaction(pool, organization).await?;
+    let mut transaction = tenant.begin().await?;
     if let Some(actor) = delete_deletion(&mut transaction, content).await? {
         if kind == ContentKind::Test {
             test_assembly::delete(&mut transaction, content).await?;
@@ -254,7 +231,7 @@ async fn record(
         }
         records::write(
             &mut transaction,
-            organization,
+            tenant.organization,
             Actor::from_staff(actor),
             &[AuditRecord::new("content.delete", content)],
             &[Event {
@@ -268,14 +245,10 @@ async fn record(
     transaction.commit().await
 }
 
-/// Drops the deletion of `content`, of `organization`, which the kernel did
-/// not carry out.
-async fn drop_deletion(
-    pool: &PgPool,
-    organization: OrganizationId,
-    content: &ResourceId,
-) -> Result<(), sqlx::Error> {
-    let mut transaction = organization_transaction(pool, organization).await?;
+/// Drops the deletion of `content`, of `tenant`, which the kernel did not
+/// carry out.
+async fn drop_deletion(tenant: &Tenant, content: &ResourceId) -> Result<(), sqlx::Error> {
+    let mut transaction = tenant.begin().await?;
     delete_deletion(&mut transaction, content).await?;
     transaction.commit().await
 }
@@ -286,15 +259,10 @@ async fn delete_deletion(
     transaction: &mut PgConnection,
     content: &ResourceId,
 ) -> Result<Option<StaffActor>, sqlx::Error> {
-    let actor: Option<(String, Uuid)> = sqlx::query_as(
-        "DELETE FROM content_deletions WHERE content_id = $1 RETURNING actor, actor_id",
-    )
-    .bind(content.as_str())
-    .fetch_optional(transaction)
-    .await?;
-    actor
-        .map(|(kind, id)| StaffActor::read(&kind, id))
-        .transpose()
+    sqlx::query_as("DELETE FROM content_deletions WHERE content_id = $1 RETURNING actor, actor_id")
+        .bind(content.as_str())
+        .fetch_optional(transaction)
+        .await
 }
 
 #[utoipa::path(
@@ -310,11 +278,8 @@ async fn delete_deletion(
     ),
     responses(
         (status = 204, description = "The content object was deleted"),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = ApiProblem, content_type = "application/problem+json"),
-        StaffUnauthenticatedProblem,
-        (status = 403, description = "The staff session or the platform credential lacks `content:write`: `missing_scope`; or the request comes from another origin than the assessment platform's: `cross_origin_request`", body = ApiProblem, content_type = "application/problem+json"),
-        (status = 404, description = "No content object of the item bank has the identifier: `not_found`", body = ApiProblem, content_type = "application/problem+json"),
-        (status = 409, description = "An examination, a test version, or a delivery references a version of the content, which `referenced_by` names: `content_in_use`", body = ApiProblem, content_type = "application/problem+json"),
+        (status = 403, description = "the staff session or the platform credential lacks `content:write`: `missing_scope`"),
+        (status = 409, description = "An examination, a test version, or a delivery references a version of the content, which `referenced_by` names: `content_in_use`"),
         KernelProblems,
     ),
     security(("staff_session" = ["content:write"]), ("platform_credential" = ["content:write"])),
@@ -327,17 +292,21 @@ pub(crate) async fn delete_content(
     let (kind, content) = content_object(content?.0)?;
     let organization = authenticated.organization();
     let actor = authenticated.actor();
-    let client = kernel::authorized(&state, organization, actor, Scope::ContentWrite).await?;
+    let tenant = state.tenant(organization);
+    let (mut transaction, _) =
+        authorized(state.pool(), organization, actor, Scope::ContentWrite).await?;
+    let client = tenant.client_in(&mut transaction).await?;
+    transaction.commit().await?;
     let test = (kind == ContentKind::Test)
         .then(|| content.as_str().parse::<TestId>())
         .transpose()
         .map_err(|_| ApiError::not_found(format!("{content} names no content object")))?;
     // From here on, content the kernel does not hold was deleted.
     client
-        .get_content(kind.of_kernel(), &content)
+        .get_content(&content)
         .await
         .map_err(|error| missing(&error, &content))?;
-    let mut transaction = organization_transaction(state.pool(), organization).await?;
+    let mut transaction = tenant.begin().await?;
     if let Some(test) = test {
         lock_test(&mut transaction, test).await?;
         let offering = examinations::list(
@@ -372,10 +341,7 @@ pub(crate) async fn delete_content(
     )
     .await?;
     transaction.commit().await?;
-    let deleted = delete(state.pool(), &client, organization, (kind, &content))
-        .await
-        .map_err(kernel::tenant_failure)?;
-    match deleted {
+    match delete(&tenant, (kind, &content)).await? {
         Deleted::Gone => Ok(StatusCode::NO_CONTENT),
         Deleted::InUse(problem) => Err(in_use(&state, organization, &problem).await?),
     }

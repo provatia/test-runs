@@ -8,8 +8,8 @@ use serde_json::{Value, json};
 
 use crate::support::KERNEL;
 
-/// lti/tool#Learning platform fetches the key set
-/// lti/tool#Key set lifetime
+/// lti/registrations#Learning platform fetches the key set
+/// lti/messages#Key set lifetime
 #[tokio::test]
 async fn a_learning_platform_fetching_the_key_set_receives_the_tools_current_public_keys() {
     let tool = Installation::start(KERNEL).await;
@@ -54,7 +54,7 @@ async fn a_learning_platform_fetching_the_key_set_receives_the_tools_current_pub
     assert_eq!(verified["iss"], "provatia-tool");
 }
 
-/// lti/tool#Configuration document
+/// lti/registrations#Configuration document
 #[tokio::test]
 async fn the_configuration_names_the_urls_a_learning_platform_registers() {
     let tool = Installation::start(KERNEL).await;

@@ -8,8 +8,8 @@ use serde_json::{Value, json};
 
 use crate::release_at_completion::{read_results, read_review, started};
 use crate::support::{
-    Published, end, examination_members, import_package, open_window, package_of, publish, read,
-    send, signed_in,
+    Published, end, examination_members, import_package, open_window, package_of, publish,
+    signed_in,
 };
 
 /// The explanation of each item of [`explained`].
@@ -63,14 +63,7 @@ async fn assembled(explanations: &Value, members: &Value) -> (Published, (String
         assembly[name] = value.clone();
     }
     let request = async |path: &str, body: &Value, status| {
-        send(
-            &instance,
-            &session,
-            (Method::POST, path),
-            Some(body),
-            status,
-        )
-        .await
+        instance.post(path, &session, body).await.json_with(status)
     };
     let test = request("/v1/tests", &assembly, StatusCode::CREATED).await;
     let created = request(
@@ -198,6 +191,6 @@ async fn an_item_submitted_in_a_test_that_explains_each_answers_with_its_explana
         "/v1/tests/{}/assembly",
         examination["test"].as_str().expect("a test")
     );
-    let held = read(&published.instance, &published.session, &path).await;
+    let held = published.instance.read(&path, &published.session).await;
     assert_eq!(held["assembly"]["explanations_shown"], "after_each_item");
 }

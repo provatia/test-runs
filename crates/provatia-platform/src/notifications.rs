@@ -17,7 +17,7 @@ pub enum Subject {
 impl Subject {
     const ENTRY: &'static str = "provatia_entry";
     /// The channels the database notifies on.
-    pub const CHANNELS: &'static [&'static str] = &[Self::ENTRY];
+    pub(crate) const CHANNELS: &'static [&'static str] = &[Self::ENTRY];
 }
 
 impl provatia_service::notifications::Subject for Subject {

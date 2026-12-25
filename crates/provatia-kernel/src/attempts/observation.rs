@@ -1,6 +1,8 @@
 //! Observing attempts: a client reads an attempt as it stands, or lists the
 //! attempts of a delivery, as a proctoring tool monitors an examination.
 
+use std::sync::Arc;
+
 use axum::Json;
 use axum::extract::rejection::{PathRejection, QueryRejection};
 use axum::extract::{Path, Query, State};
@@ -20,13 +22,13 @@ use provatia_api::member;
 use provatia_api::InvalidField;
 
 use super::trail::SuspensionReason;
-use crate::api::authentication::Credential;
 use crate::api::pagination;
 use crate::api::problem::{ApiCredentialProblems, ApiError, Problem};
+use crate::content::cache::ContentCache;
 use crate::database::{Transaction, tenant_transaction};
 use crate::deliveries;
 use crate::id::{AttemptId, DeliveryId};
-use crate::instance::Instance;
+use crate::tenancy::authentication::Credential;
 use crate::tenancy::scope::Scope;
 use provatia_api::{Page, PageQuery};
 
@@ -138,17 +140,13 @@ impl Attempt {
 )]
 pub(crate) async fn get(
     credential: Credential,
-    State(instance): State<Instance>,
+    State(cache): State<Arc<ContentCache>>,
     attempt: Result<Path<String>, PathRejection>,
 ) -> Result<Json<Attempt>, ApiError> {
     credential.require(Scope::AttemptsRead)?;
     let id: AttemptId = provatia_api::from_path(&attempt?.0)?;
-    let (mut transaction, _) = begin_reading(
-        &credential.database,
-        &instance.content_cache,
-        (credential.tenant, id),
-    )
-    .await?;
+    let (mut transaction, _) =
+        begin_reading(&credential.database, &cache, (credential.tenant, id)).await?;
     let attempt = load(&mut transaction, id)
         .await?
         .ok_or_else(|| not_found(id))?;

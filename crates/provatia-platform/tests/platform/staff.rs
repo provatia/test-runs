@@ -5,7 +5,7 @@
 use provatia_platform::staff::totp::{self, DIGITS};
 use provatia_service_testing::http_client;
 use reqwest::header::WWW_AUTHENTICATE;
-use reqwest::{Method, StatusCode, Url};
+use reqwest::{StatusCode, Url};
 use serde_json::{Value, json};
 
 use crate::instance::{Instance, PASSWORD, PUBLIC_URL, SendChecked, code_now, disclosed};
@@ -56,7 +56,7 @@ async fn the_command_prints_an_invitation_link_of_an_administrator() {
     );
 }
 
-/// platform/staff#Password of 14 characters
+/// platform/sign-in#Password of 14 characters
 #[tokio::test]
 async fn a_password_of_15_characters_is_set_and_one_of_14_refused_naming_the_length() {
     let instance = Instance::start(KERNEL).await;
@@ -77,7 +77,7 @@ async fn a_password_of_15_characters_is_set_and_one_of_14_refused_naming_the_len
     assert!(stored_hash(&instance, "budi@example.org").await.is_none());
 }
 
-/// platform/staff#Accented letter typed on another keyboard
+/// platform/sign-in#Accented letter typed on another keyboard
 #[tokio::test]
 async fn a_password_is_accepted_however_the_keyboard_writes_its_accented_letter() {
     let instance = Instance::start(KERNEL).await;
@@ -106,7 +106,7 @@ async fn a_password_is_accepted_however_the_keyboard_writes_its_accented_letter(
     assert!(signed_in.status().is_success(), "{}", signed_in.text());
 }
 
-/// platform/staff#Email address as the password
+/// platform/sign-in#Email address as the password
 #[tokio::test]
 async fn the_email_address_in_another_case_is_refused_as_too_common() {
     let instance = Instance::start(KERNEL).await;
@@ -127,7 +127,7 @@ async fn the_email_address_in_another_case_is_refused_as_too_common() {
     assert_eq!(audit_trail(&instance).await, before);
 }
 
-/// platform/staff#Names as the password
+/// platform/sign-in#Names as the password
 #[tokio::test]
 async fn a_password_made_of_the_organisations_name_and_ones_own_is_refused() {
     let instance = Instance::start(KERNEL).await;
@@ -143,8 +143,8 @@ async fn a_password_made_of_the_organisations_name_and_ones_own_is_refused() {
     assert_eq!(accepted.status(), StatusCode::NO_CONTENT);
 }
 
-/// platform/staff#Password without digits or capitals
-/// platform/staff#Stored password
+/// platform/sign-in#Password without digits or capitals
+/// platform/sign-in#Stored password
 #[tokio::test]
 async fn a_password_is_stored_as_an_argon2id_hash_of_its_parameters() {
     let instance = Instance::start(KERNEL).await;
@@ -192,7 +192,7 @@ async fn a_password_without_a_link_is_refused() {
     );
 }
 
-/// platform/staff#Enrolment confirmed by a code
+/// platform/sign-in#Enrolment confirmed by a code
 #[tokio::test]
 async fn an_enrollment_confirmed_by_a_code_completes_and_discloses_the_secret_once() {
     let instance = Instance::start(KERNEL).await;
@@ -233,7 +233,7 @@ async fn an_enrollment_confirmed_by_a_code_completes_and_discloses_the_secret_on
     );
 }
 
-/// platform/staff#Code of the enrolment used again
+/// platform/sign-in#Code of the enrolment used again
 #[tokio::test]
 async fn the_code_that_confirmed_an_enrollment_signs_nobody_in() {
     let instance = Instance::start(KERNEL).await;
@@ -248,7 +248,7 @@ async fn the_code_that_confirmed_an_enrollment_signs_nobody_in() {
     assert_eq!(repeated.status(), StatusCode::UNAUTHORIZED);
 }
 
-/// platform/staff#Enrolment without a correct code
+/// platform/sign-in#Enrolment without a correct code
 #[tokio::test]
 async fn an_enrollment_with_another_code_does_not_complete() {
     let instance = Instance::start(KERNEL).await;
@@ -318,11 +318,7 @@ async fn the_first_administrator_signs_in_through_the_printed_link() {
     let enrolled = enrolled_administrator(&instance, "rina@example.org").await;
 
     let session = instance.signed_in(&enrolled).await;
-    let me: Value = instance
-        .with_session(Method::GET, "/v1/me", &session)
-        .send_checked()
-        .await
-        .json();
+    let me: Value = instance.get("/v1/me", &session).await.json();
     assert_eq!(me["email_address"], "rina@example.org");
     assert_eq!(me["roles"], json!(["administrator"]));
 }
@@ -357,10 +353,7 @@ async fn the_command_prints_a_reset_link_with_which_the_only_administrator_signs
         )
         .await;
     let session = instance.signed_in(&enrolled).await;
-    let me = instance
-        .with_session(Method::GET, "/v1/me", &session)
-        .send_checked()
-        .await;
+    let me = instance.get("/v1/me", &session).await;
     assert_eq!(me.status(), StatusCode::OK);
 }
 

@@ -97,7 +97,7 @@ async fn delivered_test(attempt: &CandidateAttempt, reader: &TenantClient) -> Va
         .tenant
         .client
         .get(&format!(
-            "/v1/tests/{}",
+            "/v1/content/{}",
             delivered["test"].as_str().expect("the delivery's test")
         ))
         .await
@@ -137,13 +137,7 @@ async fn revise_item_of(
         .to_owned();
     let root = test["root"].as_str().expect("the test has a root");
     let revised = client
-        .post_document(
-            &format!("/v1/items/{item}/versions"),
-            root,
-            path,
-            document,
-            None,
-        )
+        .create_version(&item, root, path, document, None)
         .await;
     assert_eq!(revised.status, StatusCode::CREATED, "{}", revised.text());
     let version = revised.json()["version"]
@@ -468,8 +462,7 @@ async fn a_replacement_declaring_its_variables_otherwise_or_already_delivered_is
     let other = attempt
         .tenant
         .client
-        .post_document(
-            "/v1/items",
+        .create_content(
             root.as_str().expect("the test has a root"),
             "items/other.xml",
             &crate::support::documents::item("other-planet", "Other planet", None),
@@ -515,8 +508,7 @@ async fn a_replacement_presenting_a_stimulus_the_test_does_not_pin_is_refused() 
     let passage = attempt
         .tenant
         .client
-        .post_document(
-            "/v1/stimuli",
+        .create_content(
             root.as_str().expect("the test has a root"),
             "stimuli/passage.xml",
             &crate::support::documents::stimulus("passage", "The red planet"),

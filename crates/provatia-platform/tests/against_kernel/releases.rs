@@ -12,7 +12,7 @@ use crate::finding_content::page_by_page;
 use crate::instance::SendChecked;
 use crate::release_at_completion::read_results;
 use crate::support::{
-    Published, essay_package, open_window, read, three_essays, three_final, write_essay_and_end,
+    Published, essay_package, open_window, three_essays, three_final, write_essay_and_end,
 };
 
 /// The entries `published` was released for, as the database holds them.
@@ -33,9 +33,9 @@ async fn review_policy(published: &Published) -> ReviewPolicy {
         .review_policy
 }
 
-/// platform/results#Releasing every final result
-/// platform/results#Absent entry
-/// platform/results#Examination still published
+/// platform/results-release#Releasing every final result
+/// platform/results-release#Absent entry
+/// platform/results-release#Examination still published
 /// platform/results#One essay not marked
 #[tokio::test]
 async fn every_final_result_is_released_and_the_one_awaiting_a_mark_named() {
@@ -57,12 +57,13 @@ async fn every_final_result_is_released_and_the_one_awaiting_a_mark_named() {
         .expect("the entries not released");
     assert_eq!(not_released.len(), 1);
     assert_eq!(not_released[0]["reason"], "result_not_final");
-    let results = read(
-        &published.instance,
-        &administrator,
-        &format!("/v1/examinations/{}/results", published.examination),
-    )
-    .await;
+    let results = published
+        .instance
+        .read(
+            &format!("/v1/examinations/{}/results", published.examination),
+            &administrator,
+        )
+        .await;
     let attempts: Vec<&Value> = results["data"]
         .as_array()
         .expect("a page of results")
@@ -86,7 +87,7 @@ async fn every_final_result_is_released_and_the_one_awaiting_a_mark_named() {
 }
 
 /// platform/access#Results read and released, and not changed
-/// platform/access#Results of every room
+/// platform/assignments#Results of every room
 #[tokio::test]
 async fn the_results_role_reads_and_releases_the_results_of_every_room_and_changes_none() {
     let published = three_essays().await;
@@ -103,12 +104,11 @@ async fn the_results_role_reads_and_releases_the_results_of_every_room_and_chang
         assert_eq!(given.status(), StatusCode::OK, "{}", given.text());
     }
     let closed = instance
-        .with_session(
-            Method::POST,
+        .post(
             &format!("/v1/examinations/{examination}/close"),
             &administrator,
+            None,
         )
-        .send_checked()
         .await;
     assert_eq!(closed.status(), StatusCode::OK, "{}", closed.text());
     let member = published
@@ -118,31 +118,26 @@ async fn the_results_role_reads_and_releases_the_results_of_every_room_and_chang
         .staff_session("wayan@example.org", &[Role::Invigilator, Role::Results])
         .await;
 
-    let listed = read(instance, &member, "/v1/examinations").await;
+    let listed = instance.read("/v1/examinations", &member).await;
     let path = format!("/v1/examinations/{examination}/results");
-    let results = read(instance, &member, &path).await;
-    let in_no_room = read(instance, &invigilator, &path).await;
+    let results = instance.read(&path, &member).await;
+    let in_no_room = instance.read(&path, &invigilator).await;
     let attempt = results["data"][0]["attempts"][0]["attempt"]
         .as_str()
         .expect("an attempt");
-    let result = read(instance, &member, &format!("/v1/attempts/{attempt}/result")).await;
+    let result = instance
+        .read(&format!("/v1/attempts/{attempt}/result"), &member)
+        .await;
     let response = result["items"]
         .as_array()
         .and_then(|items| items.iter().find_map(|item| item["response"].as_str()))
         .expect("the response to the essay");
-    let marks = read(
-        instance,
-        &member,
-        &format!("/v1/responses/{response}/marks"),
-    )
-    .await;
+    let marks = instance
+        .read(&format!("/v1/responses/{response}/marks"), &member)
+        .await;
     let released = published.release(&member, None).await;
     let refused = async |path: &str, body: &Value| {
-        let answer = instance
-            .with_session(Method::POST, path, &member)
-            .json(body)
-            .send_checked()
-            .await;
+        let answer = instance.post(path, &member, body).await;
         assert_eq!(answer.status(), StatusCode::FORBIDDEN, "{path}");
         let problem: Value = answer.json();
         assert_eq!(problem["code"], "missing_scope", "{path}");
@@ -177,7 +172,7 @@ async fn the_results_role_reads_and_releases_the_results_of_every_room_and_chang
     .await;
 }
 
-/// platform/results#Counted before and after
+/// platform/results-release#Counted before and after
 ///
 /// The counts a release is confirmed with, before any and after one.
 #[tokio::test]
@@ -190,9 +185,9 @@ async fn a_release_is_counted_before_it_is_made() {
         .await;
     let path = format!("/v1/examinations/{}/release", published.examination);
 
-    let before = read(&published.instance, &administrator, &path).await;
+    let before = published.instance.read(&path, &administrator).await;
     let released = published.release(&administrator, None).await;
-    let after = read(&published.instance, &administrator, &path).await;
+    let after = published.instance.read(&path, &administrator).await;
 
     assert_eq!(released.status(), StatusCode::OK);
     let released: Value = released.json();
@@ -223,7 +218,7 @@ async fn results_are_found_by_the_start_of_a_reference_or_a_name() {
             published.examination,
             text.replace(' ', "%20")
         );
-        let listed = read(&published.instance, &administrator, &path).await;
+        let listed = published.instance.read(&path, &administrator).await;
         listed["data"]
             .as_array()
             .expect("a page of results")
@@ -236,12 +231,12 @@ async fn results_are_found_by_the_start_of_a_reference_or_a_name() {
     assert_eq!(found("candidate 3").await, [json!("2027-0003")]);
 
     let list = format!("/v1/examinations/{}/results", published.examination);
-    let whole = read(&published.instance, &administrator, &list).await;
+    let whole = published.instance.read(&list, &administrator).await;
     let paged = page_by_page(&published.instance, &administrator, &list).await;
     assert_eq!((paged.len(), &json!(paged)), (3, &whole["data"]));
 }
 
-/// platform/results#Result under investigation
+/// platform/results-release#Result under investigation
 #[tokio::test]
 async fn named_entries_are_released_and_the_one_left_out_reads_nothing() {
     let (published, administrator) = three_final("score").await;
@@ -267,7 +262,7 @@ async fn named_entries_are_released_and_the_one_left_out_reads_nothing() {
     assert_eq!(published.entered(first).await.0["results_readable"], true);
 }
 
-/// platform/results#Named entry awaiting marking
+/// platform/results-release#Named entry awaiting marking
 #[tokio::test]
 async fn a_release_that_names_an_entry_without_a_final_result_releases_none() {
     let published = three_essays().await;
@@ -317,7 +312,7 @@ async fn a_release_that_names_an_entry_without_a_final_result_releases_none() {
     assert_eq!(released(&published).await, 0);
 }
 
-/// platform/results#Examination whose candidates read the score alone
+/// platform/results-release#Examination whose candidates read the score alone
 #[tokio::test]
 async fn a_release_of_the_score_alone_shows_no_review() {
     let (published, administrator) = three_final("score").await;
@@ -338,8 +333,8 @@ async fn a_release_of_the_score_alone_shows_no_review() {
     );
 }
 
-/// platform/results#Examination whose candidates read their responses
-/// platform/results#Release while a completion is not applied
+/// platform/results-release#Examination whose candidates read their responses
+/// platform/results-release#Release while a completion is not applied
 #[tokio::test]
 async fn the_first_release_lets_the_released_review_and_ends_every_earlier_token() {
     for (reads, policy) in [
@@ -443,7 +438,7 @@ async fn an_entry_released_before_its_mark_is_named_as_released() {
     );
 }
 
-/// platform/results#Entry moved before the release
+/// platform/results-release#Entry moved before the release
 #[tokio::test]
 async fn a_release_and_its_repeat_name_no_withdrawn_entry() {
     let published = three_essays().await;

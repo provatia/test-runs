@@ -21,21 +21,23 @@ use utoipa::ToSchema;
 use super::accommodations::{self, Supports};
 use super::following::{AttemptStatus, load_status};
 use super::portable::{self, PortableInteraction};
+use super::presentation::{self, CardDocument, CatalogCard, Catalogs, PresentedStimulus};
 use super::recorded;
 use super::rejections::{Input, input_rejected};
-use super::session::{AttemptSession, Following, Restore, begin_reading, timestamp};
+use super::session::{AttemptSession, Following, Restore, begin_reading};
 use super::submission;
 use super::trail::{Action, TrailKind};
-use crate::api::authentication::Candidate;
 use crate::api::blocking;
 use crate::api::problem::{ApiError, CandidateSessionTokenProblems, Problem};
+use crate::asset_urls::AssetUrls;
 use crate::asset_urls::{self, grant::Grant};
+use crate::attempts::authentication::Candidate;
 use crate::content::Location;
-use crate::content::presentation::{self, CardDocument, CatalogCard, Catalogs, PresentedStimulus};
+use crate::content::cache::ContentCache;
 use crate::database::Transaction;
 use crate::id::AttemptId;
-use crate::instance::Instance;
 use crate::tenancy;
+use crate::timestamps::timestamp;
 use provatia_api::QtiValue;
 
 /// What a candidate session token authorises: its attempt, as the
@@ -69,16 +71,12 @@ pub(crate) struct CandidateSession {
 )]
 pub(crate) async fn session(
     candidate: Candidate,
-    State(instance): State<Instance>,
+    State(cache): State<Arc<ContentCache>>,
 ) -> Result<Json<CandidateSession>, ApiError> {
-    let verified = candidate.verify(&instance).await?;
+    let verified = candidate.verify(&cache).await?;
     let id = verified.attempt;
-    let (mut transaction, _) = begin_reading(
-        verified.opening,
-        &instance.content_cache,
-        (candidate.tenant, id),
-    )
-    .await?;
+    let (mut transaction, _) =
+        begin_reading(verified.opening, &cache, (candidate.tenant, id)).await?;
     let status = load_status(&mut transaction, id).await?;
     let pnp_document = accommodations::load_pnp_document(&mut transaction, id).await?;
     transaction.commit().await?;
@@ -351,20 +349,27 @@ struct AvailableMoves {
 )]
 pub(crate) async fn item(
     candidate: Candidate,
-    State(instance): State<Instance>,
+    State(cache): State<Arc<ContentCache>>,
+    State(asset_urls): State<AssetUrls>,
     attempt: Result<Path<String>, PathRejection>,
 ) -> Result<Json<ItemView>, ApiError> {
-    let verified = candidate.verify(&instance).await?;
+    let verified = candidate.verify(&cache).await?;
     let id = verified.attempt(&attempt?.0)?;
     let (mut transaction, mut attempt) = AttemptSession::begin(
         verified.opening,
-        &instance.content_cache,
+        &cache,
         (candidate.tenant, id),
         Restore::Current,
     )
     .await?;
     attempt.require_in_progress()?;
-    let view = current_view(&mut transaction, &candidate, &instance, &mut attempt).await?;
+    let view = current_view(
+        &mut transaction,
+        &candidate,
+        (&cache, &asset_urls),
+        &mut attempt,
+    )
+    .await?;
     transaction.commit().await?;
     Ok(Json(view))
 }
@@ -399,7 +404,7 @@ pub(super) fn present_current(attempt: &mut AttemptSession) -> Result<bool, ApiE
 pub(super) async fn current_view(
     transaction: &mut Transaction,
     candidate: &Candidate,
-    instance: &Instance,
+    (cache, asset_urls): (&ContentCache, &AssetUrls),
     attempt: &mut AttemptSession,
 ) -> Result<ItemView, ApiError> {
     let now = attempt.record.now;
@@ -411,7 +416,7 @@ pub(super) async fn current_view(
         attempt.update_item(transaction, index, 0).await?;
     }
 
-    let grant = AssetGrant::current(transaction, instance, attempt).await?;
+    let grant = AssetGrant::current(transaction, asset_urls, attempt).await?;
     let test = Arc::clone(&attempt.record.content);
     let stored = test.item_version(planned.item, planned.version)?;
     let pnp_document = read_stored(attempt.record.pnp_document.clone()).await?;
@@ -423,7 +428,7 @@ pub(super) async fn current_view(
     let (item, session) = attempt.item(&key)?;
     let stimuli = presentation::stimuli(
         transaction,
-        (&instance.content_cache, candidate.tenant),
+        (cache, candidate.tenant),
         (&test, stored),
         grant.signed(),
         &mut catalogs,
@@ -497,7 +502,7 @@ pub(super) async fn current_view(
         end_waits_for_answers: attempt.record.end_waits_for_answers,
         comment: session.comment().map(str::to_owned),
         test_feedback,
-        asset_urls_valid_seconds: grant.seconds_valid(instance, now),
+        asset_urls_valid_seconds: grant.seconds_valid(asset_urls, now),
     })
 }
 
@@ -636,17 +641,17 @@ impl AssetGrant {
     /// request.
     pub(super) async fn current(
         transaction: &mut Transaction,
-        instance: &Instance,
+        asset_urls: &AssetUrls,
         attempt: &AttemptSession<impl Following>,
     ) -> Result<Self, ApiError> {
-        let key = instance
-            .asset_keys
+        let key = asset_urls
+            .keys
             .key(attempt.record.tenant, tenancy::load_asset_key(transaction))
             .await?;
         let grant = Grant::current(
             attempt.record.tenant,
             attempt.record.delivery,
-            instance.asset_url_window,
+            asset_urls.window,
             attempt.record.now,
         );
         let signed = grant.sign(&key);
@@ -659,8 +664,8 @@ impl AssetGrant {
     }
 
     /// How many seconds after `now` the grant's asset URLs remain valid.
-    pub(super) fn seconds_valid(&self, instance: &Instance, now: OffsetDateTime) -> u64 {
-        self.grant.seconds_valid_at(instance.asset_url_window, now)
+    pub(super) fn seconds_valid(&self, asset_urls: &AssetUrls, now: OffsetDateTime) -> u64 {
+        self.grant.seconds_valid_at(asset_urls.window, now)
     }
 }
 

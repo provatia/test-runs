@@ -1,6 +1,6 @@
 //! Idempotency keys of the staff endpoints that create a resource or act on
-//! one (`specs/platform/api-conventions` "Idempotency shared with the
-//! kernel"), each kept for 24 hours, apart for each organisation, with the
+//! one (`specs/services/api-conventions` "Idempotency keys" and those after
+//! it), each kept for 24 hours, apart for each organisation, with the
 //! digest of the request that first carried it and the resource that request
 //! created or acted on. A repeat, with the same key and body, creates or acts
 //! on nothing, and is answered with that resource in its current state,
@@ -23,18 +23,18 @@ use crate::database::organization_transaction;
 use crate::id::OrganizationId;
 use crate::queue::{self, Kind};
 
-/// How long a key is honoured after its first request: the kernel's window
-/// (`specs/kernel/api-conventions` "Idempotency window").
-pub const KEY_LIFETIME: Duration = Duration::from_hours(24);
+/// How long a key is honoured after its first request
+/// (`specs/services/api-conventions` "Idempotency window").
+const KEY_LIFETIME: Duration = Duration::from_hours(24);
 
 /// A key as a first request left it.
 #[derive(Debug)]
 pub struct StoredKey {
     /// The digest of the first request.
-    pub request_hash: Vec<u8>,
+    pub(crate) request_hash: Vec<u8>,
     /// The identifier, as the API writes it, of the resource it created or
     /// acted on; `None` while its transaction is in progress.
-    pub resource: Option<String>,
+    pub(crate) resource: Option<String>,
 }
 
 /// Claims `key`, of the organisation `organization`, which `transaction`
@@ -65,7 +65,7 @@ pub async fn insert(
          VALUES ($1, $2, $3)
          ON CONFLICT DO NOTHING",
     )
-    .bind(organization.uuid())
+    .bind(organization)
     .bind(key)
     .bind(request_hash)
     .execute(&mut *transaction)
@@ -80,11 +80,7 @@ pub async fn insert(
 
 /// The key `key` of the organisation `transaction` acts for, while it is
 /// honoured.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn load(
+pub(crate) async fn load(
     transaction: &mut PgConnection,
     key: &str,
 ) -> Result<Option<StoredKey>, sqlx::Error> {
@@ -127,11 +123,7 @@ pub async fn update_resource(
 }
 
 /// Deletes the expired keys of the organisation `transaction` acts for.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn delete_expired(transaction: &mut PgConnection) -> Result<(), sqlx::Error> {
+pub(crate) async fn delete_expired(transaction: &mut PgConnection) -> Result<(), sqlx::Error> {
     sqlx::query(
         "DELETE FROM idempotency_keys WHERE created_at <= now() - make_interval(secs => $1)",
     )
@@ -143,11 +135,7 @@ pub async fn delete_expired(transaction: &mut PgConnection) -> Result<(), sqlx::
 
 /// When the first of the idempotency keys of the organisation `transaction`
 /// acts for expires, or `None` when it has none.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn load_first_expiry(
+pub(crate) async fn load_first_expiry(
     transaction: &mut PgConnection,
 ) -> Result<Option<OffsetDateTime>, sqlx::Error> {
     sqlx::query_scalar("SELECT min(created_at) + make_interval(secs => $1) FROM idempotency_keys")
@@ -289,10 +277,6 @@ impl Once {
 
     /// Records `resource`, an identifier as the API writes it, as what the
     /// request that claimed the key created or acted on.
-    ///
-    /// # Errors
-    ///
-    /// Returns the database's error.
     pub(crate) async fn settle(
         &self,
         transaction: &mut PgConnection,

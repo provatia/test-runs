@@ -92,9 +92,8 @@ async fn import(client: &TenantClient, files: &[(String, Vec<u8>)]) -> (String, 
 
 /// Stores `document` as the next version of `item` at [`ITEM`] of `root`.
 async fn add_version(client: &TenantClient, (root, item): &(String, String), document: &str) {
-    let path = format!("/v1/items/{item}/versions");
     let added = client
-        .post_document(&path, root, ITEM, document, None)
+        .create_version(item, root, ITEM, document, None)
         .await;
     assert_eq!(added.status, StatusCode::CREATED, "{}", added.text());
 }
@@ -130,7 +129,7 @@ async fn post_test(client: &TenantClient, root: &str, paths: &[String]) -> Check
         .collect();
     let document = test("assembled", &members);
     client
-        .post_document("/v1/tests", root, "test.xml", &document, None)
+        .create_content(root, "test.xml", &document, None)
         .await
 }
 
@@ -228,7 +227,6 @@ async fn root_with_section(client: &TenantClient) -> SectionRoot {
     let (mars_root, mars) = import(client, &planet_package("mars", "red")).await;
     let (_, venus) = import(client, &planet_package("venus", "gold")).await;
     let (source, paths) = create_root(client, &json!([{ "item": mars }, { "item": venus }])).await;
-    let mut created = Vec::new();
     let own = item("earth", "Earth", None);
     let inner = section("INNER", "Inner", &item_ref("Q3", "../items/earth.xml"));
     let rubric = r#"<qti-rubric-block use="instructions" view="candidate"><qti-content-body><p><img src="../images/set.svg" alt="The set"/></p></qti-content-body></qti-rubric-block>"#;
@@ -240,17 +238,12 @@ async fn root_with_section(client: &TenantClient) -> SectionRoot {
     ]
     .concat();
     let outer = section("SET", "The set", &members);
-    for (collection, path, document) in [
-        ("/v1/items", "items/earth.xml", own),
-        ("/v1/sections", "sets/inner.xml", inner),
-        ("/v1/sections", "sets/set.xml", outer),
-    ] {
-        let stored = client
-            .post_document(collection, &source, path, &document, None)
-            .await;
-        assert_eq!(stored.status, StatusCode::CREATED, "{}", stored.text());
-        created.push(stored.created_id());
-    }
+    let documents = [
+        ("items/earth.xml", own),
+        ("sets/inner.xml", inner),
+        ("sets/set.xml", outer),
+    ];
+    let created = client.create_each(&source, documents).await;
     let set_image = image("blue").into_bytes();
     let uploaded = client
         .upload(&source, "images/set.svg", "image/svg+xml", &set_image, None)
@@ -259,13 +252,7 @@ async fn root_with_section(client: &TenantClient) -> SectionRoot {
     let later = section("SET", "The set", &item_ref("Q1", "../items/earth.xml"));
     let set = created[2].clone();
     let stored = client
-        .post_document(
-            &format!("/v1/sections/{set}/versions"),
-            &source,
-            "sets/set.xml",
-            &later,
-            None,
-        )
+        .create_version(&set, &source, "sets/set.xml", &later, None)
         .await;
     assert_eq!(stored.status, StatusCode::CREATED, "{}", stored.text());
     let mars_later = (mars_root, mars.clone());
@@ -316,13 +303,7 @@ async fn a_section_of_another_root_is_presented_with_its_own_items_before_and_af
     .concat();
     let root = text(&placed.root["id"]);
     let created = client
-        .post_document(
-            "/v1/tests",
-            &root,
-            "test.xml",
-            &test("assembled", &members),
-            None,
-        )
+        .create_content(&root, "test.xml", &test("assembled", &members), None)
         .await;
     assert_eq!(
         pinned(&created),
@@ -340,14 +321,14 @@ async fn a_section_of_another_root_is_presented_with_its_own_items_before_and_af
             { "section": placed.set, "version": 1, "path": path },
         ])
     );
-    let refused = client.delete(&format!("/v1/sections/{}", placed.set)).await;
+    let refused = client.delete(&format!("/v1/content/{}", placed.set)).await;
     assert_eq!(refused.code(), json!("content_in_use"));
 
     let exported = export(client, &created).await;
     exported_package(&exported);
     let (other, copy) = imported_elsewhere(&exported).await;
     for (tenant, test) in [(tenant, created.created_id()), (other, copy)] {
-        let described = format!("/v1/tests/{test}/versions/1/description");
+        let described = format!("/v1/content/{test}/versions/1/description");
         let description = tenant.client.get(&described).await.json();
         let items = json!(["earth", "mars", "saturn", "venus"]);
         assert_eq!(description["items"], items, "{description}");
@@ -381,21 +362,16 @@ async fn test_sharing_items(client: &TenantClient, mars: &str) -> Checked {
         ];
         section(identifier, identifier, &members.concat())
     };
-    let mut sections = Vec::new();
-    for (collection, path, document) in [
-        ("/v1/items", "items/earth.xml", item("earth", "Earth", None)),
-        ("/v1/sections", "sets/a.xml", section_of("A", ["A1", "A2"])),
-        ("/v1/sections", "sets/b.xml", section_of("B", ["B1", "B2"])),
-    ] {
-        let stored = client
-            .post_document(collection, &source, path, &document, None)
-            .await;
-        assert_eq!(stored.status, StatusCode::CREATED, "{}", stored.text());
-        if collection == "/v1/sections" {
-            sections.push(json!({ "section": stored.created_id() }));
-        }
-    }
-    let request = json!({ "items": [{ "item": mars }], "sections": sections });
+    let documents = [
+        ("items/earth.xml", item("earth", "Earth", None)),
+        ("sets/a.xml", section_of("A", ["A1", "A2"])),
+        ("sets/b.xml", section_of("B", ["B1", "B2"])),
+    ];
+    let created = client.create_each(&source, documents).await;
+    let request = json!({
+        "items": [{ "item": mars }],
+        "sections": [{ "section": created[1] }, { "section": created[2] }],
+    });
     let root = client.post_json("/v1/roots", &request, None).await;
     assert_eq!(root.status, StatusCode::CREATED, "{}", root.text());
     let placed = root.json();
@@ -407,7 +383,7 @@ async fn test_sharing_items(client: &TenantClient, mars: &str) -> Checked {
     ];
     let document = test("assembled", &members.concat());
     client
-        .post_document("/v1/tests", &root.created_id(), "test.xml", &document, None)
+        .create_content(&root.created_id(), "test.xml", &document, None)
         .await
 }
 
@@ -517,7 +493,7 @@ async fn versions_stored_at_one_path_are_each_placed_at_a_path_of_their_own() {
     assert_eq!(client.root_file(&root, &second).await.text(), entry);
     let description = client
         .get(&format!(
-            "/v1/tests/{}/versions/1/description",
+            "/v1/content/{}/versions/1/description",
             created.created_id()
         ))
         .await
@@ -578,7 +554,7 @@ async fn an_item_whose_path_in_the_root_would_pass_1_024_bytes_is_not_placed() {
     let root = client.create_root().await;
     let path = format!("items/{}.xml", "q".repeat(990));
     let created = client
-        .post_document("/v1/items", &root, &path, &item("mars", "Mars", None), None)
+        .create_content(&root, &path, &item("mars", "Mars", None), None)
         .await;
     assert_eq!(created.status, StatusCode::CREATED, "{}", created.text());
     let refused = post_root(client, &json!([{ "item": created.created_id() }]), None).await;
@@ -607,25 +583,19 @@ async fn nothing_is_created_at_the_path_of_a_placed_item() {
     let [path] = paths.as_slice() else {
         panic!("one item is placed: {paths:?}")
     };
-    let versions = format!("/v1/items/{mars}/versions");
-    for (collection, document) in [
-        (versions.as_str(), item("mars", "Mars", None)),
-        ("/v1/items", item("venus", "Venus", None)),
+    let (own, other) = (item("mars", "Mars", None), item("venus", "Venus", None));
+    for refused in [
+        client.create_version(&mars, &root, path, &own, None).await,
+        client.create_content(&root, path, &other, None).await,
+        client.upload(&root, path, "image/svg+xml", b"", None).await,
     ] {
-        let refused = client
-            .post_document(collection, &root, path, &document, None)
-            .await;
         assert_eq!(
             (refused.status, refused.code()),
             (StatusCode::CONFLICT, json!("path_in_use")),
-            "{collection}"
+            "{}",
+            refused.text()
         );
     }
-    let refused = client.upload(&root, path, "image/svg+xml", b"", None).await;
-    assert_eq!(
-        (refused.status, refused.code()),
-        (StatusCode::CONFLICT, json!("path_in_use"))
-    );
 }
 
 /// kernel/content-repository#Placed item deleted
@@ -639,7 +609,7 @@ async fn a_placed_item_is_deleted_unless_a_test_pins_it_and_its_path_then_holds_
     let created = post_root(client, &items, Some("planets")).await.json();
     let (root, paths) = create_root(client, &items).await;
 
-    let deleted = client.delete(&format!("/v1/items/{mars}")).await;
+    let deleted = client.delete(&format!("/v1/content/{mars}")).await;
     assert_eq!(deleted.status, StatusCode::NO_CONTENT);
     let refused = post_test(client, &root, &paths[..1]).await;
     assert_eq!(
@@ -657,7 +627,7 @@ async fn a_placed_item_is_deleted_unless_a_test_pins_it_and_its_path_then_holds_
 
     let created_test = post_test(client, &root, &paths[1..]).await;
     assert_eq!(pinned(&created_test), [json!([venus, 1])]);
-    let refused = client.delete(&format!("/v1/items/{venus}")).await;
+    let refused = client.delete(&format!("/v1/content/{venus}")).await;
     assert_eq!(
         (refused.status, refused.code()),
         (StatusCode::CONFLICT, json!("content_in_use"))
@@ -705,7 +675,7 @@ async fn an_export_holds_the_modules_of_a_placed_item_where_its_locations_name_t
         &[item_ref("I1", &paths[0]), item_ref("I2", &paths[1])].concat(),
     );
     let both = client
-        .post_document("/v1/tests", &root, "test.xml", &document, None)
+        .create_content(&root, "test.xml", &document, None)
         .await;
     assert_eq!(pinned(&both), [json!([graph, 1]), json!([chart, 1])]);
     let refused = export(client, &both).await;

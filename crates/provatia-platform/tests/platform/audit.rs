@@ -3,20 +3,20 @@
 //! sign-ins, of refusals for a missing scope, and of who read a question;
 //! and no operation or role that changes or deletes a record.
 
-use proptest::strategy::{Strategy, ValueTree};
-use proptest::test_runner::TestRunner;
 use provatia_platform::access::Role;
 use provatia_platform::id::{ExaminationId, StaffMemberId};
 use provatia_service_testing::http_client;
-use reqwest::{Method, StatusCode};
+use reqwest::StatusCode;
 use serde_json::{Value, json};
 use tokio::task::JoinSet;
 use uuid::Uuid;
 
 use crate::instance::{Instance, PASSWORD, SendChecked};
 use crate::question_changes::{Author, MISSING};
-use crate::question_documents::{any_passage, any_question, identifier};
-use crate::support::{KERNEL, audit_trail, description, enrolled_administrator, staff_member_id};
+use crate::support::{
+    KERNEL, audit_trail, description, enrolled_administrator, identifier, passage, question,
+    staff_member_id,
+};
 
 /// The sign-ins a test of a refusal sends at once.
 const CONCURRENT_SIGN_INS: usize = 25;
@@ -25,8 +25,7 @@ const CONCURRENT_SIGN_INS: usize = 25;
 /// read with the staff session `session`.
 async fn trail(instance: &Instance, session: &str, query: &str) -> Vec<Value> {
     let page: Value = instance
-        .with_session(Method::GET, &format!("/v1/audit-records{query}"), session)
-        .send_checked()
+        .get(&format!("/v1/audit-records{query}"), session)
         .await
         .json();
     page["data"].as_array().expect("a page").clone()
@@ -36,9 +35,11 @@ async fn trail(instance: &Instance, session: &str, query: &str) -> Vec<Value> {
 /// staff session `session`, and returns its identifier.
 async fn create_record(instance: &Instance, session: &str, reference: &str) -> String {
     let created: Value = instance
-        .with_session(Method::POST, "/v1/candidate-records", session)
-        .json(&json!({ "name": "Budi Santoso", "reference": reference }))
-        .send_checked()
+        .post(
+            "/v1/candidate-records",
+            session,
+            &json!({ "name": "Budi Santoso", "reference": reference }),
+        )
         .await
         .json();
     created["id"].as_str().expect("an identifier").to_owned()
@@ -152,12 +153,7 @@ async fn an_actor_or_a_time_that_names_none_is_refused_naming_it() {
         .await;
 
     let refused = instance
-        .with_session(
-            Method::GET,
-            "/v1/audit-records?actor=rina&from=yesterday",
-            &session,
-        )
-        .send_checked()
+        .get("/v1/audit-records?actor=rina&from=yesterday", &session)
         .await;
 
     assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
@@ -268,12 +264,10 @@ async fn a_request_refused_for_a_missing_scope_is_recorded_naming_the_scope() {
     let ani = staff_member_id(&instance, "ani@example.org").await;
 
     let refused = instance
-        .with_session(
-            Method::GET,
+        .get(
             &format!("/v1/examinations/{}/results", ExaminationId::generate()),
             &session,
         )
-        .send_checked()
         .await;
 
     assert_eq!(refused.status(), StatusCode::FORBIDDEN);
@@ -336,11 +330,7 @@ impl Author {
     /// The status of the answer to a GET of `path`, whose records are then
     /// `minutes` older.
     async fn reads(&self, path: &str, minutes: u32) -> StatusCode {
-        let answer = self
-            .instance
-            .with_session(Method::GET, path, &self.session)
-            .send_checked()
-            .await;
+        let answer = self.instance.get(path, &self.session).await;
         let pool = &self.instance.database.pool;
         let records: Vec<Uuid> = sqlx::query_scalar(
             "SELECT audit_record_id FROM audit_records WHERE action = 'content.read'
@@ -371,9 +361,7 @@ async fn a_question_opened_again_within_an_hour_is_recorded_once_and_later_again
     const ITEM: &str = "itm_00000000000000000000000001";
     const STIMULUS: &str = "stm_00000000000000000000000001";
     let author = Author::new().await;
-    let mut runner = TestRunner::default();
-    let question = any_question().new_tree(&mut runner).expect("a question");
-    *author.held.lock().expect("the document") = question.current().document(&identifier("items"));
+    author.hold(question().document(&identifier("items")));
     let opened = [
         format!("/v1/questions/{ITEM}?version=3"),
         format!("/v1/content/{ITEM}/versions/3"),
@@ -387,8 +375,7 @@ async fn a_question_opened_again_within_an_hour_is_recorded_once_and_later_again
         assert_eq!(recorded, vec![one; records]);
     }
 
-    let passage = any_passage().new_tree(&mut runner).expect("a passage");
-    *author.held.lock().expect("the document") = passage.current().document(&identifier("stimuli"));
+    author.hold(passage().document(&identifier("stimuli")));
     for path in [
         format!("/v1/passages/{STIMULUS}?version=1"),
         format!("/v1/content/{STIMULUS}/versions/2"),
@@ -415,11 +402,7 @@ async fn a_question_opened_again_within_an_hour_is_recorded_once_and_later_again
 async fn titles_a_test_and_a_version_that_is_not_there_leave_no_record_of_a_question() {
     let author = Author::new().await;
     // The document of whatever is asked for, the test's too.
-    let question = any_question().new_tree(&mut TestRunner::default());
-    *author.held.lock().expect("the document") = question
-        .expect("a question")
-        .current()
-        .document(&identifier("items"));
+    author.hold(question().document(&identifier("items")));
     for (path, status) in [
         ("/v1/content".to_owned(), StatusCode::OK),
         (

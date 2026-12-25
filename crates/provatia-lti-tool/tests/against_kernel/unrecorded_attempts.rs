@@ -122,7 +122,7 @@ impl Launching {
     }
 }
 
-/// lti/tool#Result read before its launch is recorded
+/// lti/score-publication#Result read before its launch is recorded
 #[tokio::test]
 async fn a_result_read_before_its_attempt_is_recorded_is_published_once() {
     let launching = Launching::new().await;
@@ -136,7 +136,7 @@ async fn a_result_read_before_its_attempt_is_recorded_is_published_once() {
     assert_scored_once(&launching.tool).await;
 }
 
-/// lti/tool#Result read before its launch is recorded
+/// lti/score-publication#Result read before its launch is recorded
 #[tokio::test]
 async fn a_result_read_after_its_attempt_is_recorded_is_published_once() {
     let launching = Launching::new().await;
@@ -148,7 +148,7 @@ async fn a_result_read_after_its_attempt_is_recorded_is_published_once() {
 /// The launch and the follower record the attempt at the same moment, the
 /// launch first.
 ///
-/// lti/tool#Result read before its launch is recorded
+/// lti/score-publication#Result read before its launch is recorded
 #[tokio::test]
 async fn an_attempt_recorded_as_its_result_is_read_has_its_score_published_once() {
     let launching = Launching::new().await;
@@ -169,7 +169,7 @@ async fn an_attempt_recorded_as_its_result_is_read_has_its_score_published_once(
 /// The follower and the launch record the attempt at the same moment, the
 /// follower first.
 ///
-/// lti/tool#Result read before its launch is recorded
+/// lti/score-publication#Result read before its launch is recorded
 #[tokio::test]
 async fn a_result_read_as_its_attempt_is_recorded_is_published_once() {
     let launching = Launching::new().await;
@@ -187,7 +187,7 @@ async fn a_result_read_as_its_attempt_is_recorded_is_published_once() {
     assert_scored_once(&launching.tool).await;
 }
 
-/// lti/tool#Candidate erased while a launch is under way
+/// lti/personal-data#Candidate erased while a launch is under way
 #[tokio::test]
 async fn an_attempt_erased_before_its_launch_is_recorded_is_not_kept() {
     let launching = Launching::new().await;
@@ -218,7 +218,7 @@ async fn an_attempt_erased_before_its_launch_is_recorded_is_not_kept() {
 /// The erasure of another learner is read while the launch has not yet asked
 /// for its attempt, which then ends before the launch records it.
 ///
-/// lti/tool#Another candidate erased while a launch is under way
+/// lti/personal-data#Another candidate erased while a launch is under way
 #[tokio::test]
 async fn an_erasure_of_another_candidate_loses_no_score_of_a_launch_under_way() {
     let launching = Launching::new().await;
@@ -281,7 +281,7 @@ async fn terminate_open(tool: &Installation) {
 /// follower lags behind, when the follower of the learning platform's reads
 /// the result and passes it over. A relaunch then takes the attempt over.
 ///
-/// lti/tool#Attempt taken over between two reads
+/// lti/score-publication#Attempt taken over between two reads
 #[tokio::test]
 async fn the_score_of_an_attempt_taken_over_after_its_result_was_read_is_published_once() {
     let launching = Launching::new().await;
@@ -309,7 +309,7 @@ async fn the_score_of_an_attempt_taken_over_after_its_result_was_read_is_publish
 /// The tool stopped once the relaunch of the test before had recorded the
 /// takeover, and its launch is as old as one that can run no more.
 ///
-/// lti/tool#Takeover cut off
+/// lti/score-publication#Takeover cut off
 #[tokio::test]
 async fn the_score_of_a_takeover_cut_off_is_published_once_it_is_settled() {
     let launching = Launching::new().await;
@@ -398,7 +398,7 @@ async fn killed_while_launching() -> Launching {
     launching
 }
 
-/// lti/tool#Tool stopped before a launch is recorded
+/// lti/score-publication#Tool stopped before a launch is recorded
 #[tokio::test]
 async fn the_score_of_an_attempt_whose_launch_was_cut_off_is_published_once() {
     let Launching {
@@ -413,7 +413,7 @@ async fn the_score_of_an_attempt_whose_launch_was_cut_off_is_published_once() {
 /// The kernel answers, as after it has deleted its events, that the position
 /// stored has expired.
 ///
-/// lti/tool#Events of a launch cut off deleted
+/// lti/score-publication#Events of a launch cut off deleted
 #[tokio::test]
 async fn the_score_of_a_launch_cut_off_is_published_once_the_events_are_deleted() {
     let Launching { proxy, mut tool } = killed_while_launching().await;
@@ -469,7 +469,7 @@ async fn until_settled(tool: &Installation) {
     .expect("the launch is settled within 30 seconds");
 }
 
-/// lti/tool#Launch cut off an hour ago
+/// lti/score-publication#Launch cut off an hour ago
 #[tokio::test]
 async fn a_launch_cut_off_an_hour_ago_has_its_attempt_recorded_and_its_score_published_once() {
     let Launching {
@@ -485,7 +485,7 @@ async fn a_launch_cut_off_an_hour_ago_has_its_attempt_recorded_and_its_score_pub
     assert_scored_once(&tool).await;
 }
 
-/// lti/tool#Launch cut off without an attempt
+/// lti/personal-data#Launch cut off without an attempt
 #[tokio::test]
 async fn a_launch_cut_off_an_hour_ago_whose_candidate_is_erased_leaves_nothing() {
     let Launching {

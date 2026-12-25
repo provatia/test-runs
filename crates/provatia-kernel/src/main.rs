@@ -2,32 +2,34 @@
 //!
 //! `provatia-kernel serve` serves the HTTP API; `provatia-kernel migrate`
 //! applies the schema's migrations to every configured database.
-//! `docs/kernel.md` lists the commands and the environment variables each
-//! reads.
+//! `docs/operating.md` lists the commands, and `docs/installing.md` the
+//! environment variables each reads.
 
 use std::error::Error;
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 use provatia_kernel::configuration::{
-    Configuration, DatabaseConfiguration, DatabaseName, KeyConfiguration, StoresConfiguration,
+    CAT_CREDENTIAL_KEYS, Configuration, DatabaseConfiguration, DatabaseName, KeyConfiguration,
+    StoresConfiguration,
 };
 use provatia_kernel::database::Databases;
 use provatia_kernel::database::schema::SchemaError;
 use provatia_kernel::id::{CredentialId, TenantId};
-use provatia_kernel::key_replacement;
+use provatia_kernel::instance::Instance;
 use provatia_kernel::storage::Storage;
 use provatia_kernel::tenancy::Directory;
 use provatia_kernel::tenancy::credentials::{self, CredentialError};
-use provatia_kernel::tenancy::deletion::{self, TenantDeletionError};
 use provatia_kernel::tenancy::scope::Scope;
 use provatia_kernel::tenancy::tenants::{
     self, TenantError, TenantName, TenantProvisionError, TenantState,
 };
 use provatia_kernel::tenancy::usage::{self, Month, TenantUsageError};
-use provatia_kernel::{endpoints, serve};
-use provatia_service::{refused_if, run_command};
+use provatia_kernel::tenant_deletion::{self, TenantDeletionError};
+use provatia_kernel::{endpoints, key_replacement};
+use provatia_service::{Process, refused_if, run_command};
 use serde::Serialize;
+use serde_json::json;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
@@ -182,7 +184,7 @@ fn main() -> ExitCode {
             println!("{}", endpoints::DESCRIPTION.as_str());
             ExitCode::SUCCESS
         }
-        Command::Serve => run_command(PROGRAM, serve_kernel),
+        Command::Serve => run_command(PROGRAM, serve),
         Command::Migrate => run_command(PROGRAM, migrate),
         Command::Tenant(TenantCommand::Entry(entry)) => {
             run_command(PROGRAM, |configuration| manage_tenant(entry, configuration))
@@ -206,14 +208,16 @@ fn main() -> ExitCode {
 }
 
 /// Serves the HTTP API as `configuration` says.
-async fn serve_kernel(configuration: Configuration) -> Result<(), Box<dyn Error>> {
-    let databases =
-        Databases::connect(&configuration.databases, configuration.database_pool_size).await?;
-    databases
-        .check_schemas()
-        .await
-        .map_err(|error| refused_if(SchemaError::is_refusal, error))?;
-    Ok(serve::serve(&configuration, databases).await?)
+async fn serve(configuration: Configuration) -> Result<(), Box<dyn Error>> {
+    let databases = open(&configuration.databases, configuration.database_pool_size).await?;
+    let names: Vec<&str> = databases.names().map(DatabaseName::as_str).collect();
+    let fields = [("databases", json!(names))];
+    let storage = Storage::open(&configuration.object_store)?;
+    let process = Process::start(PROGRAM, configuration.otlp_endpoint.as_deref())?;
+    let instance = Instance::new(databases, storage, &configuration).await?;
+    Ok(process
+        .serve(instance, configuration.listen_address, fields)
+        .await?)
 }
 
 /// Applies the schema's migrations to every database `configuration` names.
@@ -228,12 +232,23 @@ async fn migrate(configuration: DatabaseConfiguration) -> Result<(), Box<dyn Err
 /// The tenant directory of the databases `configuration` names, once the
 /// kernel may serve their schemas.
 async fn directory(configuration: &DatabaseConfiguration) -> Result<Directory, Box<dyn Error>> {
-    let databases = Databases::connect(configuration, COMMAND_POOL_SIZE).await?;
+    Ok(Directory::new(
+        open(configuration, COMMAND_POOL_SIZE).await?,
+    ))
+}
+
+/// The databases `configuration` names, with `pool_size` connections to
+/// each, once the kernel may serve their schemas.
+async fn open(
+    configuration: &DatabaseConfiguration,
+    pool_size: u32,
+) -> Result<Databases, Box<dyn Error>> {
+    let databases = Databases::connect(configuration, pool_size).await?;
     databases
         .check_schemas()
         .await
         .map_err(|error| refused_if(SchemaError::is_refusal, error))?;
-    Ok(Directory::new(databases))
+    Ok(databases)
 }
 
 /// Prints the use of `tenant` in `month`, read from the databases
@@ -260,7 +275,7 @@ async fn delete_tenant(
 ) -> Result<(), Box<dyn Error>> {
     let directory = directory(&configuration.databases).await?;
     let storage = Storage::open(&configuration.object_store)?;
-    let deleted = deletion::delete(&directory, &storage, tenant, even_if_open).await;
+    let deleted = tenant_deletion::delete(&directory, &storage, tenant, even_if_open).await;
     directory.databases().notifications_sent().await;
     deleted.map_err(|error| refused_if(TenantDeletionError::is_refusal, error))
 }
@@ -373,11 +388,11 @@ async fn manage_credential(
 /// Seals the credentials of the databases `configuration` names again under
 /// the first of its keys.
 async fn replace_key(configuration: KeyConfiguration) -> Result<(), Box<dyn Error>> {
+    let keys = &configuration.cat_credential_keys;
+    let second = CAT_CREDENTIAL_KEYS.replaced(keys)?;
     let directory = directory(&configuration.databases).await?;
-    println!(
-        "{}",
-        key_replacement::replace(&directory, &configuration).await?
-    );
+    let replaced = key_replacement::replace(&directory, keys, second).await?;
+    println!("{replaced}");
     Ok(())
 }
 

@@ -9,7 +9,6 @@ use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
 use crate::instance::{Answer, Instance, SendChecked};
-use crate::photos::{telephone_photo, turn_on};
 use crate::support::{KERNEL, audit_trail, published_entries, signed_in, staff_member_id};
 
 /// The answer to the creation of the candidate record of Budi Santoso.
@@ -21,9 +20,11 @@ async fn create_budi(instance: &Instance, session: &str) -> Answer {
 /// `reference`.
 async fn create(instance: &Instance, session: &str, name: &str, reference: &str) -> Answer {
     instance
-        .with_session(Method::POST, "/v1/candidate-records", session)
-        .json(&json!({ "name": name, "reference": reference }))
-        .send_checked()
+        .post(
+            "/v1/candidate-records",
+            session,
+            &json!({ "name": name, "reference": reference }),
+        )
         .await
 }
 
@@ -34,24 +35,8 @@ fn magnified(zoom_amount: &str) -> String {
     )
 }
 
-/// The answer to a change of the candidate record at `path` by the merge
-/// patch `change`.
-async fn update(instance: &Instance, session: &str, path: &str, change: &Value) -> Answer {
-    instance.patch(path, session, change).await
-}
-
-/// The JSON answer to a `GET` of `path` with `session`.
-async fn read(instance: &Instance, session: &str, path: &str) -> Value {
-    let answer = instance
-        .with_session(Method::GET, path, session)
-        .send_checked()
-        .await;
-    assert_eq!(answer.status(), StatusCode::OK, "{path}");
-    answer.json()
-}
-
 /// platform/candidates#Hyphen inside a reference
-/// platform/api-conventions#Location of a candidate record
+/// services/api-conventions#Location of what a request created
 #[tokio::test]
 async fn a_candidate_record_is_retrieved_and_listed_with_a_random_candidate_identifier() {
     let (instance, session) = signed_in(&[Role::Invigilator]).await;
@@ -67,8 +52,8 @@ async fn a_candidate_record_is_retrieved_and_listed_with_a_random_candidate_iden
     assert!(id.starts_with("cnd_"), "{created}");
     assert_eq!(location, format!("/v1/candidate-records/{id}"));
 
-    let retrieved = read(&instance, &session, &location).await;
-    let listed = read(&instance, &session, "/v1/candidate-records").await;
+    let retrieved = instance.read(&location, &session).await;
+    let listed = instance.read("/v1/candidate-records", &session).await;
     assert_eq!(retrieved, created);
     let as_listed = json!({
         "id": id,
@@ -119,7 +104,7 @@ async fn a_reference_another_record_of_the_organization_has_is_refused() {
             .await
             .expect("the events");
     assert_eq!(events, 1, "a refusal leaves no event");
-    let listed = read(&instance, &session, "/v1/candidate-records").await;
+    let listed = instance.read("/v1/candidate-records", &session).await;
     assert_eq!(listed["data"].as_array().map(Vec::len), Some(1));
 }
 
@@ -157,9 +142,11 @@ async fn a_pnp_document_against_the_profile_is_refused_at_its_place_and_the_earl
     let (instance, session) = signed_in(&[Role::Invigilator]).await;
     let earlier = magnified("2.0");
     let created = instance
-        .with_session(Method::POST, "/v1/candidate-records", &session)
-        .json(&json!({ "name": "Budi Santoso", "reference": "2027-0042", "pnp_document": earlier }))
-        .send_checked()
+        .post(
+            "/v1/candidate-records",
+            &session,
+            &json!({ "name": "Budi Santoso", "reference": "2027-0042", "pnp_document": earlier }),
+        )
         .await;
     assert_eq!(created.status(), StatusCode::CREATED, "{}", created.text());
     let path = format!(
@@ -170,15 +157,13 @@ async fn a_pnp_document_against_the_profile_is_refused_at_its_place_and_the_earl
     );
     let invalid = magnified("large");
 
-    let refused = update(
-        &instance,
-        &session,
-        &path,
-        &json!({ "pnp_document": invalid }),
-    )
-    .await;
-    let kept = read(&instance, &session, &path).await;
-    let removed = update(&instance, &session, &path, &json!({ "pnp_document": null })).await;
+    let refused = instance
+        .patch(&path, &session, &json!({ "pnp_document": invalid }))
+        .await;
+    let kept = instance.read(&path, &session).await;
+    let removed = instance
+        .patch(&path, &session, &json!({ "pnp_document": null }))
+        .await;
 
     assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
     let problem: Value = refused.json();
@@ -223,11 +208,13 @@ async fn a_name_and_a_reference_are_corrected_and_a_reference_in_use_is_refused(
     );
     let corrected = json!({ "name": "Budi Hartono", "reference": "2027-0024" });
 
-    let changed = update(&instance, &session, &path, &corrected).await;
-    let repeated = update(&instance, &session, &path, &corrected).await;
+    let changed = instance.patch(&path, &session, &corrected).await;
+    let repeated = instance.patch(&path, &session, &corrected).await;
     let in_use = json!({ "name": "Budi S.", "reference": "2027-0041" });
-    let in_use = update(&instance, &session, &path, &in_use).await;
-    let formula = update(&instance, &session, &path, &json!({ "reference": "=1" })).await;
+    let in_use = instance.patch(&path, &session, &in_use).await;
+    let formula = instance
+        .patch(&path, &session, &json!({ "reference": "=1" }))
+        .await;
 
     let mut expected = created.clone();
     expected["name"] = json!("Budi Hartono");
@@ -239,7 +226,7 @@ async fn a_name_and_a_reference_are_corrected_and_a_reference_in_use_is_refused(
     assert_eq!(in_use.json::<Value>()["code"], "reference_in_use");
     assert_eq!(formula.status(), StatusCode::UNPROCESSABLE_ENTITY);
     assert_eq!(formula.json::<Value>()["errors"][0]["field"], "/reference");
-    assert_eq!(read(&instance, &session, &path).await, expected);
+    assert_eq!(instance.read(&path, &session).await, expected);
     let recorded = audit_trail(&instance)
         .await
         .into_iter()
@@ -251,12 +238,9 @@ async fn a_name_and_a_reference_are_corrected_and_a_reference_in_use_is_refused(
             .await
             .expect("the events");
     assert_eq!((recorded, events), (1, 1), "the one change alone");
-    let found = read(
-        &instance,
-        &session,
-        "/v1/candidate-records?starts_with=2027-0024",
-    )
-    .await;
+    let found = instance
+        .read("/v1/candidate-records?starts_with=2027-0024", &session)
+        .await;
     assert_eq!(found["data"][0]["name"], "Budi Hartono");
 }
 
@@ -269,13 +253,9 @@ async fn an_import_with_a_corrected_record_s_earlier_reference_creates_another()
         "/v1/candidate-records/{}",
         created["id"].as_str().expect("an identifier")
     );
-    let changed = update(
-        &instance,
-        &session,
-        &path,
-        &json!({ "reference": "2027-0024" }),
-    )
-    .await;
+    let changed = instance
+        .patch(&path, &session, &json!({ "reference": "2027-0024" }))
+        .await;
     assert_eq!(changed.status(), StatusCode::OK, "{}", changed.text());
 
     let imported = instance
@@ -303,13 +283,9 @@ async fn a_patch_that_leaves_the_pnp_document_as_it_was_records_nothing() {
 
     let mut recorded = Vec::new();
     for pnp_document in [Value::Null, json!(document), json!(document)] {
-        let answer = update(
-            &instance,
-            &session,
-            &path,
-            &json!({ "pnp_document": pnp_document }),
-        )
-        .await;
+        let answer = instance
+            .patch(&path, &session, &json!({ "pnp_document": pnp_document }))
+            .await;
         assert_eq!(answer.status(), StatusCode::OK, "{}", answer.text());
         assert_eq!(answer.json::<Value>()["pnp_document"], pnp_document);
         let records = audit_trail(&instance)
@@ -326,7 +302,7 @@ async fn a_patch_that_leaves_the_pnp_document_as_it_was_records_nothing() {
     }
 
     assert_eq!(recorded, [(0, 0), (1, 1), (1, 1)]);
-    let listed = read(&instance, &session, "/v1/candidate-records").await;
+    let listed = instance.read("/v1/candidate-records", &session).await;
     assert_eq!(listed["data"][0]["has_pnp_document"], json!(true));
 }
 
@@ -355,35 +331,35 @@ async fn access_needs_are_written_into_the_document_and_told_in_no_record() {
         created["id"].as_str().expect("an identifier")
     );
     let document = r#"<access-for-all-pnp xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imsafa3p0pnp_v1p0"><text-appearance><font-color>#FFFF00</font-color><font-size>18</font-size></text-appearance><environment><medical>insulin pump</medical></environment><activate-at-initialization-set><text-appearance/></activate-at-initialization-set><prohibit-set><captions/></prohibit-set></access-for-all-pnp>"#;
-    let held: Value = update(
-        &instance,
-        &session,
-        &path,
-        &json!({ "pnp_document": document }),
-    )
-    .await
-    .json();
-    let same = update(
-        &instance,
-        &session,
-        &path,
-        &json!({ "access_needs": held["access_needs"] }),
-    )
-    .await;
+    let held: Value = instance
+        .patch(&path, &session, &json!({ "pnp_document": document }))
+        .await
+        .json();
+    let same = instance
+        .patch(
+            &path,
+            &session,
+            &json!({ "access_needs": held["access_needs"] }),
+        )
+        .await;
     let mut more = held["access_needs"].clone();
     more["active"][0]["font_size"] = json!(24);
     more["more_time"] = json!({ "kind": "multiplier", "multiplier": 1.5 });
-    let changed = update(&instance, &session, &path, &json!({ "access_needs": more })).await;
-    let removed = update(&instance, &session, &path, &json!({ "pnp_document": null })).await;
+    let changed = instance
+        .patch(&path, &session, &json!({ "access_needs": more }))
+        .await;
+    let removed = instance
+        .patch(&path, &session, &json!({ "pnp_document": null }))
+        .await;
     let alone = json!({ "access_needs": needs(json!({ "more_time": { "kind": "unlimited" } })) });
-    let given = update(&instance, &session, &path, &alone).await;
-    let none = update(
-        &instance,
-        &session,
-        &path,
-        &json!({ "access_needs": needs(json!({})) }),
-    )
-    .await;
+    let given = instance.patch(&path, &session, &alone).await;
+    let none = instance
+        .patch(
+            &path,
+            &session,
+            &json!({ "access_needs": needs(json!({})) }),
+        )
+        .await;
 
     let others = json!({
         "stated": ["text-appearance/font-color", "environment/medical"],
@@ -472,7 +448,7 @@ async fn access_needs_at_fault_are_refused_at_their_place_and_change_nothing() {
             "/access_needs/offered",
         ),
     ] {
-        let refused = update(&instance, &session, &path, &change).await;
+        let refused = instance.patch(&path, &session, &change).await;
         assert_eq!(
             refused.status(),
             StatusCode::UNPROCESSABLE_ENTITY,
@@ -481,7 +457,7 @@ async fn access_needs_at_fault_are_refused_at_their_place_and_change_nothing() {
         assert_eq!(refused.json::<Value>()["errors"][0]["field"], field);
     }
     assert_eq!(
-        read(&instance, &session, &path).await["pnp_document"],
+        instance.read(&path, &session).await["pnp_document"],
         Value::Null
     );
 }
@@ -499,10 +475,7 @@ async fn a_pnp_document_whose_additional_time_adds_none_is_refused() {
             &format!("<additional-testing-time>{time}</additional-testing-time><magnification>"),
         );
 
-        let refused = instance
-            .with_session(Method::POST, "/v1/candidate-records", &session)
-            .json(&json!({ "name": "Budi Santoso", "reference": "2027-0042", "pnp_document": document }))
-            .send_checked()
+        let refused = instance.post("/v1/candidate-records", &session, &json!({ "name": "Budi Santoso", "reference": "2027-0042", "pnp_document": document }))
             .await;
 
         assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY, "{time}");
@@ -518,9 +491,11 @@ async fn a_pnp_document_longer_than_64_kib_is_refused_naming_the_member() {
     let long = format!("{}<!--{}-->", magnified("2.0"), "a".repeat(65_536));
 
     let refused = instance
-        .with_session(Method::POST, "/v1/candidate-records", &session)
-        .json(&json!({ "name": "Budi Santoso", "reference": "2027-0042", "pnp_document": long }))
-        .send_checked()
+        .post(
+            "/v1/candidate-records",
+            &session,
+            &json!({ "name": "Budi Santoso", "reference": "2027-0042", "pnp_document": long }),
+        )
         .await;
 
     assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
@@ -528,19 +503,6 @@ async fn a_pnp_document_longer_than_64_kib_is_refused_naming_the_member() {
         refused.json::<Value>()["errors"][0]["field"],
         "/pnp_document"
     );
-}
-
-/// platform/api-conventions#Oversized JSON body
-#[tokio::test]
-async fn a_candidate_record_of_3_mib_is_refused_as_too_large() {
-    let (instance, session) = signed_in(&[Role::Invigilator]).await;
-    let refused = instance
-        .with_session(Method::POST, "/v1/candidate-records", &session)
-        .json(&json!({ "name": "a".repeat(3 * 1024 * 1024), "reference": "2027-0042" }))
-        .send_checked()
-        .await;
-    assert_eq!(refused.status(), StatusCode::PAYLOAD_TOO_LARGE);
-    assert_eq!(refused.json::<Value>()["code"], "body_too_large");
 }
 
 /// An instance with an examination of two entries, the first in Lab 2 and
@@ -556,146 +518,47 @@ async fn two_rooms() -> (Instance, String, String) {
         .await;
     for ((entry, _), room) in entries.iter().zip(["Lab 2", "Lab 3"]) {
         let path = format!("/v1/examinations/{examination}/entries/{entry}");
-        let given = update(&instance, &administrator, &path, &json!({ "room": room })).await;
+        let given = instance
+            .patch(&path, &administrator, &json!({ "room": room }))
+            .await;
         assert_eq!(given.status(), StatusCode::OK, "{}", given.text());
     }
     let member = staff_member_id(&instance, "sari@example.org").await;
-    let assigned = update(
-        &instance,
-        &administrator,
-        &format!("/v1/staff-members/{member}"),
-        &json!({ "assignments": [{ "examination": examination, "room": "Lab 2" }] }),
-    )
-    .await;
+    let assigned = instance
+        .patch(
+            &format!("/v1/staff-members/{member}"),
+            &administrator,
+            &json!({ "assignments": [{ "examination": examination, "room": "Lab 2" }] }),
+        )
+        .await;
     assert_eq!(assigned.status(), StatusCode::OK, "{}", assigned.text());
     (instance, administrator, sari)
 }
 
+/// An import changes the name and the groups of a candidate record, which
+/// `specs/platform/assignments` "Operations within the assignments" bounds.
 #[tokio::test]
-async fn a_room_s_invigilator_changes_no_photo_of_another_room() {
+async fn an_import_by_a_room_s_invigilator_changes_no_candidate_record_of_another_room() {
     let (instance, administrator, sari) = two_rooms().await;
-    let on = turn_on(&instance, &administrator, 365).await;
-    assert_eq!(on.status(), StatusCode::OK, "{}", on.text());
-    let listed = read(&instance, &administrator, "/v1/candidate-records").await;
-    let records = listed["data"].as_array().expect("the records");
-    let other = records
-        .iter()
-        .find(|record| record["reference"] == "2027-0043")
-        .and_then(|record| record["id"].as_str())
-        .expect("the record");
-    let photo = format!("/v1/candidate-records/{other}/photo");
-
-    let stored = instance
-        .with_session(Method::PUT, &photo, &sari)
-        .header(reqwest::header::CONTENT_TYPE, "image/jpeg")
-        .body(telephone_photo(64, 48, 1))
-        .send_checked()
-        .await;
-    let deleted = instance
-        .with_session(Method::DELETE, &photo, &sari)
-        .send_checked()
-        .await;
-
-    for refused in [stored, deleted] {
-        assert_eq!(refused.status(), StatusCode::FORBIDDEN);
-        assert_eq!(refused.json::<Value>()["code"], "not_assigned");
-    }
-}
-
-/// An import and a group act on the name and the groups of a candidate
-/// record, which `specs/platform/access` "Operations within the
-/// assignments" bounds.
-#[tokio::test]
-async fn a_room_s_invigilator_changes_no_candidate_record_of_another_room() {
-    let (instance, administrator, sari) = two_rooms().await;
-    let listed = read(&instance, &administrator, "/v1/candidate-records").await;
-    let id_of = |reference: &str| {
-        listed["data"]
-            .as_array()
-            .expect("the records")
-            .iter()
-            .find(|record| record["reference"] == reference)
-            .and_then(|record| record["id"].as_str())
-            .expect("the record")
-            .to_owned()
-    };
-    let (own, other) = (id_of("2027-0042"), id_of("2027-0043"));
-    let year: Value = instance
-        .with_session(Method::POST, "/v1/groups", &administrator)
-        .json(&json!({ "name": "Year 12" }))
-        .send_checked()
-        .await
-        .json();
-    let year = year["id"].as_str().expect("an identifier");
-    let members = format!("/v1/groups/{year}/members");
-    let added = instance
-        .with_session(Method::POST, &members, &administrator)
-        .json(&json!({ "candidate_records": [other] }))
-        .send_checked()
-        .await;
-    assert_eq!(added.status(), StatusCode::OK);
-    let import = |row: &str| {
+    let import = |session: &str, row: &str| {
         instance
-            .with_session(Method::POST, "/v1/candidate-records/import", &sari)
+            .with_session(Method::POST, "/v1/candidate-records/import", session)
             .header(reqwest::header::CONTENT_TYPE, "text/csv")
             .body(format!("reference,name,groups\r\n{row}\r\n"))
             .send_checked()
     };
+    let grouped = import(&administrator, "2027-0043,Budi Santoso,Year 12").await;
+    assert_eq!(grouped.status(), StatusCode::OK, "{}", grouped.text());
+    let records = async || instance.read("/v1/candidate-records", &administrator).await;
+    let before = records().await;
 
-    let refused = [
-        import("2027-0043,Budi S.,Year 12").await,
-        import("2027-0043,Budi Santoso,").await,
-        update(
-            &instance,
-            &sari,
-            &format!("/v1/candidate-records/{other}"),
-            &json!({ "name": "Budi S." }),
-        )
-        .await,
-        instance
-            .with_session(Method::POST, &members, &sari)
-            .json(&json!({ "candidate_records": [own, other] }))
-            .send_checked()
-            .await,
-        instance
-            .with_session(Method::DELETE, &format!("{members}/{other}"), &sari)
-            .send_checked()
-            .await,
-        instance
-            .with_session(Method::DELETE, &format!("/v1/groups/{year}"), &sari)
-            .send_checked()
-            .await,
-    ];
-    let accepted = import("2027-0042,Budi S.,Year 12").await;
-
-    for refused in refused {
-        assert_eq!(
-            refused.status(),
-            StatusCode::FORBIDDEN,
-            "{}",
-            refused.text()
-        );
+    for row in ["2027-0043,Budi S.,Year 12", "2027-0043,Budi Santoso,"] {
+        let refused = import(&sari, row).await;
+        assert_eq!(refused.status(), StatusCode::FORBIDDEN, "{row}");
         assert_eq!(refused.json::<Value>()["code"], "not_assigned");
     }
+
+    assert_eq!(records().await, before);
+    let accepted = import(&sari, "2027-0042,Budi S.,Year 12").await;
     assert_eq!(accepted.status(), StatusCode::OK, "{}", accepted.text());
-    let other = read(
-        &instance,
-        &administrator,
-        &format!("/v1/candidate-records/{other}"),
-    )
-    .await;
-    assert_eq!(other["name"], "Budi Santoso");
-    let year = read(
-        &instance,
-        &administrator,
-        &format!("/v1/candidate-records?group={year}"),
-    )
-    .await;
-    let references: Vec<&Value> = year["data"]
-        .as_array()
-        .expect("the members")
-        .iter()
-        .map(|record| &record["reference"])
-        .collect();
-    assert_eq!(references, [&json!("2027-0042"), &json!("2027-0043")]);
 }

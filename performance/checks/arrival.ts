@@ -3,6 +3,7 @@
  * enter their access codes, wait, and are admitted; and they finish together.
  */
 import { setTimeout as sleep } from "node:timers/promises";
+import type { Entry } from "@provatia/platform-testing/examinations";
 import {
   asStaff,
   testStaffSession,
@@ -13,11 +14,7 @@ import type { Room } from "../k6/script-input.ts";
 import type { Check } from "../lib/check.ts";
 import { ADDRESSES, query } from "../lib/environment.ts";
 import { counted, describe, met, runK6, valueOf } from "../lib/k6.ts";
-import {
-  type Entry,
-  entryTokens,
-  publishExamination,
-} from "../lib/platform.ts";
+import { entryTokens, publishExamination } from "../lib/platform.ts";
 import { answered, holdWaiting, median, WAIT_SECONDS } from "../lib/waits.ts";
 
 /** The path that waits for a change to a waiting entry. */

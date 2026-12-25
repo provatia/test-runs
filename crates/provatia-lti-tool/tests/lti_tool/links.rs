@@ -72,9 +72,9 @@ async fn a_link_is_bound_by_the_latest_of_the_command_and_deep_linking() {
 
 /// The tool that a backup restores knows the choices made before it alone.
 ///
-/// lti/tool#Link chosen after the backup
-/// lti/tool#Link chosen again after the backup
-/// lti/tool#Link bound by command after the restoration
+/// lti/launches#Link chosen after the backup
+/// lti/launches#Link chosen again after the backup
+/// lti/launches#Link bound by command after the restoration
 #[tokio::test]
 async fn a_link_of_a_restored_tool_opens_what_was_chosen_for_it_or_is_refused() {
     let tool = Installation::start(KERNEL).await;
@@ -129,8 +129,8 @@ async fn a_link_of_a_restored_tool_opens_what_was_chosen_for_it_or_is_refused() 
 /// The tool orders a choice it does not hold and the binding before or after
 /// it, though the clock of its database is a minute off its own.
 ///
-/// lti/tool#Link chosen again after the backup
-/// lti/tool#Link bound by command after the restoration
+/// lti/launches#Link chosen again after the backup
+/// lti/launches#Link bound by command after the restoration
 #[tokio::test]
 async fn a_choice_not_held_is_ordered_by_the_clock_that_timed_the_bindings() {
     for shift in ["60 s", "-60 s"] {

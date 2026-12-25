@@ -14,7 +14,7 @@ use time::format_description::well_known::Rfc3339;
 use uuid::Uuid;
 
 use crate::instance::{Answer, Instance, SendChecked};
-use crate::support::{import_package, numbered_package, read, signed_in, within, work_due};
+use crate::support::{import_package, numbered_package, signed_in, within, work_due};
 
 /// The actions that say that what was asked of the kernel may have been done.
 const UNCONFIRMED: [&str; 2] = ["content.import_unconfirmed", "content.assemble_unconfirmed"];
@@ -33,17 +33,13 @@ fn test_of(item: &Value) -> Value {
 
 /// The answer to a request with `session` to assemble `assembly` at `path`.
 async fn assemble(instance: &Instance, session: &str, path: &str, assembly: &Value) -> Answer {
-    instance
-        .with_session(Method::POST, path, session)
-        .json(assembly)
-        .send_checked()
-        .await
+    instance.post(path, session, assembly).await
 }
 
 /// The action and the resource of each record of an import or an assembly in
 /// the audit trail, in its order, and the records not in it yet.
 async fn recorded(instance: &Instance, session: &str) -> (Vec<(String, String)>, i64) {
-    let trail = read(instance, session, "/v1/audit-records").await;
+    let trail = instance.read("/v1/audit-records", session).await;
     let text = |value: &Value| value.as_str().expect("a text").to_owned();
     let records = trail["data"]
         .as_array()
@@ -74,7 +70,7 @@ async fn what_was_asked_of_the_kernel_and_not_answered_is_recorded_as_it_was_ask
         .await
         .json();
     let test = test["id"].as_str().expect("an identifier");
-    let me = read(&instance, &session, "/v1/me").await;
+    let me = instance.read("/v1/me", &session).await;
     let (before, _) = recorded(&instance, &session).await;
 
     instance
@@ -125,7 +121,7 @@ async fn what_was_asked_of_the_kernel_and_not_answered_is_recorded_as_it_was_ask
         ]
     );
     let path = format!("/v1/audit-records?action={}", UNCONFIRMED[0]);
-    let record = read(&instance, &session, &path).await["data"][0].clone();
+    let record = instance.read(&path, &session).await["data"][0].clone();
     assert_eq!(record["actor"], me["id"]);
     let recorded_at = record["recorded_at"].as_str().expect("a time");
     let recorded_at = OffsetDateTime::parse(recorded_at, &Rfc3339).expect("an RFC 3339 time");

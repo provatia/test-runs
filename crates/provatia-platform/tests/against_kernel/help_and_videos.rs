@@ -3,15 +3,14 @@
 
 use provatia_kernel_testing::move_to_item;
 use provatia_platform::access::Role;
-use reqwest::{Method, StatusCode};
+use reqwest::StatusCode;
 use serde_json::{Value, json};
 
 use crate::changed_questions::change;
-use crate::instance::SendChecked;
 use crate::kinds_of_question::{examined, stored};
 use crate::question_files::{place, store};
 use crate::support::questions_of_each_kind::question;
-use crate::support::{open_window, send, signed_in};
+use crate::support::{open_window, signed_in};
 
 /// The start of an MP4 video, which the platform stores as it is.
 pub(crate) const VIDEO: &[u8] = b"\0\0\0\x18ftypmp42\0\0\0\0mp42isom";
@@ -105,22 +104,14 @@ async fn a_passage_holds_help_and_a_video_in_which_nothing_is_said() {
         "help": [{ "id": "orbit", "explanation": "<p>A path</p>" }],
     });
 
-    let request = (Method::POST, "/v1/passages");
-    let stored = send(
-        &instance,
-        &session,
-        request,
-        Some(&passage),
-        StatusCode::CREATED,
-    )
-    .await;
+    let stored = instance
+        .post("/v1/passages", &session, &passage)
+        .await
+        .json_with(StatusCode::CREATED);
 
     assert_eq!(stored["passage"]["videos"], passage["videos"]);
     assert_eq!(stored["passage"]["help"], passage["help"]);
     let id = stored["id"].as_str().expect("an identifier");
-    let read = instance
-        .with_session(Method::GET, &format!("/v1/passages/{id}"), &session)
-        .send_checked()
-        .await;
+    let read = instance.get(&format!("/v1/passages/{id}"), &session).await;
     assert_eq!(read.json::<Value>()["passage"], stored["passage"]);
 }

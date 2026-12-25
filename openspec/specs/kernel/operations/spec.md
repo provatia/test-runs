@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines how the kernel is run: dependencies, configuration, storage, tenant distribution, upgrades, health, logs and telemetry, and administration.
+Defines how the kernel is run beside what every service does (`specs/services/operations`): dependencies, storage, tenant distribution, upgrades, readiness, what its logs and telemetry hold, and administration.
 
 ## Requirements
 
@@ -12,13 +12,6 @@ The kernel SHALL run as a single executable whose only required external depende
 #### Scenario: Fresh installation
 - **WHEN** an operator provides a PostgreSQL database and an object store, applies migrations, and starts the kernel
 - **THEN** the kernel starts and serves every endpoint
-
-### Requirement: Release image
-The kernel SHALL be distributed as a container image that runs the kernel's executable and takes its configuration only from the environment variables of "Configuration by environment".
-
-#### Scenario: Installation from the image
-- **WHEN** an operator on a machine with only a container runtime starts PostgreSQL, runs the image's migration command against it, and then runs the image with the database URL and a filesystem object store directory
-- **THEN** the readiness endpoint reports ready, and a request with an API credential issued from the image's command line lists the tenant's content
 
 ### Requirement: Object store choice
 The kernel SHALL store binary content in either an S3-compatible object store or a local filesystem directory, selected by configuration, and the HTTP API SHALL behave identically with both.
@@ -54,7 +47,7 @@ A tenant whose objects cannot be collected SHALL NOT keep the objects of other t
 - **THEN** neither collects it again until 24 hours have passed since that collection ended
 
 ### Requirement: Expired records
-The kernel SHALL delete each idempotency key within 1 hour of the end of its window ("Idempotency window" in `specs/kernel/api-conventions`), each candidate session token within 1 hour of its expiry, and each event within 2 hours of the end of the 90 days `specs/kernel/events` "Events kept for 90 days" gives it, and SHALL NOT make a request wait for the deletion of a row the request does not use.
+The kernel SHALL delete each idempotency key within 1 hour of the end of its window ("Idempotency window" in `specs/services/api-conventions`), each candidate session token within 1 hour of its expiry, and each event within 2 hours of the end of the 90 days `specs/kernel/events` "Events kept for 90 days" gives it, and SHALL NOT make a request wait for the deletion of a row the request does not use.
 
 #### Scenario: Expired records deleted
 - **WHEN** a tenant holds an idempotency key first used 25 hours ago, one first used 23 hours ago, and an expired candidate session token, and the kernel deletes what has expired
@@ -114,30 +107,8 @@ The kernel SHALL run with one or several databases, each tenant's data wholly wi
 - **WHEN** an attempt of a tenant on the database `eu_2` reaches its maximum time while its candidate is idle
 - **THEN** the attempt is completed, as one on the database `main` would be
 
-### Requirement: Configuration by environment
-The kernel SHALL read all configuration from environment variables, each command only the variables it uses, and SHALL refuse to start, naming the variable concerned, when a required variable is missing or a value is invalid.
-
-#### Scenario: Missing database URL
-- **WHEN** the kernel is started without the database URL variable
-- **THEN** it exits with a non-zero status and a message naming that variable
-
-#### Scenario: Invalid value
-- **WHEN** the kernel is started with `PROVATIA_DATABASE_POOL_SIZE` set to `many`
-- **THEN** it exits with a non-zero status and a message naming `PROVATIA_DATABASE_POOL_SIZE`
-
-#### Scenario: Command given the database URLs alone
-- **WHEN** `provatia-kernel migrate`, a `provatia-kernel tenant` command, or a `provatia-kernel credential` command runs with the database URL variables set and no object store configured
-- **THEN** it reads the database URLs alone and runs
-
-### Requirement: Database over a network
-The kernel SHALL refuse to start, with exit status 2 and naming the variable, when the URL of its database names a host other than the machine it runs on and states no `sslmode`, so that no connection goes on unencrypted, or trusts any certificate, without the operator having written so.
-
-#### Scenario: Database on another machine
-- **WHEN** an operator starts `provatia-kernel serve` with a database URL whose host is `db.example` and that states no `sslmode`
-- **THEN** it exits with status 2, naming the variable and `sslmode` and not the password, and starts once the URL states `sslmode=verify-full` or `sslmode=disable`
-
-### Requirement: Explicit migrations
-The kernel SHALL apply database migrations only through an explicit command, to every configured database, and SHALL refuse to start when any configured database has a schema older than its own, or newer and not declared compatible with it.
+### Requirement: Schema of another release
+The kernel SHALL refuse to start when any configured database has a schema older than its own, or newer and not declared compatible with it.
 
 #### Scenario: Schema too old
 - **WHEN** the kernel is started against a database whose schema is older than its own
@@ -155,23 +126,19 @@ Instances of two consecutive releases SHALL serve the same attempts interchangea
 - **THEN** no candidate request fails, no response is lost, and no candidate's presented items change
 
 #### Scenario: Installation by Compose upgraded during an examination
-- **WHEN** an installation published by its proxy on one host is upgraded with the commands of `docs/kernel.md` while 20 candidates answer
+- **WHEN** an installation published by its proxy on one host is upgraded with the commands of `docs/operating.md` while 20 candidates answer
 - **THEN** no request of a candidate to the kernel fails, and each attempt ends with the answer acknowledged last
 
 #### Scenario: New kernel that does not become ready
 - **WHEN** the new kernel of that upgrade ends as soon as it starts
 - **THEN** the commands stop before the earlier kernel is stopped, and the candidates go on answering
 
-### Requirement: Health reporting
-The kernel SHALL serve two endpoints outside `/v1` that take no credential: a liveness endpoint, `/health/live`, that answers 200 while the process runs, and a readiness endpoint, `/health/ready`, that answers 200 when every configured database and the object store are reachable and the instance has read the suspended tenants within the time `specs/kernel/access` "Suspensions unread" allows, and 503 otherwise.
+### Requirement: Readiness of the kernel
+Beside its databases, an instance SHALL be ready ("Health reporting" in `specs/services/operations`) only when its object store answers and it has read the suspended tenants within the time `specs/kernel/access` "Suspensions unread" allows.
 
 #### Scenario: Every dependency reachable
 - **WHEN** an orchestrator requests `/health/ready` without a credential from a kernel instance configured with two databases, both reachable, and a reachable object store
 - **THEN** the endpoint answers 200
-
-#### Scenario: Database unreachable
-- **WHEN** one of the two configured databases becomes unreachable
-- **THEN** `/health/ready` answers 503 and `/health/live` still answers 200
 
 #### Scenario: Object store unreachable
 - **WHEN** the object store becomes unreachable
@@ -184,54 +151,6 @@ The kernel SHALL serve two endpoints outside `/v1` that take no credential: a li
 #### Scenario: Suspended tenants unread
 - **WHEN** a kernel instance's reads of the tenant directory fail for 5 seconds
 - **THEN** `/health/ready` answers 503
-
-### Requirement: Graceful shutdown
-On a termination signal, the kernel SHALL answer readiness with 503 and accept requests for 5 seconds more, since Kubernetes stops routing to a pod while it signals it (its documentation, "Termination of Pods"), each answer closing its connection. It SHALL then accept no connection, answer a request arriving within 1 second on an open one, complete those in flight within 20 seconds, and exit within the 30 seconds Kubernetes grants. A waiting request SHALL then return as if its wait had elapsed.
-
-#### Scenario: Shutdown during a response save
-- **WHEN** a termination signal arrives while a candidate response is being recorded
-- **THEN** the response is recorded and acknowledged before the process exits
-
-#### Scenario: Shutdown during a wait
-- **WHEN** a termination signal arrives while a candidate's waiting request has 40 seconds of its wait left
-- **THEN** the request returns the attempt's current state once the instance stops accepting requests, and the process exits within 30 seconds of the signal
-
-#### Scenario: Termination while routed
-- **WHEN** a request reaches a kernel instance after a termination signal and before the 5 seconds have passed
-- **THEN** the request is answered while readiness answers 503, and the instance accepts no connection once the 5 seconds have passed
-
-#### Scenario: Request as the instance stops accepting
-- **WHEN** a request is sent as the 5 seconds end, on a connection the kernel has answered before the signal, or on one that has carried none yet
-- **THEN** the request is answered, and the answer closes the connection (`Connection: close`, RFC 9112, section 9.6)
-
-### Requirement: Slow request heads
-The kernel SHALL close a connection that has not sent the whole head of a request within 30 seconds of starting to read it, the wait of an idle connection for its next request included, so that clients sending their heads slowly hold no connections for long.
-
-#### Scenario: Request head sent slowly
-- **WHEN** a client opens a connection, sends part of a request's head, and sends nothing more
-- **THEN** the kernel closes the connection 30 seconds after it started reading the head, and answers no request on it
-
-### Requirement: Version of a release
-The kernel's executable SHALL print its name and the version of its release when it is run with `--version`, and SHALL name that version in the log record it writes once it listens, so that an operator can tell which release an instance runs.
-
-#### Scenario: Version of a running instance
-- **WHEN** an operator runs `provatia-kernel --version`, and starts `provatia-kernel serve`
-- **THEN** the command prints the version and exits with status 0, and the instance's record `listening` names the same version
-
-### Requirement: Structured logs
-The kernel SHALL write its log to standard output as structured records, one for each request, holding the method, the route it matched, the status, the duration, the `code` of a refusal, and, once the request is authenticated, the tenant, and the API credential or the attempt it came from. A request dropped before its response, as when its client closes the connection, SHALL be recorded with the error `aborted` in place of the status, in its log record and in its metrics.
-
-#### Scenario: Request record
-- **WHEN** the kernel answers a request for `/v1/items/itm_01`
-- **THEN** one structured record on standard output holds the method, the route `/v1/items/{item}`, the status, and the duration
-
-#### Scenario: Record of a refusal
-- **WHEN** an API credential without the scope `deliveries:write` asks for a delivery, and a candidate asks for another candidate's attempt
-- **THEN** the record of the first holds the code `missing_scope` and the credential's identifier, and that of the second the code `not_found` and the identifier of the candidate's own attempt
-
-#### Scenario: Request whose client disconnects
-- **WHEN** a client closes its connection while its waiting read of the event log is open
-- **THEN** one structured record holds the route `/v1/events`, the error `aborted`, and no status, and the request metrics count the request with the error type `aborted`
 
 ### Requirement: Logs and telemetry contents
 Logs, metrics, and traces SHALL NOT contain a request's path, which can hold a signed grant; an API credential's secret or the operator credential; a candidate session token; CAT engine credentials; a candidate identifier; a candidate's responses, comments, or files; a PNP document; or content bodies.
@@ -252,30 +171,8 @@ Logs, metrics, and traces SHALL NOT contain a request's path, which can hold a s
 - **WHEN** a client creates a tenant through the operator API
 - **THEN** neither the log record nor the trace of the request contains the operator credential
 
-### Requirement: OpenTelemetry metrics and traces
-The kernel SHALL emit metrics and distributed traces through OpenTelemetry to the endpoint configuration sets, and SHALL attempt no export when none is set.
-
-#### Scenario: Collector configured
-- **WHEN** an OpenTelemetry endpoint is configured and a candidate saves a response
-- **THEN** the collector receives a trace of the request, and the request counters and latency histogram include it
-
-#### Scenario: No endpoint configured
-- **WHEN** the kernel runs with no OpenTelemetry endpoint configured, a collector listens on `127.0.0.1:4318`, the default OTLP/HTTP address, and a candidate saves a response
-- **THEN** the collector receives nothing
-
-#### Scenario: Only the standard endpoint variable set
-- **WHEN** the kernel runs with `OTEL_EXPORTER_OTLP_ENDPOINT` naming a collector and no endpoint of its own configured, and a client lists content
-- **THEN** the collector receives nothing
-
-### Requirement: Trace context
-The kernel SHALL make each request's span a child of the W3C Trace Context the request's `traceparent` and `tracestate` headers carry, SHALL send the current trace context with each request it makes, and SHALL write the trace and span identifiers of the current span in each log record written while one is current.
-
-#### Scenario: Request with a traceparent
-- **WHEN** a client sends a request with the `traceparent` `00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01`
-- **THEN** the request's log record has the `trace_id` `4bf92f3577b34da6a3ce929d0e0e4736`, and the request's span is exported in that trace
-
 ### Requirement: Operational metrics
-The kernel SHALL report request rate, errors, and latency per operation; attempts in progress; overdue attempts, whose elapsed time limit it has not yet applied; pending and failed CAT engine calls; the share of database connections in use; and for each tenant the largest lag of a client following its event log: the events after the last position read by an API credential neither revoked nor expired, counted up to 100,000, a bound on the index entries a count reads.
+The kernel SHALL report request rate, errors, and latency per operation; attempts in progress; overdue attempts, whose elapsed time limit it has not yet applied; pending and failed CAT engine calls; and for each tenant the largest lag of a client following its event log: the events after the last position read by an API credential neither revoked nor expired, counted up to 100,000, a bound on the index entries a count reads.
 
 #### Scenario: Request metrics
 - **WHEN** a candidate makes 10 saves and 2 of them are refused
@@ -305,10 +202,6 @@ The kernel SHALL report request rate, errors, and latency per operation; attempt
 - **WHEN** the only API credential of a tenant that read its event log has expired, and 5 events are recorded after the last position it read
 - **THEN** the lag metric reports nothing for that tenant
 
-#### Scenario: Database connections in use
-- **WHEN** 8 connections of a database's pool of 32 are in use
-- **THEN** the metric of connections in use reports 0.25 for that database
-
 ### Requirement: Operator command line
 Every operation of the operator API SHALL also be available as a command of the kernel's executable, run on the host without an operator credential.
 
@@ -323,13 +216,6 @@ Every operation of the operator API SHALL also be available as a command of the 
 #### Scenario: Tenant suspended from the command line
 - **WHEN** an operator suspends a tenant from the command line, and then reinstates it
 - **THEN** the command notifies the suspension before it exits, every instance refuses the tenant's requests, and accepts them again once it is reinstated
-
-### Requirement: Exit status of a command
-A command of the kernel's executable SHALL exit with status 0 when it did what it was given, with status 2 when it refused and changed nothing, since what it was given or what it found must change before it can succeed, and with status 1 when it failed otherwise, such as at a database that does not answer. A refusal or a failure SHALL be written to standard error.
-
-#### Scenario: Refusal and failure of a command
-- **WHEN** an operator lists the API credentials of a tenant the kernel does not have, and then the tenants while the database does not answer
-- **THEN** the first command exits with status 2 and the second with status 1
 
 ### Requirement: Local start in one command
 The kernel SHALL provide one documented command that starts a complete local installation with a tenant, an API credential, sample content covering every standard interaction, and an example host page that runs the sample content in the complete player.
@@ -353,27 +239,8 @@ An instance SHALL look up at most 2 tenants it does not know at a time, and SHAL
 - **WHEN** three requests in turn name a tenant the directory does not hold
 - **THEN** each is refused as unauthenticated, and the instance reads the directory for that tenant once
 
-### Requirement: Requests through a database failure
-A request whose database server is gone SHALL be answered with 503 and `temporarily_unavailable` within 1 minute of the server's last answer, and the instance SHALL serve requests again within 1 minute once another server answers in its place. A request that waits for a change SHALL hold no connection meanwhile, and SHALL NOT be ended so for its wait.
-
-#### Scenario: Database server gone during requests
-- **WHEN** the server is gone while every connection of an instance serves a request, and the database answers on new connections
-- **THEN** each request is answered with 503 and `temporarily_unavailable`, and the instance then serves the next
-
-#### Scenario: Database server stopped during requests
-- **WHEN** the server ends the connection of a request it serves, as it does when it stops, and answers on new connections
-- **THEN** the request is answered with 503 and `temporarily_unavailable`, and the instance then serves the next
-
-#### Scenario: Database server gone as a wait ends
-- **WHEN** the server is gone as a candidate's request that waited for a change reads the attempt's state again
-- **THEN** the request is answered with 503 and `temporarily_unavailable`, which a page of any origin can read
-
-#### Scenario: Wait longer than a silence
-- **WHEN** a request for an attempt's state and one for events wait for 55 seconds, and nothing changes
-- **THEN** each is answered with 200 once its wait has elapsed
-
 ### Requirement: Answers through the loss of a database server
-The kernel SHALL acknowledge a change to an attempt only once PostgreSQL reports it committed, with `synchronous_commit` as the server sets it, so that where each commit waits for one of two standbys, an acknowledged change is held by the standby that `docs/kernel.md` has an operator promote. Every instance of each service SHALL serve again once that standby answers at the primary's address, without being started again.
+The kernel SHALL acknowledge a change to an attempt only once PostgreSQL reports it committed, with `synchronous_commit` as the server sets it, so that where each commit waits for one of two standbys, an acknowledged change is held by the standby that `docs/operating.md` has an operator promote. Every instance of each service SHALL serve again once that standby answers at the primary's address, without being started again.
 
 #### Scenario: Primary lost during an examination
 - **WHEN** each commit waits for one of two standbys, the primary is lost while candidates answer, and the standby that holds more is promoted and given the primary's address

@@ -10,7 +10,7 @@ pub(crate) mod sections;
 mod tokens;
 
 pub(crate) use self::binding::{Stage, outcome_values};
-pub(crate) use self::credentials::CredentialKeys;
+pub(crate) use self::credentials::{CredentialKeys, CredentialsOpenError};
 
 use std::fmt;
 use std::future::Future;
@@ -29,7 +29,7 @@ use tower::{Layer, Service};
 use self::addresses::{AddressCheckError, Addresses};
 use self::binding::{CreatedSession, EngineIdentifier, SectionData};
 use self::tokens::AccessTokens;
-use crate::content::turns::Turns;
+use crate::turns::Turns;
 
 /// How long a call waits for its connection: time for a connection request
 /// retransmitted at 1, 3, and 7 seconds (RFC 6298, sections 2.1 and 5.5),
@@ -140,7 +140,7 @@ impl CatEngines {
     /// Refuses an engine or token endpoint whose address is refused,
     /// without a request, and returns why the token endpoint granted no
     /// bearer token.
-    async fn authorize<'a>(
+    pub(crate) async fn authorize<'a>(
         &self,
         engine: &'a Url,
         credentials: &'a Credentials,
@@ -212,7 +212,7 @@ impl CatEngines {
     /// Returns why the call failed, its answer included: an answer that
     /// names the session it created but is otherwise not of the form the
     /// call expects is [`EngineCallFailure::Session`].
-    async fn create_session(
+    pub(crate) async fn create_session(
         &self,
         authorized: &Authorized<'_>,
         section: &str,
@@ -246,7 +246,7 @@ impl CatEngines {
     /// # Errors
     ///
     /// Returns why the call failed, its answer included.
-    async fn submit_results(
+    pub(crate) async fn submit_results(
         &self,
         authorized: &Authorized<'_>,
         (section, session): (&str, &str),
@@ -271,7 +271,7 @@ impl CatEngines {
     /// # Errors
     ///
     /// Returns why the call failed.
-    async fn end_session(
+    pub(crate) async fn end_session(
         &self,
         authorized: &Authorized<'_>,
         (section, session): (&str, &str),
@@ -290,7 +290,7 @@ impl CatEngines {
     /// # Errors
     ///
     /// Returns why the call failed.
-    async fn end_section(
+    pub(crate) async fn end_section(
         &self,
         authorized: &Authorized<'_>,
         section: &str,
@@ -337,7 +337,7 @@ impl CatEngines {
 
 /// What calls to one CAT engine are sent with: the engine's URL, its
 /// credentials, and an access token granted for them.
-struct Authorized<'a> {
+pub(crate) struct Authorized<'a> {
     engine: &'a Url,
     credentials: &'a Credentials,
     token: String,

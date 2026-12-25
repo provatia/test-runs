@@ -7,7 +7,7 @@ use std::time::Duration;
 use provatia_platform::access::Role;
 use provatia_platform::candidates::photos;
 use provatia_platform::configuration::{SECOND_SECRET_KEY, SECRET_KEY as FIRST};
-use provatia_platform::database::{self, organization_transaction};
+use provatia_platform::database::{DATABASE, organization_transaction};
 use provatia_platform::examinations::access_codes;
 use provatia_platform::examinations::entries;
 use provatia_platform::id::{EntryId, ExaminationId, OrganizationId};
@@ -15,8 +15,8 @@ use provatia_platform::score_reports::keys;
 use provatia_service::sealing::SealingKey;
 use provatia_service::sealing::SealingKeys;
 use provatia_service_testing::http_client;
+use reqwest::StatusCode;
 use reqwest::header::COOKIE;
-use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 use sqlx::{AssertSqlSafe, PgPool, Postgres};
 use time::OffsetDateTime;
@@ -75,18 +75,19 @@ impl Installation {
             .await
             .expect("the start code stated");
         let released = instance
-            .with_session(
-                Method::POST,
+            .post(
                 &format!("/v1/examinations/{examination}/start-code"),
                 &coordinator,
+                None,
             )
-            .send_checked()
             .await;
         assert_eq!(released.status(), StatusCode::OK, "{}", released.text());
         let in_browser = instance
-            .with_session(Method::POST, "/v1/examinations", &coordinator)
-            .json(&algebra(&json!({ "safe_exam_browser": true })))
-            .send_checked()
+            .post(
+                "/v1/examinations",
+                &coordinator,
+                &algebra(&json!({ "safe_exam_browser": true })),
+            )
             .await;
         assert_eq!(in_browser.status(), StatusCode::CREATED);
         let quit_password_path = format!(
@@ -95,10 +96,7 @@ impl Installation {
                 .as_str()
                 .expect("an identifier")
         );
-        let drawn = instance
-            .with_session(Method::GET, &quit_password_path, &coordinator)
-            .send_checked()
-            .await;
+        let drawn = instance.get(&quit_password_path, &coordinator).await;
         assert_eq!(drawn.status(), StatusCode::OK, "{}", drawn.text());
         let record: Uuid = sqlx::query_scalar("SELECT candidate_record_id FROM entries LIMIT 1")
             .fetch_one(&instance.database.pool)
@@ -127,7 +125,8 @@ impl Installation {
         .expect("the report key");
         transaction.commit().await.expect("the secrets are stored");
         // As the first command that is given the key does.
-        database::check_sealing_key(&instance.database.pool, &sealing_key())
+        DATABASE
+            .open_sealed(instance.database.url(), &sealing_key())
             .await
             .expect("the key is recorded");
         Self {
@@ -254,7 +253,7 @@ fn printed(output: &Output) -> String {
     String::from_utf8_lossy(&output.stdout).into_owned()
 }
 
-/// platform/operations#Key replaced while the platform serves
+/// services/secrets#Key replaced while the assessment platform serves
 #[tokio::test]
 async fn a_key_is_replaced_while_instances_that_seal_under_either_serve() {
     let mut installation = Installation::sealed_under_the_old_key().await;
@@ -321,7 +320,7 @@ async fn a_key_is_replaced_while_instances_that_seal_under_either_serve() {
     }
 }
 
-/// platform/operations#Replacement interrupted
+/// services/secrets#Replacement interrupted
 #[tokio::test]
 async fn a_replacement_that_is_killed_leaves_every_secret_readable_and_goes_on() {
     let installation = Installation::sealed_under_the_old_key().await;
@@ -347,7 +346,7 @@ async fn a_replacement_that_is_killed_leaves_every_secret_readable_and_goes_on()
     );
 }
 
-/// platform/operations#Second key taken away too soon
+/// services/secrets#Second key taken away too soon
 #[tokio::test]
 async fn the_new_key_serves_alone_only_once_the_old_one_is_replaced() {
     let installation = Installation::sealed_under_the_old_key().await;

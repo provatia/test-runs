@@ -5,8 +5,8 @@
 use std::time::Duration;
 
 use provatia_kernel_client::{
-    ContentKind, ContentQuery, CreateDelivery, DeliveryId, DeliveryQuery, EventQuery, EventType,
-    EventWait, ResourceId, ReviewPolicy,
+    ContentQuery, CreateDelivery, DeliveryId, DeliveryQuery, EventQuery, EventType, EventWait,
+    ResourceId, ReviewPolicy,
 };
 use provatia_kernel_testing::{IssuedCredential, move_to_item, send_as_candidate};
 use provatia_platform::access::Role;
@@ -18,7 +18,7 @@ use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 use time::OffsetDateTime;
 
-use crate::instance::{Answer, Instance, SendChecked};
+use crate::instance::{Answer, Instance};
 use crate::questions::red_planet;
 use crate::support::{
     adaptive_package, import_package, kernel, package_of, signed_in, within, work_due,
@@ -26,11 +26,7 @@ use crate::support::{
 
 /// The answer to a start of the preview `body` asks for, with `session`.
 async fn start(instance: &Instance, session: &str, body: &Value) -> Answer {
-    instance
-        .with_session(Method::POST, "/v1/previews", session)
-        .json(body)
-        .send_checked()
-        .await
+    instance.post("/v1/previews", session, body).await
 }
 
 /// The preview `body` asks for, started with `session`, which must
@@ -110,10 +106,7 @@ async fn held(credential: &IssuedCredential, preview: &str) -> (Vec<DeliveryId>,
 /// The answer to ending `preview`.
 async fn end(instance: &Instance, session: &str, preview: &str) -> Answer {
     let path = format!("/v1/previews/{preview}/end");
-    instance
-        .with_session(Method::POST, &path, session)
-        .send_checked()
-        .await
+    instance.post(&path, session, None).await
 }
 
 /// Returns once the queue, whose work for previews is made due at once
@@ -216,11 +209,7 @@ async fn a_preview_of_a_test_version_is_taken_as_a_candidate_would_and_no_examin
         followed.as_deref() == Some(end.as_str())
     })
     .await;
-    let examinations: Value = instance
-        .with_session(Method::GET, "/v1/examinations", &session)
-        .send_checked()
-        .await
-        .json();
+    let examinations: Value = instance.get("/v1/examinations", &session).await.json();
     assert_eq!(examinations["data"], json!([]));
     let responses: i64 = sqlx::query_scalar("SELECT count(*) FROM responses")
         .fetch_one(&instance.database.pool)
@@ -236,9 +225,11 @@ async fn a_member_that_cannot_be_read_is_not_also_said_to_be_missing() {
     let (instance, session, _) = signed_in(&[Role::Author]).await;
     for path in ["/v1/previews", "/v1/exports"] {
         let answer = instance
-            .with_session(Method::POST, path, &session)
-            .json(&json!({ "test": "mars", "test_version": 1 }))
-            .send_checked()
+            .post(
+                path,
+                &session,
+                &json!({ "test": "mars", "test_version": 1 }),
+            )
             .await;
         assert_eq!(answer.status(), StatusCode::UNPROCESSABLE_ENTITY, "{path}");
         let refused: Value = answer.json();
@@ -293,10 +284,7 @@ async fn the_test_created_for_a_preview_is_in_no_list() {
     )
     .await;
     let titles = async |path: &str| {
-        let listed = instance
-            .with_session(Method::GET, path, &session)
-            .send_checked()
-            .await;
+        let listed = instance.get(path, &session).await;
         let listed: Value = listed.json();
         let listed = listed["data"].as_array().expect("a list");
         let titles: Vec<Value> = listed.iter().map(|each| each["title"].clone()).collect();
@@ -461,13 +449,13 @@ async fn an_item_version_a_later_one_replaced_at_its_path_is_previewed() {
         .remove(0);
     let id = ResourceId::from(item.clone());
     let stored = kernel(&credential)
-        .describe_content_version(ContentKind::Item, &id, 1)
+        .describe_content_version(&id, 1)
         .await
         .expect("the version");
     let replaced = http_client()
         .post(
             provatia_kernel_testing::kernel_url()
-                .join(&format!("/v1/items/{item}/versions"))
+                .join(&format!("/v1/content/{item}/versions"))
                 .expect("a URL"),
         )
         .query(&[("root", stored.root.as_str()), ("path", &stored.path)])

@@ -7,6 +7,7 @@ use provatia_kernel_client::{AttemptQuery, AttemptState, CandidateId, Client, De
 use provatia_kernel_testing::IssuedCredential;
 use provatia_platform::access::Role;
 use provatia_platform::id::{EntryId, OrganizationId};
+use provatia_platform::kernel::Tenant;
 use provatia_platform::results::ranks;
 use reqwest::header::AUTHORIZATION;
 use reqwest::{Method, StatusCode};
@@ -15,7 +16,7 @@ use time::OffsetDateTime;
 
 use super::{
     Unserved, access_codes, examination_members, examination_with_entries, kernel, open_window,
-    organization_of, publish, read, send, signed_in_to, within,
+    organization_of, publish, signed_in_to, within,
 };
 use crate::instance::{Answer, Instance, SendChecked};
 
@@ -152,12 +153,7 @@ impl Published {
             .iter()
             .find(|(coded, _)| *coded == entry)
             .expect("the entry has a code");
-        let entered = self
-            .instance
-            .request(Method::POST, "/v1/entry")
-            .json(&json!({ "access_code": code }))
-            .send_checked()
-            .await;
+        let entered = self.instance.enter(&code).await;
         assert_eq!(entered.status(), StatusCode::CREATED);
         let entered: Value = entered.json();
         let token = entered["entry_token"].as_str().expect("an entry token");
@@ -172,12 +168,11 @@ impl Published {
     /// The answer to the close of the examination.
     pub(crate) async fn close(&self) -> Answer {
         self.instance
-            .with_session(
-                Method::POST,
+            .post(
                 &format!("/v1/examinations/{}/close", self.examination),
                 &self.session,
+                None,
             )
-            .send_checked()
             .await
     }
 
@@ -259,15 +254,14 @@ impl Published {
     /// The answer to the admission of `entry`.
     pub(crate) async fn admit(&self, entry: EntryId) -> Answer {
         self.instance
-            .with_session(
-                Method::POST,
+            .post(
                 &format!(
                     "/v1/examinations/{}/entries/{entry}/admission",
                     self.examination
                 ),
                 &self.session,
+                None,
             )
-            .send_checked()
             .await
     }
 
@@ -275,12 +269,11 @@ impl Published {
     /// examination, at `path` below it.
     pub(crate) async fn act(&self, path: &str) -> Answer {
         self.instance
-            .with_session(
-                Method::POST,
+            .post(
                 &format!("/v1/examinations/{}/{path}", self.examination),
                 &self.session,
+                None,
             )
-            .send_checked()
             .await
     }
 
@@ -297,17 +290,27 @@ impl Published {
 
     /// The examination, as an invigilator reads it.
     pub(crate) async fn read(&self) -> Value {
-        read(
-            &self.instance,
-            &self.session,
-            &format!("/v1/examinations/{}", self.examination),
-        )
-        .await
+        self.instance
+            .read(
+                &format!("/v1/examinations/{}", self.examination),
+                &self.session,
+            )
+            .await
     }
 
     /// The organisation.
     pub(crate) async fn organization(&self) -> OrganizationId {
         organization_of(&self.instance).await
+    }
+
+    /// The organisation with its tenant in the kernel under test, as the
+    /// worker of another instance reaches both.
+    pub(crate) async fn tenant(&self) -> Tenant {
+        let kernel = provatia_kernel_testing::kernel_url();
+        let organization = self.organization().await;
+        (self.instance.database)
+            .tenant(organization, kernel.as_str())
+            .await
     }
 
     /// The entry token of `entry`, entered and admitted, whose candidate has
@@ -400,28 +403,25 @@ impl Published {
     /// The answer to `marker` taking the next response of `item`.
     pub(crate) async fn take_item(&self, marker: &str, item: &str) -> Answer {
         self.instance
-            .with_session(
-                Method::POST,
+            .post(
                 &format!(
                     "/v1/examinations/{}/items/{item}/next-response",
                     self.examination
                 ),
                 marker,
+                None,
             )
-            .send_checked()
             .await
     }
 
     /// The answer to `marker` recording `values` for `response`.
     pub(crate) async fn mark(&self, marker: &str, response: &str, values: &Value) -> Answer {
         self.instance
-            .with_session(
-                Method::POST,
+            .post(
                 &format!("/v1/responses/{response}/marks"),
                 marker,
+                &json!({ "values": values }),
             )
-            .json(&json!({ "values": values }))
-            .send_checked()
             .await
     }
 
@@ -435,28 +435,25 @@ impl Published {
 
     /// The entries of the examination, as an invigilator lists them.
     pub(crate) async fn entries(&self) -> Vec<Value> {
-        let listed = send(
-            &self.instance,
-            &self.session,
-            (
-                Method::GET,
+        let listed = self
+            .instance
+            .get(
                 &format!("/v1/examinations/{}/entries", self.examination),
-            ),
-            None,
-            StatusCode::OK,
-        )
-        .await;
+                &self.session,
+            )
+            .await
+            .json_with(StatusCode::OK);
         listed["data"].as_array().expect("the entries").clone()
     }
 
     /// The examination as its invigilator observes it.
     pub(crate) async fn observe(&self) -> Value {
-        read(
-            &self.instance,
-            &self.session,
-            &format!("/v1/examinations/{}/observation", self.examination),
-        )
-        .await
+        self.instance
+            .read(
+                &format!("/v1/examinations/{}/observation", self.examination),
+                &self.session,
+            )
+            .await
     }
 
     /// The identifier of another examination, a draft titled `title`, of
@@ -465,30 +462,23 @@ impl Published {
     pub(crate) async fn another_examination(&self, title: &str, records: &[&Value]) -> String {
         let (instance, session) = (&self.instance, &self.session);
         let path = format!("/v1/examinations/{}", self.examination);
-        let this = read(instance, session, &path).await;
+        let this = instance.read(&path, session).await;
         let test = json!({ "id": this["test"], "version": this["test_version"] });
         let mut members = examination_members(&test, &open_window());
         members["title"] = json!(title);
-        let created = send(
-            instance,
-            session,
-            (Method::POST, "/v1/examinations"),
-            Some(&members),
-            StatusCode::CREATED,
-        )
-        .await;
+        let created = instance
+            .post("/v1/examinations", session, &members)
+            .await
+            .json_with(StatusCode::CREATED);
         let examination = created["id"].as_str().expect("an identifier");
-        send(
-            instance,
-            session,
-            (
-                Method::POST,
+        instance
+            .post(
                 &format!("/v1/examinations/{examination}/entries"),
-            ),
-            Some(&json!({ "candidate_records": records })),
-            StatusCode::OK,
-        )
-        .await;
+                session,
+                &json!({ "candidate_records": records }),
+            )
+            .await
+            .json_with(StatusCode::OK);
         examination.to_owned()
     }
 }

@@ -22,7 +22,7 @@ The library SHALL read every item, test, section, and stimulus document that con
 - **THEN** the library produces a model of the test and reports no violation
 
 ### Requirement: Located diagnostics
-The library SHALL reject a document that violates the QTI 3.0.1 XSD or a rule of this spec and SHALL report every violation found, each with the line and column where it occurs and the constraint it violates, up to 100 violations, the number a problem document of the kernel lists (`specs/kernel/api-conventions` "Capped problem lists"): beyond that it SHALL report the first 100 and the number of the others.
+The library SHALL reject a document that violates the QTI 3.0.1 XSD or a rule of this spec and SHALL report every violation found, each with the line and column where it occurs and the constraint it violates, up to 100 violations, the number a problem document of the kernel lists (`specs/services/api-conventions` "Capped problem lists"): beyond that it SHALL report the first 100 and the number of the others.
 
 #### Scenario: Two violations in one document
 - **WHEN** a document has an unknown attribute on line 4 and lacks a required element on line 12

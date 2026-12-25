@@ -2,16 +2,14 @@
 //! against a kernel, whose result gains a revision and whose answer may be
 //! lost.
 
-use provatia_kernel_client::KernelUrl;
 use provatia_platform::access::Role;
-use provatia_platform::kernel::Kernel;
 use provatia_platform::marking::corrections;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 use time::OffsetDateTime;
 
-use crate::instance::{Answer, SendChecked, sealing_key};
-use crate::support::{Published, essay_package, essays_written_through, read, the_attempt};
+use crate::instance::{Answer, SendChecked};
+use crate::support::{Published, essay_package, essays_written_through, the_attempt};
 
 /// An examination of one written essay, which two markers mark, of whom
 /// the first `markers` have marked 3, with the identifier of the response
@@ -87,12 +85,13 @@ impl Marked {
 
     /// The marks and the corrections of the response.
     async fn marks(&self) -> Value {
-        read(
-            &self.published.instance,
-            &self.administrator,
-            &format!("/v1/responses/{}/marks", self.response),
-        )
-        .await
+        self.published
+            .instance
+            .read(
+                &format!("/v1/responses/{}/marks", self.response),
+                &self.administrator,
+            )
+            .await
     }
 
     /// The revision of the kernel's result, and the score of the essay.
@@ -147,15 +146,9 @@ impl Marked {
         .execute(pool)
         .await
         .expect("the corrections given earlier");
-        let url = provatia_kernel_testing::kernel_url();
-        corrections::settle_each(
-            pool,
-            &Kernel::new(KernelUrl::new(url).expect("a kernel URL")),
-            &sealing_key(),
-            self.published.organization().await,
-        )
-        .await
-        .expect("the corrections are settled");
+        corrections::settle_each(&self.published.tenant().await)
+            .await
+            .expect("the corrections are settled");
     }
 }
 
@@ -178,12 +171,14 @@ async fn a_result_names_the_response_whose_marks_name_their_markers() {
     let marked = Marked::new(2).await;
     let attempt = the_attempt(&marked.published).await;
 
-    let result = read(
-        &marked.published.instance,
-        &marked.administrator,
-        &format!("/v1/attempts/{attempt}/result"),
-    )
-    .await;
+    let result = marked
+        .published
+        .instance
+        .read(
+            &format!("/v1/attempts/{attempt}/result"),
+            &marked.administrator,
+        )
+        .await;
     let marks = marked.marks().await;
 
     let items = result["items"].as_array().expect("the items");
@@ -208,7 +203,11 @@ async fn a_result_names_the_response_whose_marks_name_their_markers() {
 #[tokio::test]
 async fn a_correction_revises_the_result_and_leaves_both_marks_as_they_were() {
     let marked = Marked::new(2).await;
-    let me = read(&marked.published.instance, &marked.administrator, "/v1/me").await;
+    let me = marked
+        .published
+        .instance
+        .read("/v1/me", &marked.administrator)
+        .await;
     assert_eq!(marked.result().await, (2, Some(3.0)));
 
     let corrected = marked.correct(&json!(4), UPHELD, None).await;
@@ -329,7 +328,7 @@ async fn a_result_holds_the_marks_of_its_responses_for_who_reads_marks() {
         .await;
     let path = format!("/v1/attempts/{attempt}/result");
 
-    let result = read(&published.instance, &marked.administrator, &path).await;
+    let result = published.instance.read(&path, &marked.administrator).await;
     let without_marks: Value = published
         .instance
         .request(Method::GET, &path)
@@ -339,7 +338,7 @@ async fn a_result_holds_the_marks_of_its_responses_for_who_reads_marks() {
         .json();
 
     let marks = format!("/v1/responses/{}/marks", marked.response);
-    let given = read(&published.instance, &marked.administrator, &marks).await;
+    let given = published.instance.read(&marks, &marked.administrator).await;
     assert_eq!(given["marks"].as_array().map(Vec::len), Some(2));
     assert_eq!(given["corrections"].as_array().map(Vec::len), Some(1));
     let essay = |result: &Value| {
@@ -367,13 +366,11 @@ async fn a_correction_is_refused_naming_what_is_wrong_and_changes_nothing() {
         let refused = marked
             .published
             .instance
-            .with_session(
-                Method::POST,
+            .post(
                 &format!("/v1/responses/{}/corrections", marked.response),
                 &marked.administrator,
+                &json!({ "outcome": outcome, "value": value, "reason": reason }),
             )
-            .json(&json!({ "outcome": outcome, "value": value, "reason": reason }))
-            .send_checked()
             .await;
 
         assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);

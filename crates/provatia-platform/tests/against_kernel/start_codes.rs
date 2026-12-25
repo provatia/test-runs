@@ -41,12 +41,11 @@ async fn start(published: &Published, token: &str, code: Option<&str>) -> Answer
 async fn released(published: &Published, session: &str) -> String {
     let released = published
         .instance
-        .with_session(
-            Method::POST,
+        .post(
             &format!("/v1/examinations/{}/start-code", published.examination),
             session,
+            None,
         )
-        .send_checked()
         .await;
     assert_eq!(released.status(), StatusCode::OK, "{}", released.text());
     released.json::<Value>()["code"]

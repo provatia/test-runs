@@ -17,70 +17,70 @@ use serde_json::{Value, json};
 use sqlx::{PgConnection, PgPool, QueryBuilder};
 use time::OffsetDateTime;
 use utoipa::ToSchema;
-use uuid::Uuid;
 
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, authorized, change_once};
 use crate::api::idempotency::{IdempotencyKey, recorded};
 use crate::api::path_id::{PathId, PathIds};
-use crate::api::problem::{
-    ApiError, InvigilationReadAssignedProblems, InvigilationWriteAssignedChangeProblems,
-    JsonProblems, Problem, ServiceProblems,
-};
+use crate::api::problem::{ApiError, ENTRY_NOT_ASSIGNED};
 use crate::database::Database;
 use crate::examinations::endpoints::found;
 use crate::examinations::entries::endpoints::{lock_entry, readable_records};
 use crate::examinations::entries::{self, EntryQuery};
 use crate::id::{EntryId, ExaminationId, IncidentId, OrganizationId};
+use crate::kernel::HeldIdentifier;
 use crate::records::event_type::EventType;
 use crate::records::{Actor, AuditRecord, Event};
 use crate::staff::assignments;
-use crate::text::{bounded, bounded_lines};
 
 /// What is recorded of an entry.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct NewIncident {
     /// What happened.
-    pub text: String,
+    pub(crate) text: String,
     /// How grave it is, from 0 to 1, if the recorder rates it.
-    pub severity: Option<f64>,
+    pub(crate) severity: Option<f64>,
     /// The recorder's code for its kind, such as `second_person`.
-    pub code: Option<String>,
+    pub(crate) code: Option<String>,
     /// When it occurred; the time of the request for `None`.
-    pub occurred_at: Option<OffsetDateTime>,
+    pub(crate) occurred_at: Option<OffsetDateTime>,
 }
 
 /// An incident, as the API writes it.
-#[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, ToSchema, sqlx::FromRow)]
 pub(crate) struct Incident {
     /// Its identifier.
-    pub id: IncidentId,
+    #[sqlx(rename = "incident_id")]
+    pub(crate) id: IncidentId,
     /// The entry it is recorded for.
-    pub entry: EntryId,
+    #[sqlx(rename = "entry_id")]
+    pub(crate) entry: EntryId,
     /// The entry's attempt open when it occurred, in the kernel, if one was.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[sqlx(rename = "attempt_id", try_from = "HeldIdentifier")]
     #[schema(value_type = crate::id::AttemptId, required = false)]
-    pub attempt: Option<AttemptId>,
+    pub(crate) attempt: Option<AttemptId>,
     /// What happened.
-    pub text: String,
+    pub(crate) text: String,
     /// How grave it is, from 0 to 1, if its recorder rated it.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false, minimum = 0, maximum = 1)]
-    pub severity: Option<f64>,
+    pub(crate) severity: Option<f64>,
     /// Its recorder's code for its kind.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
-    pub code: Option<String>,
+    pub(crate) code: Option<String>,
     /// When it occurred.
     #[serde(with = "time::serde::rfc3339")]
-    pub occurred_at: OffsetDateTime,
+    pub(crate) occurred_at: OffsetDateTime,
     /// The staff member or the platform credential that recorded it.
     #[schema(value_type = String)]
-    pub recorder: Actor,
+    #[sqlx(flatten)]
+    pub(crate) recorder: Actor,
     /// When it was recorded.
     #[serde(with = "time::serde::rfc3339")]
-    pub recorded_at: OffsetDateTime,
+    pub(crate) recorded_at: OffsetDateTime,
 }
 
 /// An incident as a list of them gives it.
@@ -101,55 +101,14 @@ pub(crate) struct ListedIncident {
     reference: Option<String>,
 }
 
-/// The columns of an incident, as [`Incident::read`] reads them.
-type Row = (
-    Uuid,
-    Uuid,
-    Option<String>,
-    String,
-    Option<f64>,
-    Option<String>,
-    String,
-    Uuid,
-    OffsetDateTime,
-    OffsetDateTime,
-);
-
-/// The columns of [`Row`], in its order, of the incident named `incident`.
+/// The columns of an [`Incident`], named `incident`.
 macro_rules! columns {
     () => {
         "incident.incident_id, incident.entry_id, incident.attempt_id, incident.text,
-         incident.severity, incident.code, incident.recorder, incident.recorder_id,
+         incident.severity, incident.code, incident.recorder AS actor,
+         incident.recorder_id AS actor_id,
          incident.occurred_at, incident.recorded_at"
     };
-}
-
-impl Incident {
-    fn read(row: Row) -> Result<Self, sqlx::Error> {
-        let (
-            id,
-            entry,
-            attempt,
-            text,
-            severity,
-            code,
-            recorder,
-            recorder_id,
-            occurred_at,
-            recorded_at,
-        ) = row;
-        Ok(Self {
-            id: IncidentId::from(id),
-            entry: EntryId::from(entry),
-            attempt: attempt.map(AttemptId::from),
-            text,
-            severity,
-            code,
-            occurred_at,
-            recorder: Actor::read(&recorder, Some(recorder_id))?,
-            recorded_at,
-        })
-    }
 }
 
 /// Records `given` for `entry`, an entry of `examination`, of the
@@ -157,10 +116,6 @@ impl Incident {
 /// attempt of the entry open when it occurred, and returns the incident. The
 /// time of the request is the database's, by whose clock an attempt is
 /// recorded as open and as completed.
-///
-/// # Errors
-///
-/// Returns the database's error.
 pub(crate) async fn insert(
     transaction: &mut PgConnection,
     organization: OrganizationId,
@@ -168,7 +123,7 @@ pub(crate) async fn insert(
     given: &NewIncident,
     recorder: Actor,
 ) -> Result<Incident, sqlx::Error> {
-    let row: Row = sqlx::query_as(concat!(
+    sqlx::query_as(concat!(
         "INSERT INTO incidents AS incident
              (organization_id, incident_id, entry_id, attempt_id, text, severity, code, recorder,
               recorder_id, occurred_at, recorded_at, examination_id)
@@ -181,63 +136,53 @@ pub(crate) async fn insert(
          RETURNING ",
         columns!()
     ))
-    .bind(organization.uuid())
-    .bind(IncidentId::generate().uuid())
-    .bind(entry.uuid())
+    .bind(organization)
+    .bind(IncidentId::generate())
+    .bind(entry)
     .bind(&given.text)
     .bind(given.severity)
     .bind(&given.code)
     .bind(recorder.kind())
     .bind(recorder.id())
     .bind(given.occurred_at)
-    .bind(examination.uuid())
+    .bind(examination)
     .fetch_one(transaction)
-    .await?;
-    Incident::read(row)
+    .await
 }
 
 /// The incident `incident`, of the organisation `transaction` acts for, or
 /// `None`.
-///
-/// # Errors
-///
-/// Returns the database's error.
 pub(crate) async fn load(
     transaction: &mut PgConnection,
     incident: IncidentId,
 ) -> Result<Option<Incident>, sqlx::Error> {
-    let row: Option<Row> = sqlx::query_as(concat!(
+    sqlx::query_as(concat!(
         "SELECT ",
         columns!(),
         " FROM incidents AS incident WHERE incident.incident_id = $1"
     ))
-    .bind(incident.uuid())
+    .bind(incident)
     .fetch_optional(transaction)
-    .await?;
-    row.map(Incident::read).transpose()
+    .await
 }
 
 /// Which incidents a list holds.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct IncidentQuery<'a> {
     /// The examination they were recorded in.
-    pub examination: ExaminationId,
+    pub(crate) examination: ExaminationId,
     /// Only those of this entry, if given.
-    pub entry: Option<EntryId>,
+    pub(crate) entry: Option<EntryId>,
     /// Only those of the entries in one of these rooms, if given.
-    pub rooms: Option<&'a [String]>,
+    pub(crate) rooms: Option<&'a [String]>,
     /// The page, or every incident when `None`.
-    pub page: Option<PageRequest>,
+    pub(crate) page: Option<PageRequest>,
 }
 
 /// The incidents `query` names, of the organisation `transaction` acts for,
 /// in the order of the times they occurred, then of their identifiers. A
 /// page starts after the incident its cursor names. The statement holds the
 /// conditions given alone, so that its plan is one for them.
-///
-/// # Errors
-///
-/// Returns the database's error.
 pub(crate) async fn list(
     transaction: &mut PgConnection,
     query: &IncidentQuery<'_>,
@@ -247,11 +192,9 @@ pub(crate) async fn list(
         columns!(),
         " FROM incidents AS incident WHERE incident.examination_id = "
     ));
-    statement.push_bind(query.examination.uuid());
+    statement.push_bind(query.examination);
     if let Some(entry) = query.entry {
-        statement
-            .push(" AND incident.entry_id = ")
-            .push_bind(entry.uuid());
+        statement.push(" AND incident.entry_id = ").push_bind(entry);
     }
     if let Some(rooms) = query.rooms {
         statement
@@ -276,8 +219,7 @@ pub(crate) async fn list(
     if let Some(page) = query.page {
         statement.push(" LIMIT ").push_bind(page.rows_to_fetch());
     }
-    let rows: Vec<Row> = statement.build_query_as().fetch_all(transaction).await?;
-    rows.into_iter().map(Incident::read).collect()
+    statement.build_query_as().fetch_all(transaction).await
 }
 
 /// The characters the text of an incident holds at most.
@@ -288,7 +230,7 @@ const MAX_CODE_CHARACTERS: usize = 100;
 
 /// A request to record an incident.
 #[derive(Debug, ToSchema)]
-pub(crate) struct RecordIncident {
+struct RecordIncident {
     /// What happened, in 1 to 2,000 characters, none a control character but
     /// tabs and line breaks.
     #[schema(min_length = 1, max_length = 2000)]
@@ -309,10 +251,7 @@ pub(crate) struct RecordIncident {
 impl RecordIncident {
     /// The request `members` hold, made at `now`.
     fn read(mut members: Members<ApiError>, now: OffsetDateTime) -> Result<Self, ApiError> {
-        let text = members.required("text", |value| {
-            bounded_lines(&member::string(value)?, MAX_TEXT_CHARACTERS)
-                .map_err(|error| error.to_string())
-        });
+        let text = members.required("text", |value| member::lines(value, MAX_TEXT_CHARACTERS));
         let occurred_at = members.optional("occurred_at", |value| {
             let occurred_at = member::rfc3339_time(value)?;
             if occurred_at <= now {
@@ -322,9 +261,7 @@ impl RecordIncident {
             }
         });
         let severity = members.optional("severity", severity);
-        let code = members.optional("code", |value| {
-            bounded(&member::string(value)?, MAX_CODE_CHARACTERS).map_err(|error| error.to_string())
-        });
+        let code = members.optional("code", |value| member::line(value, MAX_CODE_CHARACTERS));
         members.finish(text.map(|text| Self {
             text,
             occurred_at,
@@ -359,12 +296,8 @@ fn severity(value: &Value) -> Result<f64, String> {
     request_body(content = RecordIncident, content_type = "application/json"),
     responses(
         (status = 201, description = "The incident", body = Incident),
-        (status = 400, description = "The path cannot be decoded, or the body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        InvigilationWriteAssignedChangeProblems,
-        (status = 404, description = "No entry of an examination of the organisation has the identifiers: `not_found`", body = Problem, content_type = "application/problem+json"),
-        JsonProblems,
-        (status = 422, description = "The text is missing, a member is outside its bounds or holds a control character, or the time is later than the request: `invalid_request`; or the `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 403, description = ENTRY_NOT_ASSIGNED),
+        (status = 422, description = "The text is missing, a member is outside its bounds or holds a control character, or the time is later than the request: `invalid_request`"),
     ),
     security(("staff_session" = ["invigilation:write"]), ("platform_credential" = ["invigilation:write"])),
 )]
@@ -457,11 +390,8 @@ impl IncidentFilter {
     params(("examination" = ExaminationId, Path, description = "The examination"), IncidentFilter, PageQuery),
     responses(
         (status = 200, description = "A page of incidents", body = Page<ListedIncident>),
-        (status = 400, description = "The path or the query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        InvigilationReadAssignedProblems,
-        (status = 404, description = "No examination of the organisation has the identifier, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The entry, the limit, or the cursor is invalid, or the cursor names an incident erased with its entry: `invalid_request`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 403, description = ENTRY_NOT_ASSIGNED),
+        (status = 422, description = "The entry, the limit, or the cursor is invalid, or the cursor names an incident erased with its entry: `invalid_request`"),
     ),
     security(("staff_session" = ["invigilation:read"]), ("platform_credential" = ["invigilation:read"])),
 )]

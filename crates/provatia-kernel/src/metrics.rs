@@ -21,7 +21,7 @@ use std::time::Duration;
 
 use opentelemetry::{KeyValue, global};
 use provatia_service::telemetry::SCOPE;
-use provatia_service::{log, pool_attributes, report_pool_use};
+use provatia_service::{log, pool_attributes};
 use serde_json::json;
 use tokio::task::AbortHandle;
 use uuid::Uuid;
@@ -121,13 +121,6 @@ impl Gauges {
                 }
             })
             .build();
-        report_pool_use(
-            directory
-                .databases()
-                .by_name()
-                .map(|(name, database)| (name.as_str().to_owned(), database.pool().clone()))
-                .collect(),
-        );
         Self {
             task: tokio::spawn(keep_reading(directory, read)).abort_handle(),
         }

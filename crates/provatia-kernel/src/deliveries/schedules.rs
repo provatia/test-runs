@@ -13,7 +13,7 @@ use utoipa::ToSchema;
 
 use crate::api::body::Members;
 use crate::api::problem::{ApiError, Invalid};
-use crate::attempts::timestamp;
+use crate::timestamps::timestamp;
 
 /// The most test parts a schedule names. Chosen, as a bound on the body: a
 /// test of a testing programme has a handful.

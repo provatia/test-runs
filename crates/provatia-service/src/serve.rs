@@ -11,7 +11,7 @@ use axum::response::Response;
 use hyper::server::conn::http1;
 use hyper_util::rt::{TokioIo, TokioTimer};
 use hyper_util::service::TowerToHyperService;
-use serde_json::{Value, json};
+use serde_json::json;
 use thiserror::Error;
 use tokio::net::{TcpListener, TcpSocket, TcpStream};
 use tokio::signal::unix::{Signal, SignalKind, signal};
@@ -19,7 +19,7 @@ use tokio::sync::watch;
 use tokio::time::{Instant, timeout};
 use tower_http::set_header::SetResponseHeaderLayer;
 
-use crate::{VERSION, log};
+use crate::log;
 
 /// The connections the operating system queues for a [`Listener`] until it
 /// accepts them, which Linux caps at `net.core.somaxconn`, 4096 unless the
@@ -48,7 +48,7 @@ pub const TERMINATION_PERIOD: Duration = Duration::from_secs(30);
 /// binary gives up what it does once it stops serving, such as exporting
 /// the remaining telemetry, so that it exits before Kubernetes kills it.
 /// Chosen, not measured.
-pub const EXIT_MARGIN: Duration = Duration::from_secs(1);
+pub(crate) const EXIT_MARGIN: Duration = Duration::from_secs(1);
 
 /// How long the connections open once no other is accepted wait for a request
 /// that a proxy was sending on one at that moment, and which would be lost if
@@ -86,15 +86,13 @@ pub const SHUTDOWN: Shutdown = Shutdown {
 /// awaited from the moment it is bound, so a signal sent once the address is
 /// announced stops serving instead of ending the process.
 #[derive(Debug)]
-pub struct Listener {
+pub(crate) struct Listener {
     socket: TcpListener,
     address: SocketAddr,
     interrupt: Signal,
     terminate: Signal,
-    /// Set once a signal stops serving, to when it arrived.
-    signaled: watch::Sender<Option<Instant>>,
-    /// Set to `true` once no connection is accepted.
-    closed: watch::Sender<bool>,
+    /// Set to `true` once a signal stops serving.
+    stopping: watch::Sender<bool>,
 }
 
 impl Listener {
@@ -105,7 +103,7 @@ impl Listener {
     ///
     /// Returns why the address cannot be listened on, the address listened
     /// on cannot be read, or the signals cannot be awaited.
-    pub fn bind(address: SocketAddr) -> Result<Self, ListenError> {
+    pub(crate) fn bind(address: SocketAddr) -> Result<Self, ListenError> {
         let socket = listen(address).map_err(|error| ListenError::Listen { address, error })?;
         let address = socket.local_addr().map_err(ListenError::ListenedAddress)?;
         let interrupt = signal(SignalKind::interrupt()).map_err(ListenError::Signal)?;
@@ -115,94 +113,63 @@ impl Listener {
             address,
             interrupt,
             terminate,
-            signaled: watch::Sender::new(None),
-            closed: watch::Sender::new(false),
+            stopping: watch::Sender::new(false),
         })
     }
 
     /// The address listened on, with the port the system chose when the
     /// address given to [`Listener::bind`] had port 0.
-    #[must_use]
-    pub fn address(&self) -> SocketAddr {
+    pub(crate) fn address(&self) -> SocketAddr {
         self.address
     }
 
-    /// Logs `listening` with the release's version, the address, the
-    /// collector at `otlp_endpoint`, and `fields`, those of the binary.
-    pub fn log_listening(
-        &self,
-        otlp_endpoint: Option<&str>,
-        fields: impl IntoIterator<Item = (&'static str, Value)>,
-    ) {
-        let shared = [
-            ("version", json!(VERSION)),
-            ("address", json!(self.address.to_string())),
-            ("otlp_endpoint", json!(otlp_endpoint)),
-        ];
-        log::info("listening", shared.into_iter().chain(fields));
-    }
-
-    /// A future that completes, with the moment the signal arrived, once a
-    /// signal stops serving, so that the binary can report itself unready
-    /// and stop the work it starts, and time what it does before the
-    /// process ends. It completes with `None` when serving ends without a
-    /// signal.
-    pub fn signaled(&self) -> impl Future<Output = Option<Instant>> + Send + 'static {
-        let mut signaled = self.signaled.subscribe();
-        async move {
-            // An error means serving ended without a signal.
-            signaled
-                .wait_for(Option::is_some)
-                .await
-                .ok()
-                .and_then(|signaled| *signaled)
-        }
-    }
-
-    /// A future that completes once no connection is accepted, or once
-    /// serving ends without a signal, so that the binary can end what would
-    /// otherwise keep a request in progress, such as a waiting request.
-    pub fn closed(&self) -> impl Future<Output = ()> + Send + 'static {
-        let mut closed = self.closed.subscribe();
-        async move {
-            // An error means serving ended, which also ends what waits.
-            let _ = closed.wait_for(|closed| *closed).await;
-        }
+    /// Whether a signal has begun to stop the process, which is `true` from
+    /// then on.
+    pub(crate) fn stopping(&self) -> watch::Receiver<bool> {
+        self.stopping.subscribe()
     }
 
     /// Serves `router` until the process receives `SIGINT` or `SIGTERM`,
-    /// then stops as `shutdown` says, and logs `stopped`. A connection that
-    /// sends no request head within 30 s of the server starting to
-    /// read one is closed. A request still in progress once the
-    /// grace ends is dropped, which is logged.
-    pub async fn serve(self, router: Router, shutdown: Shutdown) {
+    /// then calls `signaled`, stops as `shutdown` says, calling `closed` once
+    /// no connection is accepted, logs `stopped`, and returns when the signal
+    /// arrived. A connection that sends no request head within 30 s of the
+    /// server starting to read one is closed. A request still in progress
+    /// once the grace ends is dropped, which is logged.
+    pub(crate) async fn serve(
+        self,
+        router: Router,
+        shutdown: Shutdown,
+        signaled: impl FnOnce(),
+        closed: impl FnOnce(),
+    ) -> Instant {
         let Self {
             socket,
             mut interrupt,
             mut terminate,
-            signaled,
-            closed,
+            stopping: stops,
             ..
         } = self;
+        // A proxy sends nothing more on a connection whose answer closes it.
+        let stopped = stops.subscribe();
+        let router = router.layer(SetResponseHeaderLayer::overriding(
+            CONNECTION,
+            move |_: &Response| {
+                stopped
+                    .borrow()
+                    .then_some(HeaderValue::from_static("close"))
+            },
+        ));
         let accepting_ends = async {
             tokio::select! {
                 _ = interrupt.recv() => {}
                 _ = terminate.recv() => {}
             }
-            signaled.send_replace(Some(Instant::now()));
+            let arrived = Instant::now();
+            stops.send_replace(true);
+            signaled();
             tokio::time::sleep(shutdown.delay).await;
+            arrived
         };
-        // A proxy sends nothing more on a connection whose answer closes it.
-        let stops = signaled.subscribe();
-        let router = router.layer(SetResponseHeaderLayer::overriding(
-            CONNECTION,
-            move |_: &Response| {
-                stops
-                    .borrow()
-                    .is_some()
-                    .then_some(HeaderValue::from_static("close"))
-            },
-        ));
         // Each connection holds a receiver of `open` until it ends, and
         // watches `stopping` to finish its request in progress and close.
         let (open, open_held) = watch::channel(());
@@ -216,15 +183,15 @@ impl Listener {
             );
         };
         tokio::pin!(accepting_ends);
-        loop {
+        let arrived = loop {
             tokio::select! {
-                () = &mut accepting_ends => break,
+                arrived = &mut accepting_ends => break arrived,
                 accepted = socket.accept() => match accepted {
                     Ok((stream, _)) => connected(stream),
                     Err(error) => accept_failed(&error).await,
                 },
             }
-        }
+        };
         // Closing the socket resets the connections that the system has queued.
         if let Ok(queue) = socket.into_std() {
             while let Ok((stream, _)) = queue.accept() {
@@ -236,7 +203,7 @@ impl Listener {
                 }
             }
         }
-        closed.send_replace(true);
+        closed();
         drop(open_held);
         let grace_ends = Instant::now() + shutdown.grace;
         // An error means that a connection is still open.
@@ -251,6 +218,7 @@ impl Listener {
         }
         drop(stopping);
         log::info("stopped", []);
+        arrived
     }
 }
 
@@ -260,7 +228,7 @@ pub enum ListenError {
     /// The address cannot be listened on.
     #[error("cannot listen on {address}")]
     Listen {
-        /// The address given to [`Listener::bind`].
+        /// The address that was to be listened on.
         address: SocketAddr,
         /// The operating system's refusal, such as the address in use.
         #[source]
@@ -345,7 +313,7 @@ async fn accept_failed(error: &io::Error) {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     use std::io::ErrorKind;
@@ -353,16 +321,14 @@ mod tests {
 
     use axum::routing::get;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
-    use tokio::net::TcpStream;
     use tokio::process::Command;
     use tokio::sync::{Mutex, mpsc, oneshot};
-    use tokio::time::timeout;
+    use tokio::task::JoinHandle;
 
     /// An address of the loopback interface, on a port the system chooses.
     const ANY_LOCAL_PORT: SocketAddr = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 0);
 
-    /// The longest `kill` takes to run, or a server to stop once
-    /// terminated, before the test fails.
+    /// The longest a test waits for anything, before it fails.
     const DEADLINE: Duration = Duration::from_secs(30);
 
     /// A request on a connection that stays open.
@@ -370,19 +336,60 @@ mod tests {
 
     /// Held by a test that terminates the process, so that its signal
     /// stops no other test's server.
-    static TERMINATION: Mutex<()> = Mutex::const_new(());
+    pub(crate) static TERMINATION: Mutex<()> = Mutex::const_new(());
+
+    /// A router being served, and what tells its binary of the stop.
+    struct Serving {
+        signaled: oneshot::Receiver<()>,
+        closed: oneshot::Receiver<()>,
+        ended: JoinHandle<Instant>,
+    }
+
+    impl Serving {
+        /// Serves `router` on `listener`, which stops as `shutdown` says.
+        fn start(listener: Listener, router: Router, shutdown: Shutdown) -> Self {
+            let (signal, signaled) = oneshot::channel();
+            let (close, closed) = oneshot::channel();
+            // Sending fails once a test has dropped the receiver, waiting
+            // for neither.
+            let ended = tokio::spawn(listener.serve(
+                router,
+                shutdown,
+                move || {
+                    let _ = signal.send(());
+                },
+                move || {
+                    let _ = close.send(());
+                },
+            ));
+            Self {
+                signaled,
+                closed,
+                ended,
+            }
+        }
+    }
+
+    /// What `awaited` gives, which it must within [`DEADLINE`].
+    async fn soon<T, E: std::fmt::Debug>(awaited: impl Future<Output = Result<T, E>>) -> T {
+        timeout(DEADLINE, awaited)
+            .await
+            .expect("it comes within the deadline")
+            .expect("it comes")
+    }
 
     /// Sends `SIGTERM` to the process, which runs every test.
-    async fn terminate() {
+    pub(crate) async fn terminate() {
         let kill = Command::new("kill")
             .args(["-TERM", &std::process::id().to_string()])
             .kill_on_drop(true)
             .status();
-        let terminated = timeout(DEADLINE, kill)
-            .await
-            .expect("kill ends within the deadline")
-            .expect("kill runs");
-        assert!(terminated.success(), "the process is sent SIGTERM");
+        assert!(soon(kill).await.success(), "the process is sent SIGTERM");
+    }
+
+    /// A router that answers `GET /` with 200.
+    fn answering() -> Router {
+        Router::new().route("/", get(|| async {}))
     }
 
     #[tokio::test]
@@ -409,28 +416,31 @@ mod tests {
     async fn a_termination_once_bound_stops_serving_and_not_the_process() {
         let _alone = TERMINATION.lock().await;
         let listener = Listener::bind(ANY_LOCAL_PORT).expect("a local port");
-        let (signaled, closed) = (listener.signaled(), listener.closed());
+        let (stopping, before) = (listener.stopping(), Instant::now());
+        assert!(!*stopping.borrow());
         terminate().await;
-        timeout(DEADLINE, listener.serve(Router::new(), SHUTDOWN))
-            .await
-            .expect("serving stops within the deadline");
-        let signaled = timeout(DEADLINE, signaled)
-            .await
-            .expect("the binary learns that a signal stops serving");
-        assert!(signaled.is_some(), "the moment of the signal is known");
-        timeout(DEADLINE, closed)
-            .await
-            .expect("the binary learns that no connection is accepted");
+        let shutdown = Shutdown {
+            delay: Duration::ZERO,
+            grace: Duration::ZERO,
+        };
+        let serving = Serving::start(listener, Router::new(), shutdown);
+        soon(serving.signaled).await;
+        assert!(*stopping.borrow(), "the signal is told");
+        soon(serving.closed).await;
+        assert!(
+            soon(serving.ended).await >= before,
+            "when it arrived is told"
+        );
     }
 
-    // specs/kernel/operations#Request head sent slowly
+    /// services/operations#Request head sent slowly
     #[tokio::test(start_paused = true)]
     async fn a_connection_that_sends_no_whole_head_within_the_timeout_is_closed() {
         // A termination another test sends would close the connection early.
         let _alone = TERMINATION.lock().await;
         let listener = Listener::bind(ANY_LOCAL_PORT).expect("a local port");
         let address = listener.address();
-        let serving = tokio::spawn(listener.serve(Router::new(), SHUTDOWN));
+        let serving = Serving::start(listener, Router::new(), SHUTDOWN);
         let mut connection = TcpStream::connect(address)
             .await
             .expect("the server accepts");
@@ -454,7 +464,7 @@ mod tests {
             "{}",
             String::from_utf8_lossy(&answer)
         );
-        serving.abort();
+        serving.ended.abort();
     }
 
     #[tokio::test]
@@ -462,117 +472,70 @@ mod tests {
         let _alone = TERMINATION.lock().await;
         let listener = Listener::bind(ANY_LOCAL_PORT).expect("a local port");
         let address = listener.address();
-        let (signaled, closed) = (listener.signaled(), listener.closed());
         let shutdown = Shutdown {
             delay: Duration::from_secs(2),
             grace: Duration::from_secs(1),
         };
-        let serving =
-            tokio::spawn(listener.serve(Router::new().route("/", get(|| async {})), shutdown));
+        let serving = Serving::start(listener, answering(), shutdown);
         terminate().await;
-        timeout(DEADLINE, signaled)
-            .await
-            .expect("the signal arrives within the deadline");
-        let mut connection = timeout(DEADLINE, TcpStream::connect(address))
-            .await
-            .expect("the server accepts within the deadline")
-            .expect("the server accepts during the delay");
-        timeout(
-            DEADLINE,
-            connection.write_all(b"GET / HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n"),
-        )
-        .await
-        .expect("the request is written within the deadline")
-        .expect("the request is written");
+        soon(serving.signaled).await;
+        let mut connection = soon(TcpStream::connect(address)).await;
+        soon(connection.write_all(REQUEST)).await;
         let mut answer = String::new();
-        timeout(DEADLINE, connection.read_to_string(&mut answer))
-            .await
-            .expect("the answer arrives within the deadline")
-            .expect("the answer is read");
+        soon(connection.read_to_string(&mut answer)).await;
         assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
-        timeout(DEADLINE, closed)
-            .await
-            .expect("accepting ends within the deadline");
+        soon(serving.closed).await;
         let refused = TcpStream::connect(address)
             .await
             .expect_err("no connection is accepted once the delay ends");
         assert_eq!(refused.kind(), ErrorKind::ConnectionRefused);
-        timeout(DEADLINE, serving)
-            .await
-            .expect("serving stops within the deadline")
-            .expect("serving runs to its end");
+        soon(serving.ended).await;
     }
 
-    // specs/kernel/operations#Request as the instance stops accepting
+    /// services/operations#Request as the instance stops accepting
     #[tokio::test]
     async fn a_request_on_an_open_connection_as_accepting_ends_is_answered() {
         let _alone = TERMINATION.lock().await;
         let listener = Listener::bind(ANY_LOCAL_PORT).expect("a local port");
         let address = listener.address();
-        let (signaled, closed) = (listener.signaled(), listener.closed());
         let shutdown = Shutdown {
             delay: Duration::from_secs(1),
             grace: DEADLINE,
         };
-        let serving =
-            tokio::spawn(listener.serve(Router::new().route("/", get(|| async {})), shutdown));
-        let mut idle = TcpStream::connect(address)
-            .await
-            .expect("the server accepts");
-        idle.write_all(REQUEST).await.expect("a request is written");
+        let serving = Serving::start(listener, answering(), shutdown);
+        let mut idle = soon(TcpStream::connect(address)).await;
+        soon(idle.write_all(REQUEST)).await;
         let mut answer = [0; 1024];
-        let read = timeout(DEADLINE, idle.read(&mut answer))
-            .await
-            .expect("the answer arrives within the deadline")
-            .expect("the answer is read");
+        let read = soon(idle.read(&mut answer)).await;
         assert!(answer[..read].starts_with(b"HTTP/1.1 200"));
         terminate().await;
-        timeout(DEADLINE, signaled)
-            .await
-            .expect("the signal arrives within the deadline");
-        let unasked = TcpStream::connect(address)
-            .await
-            .expect("the server accepts during the delay");
+        soon(serving.signaled).await;
+        let unasked = soon(TcpStream::connect(address)).await;
 
-        timeout(DEADLINE, closed)
-            .await
-            .expect("accepting ends within the deadline");
+        soon(serving.closed).await;
         for mut connection in [idle, unasked] {
-            connection
-                .write_all(REQUEST)
-                .await
-                .expect("the request is written");
+            soon(connection.write_all(REQUEST)).await;
             let mut answer = String::new();
-            timeout(DEADLINE, connection.read_to_string(&mut answer))
-                .await
-                .expect("the connection ends within the deadline")
-                .expect("the answer is read");
+            soon(connection.read_to_string(&mut answer)).await;
             assert!(answer.starts_with("HTTP/1.1 200"), "{answer:?}");
             assert!(answer.contains("\r\nconnection: close\r\n"), "{answer}");
         }
-        timeout(DEADLINE, serving)
-            .await
-            .expect("serving stops within the deadline")
-            .expect("serving runs to its end");
+        soon(serving.ended).await;
     }
 
-    // specs/kernel/operations#Request as the instance stops accepting
+    /// services/operations#Request as the instance stops accepting
     #[tokio::test]
     async fn the_requests_queued_as_accepting_ends_are_answered() {
         let _alone = TERMINATION.lock().await;
         let listener = Listener::bind(ANY_LOCAL_PORT).expect("a local port");
         let address = listener.address();
-        let signaled = listener.signaled();
         let shutdown = Shutdown {
             delay: Duration::from_millis(100),
             grace: DEADLINE,
         };
-        let serving =
-            tokio::spawn(listener.serve(Router::new().route("/", get(|| async {})), shutdown));
+        let serving = Serving::start(listener, answering(), shutdown);
         terminate().await;
-        timeout(DEADLINE, signaled)
-            .await
-            .expect("the signal arrives within the deadline");
+        soon(serving.signaled).await;
 
         // Holds the one thread of the test's runtime until the delay has
         // ended, so that the server accepts none of them before.
@@ -590,16 +553,10 @@ mod tests {
                 .expect("the connection is set");
             let mut connection = TcpStream::from_std(connection).expect("the runtime takes it");
             let mut answer = String::new();
-            timeout(DEADLINE, connection.read_to_string(&mut answer))
-                .await
-                .expect("the connection ends within the deadline")
-                .expect("the answer is read");
+            soon(connection.read_to_string(&mut answer)).await;
             assert!(answer.starts_with("HTTP/1.1 200"), "{answer:?}");
         }
-        timeout(DEADLINE, serving)
-            .await
-            .expect("serving stops within the deadline")
-            .expect("serving runs to its end");
+        soon(serving.ended).await;
     }
 
     #[tokio::test]
@@ -627,27 +584,15 @@ mod tests {
             delay: Duration::ZERO,
             grace: Duration::from_millis(100),
         };
-        let serving = tokio::spawn(listener.serve(router, shutdown));
-        let mut connection = timeout(DEADLINE, TcpStream::connect(address))
-            .await
-            .expect("the server accepts within the deadline")
-            .expect("the server accepts");
-        timeout(
-            DEADLINE,
-            connection.write_all(b"GET / HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n"),
-        )
-        .await
-        .expect("the request is written within the deadline")
-        .expect("the request is written");
+        let serving = Serving::start(listener, router, shutdown);
+        let mut connection = soon(TcpStream::connect(address)).await;
+        soon(connection.write_all(REQUEST)).await;
         timeout(DEADLINE, handled.recv())
             .await
             .expect("the request is in progress within the deadline")
             .expect("the handler starts");
         terminate().await;
-        timeout(DEADLINE, serving)
-            .await
-            .expect("serving stops within the deadline")
-            .expect("serving runs to its end");
+        soon(serving.ended).await;
         let request = timeout(DEADLINE, dropped).await;
         assert!(
             matches!(request, Ok(Err(_))),

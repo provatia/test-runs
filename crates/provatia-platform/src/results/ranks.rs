@@ -1,5 +1,5 @@
 //! The rank of each entry of an examination that states one and is not
-//! withdrawn (`specs/platform/results` "Rank") nor left without one by a
+//! withdrawn (`specs/platform/ranks` "Rank") nor left without one by a
 //! termination ("No rank of a terminated attempt"), and whether it is within
 //! the rank's cut ("Cut by rank"), computed from the outcomes the follower
 //! keeps of each attempt's result, so that a read of a rank asks nothing of
@@ -8,9 +8,8 @@
 //! withdrawal, only makes one due ([`make_due`]), which the queue's worker
 //! makes, as work of the kind [`Kind::Ranks`], for every change since the
 //! last. The close, a change of the examination's rank, a release, and an
-//! export need the ranks as they are then, and compute them at once
-//! (`update`, `update_due`). The module owns the tables `rankings` and
-//! `entry_ranks`.
+//! export need the ranks as they are then, and compute them at once (`update`,
+//! `update_due`). The module owns the tables `rankings` and `entry_ranks`.
 
 use std::cmp::Ordering;
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -22,7 +21,6 @@ use sqlx::types::Json;
 use sqlx::{PgConnection, PgPool};
 use time::OffsetDateTime;
 use utoipa::ToSchema;
-use uuid::Uuid;
 
 use super::{Results, Standing, TestResult, Values};
 use crate::database::organization_transaction;
@@ -35,9 +33,8 @@ use crate::queue::{self, Kind};
 
 /// How long after a computation of an examination's ranks the changes since
 /// make another due, at the earliest. With the wait of the queue's worker
-/// between looks, a change shows within the 30 seconds
-/// `specs/platform/results` "Ranks while results change" allows. Chosen, not
-/// measured.
+/// between looks, a change shows within the 30 seconds `specs/platform/ranks`
+/// "Ranks while results change" allows. Chosen, not measured.
 const COMPUTATION_INTERVAL: Duration = Duration::from_secs(15);
 
 /// The values of the outcomes a rank compares, in its order, `None` for one
@@ -75,12 +72,10 @@ pub(crate) struct CutStanding {
     pub(crate) entries_within: u32,
 }
 
-/// The attempt among `attempts`, those of an entry in the order they
-/// started, that decides its rank: its last completed one that is not
-/// cancelled. A terminated one decides it, cancelled or not, and leaves the
-/// entry without a rank (`specs/platform/results` "No rank of a terminated
-/// attempt").
-#[must_use]
+/// The attempt among `attempts`, those of an entry in the order they started,
+/// that decides its rank: its last completed one that is not cancelled. A
+/// terminated one decides it, cancelled or not, and leaves the entry without a
+/// rank (`specs/platform/ranks` "No rank of a terminated attempt").
 pub(crate) fn deciding(attempts: &[AdmittedAttempt]) -> Option<&AdmittedAttempt> {
     attempts
         .iter()
@@ -90,7 +85,6 @@ pub(crate) fn deciding(attempts: &[AdmittedAttempt]) -> Option<&AdmittedAttempt>
 /// The rank of each entry of `admitted`, by the result among `results` of
 /// the attempt [`deciding`] it, unless that one was terminated, once that
 /// result is final and, where its candidate is `choosing` still, kept.
-#[must_use]
 pub(crate) fn ranks(
     admitted: &HashMap<EntryId, Vec<AdmittedAttempt>>,
     results: &Results<Compared>,
@@ -137,11 +131,7 @@ pub(crate) fn ranks(
 /// names no outcome of eligibility, and fewer eligible entries rank above
 /// it than the cut's bound, so that every entry tied at the cut is within
 /// it.
-pub(crate) fn place_in_cut(
-    placed: &mut HashMap<EntryId, Placed>,
-    cut: &Cut,
-    eligible: &BTreeSet<AttemptId>,
-) {
+fn place_in_cut(placed: &mut HashMap<EntryId, Placed>, cut: &Cut, eligible: &BTreeSet<AttemptId>) {
     let is_eligible =
         |placed: &Placed| cut.eligible.is_none() || eligible.contains(&placed.attempt);
     let mut order: Vec<(u32, bool)> = placed
@@ -195,10 +185,7 @@ pub async fn make_due(
     if examinations.is_empty() {
         return Ok(());
     }
-    let mut ids: Vec<Uuid> = examinations
-        .iter()
-        .map(|examination| examination.uuid())
-        .collect();
+    let mut ids = examinations.to_vec();
     ids.sort_unstable();
     ids.dedup();
     sqlx::query(
@@ -231,10 +218,6 @@ pub async fn make_due(
 
 /// When the first computation of ranks of the organisation `transaction` acts
 /// for is due, or `None` when none is.
-///
-/// # Errors
-///
-/// Returns the database's error.
 pub(crate) async fn load_due(
     transaction: &mut PgConnection,
 ) -> Result<Option<OffsetDateTime>, sqlx::Error> {
@@ -255,14 +238,14 @@ pub async fn compute_due(
     now: OffsetDateTime,
 ) -> Result<(), sqlx::Error> {
     let mut transaction = organization_transaction(pool, organization).await?;
-    let due: Vec<Uuid> = sqlx::query_scalar(
+    let due: Vec<ExaminationId> = sqlx::query_scalar(
         "SELECT examination_id FROM rankings WHERE due_at <= $1 ORDER BY due_at",
     )
     .bind(now)
     .fetch_all(&mut *transaction)
     .await?;
     transaction.commit().await?;
-    for examination in due.into_iter().map(ExaminationId::from) {
+    for examination in due {
         let mut transaction = organization_transaction(pool, organization).await?;
         update_due(&mut transaction, examination).await?;
         transaction.commit().await?;
@@ -271,10 +254,6 @@ pub async fn compute_due(
 }
 
 /// As [`update`], where a change has made a computation due, whenever it is.
-///
-/// # Errors
-///
-/// Returns the database's error.
 pub(crate) async fn update_due(
     transaction: &mut PgConnection,
     examination: ExaminationId,
@@ -282,7 +261,7 @@ pub(crate) async fn update_due(
     let due: bool = sqlx::query_scalar(
         "SELECT EXISTS (SELECT FROM rankings WHERE examination_id = $1 AND due_at IS NOT NULL)",
     )
-    .bind(examination.uuid())
+    .bind(examination)
     .fetch_one(&mut *transaction)
     .await?;
     if due {
@@ -297,16 +276,12 @@ pub(crate) async fn update_due(
 /// change of what they depend on, before it reads that, so that of two at
 /// once the later sees the earlier; it is called after every other lock the
 /// transaction takes.
-///
-/// # Errors
-///
-/// Returns the database's error.
 pub(crate) async fn update(
     transaction: &mut PgConnection,
     examination: ExaminationId,
 ) -> Result<(), sqlx::Error> {
     sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended('ranks ' || $1::uuid, 0))")
-        .bind(examination.uuid())
+        .bind(examination)
         .execute(&mut *transaction)
         .await?;
     // From its start, since a change that waited for this computation is held
@@ -322,17 +297,11 @@ pub(crate) async fn update(
              WHERE examination_id = $1 AND EXISTS (SELECT FROM stated WHERE rank IS NULL))
          SELECT rank, choosing FROM stated WHERE rank IS NOT NULL",
     )
-    .bind(examination.uuid())
+    .bind(examination)
     .fetch_optional(&mut *transaction)
     .await?;
     if let Some((Json(rank), choosing)) = stated {
-        update_stated(
-            transaction,
-            examination.uuid(),
-            (&rank, choosing),
-            computed_at,
-        )
-        .await?;
+        update_stated(transaction, examination, (&rank, choosing), computed_at).await?;
     }
     Ok(())
 }
@@ -341,7 +310,7 @@ pub(crate) async fn update(
 /// whose candidates are `choosing` still, as computed at `computed_at`.
 async fn update_stated(
     transaction: &mut PgConnection,
-    examination: Uuid,
+    examination: ExaminationId,
     (rank, choosing): (&Rank, bool),
     computed_at: OffsetDateTime,
 ) -> Result<(), sqlx::Error> {
@@ -367,7 +336,7 @@ async fn update_stated(
     let mut positions = Vec::with_capacity(placed.len());
     let mut within = Vec::with_capacity(placed.len());
     for (entry, placed) in &placed {
-        entries.push(entry.uuid());
+        entries.push(*entry);
         attempts.push(placed.attempt.as_str());
         positions.push(i32::try_from(placed.rank).unwrap_or(i32::MAX));
         within.push(placed.cut.map(|cut| cut.within));
@@ -433,11 +402,11 @@ async fn update_stated(
 /// whether its result is final, its numeric outcomes, and whether a request
 /// terminated it.
 type RankedRow = (
-    Uuid,
+    EntryId,
     String,
     OffsetDateTime,
     Option<OffsetDateTime>,
-    Option<String>,
+    Option<Choice>,
     bool,
     Option<Json<HashMap<String, f64>>>,
     bool,
@@ -487,21 +456,14 @@ fn compared_of(
                 },
             );
         }
-        admitted
-            .entry(EntryId::from(entry))
-            .or_default()
-            .push(AdmittedAttempt {
-                id,
-                started_at,
-                completed: completed_at.is_some(),
-                chosen: chosen.map(|chosen| {
-                    chosen
-                        .parse::<Choice>()
-                        .expect("the database holds a choice of a result")
-                }),
-                terminated,
-                not_rescored: false,
-            });
+        admitted.entry(entry).or_default().push(AdmittedAttempt {
+            id,
+            started_at,
+            completed: completed_at.is_some(),
+            chosen,
+            terminated,
+            not_rescored: false,
+        });
     }
     (admitted, results, eligible)
 }
@@ -510,10 +472,6 @@ fn compared_of(
 /// each in the order they started, of the organisation `transaction` acts
 /// for. An entry that has none any more is left out, though the computation
 /// that leaves it out is still due.
-///
-/// # Errors
-///
-/// Returns the database's error.
 pub(crate) async fn list<'a>(
     transaction: &mut PgConnection,
     entries: impl IntoIterator<Item = (EntryId, &'a [AdmittedAttempt])>,
@@ -529,9 +487,9 @@ pub(crate) async fn list<'a>(
     if decided.is_empty() {
         return Ok(HashMap::new());
     }
-    let (ids, attempts): (Vec<Uuid>, Vec<&str>) = decided
+    let (ids, attempts): (Vec<EntryId>, Vec<&str>) = decided
         .iter()
-        .map(|(entry, attempt)| (entry.uuid(), attempt.as_str()))
+        .map(|(entry, attempt)| (*entry, attempt.as_str()))
         .unzip();
     let rows: Vec<RankRow> = sqlx::query_as(
         "SELECT entry_ranks.entry_id, entry_ranks.attempt_id, entry_ranks.rank, rankings.ranked,
@@ -561,19 +519,18 @@ pub(crate) async fn list<'a>(
                         entries_within: count(entries_within),
                     }),
             };
-            (EntryId::from(entry), placed)
+            (entry, placed)
         })
         .collect())
 }
 
 /// A rank as [`list`] reads it: the entry, the attempt it is ranked by, its
 /// rank, the number ranked, whether it is within the cut, and how many are.
-type RankRow = (Uuid, String, i32, i32, Option<bool>, Option<i32>);
+type RankRow = (EntryId, String, i32, i32, Option<bool>, Option<i32>);
 
 /// The numeric values among `outcomes`, a result's test outcomes, by
 /// identifier, as `entry_attempts` keeps them: a number as it is, and a
 /// boolean as 1 for true and 0 for false, which a cut's eligibility reads.
-#[must_use]
 pub(crate) fn numeric(outcomes: &Values) -> HashMap<String, f64> {
     outcomes
         .iter()
@@ -609,6 +566,7 @@ fn higher_first(first: &[Option<f64>], second: &[Option<f64>]) -> Ordering {
 #[cfg(test)]
 mod tests {
     use proptest::prelude::*;
+    use uuid::Uuid;
 
     use super::*;
 
@@ -679,7 +637,7 @@ mod tests {
         (each, ranked)
     }
 
-    /// platform/results#Tie broken by the next outcome
+    /// platform/ranks#Tie broken by the next outcome
     #[test]
     fn a_tie_is_broken_by_the_next_outcome() {
         let final_with = |score, tkp| (Standing::Final, Some(score), Some(tkp));
@@ -691,7 +649,7 @@ mod tests {
         assert_eq!(placed(&attempts), (vec![Some(1), Some(3), Some(2)], 3));
     }
 
-    /// platform/results#Tie in every outcome
+    /// platform/ranks#Tie in every outcome
     #[test]
     fn entries_equal_in_every_outcome_share_a_rank_and_the_next_counts_them() {
         let final_with = |score, tkp| (Standing::Final, Some(score), Some(tkp));
@@ -707,7 +665,7 @@ mod tests {
         );
     }
 
-    /// platform/results#Result not yet final left unranked
+    /// platform/ranks#Result not yet final left unranked
     #[test]
     fn an_entry_whose_result_awaits_a_mark_is_not_ranked() {
         let attempts: [&[_]; 3] = [
@@ -718,7 +676,7 @@ mod tests {
         assert_eq!(placed(&attempts), (vec![Some(1), None, Some(2)], 2));
     }
 
-    /// platform/results#Last attempt awaiting a mark after a final one
+    /// platform/ranks#Last attempt awaiting a mark after a final one
     #[test]
     fn an_entry_is_ranked_by_its_last_completed_attempt_once_it_is_final() {
         let first = (Standing::Final, Some(400.0), Some(100.0));
@@ -735,7 +693,7 @@ mod tests {
         assert_eq!(placed(&marked), (vec![Some(2), Some(1)], 2));
     }
 
-    /// platform/results#Second attempt before its choice
+    /// platform/ranks#Second attempt before its choice
     #[test]
     fn an_entry_whose_last_result_awaits_its_choice_is_ranked_once_it_is_chosen() {
         let made: [&[_]; 2] = [
@@ -777,7 +735,7 @@ mod tests {
         );
     }
 
-    /// platform/results#Terminated attempt after a final one
+    /// platform/ranks#Terminated attempt after a final one
     #[test]
     fn a_terminated_attempt_leaves_its_entry_unranked_also_once_its_result_is_cancelled() {
         let made: [&[_]; 2] = [
@@ -870,7 +828,7 @@ mod tests {
         (each, within)
     }
 
-    /// platform/results#One score computed in two ways
+    /// platform/ranks#One score computed in two ways
     #[test]
     fn entries_whose_scores_differ_only_as_floats_share_a_rank() {
         let (summed, stated): (f64, f64) = (0.1 + 0.2, 0.3);
@@ -920,7 +878,7 @@ mod tests {
         }
     }
 
-    /// platform/results#Three times the places, with a tie at the cut
+    /// platform/ranks#Three times the places, with a tie at the cut
     #[test]
     fn every_entry_tied_at_the_cut_is_within_it() {
         let ranks = [1, 2, 3, 4, 5, 6, 6, 8, 9, 10].map(Some);
@@ -935,7 +893,7 @@ mod tests {
         assert_eq!(count, 7);
     }
 
-    /// platform/results#Multiple that leaves a fraction
+    /// platform/ranks#Multiple that leaves a fraction
     #[test]
     fn a_fraction_of_the_places_is_rounded_down() {
         let ranks: Vec<Option<u32>> = (1..=12).map(Some).collect();
@@ -945,7 +903,7 @@ mod tests {
         assert_eq!((within, count), (expected, 10));
     }
 
-    /// platform/results#Entry below a threshold
+    /// platform/ranks#Entry below a threshold
     #[test]
     fn an_entry_that_is_not_eligible_is_outside_the_cut_and_not_counted() {
         let ranks = [1, 2, 3].map(Some);
@@ -953,7 +911,7 @@ mod tests {
         assert_eq!((within, count), ([false, true, true].map(Some).to_vec(), 2));
     }
 
-    /// platform/results#Entry without a rank at the cut
+    /// platform/ranks#Entry without a rank at the cut
     #[test]
     fn an_entry_without_a_rank_is_neither_within_nor_outside_and_not_counted() {
         let ranks = [Some(1), None, Some(2), Some(3)];
@@ -1037,10 +995,10 @@ mod tests {
         /// The definition counts, for each entry, those above it, on whole
         /// numbers.
         ///
-        /// platform/results#Rank
-        /// platform/results#No rank of a terminated attempt
-        /// platform/results#Equal values of a rank
-        /// platform/results#Cut by rank
+        /// platform/ranks#Rank
+        /// platform/ranks#No rank of a terminated attempt
+        /// platform/ranks#Equal values of a rank
+        /// platform/ranks#Cut by rank
         #[test]
         fn ranks_and_cuts_are_those_of_the_definition(
             entries in prop::collection::vec(prop::collection::vec(drawn(), 0..4), 0..25),

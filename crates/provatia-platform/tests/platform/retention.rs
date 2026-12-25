@@ -8,14 +8,14 @@ use provatia_platform::candidates;
 use provatia_platform::database::organization_transaction;
 use provatia_platform::examinations::{closing, entries, retention};
 use provatia_platform::id::{CandidateRecordId, ExaminationId, OrganizationId, StaffMemberId};
-use reqwest::{Method, StatusCode};
+use reqwest::StatusCode;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 use uuid::Uuid;
 
-use crate::instance::{Answer, Instance, PlatformDatabase, SendChecked, wait_for_locks};
+use crate::instance::{Answer, Instance, PlatformDatabase, wait_for_locks};
 use crate::support::{KERNEL, audit_trail, published_entries, published_on, signed_in};
 
 /// The answer to giving closed examinations the retention `days`, or with
@@ -27,10 +27,7 @@ async fn retain(instance: &Instance, session: &str, days: Option<i32>) -> Answer
 
 /// The organisation as `session` reads it.
 async fn organization_of(instance: &Instance, session: &str) -> Value {
-    let read = instance
-        .with_session(Method::GET, "/v1/organization", session)
-        .send_checked()
-        .await;
+    let read = instance.get("/v1/organization", session).await;
     assert_eq!(read.status(), StatusCode::OK, "{}", read.text());
     read.json()
 }
@@ -75,10 +72,9 @@ fn days_until(time: OffsetDateTime) -> f64 {
     (time - OffsetDateTime::now_utc()).as_seconds_f64() / 86_400.0
 }
 
-/// platform/examinations#Retention given by a platform credential
 /// platform/examinations#Retention of closed examinations out of range
 #[tokio::test]
-async fn an_administrator_alone_gives_closed_examinations_a_retention_of_30_to_3650_days() {
+async fn an_administrator_gives_closed_examinations_a_retention_of_30_to_3650_days() {
     let (instance, administrator) = signed_in(&[Role::Administrator]).await;
     assert_eq!(
         organization_of(&instance, &administrator).await,
@@ -110,21 +106,6 @@ async fn an_administrator_alone_gives_closed_examinations_a_retention_of_30_to_3
         Value::Null
     );
 
-    let credential = instance
-        .platform_credential(&administrator, &["examinations:write", "records:delete"])
-        .await;
-    let by_credential = instance
-        .request(Method::PATCH, "/v1/organization")
-        .bearer_auth(credential["secret"].as_str().expect("a secret"))
-        .header("Content-Type", "application/merge-patch+json")
-        .body(json!({ "examination_retention_days": 30 }).to_string())
-        .send_checked()
-        .await;
-    assert_eq!(by_credential.status(), StatusCode::FORBIDDEN);
-    assert_eq!(
-        by_credential.json::<Value>()["code"],
-        "administrator_required"
-    );
     // One for each change, and none for the repeat.
     let trail = audit_trail(&instance).await;
     let changes = trail
@@ -186,12 +167,7 @@ async fn a_closed_examination_says_when_it_is_deleted() {
         .await;
     let deletes_at = async || {
         let read = instance
-            .with_session(
-                Method::GET,
-                &format!("/v1/examinations/{examination}"),
-                &invigilator,
-            )
-            .send_checked()
+            .get(&format!("/v1/examinations/{examination}"), &invigilator)
             .await;
         assert_eq!(read.status(), StatusCode::OK, "{}", read.text());
         read.json::<Value>()["deletes_at"].clone()

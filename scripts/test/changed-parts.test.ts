@@ -77,10 +77,11 @@ test.each([
     {
       code: true,
       crates: [
+        "crates/provatia-authoring",
         "crates/provatia-qti",
-        "crates/provatia-qti-package",
         "crates/provatia-qti-runtime",
         "tools/provatia-runtime-adapter",
+        "crates/provatia-qti-package",
         "crates/provatia-platform",
         "tools/provatia-conformance",
         "tools/provatia-programmes",

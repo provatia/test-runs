@@ -8,8 +8,7 @@ use serde_json::{Value, json};
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
-use crate::instance::SendChecked;
-use crate::support::{Published, end, read, taken_attempt, timed_package};
+use crate::support::{Published, end, taken_attempt, timed_package};
 
 /// Saves the response to `item` of `attempt` as its candidate, who holds
 /// `token` and is taken there, which reads the item once more than its
@@ -45,17 +44,15 @@ async fn the_record_of_an_entry_tells_what_happened_in_order_with_who_did_it() {
     let published = Published::of_package(&timed_package(1..=2, 3_000), 1).await;
     let entry = published.entry();
     let instance = &published.instance;
-    let rina = read(instance, &published.session, "/v1/me").await["id"].clone();
+    let rina = instance.read("/v1/me", &published.session).await["id"].clone();
     let other = published
         .staff_session("ani@example.org", &[Role::Invigilator])
         .await;
-    let ani = read(instance, &other, "/v1/me").await["id"].clone();
+    let ani = instance.read("/v1/me", &other).await["id"].clone();
     let path = format!("/v1/examinations/{}/entries/{entry}", published.examination);
     let by_ani = async |action: &str, body: &Value| {
         let answer = instance
-            .with_session(Method::POST, &format!("{path}/{action}"), &other)
-            .json(body)
-            .send_checked()
+            .post(&format!("{path}/{action}"), &other, body)
             .await;
         assert!(answer.status().is_success(), "{}", answer.text());
     };
@@ -74,7 +71,9 @@ async fn the_record_of_an_entry_tells_what_happened_in_order_with_who_did_it() {
     answer(&token, &attempt, "I2").await;
     end(&token, &attempt).await;
 
-    let record = read(instance, &published.session, &format!("{path}/record")).await;
+    let record = instance
+        .read(&format!("{path}/record"), &published.session)
+        .await;
 
     let happened = record["happenings"].as_array().expect("the record");
     let told: Vec<(&str, &Value)> = happened
@@ -166,15 +165,16 @@ async fn an_entry_never_admitted_has_a_record_without_an_attempt_after_its_event
         .expect("the events left");
     assert_eq!(events, 0);
 
-    let record = read(
-        &published.instance,
-        &published.session,
-        &format!(
-            "/v1/examinations/{}/entries/{entry}/record",
-            published.examination
-        ),
-    )
-    .await;
+    let record = published
+        .instance
+        .read(
+            &format!(
+                "/v1/examinations/{}/entries/{entry}/record",
+                published.examination
+            ),
+            &published.session,
+        )
+        .await;
 
     assert_eq!(record["entry"], entry.to_string());
     let happened = record["happenings"].as_array().expect("the record");

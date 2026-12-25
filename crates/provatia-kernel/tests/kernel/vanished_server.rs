@@ -97,7 +97,7 @@ fn assert_given_up(answer: &Checked, asked: Instant) {
 /// task of its own when the client leaves, and holds the one turn the
 /// instance has for a document, which the creation that follows takes.
 ///
-/// kernel/operations#Database server gone during requests
+/// services/operations#Database server gone during requests
 #[tokio::test]
 async fn requests_whose_server_is_gone_are_answered_and_the_instance_serves_the_next() {
     let kernel = ThroughProxy::new().await;
@@ -105,13 +105,13 @@ async fn requests_whose_server_is_gone_are_answered_and_the_instance_serves_the_
     let root = client.create_root().await;
     let create = |identifier: &str| {
         client
-            .request(Method::POST, "/v1/items")
+            .request(Method::POST, "/v1/content")
             .query(&[("root", &root), ("path", &format!("{identifier}.xml"))])
             .header("content-type", "application/xml")
             .body(item(identifier, "Red planet", None))
     };
     let created = kernel.send(create("first")).await.created_id();
-    let read = || client.request(Method::GET, &format!("/v1/items/{created}"));
+    let read = || client.request(Method::GET, &format!("/v1/content/{created}"));
 
     let holder = kernel.lock("content_objects").await;
     let asked = Instant::now();
@@ -141,7 +141,7 @@ async fn requests_whose_server_is_gone_are_answered_and_the_instance_serves_the_
     );
 }
 
-/// kernel/operations#Database server stopped during requests
+/// services/operations#Database server stopped during requests
 #[tokio::test]
 async fn a_request_whose_connection_the_server_ends_is_answered_and_the_instance_serves_the_next() {
     let kernel = ThroughProxy::new().await;
@@ -161,7 +161,7 @@ async fn a_request_whose_connection_the_server_ends_is_answered_and_the_instance
 /// The server goes as the request reads the state again at the end of its
 /// wait. A page of any origin reads the answer.
 ///
-/// kernel/operations#Database server gone as a wait ends
+/// services/operations#Database server gone as a wait ends
 #[tokio::test]
 async fn a_waiting_request_whose_server_is_gone_as_it_reads_is_answered() {
     let kernel = ThroughProxy::new().await;

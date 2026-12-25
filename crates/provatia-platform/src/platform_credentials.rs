@@ -13,6 +13,7 @@ use axum::Json;
 use axum::extract::rejection::QueryRejection;
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
+use provatia_api::text::{TextError, bounded};
 use provatia_api::{
     InvalidField, Members, Page, PageQuery, PageRequest, RequestError, fingerprint, member,
     new_secret, secret_digest, secret_owner,
@@ -21,22 +22,17 @@ use serde::Serialize;
 use sqlx::{PgConnection, PgPool};
 use time::OffsetDateTime;
 use utoipa::ToSchema;
-use uuid::Uuid;
 
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, authorized_administrator, change_once};
 use crate::api::idempotency::{IdempotencyKey, recorded};
 use crate::api::path_id::PathId;
-use crate::api::problem::{
-    AdministratorChangeProblems, AdministratorProblems, ApiError, ConfirmedChangeProblems,
-    JsonProblems, Problem, ServiceProblems,
-};
+use crate::api::problem::{ApiError, NO_ADMINISTRATOR, NO_CONFIRMED_ADMINISTRATOR};
 use crate::api::{Created, created};
 use crate::database::{Database, organization_transaction};
 use crate::id::{OrganizationId, PlatformCredentialId, resource};
 use crate::records::AuditRecord;
-use crate::text::{TextError, bounded};
 
 /// The prefix of a platform credential's secret.
 const SECRET_PREFIX: &str = "ppk_";
@@ -47,12 +43,11 @@ const MAX_NAME_CHARACTERS: usize = 200;
 /// The name of a platform credential: 1 to 200 characters, none a control
 /// character.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CredentialName(String);
+pub(crate) struct CredentialName(String);
 
 impl CredentialName {
     /// The name as text.
-    #[must_use]
-    pub fn as_str(&self) -> &str {
+    pub(crate) fn as_str(&self) -> &str {
         &self.0
     }
 }
@@ -66,88 +61,49 @@ impl FromStr for CredentialName {
 }
 
 /// A platform credential, as an administrator reads it: never its secret.
-#[derive(Debug, Serialize, ToSchema)]
-pub struct PlatformCredential {
+#[derive(Debug, Serialize, ToSchema, sqlx::FromRow)]
+pub(crate) struct PlatformCredential {
     /// Its identifier.
-    pub id: PlatformCredentialId,
+    #[sqlx(rename = "platform_credential_id")]
+    pub(crate) id: PlatformCredentialId,
     /// Its name.
-    pub name: String,
+    pub(crate) name: String,
     /// Its scopes, one or more.
-    pub scopes: Vec<Scope>,
+    pub(crate) scopes: Vec<Scope>,
     /// When it expires, or `null` when it does not.
     #[serde(with = "time::serde::rfc3339::option")]
     #[schema(required = true)]
-    pub expires_at: Option<OffsetDateTime>,
+    pub(crate) expires_at: Option<OffsetDateTime>,
     /// When an administrator revoked it, or `null` while it is not revoked.
     #[serde(with = "time::serde::rfc3339::option")]
     #[schema(required = true)]
-    pub revoked_at: Option<OffsetDateTime>,
+    pub(crate) revoked_at: Option<OffsetDateTime>,
     /// When it was issued.
     #[serde(with = "time::serde::rfc3339")]
-    pub created_at: OffsetDateTime,
+    pub(crate) created_at: OffsetDateTime,
 }
 
-/// The columns of a platform credential, as [`PlatformCredential::read`]
-/// reads them.
-type Row = (
-    Uuid,
-    String,
-    Vec<String>,
-    Option<OffsetDateTime>,
-    Option<OffsetDateTime>,
-    OffsetDateTime,
-);
-
-/// The columns [`Row`] holds, in its order.
+/// The columns of a [`PlatformCredential`].
 macro_rules! credential_columns {
     () => {
         "platform_credential_id, name, scopes, expires_at, revoked_at, created_at"
     };
 }
 
-impl PlatformCredential {
-    /// The platform credential `row` holds.
-    fn read(
-        (id, name, scopes, expires_at, revoked_at, created_at): Row,
-    ) -> Result<Self, sqlx::Error> {
-        Ok(Self {
-            id: PlatformCredentialId::from(id),
-            name,
-            scopes: scopes
-                .iter()
-                .map(|scope| {
-                    scope.parse().map_err(|_| {
-                        sqlx::Error::Decode(
-                            format!("the scope {scope} is none of this release's").into(),
-                        )
-                    })
-                })
-                .collect::<Result<_, _>>()?,
-            expires_at,
-            revoked_at,
-            created_at,
-        })
-    }
-}
-
 /// A platform credential to issue.
 #[derive(Debug)]
-pub struct NewCredential<'a> {
+pub(crate) struct NewCredential<'a> {
     /// Its name.
-    pub name: &'a CredentialName,
+    pub(crate) name: &'a CredentialName,
     /// Its scopes, one or more.
-    pub scopes: &'a [Scope],
+    pub(crate) scopes: &'a [Scope],
     /// When it expires, if it does: a time to come.
-    pub expires_at: Option<OffsetDateTime>,
+    pub(crate) expires_at: Option<OffsetDateTime>,
 }
 
 /// The platform credential of `secret` and its organisation, while it is
 /// neither revoked nor expired, or `None`.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn authenticate(
+pub(crate) async fn authenticate(
     pool: &PgPool,
     secret: &str,
 ) -> Result<Option<(OrganizationId, PlatformCredentialId)>, sqlx::Error> {
@@ -158,7 +114,7 @@ pub async fn authenticate(
         return Ok(None);
     };
     let mut transaction = organization_transaction(pool, organization).await?;
-    let credential: Option<Uuid> = sqlx::query_scalar(
+    let credential: Option<PlatformCredentialId> = sqlx::query_scalar(
         "SELECT platform_credential_id FROM platform_credentials
          WHERE secret_digest = $1 AND revoked_at IS NULL
            AND coalesce(expires_at > now(), true)",
@@ -167,72 +123,58 @@ pub async fn authenticate(
     .fetch_optional(&mut *transaction)
     .await?;
     transaction.commit().await?;
-    Ok(credential.map(|credential| (organization, PlatformCredentialId::from(credential))))
+    Ok(credential.map(|credential| (organization, credential)))
 }
 
 /// Issues `credential` in the organisation `organization`, which
 /// `transaction` acts for, and returns it with its secret.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn insert(
+pub(crate) async fn insert(
     transaction: &mut PgConnection,
     organization: OrganizationId,
     credential: &NewCredential<'_>,
 ) -> Result<(PlatformCredential, String), sqlx::Error> {
     let secret = format!("{SECRET_PREFIX}{}", new_secret(organization));
-    let scopes: Vec<&str> = credential.scopes.iter().map(|scope| scope.name()).collect();
-    let row: Row = sqlx::query_as(concat!(
+    let issued: PlatformCredential = sqlx::query_as(concat!(
         "INSERT INTO platform_credentials
            (organization_id, platform_credential_id, name, scopes, secret_digest, expires_at)
          VALUES ($1, $2, $3, $4, $5, $6)
          RETURNING ",
         credential_columns!()
     ))
-    .bind(organization.uuid())
-    .bind(PlatformCredentialId::generate().uuid())
+    .bind(organization)
+    .bind(PlatformCredentialId::generate())
     .bind(credential.name.as_str())
-    .bind(&scopes)
+    .bind(credential.scopes)
     .bind(secret_digest(&secret))
     .bind(credential.expires_at)
     .fetch_one(transaction)
     .await?;
-    Ok((PlatformCredential::read(row)?, secret))
+    Ok((issued, secret))
 }
 
 /// The platform credential `credential` of the organisation `transaction`
 /// acts for, if it has one.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn load(
+pub(crate) async fn load(
     transaction: &mut PgConnection,
     credential: PlatformCredentialId,
 ) -> Result<Option<PlatformCredential>, sqlx::Error> {
-    let row: Option<Row> = sqlx::query_as(concat!(
+    sqlx::query_as(concat!(
         "SELECT ",
         credential_columns!(),
         " FROM platform_credentials WHERE platform_credential_id = $1"
     ))
-    .bind(credential.uuid())
+    .bind(credential)
     .fetch_optional(transaction)
-    .await?;
-    row.map(PlatformCredential::read).transpose()
+    .await
 }
 
 /// A page of the platform credentials of the organisation `transaction`
 /// acts for, by identifier, so oldest first, as `page` asks.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn list(
+pub(crate) async fn list(
     transaction: &mut PgConnection,
     page: PageRequest,
 ) -> Result<Vec<PlatformCredential>, sqlx::Error> {
-    let rows: Vec<Row> = sqlx::query_as(concat!(
+    sqlx::query_as(concat!(
         "SELECT ",
         credential_columns!(),
         " FROM platform_credentials
@@ -242,8 +184,7 @@ pub async fn list(
     .bind(page.after().unwrap_or_default())
     .bind(page.rows_to_fetch())
     .fetch_all(transaction)
-    .await?;
-    rows.into_iter().map(PlatformCredential::read).collect()
+    .await
 }
 
 /// The scopes of `credential`, of the organisation `transaction` acts
@@ -253,7 +194,7 @@ pub async fn list(
 ///
 /// Returns the database's error, or that a scope stored is none of this
 /// release's.
-pub async fn load_scopes(
+pub(crate) async fn load_scopes(
     transaction: &mut PgConnection,
     credential: PlatformCredentialId,
 ) -> Result<Vec<Scope>, sqlx::Error> {
@@ -265,25 +206,21 @@ pub async fn load_scopes(
 /// Revokes `credential`, of the organisation `transaction` acts for, and
 /// returns it with whether this revoked it, which it does not when it was
 /// revoked already; `None` when the organisation has no such credential.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn update_revoked_at(
+async fn update_revoked_at(
     transaction: &mut PgConnection,
     credential: PlatformCredentialId,
 ) -> Result<Option<(PlatformCredential, bool)>, sqlx::Error> {
-    let revoked: Option<Row> = sqlx::query_as(concat!(
+    let revoked: Option<PlatformCredential> = sqlx::query_as(concat!(
         "UPDATE platform_credentials SET revoked_at = now()
          WHERE platform_credential_id = $1 AND revoked_at IS NULL
          RETURNING ",
         credential_columns!()
     ))
-    .bind(credential.uuid())
+    .bind(credential)
     .fetch_optional(&mut *transaction)
     .await?;
     match revoked {
-        Some(row) => Ok(Some((PlatformCredential::read(row)?, true))),
+        Some(revoked) => Ok(Some((revoked, true))),
         None => Ok(load(transaction, credential)
             .await?
             .map(|unchanged| (unchanged, false))),
@@ -306,7 +243,7 @@ pub(crate) struct IssuedCredential {
 
 /// A request to issue a platform credential.
 #[derive(Debug, ToSchema)]
-pub(crate) struct IssueCredential {
+struct IssueCredential {
     /// Its name, of 1 to 200 characters.
     #[schema(value_type = String, min_length = 1, max_length = 200)]
     name: CredentialName,
@@ -344,11 +281,8 @@ impl IssueCredential {
     request_body(content = IssueCredential, content_type = "application/json"),
     responses(
         (status = 201, description = "The platform credential, with its secret", body = IssuedCredential, headers(("Location" = String, description = "The path of the platform credential"))),
-        (status = 400, description = "The body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ConfirmedChangeProblems,
-        JsonProblems,
-        (status = 422, description = "A member is missing or invalid, or unknown, or `expires_at` is not to come: `invalid_request`; or the `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 403, description = NO_CONFIRMED_ADMINISTRATOR),
+        (status = 422, description = "A member is missing or invalid, or unknown, or `expires_at` is not to come: `invalid_request`"),
     ),
     security(("staff_session" = [])),
 )]
@@ -437,10 +371,8 @@ pub(crate) async fn issue(
     params(PageQuery),
     responses(
         (status = 200, description = "A page of platform credentials", body = Page<PlatformCredential>),
-        (status = 400, description = "The query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        AdministratorProblems,
-        (status = 422, description = "The limit or the cursor is invalid: `invalid_request`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 403, description = NO_ADMINISTRATOR),
+        (status = 422, description = "The limit or the cursor is invalid: `invalid_request`"),
     ),
     security(("staff_session" = [])),
 )]
@@ -468,10 +400,7 @@ pub(crate) async fn list_platform_credentials(
     params(("credential" = PlatformCredentialId, Path, description = "The platform credential")),
     responses(
         (status = 200, description = "The platform credential", body = PlatformCredential),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        AdministratorProblems,
-        (status = 404, description = "No platform credential of the organisation has the identifier, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 403, description = NO_ADMINISTRATOR),
     ),
     security(("staff_session" = [])),
 )]
@@ -501,11 +430,7 @@ pub(crate) async fn get(
     params(("credential" = PlatformCredentialId, Path, description = "The platform credential"), IdempotencyKey),
     responses(
         (status = 200, description = "The platform credential, revoked", body = PlatformCredential),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        AdministratorChangeProblems,
-        (status = 404, description = "No platform credential of the organisation has the identifier, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 403, description = NO_ADMINISTRATOR),
     ),
     security(("staff_session" = [])),
 )]

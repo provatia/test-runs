@@ -127,7 +127,7 @@ async fn statements_by_request(
 
     let document = test(&format!("{name}-again"), &section_refs(size));
     let (created, creating) = tenant
-        .statements_of(client.post_document("/v1/tests", root, "again.xml", &document, None))
+        .statements_of(client.create_content(root, "again.xml", &document, None))
         .await;
     assert_eq!(created.status, StatusCode::CREATED, "{}", created.text());
     let created = created.json();
@@ -137,7 +137,7 @@ async fn statements_by_request(
         "{created}"
     );
     let id = created["id"].as_str().expect("a test has an identifier");
-    let description = format!("/v1/tests/{id}/versions/1/description");
+    let description = format!("/v1/content/{id}/versions/1/description");
     let (described, describing) = tenant.statements_of(client.get(&description)).await;
     assert_eq!(described.status, StatusCode::OK, "{}", described.text());
 
@@ -244,10 +244,10 @@ async fn a_list_and_a_change_of_a_topic_read_no_more_of_3000_items_than_they_ans
     let root = tenant.client.create_root().await;
     let created = tenant
         .client
-        .post_document("/v1/items", &root, "q1.xml", &item("q1", "q1", None), None)
+        .create_content(&root, "q1.xml", &item("q1", "q1", None), None)
         .await;
     assert_eq!(created.status, StatusCode::CREATED, "{}", created.text());
-    let item = format!("/v1/items/{}", created.created_id());
+    let item = format!("/v1/content/{}", created.created_id());
     let ratios = json!({ "topic": "Ratios" });
     let given = tenant.client.merge_patch(&item, &ratios).await;
     assert_eq!(given.status, StatusCode::OK, "{}", given.text());

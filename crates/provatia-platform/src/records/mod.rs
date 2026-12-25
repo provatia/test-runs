@@ -17,7 +17,8 @@ use provatia_api::{EVENT_LIFETIME, EventPosition, PageRequest};
 use provatia_kernel_client::AttemptId;
 use serde::{Serialize, Serializer};
 use serde_json::Value;
-use sqlx::{PgConnection, PgPool, QueryBuilder};
+use sqlx::postgres::PgRow;
+use sqlx::{FromRow, PgConnection, PgPool, QueryBuilder, Row};
 use thiserror::Error;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
@@ -26,6 +27,7 @@ use uuid::Uuid;
 use self::event_type::EventType;
 use crate::database::organization_transaction;
 use crate::id::{AuditRecordId, EntryId, OrganizationId, PlatformCredentialId, StaffMemberId};
+use crate::kernel::HeldIdentifier;
 
 /// Who makes a change.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -65,9 +67,9 @@ impl Actor {
         }
     }
 
-    /// The actor of the kind `kind` with the identifier `id`, as a record
-    /// holds them.
-    pub(crate) fn read(kind: &str, id: Option<Uuid>) -> Result<Self, sqlx::Error> {
+    /// The actor of the kind `kind` with the identifier `id`, as a row holds
+    /// them.
+    fn read(kind: &str, id: Option<Uuid>) -> Result<Self, sqlx::Error> {
         match (kind, id) {
             ("staff_member", Some(id)) => Ok(Self::StaffMember(StaffMemberId::from(id))),
             ("platform_credential", Some(id)) => {
@@ -89,6 +91,13 @@ impl Actor {
             Self::PlatformCredential(credential) => Some(credential.uuid()),
             Self::Candidate | Self::Operator | Self::AssessmentPlatform => None,
         }
+    }
+}
+
+impl FromRow<'_, PgRow> for Actor {
+    /// The actor that the columns `actor` and `actor_id` hold.
+    fn from_row(row: &PgRow) -> Result<Self, sqlx::Error> {
+        Self::read(row.try_get("actor")?, row.try_get("actor_id")?)
     }
 }
 
@@ -124,27 +133,25 @@ pub enum StaffActor {
 
 impl StaffActor {
     /// The actor's kind, as the tables write it.
-    #[must_use]
-    pub const fn kind(self) -> &'static str {
+    pub(crate) const fn kind(self) -> &'static str {
         Actor::from_staff(self).kind()
     }
 
     /// The actor's identifier.
-    #[must_use]
-    pub const fn uuid(self) -> Uuid {
+    pub(crate) const fn uuid(self) -> Uuid {
         match self {
             Self::StaffMember(staff_member) => staff_member.uuid(),
             Self::PlatformCredential(credential) => credential.uuid(),
         }
     }
 
-    /// The actor of the kind `kind` with the identifier `id`, as a table
-    /// holds them.
+    /// The actor of the kind `kind` with the identifier `id`, as a row holds
+    /// them.
     ///
     /// # Errors
     ///
     /// Returns a decode error when the kind is none of a staff actor's.
-    pub fn read(kind: &str, id: Uuid) -> Result<Self, sqlx::Error> {
+    pub(crate) fn read(kind: &str, id: Uuid) -> Result<Self, sqlx::Error> {
         match Actor::read(kind, Some(id))? {
             Actor::StaffMember(staff_member) => Ok(Self::StaffMember(staff_member)),
             Actor::PlatformCredential(credential) => Ok(Self::PlatformCredential(credential)),
@@ -152,6 +159,13 @@ impl StaffActor {
                 sqlx::Error::Decode(format!("the actor {kind} is no staff actor").into()),
             ),
         }
+    }
+}
+
+impl FromRow<'_, PgRow> for StaffActor {
+    /// The actor that the columns `actor` and `actor_id` hold.
+    fn from_row(row: &PgRow) -> Result<Self, sqlx::Error> {
+        Self::read(row.try_get("actor")?, row.try_get("actor_id")?)
     }
 }
 
@@ -173,38 +187,40 @@ impl Serialize for StaffActor {
 }
 
 /// An audit record, as the API writes it.
-#[derive(Debug, Serialize, ToSchema)]
+#[derive(Debug, Serialize, ToSchema, sqlx::FromRow)]
 #[schema(as = AuditRecord)]
-pub struct RecordedAudit {
+pub(crate) struct RecordedAudit {
     /// Its identifier.
-    pub id: AuditRecordId,
+    #[sqlx(rename = "audit_record_id")]
+    pub(crate) id: AuditRecordId,
     /// When its change was made.
     #[serde(with = "time::serde::rfc3339")]
-    pub recorded_at: OffsetDateTime,
+    pub(crate) recorded_at: OffsetDateTime,
     /// Who made it: the identifier of a staff member or of a platform
     /// credential, or `operator` for a command of the operator.
+    #[sqlx(flatten)]
     #[schema(value_type = String)]
-    pub actor: Actor,
+    pub(crate) actor: Actor,
     /// What the actor did, the resource's kind and a verb, such as
     /// `entry.admit`.
-    pub action: String,
+    pub(crate) action: String,
     /// The identifier of the resource it concerned.
-    pub resource: String,
+    pub(crate) resource: String,
 }
 
 /// The audit records a list is limited to: each field given limits it.
 #[derive(Debug, Default)]
-pub struct AuditQuery<'a> {
+pub(crate) struct AuditQuery<'a> {
     /// Only the records of this actor.
-    pub actor: Option<Actor>,
+    pub(crate) actor: Option<Actor>,
     /// Only the records of this action.
-    pub action: Option<&'a str>,
+    pub(crate) action: Option<&'a str>,
     /// Only the records of this resource.
-    pub resource: Option<&'a str>,
+    pub(crate) resource: Option<&'a str>,
     /// Only the records of this time or later.
-    pub from: Option<OffsetDateTime>,
+    pub(crate) from: Option<OffsetDateTime>,
     /// Only the records of before this time.
-    pub to: Option<OffsetDateTime>,
+    pub(crate) to: Option<OffsetDateTime>,
 }
 
 /// What an audit record says was done.
@@ -212,9 +228,9 @@ pub struct AuditQuery<'a> {
 pub struct AuditRecord {
     /// What the actor did, the resource's kind and a verb, such as
     /// `staff.set_password`.
-    pub action: &'static str,
+    pub(crate) action: &'static str,
     /// The identifier of the resource it concerned, as the API writes it.
-    pub resource: String,
+    pub(crate) resource: String,
 }
 
 impl AuditRecord {
@@ -234,11 +250,11 @@ impl AuditRecord {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Event {
     /// What changed.
-    pub kind: EventType,
+    pub(crate) kind: EventType,
     /// The identifier of the resource that changed, as the API writes it.
-    pub resource: String,
+    pub(crate) resource: String,
     /// The resource's state after the change.
-    pub state: Value,
+    pub(crate) state: Value,
 }
 
 /// The types of the events an entry's record lists.
@@ -254,17 +270,17 @@ const MAX_DELETED_AT_ONCE: i64 = 1000;
 
 /// What a read of the event log found.
 #[derive(Debug)]
-pub struct ReadLog {
+pub(crate) struct ReadLog {
     /// The events after the position read after.
-    pub events: Vec<RecordedEvent>,
+    pub(crate) events: Vec<RecordedEvent>,
     /// The position to read after next: that of the last event returned when
     /// the read is full, and otherwise of the log's last.
-    pub position: EventPosition,
+    pub(crate) position: EventPosition,
 }
 
 /// An event log that cannot be read after the position given.
 #[derive(Debug, Error)]
-pub enum LogReadError {
+pub(crate) enum LogReadError {
     /// Events after the position are deleted; the log's last is at the
     /// position given here.
     #[error("events after the position are deleted")]
@@ -275,78 +291,39 @@ pub enum LogReadError {
 }
 
 /// A change of state that an entry's record lists.
-#[derive(Debug)]
-pub struct RecordedAdmission {
+#[derive(Debug, sqlx::FromRow)]
+pub(crate) struct RecordedAdmission {
     /// What changed.
-    pub kind: EventType,
+    #[sqlx(rename = "type")]
+    pub(crate) kind: EventType,
     /// When its change was made.
-    pub occurred_at: OffsetDateTime,
+    pub(crate) occurred_at: OffsetDateTime,
     /// Who made the change.
-    pub actor: Actor,
+    #[sqlx(flatten)]
+    pub(crate) actor: Actor,
     /// The attempt it concerned, if one.
-    pub attempt: Option<AttemptId>,
-}
-
-/// The columns of an admission record, as [`RecordedAdmission::read`] reads
-/// them.
-type AdmissionRow = (String, OffsetDateTime, String, Option<Uuid>, Option<String>);
-
-impl RecordedAdmission {
-    fn read(row: AdmissionRow) -> Result<Self, sqlx::Error> {
-        let (kind, occurred_at, actor, actor_id, attempt) = row;
-        Ok(Self {
-            kind: kind
-                .parse()
-                .map_err(|error| sqlx::Error::Decode(Box::new(error)))?,
-            occurred_at,
-            actor: Actor::read(&actor, actor_id)?,
-            attempt: attempt.map(AttemptId::from),
-        })
-    }
+    #[sqlx(rename = "attempt_id", try_from = "HeldIdentifier")]
+    pub(crate) attempt: Option<AttemptId>,
 }
 
 /// An event as the log holds it.
-#[derive(Debug)]
-pub struct RecordedEvent {
+#[derive(Debug, sqlx::FromRow)]
+pub(crate) struct RecordedEvent {
     /// Its position in the log.
-    pub position: EventPosition,
+    #[sqlx(rename = "sequence")]
+    pub(crate) position: EventPosition,
     /// What changed.
-    pub kind: EventType,
+    #[sqlx(rename = "type")]
+    pub(crate) kind: EventType,
     /// When its change was made.
-    pub occurred_at: OffsetDateTime,
+    pub(crate) occurred_at: OffsetDateTime,
     /// Who made the change.
-    pub actor: Actor,
+    #[sqlx(flatten)]
+    pub(crate) actor: Actor,
     /// The identifier of the resource that changed, as the API writes it.
-    pub resource: String,
+    pub(crate) resource: String,
     /// The resource's state after the change.
-    pub state: Value,
-}
-
-/// The columns of an event, as [`RecordedEvent::read`] reads them.
-type EventRow = (
-    i64,
-    String,
-    OffsetDateTime,
-    String,
-    Option<Uuid>,
-    String,
-    Value,
-);
-
-impl RecordedEvent {
-    fn read(row: EventRow) -> Result<Self, sqlx::Error> {
-        let (sequence, kind, occurred_at, actor, actor_id, resource, state) = row;
-        Ok(Self {
-            position: EventPosition::stored(sequence),
-            kind: kind
-                .parse()
-                .map_err(|error| sqlx::Error::Decode(Box::new(error)))?,
-            occurred_at,
-            actor: Actor::read(&actor, actor_id)?,
-            resource,
-            state,
-        })
-    }
+    pub(crate) state: Value,
 }
 
 /// Writes `records`, the audit records of a change, and `events`, made by
@@ -364,11 +341,8 @@ pub async fn write(
     events: &[Event],
 ) -> Result<(), sqlx::Error> {
     if !records.is_empty() {
-        let ids: Vec<Uuid> = records
-            .iter()
-            .map(|_| AuditRecordId::generate().uuid())
-            .collect();
-        let times: Vec<OffsetDateTime> = ids.iter().copied().map(generated_at).collect();
+        let ids: Vec<AuditRecordId> = records.iter().map(|_| AuditRecordId::generate()).collect();
+        let times: Vec<OffsetDateTime> = ids.iter().map(|id| generated_at(id.uuid())).collect();
         let actions: Vec<&str> = records.iter().map(|record| record.action).collect();
         let resources: Vec<&str> = records
             .iter()
@@ -381,7 +355,7 @@ pub async fn write(
              FROM unnest($4::uuid[], $5::timestamptz[], $6::text[], $7::text[])
                AS record (id, recorded_at, action, resource)",
         )
-        .bind(organization.uuid())
+        .bind(organization)
         .bind(actor.kind())
         .bind(actor.id())
         .bind(&ids)
@@ -392,7 +366,7 @@ pub async fn write(
         .await?;
     }
     if !events.is_empty() {
-        let kinds: Vec<&str> = events.iter().map(|event| event.kind.name()).collect();
+        let kinds: Vec<EventType> = events.iter().map(|event| event.kind).collect();
         let resources: Vec<&str> = events.iter().map(|event| event.resource.as_str()).collect();
         let states: Vec<&Value> = events.iter().map(|event| &event.state).collect();
         sqlx::query(
@@ -402,7 +376,7 @@ pub async fn write(
                AS event (type, resource, state, place)
              ORDER BY place",
         )
-        .bind(organization.uuid())
+        .bind(organization)
         .bind(actor.kind())
         .bind(actor.id())
         .bind(&kinds)
@@ -430,13 +404,10 @@ async fn insert_admissions(
     if listed().next().is_none() {
         return Ok(());
     }
-    let entries: Vec<Uuid> = listed()
-        .map(|event| {
-            let entry: EntryId = event.resource.parse().expect("the event names its entry");
-            entry.uuid()
-        })
+    let entries: Vec<EntryId> = listed()
+        .map(|event| event.resource.parse().expect("the event names its entry"))
         .collect();
-    let kinds: Vec<&str> = listed().map(|event| event.kind.name()).collect();
+    let kinds: Vec<EventType> = listed().map(|event| event.kind).collect();
     let attempts: Vec<Option<&str>> = listed()
         .map(|event| event.state["attempt"].as_str())
         .collect();
@@ -445,7 +416,7 @@ async fn insert_admissions(
          SELECT $1, entry_id, type, $2, $3, attempt_id
          FROM unnest($4::uuid[], $5::text[], $6::text[]) AS record (entry_id, type, attempt_id)",
     )
-    .bind(organization.uuid())
+    .bind(organization)
     .bind(actor.kind())
     .bind(actor.id())
     .bind(&entries)
@@ -465,7 +436,7 @@ async fn insert_admissions(
 ///
 /// Returns the database's error, or that an actor stored is none of this
 /// release's.
-pub async fn list(
+pub(crate) async fn list(
     transaction: &mut PgConnection,
     query: &AuditQuery<'_>,
     page: PageRequest,
@@ -500,23 +471,12 @@ pub async fn list(
             .push(" AND audit_record_id < ")
             .push_bind(first_generated_at(to));
     }
-    let rows: Vec<(Uuid, OffsetDateTime, String, Option<Uuid>, String, String)> = statement
+    statement
         .push(" ORDER BY audit_record_id LIMIT ")
         .push_bind(page.rows_to_fetch())
         .build_query_as()
         .fetch_all(transaction)
-        .await?;
-    rows.into_iter()
-        .map(|(id, recorded_at, actor, actor_id, action, resource)| {
-            Ok(RecordedAudit {
-                id: AuditRecordId::from(id),
-                recorded_at,
-                actor: Actor::read(&actor, actor_id)?,
-                action,
-                resource,
-            })
-        })
-        .collect()
+        .await
 }
 
 /// Whether the trail of the organisation `transaction` acts for holds `record`
@@ -554,7 +514,7 @@ pub async fn is_recorded_since(
 /// # Errors
 ///
 /// Returns that events after `after` are deleted, or the database's error.
-pub async fn list_events(
+pub(crate) async fn list_events(
     transaction: &mut PgConnection,
     after: Option<EventPosition>,
     limit: u16,
@@ -564,20 +524,20 @@ pub async fn list_events(
         .fetch_one(&mut *transaction)
         .await?;
     let from = after.unwrap_or_default();
-    let rows: Vec<EventRow> = sqlx::query_as(
+    let events: Vec<RecordedEvent> = sqlx::query_as(
         "SELECT sequence, type, occurred_at, actor, actor_id, resource, state FROM events
          WHERE sequence > $1 AND sequence <= $2
          ORDER BY sequence
          LIMIT $3",
     )
-    .bind(from.sequence())
+    .bind(from)
     .bind(horizon)
     .bind(i64::from(limit))
     .fetch_all(&mut *transaction)
     .await?;
     // Read after the events, so that none deleted meanwhile is missing from
     // them unnoticed.
-    let (deleted_to, end): (i64, i64) = sqlx::query_as(
+    let (deleted_to, end): (EventPosition, EventPosition) = sqlx::query_as(
         "SELECT events_deleted_to,
                 greatest(events_deleted_to, (SELECT max(sequence) FROM events WHERE sequence <= $1))
          FROM organizations",
@@ -585,14 +545,9 @@ pub async fn list_events(
     .bind(horizon)
     .fetch_one(transaction)
     .await?;
-    let end = EventPosition::stored(end);
-    if after.is_some_and(|after| after < EventPosition::stored(deleted_to)) {
+    if after.is_some_and(|after| after < deleted_to) {
         return Err(LogReadError::Expired(end));
     }
-    let events = rows
-        .into_iter()
-        .map(RecordedEvent::read)
-        .collect::<Result<Vec<_>, _>>()?;
     let position = match events.last() {
         Some(last) if events.len() >= usize::from(limit) => last.position,
         _ => end.max(from),
@@ -607,7 +562,7 @@ pub async fn list_events(
 /// # Errors
 ///
 /// Returns the database's error; what was deleted before it stays deleted.
-pub async fn delete_expired_events(
+pub(crate) async fn delete_expired_events(
     pool: &PgPool,
     organization: OrganizationId,
 ) -> Result<(), sqlx::Error> {
@@ -646,11 +601,7 @@ pub async fn delete_expired_events(
 /// When the first event of the organisation `transaction` acts for is to be
 /// deleted, or, when it has none, the earliest that one recorded from now on
 /// is.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn load_first_event_expiry(
+pub(crate) async fn load_first_event_expiry(
     transaction: &mut PgConnection,
 ) -> Result<OffsetDateTime, sqlx::Error> {
     let first: Option<OffsetDateTime> =
@@ -667,43 +618,34 @@ pub async fn load_first_event_expiry(
 ///
 /// Returns the database's error, or that a stored actor is none of this
 /// release's.
-pub async fn list_admissions(
+pub(crate) async fn list_admissions(
     transaction: &mut PgConnection,
     entry: EntryId,
 ) -> Result<Vec<RecordedAdmission>, sqlx::Error> {
-    let rows: Vec<AdmissionRow> = sqlx::query_as(
+    sqlx::query_as(
         "SELECT type, occurred_at, actor, actor_id, attempt_id FROM admission_records
          WHERE entry_id = $1 ORDER BY sequence",
     )
-    .bind(entry.uuid())
+    .bind(entry)
     .fetch_all(transaction)
-    .await?;
-    rows.into_iter().map(RecordedAdmission::read).collect()
+    .await
 }
 
 /// When each of `entries`, of the organisation `transaction` acts for, last
 /// began to wait for admission, by entry; one that never did is left out.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn list_waiting_since(
+pub(crate) async fn list_waiting_since(
     transaction: &mut PgConnection,
     entries: &[EntryId],
 ) -> Result<HashMap<EntryId, OffsetDateTime>, sqlx::Error> {
-    let entries: Vec<Uuid> = entries.iter().map(|entry| entry.uuid()).collect();
-    let rows: Vec<(Uuid, OffsetDateTime)> = sqlx::query_as(
+    let rows: Vec<(EntryId, OffsetDateTime)> = sqlx::query_as(
         "SELECT DISTINCT ON (entry_id) entry_id, occurred_at FROM admission_records
          WHERE entry_id = ANY($1) AND type = 'entry.waiting'
          ORDER BY entry_id, sequence DESC",
     )
-    .bind(&entries)
+    .bind(entries)
     .fetch_all(transaction)
     .await?;
-    Ok(rows
-        .into_iter()
-        .map(|(entry, since)| (EntryId::from(entry), since))
-        .collect())
+    Ok(rows.into_iter().collect())
 }
 
 /// The time a UUIDv7 `id` holds, to the millisecond: an audit record's

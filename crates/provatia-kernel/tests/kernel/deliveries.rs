@@ -390,9 +390,9 @@ async fn a_change_with_invalid_values_is_refused_naming_each_member() {
     }
 }
 
-/// kernel/api-conventions#Two clients change a delivery
-/// kernel/api-conventions#Change of a delivery without a tag
-/// kernel/api-conventions#Delivery closed meanwhile
+/// services/api-conventions#Another's change first
+/// services/api-conventions#Change without a tag
+/// services/api-conventions#Delivery closed meanwhile
 #[tokio::test]
 async fn a_change_is_made_on_the_delivery_as_it_was_read() {
     let tenant = Tenant::new(&["content:write", "deliveries:read", "deliveries:write"]).await;
@@ -547,8 +547,8 @@ async fn an_attempt_delivers_the_test_version_of_its_delivery_after_a_newer_vers
         .expect("the import holds a test");
     let newer = tenant
         .client
-        .post_document(
-            &format!("/v1/tests/{test_id}/versions"),
+        .create_version(
+            test_id,
             root,
             "test.xml",
             &test("planets", &item_ref("I3", "items/item-3.xml")),

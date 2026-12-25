@@ -1,23 +1,27 @@
 # Staff
 
-How a staff member sets a password and enrols through a sign-in link, signs in and out, reads and changes their own staff member, changes their password, confirms who they are, and sees and ends their staff sessions, and how an administrator creates, lists, changes, resets, deactivates, and activates the staff members, which `specs/platform/staff` requires.
+How a staff member sets a password and enrols through a sign-in link, signs in and out, reads and changes their own staff member, changes their password, confirms who they are, and sees and ends their staff sessions, and how an administrator creates, lists, changes, resets, deactivates, and activates the staff members, which `specs/platform/staff`, `sign-in`, and `assignments` require.
 
 ## Sign-in link
 
-A staff member sets a password and enrols in two-step verification through a sign-in link: an invitation, issued with the staff member, usable once within 72 hours, which the operator's command prints for the first administrator ([Assessment platform](../platform.md#creating-the-first-administrator)) and [creating a staff member](#staff-members) or [importing](#importing-staff-members) several discloses for the others, or a reset link, which [resetting a staff member](#staff-members) discloses. An invitation is the page `invitation` under the staff interface's address, and a reset link the page `reset`; a link's fragment is a secret its requests carry as a bearer token, so that the secret reaches no server in the URL:
+A staff member sets a password and enrols in two-step verification through a sign-in link: an invitation, issued with the staff member, usable once within 72 hours, which the operator's command prints for the first administrator ([The first organisation](../installing.md#the-first-organisation)) and [creating a staff member](#staff-members) or [importing](#importing-staff-members) several discloses for the others, or a reset link, which [resetting a staff member](#staff-members) discloses. An invitation is the page `invitation` under the staff interface's address, and a reset link the page `reset`; a link's fragment is a secret its requests carry as a bearer token, so that the secret reaches no server in the URL:
 
 | Request | Does |
 |---|---|
-| `POST /v1/sign-in-link/password` | Sets the password, `password`, any text of 15 to 128 characters but a commonly used password or one made of names, which the platform stores only as an Argon2id hash ([Assessment platform](../platform.md#passwords-and-two-step-verification)) |
+| `POST /v1/sign-in-link/password` | Sets the password, `password`, that the rules of [passwords](#passwords) allow |
 | `POST /v1/sign-in-link/enrollment` | Once a password is set, generates a two-step verification key of 160 bits, which replaces any the link disclosed before, and discloses it as `secret`, in Base32 without padding, and `key_uri`, the `otpauth://totp/` URI an authenticator app reads from a QR code (Google Authenticator, "Key Uri Format") |
 | `POST /v1/sign-in-link/enrollment/confirmation` | Completes the enrolment when `code` is the code of 6 digits the key gives for the current time step of 30 seconds or the one before, by HMAC-SHA-1 (RFC 6238); the key becomes the staff member's, and the link is used up |
 
-The [walk-through](README.md#enrol-and-sign-in) makes the three requests. A password that is commonly used, or [made of names](../platform.md#passwords-and-two-step-verification) known of the staff member, is refused with 422 and `password_too_common`; an enrolment before the password is refused with 409 and `password_not_set`, a confirmation before the enrolment with 409 and `enrollment_not_started`, and a request with a link that is unknown, expired, or used up, as the walk-through's is now, with 401 and `unauthenticated`:
+The [walk-through](README.md#enrol-and-sign-in) makes the three requests. A password that is [too common](#passwords) is refused with 422 and `password_too_common`; an enrolment before the password is refused with 409 and `password_not_set`, a confirmation before the enrolment with 409 and `enrollment_not_started`, and a request with a link that is unknown, expired, or used up, as the walk-through's is now, with 401 and `unauthenticated`:
 
 ```sh
 refused 401 unauthenticated "$PROVATIA_PLATFORM_URL/v1/sign-in-link/password" \
   --header "Authorization: Bearer $link" --json '{"password": "lima belas huruf saja"}'
 ```
+
+## Passwords
+
+A password is any text of 15 to 128 characters but one that is too common, and is stored only as an Argon2id hash. It is too common, without regard to case, when it is one of [the commonly used](../../crates/provatia-platform/src/staff/common-passwords.txt), whose source and licence [Dependencies](../dependencies.md) records, or when it is made of nothing but digits, marks, and names: Provatia, the organisation's name, and the staff member's display name and email address. In the organisation Northfield, `northfield-ani-2027` is refused and `northfield kucing oranye` is not. It is counted, compared, and hashed in Unicode Normalization Form C, as NIST SP 800-63B-4 asks in section 3.1.1.2, so that an `é` typed on another keyboard is the same letter.
 
 ## Sign-in
 
@@ -230,7 +234,7 @@ change "$PROVATIA_PLATFORM_URL/v1/staff-members/$ani" \
 
 An examination the organisation does not hold is refused with 422, naming `/assignments/0/examination`.
 
-`POST /v1/staff-members/{staff_member}/reset` [resets the sign-in](../platform.md#recovering-a-staff-members-sign-in) of a staff member who lost their authenticator or their password, and answers with the staff member and `reset_link`, a [sign-in link](#sign-in-link) of the page `reset`, which no later response discloses:
+`POST /v1/staff-members/{staff_member}/reset` [resets the sign-in](../operating.md#recovering-a-staff-members-sign-in) of a staff member who lost their authenticator or their password, and answers with the staff member and `reset_link`, a [sign-in link](#sign-in-link) of the page `reset`, which no later response discloses:
 
 ```sh
 staff --request POST "$PROVATIA_PLATFORM_URL/v1/staff-members/$ani/reset" \

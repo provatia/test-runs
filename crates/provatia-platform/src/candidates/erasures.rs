@@ -9,25 +9,22 @@ use std::collections::BTreeMap;
 
 use axum::extract::State;
 use axum::http::StatusCode;
-use provatia_kernel_client::{CandidateId, Client};
+use provatia_kernel_client::CandidateId;
 use provatia_service::log;
-use provatia_service::sealing::SealingKeys;
 use serde_json::json;
-use sqlx::{PgConnection, PgPool};
+use sqlx::PgConnection;
 use time::OffsetDateTime;
-use uuid::Uuid;
 
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, change};
 use crate::api::path_id::PathId;
-use crate::api::problem::{ApiError, Problem, RecordsDeleteChangeProblems, ServiceProblems};
+use crate::api::problem::ApiError;
 use crate::candidates;
 use crate::cohort_scoring;
-use crate::database::organization_transaction;
 use crate::examinations::entries::{self, EntryQuery};
 use crate::id::{CandidateRecordId, EntryId, ErasureId, ExaminationId, OrganizationId};
-use crate::kernel::{Kernel, SETTLING_TIME, TenantError, unless_refused};
+use crate::kernel::{SETTLING_TIME, Tenant, TenantError};
 use crate::marking;
 use crate::notifications::Subject;
 use crate::queue::{self, Kind};
@@ -62,11 +59,11 @@ macro_rules! asked_again {
 pub struct Erasure {
     /// Its identifier, from which the idempotency keys of its requests to
     /// the kernel are formed.
-    pub id: ErasureId,
+    pub(crate) id: ErasureId,
     /// The candidate identifier to erase.
-    pub candidate: CandidateId,
+    pub(crate) candidate: CandidateId,
     /// When the candidate record was deleted.
-    pub accepted_at: OffsetDateTime,
+    pub(crate) accepted_at: OffsetDateTime,
 }
 
 /// Records the erasure of `candidate`, the candidate identifier of the
@@ -96,11 +93,7 @@ pub async fn insert(
 /// Records the erasure of each candidate identifier of `erased`, given with
 /// its deleted candidate record, of the organisation `organization`, which
 /// `transaction` acts for.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn insert_each(
+pub(crate) async fn insert_each(
     transaction: &mut PgConnection,
     organization: OrganizationId,
     erased: &[(CandidateRecordId, CandidateId)],
@@ -117,8 +110,8 @@ pub async fn insert_each(
             accepted_at,
         })
         .collect();
-    let ids: Vec<Uuid> = erasures.iter().map(|erasure| erasure.id.uuid()).collect();
-    let records: Vec<Uuid> = erased.iter().map(|(record, _)| record.uuid()).collect();
+    let ids: Vec<ErasureId> = erasures.iter().map(|erasure| erasure.id).collect();
+    let records: Vec<CandidateRecordId> = erased.iter().map(|(record, _)| *record).collect();
     let candidates: Vec<&str> = erased
         .iter()
         .map(|(_, candidate)| candidate.as_str())
@@ -128,7 +121,7 @@ pub async fn insert_each(
          SELECT $1, erasure, record, candidate, $5
          FROM unnest($2::uuid[], $3::uuid[], $4::text[]) AS erased (erasure, record, candidate)",
     )
-    .bind(organization.uuid())
+    .bind(organization)
     .bind(&ids)
     .bind(&records)
     .bind(&candidates)
@@ -150,7 +143,7 @@ pub async fn list(
     transaction: &mut PgConnection,
     now: OffsetDateTime,
 ) -> Result<Vec<Erasure>, sqlx::Error> {
-    let rows: Vec<(Uuid, String, OffsetDateTime)> = sqlx::query_as(concat!(
+    let rows: Vec<(ErasureId, String, OffsetDateTime)> = sqlx::query_as(concat!(
         "SELECT erasure_id, candidate, accepted_at FROM erasures WHERE ",
         asked_again!(),
         " <= $2 ORDER BY erasure_id LIMIT $3"
@@ -163,7 +156,7 @@ pub async fn list(
     Ok(rows
         .into_iter()
         .map(|(id, candidate, accepted_at)| Erasure {
-            id: ErasureId::from(id),
+            id,
             candidate: CandidateId::from(candidate),
             accepted_at,
         })
@@ -172,11 +165,7 @@ pub async fn list(
 
 /// When the first of the erasures of the organisation `transaction` acts for
 /// is to be asked of the kernel, or `None` when it has none.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn load_due(
+pub(crate) async fn load_due(
     transaction: &mut PgConnection,
 ) -> Result<Option<OffsetDateTime>, sqlx::Error> {
     sqlx::query_scalar(concat!("SELECT min(", asked_again!(), ") FROM erasures"))
@@ -203,11 +192,7 @@ pub async fn queue_again(transaction: &mut PgConnection) -> Result<(), sqlx::Err
 
 /// Records `kernel_erasure` as the kernel's answer to a request of
 /// `erasure`, `settled` when no attempt could start after the request.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn update_kernel_erasure(
+async fn update_kernel_erasure(
     transaction: &mut PgConnection,
     erasure: ErasureId,
     kernel_erasure: &provatia_kernel_client::ErasureId,
@@ -217,7 +202,7 @@ pub async fn update_kernel_erasure(
         "UPDATE erasures SET kernel_erasure_id = $2, settled = $3, asked_at = $4
          WHERE erasure_id = $1",
     )
-    .bind(erasure.uuid())
+    .bind(erasure)
     .bind(kernel_erasure.as_str())
     .bind(settled)
     .bind(OffsetDateTime::now_utc())
@@ -229,11 +214,7 @@ pub async fn update_kernel_erasure(
 /// Deletes the settled erasures the kernel names `kernel_erasures`, whose
 /// data it has removed, and returns the candidate record each erased, by the
 /// kernel's name.
-///
-/// # Errors
-///
-/// Returns the database's error.
-pub async fn delete_by_kernel_erasure(
+pub(crate) async fn delete_by_kernel_erasure(
     transaction: &mut PgConnection,
     kernel_erasures: &[&provatia_kernel_client::ErasureId],
 ) -> Result<BTreeMap<provatia_kernel_client::ErasureId, CandidateRecordId>, sqlx::Error> {
@@ -241,7 +222,7 @@ pub async fn delete_by_kernel_erasure(
         return Ok(BTreeMap::new());
     }
     let names: Vec<&str> = kernel_erasures.iter().map(|named| named.as_str()).collect();
-    let erased: Vec<(String, Uuid)> = sqlx::query_as(
+    let erased: Vec<(String, CandidateRecordId)> = sqlx::query_as(
         "DELETE FROM erasures WHERE kernel_erasure_id = ANY($1) AND settled
          RETURNING kernel_erasure_id, candidate_record_id",
     )
@@ -250,70 +231,46 @@ pub async fn delete_by_kernel_erasure(
     .await?;
     Ok(erased
         .into_iter()
-        .map(|(named, record)| (named.into(), CandidateRecordId::from(record)))
+        .map(|(named, record)| (named.into(), record))
         .collect())
 }
 
-/// Asks the kernel for each erasure of `organization` that is due, as [`ask`]
-/// does, with a client of its tenant from `kernel`, whose API credential opens
-/// with `key`. A request the kernel refuses is logged and keeps no other
-/// erasure from its own; the next run asks again.
+/// Asks the kernel for each erasure of `tenant` that is due, as [`ask`] does.
 ///
 /// # Errors
 ///
-/// Returns the failure of the database, of the credential, or of the
-/// kernel itself, which would fail every request.
-pub async fn ask_each(
-    pool: &PgPool,
-    kernel: &Kernel,
-    key: &SealingKeys,
-    organization: OrganizationId,
-) -> Result<(), TenantError> {
-    let mut transaction = organization_transaction(pool, organization).await?;
-    let erasures = list(&mut transaction, OffsetDateTime::now_utc()).await?;
-    transaction.commit().await?;
-    if erasures.is_empty() {
-        return Ok(());
-    }
-    let client = kernel.client(pool, key, organization).await?;
-    for erasure in &erasures {
-        let done = ask(pool, &client, organization, erasure).await;
-        unless_refused(
-            done,
-            "the kernel refused an erasure, which the next run asks for again",
-            ("erasure", json!(erasure.id.to_string())),
-        )?;
-    }
-    Ok(())
+/// As [`Tenant::each`].
+pub async fn ask_each(tenant: &Tenant) -> Result<(), TenantError> {
+    let now = OffsetDateTime::now_utc();
+    let due = tenant
+        .read(async |transaction| list(transaction, now).await)
+        .await?;
+    let named = |erasure: &Erasure| erasure.id.to_string();
+    tenant.each(Kind::Erasures, due, named, ask).await
 }
 
-/// Asks the kernel to carry out `erasure`, of `organization`, with
-/// `client`, and records its answer. A request that read the candidate
-/// record before its deletion may start an attempt after it, so the request
-/// that settles the erasure is made [`SETTLING_TIME`] after the deletion,
-/// under an idempotency key of its own, and covers such an attempt. Asked
-/// again under one key before it has removed the data, the kernel gives the
-/// same answer; asked again after, it removes nothing more and reports once
-/// more, so that an erasure whose answer was not recorded by the time the
-/// kernel reported it completes as well.
+/// Asks the kernel to carry out `erasure`, of `tenant`, and records its
+/// answer. A request that read the candidate record before its deletion may
+/// start an attempt after it, so the request that settles the erasure is made
+/// [`SETTLING_TIME`] after the deletion, under an idempotency key of its own,
+/// and covers such an attempt. Asked again under one key before it has removed
+/// the data, the kernel gives the same answer; asked again after, it removes
+/// nothing more and reports once more, so that an erasure whose answer was not
+/// recorded by the time the kernel reported it completes as well.
 ///
 /// # Errors
 ///
 /// Returns the failure of the database or of the kernel.
-pub async fn ask(
-    pool: &PgPool,
-    client: &Client,
-    organization: OrganizationId,
-    erasure: &Erasure,
-) -> Result<(), TenantError> {
+pub(crate) async fn ask(tenant: &Tenant, erasure: &Erasure) -> Result<(), TenantError> {
     let settled = erasure.accepted_at + SETTLING_TIME <= OffsetDateTime::now_utc();
     let key = if settled {
         format!("{}-settled", erasure.id)
     } else {
         erasure.id.to_string()
     };
+    let client = tenant.client().await?;
     let accepted = client.erase_candidate(&erasure.candidate, &key).await?;
-    let mut transaction = organization_transaction(pool, organization).await?;
+    let mut transaction = tenant.begin().await?;
     update_kernel_erasure(&mut transaction, erasure.id, &accepted.id, settled).await?;
     transaction.commit().await?;
     Ok(())
@@ -333,10 +290,6 @@ pub async fn ask(
     params(("record" = CandidateRecordId, Path, description = "The candidate record")),
     responses(
         (status = 202, description = "The candidate record is deleted, and the kernel asked to erase its attempts"),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        RecordsDeleteChangeProblems,
-        (status = 404, description = "No candidate record of the organisation has the identifier, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
     ),
     security(("staff_session" = ["records:delete"]), ("platform_credential" = ["records:delete"])),
 )]
@@ -355,7 +308,7 @@ pub(crate) async fn erase(
             let entries = entries::list(transaction, &EntryQuery::of_record(&record)).await?;
             let ids: Vec<EntryId> = entries.iter().map(|entry| entry.id).collect();
             let awaiting = marking::list_examinations_awaiting(transaction, &ids).await?;
-            // In the order of `docs/platform.md` "Locks", which the deletion
+            // In the order of the crate's README, "Locks", which the deletion
             // of the record alone would not keep.
             for examination in &awaiting {
                 cohort_scoring::lock_scored(transaction, *examination).await?;
@@ -387,16 +340,7 @@ pub(crate) async fn erase(
 /// are gone by the time the request is answered; a failure, which is
 /// logged, leaves it to the queue.
 async fn ask_at_once(state: &ApiState, organization: OrganizationId, erasure: &Erasure) {
-    let pool = state.pool();
-    let asked = async {
-        let client = state
-            .kernel
-            .client(pool, &state.secret_keys, organization)
-            .await?;
-        ask(pool, &client, organization, erasure).await
-    }
-    .await;
-    if let Err(error) = asked {
+    if let Err(error) = ask(&state.tenant(organization), erasure).await {
         log::warning(
             "the kernel was not asked for an erasure at once, which the queue retries",
             [

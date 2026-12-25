@@ -12,7 +12,7 @@ use serde_json::Value;
 use sqlx::PgPool;
 
 use crate::instance::exports::{EXPORT_DEADLINE, collector, latest};
-use crate::instance::{Answer, SendChecked, Served};
+use crate::instance::{Answer, Served};
 use crate::support::{
     EXECUTABLE, Published, end, hold_next_page, left, pass, taken_attempt, timed_package, within,
 };
@@ -32,11 +32,7 @@ pub(crate) async fn the_tenant(published: &Published) -> String {
 
 /// The answer to a staff member's `GET` of `path`.
 async fn read_by_staff(published: &Published, path: &str) -> Answer {
-    published
-        .instance
-        .with_session(Method::GET, path, &published.session)
-        .send_checked()
-        .await
+    published.instance.get(path, &published.session).await
 }
 
 /// Fails unless `answer` says that the organisation is suspended.

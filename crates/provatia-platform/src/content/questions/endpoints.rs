@@ -4,11 +4,11 @@ use axum::Json;
 use axum::extract::rejection::QueryRejection;
 use axum::extract::{Query, State};
 use provatia_api::{InvalidField, Members, RequestError};
+use provatia_authoring::questions::Question;
 use provatia_kernel_client::Client;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-use super::documents::Question;
 use super::passages;
 use super::places::{self, Place};
 use super::requests::{self, ChangedQuestion, NewQuestion};
@@ -17,11 +17,9 @@ use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::idempotency::IdempotencyKey;
 use crate::api::path_id::PathId;
-use crate::api::problem::{
-    ApiError, ContentReadProblems, ContentWriteChangeProblems, KernelProblems, Problem,
-};
+use crate::api::problem::{ApiError, KernelProblems};
 use crate::api::{Created, created, kernel};
-use crate::content::{ContentKind, readings};
+use crate::content::readings;
 use crate::id::{ItemId, RootId, StimulusId};
 use crate::state::ApiState;
 
@@ -105,12 +103,8 @@ impl VersionQuery {
     request_body(content = NewQuestion, content_type = "application/json"),
     responses(
         (status = 201, description = "The question, or the one the first request with the idempotency key created", body = StoredQuestion, headers(("Location" = String, description = "The path of the question"))),
-        (status = 400, description = "The body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ContentWriteChangeProblems,
-        (status = 404, description = "The question an earlier request with the idempotency key created was deleted since: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 413, description = "The body is longer than 2 MiB: `body_too_large`", body = Problem, content_type = "application/problem+json"),
-        (status = 415, description = "The body is not `application/json`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The body states no question, each member at fault named: `invalid_request`; the kernel refused the document of the question: `invalid_content`; or the `Idempotency-Key` header names another request: `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "The question an earlier request with the idempotency key created was deleted since: `not_found`"),
+        (status = 422, description = "The body states no question, each member at fault named: `invalid_request`; the kernel refused the document of the question: `invalid_content`"),
         KernelProblems,
     ),
     security(("staff_session" = ["content:write"]), ("platform_credential" = ["content:write"])),
@@ -169,13 +163,9 @@ pub(crate) async fn create(
     request_body(content = ChangedQuestion, content_type = "application/json"),
     responses(
         (status = 201, description = "The version, or the one the first request with the idempotency key stored", body = StoredQuestion, headers(("Location" = String, description = "The path of the version"))),
-        (status = 400, description = "The path cannot be decoded, or the body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ContentWriteChangeProblems,
-        (status = 404, description = "No item of the item bank has the identifier, or it has no version of the number the request changes: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The version the request changes holds what a question does not, which `errors` names: `question_not_editable`", body = Problem, content_type = "application/problem+json"),
-        (status = 413, description = "The body is longer than 2 MiB: `body_too_large`", body = Problem, content_type = "application/problem+json"),
-        (status = 415, description = "The body is not `application/json`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The body states no question, each member at fault named: `invalid_request`; the kernel refused the document of the question: `invalid_content`; or the `Idempotency-Key` header names another request: `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No item of the item bank has the identifier, or it has no version of the number the request changes: `not_found`"),
+        (status = 409, description = "The version the request changes holds what a question does not, which `errors` names: `question_not_editable`"),
+        (status = 422, description = "The body states no question, each member at fault named: `invalid_request`; the kernel refused the document of the question: `invalid_content`"),
         KernelProblems,
     ),
     security(("staff_session" = ["content:write"]), ("platform_credential" = ["content:write"])),
@@ -233,11 +223,9 @@ pub(crate) async fn change(
     ),
     responses(
         (status = 200, description = "The version, as a question", body = StoredQuestion),
-        (status = 400, description = "The path or the query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ContentReadProblems,
-        (status = 404, description = "No item of the item bank has the identifier, or it has no such version: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The version holds what a question does not, which `errors` names: `question_not_editable`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The version is no whole number from 1: `invalid_request`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No item of the item bank has the identifier, or it has no such version: `not_found`"),
+        (status = 409, description = "The version holds what a question does not, which `errors` names: `question_not_editable`"),
+        (status = 422, description = "The version is no whole number from 1: `invalid_request`"),
         KernelProblems,
     ),
     security(("staff_session" = ["content:read"]), ("platform_credential" = ["content:read"])),
@@ -271,7 +259,7 @@ pub(crate) async fn read(
     item: ItemId,
     version: Option<u32>,
 ) -> Result<(ItemVersion, Place, Question), ApiError> {
-    places::read(client, (ContentKind::Item, item), version, Question::read).await
+    places::read(client, item, version, Question::read).await
 }
 
 /// The version of an item, by its number.

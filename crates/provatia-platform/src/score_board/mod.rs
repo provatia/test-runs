@@ -22,7 +22,7 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::api::kernel;
-use crate::api::problem::{ApiError, KernelProblems, Problem, ServiceProblems};
+use crate::api::problem::{ApiError, KernelProblems};
 use crate::database::{directory_transaction, organization_transaction};
 use crate::examinations::entries::AdmittedAttempt;
 use crate::examinations::offered_test::described;
@@ -80,7 +80,7 @@ impl Weighter<Key, Arc<BoardView>> for Weight {
 /// An outcome a board shows, a column of it.
 #[derive(Debug, Clone, Serialize, ToSchema)]
 #[schema(as = BoardOutcome)]
-pub(crate) struct BoardOutcome {
+struct BoardOutcome {
     /// The outcome's identifier, such as `SCORE`.
     identifier: String,
     /// The label the test gives it, its `interpretation`; absent for the
@@ -97,7 +97,7 @@ pub(crate) struct BoardOutcome {
 /// A row of a board: an entry's number and the values of its outcomes.
 #[derive(Debug, Clone, Serialize, ToSchema)]
 #[schema(as = BoardRow)]
-pub(crate) struct BoardRow {
+struct BoardRow {
     /// The entry's number.
     #[schema(minimum = 1, maximum = 999_999)]
     number: i32,
@@ -180,7 +180,7 @@ async fn list_rows(
         "SELECT count(*), count(*) FILTER (WHERE shown.awaits_mark) FROM entries AS entry ",
         shown_attempt!()
     ))
-    .bind(examination.uuid())
+    .bind(examination)
     .bind(choosing)
     .fetch_one(&mut *transaction)
     .await?;
@@ -189,7 +189,7 @@ async fn list_rows(
         shown_attempt!(),
         " ORDER BY shown.awaits_mark, entry.number LIMIT $3 OFFSET $4"
     ))
-    .bind(examination.uuid())
+    .bind(examination)
     .bind(choosing)
     .bind(ROWS_A_PAGE)
     .bind((page - 1) * ROWS_A_PAGE)
@@ -208,14 +208,14 @@ async fn organization_of(
     examination: ExaminationId,
 ) -> Result<Option<OrganizationId>, sqlx::Error> {
     let mut directory = directory_transaction(state.pool()).await?;
-    let found: Option<Uuid> = sqlx::query_scalar(
+    let found = sqlx::query_scalar(
         "SELECT organization_id FROM examinations WHERE examination_id = $1 AND score_board",
     )
-    .bind(examination.uuid())
+    .bind(examination)
     .fetch_optional(&mut *directory)
     .await?;
     directory.commit().await?;
-    Ok(found.map(OrganizationId::from))
+    Ok(found)
 }
 
 /// The refusal of a board that is off, or of an examination that is none.
@@ -234,11 +234,11 @@ async fn read_board(
     let mut transaction = organization_transaction(state.pool(), organization).await?;
     let found: Examination = examinations::load(&mut transaction, examination)
         .await?
-        .filter(|found| found.score_board)
+        .filter(|found| found.settings.score_board)
         .ok_or_else(no_board)?;
     // Until the close a candidate may keep or cancel a result; at the
     // close each one not chosen is kept.
-    let choosing = found.candidates_may_cancel && found.state != ExaminationState::Closed;
+    let choosing = found.settings.candidates_may_cancel && found.state != ExaminationState::Closed;
     let (rows, counted, awaiting_marking) =
         list_rows(&mut transaction, (examination, choosing), page).await?;
     let client = kernel::client_in(state, &mut transaction, organization).await?;
@@ -262,7 +262,7 @@ async fn read_board(
     let mut read = outcomes_for_candidates(&description);
     read.truncate(MAX_OUTCOMES_READ);
     Ok(BoardView {
-        title: found.title.clone(),
+        title: found.settings.title.clone().into(),
         closed: found.state == ExaminationState::Closed,
         outcomes: read
             .iter()
@@ -311,11 +311,9 @@ async fn read_board(
     params(("examination" = ExaminationId, Path, description = "The examination"), BoardQuery),
     responses(
         (status = 200, description = "The page of the board", body = BoardView),
-        (status = 400, description = "The path or the query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        (status = 404, description = "No examination with the identifier has its score board on: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The page is not a number of 1 or more: `invalid_request`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No examination with the identifier has its score board on: `not_found`"),
+        (status = 422, description = "The page is not a number of 1 or more: `invalid_request`"),
         KernelProblems,
-        ServiceProblems,
     ),
 )]
 pub(crate) async fn read(

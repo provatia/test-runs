@@ -17,7 +17,7 @@ use crate::endpoints;
 use crate::settings::SectionSettings;
 
 /// The client identifier the engine has registered: the kernel's.
-pub const CLIENT_ID: &str = "provatia-kernel";
+pub const CLIENT_ID: &str = "test-cat-client";
 
 /// The secret of the registered client. Its `+` and `/` are written as
 /// `%2B` and `%2F` in the HTTP Basic credentials of a client that encodes

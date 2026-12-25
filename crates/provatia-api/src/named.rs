@@ -20,7 +20,8 @@ pub struct UnknownNameError {
 /// The type has the constant `ALL` of its values, in the order they are
 /// written, and `name`, and implements `Display`, `FromStr`, `Serialize`,
 /// `Deserialize`, `PartialSchema`, `ToSchema`, and
-/// [`member::Enumeration`](crate::member::Enumeration) by the names.
+/// [`member::Enumeration`](crate::member::Enumeration) by the names. With the
+/// feature `sqlx`, it is bound and read as the `text` of the name.
 ///
 /// # Examples
 ///
@@ -122,5 +123,15 @@ macro_rules! named_values {
         impl $crate::__private::utoipa::ToSchema for $type {}
 
         impl $crate::member::Enumeration for $type {}
+
+        $crate::__held_by_name!($type);
     };
+}
+
+/// Without the feature `sqlx`, nothing.
+#[cfg(not(feature = "sqlx"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __held_by_name {
+    ($type:ident) => {};
 }

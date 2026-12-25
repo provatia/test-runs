@@ -24,9 +24,11 @@ async fn create_records(instance: &Instance, session: &str, references: &[&str])
     let mut created = Vec::new();
     for reference in references {
         let answer = instance
-            .with_session(Method::POST, "/v1/candidate-records", session)
-            .json(&json!({ "name": "Budi Santoso", "reference": reference }))
-            .send_checked()
+            .post(
+                "/v1/candidate-records",
+                session,
+                &json!({ "name": "Budi Santoso", "reference": reference }),
+            )
             .await;
         assert_eq!(answer.status(), StatusCode::CREATED, "{}", answer.text());
         created.push(answer.json::<Value>()["id"].clone());
@@ -36,10 +38,7 @@ async fn create_records(instance: &Instance, session: &str, references: &[&str])
 
 /// The answer to a read of the events with the query `query`.
 async fn read(instance: &Instance, session: &str, query: &str) -> Answer {
-    instance
-        .with_session(Method::GET, &format!("/v1/events{query}"), session)
-        .send_checked()
-        .await
+    instance.get(&format!("/v1/events{query}"), session).await
 }
 
 /// The events a read with the query `query` returns.

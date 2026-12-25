@@ -8,7 +8,7 @@ use provatia_test_cat_engine::{CLIENT_ID, CLIENT_SECRET, Operation, TestCatEngin
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
-use crate::support::{Client, basic, create_section, settings};
+use crate::support::{Client, basic, create_section, create_session, settings};
 
 /// The test of interpretation INT-066 of the conformance suite.
 /// The test of interpretation INT-069 of the conformance suite.
@@ -115,21 +115,14 @@ async fn ending_a_session_and_its_section_makes_both_unknown() {
     let engine = TestCatEngine::start().await;
     let client = Client::of(&engine).await;
     let section = create_section(&client, &settings()).await;
-    let (_, created) = client
-        .send(
-            Method::POST,
-            &format!("sections/{section}/sessions"),
-            Some(json!({})),
-        )
-        .await;
-    let session = created["sessionIdentifier"].as_str().expect("a session");
+    let (session, state) = create_session(&client, &section).await;
     let session_path = format!("sections/{section}/sessions/{session}");
 
     let (status, _) = client.send(Method::DELETE, &session_path, None).await;
     assert_eq!(status, StatusCode::NO_CONTENT);
     let results = json!({
         "assessmentResult": { "itemResult": [] },
-        "sessionState": created["sessionState"],
+        "sessionState": state,
     });
     let (status, _) = client
         .send(
@@ -159,14 +152,7 @@ async fn results_with_a_session_state_other_than_the_last_one_returned_are_refus
     let engine = TestCatEngine::start().await;
     let client = Client::of(&engine).await;
     let section = create_section(&client, &settings()).await;
-    let (_, created) = client
-        .send(
-            Method::POST,
-            &format!("sections/{section}/sessions"),
-            Some(json!({})),
-        )
-        .await;
-    let session = created["sessionIdentifier"].as_str().expect("a session");
+    let (session, _) = create_session(&client, &section).await;
     let results = json!({
         "assessmentResult": { "itemResult": [] },
         "sessionState": "an earlier state",
@@ -341,18 +327,11 @@ async fn results_repeated_with_the_session_state_they_carried_are_answered_again
     let engine = TestCatEngine::start().await;
     let client = Client::of(&engine).await;
     let section = create_section(&client, &settings()).await;
-    let (_, created) = client
-        .send(
-            Method::POST,
-            &format!("sections/{section}/sessions"),
-            Some(json!({})),
-        )
-        .await;
-    let session = created["sessionIdentifier"].as_str().expect("a session");
+    let (session, state) = create_session(&client, &section).await;
     let path = format!("sections/{section}/sessions/{session}/results");
     let results = json!({
         "assessmentResult": { "itemResult": [] },
-        "sessionState": created["sessionState"],
+        "sessionState": state,
     });
     let (status, first) = client
         .send(Method::POST, &path, Some(results.clone()))

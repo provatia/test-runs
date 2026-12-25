@@ -13,26 +13,26 @@ use crate::csv::Records;
 
 /// The rows a file holds at most, the first record, which names the
 /// columns, not counted.
-pub const MAX_ROWS: usize = 10_000;
+pub(crate) const MAX_ROWS: usize = 10_000;
 
 /// The media type of comma-separated values.
 const CSV: &str = "text/csv";
 
 /// What is wrong with a row.
 #[derive(Debug, PartialEq, Eq)]
-pub struct RowFault {
+pub(crate) struct RowFault {
     /// The number of the row, counted from 1 after the record that names
     /// the columns.
-    pub row: usize,
+    pub(crate) row: usize,
     /// The column at fault, or `None` for the row as a whole.
-    pub column: Option<&'static str>,
+    pub(crate) column: Option<&'static str>,
     /// What is wrong.
-    pub detail: String,
+    pub(crate) detail: String,
 }
 
 /// A file that cannot be imported.
 #[derive(Debug, PartialEq, Eq, Error)]
-pub enum ImportError {
+pub(crate) enum ImportError {
     /// Its first record does not name the columns, which this holds as the
     /// record is written.
     #[error("the first line of the file must be {0}")]
@@ -59,7 +59,7 @@ pub enum ImportError {
 /// which it reads no further than the first past the bound, or with an
 /// invalid row, naming every fault of every row up to the first that is not
 /// comma-separated values.
-pub fn read<T, const COLUMNS: usize>(
+pub(crate) fn read<T, const COLUMNS: usize>(
     text: &str,
     columns: [&'static str; COLUMNS],
     mut row: impl FnMut(usize, [String; COLUMNS], &mut dyn FnMut(&'static str, String)) -> Option<T>,
@@ -117,7 +117,7 @@ pub fn read<T, const COLUMNS: usize>(
 
 /// The names a field holds between semicolons, without the spaces around
 /// each and without an empty one.
-pub fn names(field: &str) -> impl Iterator<Item = &str> {
+pub(crate) fn names(field: &str) -> impl Iterator<Item = &str> {
     field
         .split(';')
         .map(str::trim)

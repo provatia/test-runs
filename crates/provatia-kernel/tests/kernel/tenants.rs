@@ -376,7 +376,7 @@ async fn operator_requests_at_once_complete_with_a_pool_of_one_connection() {
     kernel.stop().await;
 }
 
-/// kernel/api-conventions#Key reused with a different body
+/// services/api-conventions#Key reused with a different body
 #[tokio::test]
 async fn the_operator_s_keys_are_kept_apart_from_each_tenant_s() {
     let installation = Installation::new().await;
@@ -431,7 +431,7 @@ async fn the_operator_s_keys_are_kept_apart_from_each_tenant_s() {
     assert_eq!(delivery.status, StatusCode::CREATED, "{}", delivery.text());
 }
 
-/// kernel/api-conventions#Repeat after the window
+/// services/api-conventions#Repeat after the window
 #[tokio::test]
 async fn an_operator_creation_repeated_after_24_hours_creates_a_second_tenant() {
     let installation = Installation::new().await;
@@ -764,7 +764,7 @@ async fn an_asset_url_of_a_suspended_tenant_is_refused() {
     );
 }
 
-/// kernel/api-conventions#Repeated suspension
+/// services/api-conventions#Repeated suspension
 #[tokio::test]
 async fn a_repeated_suspension_acts_on_nothing_and_returns_the_tenant_as_it_is() {
     let tenant = Tenant::new(&["content:read"]).await;

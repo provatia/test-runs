@@ -13,8 +13,8 @@ function firstPrompt(): string {
 }
 
 /**
- * lti/tool#Launch through postMessage storage
- * lti/tool#Player in the language of the launch
+ * lti/messages#Launch through postMessage storage
+ * lti/launches#Player in the language of the launch
  */
 test("a learner launched in a frame of the learning platform's page, through its postMessage storage, sees the player in the launch's language without a cookie of the tool", async ({
   context,
@@ -42,7 +42,7 @@ test("a learner launched in a frame of the learning platform's page, through its
   expect(await context.cookies()).toEqual([]);
 });
 
-/** lti/tool#Launch in a tab of its own */
+/** lti/messages#Launch in a tab of its own */
 test("a learner whose learning platform offers postMessage storage sees the player in a tab that no page framed or opened", async ({
   page,
 }) => {

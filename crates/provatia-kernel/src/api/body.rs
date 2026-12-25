@@ -58,7 +58,7 @@ mod tests {
 
     #[test]
     fn each_enumeration_of_the_api_lists_its_values() {
-        assert_lists_its_values::<crate::content::ContentKind>();
+        assert_lists_its_values::<crate::id::ContentKind>();
         assert_lists_its_values::<crate::deliveries::DeliveryState>();
         assert_lists_its_values::<crate::deliveries::ReviewPolicy>();
     }

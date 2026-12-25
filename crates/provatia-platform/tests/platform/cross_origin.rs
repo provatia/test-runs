@@ -23,7 +23,7 @@ const ELSEWHERE: &str = "https://exams.example";
 /// a request sends unchecked, is given to answer.
 const PREFLIGHT_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// platform/api-conventions#Candidate page of another origin
+/// services/api-conventions#Candidate page of another origin
 #[tokio::test]
 async fn a_page_of_another_origin_reads_a_candidate_endpoints_answer() {
     let (instance, _, _, entries) = published_entries(KERNEL, 1).await;

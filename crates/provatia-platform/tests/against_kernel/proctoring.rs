@@ -10,7 +10,7 @@ use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
 use crate::instance::{Answer, SendChecked};
-use crate::support::{Published, read, taken_attempt, timed_package};
+use crate::support::{Published, taken_attempt, timed_package};
 
 /// The scopes the service needs.
 const SCOPES: [&str; 4] = [
@@ -209,7 +209,10 @@ async fn audited(published: &Published, credential: &Value) -> Vec<String> {
     let administrator = published
         .staff_session("sari@example.org", &[Role::Administrator])
         .await;
-    let trail = read(&published.instance, &administrator, "/v1/audit-records").await;
+    let trail = published
+        .instance
+        .read("/v1/audit-records", &administrator)
+        .await;
     let mut actions: Vec<String> = trail["data"]
         .as_array()
         .expect("the records")

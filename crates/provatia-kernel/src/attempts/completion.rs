@@ -2,6 +2,7 @@
 //! its result is created, in one transaction.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use axum::Json;
 use axum::extract::rejection::PathRejection;
@@ -11,16 +12,17 @@ use serde_json::{Value, json};
 
 use super::following::{AttemptStatus, PositionChange};
 use super::rejections::{Input, input_rejected};
-use super::session::{AttemptSession, ItemWrite, Restore, timestamp};
+use super::session::{AttemptSession, ItemWrite, Restore};
 use super::trail::{Action, TrailKind};
 use super::{AttemptState, rescoring, result};
-use crate::api::authentication::Candidate;
 use crate::api::problem::{ApiError, CandidateSessionTokenProblems, Code, Problem};
+use crate::attempts::authentication::Candidate;
 use crate::cat_engines::sections;
+use crate::content::cache::ContentCache;
 use crate::database::Transaction;
 use crate::events::{self, EventActor, EventType, NewEvent, Resource};
 use crate::id::AttemptId;
-use crate::instance::Instance;
+use crate::timestamps::timestamp;
 
 #[utoipa::path(
     post,
@@ -42,14 +44,14 @@ use crate::instance::Instance;
 )]
 pub(crate) async fn end(
     candidate: Candidate,
-    State(instance): State<Instance>,
+    State(cache): State<Arc<ContentCache>>,
     attempt: Result<Path<String>, PathRejection>,
 ) -> Result<Json<AttemptStatus>, ApiError> {
-    let verified = candidate.verify(&instance).await?;
+    let verified = candidate.verify(&cache).await?;
     let id = verified.attempt(&attempt?.0)?;
     let (mut transaction, mut attempt) = AttemptSession::begin(
         verified.opening,
-        &instance.content_cache,
+        &cache,
         (candidate.tenant, id),
         Restore::All,
     )

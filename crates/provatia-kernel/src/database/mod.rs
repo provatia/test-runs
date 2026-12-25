@@ -127,7 +127,7 @@ impl Databases {
     }
 
     /// The configured names of the databases, `main` first.
-    pub(crate) fn names(&self) -> impl Iterator<Item = &DatabaseName> {
+    pub fn names(&self) -> impl Iterator<Item = &DatabaseName> {
         self.by_name().map(|(name, _)| name)
     }
 

@@ -94,9 +94,9 @@ pub async fn load(pool: &PgPool, link: &Link<'_>) -> Result<Option<Binding>, sql
 ///
 /// Refuses a `deep_link` created after the link was bound that is not stored,
 /// as after a restoration from an earlier backup, since what the link was
-/// bound to before is not what was chosen for it. Refuses a deployment the learning platform's registration does not
-/// list, and returns a failure of the database, or a stored attempt limit
-/// below 1.
+/// bound to before is not what was chosen for it. Refuses a deployment the
+/// learning platform's registration does not list, and returns a failure of
+/// the database, or a stored attempt limit below 1.
 pub async fn binding_at_launch(
     pool: &PgPool,
     link: &Link<'_>,

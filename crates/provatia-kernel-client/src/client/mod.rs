@@ -41,10 +41,10 @@ pub use self::attempts::{
 pub use self::content::{
     AdaptiveSectionDescription, BaseType, Cardinality, ContentDescription, ContentKind,
     ContentObject, ContentOrder, ContentQuery, ContentSummary, ContextVariableDescription,
-    ExportContent, ExportedItem, ExternalScored, Import, Imported, ItemToPlace, ListQuery,
+    ExportContent, ExportedItem, ExternalScored, Import, ItemToPlace, ListQuery,
     MisfitRuleDescription, NavigationMode, OutcomeDescription, PartStructure, PinnedItem,
     PlacedItem, PlacedSection, ReferringContent, Root, SectionStructure, SectionToPlace,
-    SubmissionMode, Test, TestQuery, TestStructure, TestSummary, TimeLimits, Topic,
+    SubmissionMode, TestQuery, TestStructure, TestSummary, TimeLimits, Topic,
     VendorExtensionDescription,
 };
 pub use self::credential::{RequestCredential, Scope};
@@ -727,7 +727,7 @@ mod tests {
             .expect("an API credential"),
         );
         let read = client
-            .send_passing_over_within::<IgnoredAny>(client.get(&["items"]), 64 * 1024)
+            .send_passing_over_within::<IgnoredAny>(client.get(&["content"]), 64 * 1024)
             .await;
         assert!(
             matches!(

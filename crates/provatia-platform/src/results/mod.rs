@@ -11,6 +11,7 @@ pub mod ranks;
 pub(crate) mod releases;
 pub mod rescorings;
 
+use provatia_authoring::CohortScore;
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 use utoipa::ToSchema;
@@ -23,7 +24,6 @@ use provatia_kernel_client::{
 use time::OffsetDateTime;
 
 use crate::api::problem::ApiError;
-use crate::cohort_scoring::settings::CohortScore;
 use crate::examinations::Examination;
 use crate::examinations::entries::AdmittedAttempt;
 use crate::id::OrganizationId;
@@ -34,7 +34,7 @@ use crate::turns::{SharedTurn, SharedTurns, TURN_WAIT};
 provatia_api::named_values! {
     /// Where an attempt's result stands.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    pub(crate) enum Standing(
+    pub enum Standing(
         "a status of a result",
         "Where an attempt's result stands: the attempt in progress, the result awaiting a mark, \
          awaiting only the cohort scores of its examination, awaiting an outcome of the test that \
@@ -58,7 +58,6 @@ provatia_api::named_values! {
 
 impl Standing {
     /// Where `result`, of an examination that states `scores`, stands.
-    #[must_use]
     pub(crate) fn of<Items>(result: &AttemptResult<Items>, scores: &[CohortScore]) -> Self {
         if result.status == ResultStatus::Final {
             Self::Final
@@ -73,7 +72,6 @@ impl Standing {
     /// kernel holds at `self`: one that awaits a score in an examination
     /// with cohort scores awaits those alone when `attempt` is none of
     /// `marked`, the attempts with a response to mark that is not settled.
-    #[must_use]
     pub(crate) fn with_cohort_scores(
         self,
         examination: &Examination,
@@ -81,7 +79,7 @@ impl Standing {
         marked: &BTreeSet<AttemptId>,
     ) -> Self {
         if self == Self::AwaitingMarking
-            && !examination.cohort_scores.is_empty()
+            && !examination.settings.cohort_scores.is_empty()
             && !marked.contains(attempt)
         {
             Self::AwaitingCohortScores
@@ -289,10 +287,6 @@ pub(crate) async fn turn(
 /// The result of each completed attempt among `admitted`, of `examination`, as
 /// the kernel holds it now, read as many as a request may name at a time; one
 /// the kernel holds no more is left out.
-///
-/// # Errors
-///
-/// Returns the kernel's refusal, or the failure of a request to it.
 pub(crate) async fn read(
     client: &Client,
     examination: &Examination,
@@ -307,10 +301,6 @@ pub(crate) async fn read(
 
 /// The result of each of `named`, attempts of `examination`, that has one, as
 /// [`read`] gives it, with what `keep` gives of its outcomes.
-///
-/// # Errors
-///
-/// Returns the kernel's refusal, or the failure of a request to it.
 async fn read_named<Outcomes>(
     client: &Client,
     examination: &Examination,
@@ -323,7 +313,7 @@ async fn read_named<Outcomes>(
         return Ok(results);
     };
     for attempts in named.chunks(ATTEMPTS_A_REQUEST) {
-        let scores = &examination.cohort_scores;
+        let scores = &examination.settings.cohort_scores;
         match read_pages(client, delivery, (attempts, scores), &keep).await {
             Ok(read) => results.extend(read),
             // The examination is being deleted, and its delivery is gone.
@@ -374,10 +364,6 @@ async fn read_pages<Outcomes>(
 }
 
 /// Every revision of `result`, the current result of `attempt`, in order.
-///
-/// # Errors
-///
-/// Returns the kernel's refusal, or the failure of a request to it.
 pub(crate) async fn revisions_of(
     client: &Client,
     attempt: &AttemptId,

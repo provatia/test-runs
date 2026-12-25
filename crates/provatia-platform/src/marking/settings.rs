@@ -16,14 +16,14 @@ use crate::api::problem::ApiError;
 use crate::decimals::settled;
 
 /// The markers of a response at least.
-pub const MIN_MARKERS: i32 = 1;
+const MIN_MARKERS: i32 = 1;
 /// The markers of a response at most.
-pub const MAX_MARKERS: i32 = 2;
+const MAX_MARKERS: i32 = 2;
 
 provatia_api::named_values! {
     /// The score two marks that differ by no more than the tolerance give.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    pub enum Resolution(
+    pub(crate) enum Resolution(
         "a resolution of two marks",
         "The score two marks that differ by no more than the tolerance give."
     ) {
@@ -40,8 +40,12 @@ impl Resolution {
     /// The score `first` and `second`, two marks of one outcome, give when
     /// they differ by no more than `tolerance`; `None` when they differ by
     /// more, and when the mean of two whole numbers is none.
-    #[must_use]
-    pub fn resolve(self, tolerance: f64, first: &QtiValue, second: &QtiValue) -> Option<QtiValue> {
+    pub(crate) fn resolve(
+        self,
+        tolerance: f64,
+        first: &QtiValue,
+        second: &QtiValue,
+    ) -> Option<QtiValue> {
         let (one, other) = (first.number()?, second.number()?);
         if settled(decimal::difference(one, other).abs()) > settled(tolerance) {
             return None;
@@ -54,9 +58,11 @@ impl Resolution {
     }
 }
 
-/// The marking settings of an examination.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum MarkingSettings {
+/// The marking settings of an examination, written as [`StatedSettings`]
+/// states them.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(into = "StatedSettings")]
+pub(crate) enum MarkingSettings {
     /// One marker marks each response.
     OneMarker,
     /// Two markers mark each response.
@@ -68,14 +74,52 @@ pub enum MarkingSettings {
     },
 }
 
+impl From<MarkingSettings> for StatedSettings {
+    fn from(settings: MarkingSettings) -> Self {
+        match settings {
+            MarkingSettings::OneMarker => Self {
+                markers: MIN_MARKERS,
+                tolerance: None,
+                resolution: None,
+            },
+            MarkingSettings::TwoMarkers {
+                tolerance,
+                resolution,
+            } => Self {
+                markers: MAX_MARKERS,
+                tolerance: Some(tolerance),
+                resolution: Some(resolution),
+            },
+        }
+    }
+}
+
 impl MarkingSettings {
-    /// The settings `stated` states.
+    /// The settings once `change` is made to them.
     ///
     /// # Errors
     ///
-    /// Refuses two markers without a tolerance or a resolution, and one
-    /// marker with either, naming each fault.
-    pub fn new(stated: StatedSettings) -> Result<Self, SettingsError> {
+    /// Refuses what [`Self::try_from`] refuses.
+    pub(crate) fn changed_by(self, change: &SettingsChange) -> Result<Self, SettingsError> {
+        let stated = StatedSettings::from(self);
+        Self::try_from(StatedSettings {
+            markers: change.markers.unwrap_or(stated.markers),
+            tolerance: change
+                .tolerance
+                .map_or(stated.tolerance, member::Change::into_value),
+            resolution: change
+                .resolution
+                .map_or(stated.resolution, member::Change::into_value),
+        })
+    }
+}
+
+impl TryFrom<StatedSettings> for MarkingSettings {
+    type Error = SettingsError;
+
+    /// The settings `stated` states. Refuses two markers without a tolerance
+    /// or a resolution, and one marker with either, naming each fault.
+    fn try_from(stated: StatedSettings) -> Result<Self, SettingsError> {
         let StatedSettings {
             markers,
             tolerance,
@@ -109,99 +153,56 @@ impl MarkingSettings {
             Err(SettingsError { faults })
         }
     }
-
-    /// What states the settings.
-    #[must_use]
-    pub const fn stated(self) -> StatedSettings {
-        match self {
-            Self::OneMarker => StatedSettings {
-                markers: MIN_MARKERS,
-                tolerance: None,
-                resolution: None,
-            },
-            Self::TwoMarkers {
-                tolerance,
-                resolution,
-            } => StatedSettings {
-                markers: MAX_MARKERS,
-                tolerance: Some(tolerance),
-                resolution: Some(resolution),
-            },
-        }
-    }
-
-    /// The settings once `change` is made to them.
-    ///
-    /// # Errors
-    ///
-    /// Refuses what [`Self::new`] refuses.
-    pub fn changed_by(self, change: &SettingsChange) -> Result<Self, SettingsError> {
-        let stated = self.stated();
-        Self::new(StatedSettings {
-            markers: change.markers.unwrap_or(stated.markers),
-            tolerance: changed(change.tolerance, stated.tolerance),
-            resolution: changed(change.resolution, stated.resolution),
-        })
-    }
 }
 
 /// How the responses of an examination are marked.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, ToSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, ToSchema, sqlx::FromRow)]
 #[schema(as = MarkingSettings)]
-pub struct StatedSettings {
+pub(crate) struct StatedSettings {
     /// How many markers mark each response, 1 or 2.
     #[schema(minimum = 1, maximum = 2)]
-    pub markers: i32,
+    pub(crate) markers: i32,
     /// With 2 markers, the difference of their marks at most that
     /// `resolution` resolves, 0 or more; marks further apart await
     /// adjudication.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false, minimum = 0)]
-    pub tolerance: Option<f64>,
+    pub(crate) tolerance: Option<f64>,
     /// With 2 markers, the score that marks no further apart than the
     /// tolerance give.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
-    pub resolution: Option<Resolution>,
+    pub(crate) resolution: Option<Resolution>,
 }
 
 /// A change to how the responses of an examination are marked, as a JSON
 /// merge patch.
-#[derive(Debug, Default, ToSchema)]
+#[derive(Debug, Clone, Default, ToSchema)]
 #[schema(as = UpdateMarkingSettings)]
-pub struct SettingsChange {
+pub(crate) struct SettingsChange {
     /// How many markers mark each response, 1 or 2.
     #[schema(minimum = 1, maximum = 2, nullable = false)]
-    pub markers: Option<i32>,
+    pub(crate) markers: Option<i32>,
     /// The tolerance, or `null` for none, as 1 marker has.
     #[schema(value_type = Option<f64>, minimum = 0)]
-    pub tolerance: Option<MemberChange<f64>>,
+    pub(crate) tolerance: Option<member::Change<f64>>,
     /// The resolution, or `null` for none, as 1 marker has.
     #[schema(value_type = Option<Resolution>)]
-    pub resolution: Option<MemberChange<Resolution>>,
-}
-
-/// A change of a member that settings may leave out.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum MemberChange<T> {
-    /// The member becomes this.
-    To(T),
-    /// The settings leave it out.
-    Removed,
+    pub(crate) resolution: Option<member::Change<Resolution>>,
 }
 
 /// Marking settings that do not go together.
 #[derive(Debug, PartialEq, Eq, Error)]
 #[error("the marking settings do not go together")]
-pub struct SettingsError {
+pub(crate) struct SettingsError {
     /// Each member at fault.
-    pub faults: Vec<SettingsFault>,
+    pub(crate) faults: Vec<SettingsFault>,
 }
 
 /// A member of marking settings that does not go with the number of
 /// markers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SettingsFault {
+pub(crate) enum SettingsFault {
     /// Two markers need a tolerance.
     ToleranceMissing,
     /// Two markers need a resolution.
@@ -214,8 +215,7 @@ pub enum SettingsFault {
 
 impl SettingsFault {
     /// The member at fault.
-    #[must_use]
-    pub const fn member(self) -> &'static str {
+    pub(crate) const fn member(self) -> &'static str {
         match self {
             Self::ToleranceMissing | Self::ToleranceOfOneMarker => "tolerance",
             Self::ResolutionMissing | Self::ResolutionOfOneMarker => "resolution",
@@ -251,15 +251,6 @@ fn mean(first: &QtiValue, second: &QtiValue) -> Option<QtiValue> {
     Some(QtiValue(json!({ "base": { "float": mean } })))
 }
 
-/// The member `stated` once `change` is made to it.
-fn changed<T: Copy>(change: Option<MemberChange<T>>, stated: Option<T>) -> Option<T> {
-    match change {
-        Some(MemberChange::To(value)) => Some(value),
-        Some(MemberChange::Removed) => None,
-        None => stated,
-    }
-}
-
 /// The member of an examination that holds its marking settings.
 const MARKING: &str = "marking";
 
@@ -271,7 +262,7 @@ pub(crate) fn read(members: &mut Members<ApiError>) -> MarkingSettings {
             let markers = marking.required("markers", markers);
             let tolerance = marking.optional("tolerance", tolerance);
             let resolution = marking.optional("resolution", member::enumerated);
-            let settings = MarkingSettings::new(StatedSettings {
+            let settings = MarkingSettings::try_from(StatedSettings {
                 markers: markers?,
                 tolerance,
                 resolution,
@@ -293,10 +284,8 @@ pub(crate) fn read_change(members: &mut Members<ApiError>) -> Option<SettingsCha
     members.optional_object(MARKING, |marking| {
         Some(SettingsChange {
             markers: marking.optional("markers", markers),
-            tolerance: marking.optional("tolerance", |value| member_change(value, tolerance)),
-            resolution: marking.optional("resolution", |value| {
-                member_change(value, member::enumerated)
-            }),
+            tolerance: marking.optional("tolerance", member::removable(tolerance)),
+            resolution: marking.optional("resolution", member::removable(member::enumerated)),
         })
     })
 }
@@ -321,19 +310,6 @@ fn tolerance(value: &Value) -> Result<f64, String> {
         .as_f64()
         .filter(|tolerance| *tolerance >= 0.0)
         .ok_or_else(|| "must be a number of 0 or more".to_owned())
-}
-
-/// Reads a member of a merge patch that `null` removes, and that `read`
-/// reads otherwise.
-fn member_change<T>(
-    value: &Value,
-    read: impl FnOnce(&Value) -> Result<T, String>,
-) -> Result<MemberChange<T>, String> {
-    if value.is_null() {
-        Ok(MemberChange::Removed)
-    } else {
-        read(value).map(MemberChange::To)
-    }
 }
 
 #[cfg(test)]
@@ -424,12 +400,15 @@ mod tests {
             ),
         ] {
             assert_eq!(
-                MarkingSettings::new(stated),
+                MarkingSettings::try_from(stated),
                 settings.map_err(|faults| SettingsError { faults }),
                 "{stated:?}"
             );
         }
-        assert_eq!(MarkingSettings::new(two.stated()), Ok(two));
+        assert_eq!(
+            MarkingSettings::try_from(StatedSettings::from(two)),
+            Ok(two)
+        );
     }
 
     #[test]
@@ -440,11 +419,11 @@ mod tests {
         };
         let to_one = SettingsChange {
             markers: Some(1),
-            tolerance: Some(MemberChange::Removed),
-            resolution: Some(MemberChange::Removed),
+            tolerance: Some(member::Change::Removed),
+            resolution: Some(member::Change::Removed),
         };
         let tolerance = SettingsChange {
-            tolerance: Some(MemberChange::To(2.0)),
+            tolerance: Some(member::Change::To(2.0)),
             ..SettingsChange::default()
         };
         assert_eq!(

@@ -1,247 +1,193 @@
-//! The responses several endpoints answer with, as the description lists
-//! them.
+//! The problems of the API's operations, as its description lists them: an
+//! operation states those that are its own, and [`describe_problems`] adds
+//! the others.
 
 use std::collections::BTreeMap;
 
-use axum::http::StatusCode;
-use provatia_api::operations_mut;
-use provatia_api::responses::{
-    challenged, described, not_a_merge_patch, unauthenticated, unavailable,
-};
+use axum::http::{Method, StatusCode};
+use provatia_api::responses::{challenged, described, unauthenticated};
+use provatia_api::{describe_request_problems, operations_mut};
 use utoipa::IntoResponses;
+use utoipa::openapi::path::Operation;
 use utoipa::openapi::response::Response as DescribedResponse;
 use utoipa::openapi::{OpenApi, RefOr};
 
-/// The description of the 500 response of every endpoint that reads the
-/// database.
-const INTERNAL_ERROR: &str =
-    "The assessment platform failed; the request may be repeated: `internal_error`";
-/// The description of the 503 response of every endpoint that reads the
-/// database.
-const TEMPORARILY_UNAVAILABLE: &str =
-    "The database did not answer in time; the request may be repeated: `temporarily_unavailable`";
-
-/// The description of the 503 response of every endpoint that asks the
-/// kernel, which reads the database too.
-const KERNEL_UNAVAILABLE: &str = "The kernel did not answer, or failed: `kernel_unavailable`; or the database did not answer in \
-     time: `temporarily_unavailable`; the request may be repeated";
-
-/// What the 403 response of every endpoint that asks the kernel adds to its
-/// own refusals.
-const ORGANIZATION_SUSPENDED: &str =
-    "; or the operator has suspended the organisation: `organization_suspended`";
-
-/// Adds to `description` that the endpoints that ask the kernel, which their
-/// 503 response says, refuse a suspended organisation.
-///
-/// # Panics
-///
-/// Panics if one of them describes no 403 response.
-pub(crate) fn describe_suspension(description: &mut OpenApi) {
-    for operation in operations_mut(description) {
-        let responses = &mut operation.responses.responses;
-        let asks_the_kernel = matches!(
-            responses.get("503"),
-            Some(RefOr::T(response)) if response.description.contains("`kernel_unavailable`")
-        );
-        if asks_the_kernel {
-            let Some(RefOr::T(refusal)) = responses.get_mut("403") else {
-                panic!("an endpoint that asks the kernel describes its 403 response");
-            };
-            refusal.description.push_str(ORGANIZATION_SUSPENDED);
-        }
-    }
-}
-
-/// The responses of every endpoint that reads the database: the
-/// assessment platform's failure, and a database that is unavailable.
-pub(crate) struct ServiceProblems;
-
-impl IntoResponses for ServiceProblems {
-    fn responses() -> BTreeMap<String, RefOr<DescribedResponse>> {
-        BTreeMap::from([
-            described(StatusCode::INTERNAL_SERVER_ERROR, INTERNAL_ERROR),
-            unavailable(TEMPORARILY_UNAVAILABLE),
-        ])
-    }
-}
-
-/// The responses of every endpoint that asks the kernel: those of
-/// [`ServiceProblems`], with the kernel's silence or failure. A status has
-/// one response in the description, so an endpoint gives one of the two.
+/// The response of a kernel that does not answer, which an operation that
+/// asks the kernel states.
 pub(crate) struct KernelProblems;
 
 impl IntoResponses for KernelProblems {
     fn responses() -> BTreeMap<String, RefOr<DescribedResponse>> {
-        BTreeMap::from([
-            described(StatusCode::INTERNAL_SERVER_ERROR, INTERNAL_ERROR),
-            unavailable(KERNEL_UNAVAILABLE),
-        ])
+        BTreeMap::from([described(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "The kernel did not answer, or failed: `kernel_unavailable`; or the database did not answer in time: \
+             `temporarily_unavailable`; the request may be repeated",
+        )])
     }
 }
 
-/// The description of the 401 response of every staff endpoint.
-const STAFF_UNAUTHENTICATED: &str = "No staff session or platform credential, or one that ended, was revoked, or expired: `unauthenticated`";
+// What the 403 response of an operation states beside the scopes it needs.
 
-/// The refusal of a staff endpoint without a staff session or a platform
-/// credential, with the challenge of the credential, for an endpoint whose
-/// 403 response is its own.
-pub(crate) struct StaffUnauthenticatedProblem;
+/// No assignment covers the entry the path names.
+pub(crate) const ENTRY_NOT_ASSIGNED: &str = "no assignment of the staff member covers the entry, in an examination with rooms: `not_assigned`";
+/// No assignment covers an entry of the examination the path names.
+pub(crate) const EXAMINATION_NOT_ASSIGNED: &str = "no assignment of the staff member covers one of its entries, in an examination with rooms: `not_assigned`";
+/// The assignments do not cover the whole examination the path names.
+pub(crate) const ROOMS_NOT_ASSIGNED: &str = "no assignment of the staff member covers every room, in an examination with rooms: `not_assigned`";
+/// No assignment covers an entry of the candidate record the path names.
+pub(crate) const RECORD_NOT_ASSIGNED: &str = "every entry of the record is in an examination with rooms, and no assignment of the staff member covers one: `not_assigned`";
+/// The request is none of an administrator.
+pub(crate) const NO_ADMINISTRATOR: &str = "the request is no staff session of a staff member who holds the administrator role: `administrator_required`";
+/// The request is none of an administrator who confirmed who they are.
+pub(crate) const NO_CONFIRMED_ADMINISTRATOR: &str = "the request is no staff session of a staff member who holds the administrator role: `administrator_required`; or its staff member did not confirm who they are within the last 10 minutes: `confirmation_required`";
 
-impl IntoResponses for StaffUnauthenticatedProblem {
-    fn responses() -> BTreeMap<String, RefOr<DescribedResponse>> {
-        BTreeMap::from([unauthenticated(STAFF_UNAUTHENTICATED)])
-    }
-}
-
-/// What the 403 response of a staff endpoint that changes something adds to
-/// the description of one that reads.
-const CROSS_ORIGIN: &str = "; or the request comes from another origin than the assessment platform's: `cross_origin_request`";
-
-/// Defines, for what a staff endpoint needs of its actor, the responses of a
-/// request that lacks it: not authenticated, or refused as described.
-macro_rules! staff_problems {
-    ($($name:ident: $refusal:literal $(, $changing:ident)?;)+) => {$(
-        #[doc = concat!("The responses of a request refused: ", $refusal)]
-        pub(crate) struct $name;
-
-        impl IntoResponses for $name {
-            fn responses() -> BTreeMap<String, RefOr<DescribedResponse>> {
-                let refusal = [$refusal $(, staff_problems!(@$changing))?].concat();
-                BTreeMap::from([
-                    unauthenticated(STAFF_UNAUTHENTICATED),
-                    described(StatusCode::FORBIDDEN, &refusal),
-                ])
+/// Adds to each operation of `description` the problems that follow from
+/// what it takes, as [`describe_request_problems`] does, and from the
+/// secrets of its security requirements: 401, that it has none that is
+/// valid, and 403, that the secret lacks a scope, that a request that
+/// changes something comes from another origin, that a candidate's browser
+/// is not the one the examination asks for, and, of one that asks the
+/// kernel, that the organisation is suspended. Each that takes anything
+/// reads the database, and so answers 500 and 503.
+pub(crate) fn describe_problems(description: &mut OpenApi) {
+    describe_request_problems(description);
+    for (method, operation) in operations_mut(description) {
+        let secrets = Secrets::of(operation);
+        let takes_nothing = operation.security.is_none()
+            && operation.parameters.is_none()
+            && operation.request_body.is_none();
+        let responses = &mut operation.responses.responses;
+        if !takes_nothing {
+            for (status, response) in [
+                described(
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "The assessment platform failed; the request may be repeated: `internal_error`",
+                ),
+                described(
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    "The database did not answer in time; the request may be repeated: `temporarily_unavailable`",
+                ),
+            ] {
+                responses.entry(status).or_insert(response);
             }
         }
-    )+};
-    (@changing) => {
-        CROSS_ORIGIN
-    };
-}
-
-staff_problems! {
-    AdmissionWriteChangeProblems: "The staff session or the platform credential lacks `admission:write`: `missing_scope`", changing;
-    AuditReadProblems: "The staff session or the platform credential lacks `audit:read`: `missing_scope`";
-    CandidatesReadProblems: "The staff session or the platform credential lacks `candidates:read`: `missing_scope`";
-    CandidatesWriteChangeProblems: "The staff session or the platform credential lacks `candidates:write`: `missing_scope`", changing;
-    ContentReadProblems: "The staff session or the platform credential lacks `content:read`: `missing_scope`";
-    ContentReadChangeProblems: "The staff session or the platform credential lacks `content:read`: `missing_scope`", changing;
-    PreviewStartProblems: "The staff session or the platform credential lacks `content:read`, or, to preview a question, `content:write`: `missing_scope`", changing;
-    ContentWriteChangeProblems: "The staff session or the platform credential lacks `content:write`: `missing_scope`", changing;
-    EventsReadProblems: "The staff session or the platform credential lacks `events:read`: `missing_scope`";
-    ExaminationsReadProblems: "The staff session or the platform credential lacks `examinations:read`: `missing_scope`";
-    ExaminationsWriteProblems: "The staff session or the platform credential lacks `examinations:write`: `missing_scope`";
-    TestsReadProblems: "The staff session or the platform credential lacks both `examinations:write` and `content:read`: `missing_scope`";
-    ExaminationCreateProblems: "The staff session or the platform credential lacks `examinations:write`; or, to release results `at_completion` where an invigilator admits, or where candidates read the solutions and `content:read` is lacking too, or to set `candidates_may_cancel` or `score_reports` to true, or `score_board`, `results:release`; or, to state cohort scores or list linking items, `content:read`: `missing_scope`", changing;
-    ExaminationSettingsChangeProblems: "The staff session or the platform credential lacks `examinations:write`; or, to release results `at_completion` where an invigilator admits, or where candidates read the solutions and `content:read` is lacking too, or to set `candidates_may_cancel` or `score_reports` to true, or `score_board`, `results:release`; or, to state cohort scores or list linking items, `content:read`: `missing_scope`; or, in an examination with rooms, no assignment of the staff member covers every room: `not_assigned`", changing;
-    InvigilationReadProblems: "The staff session or the platform credential lacks `invigilation:read`: `missing_scope`";
-    InvigilationWriteChangeProblems: "The staff session or the platform credential lacks `invigilation:write`: `missing_scope`", changing;
-    MarksReadProblems: "The staff session or the platform credential lacks `marks:read`: `missing_scope`";
-    MarksWriteProblems: "The staff session or the platform credential lacks `marks:write`: `missing_scope`";
-    MarksWriteChangeProblems: "The staff session or the platform credential lacks `marks:write`: `missing_scope`", changing;
-    RecordsDeleteChangeProblems: "The staff session or the platform credential lacks `records:delete`: `missing_scope`", changing;
-    ResultsReadProblems: "The staff session or the platform credential lacks `results:read`: `missing_scope`";
-    ResultsReleaseChangeProblems: "The staff session or the platform credential lacks `results:release`: `missing_scope`", changing;
-    ResultsWriteChangeProblems: "The staff session or the platform credential lacks `results:write`: `missing_scope`", changing;
-    ExaminationsWriteWholeChangeProblems: "The staff session or the platform credential lacks `examinations:write`: `missing_scope`; or, in an examination with rooms, no assignment of the staff member covers every room: `not_assigned`", changing;
-    AdmissionWriteAssignedProblems: "The staff session or the platform credential lacks `admission:write`: `missing_scope`; or, in an examination with rooms, no assignment of the staff member covers the entry: `not_assigned`";
-    AdmissionWriteAssignedChangeProblems: "The staff session or the platform credential lacks `admission:write`: `missing_scope`; or, in an examination with rooms, no assignment of the staff member covers the entry: `not_assigned`", changing;
-    CandidatesReadAssignedProblems: "The staff session or the platform credential lacks `candidates:read`: `missing_scope`; or every entry of the record is in an examination with rooms, and no assignment of the staff member covers one: `not_assigned`";
-    CandidatesWriteAssignedChangeProblems: "The staff session or the platform credential lacks `candidates:write`: `missing_scope`; or every entry of the record is in an examination with rooms, and no assignment of the staff member covers one: `not_assigned`", changing;
-    ExaminationsReadAssignedProblems: "The staff session or the platform credential lacks `examinations:read`: `missing_scope`; or, in an examination with rooms, no assignment of the staff member covers the entry: `not_assigned`";
-    ExaminationsWriteAssignedChangeProblems: "The staff session or the platform credential lacks `examinations:write`: `missing_scope`; or, in an examination with rooms, no assignment of the staff member covers the entry: `not_assigned`", changing;
-    InvigilationReadAssignedProblems: "The staff session or the platform credential lacks `invigilation:read`: `missing_scope`; or, in an examination with rooms, no assignment of the staff member covers the entry: `not_assigned`";
-    InvigilationWriteAssignedChangeProblems: "The staff session or the platform credential lacks `invigilation:write`: `missing_scope`; or, in an examination with rooms, no assignment of the staff member covers the entry: `not_assigned`", changing;
-    InvigilationReadExaminationProblems: "The staff session or the platform credential lacks `invigilation:read`: `missing_scope`; or, in an examination with rooms, no assignment of the staff member covers one of its entries: `not_assigned`";
-    InvigilationWriteExaminationProblems: "The staff session or the platform credential lacks `invigilation:write`: `missing_scope`; or, in an examination with rooms, no assignment of the staff member covers one of its entries: `not_assigned`";
-    SignatureProblems: "The staff session or the platform credential lacks `invigilation:write`: `missing_scope`; the request is a platform credential's: `staff_member_required`; or, in an examination with rooms, no assignment of the staff member covers one of its entries: `not_assigned`", changing;
-    CoordinationWriteChangeProblems: "The staff session or the platform credential lacks `coordination:write`: `missing_scope`; or, in an examination with rooms, no assignment of the staff member covers one of its entries: `not_assigned`", changing;
-    AdministratorProblems: "The request is no staff session of a staff member who holds the administrator role: `administrator_required`";
-    AdministratorChangeProblems: "The request is no staff session of a staff member who holds the administrator role: `administrator_required`", changing;
-    ConfirmedChangeProblems: "The request is no staff session of a staff member who holds the administrator role: `administrator_required`; or its staff member did not confirm who they are within the last 10 minutes: `confirmation_required`", changing;
-}
-
-/// The refusals of a body that is too long, or is not JSON.
-pub(crate) struct JsonProblems;
-
-impl IntoResponses for JsonProblems {
-    fn responses() -> BTreeMap<String, RefOr<DescribedResponse>> {
-        BTreeMap::from([
-            described(
-                StatusCode::PAYLOAD_TOO_LARGE,
-                "The body is longer than the endpoint accepts: `body_too_large`",
-            ),
-            described(
-                StatusCode::UNSUPPORTED_MEDIA_TYPE,
-                "The body is not `application/json`: `unsupported_media_type`",
-            ),
-        ])
+        let stated = |status: &str| match responses.get(status) {
+            Some(RefOr::T(response)) => Some(response.description.as_str()),
+            _ => None,
+        };
+        let asks_the_kernel =
+            stated("503").is_some_and(|stated| stated.contains("`kernel_unavailable`"));
+        let refused = secrets.refusals(stated("403"), &method, asks_the_kernel);
+        let unauthenticated = secrets.unauthenticated(&refused);
+        if !refused.is_empty() {
+            responses.extend([described(StatusCode::FORBIDDEN, &refused)]);
+        }
+        if let Some((status, response)) = unauthenticated {
+            responses.entry(status).or_insert(response);
+        }
     }
 }
 
-/// The refusal of an endpoint that takes a staff session alone, with the
-/// challenge of its cookie.
-pub(crate) struct StaffSessionProblems;
+/// The secrets an operation takes: the scopes that each alternative of its
+/// security requirements asks of each.
+struct Secrets(Vec<BTreeMap<String, Vec<String>>>);
 
-impl IntoResponses for StaffSessionProblems {
-    fn responses() -> BTreeMap<String, RefOr<DescribedResponse>> {
-        BTreeMap::from([challenged(
-            StatusCode::UNAUTHORIZED,
-            "No staff session, or one that ended: `unauthenticated`",
-            "The challenge `Cookie realm=\"staff_session\"`; no scheme is registered for a cookie",
-        )])
+impl Secrets {
+    /// Those of `operation`.
+    fn of(operation: &Operation) -> Self {
+        let requirements =
+            serde_json::to_value(operation.security.iter().flatten().collect::<Vec<_>>());
+        Self(
+            requirements
+                .and_then(serde_json::from_value)
+                .expect("a security requirement is an object of scopes by scheme"),
+        )
     }
-}
 
-/// The refusal of an endpoint that takes a sign-in link, with its challenge.
-pub(crate) struct SignInLinkProblems;
-
-impl IntoResponses for SignInLinkProblems {
-    fn responses() -> BTreeMap<String, RefOr<DescribedResponse>> {
-        BTreeMap::from([unauthenticated(
-            "No sign-in link, or one that expired or was used up: `unauthenticated`",
-        )])
+    /// The scopes each alternative asks of the secret `scheme`, for each
+    /// alternative that takes it.
+    fn scopes<'a>(&'a self, scheme: &'a str) -> impl Iterator<Item = &'a [String]> {
+        self.0
+            .iter()
+            .filter_map(move |requirement| requirement.get(scheme).map(Vec::as_slice))
     }
-}
 
-/// The refusals of an endpoint that takes an entry token: without one, with
-/// its challenge, and from another browser than the examination asks for.
-pub(crate) struct EntryTokenProblems;
-
-impl IntoResponses for EntryTokenProblems {
-    fn responses() -> BTreeMap<String, RefOr<DescribedResponse>> {
-        BTreeMap::from([
-            unauthenticated("No entry token, or one that expired or was ended: `unauthenticated`"),
-            described(
-                StatusCode::FORBIDDEN,
-                "The examination is taken in Safe Exam Browser, and the request came from another browser while the entry waits or its attempt is open, which suspends the attempt: `safe_exam_browser_required`",
-            ),
-        ])
+    /// Whether the operation takes the secret `scheme`.
+    fn take(&self, scheme: &str) -> bool {
+        self.scopes(scheme).next().is_some()
     }
-}
 
-/// The refusals of a change by merge patch: a body that is too long or of
-/// another media type, and a change without `If-Match`, or of a resource
-/// changed since it was read.
-pub(crate) struct MergePatchProblems;
+    /// The words of the 403 response of an operation that states `stated`
+    /// for it, is requested by `method`, and asks the kernel where
+    /// `asks_the_kernel` holds; none for one that refuses nobody so.
+    fn refusals(&self, stated: Option<&str>, method: &Method, asks_the_kernel: bool) -> String {
+        let mut refusals: Vec<String> = Vec::new();
+        let states_scopes = stated.is_some_and(|stated| stated.contains("`missing_scope`"));
+        let alternatives: Vec<String> = self
+            .scopes("staff_session")
+            .filter(|scopes| !scopes.is_empty())
+            .map(|scopes| format!("`{}`", scopes.join("` or `")))
+            .collect();
+        if !alternatives.is_empty() && !states_scopes {
+            let both = if alternatives.len() > 1 { "both " } else { "" };
+            refusals.push(format!(
+                "the staff session or the platform credential lacks {both}{}: `missing_scope`",
+                alternatives.join(" and ")
+            ));
+        }
+        refusals.extend(stated.map(str::to_owned));
+        if self.take("entry_token") && stated.is_none() {
+            refusals.push(
+                "the examination is taken in Safe Exam Browser, and the request came from another browser while \
+                 the entry waits or its attempt is open, which suspends the attempt: `safe_exam_browser_required`"
+                    .to_owned(),
+            );
+        }
+        if self.take("staff_session") && *method != Method::GET {
+            refusals.push(
+                "the request comes from another origin than the assessment platform's: `cross_origin_request`"
+                    .to_owned(),
+            );
+        }
+        if asks_the_kernel {
+            refusals.push(
+                "the operator has suspended the organisation: `organization_suspended`".to_owned(),
+            );
+        }
+        let mut words = refusals.join("; or ");
+        if let Some(first) = words.get_mut(..1) {
+            first.make_ascii_uppercase();
+        }
+        words
+    }
 
-impl IntoResponses for MergePatchProblems {
-    fn responses() -> BTreeMap<String, RefOr<DescribedResponse>> {
-        BTreeMap::from([
-            described(
-                StatusCode::PRECONDITION_FAILED,
-                "The resource was changed since it was read, as `If-Match` names it: `precondition_failed`",
-            ),
-            described(
-                StatusCode::PAYLOAD_TOO_LARGE,
-                "The body is longer than the endpoint accepts: `body_too_large`",
-            ),
-            not_a_merge_patch(),
-            described(
-                StatusCode::PRECONDITION_REQUIRED,
-                "The request has no `If-Match`: `precondition_required`",
-            ),
-        ])
+    /// The 401 response of an operation whose 403 response says `refused`,
+    /// where it takes a secret.
+    fn unauthenticated(&self, refused: &str) -> Option<(String, RefOr<DescribedResponse>)> {
+        let scoped = self
+            .scopes("staff_session")
+            .any(|scopes| !scopes.is_empty());
+        if scoped || refused.contains("`administrator_required`") {
+            Some(unauthenticated(
+                "No staff session or platform credential, or one that ended, was revoked, or expired: \
+                 `unauthenticated`",
+            ))
+        } else if self.take("staff_session") {
+            Some(challenged(
+                StatusCode::UNAUTHORIZED,
+                "No staff session, or one that ended: `unauthenticated`",
+                "The challenge `Cookie realm=\"staff_session\"`; no scheme is registered for a cookie",
+            ))
+        } else if self.take("sign_in_link") {
+            Some(unauthenticated(
+                "No sign-in link, or one that expired or was used up: `unauthenticated`",
+            ))
+        } else if self.take("entry_token") {
+            Some(unauthenticated(
+                "No entry token, or one that expired or was ended: `unauthenticated`",
+            ))
+        } else {
+            None
+        }
     }
 }

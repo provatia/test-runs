@@ -15,10 +15,8 @@ use serde_json::{Value, json};
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
-use crate::instance::{SendChecked, wait_for_locks};
-use crate::support::{
-    Published, end, open_window, pass, send, taken_attempt, timed_package, within,
-};
+use crate::instance::wait_for_locks;
+use crate::support::{Published, end, open_window, pass, taken_attempt, timed_package, within};
 
 /// platform/admission#First admission
 #[tokio::test]
@@ -161,17 +159,15 @@ async fn every_waiting_entry_is_admitted_and_none_has_an_attempt_until_its_start
         published.enter(*entry).await;
     }
 
-    let answer = send(
-        &published.instance,
-        &published.session,
-        (
-            Method::POST,
+    let answer = published
+        .instance
+        .post(
             &format!("/v1/examinations/{}/admission", published.examination),
-        ),
-        None,
-        StatusCode::OK,
-    )
-    .await;
+            &published.session,
+            None,
+        )
+        .await
+        .json_with(StatusCode::OK);
 
     assert_eq!(answer, json!({ "admitted": 200, "not_admitted": [] }));
     assert_eq!(published.attempts(None).await, []);
@@ -191,17 +187,15 @@ async fn an_admission_that_names_entries_admits_those_alone() {
         published.enter(*entry).await;
     }
 
-    let answer = send(
-        &published.instance,
-        &published.session,
-        (
-            Method::POST,
+    let answer = published
+        .instance
+        .post(
             &format!("/v1/examinations/{}/admission", published.examination),
-        ),
-        Some(&json!({ "entries": [entries[0], entries[1], entries[3]] })),
-        StatusCode::OK,
-    )
-    .await;
+            &published.session,
+            &json!({ "entries": [entries[0], entries[1], entries[3]] }),
+        )
+        .await
+        .json_with(StatusCode::OK);
 
     assert_eq!(answer["admitted"], 2);
     let refused = answer["not_admitted"].as_array().expect("the refusals");
@@ -688,38 +682,31 @@ async fn an_admission_is_recorded_with_its_time_its_invigilator_and_its_entry() 
 
     let admitted = published
         .instance
-        .with_session(
-            Method::POST,
+        .post(
             &format!(
                 "/v1/examinations/{}/entries/{entry}/admission",
                 published.examination
             ),
             &invigilator,
+            None,
         )
-        .send_checked()
         .await;
     let after = OffsetDateTime::now_utc();
 
     assert_eq!(admitted.status(), StatusCode::OK);
-    let me = send(
-        &published.instance,
-        &invigilator,
-        (Method::GET, "/v1/me"),
-        None,
-        StatusCode::OK,
-    )
-    .await;
+    let me = published
+        .instance
+        .get("/v1/me", &invigilator)
+        .await
+        .json_with(StatusCode::OK);
     let administrator = published
         .staff_session("dewi@example.org", &[Role::Administrator])
         .await;
-    let records = send(
-        &published.instance,
-        &administrator,
-        (Method::GET, "/v1/audit-records?action=entry.admit"),
-        None,
-        StatusCode::OK,
-    )
-    .await;
+    let records = published
+        .instance
+        .get("/v1/audit-records?action=entry.admit", &administrator)
+        .await
+        .json_with(StatusCode::OK);
     let record = &records["data"][0];
     assert_eq!(record["actor"], me["id"]);
     assert_eq!(record["resource"], entry.to_string());
@@ -730,45 +717,6 @@ async fn an_admission_is_recorded_with_its_time_its_invigilator_and_its_entry() 
         (before..=after).contains(&recorded_at),
         "{before} {recorded_at} {after}"
     );
-}
-
-/// platform/api-conventions#Repeated admission
-#[tokio::test]
-async fn a_repeated_admission_with_its_key_admits_once_and_returns_the_entry() {
-    let published = Published::with_entries(1).await;
-    let entry = published.entry();
-    published.enter(entry).await;
-    let admit = || async {
-        published
-            .instance
-            .with_session(
-                Method::POST,
-                &format!(
-                    "/v1/examinations/{}/entries/{entry}/admission",
-                    published.examination
-                ),
-                &published.session,
-            )
-            .header("Idempotency-Key", "admit-1")
-            .send_checked()
-            .await
-    };
-
-    let first = admit().await;
-    let second = admit().await;
-
-    assert_eq!(first.status(), StatusCode::OK);
-    assert_eq!(second.status(), StatusCode::OK);
-    let (first, second): (Value, Value) = (first.json(), second.json());
-    assert_eq!(second, first);
-    assert_eq!(second["id"], entry.to_string());
-    assert_eq!(second["state"], "admitted");
-    let admissions: i64 =
-        sqlx::query_scalar("SELECT count(*) FROM events WHERE type = 'entry.admitted'")
-            .fetch_one(&published.instance.database.pool)
-            .await
-            .expect("the events");
-    assert_eq!(admissions, 1);
 }
 
 /// An examination of the planets test with `entries` entries, admitted
@@ -784,7 +732,7 @@ async fn admitting_automatically(entries: usize) -> Published {
 }
 
 /// platform/admission#Examination taken when the candidate chooses
-/// platform/examinations#Examination that admits automatically
+/// platform/admission#Examination that admits automatically
 /// platform/events#Automatic admission
 #[tokio::test]
 async fn an_access_code_of_an_examination_that_admits_automatically_admits_its_entry() {

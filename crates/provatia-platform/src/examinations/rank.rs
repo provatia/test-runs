@@ -1,8 +1,8 @@
-//! The rank an examination states (`specs/platform/examinations` "Rank of
-//! an examination"): the outcomes its entries are ranked by, in order,
-//! whether its candidates read their rank, and the cut it may state ("Cut
-//! of a rank"); read from a request, checked against the test the
-//! examination offers, and kept with the examination as the API writes it.
+//! The rank an examination states (`specs/platform/ranks` "Rank of an
+//! examination"): the outcomes its entries are ranked by, in order, whether
+//! its candidates read their rank, and the cut it may state ("Cut of a rank");
+//! read from a request, checked against the test the examination offers, and
+//! kept with the examination as the API writes it.
 
 use provatia_api::{InvalidField, Members, RequestError, json_pointer, member};
 use provatia_kernel_client::{BaseType, Cardinality, ContentDescription, TestId};
@@ -15,10 +15,9 @@ use super::held;
 use crate::api::problem::ApiError;
 use crate::id::OrganizationId;
 use crate::state::ApiState;
-use crate::text::bounded;
 
 /// The member that holds an examination's rank.
-pub(crate) const RANK: &str = "rank";
+const RANK: &str = "rank";
 
 /// The outcomes a rank compares at most.
 const MAX_RANK_OUTCOMES: usize = 5;
@@ -35,50 +34,49 @@ const MAX_CUT_LABEL_CHARACTERS: usize = 200;
 /// How an examination ranks its entries, as the API writes it and the
 /// database holds it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-pub struct Rank {
+pub(crate) struct Rank {
     /// The test outcomes of single cardinality and base type `integer` or
     /// `float` that the test version declares, 1 to 5, in the order they
     /// are compared, each later one breaking the ties of those before.
     #[schema(value_type = Vec<String>, min_items = 1, max_items = 5, min_length = 1, max_length = 1024)]
-    pub outcomes: Vec<Identifier>,
+    pub(crate) outcomes: Vec<Identifier>,
     /// Whether its candidates read their rank, from the close; false where
     /// they read `nothing`.
-    pub shown_to_candidates: bool,
+    pub(crate) shown_to_candidates: bool,
     /// The cut that passes a multiple of the places to the next stage, if
     /// the rank states one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schema(required = false, nullable = false)]
-    pub cut: Option<Cut>,
+    pub(crate) cut: Option<Cut>,
 }
 
-/// The cut of a rank (`specs/platform/results` "Cut by rank"): an entry is
-/// within it when fewer eligible entries rank above it than the places
-/// times the multiple, rounded down.
+/// The cut of a rank (`specs/platform/ranks` "Cut by rank"): an entry is
+/// within it when fewer eligible entries rank above it than the places times
+/// the multiple, rounded down.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-pub struct Cut {
+pub(crate) struct Cut {
     /// The places of the stage, from 1 to 1,000,000.
     #[schema(minimum = 1, maximum = 1_000_000)]
-    pub places: u32,
+    pub(crate) places: u32,
     /// The multiple of the places that passes, from 1 to 100 with at most 2
     /// decimals.
     #[schema(value_type = f64, minimum = 1, maximum = 100, multiple_of = 0.01)]
-    pub multiple: Multiple,
+    pub(crate) multiple: Multiple,
     /// The rule of the testing programme the cut applies, 1 to 200
     /// characters, none a control character.
     #[schema(min_length = 1, max_length = 200)]
-    pub label: String,
+    pub(crate) label: String,
     /// A test outcome of single cardinality and base type `boolean` that a
     /// result holds true to be within the cut.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schema(value_type = Option<String>, required = false, nullable = false, min_length = 1, max_length = 1024)]
-    pub eligible: Option<Identifier>,
+    pub(crate) eligible: Option<Identifier>,
 }
 
 impl Cut {
     /// How many eligible entries may rank above an entry within the cut:
     /// the places times the multiple, rounded down.
-    #[must_use]
-    pub fn bound(&self) -> u64 {
+    pub(crate) fn bound(&self) -> u64 {
         u64::from(self.places) * u64::from(self.multiple.hundredths) / 100
     }
 }
@@ -86,15 +84,14 @@ impl Cut {
 /// A multiple of a cut's places, held in hundredths so that it is exact,
 /// and written as a number.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Multiple {
+pub(crate) struct Multiple {
     hundredths: u32,
 }
 
 impl Multiple {
     /// The multiple `value`, when it is from 1 to 100 with at most 2
     /// decimals.
-    #[must_use]
-    pub fn of(value: f64) -> Option<Self> {
+    pub(crate) fn of(value: f64) -> Option<Self> {
         let scaled = value * 100.0;
         let hundredths = scaled.round();
         ((scaled - hundredths).abs() < 1e-6
@@ -118,15 +115,6 @@ impl<'de> Deserialize<'de> for Multiple {
         let value = f64::deserialize(deserializer)?;
         Self::of(value).ok_or_else(|| serde::de::Error::custom("a multiple from 1 to 100"))
     }
-}
-
-/// A change of an examination's rank.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum RankChange {
-    /// The rank it states from now on.
-    To(Rank),
-    /// It ranks no entry.
-    Removed,
 }
 
 /// The rank the member `rank` of `members` states, when it is present;
@@ -183,27 +171,16 @@ pub(crate) fn read(members: &mut Members<ApiError>) -> Option<Rank> {
 /// Reads the label of a cut: text of one line, which the database holds
 /// in JSON, which takes no U+0000.
 fn label(value: &Value) -> Result<String, String> {
-    bounded(&member::string(value)?, MAX_CUT_LABEL_CHARACTERS).map_err(|error| error.to_string())
+    member::line(value, MAX_CUT_LABEL_CHARACTERS)
 }
 
 /// The change of the member `rank` of a merge patch `members`, when it is
 /// present: `null` removes the rank.
-pub(crate) fn read_change(members: &mut Members<ApiError>) -> Option<RankChange> {
+pub(crate) fn read_change(members: &mut Members<ApiError>) -> Option<member::Change<Rank>> {
     if members.optional(RANK, |value| Ok(value.is_null())) == Some(true) {
-        return Some(RankChange::Removed);
+        return Some(member::Change::Removed);
     }
-    read(members).map(RankChange::To)
-}
-
-/// The rank `value`, as the database holds it.
-///
-/// # Panics
-///
-/// Panics if `value` holds no rank, which only the settings of an
-/// examination write.
-#[must_use]
-pub fn from_database(value: Option<Value>) -> Option<Rank> {
-    value.map(|value| serde_json::from_value(value).expect("the database holds a rank"))
+    read(members).map(member::Change::To)
 }
 
 /// Checks `rank` against the version `version` of `test`, of the tenant of
@@ -291,12 +268,8 @@ mod tests {
     #[test]
     fn a_rank_is_kept_as_the_api_writes_it() {
         let written = json!({ "outcomes": ["SCORE", "TKP"], "shown_to_candidates": true });
-        let rank = from_database(Some(written.clone()));
-        assert_eq!(
-            rank.as_ref().map(|rank| rank.outcomes.len()),
-            Some(2),
-            "{rank:?}"
-        );
+        let rank: Rank = serde_json::from_value(written.clone()).expect("a rank");
+        assert_eq!(rank.outcomes.len(), 2, "{rank:?}");
         assert_eq!(serde_json::to_value(&rank).expect("JSON"), written);
     }
 
@@ -307,13 +280,8 @@ mod tests {
             "shown_to_candidates": true,
             "cut": { "places": 7, "multiple": 1.5, "label": "1.5 × kebutuhan", "eligible": "LULUS" },
         });
-        let rank = from_database(Some(written.clone()));
-        assert_eq!(
-            rank.as_ref()
-                .and_then(|rank| rank.cut.as_ref())
-                .map(Cut::bound),
-            Some(10)
-        );
+        let rank: Rank = serde_json::from_value(written.clone()).expect("a rank");
+        assert_eq!(rank.cut.as_ref().map(Cut::bound), Some(10));
         assert_eq!(serde_json::to_value(&rank).expect("JSON"), written);
     }
 
@@ -334,7 +302,7 @@ mod tests {
         }
     }
 
-    /// platform/results#Multiple that leaves a fraction
+    /// platform/ranks#Multiple that leaves a fraction
     #[test]
     fn a_multiple_of_hundredths_is_exact_and_one_of_thousandths_is_none() {
         assert_eq!(

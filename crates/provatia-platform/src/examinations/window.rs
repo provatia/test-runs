@@ -2,20 +2,24 @@
 //! when no attempt starts, and when the kernel completes every attempt still
 //! open.
 
+use serde::Serialize;
 use thiserror::Error;
 use time::OffsetDateTime;
 
 /// The times of an examination: from `opens_at` an access code is
 /// accepted, after `closes_at` no attempt starts, and at `ends_at`, when
 /// it has one, the kernel completes every attempt still open.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, sqlx::FromRow)]
 #[expect(
     clippy::struct_field_names,
     reason = "each time is named as the API and the column name it"
 )]
 pub struct Window {
+    #[serde(with = "time::serde::rfc3339")]
     opens_at: OffsetDateTime,
+    #[serde(with = "time::serde::rfc3339")]
     closes_at: OffsetDateTime,
+    #[serde(with = "time::serde::rfc3339::option")]
     ends_at: Option<OffsetDateTime>,
 }
 
@@ -45,20 +49,17 @@ impl Window {
     }
 
     /// When an access code is first accepted.
-    #[must_use]
-    pub const fn opens_at(self) -> OffsetDateTime {
+    pub(crate) const fn opens_at(self) -> OffsetDateTime {
         self.opens_at
     }
 
     /// When the last attempt may start.
-    #[must_use]
-    pub const fn closes_at(self) -> OffsetDateTime {
+    pub(crate) const fn closes_at(self) -> OffsetDateTime {
         self.closes_at
     }
 
     /// When the kernel completes every attempt still open, if ever.
-    #[must_use]
-    pub const fn ends_at(self) -> Option<OffsetDateTime> {
+    pub(crate) const fn ends_at(self) -> Option<OffsetDateTime> {
         self.ends_at
     }
 }

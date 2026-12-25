@@ -493,16 +493,18 @@ async fn records_of_a_room(others: i64) -> (Vec<Value>, u64) {
     }
     // An examination of no entry, which she is assigned to whole.
     let resit = instance
-        .with_session(Method::POST, "/v1/examinations", &administrator)
-        .json(&json!({
-            "title": "Planets, resit",
-            "test": "tst_01m92px12yf8qvgv88322cfnjs",
-            "test_version": 1,
-            "opens_at": "2047-01-11T08:00:00Z",
-            "closes_at": "2047-01-11T10:00:00Z",
-            "attempt_limit": 1,
-        }))
-        .send_checked()
+        .post(
+            "/v1/examinations",
+            &administrator,
+            &json!({
+                "title": "Planets, resit",
+                "test": "tst_01m92px12yf8qvgv88322cfnjs",
+                "test_version": 1,
+                "opens_at": "2047-01-11T08:00:00Z",
+                "closes_at": "2047-01-11T10:00:00Z",
+                "attempt_limit": 1,
+            }),
+        )
         .await
         .json::<Value>()["id"]
         .clone();
@@ -562,7 +564,7 @@ async fn records_of_a_room(others: i64) -> (Vec<Value>, u64) {
     (listed, read)
 }
 
-/// platform/access#Candidate records of another room
+/// platform/assignments#Candidate records of another room
 #[tokio::test]
 async fn a_page_of_candidate_records_within_assignments_reads_no_record_of_another_room() {
     let (fewer, read_of_fewer) = records_of_a_room(2_000).await;

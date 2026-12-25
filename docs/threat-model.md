@@ -32,8 +32,8 @@ A candidate learns a correct response, a scoring rule, or another delivery's con
 | An answer during the attempt carries the explanation of a question | `specs/kernel/review` "Explanation of each question" |
 | A candidate in a later part reads the feedback of a part that submits simultaneously | `specs/kernel/review` "No feedback of a part that submits simultaneously" |
 | A credential that may not change deliveries gives an attempt the solutions | `specs/kernel/access` "Write scopes" |
-| A candidate still answering learns the solutions from one who has finished | `specs/platform/results` "Solutions after the close" |
-| A candidate still answering reads the solutions given to one who has finished | `specs/platform/results` "Solutions at completion" |
+| A candidate still answering learns the solutions from one who has finished | `specs/platform/results-release` "Solutions after the close" |
+| A candidate still answering reads the solutions given to one who has finished | `specs/platform/results-release` "Solutions at completion" |
 | An asset URL of one delivery loads the assets of another | `specs/kernel/candidate-session` "Asset access for candidates" |
 
 ## Client manipulation
@@ -48,9 +48,9 @@ A candidate changes their time or their outcomes from the device the attempt run
 | A change from a stale browser tab overwrites a newer response | `specs/kernel/candidate-session` "Stale candidate writes are refused" |
 | An item is submitted again after its attempts are exhausted | `specs/kernel/candidate-session` "Submitting an item" |
 | A portable custom interaction's state fills the kernel's storage | `specs/kernel/candidate-session` "Interaction state size" |
-| Whoever knows the issuer of a learning platform registered with the LTI tool fills the tool's database with logins that name long storage frames, 6.9 GB for each learning platform | `specs/lti/tool` "Name of a storage frame" |
+| Whoever knows the issuer of a learning platform registered with the LTI tool fills the tool's database with logins that name long storage frames, 6.9 GB for each learning platform | `specs/lti/messages` "Name of a storage frame" |
 | A candidate session token reaches another attempt | `specs/kernel/access` "Candidate session tokens" |
-| A learner reads the titles of the tests, or opens a delivery that shows the correct responses, in the picker of the LTI tool | `specs/lti/tool` "Deep linking request of a learner" |
+| A learner reads the titles of the tests, or opens a delivery that shows the correct responses, in the picker of the LTI tool | `specs/lti/deep-linking` "Deep linking request of a learner" |
 | A candidate session token reaches a management endpoint | `specs/kernel/access` "Candidate session tokens" |
 | A candidate session token taken from a device stays usable after the examination day | `specs/kernel/access` "Candidate session token lifetime" |
 | A candidate session token copied to a second browser continues the attempt beside the browser a client admitted | `specs/kernel/attempts` "Issuing candidate session tokens" |
@@ -95,12 +95,12 @@ One tenant reads, changes, or learns of another tenant's data, or a credential a
 | An instance that missed the notification of a suspension keeps serving the tenant | `specs/kernel/access` "Tenant suspension" |
 | An instance that cannot read the tenant directory keeps serving a tenant suspended meanwhile | `specs/kernel/access` "Suspensions unread" |
 | A tenant erasing a candidate erases another tenant's candidate of the same identifier | `specs/kernel/access` "Tenant isolation" |
-| A transaction of the LTI tool that does not name a registration reads a learning platform's data, the subject claims of its learners included | `specs/lti/tool` "Registration isolation" |
-| A table of the LTI tool lacks the row-level security that shows each registration its rows alone | `specs/lti/tool` "Registration isolation" |
-| The role of the LTI tool that finds a registration by its issuer, before a launch is validated, reads the registration's API credential | `specs/lti/tool` "Transactions before a registration is known" |
-| A copy of the LTI tool's database, as from a backup, gives a tenant's API credential or a private signing key | `specs/lti/tool` "Secrets the tool reads back" |
-| Who can write the LTI tool's database, without its key, makes a registration act with the API credential of another tenant | `specs/lti/tool` "Secrets the tool reads back" |
-| The key of a copy of the LTI tool's database, once known, opens the secrets for ever | `specs/lti/tool` "Replacement of the key" |
+| A transaction of the LTI tool that does not name a registration reads a learning platform's data, the subject claims of its learners included | `specs/lti/registrations` "Registration isolation" |
+| A table of the LTI tool lacks the row-level security that shows each registration its rows alone | `specs/lti/registrations` "Registration isolation" |
+| The role of the LTI tool that finds a registration by its issuer, before a launch is validated, reads the registration's API credential | `specs/lti/registrations` "Transactions before a registration is known" |
+| A copy of the LTI tool's database, as from a backup, gives a tenant's API credential or a private signing key | `specs/services/secrets` "Secrets a service reads back" |
+| Who can write the LTI tool's database, without its key, makes a registration act with the API credential of another tenant | `specs/services/secrets` "Key of the secrets" |
+| The key of a copy of the LTI tool's database, once known, opens the secrets for ever | `specs/services/secrets` "Replacement of the key" |
 | A client counts, from the gaps between the event positions it reads, the events of the other tenants on its database, which share the sequence a position is a number of | `specs/kernel/events` "Positions reveal no other tenant's activity" |
 
 ## Candidate files
@@ -122,7 +122,7 @@ A candidate erased at their institution's request stays identifiable from what t
 | Threat | Requirement |
 |---|---|
 | The kernel keeps the candidate identifier, a digest of it, the PNP document, an idempotency key, or a file of an erased candidate | `specs/kernel/attempts` "Completion of an erasure" |
-| The LTI tool keeps an erased candidate's attempts with the learner's subject claim, and their scores and score timestamps | `specs/lti/tool` "Erasure of a candidate's attempts" |
+| The LTI tool keeps an erased candidate's attempts with the learner's subject claim, and their scores and score timestamps | `specs/lti/personal-data` "Erasure of a candidate's attempts" |
 | The assessment platform keeps the name, the reference, the candidate identifier, or a mark's comment of an erased candidate | `specs/platform/candidates` "Completion of an erasure" |
 | The assessment platform keeps what an incident tells of an erased candidate | `specs/platform/candidates` "Erasure of a candidate record" |
 
@@ -182,7 +182,7 @@ A candidate's voice is recorded where they do not know it, by code other than th
 | A page of the candidate interface gives the microphone to a frame of another origin | `specs/platform/candidate-interface` "Microphone of the candidate pages" |
 | A page or its content films the candidate in Safe Exam Browser for Windows, which grants every request for the camera | `specs/platform/candidate-interface` "Microphone of the candidate pages" |
 | The recording interaction records before the candidate is told, or during the preparation | `specs/player/rendering` "Recorded spoken answer" |
-| A question, a response, or a result stays in the browser's cache of a shared computer | `specs/kernel/api-conventions` "Answers are neither run nor kept" |
+| A question, a response, or a result stays in the browser's cache of a shared computer | `specs/services/operations` "Answers a browser does not keep" |
 | A recording that a reload cut off stays on a shared computer for the next candidate | `specs/player/rendering` "Recording lost with the page" |
 | The recording of the device check on the start page leaves the browser, or stays on a shared computer for the next candidate | `specs/platform/candidate-interface` "Recording of the device check" |
 
@@ -192,34 +192,34 @@ Someone other than a staff member signs in as them or acts with their staff sess
 
 | Threat | Requirement |
 |---|---|
-| A staff member's password is guessed by repeated sign-ins | `specs/platform/staff` "Failed sign-ins" |
-| Guessing goes on, 40 guesses an hour, until it finds the password | `specs/platform/staff` "Failed sign-ins" |
-| A burst of sign-ins sent together has more guesses checked than a count allows before its refusal | `specs/platform/staff` "Failed sign-ins" |
-| Whoever holds a staff session guesses the password by changing it | `specs/platform/staff` "Failed password changes" |
-| A one-time password seen on the staff member's screen or on the way is replayed for a sign-in | `specs/platform/staff` "One-time password acceptance" |
-| A one-time password is replayed to change the password | `specs/platform/staff` "Changing a password" |
-| A script of a page, or another site, reads or receives the staff session cookie | `specs/platform/staff` "Staff session cookie" |
-| A stolen staff session cookie is used after the staff member has stopped working | `specs/platform/staff` "Staff sessions" |
-| A staff session left open on a shared computer stays usable once the next staff member has signed in there | `specs/platform/staff` "Staff sessions" |
-| A stolen staff session cookie stays usable once the staff member changes their password | `specs/platform/staff` "Changing a password" |
-| Whoever sits down at an administrator's unlocked screen makes a colleague an administrator, or takes over their address | `specs/platform/staff` "Confirming who one is" |
-| Whoever holds an administrator's staff session issues a platform credential that outlasts it | `specs/platform/staff` "Confirming who one is" |
-| Whoever took a staff session cookie waits until the staff member confirms who they are, and acts on it | `specs/platform/staff` "Cookie after a confirmation" |
-| A staff session forgotten on another computer stays usable until it expires | `specs/platform/staff` "One's own staff sessions" |
-| A staff member ends the staff session of a colleague | `specs/platform/staff` "One's own staff sessions" |
-| A sign-in checked against the password a change then replaced keeps its staff session | `specs/platform/staff` "Changing a password" |
-| A stolen device cookie authorises a request | `specs/platform/staff` "Device cookies" |
-| A stolen computer's device cookie gives its holder a count of failed sign-ins of their own | `specs/platform/staff` "Device cookies" |
-| A person on the network answers a staff member's browser over HTTP, as when the address is typed without `https`, and reads the password and the code typed into the sign-in page | `specs/platform/api-conventions` "HTTPS alone" |
-| A person on the network reads the access token and the scores that the LTI tool sends to a learning platform registered with an `http` address | `specs/lti/tool` "Endpoints over HTTPS" |
+| A staff member's password is guessed by repeated sign-ins | `specs/platform/sign-in` "Failed sign-ins" |
+| Guessing goes on, 40 guesses an hour, until it finds the password | `specs/platform/sign-in` "Failed sign-ins" |
+| A burst of sign-ins sent together has more guesses checked than a count allows before its refusal | `specs/platform/sign-in` "Failed sign-ins" |
+| Whoever holds a staff session guesses the password by changing it | `specs/platform/sign-in` "Failed password changes" |
+| A one-time password seen on the staff member's screen or on the way is replayed for a sign-in | `specs/platform/sign-in` "One-time password acceptance" |
+| A one-time password is replayed to change the password | `specs/platform/sign-in` "Changing a password" |
+| A script of a page, or another site, reads or receives the staff session cookie | `specs/platform/sign-in` "Staff session cookie" |
+| A stolen staff session cookie is used after the staff member has stopped working | `specs/platform/sign-in` "Staff sessions" |
+| A staff session left open on a shared computer stays usable once the next staff member has signed in there | `specs/platform/sign-in` "Staff sessions" |
+| A stolen staff session cookie stays usable once the staff member changes their password | `specs/platform/sign-in` "Changing a password" |
+| Whoever sits down at an administrator's unlocked screen makes a colleague an administrator, or takes over their address | `specs/platform/sign-in` "Confirming who one is" |
+| Whoever holds an administrator's staff session issues a platform credential that outlasts it | `specs/platform/sign-in` "Confirming who one is" |
+| Whoever took a staff session cookie waits until the staff member confirms who they are, and acts on it | `specs/platform/sign-in` "Cookie after a confirmation" |
+| A staff session forgotten on another computer stays usable until it expires | `specs/platform/sign-in` "One's own staff sessions" |
+| A staff member ends the staff session of a colleague | `specs/platform/sign-in` "One's own staff sessions" |
+| A sign-in checked against the password a change then replaced keeps its staff session | `specs/platform/sign-in` "Changing a password" |
+| A stolen device cookie authorises a request | `specs/platform/sign-in` "Device cookies" |
+| A stolen computer's device cookie gives its holder a count of failed sign-ins of their own | `specs/platform/sign-in` "Device cookies" |
+| A person on the network answers a staff member's browser over HTTP, as when the address is typed without `https`, and reads the password and the code typed into the sign-in page | `specs/services/operations` "HTTPS alone" |
+| A person on the network reads the access token and the scores that the LTI tool sends to a learning platform registered with an `http` address | `specs/lti/registrations` "Endpoints over HTTPS" |
 | A page of another site makes a signed-in staff member's browser change something | `specs/platform/api-conventions` "Requests with a staff session from another origin" |
-| Sign-ins failed by someone else keep a staff member out on the day of an examination | `specs/platform/staff` "Failed sign-ins" |
-| A sign-in's answer shows whether an email address is a staff member's | `specs/platform/staff` "Sign-in" |
-| Sign-ins sent faster than they are checked, whose senders need not wait, take an instance's memory and keep the staff out long after they end | `specs/platform/staff` "Sign-ins at once" |
+| Sign-ins failed by someone else keep a staff member out on the day of an examination | `specs/platform/sign-in` "Failed sign-ins" |
+| A sign-in's answer shows whether an email address is a staff member's | `specs/platform/sign-in` "Sign-in" |
+| Sign-ins sent faster than they are checked, whose senders need not wait, take an instance's memory and keep the staff out long after they end | `specs/platform/sign-in` "Sign-ins at once" |
 | One address sends sign-ins without end, which take the turns of the staff of every organisation | `specs/platform/operations` "Password requests of one address" |
-| A refused sign-in's answer shows that someone is guessing a staff member's password | `specs/platform/staff` "Failed sign-ins" |
-| The time of a refused sign-in shows which email addresses are staff members' | `specs/platform/staff` "Delay of a refused sign-in" |
-| A link, a password, a code, a secret, or a device cookie of a staff member is kept in a log record, a record, an event, or another answer than the one that discloses it | `specs/platform/staff` "Secrets of staff members" |
+| A refused sign-in's answer shows that someone is guessing a staff member's password | `specs/platform/sign-in` "Failed sign-ins" |
+| The time of a refused sign-in shows which email addresses are staff members' | `specs/platform/sign-in` "Delay of a refused sign-in" |
+| A link, a password, a code, a secret, or a device cookie of a staff member is kept in a log record, a record, an event, or another answer than the one that discloses it | `specs/platform/sign-in` "Secrets of staff members" |
 
 Not ruled out: a staff member who types a password and a code into another's page gives both away. The code is accepted once and for at most 60 seconds, so the page's owner signs in at once or not at all; a passkey, which a browser gives to its own site alone, would rule it out, and the [proposal](../openspec/changes/archive/2026-12-25-provatia/proposal.md) leaves passkeys out.
 
@@ -229,8 +229,8 @@ Someone takes an attempt that is another candidate's, or one no invigilator admi
 
 | Threat | Requirement |
 |---|---|
-| An access code is guessed by entering many | `specs/platform/examinations` "Access codes" |
-| A candidate's access code, seen by another person before the examination, is used by them | `specs/platform/examinations` "Replacing an access code" |
+| An access code is guessed by entering many | `specs/platform/entries` "Access codes" |
+| A candidate's access code, seen by another person before the examination, is used by them | `specs/platform/entries` "Replacing an access code" |
 | Another person enters a candidate's access code while the candidate takes the attempt, and interrupts it or reads it | `specs/platform/admission` "Readmission" |
 | Another person who entered a candidate's access code is given the attempt by an admission of the whole room | `specs/platform/admission` "Admitting every waiting entry" |
 | An attempt moved to a second browser goes on in the first as well, as with a helper outside the room | `specs/platform/admission` "Readmission" |
@@ -242,7 +242,7 @@ Someone takes an attempt that is another candidate's, or one no invigilator admi
 | A person who holds a candidate's access code starts the attempt before the examination, or outside its room, in an examination that asks for a start code | `specs/platform/admission` "Start with a start code" |
 | A start code is guessed: it has 30 bits, and two codes, of this period and the one before, are accepted, so a guess succeeds with a chance of 1 in 2^29, each guess a start with an admitted entry token | `specs/platform/admission` "Start with a start code" |
 | A start code read out once is used two periods later, or in another examination | `specs/platform/admission` "Start with a start code" |
-| An invigilator, or the staff of another examination's room, releases a start code | `specs/platform/access` "Write scope of coordination", "Operations on an examination within the assignments" |
+| An invigilator, or the staff of another examination's room, releases a start code | `specs/platform/access` "Write scope of coordination" and `specs/platform/assignments` "Operations on an examination within the assignments" |
 | A start code is released days before the examination, and passed on | `specs/platform/admission` "Releasing a start code" |
 | A report of an examination is signed by a program, as a proctoring service, in the name of nobody | `specs/platform/invigilation` "Signing the report" |
 | A report is changed after its staff signed it, and still reads as signed | `specs/platform/invigilation` "Signatures of the report" |
@@ -251,8 +251,8 @@ Someone takes an attempt that is another candidate's, or one no invigilator admi
 | A candidate has the kernel start an attempt past the assessment platform, beyond the attempt limit or outside the window | `specs/kernel/access` "Candidate session tokens" |
 | A candidate saves responses so long that the completion of no attempt of the organisation is read any more | `specs/platform/operations` "Following the kernel" |
 | Whoever knows the address alone, without an account or an access code, takes the memory of an instance with a few long requests, and ends it for everybody | `specs/platform/api-conventions` "Bodies without an account" |
-| A candidate takes the memory of a kernel instance with a few requests of very many values | `specs/kernel/api-conventions` "JSON nesting" |
-| A client takes the memory of an instance with a body of many strings that hold U+0000 under a long name | `specs/kernel/api-conventions` "JSON nesting" |
+| A candidate takes the memory of a kernel instance with a few requests of very many values | `specs/services/api-conventions` "JSON nesting" |
+| A client takes the memory of an instance with a body of many strings that hold U+0000 under a long name | `specs/services/api-conventions` "JSON nesting" |
 | An attempt the kernel started that no entry names, as after a start that failed, goes on after the examination | `specs/platform/examinations` "What a close does" |
 
 ## Safe Exam Browser
@@ -270,7 +270,7 @@ A candidate of an examination taken in Safe Exam Browser answers from another br
 | A person reads an examination's configuration at an address the assessment platform did not give them | `specs/platform/safe-exam-browser` "Configuration served to the examination's candidates" |
 | A candidate quits the browser in the middle of the attempt, uses the computer, and comes back; or switches the computer off and opens the browser again | `specs/platform/safe-exam-browser` "Quit password" |
 | A candidate guesses the quit password from its SHA-256 in the configuration, at 60 random bits, or knows it from another examination | `specs/platform/safe-exam-browser` "Quit password" |
-| A client that only reads examinations, or the staff of another examination's room, reads the quit password | `specs/platform/safe-exam-browser` "Reading the quit password", `specs/platform/access` "Operations on an examination within the assignments" |
+| A client that only reads examinations, or the staff of another examination's room, reads the quit password | `specs/platform/safe-exam-browser` "Reading the quit password", `specs/platform/assignments` "Operations on an examination within the assignments" |
 | A person who is given the configuration reads a candidate's details in it | `specs/platform/safe-exam-browser` "Configuration served to the examination's candidates" |
 | A request from another browser goes on while the kernel cannot be reached to suspend the attempt | `specs/platform/safe-exam-browser` "Suspension through a kernel failure" |
 
@@ -287,14 +287,14 @@ One organisation reads, changes, or learns of another's data in the assessment p
 | A client counts another organisation's activity from the positions of the event log | `specs/platform/events` "Positions reveal no other organisation's activity" |
 | A platform credential performs an operation its scopes do not authorise | `specs/platform/access` "Scopes" |
 | A staff member performs an operation their roles do not give | `specs/platform/access` "Roles" |
-| A staff member assigns themselves to an examination or a room | `specs/platform/access` "Assignments of a staff member" |
-| The staff of one room admit, refuse, or terminate another room's candidate, or read their access code, photo, or PNP document | `specs/platform/access` "Operations within the assignments" |
-| The staff of one room list another room's entries, access codes, or candidate records | `specs/platform/access` "Lists within the assignments" |
-| A staff member moves another room's candidate into their own room, and so reads their photo and access code | `specs/platform/examinations` "Room given within the assignments" |
-| A staff member enters a candidate outside their rooms, and so reads the new entry's access code | `specs/platform/examinations` "Entries" |
-| A staff member enters another room's candidate in an examination of their own, by their identifier or by a group, and so reads their record and photo | `specs/platform/access` "Entering candidates within the assignments" |
-| The staff of one room change, publish, close, or delete an examination that other rooms take | `specs/platform/access` "Operations on the whole of an examination" |
-| A staff member removes the last room of an examination, and so is bound by no assignment | `specs/platform/access` "Last room of an examination" |
+| A staff member assigns themselves to an examination or a room | `specs/platform/assignments` "Assignments of a staff member" |
+| The staff of one room admit, refuse, or terminate another room's candidate, or read their access code, photo, or PNP document | `specs/platform/assignments` "Operations within the assignments" |
+| The staff of one room list another room's entries, access codes, or candidate records | `specs/platform/assignments` "Lists within the assignments" |
+| A staff member moves another room's candidate into their own room, and so reads their photo and access code | `specs/platform/assignments` "Room given within the assignments" |
+| A staff member enters a candidate outside their rooms, and so reads the new entry's access code | `specs/platform/entries` "Entries" |
+| A staff member enters another room's candidate in an examination of their own, by their identifier or by a group, and so reads their record and photo | `specs/platform/assignments` "Entering candidates within the assignments" |
+| The staff of one room change, publish, close, or delete an examination that other rooms take | `specs/platform/assignments` "Operations on the whole of an examination" |
+| A staff member removes the last room of an examination, and so is bound by no assignment | `specs/platform/assignments` "Last room of an examination" |
 | A platform credential issues itself another, or creates a staff member to act as | `specs/platform/access` "Administration of staff and platform credentials" |
 | A revoked platform credential keeps authenticating | `specs/platform/access` "Revoked and expired platform credentials" |
 | A platform credential keeps authenticating after its expiry | `specs/platform/access` "Revoked and expired platform credentials" |
@@ -323,13 +323,13 @@ A result is read before its release or by someone it is not for, or a file of re
 
 | Threat | Requirement |
 |---|---|
-| A candidate reads their result before its release | `specs/platform/results` "Results are held back" |
-| A candidate reviews their attempt, once another entry is released, with a candidate session token of the examination | `specs/platform/results` "Review after release" |
-| A candidate whose results are released reviews another candidate's attempt | `specs/platform/results` "Review after release" |
+| A candidate reads their result before its release | `specs/platform/results-release` "Results are held back" |
+| A candidate reviews their attempt, once another entry is released, with a candidate session token of the examination | `specs/platform/results-release` "Review after release" |
+| A candidate whose results are released reviews another candidate's attempt | `specs/platform/results-release` "Review after release" |
 | Whoever releases results changes a score | `specs/platform/access` "Write scopes of results and records" |
 | A staff member without `results:release` has the results of an examination held in a room shown at once, or, without `content:read` either, the solutions of a test | `specs/platform/examinations` "Practice examination" |
 | An invigilator without `content:read` reads the solutions of a test by putting it in an author's draft of a practice examination that shows them | `specs/platform/examinations` "Practice examination" |
-| A released candidate reads more than the examination lets its candidates read | `specs/platform/results` "What a candidate reads" |
+| A released candidate reads more than the examination lets its candidates read | `specs/platform/results-release` "What a candidate reads" |
 | A candidate reads a comment its marker wrote for staff, once the examination shows comments | `specs/platform/marking` "Marker told who reads the comment" |
 | A system that is sent a result learns who the candidate is, or the right answers of the test | `specs/platform/results-documents` "Candidate of a QTI document" |
 | A candidate's name or reference runs as a formula in the spreadsheet program that opens an export | `specs/platform/candidates` "Names and references are not formulas" |
@@ -347,8 +347,8 @@ A score board discloses personal data to anyone with its address: each released 
 | A board is read once staff turned it off, or tells an examination without one from one that does not exist | `specs/platform/score-board` "Board reachable only while on" |
 | A candidate learns whether an answer is right from a value that moves as they answer | `specs/platform/score-board` "What the board shows" |
 | Many readers of a board make the platform read the kernel as often | `specs/platform/score-board` "Values follow the results" |
-| An entry number tells whose entry it is by the order of the candidates' names or references | `specs/platform/examinations` "Entry numbers" |
-| A board is turned on by staff who may not release results, or after candidates started without being told of it | `specs/platform/examinations` "Score board setting" and "Score board turned on before the publication", `specs/platform/candidate-interface` "Score board told to the candidate" |
+| An entry number tells whose entry it is by the order of the candidates' names or references | `specs/platform/entries` "Entry numbers" |
+| A board is turned on by staff who may not release results, or after candidates started without being told of it | `specs/platform/score-board` "Score board setting" and "Score board turned on before the publication", `specs/platform/candidate-interface` "Score board told to the candidate" |
 
 Not ruled out: a row that appears on the board soon after a person known to the reader ends their attempt can tell that it is theirs, since results are released as each attempt ends. The staff interface says so beside the switch that turns the board on (`specs/platform/staff-interface/examinations` "Settings of an examination by when they act"), and the organisation weighs it before it does.
 
@@ -370,7 +370,7 @@ A score report discloses personal data to whoever holds its number: the candidat
 | A key whose private part leaked goes on signing statements that verify | `specs/platform/score-reports` "Report key revoked" |
 | A report outlives the erasure of its candidate | `specs/platform/score-reports` "Reports erased with their results" |
 
-Not ruled out: whoever holds a number, from a report the candidate showed them or a photograph of it, reads the report as long as it is issued, and nothing tells the candidate who did. A lookup takes no token, so the assessment platform counts no failures: the 80 bits of a number bound guessing, and the proxy in front of the services bounds the lookups one address sends ([In front of the services](kernel.md#in-front-of-the-services)). A QR code printed before a key's revocation verifies only on the lookup page from then on, which that page says. Whoever administers the PostgreSQL server and holds the key of `PROVATIA_PLATFORM_SECRET_KEY` can sign a statement in the organisation's name.
+Not ruled out: whoever holds a number, from a report the candidate showed them or a photograph of it, reads the report as long as it is issued, and nothing tells the candidate who did. A lookup takes no token, so the assessment platform counts no failures: the 80 bits of a number bound guessing, and the proxy in front of the services bounds the lookups one address sends ([In front of the services](installing.md#in-front-of-the-services)). A QR code printed before a key's revocation verifies only on the lookup page from then on, which that page says. Whoever administers the PostgreSQL server and holds the key of `PROVATIA_PLATFORM_SECRET_KEY` can sign a statement in the organisation's name.
 
 ## Content of the item bank
 
@@ -383,7 +383,7 @@ Someone without `content:read` reads an item, as before candidates have taken it
 | The observation of an examination shows its invigilators the titles or the bodies of its items | `specs/platform/invigilation` "Observing an examination" |
 | A text of a question carries a script, an event handler, or a scripting URL to candidates | `specs/platform/questions` "Texts of a question" |
 | A drawing that can run a script is uploaded as a picture | `specs/platform/questions` "Files of a question" |
-| A drawing that an import brought runs a script with the staff session of who opens its address | `specs/platform/api-conventions` "Answers are neither run nor kept" |
+| A drawing that an import brought runs a script with the staff session of who opens its address | `specs/services/operations` "Answers a browser does not run" |
 | A picture whose header states more pixels than an instance has memory for exhausts it | `specs/platform/questions` "Memory of a picture" |
 | A photograph tells candidates where it was taken | `specs/platform/questions` "Pictures stored" |
 | A question is changed under an examination that offers it | `specs/platform/questions` "Changing a question" |
@@ -400,7 +400,7 @@ Who did what is hidden or lost, or a record discloses what it is of.
 
 | Threat | Requirement |
 |---|---|
-| The name or the address of a staff member who left stays in the database after an administrator removed it, or what they did no longer tells that one person did it | `specs/platform/access` "Removing the name of a staff member who left" |
+| The name or the address of a staff member who left stays in the database after an administrator removed it, or what they did no longer tells that one person did it | `specs/platform/staff` "Removing the name of a staff member who left" |
 | An audit record is changed or deleted | `specs/platform/audit` "Audit trail is unalterable" |
 | The deletion of an examination removes the records of what was done to it | `specs/platform/audit` "Audit trail is unalterable" |
 | A change takes effect without its audit record | `specs/platform/audit` "Change and record together" |
@@ -411,9 +411,9 @@ Who did what is hidden or lost, or a record discloses what it is of.
 | The audit trail names a candidate, or holds an access code, a mark, or content | `specs/platform/audit` "Audit records hold no secret and no name" |
 | An event names a candidate, or holds an access code, a token, a mark, or a text someone wrote | `specs/platform/events` "Events hold no secret and no name" |
 | The log holds an access code, a token, or a candidate's name or reference | `specs/platform/operations` "Log contents" |
-| A copy of the database, as from a backup, gives the organisation's API credential, a two-step verification secret, an access code, a start code, a quit password, a photo, or the private part of a report key | `specs/platform/operations` "Secrets the assessment platform reads back" |
-| The key of a copy of the kernel's database, once known, opens the credentials of CAT engines for ever | `specs/kernel/adaptive-delivery` "Replacement of the credential key" |
-| The key of a copy of the database, once known, opens the secrets for ever | `specs/platform/operations` "Replacement of the key" |
+| A copy of the database, as from a backup, gives the organisation's API credential, a two-step verification secret, an access code, a start code, a quit password, a photo, or the private part of a report key | `specs/services/secrets` "Secrets a service reads back" |
+| The key of a copy of the kernel's database, once known, opens the credentials of CAT engines for ever | `specs/services/secrets` "Replacement of the key" |
+| The key of a copy of the database, once known, opens the secrets for ever | `specs/services/secrets` "Replacement of the key" |
 | A copy of the database gives a platform credential's secret or an entry token | `specs/platform/operations` "Secrets the assessment platform compares" |
 
 ## Pages of the assessment platform
@@ -422,13 +422,13 @@ Another site shows a page of the assessment platform as its own, runs a script i
 
 | Threat | Requirement |
 |---|---|
-| The document of an item, or a file a candidate uploaded, runs a script with the staff session of who opens its address | `specs/platform/api-conventions` "Answers are neither run nor kept" |
+| The document of an item, or a file a candidate uploaded, runs a script with the staff session of who opens its address | `specs/services/operations` "Answers a browser does not run" |
 | Another site frames the staff interface, so that a staff member's click does what they do not see | `specs/platform/staff-interface/navigation` "Content of the page is restricted" |
 | The staff interface runs a script of another origin | `specs/platform/staff-interface/navigation` "Content of the page is restricted" |
 | An access code in the address of a printed QR code reaches a log, another site, or whoever reads the page's address later | `specs/platform/candidate-interface` "Access code in the address" |
 | Another site frames the candidate pages, and has an access code entered there | `specs/platform/candidate-interface` "Content of the candidate pages is restricted" |
 | The candidate pages run a script of another origin, which would read the entry token | `specs/platform/candidate-interface` "Content of the candidate pages is restricted" |
-| A page of another site reads what a staff endpoint answers a signed-in staff member's browser | `specs/platform/api-conventions` "Cross-origin access for candidates" |
+| A page of another site reads what a staff endpoint answers a signed-in staff member's browser | `specs/platform/api-conventions` "No cross-origin access for staff" |
 
 ## Limits
 
@@ -436,7 +436,7 @@ Responses stay on the candidate's device while the kernel has not acknowledged t
 
 A candidate's highlights and notes stay in the browser profile's IndexedDB, in the database `provatia-highlights`, for the attempt alone ([Highlights and notes](player.md#highlights-and-notes)): the attempt controller removes them once it learns that the attempt is completed, removes those of any other attempt as it opens one, and the candidate interface removes them once the attempt continues in another browser (`specs/player/attempt-controller` "Highlights and notes leave the device"). A note is the candidate's own text, which may name them. It stays on a shared computer when the page is closed before the attempt ends and no attempt is opened there again, until the profile's storage is cleared, so a shared device is cleared between candidates as for responses. No request carries a note (`specs/player/attempt-controller` "Highlights and notes held with the attempt").
 
-For 10 minutes after an administrator signs in or confirms who they are, whoever takes their place at the screen adds colleagues, one or a file of them, and credentials without being asked; `staff.create`, `staff.reset`, and `platform_credential.issue` in the audit trail show it (`specs/platform/staff` "Confirming who one is"). Deactivating a colleague, activating them again, removing the name of one who left, and revoking a credential ask for no confirmation, since each gives nobody a way in that they did not have before. A name removed so is lost, and `staff.remove_name` in the audit trail shows who removed it. Whoever reads a report that a former staff member signed learns from it whose identifier the audit trail names, until the examination is deleted ([What is kept](data-protection.md#what-is-kept)).
+For 10 minutes after an administrator signs in or confirms who they are, whoever takes their place at the screen adds colleagues, one or a file of them, and credentials without being asked; `staff.create`, `staff.reset`, and `platform_credential.issue` in the audit trail show it (`specs/platform/sign-in` "Confirming who one is"). Deactivating a colleague, activating them again, removing the name of one who left, and revoking a credential ask for no confirmation, since each gives nobody a way in that they did not have before. A name removed so is lost, and `staff.remove_name` in the audit trail shows who removed it. Whoever reads a report that a former staff member signed learns from it whose identifier the audit trail names, until the examination is deleted ([What is kept](data-protection.md#what-is-kept)).
 
 No file a candidate uploads is scanned for harmful code. The kernel takes the media type the candidate's browser declares and never reads whether the bytes are of it, so a document may hold a macro, or a file be of another kind than it says. A browser runs none of it, since the file is only ever downloaded; the risk is that of a marker or reviewer who saves the file and opens it with a program of their own. [Files of candidates](platform.md#files-of-candidates) says where an operator scans them.
 
@@ -450,11 +450,11 @@ Nothing tells the kernel where a candidate on a break is, whom they speak to, or
 
 A portable custom interaction can open a WebRTC connection to any host ([player guide](player.md#limits)), which can carry the item content the candidate sees and the candidate's response to the interaction, though never the candidate session token or another item, so content whose interactions are untrusted is reviewed before it is delivered. Chromium 159, Firefox 159, and WebKit 27.2 each let the frame reach a STUN server under a policy of `default-src 'none'`, and under `webrtc 'block'` of Content Security Policy Level 3 too. Taking `RTCPeerConnection` from the frame's global object does not close the way: the code finds another in a `srcdoc` frame that it adds and loads its own module in. A page that embeds the player with neither `frame-src 'none'` nor `default-src 'none'` leaves the interaction a second way, to send its frame to another site.
 
-An administrator who creates a staff member learns whether the email address is a staff member's in another organisation, which `email_address_in_use` answers, or the fault of its row for each address of an import, which leaves nothing in the audit trail when it is refused, and in the log who sent it and [how many such rows](platform.md#logs-and-telemetry) it had, since an address belongs to one staff member of the installation so that a sign-in, which names no organisation, finds one (`specs/platform/staff` "Staff members"). The answer names neither the organisation nor the staff member, and only an administrator can ask it. A sign-in that is not accepted is answered no sooner than half a second after it began, several times what a hash and its statements take, so that its time shows no more than its answer; on an instance that computes many hashes at once each waits its turn, and the time may exceed the half second. A staff member who signs in from a browser that holds no device cookie of theirs, such as a new computer, shares a count with whoever fails sign-ins for them, and an administrator resets their sign-in when the count refuses them.
+An administrator who creates a staff member learns whether the email address is a staff member's in another organisation, which `email_address_in_use` answers, or the fault of its row for each address of an import, which leaves nothing in the audit trail when it is refused, and in the log who sent it and [how many such rows](operating.md#logs-and-telemetry) it had, since an address belongs to one staff member of the installation so that a sign-in, which names no organisation, finds one (`specs/platform/staff` "Staff members"). The answer names neither the organisation nor the staff member, and only an administrator can ask it. A sign-in that is not accepted is answered no sooner than half a second after it began, several times what a hash and its statements take, so that its time shows no more than its answer; on an instance that computes many hashes at once each waits its turn, and the time may exceed the half second. A staff member who signs in from a browser that holds no device cookie of theirs, such as a new computer, shares a count with whoever fails sign-ins for them, and an administrator resets their sign-in when the count refuses them.
 
-No service counts the requests one address holds open: an address that opens tens of thousands takes the memory of an instance from everyone else, which the proxy in front of the services bounds ([In front of the services](kernel.md#in-front-of-the-services)).
+No service counts the requests one address holds open: an address that opens tens of thousands takes the memory of an instance from everyone else, which the proxy in front of the services bounds ([In front of the services](installing.md#in-front-of-the-services)).
 
-Nothing tells the assessment platform who types an access code: a person who enters a candidate's code before the candidate does waits as that candidate, so an invigilator compares the person with the entry before admitting it, and one who admits every waiting entry vouches for the room. An examination that admits automatically gives up that check (`specs/platform/examinations` "Admission by an invigilator or automatic"): whoever enters the code starts the attempt, or takes over the one open, at once, and the candidate's browser only says that the attempt continues in another. The risk is accepted for simulations, whose candidates hold their codes alone (design decision "[An examination admits by an invigilator, or automatically](../openspec/changes/archive/2026-12-25-provatia/design.md)"); an examination that needs the check keeps admission by an invigilator. Where candidates may cancel a result, whoever enters the code before the candidate chooses reads the result's outcomes and may keep or cancel it, for good (`specs/platform/results` "Access code while the choice is open"); the choice is the candidate's for as long as the code is theirs alone. Guessing is bounded by the code's 60 bits and not by a count of failures, since the candidates of a room share one network address.
+Nothing tells the assessment platform who types an access code: a person who enters a candidate's code before the candidate does waits as that candidate, so an invigilator compares the person with the entry before admitting it, and one who admits every waiting entry vouches for the room. An examination that admits automatically gives up that check (`specs/platform/admission` "Admission by an invigilator or automatic"): whoever enters the code starts the attempt, or takes over the one open, at once, and the candidate's browser only says that the attempt continues in another. The risk is accepted for simulations, whose candidates hold their codes alone (design decision "[An examination admits by an invigilator, or automatically](../openspec/changes/archive/2026-12-25-provatia/design.md)"); an examination that needs the check keeps admission by an invigilator. Where candidates may cancel a result, whoever enters the code before the candidate chooses reads the result's outcomes and may keep or cancel it, for good (`specs/platform/results-release` "Access code while the choice is open"); the choice is the candidate's for as long as the code is theirs alone. Guessing is bounded by the code's 60 bits and not by a count of failures, since the candidates of a room share one network address.
 
 An examination's configuration is not encrypted, and holds nothing of a candidate: whoever is given its address for 10 minutes, or downloads it as staff, computes its Config Key, which is why an examination also lists Browser Exam Keys, which the browser computes from its own code. Safe Exam Browser hashes each key with an address, so the hashes of one address are the same for every request to it: a person who records the requests of the browser, with a proxy on the candidate's computer, sends them again from another browser, and passes the check of each address they recorded. The browser keeps a candidate from other sites and programs while it runs; it does not keep a second device, or a person beside the candidate, from helping, which the invigilator in the room watches for.
 
@@ -476,7 +476,7 @@ The services meet level 2 of OWASP ASVS 5.0.0 but for these requirements:
 
 | Requirement | What is so, and why | What it costs |
 |---|---|---|
-| 2.4.1, excessive calls | Costly work waits for a turn, and the proxy bounds the requests of an address ([In front of the services](kernel.md#in-front-of-the-services)). An account has no bound: one would stop a room or a marker before it stopped a copy | Whoever has signed in copies what their scopes let them read as fast as an instance answers |
+| 2.4.1, excessive calls | Costly work waits for a turn, and the proxy bounds the requests of an address ([In front of the services](installing.md#in-front-of-the-services)). An account has no bound: one would stop a room or a marker before it stopped a copy | Whoever has signed in copies what their scopes let them read as fast as an instance answers |
 | 3.4.3, `base-uri 'none'` | A page that shows the player names the kernel's origin, and in the assessment platform its own, since the frame of a portable custom interaction keeps the policy of the page around it and has its base at the kernel ([player guide](player.md#portable-custom-interactions)). An asset has the policy `sandbox` alone | A `base` element put into a page could point its relative addresses at the kernel |
 | 3.4.6, `frame-ancestors` | The pages of the LTI tool name none: a learning platform frames them from an address that no message states, and Canvas's is not its issuer's. Nor does an asset, which the pages of a tenant's own client show | Any site can frame them. A page of the tool that does something needs an ID token, or the secret address of a picker |
 | 3.5.4, a host for each application | One service serves the staff and the candidate interface at one address. The staff cookie is out of reach of scripts, and the code of an interaction runs in a frame of an opaque origin | A flaw that ran a script in a candidate's page would act as the staff member signed in in that browser |

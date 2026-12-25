@@ -5,26 +5,30 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use axum::Json;
+use axum::extract::Path;
+use axum::extract::rejection::PathRejection;
 use provatia_qti::{
-    AssessmentItem, AssessmentSection, AssessmentStimulus, AssessmentTest, ContextVariable,
-    Description, DocumentKind, Identifier, MisfitRule, Outcome, PartStructure, SectionStructure,
-    TestStructure, TimeLimitsDescription, VendorExtension,
+    AssessmentSection, AssessmentTest, ContextVariable, Description, DocumentKind, Identifier,
+    MisfitRule, Outcome, PartStructure, SectionStructure, TestStructure, TimeLimitsDescription,
+    VendorExtension,
 };
 use provatia_qti_package::resolve_href;
 use serde::{Serialize, Serializer};
+use utoipa::ToSchema;
 use utoipa::openapi::RefOr;
 use utoipa::openapi::schema::{ObjectBuilder, Schema, Type};
-use utoipa::{PartialSchema, ToSchema};
-use uuid::Uuid;
 
+use super::documents::Document;
 use super::references::{self, Referenced};
-use super::versions::{self, LocatedVersion};
-use super::{ContentKind, Location, interactions, parts};
-use crate::api::authentication::Credential;
+use super::versions::{self, VersionPath};
+use super::{Location, interactions, parts};
 use crate::api::blocking;
-use crate::api::problem::ApiError;
+use crate::api::problem::{ApiCredentialProblems, ApiError, Problem};
 use crate::database::{Transaction, tenant_transaction};
-use crate::id::{RootId, TestId};
+use crate::id::{ContentId, ContentKind, RootId, TestId};
+use crate::tenancy::authentication::Credential;
+use crate::tenancy::scope::Scope;
 
 /// Defines a type of the API that holds a `provatia_qti` enumeration and is
 /// written as the enumeration's token, which its schema lists.
@@ -40,7 +44,7 @@ macro_rules! qti_token {
             }
         }
 
-        impl PartialSchema for $name {
+        impl utoipa::PartialSchema for $name {
             fn schema() -> RefOr<Schema> {
                 ObjectBuilder::new()
                     .schema_type(Type::String)
@@ -230,37 +234,44 @@ impl ContentDescription {
     }
 }
 
-/// The description of version `version` of the content object `id` of
-/// `kind`, as the path spells them: `written` the object's identifier, and
-/// `version` the version's number. A test is described with the items and
-/// section documents its version pins, and a section document with those
-/// its references name now, by path within its root.
-///
-/// # Errors
-///
-/// Answers 404 for a version that does not exist.
-pub(super) async fn describe(
-    credential: &Credential,
-    kind: ContentKind,
-    id: Uuid,
-    written: &str,
-    version: &str,
-) -> Result<ContentDescription, ApiError> {
+#[utoipa::path(
+    get,
+    path = "/content/{content}/versions/{version}/description",
+    operation_id = "describe_content_version",
+    tag = "content",
+    summary = "Describe a version of a content object",
+    description = "What the version declares and uses, read without executing it: its outcome variables with their declared ranges, the interactions of an item or of the items a test pins or a section document refers to, the adaptive sections with the CAT engine each references, those of the section documents a test pins included, the features of the QTI 3 Conformance Certification Guide it uses, and its uses of elements whose behaviour QTI leaves to a vendor.",
+    params(
+        ("content" = ContentId, Path, description = "The content object"),
+        ("version" = u32, Path, minimum = 1, description = "The version's number, counted from 1")
+    ),
+    responses(
+        (status = 200, description = "The version's description", body = ContentDescription),
+        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such content object or version, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
+        ApiCredentialProblems,
+    ),
+    security(("api_credential" = ["content:read"])),
+)]
+pub(crate) async fn describe(
+    credential: Credential,
+    path: Result<Path<VersionPath>, PathRejection>,
+) -> Result<Json<ContentDescription>, ApiError> {
+    credential.require(Scope::ContentRead)?;
     let mut transaction = tenant_transaction(&credential.database, credential.tenant).await?;
-    let stored = versions::load_version(&mut transaction, kind, id, written, version).await?;
-    let location = stored.location.clone();
-    let description = match kind {
-        ContentKind::Item => {
-            let item: AssessmentItem =
-                parts::read_stored_one(&mut transaction, &stored.location, &stored.document)
-                    .await?;
+    let (id, stored) = versions::load(&mut transaction, path?.0).await?;
+    let location = stored.location;
+    let document: Document =
+        parts::read_stored_one(&mut transaction, &location, &stored.document).await?;
+    let description = match document {
+        Document::Item(item) => {
             blocking::run(move || {
                 let (features, extensions) =
                     (item.conformance_features(), item.vendor_extensions());
                 let misfits = item.misfit_rules();
                 let description = item.describe();
                 Ok(ContentDescription::new(
-                    kind,
+                    id.kind,
                     location,
                     description,
                     features,
@@ -270,15 +281,12 @@ pub(super) async fn describe(
             })
             .await?
         }
-        ContentKind::Stimulus => {
-            let stimulus: AssessmentStimulus =
-                parts::read_stored_one(&mut transaction, &stored.location, &stored.document)
-                    .await?;
+        Document::Stimulus(stimulus) => {
             blocking::run(move || {
                 let features = stimulus.conformance_features();
                 let description = stimulus.describe();
                 Ok(ContentDescription::new(
-                    kind,
+                    id.kind,
                     location,
                     description,
                     features,
@@ -288,27 +296,30 @@ pub(super) async fn describe(
             })
             .await?
         }
-        ContentKind::Test => describe_test(&mut transaction, TestId::from(id), stored).await?,
-        ContentKind::Section => describe_section(&mut transaction, stored).await?,
+        Document::Test(test) => {
+            let version = (TestId::from(id.uuid), stored.version);
+            describe_test(&mut transaction, version, location, test).await?
+        }
+        Document::Section(section) => describe_section(&mut transaction, location, section).await?,
     };
     transaction.commit().await?;
-    Ok(description)
+    Ok(Json(description))
 }
 
-/// The description of `stored`, version of `test`, with the items and
-/// section documents the version pins.
+/// The description of the version `(id, version)` of a test, whose document
+/// `test` is stored at `location`, with the items and section documents that
+/// the version pins.
 async fn describe_test(
     transaction: &mut Transaction,
-    test_id: TestId,
-    stored: LocatedVersion,
+    (id, version): (TestId, i32),
+    location: Location,
+    test: AssessmentTest,
 ) -> Result<ContentDescription, ApiError> {
-    let test: AssessmentTest =
-        parts::read_stored_one(transaction, &stored.location, &stored.document).await?;
-    let referenced = references::read_pinned(transaction, test_id, stored.version).await?;
+    let referenced = references::read_pinned(transaction, id, version).await?;
     blocking::run(move || {
         let documents = ByReference {
             referenced: &referenced,
-            path: &stored.location.path,
+            path: &location.path,
         };
         let description = test.describe(
             |document, href| documents.item(document, href),
@@ -324,7 +335,7 @@ async fn describe_test(
             items: items.into_iter().cloned().collect(),
             ..ContentDescription::new(
                 ContentKind::Test,
-                stored.location.clone(),
+                location.clone(),
                 description,
                 features,
                 extensions,
@@ -335,19 +346,19 @@ async fn describe_test(
     .await
 }
 
-/// The description of `stored`, a section version, with the items and
-/// section documents its references name now.
+/// The description of the section document `section`, stored at `location`,
+/// with the items and section documents its references name now, by path
+/// within its root.
 async fn describe_section(
     transaction: &mut Transaction,
-    stored: LocatedVersion,
+    location: Location,
+    section: AssessmentSection,
 ) -> Result<ContentDescription, ApiError> {
-    let section: AssessmentSection =
-        parts::read_stored_one(transaction, &stored.location, &stored.document).await?;
-    let referenced = references::resolve_section(transaction, &stored.location, &section).await?;
+    let referenced = references::resolve_section(transaction, &location, &section).await?;
     blocking::run(move || {
         let documents = ByReference {
             referenced: &referenced,
-            path: &stored.location.path,
+            path: &location.path,
         };
         let description = section.describe(
             |document, href| documents.item(document, href),
@@ -356,7 +367,7 @@ async fn describe_section(
         let (features, extensions) = (section.conformance_features(), section.vendor_extensions());
         Ok(ContentDescription::new(
             ContentKind::Section,
-            stored.location.clone(),
+            location.clone(),
             description,
             features,
             extensions,

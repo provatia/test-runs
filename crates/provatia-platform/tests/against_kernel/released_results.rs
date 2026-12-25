@@ -96,9 +96,9 @@ async fn released_result(package: &[(String, Vec<u8>)], change: &Value) -> Value
     read["results"][0].clone()
 }
 
-/// platform/results#Released result
-/// platform/results#Score corrected after release
-/// platform/results#Access code entered after the examination
+/// platform/results-release#Released result
+/// platform/results-release#Score corrected after release
+/// platform/results-release#Access code entered after the examination
 /// `specs/platform/operations#Installation without an object store`: the
 /// instance's configuration names its database and the kernel, and no
 /// object store, mail server, or cache.
@@ -164,7 +164,7 @@ async fn a_released_candidate_reads_the_title_the_completion_and_the_score_of_it
     assert_eq!(absent["results_readable"], false);
 }
 
-/// platform/results#Examination whose candidates read nothing
+/// platform/results-release#Examination whose candidates read nothing
 #[tokio::test]
 async fn a_released_candidate_of_an_examination_that_shows_nothing_reads_no_score() {
     let (published, administrator) = three_final("nothing").await;
@@ -206,7 +206,7 @@ async fn a_candidate_who_reads_the_score_alone_reviews_no_attempt() {
     assert_eq!(refused.json::<Value>()["code"], "attempt_not_reviewable");
 }
 
-/// platform/results#Review of responses
+/// platform/results-release#Review of responses
 #[tokio::test]
 async fn a_candidate_who_reads_their_responses_reviews_each_item_without_its_solution() {
     let review = review("score_and_responses").await;
@@ -220,7 +220,7 @@ async fn a_candidate_who_reads_their_responses_reviews_each_item_without_its_sol
     assert!(moons["correct_responses"].is_null(), "{moons}");
 }
 
-/// platform/results#Release by staff with solutions
+/// platform/results-release#Release by staff with solutions
 #[tokio::test]
 async fn a_candidate_who_reads_the_solutions_reviews_each_item_with_its_correct_response() {
     let review = review("score_responses_and_solutions").await;
@@ -232,7 +232,7 @@ async fn a_candidate_who_reads_the_solutions_reviews_each_item_with_its_correct_
     );
 }
 
-/// platform/results#Unreleased entry of a released examination
+/// platform/results-release#Unreleased entry of a released examination
 #[tokio::test]
 async fn a_token_of_the_examination_reviews_nothing_once_another_entry_is_released() {
     let published = Published::with_entries(2).await;
@@ -272,7 +272,7 @@ async fn a_token_of_the_examination_reviews_nothing_once_another_entry_is_releas
     assert_eq!(of_another.status(), StatusCode::NOT_FOUND);
 }
 
-/// platform/results#Test without a declared maximum
+/// platform/results-release#Test without a declared maximum
 #[tokio::test]
 async fn a_score_without_a_declared_maximum_is_read_without_one() {
     let package = examination_package(&[(r#" normal-maximum="12""#, "")]);
@@ -303,8 +303,8 @@ async fn a_result_of_a_test_without_a_score_is_read_without_one() {
     assert_eq!(result["outcomes"], json!([]));
 }
 
-/// platform/results#Section scores
-/// platform/examinations#Section scores of SKD CPNS
+/// platform/results-release#Section scores
+/// platform/results-release#Section scores of SKD CPNS
 /// The test of interpretation INT-102 of the conformance suite.
 #[tokio::test]
 async fn a_released_candidate_reads_the_outcomes_the_test_declares_for_them_in_order_with_their_labels()
@@ -332,7 +332,7 @@ async fn a_released_candidate_reads_the_outcomes_the_test_declares_for_them_in_o
     );
 }
 
-/// platform/results#Subjects a candidate chose
+/// platform/results-release#Subjects a candidate chose
 #[tokio::test]
 async fn a_released_candidate_reads_the_scores_that_hold_a_value_of_more_than_twenty_declared() {
     let change = json!({ "candidates_read": "score" });
@@ -349,7 +349,7 @@ async fn a_released_candidate_reads_the_scores_that_hold_a_value_of_more_than_tw
     assert_eq!(read, SUBJECTS_TAKEN);
 }
 
-/// platform/examinations#Test that declares no outcome for candidates
+/// platform/results-release#Test that declares no outcome for candidates
 #[tokio::test]
 async fn candidates_of_a_test_that_declares_no_outcome_for_them_read_the_score_alone() {
     let score = r#"<qti-outcome-declaration identifier="SCORE""#;

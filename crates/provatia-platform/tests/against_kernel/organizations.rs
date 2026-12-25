@@ -10,12 +10,12 @@ use provatia_kernel_testing::{IssuedCredential, reinstate, suspend};
 use provatia_platform::access::Role;
 use provatia_platform::configuration;
 use provatia_platform::id::OrganizationId;
-use reqwest::{Method, StatusCode};
+use reqwest::StatusCode;
 use serde_json::Value;
 use sqlx::AssertSqlSafe;
 use uuid::Uuid;
 
-use crate::instance::{Instance, PASSWORD, PlatformDatabase, SendChecked};
+use crate::instance::{Instance, PASSWORD, PlatformDatabase};
 use crate::support::{EXECUTABLE, OTHER_KEY, Published, SCOPES, written};
 use crate::suspended_organizations::the_tenant;
 
@@ -71,11 +71,7 @@ async fn bound_instance(credential: &IssuedCredential) -> (Instance, Organizatio
 /// The status of a request for the item bank with `session`, which the
 /// platform answers from the kernel with the organisation's API credential.
 async fn item_bank_status(instance: &Instance, session: &str) -> StatusCode {
-    instance
-        .with_session(Method::GET, "/v1/content", session)
-        .send_checked()
-        .await
-        .status()
+    instance.get("/v1/content", session).await.status()
 }
 
 /// Runs `organization rename --organization <organization> --name <name>` on
@@ -309,12 +305,11 @@ async fn a_removed_organization_leaves_no_row_and_the_kernel_its_results() {
         .expect("the attempt");
     let closed = published
         .instance
-        .with_session(
-            Method::POST,
+        .post(
             &format!("/v1/examinations/{}/close", published.examination),
             &published.session,
+            None,
         )
-        .send_checked()
         .await;
     assert_eq!(closed.status(), StatusCode::OK);
     let organization = the_organization(&published).await;
@@ -341,11 +336,7 @@ async fn a_removed_organization_leaves_no_row_and_the_kernel_its_results() {
     let (stdout, stderr) = written(&removed);
     assert!(removed.status.success(), "{stderr}");
     assert_eq!(stdout.trim(), tenant);
-    let me = published
-        .instance
-        .with_session(Method::GET, "/v1/me", &published.session)
-        .send_checked()
-        .await;
+    let me = published.instance.get("/v1/me", &published.session).await;
     assert_eq!(me.status(), StatusCode::UNAUTHORIZED);
     let signed_in = published
         .instance
@@ -400,7 +391,7 @@ async fn a_suspended_organization_is_removed_with_its_published_examination_when
 }
 
 /// platform/organisations#Revoked API credential
-/// platform/operations#Refusal and failure of a command
+/// services/operations#Refusal and failure of a command
 #[tokio::test]
 async fn a_revoked_api_credential_creates_no_organization() {
     let database = PlatformDatabase::create().await;
@@ -454,7 +445,7 @@ async fn an_api_credential_lacking_two_scopes_creates_no_organization() {
     assert_eq!(listed(&database), Vec::<Value>::new());
 }
 
-/// platform/operations#Another key
+/// services/secrets#Another key
 #[tokio::test]
 async fn serving_with_another_key_exits_with_status_2_naming_the_variable() {
     let database = PlatformDatabase::create().await;

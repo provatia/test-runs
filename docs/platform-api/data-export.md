@@ -5,7 +5,7 @@ How everything held of one candidate, or of a whole organisation, is read into f
 | Asked | Give |
 |---|---|
 | What is held about a person | [`take_candidate`](#one-candidate) |
-| Everything, before the [organisation is removed](../platform.md#removing-an-organisation) | [`take_organisation`](#an-organisation) |
+| Everything, before the [organisation is removed](../operating.md#removing-an-organisation) | [`take_organisation`](#an-organisation) |
 | How many responses each marker marked | [The count of marks](#marks-of-each-marker) |
 
 Beside the helpers of the [start page](README.md#an-examination-from-import-to-result), the commands need two more. `every` prints each resource of a list on a line, page after page, and `take_attempts` writes to a folder each completed attempt of the results on its standard input, and the files its candidate uploaded:

@@ -16,13 +16,13 @@ use uuid::Uuid;
 use super::not_found;
 use super::observation::load;
 
-use crate::api::authentication::Credential;
 use crate::api::body::Members;
 use crate::api::idempotency::IdempotencyKey;
 use crate::api::problem::{ApiCredentialProblems, ApiError, Problem};
 use crate::database::{Transaction, tenant_transaction};
 use crate::id::{AttemptId, TenantId};
 use crate::secret;
+use crate::tenancy::authentication::Credential;
 use crate::tenancy::scope::Scope;
 
 /// How long a candidate session token is valid after it is issued.

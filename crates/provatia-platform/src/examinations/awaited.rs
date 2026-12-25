@@ -1,8 +1,8 @@
-//! What an examination awaits of the staff: the admission of the entries
-//! that wait, the marks of its responses, the release of its results, and
-//! the cohort scores whose last computation was refused
-//! (`specs/platform/examinations` "What an examination awaits" and "Refused
-//! cohort scores in the list").
+//! What an examination awaits of the staff: the admission of the entries that
+//! wait, the marks of its responses, the release of its results, and the
+//! cohort scores whose last computation was refused
+//! (`specs/platform/examinations` "What an examination awaits" and
+//! `specs/platform/cohort-scoring` "Refused cohort scores in the list").
 
 use std::collections::HashMap;
 
@@ -11,7 +11,7 @@ use sqlx::{PgConnection, Postgres, QueryBuilder};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use super::entries;
+use super::{ExaminationState, entries};
 use crate::access::Scope;
 use crate::cohort_scoring;
 use crate::cohort_scoring::computation::Refusal;
@@ -21,6 +21,7 @@ use crate::marking;
 /// What an examination awaits of the staff, as far as the scopes of the
 /// request read it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, ToSchema)]
+#[schema(as = AwaitedOfStaff)]
 pub(crate) struct Awaited {
     /// The entries that wait for admission.
     #[schema(minimum = 0)]
@@ -44,10 +45,6 @@ pub(crate) struct Awaited {
 
 /// What each of `examinations`, of the organisation `transaction` acts for,
 /// awaits, as the scopes `held` read it.
-///
-/// # Errors
-///
-/// Returns the database's error.
 pub(crate) async fn count(
     transaction: &mut PgConnection,
     held: &[Scope],
@@ -157,7 +154,7 @@ impl Awaiting {
     pub(crate) fn push(
         self,
         statement: &mut QueryBuilder<Postgres>,
-        state: Option<&'static str>,
+        state: Option<ExaminationState>,
         after: Option<Uuid>,
         (follows, direction): (&'static str, &'static str),
         limit: Option<i64>,

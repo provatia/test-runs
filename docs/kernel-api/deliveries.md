@@ -91,7 +91,7 @@ Before the delivery is created, the kernel asks for an access token with the cre
 | The files of the adaptive sections find no room beside those the instance is sending for other deliveries, within 10 seconds | `temporarily_unavailable`, with the status `503` | Nothing; the request may be repeated after the seconds `Retry-After` gives |
 | The item pool an engine reports for a section differs from the items the section references | `item_pool_mismatch` | Each item one holds and the other lacks, in `errors` |
 
-The repository's adaptive package, `content/adaptive/`, holds one adaptive section whose items the [test CAT engine](../../tools/provatia-test-cat-engine/README.md) selects, holding each stage until a request to the engine's `operations/<operation>/release` endpoint, which is not part of CAT 1.0, lets it go. The section names the engine at its default address, `http://127.0.0.1:7310/`; an engine elsewhere, at the base URL `PROVATIA_TEST_CAT_ENGINE_URL` names, takes its place in a copy of the package. With that engine running, and a kernel that holds a credential key and may call it over `http` on a local address ([Configuration](../kernel.md#configuration)), the package is delivered with the engine's credentials:
+The repository's adaptive package, `content/adaptive/`, holds one adaptive section whose items the [test CAT engine](../../tools/provatia-test-cat-engine/README.md) selects, holding each stage until a request to the engine's `operations/<operation>/release` endpoint, which is not part of CAT 1.0, lets it go. The section names the engine at its default address, `http://127.0.0.1:7310/`; an engine elsewhere, at the base URL `PROVATIA_TEST_CAT_ENGINE_URL` names, takes its place in a copy of the package. With that engine running, and a kernel that holds a credential key and may call it over `http` on a local address ([Configuration](../installing.md#configuration)), the package is delivered with the engine's credentials:
 
 ```sh
 engine=$PROVATIA_TEST_CAT_ENGINE_URL
@@ -104,7 +104,7 @@ adaptive_test_id=$(api "$PROVATIA_URL/v1/packages" \
   --data-binary @/tmp/provatia-adaptive.zip | jq --raw-output '.tests[0].id')
 adaptive=$(api "$PROVATIA_URL/v1/deliveries" \
   --header "Authorization: Bearer $PROVATIA_CREDENTIAL" \
-  --json "{\"test\": \"$adaptive_test_id\", \"test_version\": 1, \"cat_engine_credentials\": [{\"engine\": \"$engine\", \"client_id\": \"provatia-kernel\", \"client_secret\": \"s3cr3t+key/9\", \"token_endpoint\": \"${engine}token\"}]}")
+  --json "{\"test\": \"$adaptive_test_id\", \"test_version\": 1, \"cat_engine_credentials\": [{\"engine\": \"$engine\", \"client_id\": \"test-cat-client\", \"client_secret\": \"s3cr3t+key/9\", \"token_endpoint\": \"${engine}token\"}]}")
 adaptive_id=$(jq --raw-output '.id' <<<"$adaptive")
 jq --exit-status --arg engine "$engine" '.cat_engines == [$engine]' <<<"$adaptive" >/dev/null
 ```
@@ -284,7 +284,7 @@ api --request POST "$PROVATIA_URL/v1/attempts/$rescored_attempt/end" \
 red_planet=$(jq --raw-output '.tests[0].items[] | select(.reference == "I1") | .item' <<<"$import")
 sed 's|<qti-value>ChoiceB</qti-value>|<qti-value>ChoiceA</qti-value>|' content/planets/items/item-1.xml \
   >/tmp/provatia-red-planet-corrected.xml
-corrected=$(api "$PROVATIA_URL/v1/items/$red_planet/versions?root=$(jq --raw-output '.root' <<<"$import")&path=items/item-1.xml" \
+corrected=$(api "$PROVATIA_URL/v1/content/$red_planet/versions?root=$(jq --raw-output '.root' <<<"$import")&path=items/item-1.xml" \
   --header "Authorization: Bearer $PROVATIA_CREDENTIAL" \
   --header "Content-Type: application/xml" \
   --data-binary @/tmp/provatia-red-planet-corrected.xml)

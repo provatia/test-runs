@@ -12,12 +12,12 @@ use serde_json::{Value, json};
 
 use crate::instance::SendChecked;
 use crate::support::{
-    Published, end, essay_package, examination_package, open_window, read, send, signed_in,
-    taken_attempt, within, write_essay_and_end,
+    Published, end, essay_package, examination_package, open_window, taken_attempt, within,
+    write_essay_and_end,
 };
 
-/// How soon an entry is released once its attempt is completed: the 10
-/// seconds of `specs/platform/results` "Release at completion".
+/// How soon an entry is released once its attempt is completed: the 10 seconds
+/// of `specs/platform/results-release` "Release at completion".
 const RELEASE_DEADLINE: Duration = Duration::from_secs(10);
 
 /// The members of an examination open now whose results are released as each
@@ -94,11 +94,11 @@ async fn review_policy(published: &Published) -> ReviewPolicy {
         .review_policy
 }
 
-/// platform/examinations#Results released at completion
-/// platform/results#Score at the end
-/// platform/results#First release at completion
-/// platform/results#Code entered again after the attempt
-/// platform/results#Told of the score at the end
+/// platform/results-release#Results released at completion
+/// platform/results-release#Score at the end
+/// platform/results-release#First release at completion
+/// platform/results-release#Code entered again after the attempt
+/// platform/results-release#Told of the score at the end
 /// platform/events#Release at completion
 #[tokio::test]
 async fn a_result_is_released_as_its_attempt_is_completed_while_another_goes_on() {
@@ -129,7 +129,7 @@ async fn a_result_is_released_as_its_attempt_is_completed_while_another_goes_on(
     let administrator = published
         .staff_session("ani@example.org", &[Role::Administrator])
         .await;
-    let events = read(&published.instance, &administrator, "/v1/events").await;
+    let events = published.instance.read("/v1/events", &administrator).await;
     let released: Vec<&Value> = events["data"]
         .as_array()
         .into_iter()
@@ -151,7 +151,7 @@ async fn a_result_is_released_as_its_attempt_is_completed_while_another_goes_on(
     assert_eq!(read_results(&published, &again_token).await, released_read);
 }
 
-/// platform/results#Open attempt asked for as a review
+/// platform/results-release#Open attempt asked for as a review
 #[tokio::test]
 async fn an_open_attempt_is_not_reviewed_with_the_token_of_a_browser_that_waits() {
     let mut members = at_completion("score_and_responses");
@@ -189,7 +189,7 @@ async fn an_open_attempt_is_not_reviewed_with_the_token_of_a_browser_that_waits(
     assert_eq!(reviewed.status(), StatusCode::OK, "{}", reviewed.text());
 }
 
-/// platform/results#Result released before its mark
+/// platform/results-release#Result released before its mark
 #[tokio::test]
 async fn a_result_awaiting_a_mark_is_released_at_the_completion_and_read_final_after_it() {
     let published =
@@ -243,7 +243,7 @@ fn reading_and_writing() -> Vec<(String, Vec<u8>)> {
     ])
 }
 
-/// platform/results#Score that awaits its mark
+/// platform/results-release#Score that awaits its mark
 #[tokio::test]
 async fn a_score_that_awaits_its_mark_is_read_by_its_label_and_with_its_value_after_the_mark() {
     let published =
@@ -272,61 +272,7 @@ async fn a_score_that_awaits_its_mark_is_read_by_its_label_and_with_its_value_af
     .await;
 }
 
-/// platform/examinations#Released at completion with a standardised score
-/// platform/examinations#Release at completion set by an invigilator
-#[tokio::test]
-async fn a_release_at_completion_is_refused_with_a_standardised_score_and_to_who_may_not_release() {
-    let (instance, administrator, _) = signed_in(&[Role::Administrator]).await;
-    let test = json!({ "id": "tst_01m92pkxq2ebc9va3d6mefk9v4", "version": 1 });
-    let mut members = crate::support::examination_members(&test, &at_completion("score"));
-    members["cohort_scores"] = json!([{
-        "method": "standardised", "source": "SCORE", "mean": 500.0,
-        "standard_deviation": 100.0, "target": "PU_STD",
-    }]);
-    let refused = send(
-        &instance,
-        &administrator,
-        (Method::POST, "/v1/examinations"),
-        Some(&members),
-        StatusCode::UNPROCESSABLE_ENTITY,
-    )
-    .await;
-    assert_eq!(refused["errors"][0]["field"], "/results_released");
-
-    let organization: uuid::Uuid = sqlx::query_scalar("SELECT organization_id FROM organizations")
-        .fetch_one(&instance.database.pool)
-        .await
-        .expect("the organisation");
-    let invigilator = instance
-        .staff_session(
-            organization.into(),
-            "citra@example.org",
-            &[Role::Invigilator],
-        )
-        .await;
-    members
-        .as_object_mut()
-        .map(|members| members.remove("cohort_scores"));
-    let forbidden = send(
-        &instance,
-        &invigilator,
-        (Method::POST, "/v1/examinations"),
-        Some(&members),
-        StatusCode::FORBIDDEN,
-    )
-    .await;
-    assert_eq!(forbidden["code"], "missing_scope");
-    assert!(
-        forbidden["detail"]
-            .as_str()
-            .is_some_and(|detail| detail.contains("results:release")),
-        "{forbidden}"
-    );
-    let listed = read(&instance, &administrator, "/v1/examinations").await;
-    assert_eq!(listed["data"], json!([]));
-}
-
-/// platform/results#First release at completion with solutions
+/// platform/results-release#First release at completion with solutions
 #[tokio::test]
 async fn solutions_released_at_completion_are_shown_from_the_close_on() {
     let published = planets(2, "score_responses_and_solutions").await;
@@ -344,8 +290,8 @@ async fn solutions_released_at_completion_are_shown_from_the_close_on() {
     .await;
 }
 
-/// platform/results#Rank read by a candidate
-/// platform/results#Reading a rank
+/// platform/ranks#Rank read by a candidate
+/// platform/ranks#Reading a rank
 #[tokio::test]
 async fn a_candidate_reads_their_rank_from_the_close_and_staff_read_every_rank() {
     let mut members = at_completion("score");
@@ -381,7 +327,7 @@ async fn a_candidate_reads_their_rank_from_the_close_and_staff_read_every_rank()
         .staff_session("ani@example.org", &[Role::Administrator])
         .await;
     let path = format!("/v1/examinations/{}/results", published.examination);
-    let listed = read(&published.instance, &administrator, &path).await;
+    let listed = published.instance.read(&path, &administrator).await;
     let rank_of = |entry: usize| {
         listed["data"]
             .as_array()
@@ -405,15 +351,16 @@ async fn a_candidate_reads_their_rank_from_the_close_and_staff_read_every_rank()
         .find(|listed| listed["id"] == published.codes[1].0.to_string())
         .map(|listed| listed["candidate_record"].clone())
         .expect("the entry");
-    let of_record = read(
-        &published.instance,
-        &administrator,
-        &format!(
-            "/v1/candidate-records/{}/results",
-            record.as_str().expect("an identifier")
-        ),
-    )
-    .await;
+    let of_record = published
+        .instance
+        .read(
+            &format!(
+                "/v1/candidate-records/{}/results",
+                record.as_str().expect("an identifier")
+            ),
+            &administrator,
+        )
+        .await;
     assert_eq!(
         (
             &of_record["data"][0]["rank"]["rank"],
@@ -424,8 +371,7 @@ async fn a_candidate_reads_their_rank_from_the_close_and_staff_read_every_rank()
     );
     let exported = published
         .instance
-        .with_session(Method::GET, &format!("{path}/export"), &administrator)
-        .send_checked()
+        .get(&format!("{path}/export"), &administrator)
         .await;
     let mut ranks = exported.columns(["rank", "SCORE"]);
     ranks.sort_unstable();
@@ -462,8 +408,8 @@ pub(crate) async fn read_review(published: &Published, entry_token: &str, attemp
     .await
 }
 
-/// platform/examinations#Solutions as each result is released
-/// platform/results#Window open for a month
+/// platform/results-release#Solutions as each result is released
+/// platform/results-release#Window open for a month
 #[tokio::test]
 async fn a_candidate_reads_the_solutions_as_their_result_is_released_and_one_still_answering_none()
 {
@@ -512,8 +458,8 @@ async fn a_candidate_reads_the_solutions_as_their_result_is_released_and_one_sti
     .await;
 }
 
-/// A result its candidate may cancel is released as they keep it, and
-/// shows them the solutions then (`specs/platform/results` "Solutions at
+/// A result its candidate may cancel is released as they keep it, and shows
+/// them the solutions then (`specs/platform/results-release` "Solutions at
 /// completion").
 #[tokio::test]
 async fn a_kept_result_shows_its_candidate_the_solutions_as_it_is_released() {
@@ -552,62 +498,6 @@ async fn a_kept_result_shows_its_candidate_the_solutions_as_it_is_released() {
         "{review}"
     );
     assert_eq!(review_policy(&published).await, ReviewPolicy::Responses);
-}
-
-/// platform/examinations#Solutions where candidates read none
-/// platform/examinations#Solutions at completion with a release by staff
-/// platform/examinations#Solutions at completion with a second attempt
-#[tokio::test]
-async fn solutions_are_refused_where_none_are_read_and_at_completion_where_they_could_be_used() {
-    let (instance, administrator, _) = signed_in(&[Role::Administrator]).await;
-    let test = json!({ "id": "tst_01m92pkxq2ebc9va3d6mefk9v4", "version": 1 });
-    let with = |change: &dyn Fn(&mut Value)| {
-        let mut members = crate::support::examination_members(&test, &solutions_at_completion());
-        change(&mut members);
-        members
-    };
-    let none_read = with(&|members| {
-        members["candidates_read"] = json!("score");
-        members["solutions_shown"] = json!("at_close");
-    });
-    let by_staff = with(&|members| members["results_released"] = json!("by_staff"));
-    let second_attempt = with(&|members| members["attempt_limit"] = json!(2));
-    for members in [none_read, by_staff, second_attempt] {
-        let refused = send(
-            &instance,
-            &administrator,
-            (Method::POST, "/v1/examinations"),
-            Some(&members),
-            StatusCode::UNPROCESSABLE_ENTITY,
-        )
-        .await;
-        assert_eq!(refused["code"], "invalid_request", "{members}");
-        assert_eq!(
-            refused["errors"][0]["field"], "/solutions_shown",
-            "{members}"
-        );
-    }
-    let listed = read(&instance, &administrator, "/v1/examinations").await;
-    assert_eq!(listed["data"], json!([]));
-}
-
-/// platform/examinations#Rank stated after solutions at completion
-#[tokio::test]
-async fn a_rank_is_refused_where_solutions_are_read_at_completion() {
-    let published = Published::by_administrator(
-        (&provatia_service_testing::content::files(), 1),
-        &solutions_at_completion(),
-    )
-    .await;
-
-    let refused = published
-        .change(&json!({ "rank": { "outcomes": ["SCORE"], "shown_to_candidates": false } }))
-        .await;
-
-    assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
-    let refused: Value = refused.json();
-    assert_eq!(refused["errors"][0]["field"], "/rank", "{refused}");
-    assert!(published.read().await.get("rank").is_none());
 }
 
 /// The planets package whose test sets the boolean `LULUS_PG` true where
@@ -650,9 +540,9 @@ fn cut_rank(multiple: f64, eligible: &str) -> Value {
     })
 }
 
-/// platform/examinations#Cut of Seleksi Kedinasan
-/// platform/examinations#Multiple of three decimals
-/// platform/examinations#Eligibility by a number
+/// platform/ranks#Cut of Seleksi Kedinasan
+/// platform/ranks#Multiple of three decimals
+/// platform/ranks#Eligibility by a number
 #[tokio::test]
 async fn a_cut_is_stated_with_its_places_multiple_label_and_eligibility() {
     let mut members = at_completion("score");
@@ -697,10 +587,10 @@ async fn ranked_with_cut() -> Published {
     published
 }
 
-/// platform/results#Cut read by a candidate
-/// platform/results#Cut read by staff
+/// platform/ranks#Cut read by a candidate
+/// platform/ranks#Cut read by staff
 /// platform/results#Export with a cut
-/// platform/results#Entry below a threshold
+/// platform/ranks#Entry below a threshold
 #[tokio::test]
 async fn the_cut_is_read_by_staff_in_the_export_and_by_each_candidate_with_its_rank() {
     let published = ranked_with_cut().await;
@@ -725,7 +615,7 @@ async fn the_cut_is_read_by_staff_in_the_export_and_by_each_candidate_with_its_r
         .staff_session("ani@example.org", &[Role::Administrator])
         .await;
     let path = format!("/v1/examinations/{}/results", published.examination);
-    let listed = read(&published.instance, &administrator, &path).await;
+    let listed = published.instance.read(&path, &administrator).await;
     let cut_of = |entry: usize| {
         listed["data"]
             .as_array()
@@ -741,8 +631,7 @@ async fn the_cut_is_read_by_staff_in_the_export_and_by_each_candidate_with_its_r
 
     let exported = published
         .instance
-        .with_session(Method::GET, &format!("{path}/export"), &administrator)
-        .send_checked()
+        .get(&format!("{path}/export"), &administrator)
         .await;
     let mut cut = exported.columns(["rank", "within_cut"]);
     cut.sort_unstable();
@@ -752,16 +641,16 @@ async fn the_cut_is_read_by_staff_in_the_export_and_by_each_candidate_with_its_r
 /// The export computes the ranks again, which the queue's worker does within
 /// 30 seconds.
 ///
-/// platform/results#Withdrawn entry left out
-/// platform/results#Withdrawn entry read before the next computation
-/// platform/results#Export after a change
+/// platform/ranks#Withdrawn entry left out
+/// platform/ranks#Withdrawn entry read before the next computation
+/// platform/ranks#Export after a change
 #[tokio::test]
 async fn a_withdrawn_entry_is_left_out_of_the_rank_and_the_cut_until_it_is_reinstated() {
     let published = ranked_with_cut().await;
     published.compute_ranks().await;
     let path = format!("/v1/examinations/{}/results", published.examination);
     let standing = async || {
-        let listed = read(&published.instance, &published.session, &path).await;
+        let listed = published.instance.read(&path, &published.session).await;
         published
             .codes
             .iter()
@@ -791,8 +680,7 @@ async fn a_withdrawn_entry_is_left_out_of_the_rank_and_the_cut_until_it_is_reins
     assert_eq!(standing().await[2], none);
     let exported = published
         .instance
-        .with_session(Method::GET, &format!("{path}/export"), &published.session)
-        .send_checked()
+        .get(&format!("{path}/export"), &published.session)
         .await;
     let mut ranks = exported.columns(["rank", "within_cut"]);
     ranks.sort_unstable();

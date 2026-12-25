@@ -14,8 +14,7 @@ use crate::instance::SendChecked;
 use crate::instance::staff_operations::with_body;
 use crate::support::{
     Published, access_codes, end, erasure_completed, essay_package, import_package,
-    numbered_package, open_window, read, send, signed_in, taken_attempt, within,
-    write_essay_and_end,
+    numbered_package, open_window, signed_in, taken_attempt, within, write_essay_and_end,
 };
 
 /// A published examination of the essay package with 3 entries, marked by
@@ -78,7 +77,11 @@ impl Organization {
                 }
                 None => "/v1/events?limit=10".to_owned(),
             };
-            let page = read(&self.published.instance, &self.administrator, &path).await;
+            let page = self
+                .published
+                .instance
+                .read(&path, &self.administrator)
+                .await;
             let events = page["data"].as_array().expect("a page").clone();
             if events.is_empty() {
                 return log;
@@ -140,7 +143,11 @@ impl Organization {
     /// takes it off.
     async fn enter_by_mistake(&self, record: &Value) {
         let path = format!("/v1/examinations/{}", self.published.examination);
-        let published = read(&self.published.instance, &self.administrator, &path).await;
+        let published = self
+            .published
+            .instance
+            .read(&path, &self.administrator)
+            .await;
         let mut draft = open_window();
         for name in ["title", "test", "test_version", "attempt_limit"] {
             draft[name] = published[name].clone();
@@ -204,14 +211,12 @@ impl Organization {
                 "/v1/examinations/{}/items/ESSAY/{take}",
                 self.published.examination
             );
-            let taken = send(
-                &self.published.instance,
-                &marker,
-                (Method::POST, &path),
-                None,
-                StatusCode::CREATED,
-            )
-            .await;
+            let taken = self
+                .published
+                .instance
+                .post(&path, &marker, None)
+                .await
+                .json_with(StatusCode::CREATED);
             response = taken["id"].as_str().expect("an identifier").to_owned();
             let recorded = self
                 .published
@@ -234,7 +239,11 @@ impl Organization {
     /// a result, and cancel the result at its end.
     async fn cancel_elsewhere(&self, record: &Value) {
         let path = format!("/v1/examinations/{}", self.published.examination);
-        let published = read(&self.published.instance, &self.administrator, &path).await;
+        let published = self
+            .published
+            .instance
+            .read(&path, &self.administrator)
+            .await;
         let mut practice = open_window();
         for name in ["test", "test_version", "attempt_limit", "candidates_read"] {
             practice[name] = published[name].clone();
@@ -255,14 +264,7 @@ impl Organization {
         let (_, code) = access_codes(&self.published.instance, &self.administrator, practice)
             .await
             .remove(0);
-        let entered: Value = self
-            .published
-            .instance
-            .request(Method::POST, "/v1/entry")
-            .json(&json!({ "access_code": code }))
-            .send_checked()
-            .await
-            .json();
+        let entered: Value = self.published.instance.enter(&code).await.json();
         let entry_token = entered["entry_token"].as_str().expect("an entry token");
         let (token, attempt) = taken_attempt(&self.published, entry_token).await;
         end(&token, &attempt).await;
@@ -484,12 +486,11 @@ async fn everything_that_happens_leaves_an_event_of_its_type_that_holds_no_secre
     let [admitted] = of_examination("entry.admitted")[..] else {
         panic!("one admission: {:?}", by_type["entry.admitted"]);
     };
-    let administrator = read(
-        &organization.published.instance,
-        &organization.administrator,
-        "/v1/me",
-    )
-    .await;
+    let administrator = organization
+        .published
+        .instance
+        .read("/v1/me", &organization.administrator)
+        .await;
     assert_eq!(admitted["actor"], administrator["id"]);
     assert_eq!(admitted["resource"], entry.to_string());
     assert_eq!(admitted["state"]["state"], "admitted");
@@ -525,11 +526,11 @@ async fn an_import_leaves_an_event_of_each_content_object_naming_its_author() {
     let imported = import_package(&instance, &session, &numbered_package("trio", 1..=3)).await;
     assert_eq!(imported.status(), StatusCode::CREATED);
     let imported: Value = imported.json();
-    let author = read(&instance, &session, "/v1/me").await;
+    let author = instance.read("/v1/me", &session).await;
 
     // The log shows an event once every transaction begun before its own
     // has ended, those of other databases of the server included.
-    let log = async || read(&instance, &session, "/v1/events").await;
+    let log = async || instance.read("/v1/events", &session).await;
     within(Duration::from_secs(30), || async {
         log().await["data"]
             .as_array()

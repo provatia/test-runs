@@ -13,6 +13,7 @@ use provatia_platform::staff::{self, NewStaffMember};
 use provatia_service_testing::http_client;
 use reqwest::header::{COOKIE, ETAG, IF_MATCH, ORIGIN, SET_COOKIE};
 use reqwest::{Method, RequestBuilder, StatusCode};
+use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::Answer;
@@ -225,6 +226,53 @@ impl Instance {
     /// from the assessment platform's own origin.
     pub(crate) fn with_session(&self, method: Method, path: &str, session: &str) -> RequestBuilder {
         self.request_from_origin(method, path, session, PUBLIC_URL.trim_end_matches('/'))
+    }
+
+    /// The answer to a `GET` of `path` with the staff session `session`.
+    pub(crate) async fn get(&self, path: &str, session: &str) -> Answer {
+        self.with_session(Method::GET, path, session)
+            .send_checked()
+            .await
+    }
+
+    /// What a `GET` of `path` with the staff session `session` returns,
+    /// which succeeds.
+    pub(crate) async fn read(&self, path: &str, session: &str) -> Value {
+        let answer = self.get(path, session).await;
+        assert_eq!(answer.status(), StatusCode::OK, "{path}: {}", answer.text());
+        answer.json()
+    }
+
+    /// The answer to a `POST` of `body`, or of none, to `path` with the staff
+    /// session `session`.
+    pub(crate) async fn post(
+        &self,
+        path: &str,
+        session: &str,
+        body: impl Into<Option<&Value>>,
+    ) -> Answer {
+        let request = self.with_session(Method::POST, path, session);
+        match body.into() {
+            Some(body) => request.json(body),
+            None => request,
+        }
+        .send_checked()
+        .await
+    }
+
+    /// The answer to a `DELETE` of `path` with the staff session `session`.
+    pub(crate) async fn delete(&self, path: &str, session: &str) -> Answer {
+        self.with_session(Method::DELETE, path, session)
+            .send_checked()
+            .await
+    }
+
+    /// The answer to a candidate's access code `code`.
+    pub(crate) async fn enter(&self, code: &(impl Serialize + ?Sized)) -> Answer {
+        self.request(Method::POST, "/v1/entry")
+            .json(&json!({ "access_code": code }))
+            .send_checked()
+            .await
     }
 
     /// The answer to the change of the resource at `path` by the merge patch

@@ -197,7 +197,7 @@ pub async fn deliver_planets_in(credential: &str) -> String {
 pub async fn rescore_planets(delivery: &str, correct: &str) {
     let delivered = json(manage(Method::GET, &["v1", "deliveries", delivery])).await;
     let test_id = delivered["test"].as_str().expect("the delivery's test");
-    let test = json(manage(Method::GET, &["v1", "tests", test_id])).await;
+    let test = json(manage(Method::GET, &["v1", "content", test_id])).await;
     let item = test["items"]
         .as_array()
         .expect("the test's pinned items")
@@ -213,7 +213,7 @@ pub async fn rescore_planets(delivery: &str, correct: &str) {
             &format!("<qti-value>{correct}</qti-value>"),
         );
     let version = json(
-        manage(Method::POST, &["v1", "items", item, "versions"])
+        manage(Method::POST, &["v1", "content", item, "versions"])
             .query(&[("root", root), ("path", "items/item-1.xml")])
             .header("content-type", "application/xml")
             .body(document),
@@ -423,7 +423,7 @@ async fn import_planets(credential: &str) -> String {
 /// Delivers the latest version of `test` in the tenant of the API credential
 /// `credential`, and returns the delivery's identifier.
 async fn deliver(credential: &str, test: &str) -> String {
-    let read = manage_with(credential, Method::GET, &["v1", "tests", test]);
+    let read = manage_with(credential, Method::GET, &["v1", "content", test]);
     let version = json(read).await["version"].clone();
     let delivery = json(
         manage_with(credential, Method::POST, &["v1", "deliveries"])

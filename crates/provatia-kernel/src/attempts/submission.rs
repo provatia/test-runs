@@ -2,6 +2,7 @@
 //! final, by the save that chooses it.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use axum::Json;
 use axum::extract::rejection::PathRejection;
@@ -20,18 +21,20 @@ use super::candidate::{
 };
 use super::changes::{ItemPath, applies, path_item_key};
 use super::following::AttemptStatus;
+use super::presentation::{CardDocument, Catalogs};
 use super::recorded;
 use super::rejections::{Input, input_rejected};
-use super::session::{AttemptSession, Following, Restore, timestamp};
+use super::session::{AttemptSession, Following, Restore};
 use super::trail::{Action, TrailKind};
 
-use crate::api::authentication::Candidate;
 use crate::api::body::{self, Members};
 use crate::api::problem::{ApiError, CandidateSessionTokenProblems, Code, Problem};
-use crate::content::presentation::{CardDocument, Catalogs};
+use crate::asset_urls::AssetUrls;
+use crate::attempts::authentication::Candidate;
+use crate::content::cache::ContentCache;
 use crate::database::Transaction;
 use crate::id::AttemptId;
-use crate::instance::Instance;
+use crate::timestamps::timestamp;
 use provatia_api::QtiValue;
 
 /// A submission of an item, based on a revision of its session.
@@ -126,7 +129,8 @@ pub(crate) struct SubmittedItem {
 )]
 pub(crate) async fn submit(
     candidate: Candidate,
-    State(instance): State<Instance>,
+    State(cache): State<Arc<ContentCache>>,
+    State(asset_urls): State<AssetUrls>,
     path: Result<Path<ItemPath>, PathRejection>,
     body: Result<Members, ApiError>,
 ) -> Result<Json<SubmittedItem>, ApiError> {
@@ -134,13 +138,13 @@ pub(crate) async fn submit(
         attempt,
         item_key: item,
     }) = path?;
-    let verified = candidate.verify(&instance).await?;
+    let verified = candidate.verify(&cache).await?;
     let id = verified.attempt(&attempt)?;
     let item = path_item_key(&item)?;
     let request = SubmitItem::read(body)?;
     let (mut transaction, mut attempt) = AttemptSession::begin(
         verified.opening,
-        &instance.content_cache,
+        &cache,
         (candidate.tenant, id),
         Restore::Submitted(&item),
     )
@@ -159,7 +163,7 @@ pub(crate) async fn submit(
         // a suspension takes away, and the review policy once the test ends.
         attempt.require_in_progress()?;
     }
-    let grant = AssetGrant::current(&mut transaction, &instance, &attempt).await?;
+    let grant = AssetGrant::current(&mut transaction, &asset_urls, &attempt).await?;
     let planned = attempt.planned(index)?;
     let stored = attempt
         .record
@@ -189,7 +193,7 @@ pub(crate) async fn submit(
         item: item.to_string(),
         markup,
         test_feedback,
-        asset_urls_valid_seconds: grant.seconds_valid(&instance, attempt.record.now),
+        asset_urls_valid_seconds: grant.seconds_valid(&asset_urls, attempt.record.now),
     };
     transaction.commit().await?;
     Ok(Json(submitted))

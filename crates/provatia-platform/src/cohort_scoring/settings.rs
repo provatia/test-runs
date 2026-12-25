@@ -1,22 +1,19 @@
-//! The cohort scores an examination states (`specs/platform/examinations`
-//! "Cohort scoring settings", "Sources of a cohort score", and "Test
-//! outcomes scored outside the kernel"): read from a request, checked
-//! against the test the examination offers, and kept with the examination
-//! as the API writes them.
+//! The cohort scores an examination states (`specs/platform/cohort-scoring`
+//! "Cohort scoring settings", "Sources of a cohort score", and "Test outcomes
+//! scored outside the kernel"): read from a request, checked against the test
+//! the examination offers, and kept with the examination as the API writes
+//! them.
 
 use std::collections::{HashMap, HashSet};
 
 use provatia_api::{InvalidField, Members, RequestError, json_pointer, member};
+use provatia_authoring::{CohortScore, Method};
 use provatia_kernel_client::{
     BaseType, Cardinality, Client, ContentDescription, ExternalScored, RequestError as KernelError,
     TestId,
 };
 use provatia_qti::{AssessmentSection, AssessmentTest, Identifier, SectionMember, TestPartSection};
-use serde::{Deserialize, Serialize};
-use serde_json::Value;
-use utoipa::ToSchema;
 
-use super::estimates::Scale;
 use crate::api::kernel;
 use crate::api::problem::ApiError;
 use crate::decimals::of_hundredths;
@@ -25,71 +22,7 @@ use crate::id::OrganizationId;
 use crate::state::ApiState;
 
 /// The member that holds an examination's cohort scores.
-pub(crate) const COHORT_SCORES: &str = "cohort_scores";
-
-provatia_api::named_values! {
-    /// How a cohort score is computed.
-    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    pub enum Method(
-        "a method of a cohort score",
-        "How a cohort score is computed: standardised over the cohort from a test outcome, or \
-         the ability a two-parameter logistic model estimates from the items' parameters."
-    ) {
-        /// The source outcome standardised over the cohort.
-        Standardised = "standardised",
-        /// The ability a two-parameter logistic model estimates.
-        Irt2pl = "irt_2pl",
-    }
-}
-
-/// A cohort score an examination states, as the API writes it and the
-/// database holds it. The members its method does not use are absent.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
-pub struct CohortScore {
-    /// How it is computed.
-    pub method: Method,
-    /// The mean of its scale, of at most 2 decimals.
-    pub mean: f64,
-    /// The standard deviation of its scale, greater than 0 and of at most 2
-    /// decimals.
-    #[schema(exclusive_minimum = 0)]
-    pub standard_deviation: f64,
-    /// The test outcome it is written to, which the test declares
-    /// `externalMachine`, of single cardinality and base type `float`.
-    #[schema(value_type = String, min_length = 1, max_length = 1024)]
-    pub target: Identifier,
-    /// Of a `standardised` score, the test outcome, of single cardinality and
-    /// base type `integer` or `float`, it standardises.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[schema(value_type = Option<String>, required = false, nullable = false, min_length = 1, max_length = 1024)]
-    pub source: Option<Identifier>,
-    /// Of an `irt_2pl` score, the item outcome variable whose default value
-    /// is each item's discrimination a.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[schema(value_type = Option<String>, required = false, nullable = false, min_length = 1, max_length = 1024)]
-    pub discrimination: Option<Identifier>,
-    /// Of an `irt_2pl` score, the item outcome variable whose default value
-    /// is each item's difficulty b.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[schema(value_type = Option<String>, required = false, nullable = false, min_length = 1, max_length = 1024)]
-    pub difficulty: Option<Identifier>,
-    /// The test part or section whose attempts it covers, and whose items
-    /// an ability uses; the whole test when absent.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[schema(value_type = Option<String>, required = false, nullable = false, min_length = 1, max_length = 1024)]
-    pub items_of: Option<Identifier>,
-}
-
-impl CohortScore {
-    /// The scale it is written on.
-    #[must_use]
-    pub const fn scale(&self) -> Scale {
-        Scale {
-            mean: self.mean,
-            standard_deviation: self.standard_deviation,
-        }
-    }
-}
+const COHORT_SCORES: &str = "cohort_scores";
 
 /// A member of a cohort score, and whether the request gives it.
 type Given = (&'static str, bool);
@@ -175,16 +108,6 @@ fn read_one(entry: &mut Members<ApiError>) -> Option<CohortScore> {
     })
 }
 
-/// The cohort scores `value`, as the database holds them.
-///
-/// # Panics
-///
-/// Panics if `value` holds no cohort scores, which only the settings of an examination write.
-#[must_use]
-pub fn from_database(value: Value) -> Vec<CohortScore> {
-    serde_json::from_value(value).expect("the database holds cohort scores")
-}
-
 /// The test parts and sections of a test, with the identifiers of the item
 /// references each holds at any depth.
 #[derive(Debug, Default)]
@@ -192,14 +115,13 @@ pub struct Structure {
     /// The item references of each test part and section, by its identifier;
     /// `None` for one that holds sections in documents of their own, whose
     /// items the test's document does not name.
-    pub parts: HashMap<String, Option<HashSet<String>>>,
+    pub(crate) parts: HashMap<String, Option<HashSet<String>>>,
 }
 
 impl Structure {
     /// The structure of the test that `document` holds, `None` when it is
     /// no test.
-    #[must_use]
-    pub fn of(document: &str) -> Option<Self> {
+    pub(crate) fn of(document: &str) -> Option<Self> {
         let test = AssessmentTest::read(document).ok()?;
         let mut structure = Self::default();
         for part in &test.test_parts {
@@ -254,15 +176,11 @@ impl Structure {
 /// The structure of the version `version` of `test`, read with `client`;
 /// `None` when its document is longer than the client reads alone, or holds
 /// no test.
-///
-/// # Errors
-///
-/// Returns the kernel's refusal, or the failure of the request.
-pub async fn structure_of(
+pub(crate) async fn structure_of(
     client: &Client,
     (test, version): (&TestId, u32),
 ) -> Result<Option<Structure>, KernelError> {
-    let document = client.read_test_version(test, version).await?;
+    let document = client.read_content_version(test, version).await?;
     Ok(document.and_then(|document| Structure::of(&String::from_utf8_lossy(&document))))
 }
 
@@ -396,6 +314,8 @@ pub(crate) fn untargeted(
 
 #[cfg(test)]
 mod tests {
+    use serde_json::Value;
+
     use super::*;
 
     const TEST: &str = r#"<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="t" title="T">
@@ -459,7 +379,7 @@ mod tests {
         }
     }
 
-    // platform/examinations#Two scores of one outcome
+    // platform/cohort-scoring#Two scores of one outcome
     #[tokio::test]
     async fn two_scores_of_one_outcome_are_refused_naming_the_second() {
         let score = |source: &str, target: &str| {
@@ -482,7 +402,7 @@ mod tests {
         );
     }
 
-    // platform/examinations#Scale of three decimals
+    // platform/cohort-scoring#Scale of three decimals
     #[tokio::test]
     async fn a_scale_of_more_than_two_decimals_is_refused_naming_its_member() {
         let scale = |mean: f64, standard_deviation: f64| {
@@ -522,7 +442,8 @@ mod tests {
             "difficulty": "IRT_B",
             "items_of": "math",
         }]);
-        let scores = from_database(written.clone());
+        let scores: Vec<CohortScore> =
+            serde_json::from_value(written.clone()).expect("cohort scores");
         assert_eq!(scores[0].method, Method::Irt2pl);
         assert_eq!(serde_json::to_value(&scores).expect("JSON"), written);
     }

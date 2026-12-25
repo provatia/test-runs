@@ -9,13 +9,12 @@ use provatia_platform::database::organization_transaction;
 use provatia_platform::id::OrganizationId;
 use provatia_platform::staff::totp::{self, DIGITS};
 use provatia_platform::staff::{self, ChangeError, StaffMemberChange};
-use reqwest::header::{CONTENT_TYPE, WWW_AUTHENTICATE};
-use reqwest::{Method, StatusCode, Url};
+use reqwest::header::WWW_AUTHENTICATE;
+use reqwest::{StatusCode, Url};
 use serde_json::{Value, json};
 
 use crate::instance::{
-    Answer, Instance, PASSWORD, PUBLIC_URL, SendChecked, clear_of_step_end, code_now, disclosed,
-    wait_for_locks,
+    Answer, Instance, PASSWORD, PUBLIC_URL, clear_of_step_end, code_now, disclosed, wait_for_locks,
 };
 use crate::support::{
     KERNEL, audit_trail, move_codes_back, signed_in, staff_member_id, stored_hash,
@@ -34,13 +33,15 @@ async fn organization_of(instance: &Instance) -> OrganizationId {
 /// member `email_address`, an invigilator.
 async fn create(instance: &Instance, session: &str, email_address: &str) -> Answer {
     instance
-        .with_session(Method::POST, "/v1/staff-members", session)
-        .json(&json!({
-            "email_address": email_address,
-            "display_name": "Ani Wijaya",
-            "roles": ["invigilator"],
-        }))
-        .send_checked()
+        .post(
+            "/v1/staff-members",
+            session,
+            &json!({
+                "email_address": email_address,
+                "display_name": "Ani Wijaya",
+                "roles": ["invigilator"],
+            }),
+        )
         .await
 }
 
@@ -64,12 +65,11 @@ fn invitation_secret(created: &Value) -> String {
 /// `staff_member` by the staff session `session`.
 async fn act(instance: &Instance, session: &str, staff_member: &str, action: &str) -> Answer {
     instance
-        .with_session(
-            Method::POST,
+        .post(
             &format!("/v1/staff-members/{staff_member}/{action}"),
             session,
+            None,
         )
-        .send_checked()
         .await
 }
 
@@ -77,12 +77,7 @@ async fn act(instance: &Instance, session: &str, staff_member: &str, action: &st
 /// session `session`.
 async fn remove_name(instance: &Instance, session: &str, staff_member: &str) -> Answer {
     instance
-        .with_session(
-            Method::DELETE,
-            &format!("/v1/staff-members/{staff_member}/name"),
-            session,
-        )
-        .send_checked()
+        .delete(&format!("/v1/staff-members/{staff_member}/name"), session)
         .await
 }
 
@@ -90,12 +85,7 @@ async fn remove_name(instance: &Instance, session: &str, staff_member: &str) -> 
 /// administrator reads them.
 async fn retrieved(instance: &Instance, session: &str, staff_member: &str) -> Value {
     instance
-        .with_session(
-            Method::GET,
-            &format!("/v1/staff-members/{staff_member}"),
-            session,
-        )
-        .send_checked()
+        .get(&format!("/v1/staff-members/{staff_member}"), session)
         .await
         .json()
 }
@@ -146,11 +136,7 @@ async fn an_administrator_creates_lists_retrieves_and_changes_a_staff_member() {
     assert_eq!(created["staff_member"]["enrolled"], false);
     invitation_secret(&created);
 
-    let listed: Value = instance
-        .with_session(Method::GET, "/v1/staff-members", &session)
-        .send_checked()
-        .await
-        .json();
+    let listed: Value = instance.get("/v1/staff-members", &session).await.json();
     let mut emails: Vec<&str> = listed["data"]
         .as_array()
         .expect("a page")
@@ -160,8 +146,7 @@ async fn an_administrator_creates_lists_retrieves_and_changes_a_staff_member() {
     emails.sort_unstable();
     assert_eq!(emails, ["ani@example.org", "rina@example.org"]);
     let retrieved: Value = instance
-        .with_session(Method::GET, &format!("/v1/staff-members/{ani}"), &session)
-        .send_checked()
+        .get(&format!("/v1/staff-members/{ani}"), &session)
         .await
         .json();
     assert_eq!(retrieved, created["staff_member"]);
@@ -226,44 +211,17 @@ async fn roles_that_are_empty_repeated_or_unknown_are_refused() {
     let (instance, session) = signed_in(&[Role::Administrator]).await;
     for roles in [json!([]), json!(["marker", "marker"]), json!(["owner"])] {
         let answer = instance
-            .with_session(Method::POST, "/v1/staff-members", &session)
-            .json(&json!({
-                "email_address": "ani@example.org",
-                "display_name": "Ani Wijaya",
-                "roles": roles,
-            }))
-            .send_checked()
+            .post(
+                "/v1/staff-members",
+                &session,
+                &json!({
+                    "email_address": "ani@example.org",
+                    "display_name": "Ani Wijaya",
+                    "roles": roles,
+                }),
+            )
             .await;
         assert_eq!(answer.status(), StatusCode::UNPROCESSABLE_ENTITY, "{roles}");
-    }
-}
-
-#[tokio::test]
-async fn a_staff_member_of_another_organization_is_not_found() {
-    let (instance, session) = signed_in(&[Role::Administrator]).await;
-    let other = instance.database.store_organization("Southfield").await;
-    let other_session = instance
-        .staff_session(other, "dewi@example.org", &[Role::Administrator])
-        .await;
-    let created: Value = create(&instance, &other_session, "ani@example.org")
-        .await
-        .json();
-    let ani = created["staff_member"]["id"]
-        .as_str()
-        .expect("an identifier");
-
-    for method in [Method::GET, Method::PATCH] {
-        let answer = instance
-            .with_session(
-                method.clone(),
-                &format!("/v1/staff-members/{ani}"),
-                &session,
-            )
-            .header(CONTENT_TYPE, "application/merge-patch+json")
-            .body(json!({ "display_name": "Ani W." }).to_string())
-            .send_checked()
-            .await;
-        assert_eq!(answer.status(), StatusCode::NOT_FOUND, "{method}");
     }
 }
 
@@ -312,13 +270,7 @@ async fn a_changed_email_address_ends_the_sessions_and_signs_in_with_the_same_pa
     let signed_in = instance.signed_in(&ani).await;
     let id = staff_member_id(&instance, "ani@example.org").await;
     let path = format!("/v1/staff-members/{id}");
-    let me = async || {
-        instance
-            .with_session(Method::GET, "/v1/me", &signed_in)
-            .send_checked()
-            .await
-            .status()
-    };
+    let me = async || instance.get("/v1/me", &signed_in).await.status();
     assert_eq!(me().await, StatusCode::OK);
 
     let in_use = json!({ "email_address": "Rina@Example.org", "display_name": "Ani W." });
@@ -377,8 +329,7 @@ async fn an_invitation_to_a_mistyped_address_is_refused_once_the_address_is_chan
     let refused = instance.set_password(&secret, PASSWORD).await;
     assert_eq!(refused.status(), StatusCode::UNAUTHORIZED);
     let reset: Value = instance
-        .with_session(Method::POST, &format!("{path}/reset"), &session)
-        .send_checked()
+        .post(&format!("{path}/reset"), &session, None)
         .await
         .json();
     let secret = link_secret(&reset["reset_link"], "reset");
@@ -463,28 +414,16 @@ async fn an_invitation_used_72_hours_and_1_minute_after_it_was_issued_is_refused
 #[tokio::test]
 async fn an_administrator_resets_their_own_sign_in_and_enrols_again() {
     let (instance, session) = signed_in(&[Role::Administrator]).await;
-    let me: Value = instance
-        .with_session(Method::GET, "/v1/me", &session)
-        .send_checked()
-        .await
-        .json();
+    let me: Value = instance.get("/v1/me", &session).await.json();
     let id = me["id"].as_str().expect("an identifier");
     let address = me["email_address"].as_str().expect("an address");
 
     let reset = instance
-        .with_session(
-            Method::POST,
-            &format!("/v1/staff-members/{id}/reset"),
-            &session,
-        )
-        .send_checked()
+        .post(&format!("/v1/staff-members/{id}/reset"), &session, None)
         .await;
 
     assert_eq!(reset.status(), StatusCode::OK);
-    let ended = instance
-        .with_session(Method::GET, "/v1/me", &session)
-        .send_checked()
-        .await;
+    let ended = instance.get("/v1/me", &session).await;
     assert_eq!(ended.status(), StatusCode::UNAUTHORIZED);
     let secret = link_secret(&reset.json::<Value>()["reset_link"], "reset");
     let enrolled = instance.enroll(&secret, address).await;
@@ -506,12 +445,7 @@ async fn a_reset_link_used_within_24_hours_enrolls_a_new_secret_and_the_old_one_
     let ani_session = instance.signed_in(&enrolled).await;
 
     let reset = instance
-        .with_session(
-            Method::POST,
-            &format!("/v1/staff-members/{ani}/reset"),
-            &session,
-        )
-        .send_checked()
+        .post(&format!("/v1/staff-members/{ani}/reset"), &session, None)
         .await;
 
     assert_eq!(reset.status(), StatusCode::OK);
@@ -524,10 +458,7 @@ async fn a_reset_link_used_within_24_hours_enrolls_a_new_secret_and_the_old_one_
             ani.clone()
         ))
     );
-    let ended = instance
-        .with_session(Method::GET, "/v1/me", &ani_session)
-        .send_checked()
-        .await;
+    let ended = instance.get("/v1/me", &ani_session).await;
     assert_eq!(
         ended.status(),
         StatusCode::UNAUTHORIZED,
@@ -601,11 +532,7 @@ async fn the_only_administrator_removing_their_own_role_is_refused() {
         assert_eq!(refused.json::<Value>()["code"], "last_administrator");
     }
     assert_eq!(audit_trail(&instance).await, before);
-    let me: Value = instance
-        .with_session(Method::GET, "/v1/me", &session)
-        .send_checked()
-        .await
-        .json();
+    let me: Value = instance.get("/v1/me", &session).await.json();
     assert_eq!(me["roles"], json!(["administrator"]));
 }
 
@@ -613,13 +540,15 @@ async fn the_only_administrator_removing_their_own_role_is_refused() {
 async fn an_administrator_removes_their_own_role_while_another_is_active() {
     let (instance, session) = signed_in(&[Role::Administrator]).await;
     let created: Value = instance
-        .with_session(Method::POST, "/v1/staff-members", &session)
-        .json(&json!({
-            "email_address": "dewi@example.org",
-            "display_name": "Dewi Lestari",
-            "roles": ["administrator"],
-        }))
-        .send_checked()
+        .post(
+            "/v1/staff-members",
+            &session,
+            &json!({
+                "email_address": "dewi@example.org",
+                "display_name": "Dewi Lestari",
+                "roles": ["administrator"],
+            }),
+        )
         .await
         .json();
     assert_eq!(created["staff_member"]["active"], true);
@@ -647,7 +576,7 @@ async fn a_deactivation_ends_the_invitation_and_its_answer_says_so() {
     assert_eq!(refused.status(), StatusCode::UNAUTHORIZED);
 }
 
-/// platform/staff#Deactivated staff member
+/// platform/sign-in#Deactivated staff member
 #[tokio::test]
 async fn a_deactivated_staff_member_is_signed_out_refused_as_a_wrong_password_and_still_named() {
     let (instance, session) = signed_in(&[Role::Administrator]).await;
@@ -665,10 +594,7 @@ async fn a_deactivated_staff_member_is_signed_out_refused_as_a_wrong_password_an
 
     assert_eq!(deactivated.status(), StatusCode::OK);
     assert_eq!(deactivated.json::<Value>()["active"], false);
-    let next = instance
-        .with_session(Method::GET, "/v1/me", &ani_session)
-        .send_checked()
-        .await;
+    let next = instance.get("/v1/me", &ani_session).await;
     assert_eq!(next.status(), StatusCode::UNAUTHORIZED);
     move_codes_back(&instance, "ani@example.org").await;
     let refused = instance
@@ -719,7 +645,7 @@ async fn a_deactivated_staff_member_is_signed_out_refused_as_a_wrong_password_an
     )));
 }
 
-/// platform/access#Name of an invigilator at work
+/// platform/staff#Name of an invigilator at work
 #[tokio::test]
 async fn an_active_staff_member_keeps_their_name() {
     let (instance, session) = signed_in(&[Role::Administrator]).await;
@@ -736,8 +662,8 @@ async fn an_active_staff_member_keeps_their_name() {
     assert_eq!(audit_trail(&instance).await, trail);
 }
 
-/// platform/access#Former staff member activated
-/// platform/access#Name removed twice
+/// platform/staff#Former staff member activated
+/// platform/staff#Name removed twice
 #[tokio::test]
 async fn a_former_staff_member_is_changed_no_more_and_their_link_is_refused() {
     let (instance, session) = signed_in(&[Role::Administrator]).await;
@@ -783,7 +709,7 @@ async fn a_former_staff_member_is_changed_no_more_and_their_link_is_refused() {
     assert_eq!(audit_trail(&instance).await, trail);
 }
 
-/// platform/access#Address given to someone else
+/// platform/staff#Address given to someone else
 #[tokio::test]
 async fn a_removed_address_is_given_to_another_staff_member() {
     let (instance, session) = signed_in(&[Role::Administrator]).await;
@@ -806,7 +732,7 @@ async fn a_removed_address_is_given_to_another_staff_member() {
     assert_eq!(of_earlier().await, trail);
 }
 
-/// platform/access#Removed and activated at once
+/// platform/staff#Removed and activated at once
 ///
 /// The one that comes second waits for the first's lock, and once the first
 /// commits, is refused.

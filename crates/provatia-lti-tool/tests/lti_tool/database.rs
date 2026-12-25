@@ -3,7 +3,8 @@
 
 use std::process::Command;
 
-use provatia_lti_tool::{configuration, database};
+use provatia_lti_tool::configuration;
+use provatia_lti_tool::database::DATABASE;
 use provatia_lti_tool_testing::{SECRET_KEY, ToolDatabase};
 use provatia_service_testing::{TestDatabase, foreign_keys_without_an_index};
 use sqlx::{AssertSqlSafe, PgPool};
@@ -72,7 +73,7 @@ async fn a_lock_held_past_the_lock_timeout_refuses_the_statement_with_55p03() {
     assert_eq!(sqlstate.as_deref(), Some("55P03"), "{refused}");
 }
 
-/// lti/tool#Migrations applied twice
+/// services/operations#Migrations applied twice
 #[tokio::test]
 async fn the_migrations_applied_twice_create_the_schema_once() {
     let empty = TestDatabase::create().await;
@@ -86,7 +87,8 @@ async fn the_migrations_applied_twice_create_the_schema_once() {
         .expect("the tool runs and exits");
         assert!(output.status.success(), "run {run}: {output:?}");
     }
-    let pool = database::connect(empty.url())
+    let pool = DATABASE
+        .open(empty.url())
         .await
         .expect("the database is reachable");
     let migrations = std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/migrations"))
@@ -179,7 +181,7 @@ fn assert_refused_for(url: &str, lacking: i64) {
     }
 }
 
-/// lti/tool#Migration forgotten
+/// services/operations#Migration forgotten
 #[tokio::test]
 async fn every_command_but_migrate_refuses_a_database_that_lacks_a_migration() {
     let empty = TestDatabase::create().await;
@@ -334,8 +336,8 @@ async fn rows_read_for(pool: &PgPool, client_id: Option<&str>) -> Vec<(&'static 
     read
 }
 
-/// lti/tool#Transaction naming no registration
-/// lti/tool#Transaction of another registration
+/// lti/registrations#Transaction naming no registration
+/// lti/registrations#Transaction of another registration
 #[tokio::test]
 async fn a_transaction_reads_no_row_of_a_registration_it_does_not_act_for() {
     let database = ToolDatabase::create().await;
@@ -392,7 +394,7 @@ fn only_the_database_module_opens_a_transaction_or_takes_a_connection() {
     assert_eq!(opening, Vec::<String>::new());
 }
 
-/// lti/tool#Lookup of a registration
+/// lti/registrations#Lookup of a registration
 #[tokio::test]
 async fn the_directory_role_reads_no_api_credential() {
     let database = ToolDatabase::create().await;

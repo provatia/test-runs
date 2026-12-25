@@ -6,21 +6,16 @@
 //! [`Kind::Rescorings`], when the kernel's answer was lost. The module owns
 //! the table `rescorings`.
 
-use std::collections::BTreeMap;
-
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
 use futures_util::{StreamExt, TryStreamExt, stream};
 use provatia_api::{Members, member};
 use provatia_kernel_client::{
-    Client, ContentKind, DeliveryId, ItemVersion, LeftOut, LeftOutReason, RequestError,
-    RescoringProgress, ResourceId,
+    Client, DeliveryId, ItemVersion, LeftOut, LeftOutReason, RequestError, RescoringProgress,
 };
-use provatia_service::sealing::SealingKeys;
 use serde::Serialize;
-use serde_json::json;
-use sqlx::{PgConnection, PgPool};
+use sqlx::PgConnection;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
@@ -32,23 +27,22 @@ use crate::api::change::{Access, Changed, act_once};
 use crate::api::idempotency::IdempotencyKey;
 use crate::api::kernel;
 use crate::api::path_id::PathId;
-use crate::api::problem::{
-    ApiError, JsonProblems, KernelProblems, Problem, ResultsWriteChangeProblems,
-};
+use crate::api::problem::{ApiError, KernelProblems};
 use crate::database::organization_transaction;
 use crate::examinations::endpoints::{RescoredExamination, found};
 use crate::examinations::{self};
 use crate::id::{ExaminationId, ItemId, OrganizationId, RescoringId};
-use crate::kernel::{Kernel, REQUESTS_AT_ONCE, SETTLING_TIME, TenantError, unless_refused};
+use crate::kernel::{REQUESTS_AT_ONCE, SETTLING_TIME, Tenant, TenantError};
 use crate::queue::{self, Kind};
 use crate::records::{self, Actor, AuditRecord};
 use crate::state::ApiState;
 
 /// A version of an item that a rescoring puts in the place of the one an
 /// examination's test presents.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::FromRow)]
 pub struct Replacement {
     /// The item.
+    #[sqlx(rename = "item_id")]
     pub item: ItemId,
     /// The number of the version.
     pub version: i32,
@@ -68,9 +62,9 @@ impl Replacement {
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub(crate) struct Rescored {
     /// The item versions in the place of those its test presents.
-    pub replacements: Vec<ReplacedItem>,
+    pub(crate) replacements: Vec<ReplacedItem>,
     /// The progress of the rescoring, while one runs.
-    pub progress: Option<RescoringProgress>,
+    pub(crate) progress: Option<RescoringProgress>,
 }
 
 /// An item a rescoring replaced, by the version in its place.
@@ -78,12 +72,12 @@ pub(crate) struct Rescored {
 pub(crate) struct ReplacedItem {
     /// The item.
     #[schema(value_type = ItemId)]
-    pub item: provatia_kernel_client::ItemId,
+    pub(crate) item: provatia_kernel_client::ItemId,
     /// Its QTI identifier.
-    pub qti_identifier: String,
+    pub(crate) qti_identifier: String,
     /// The number of the version.
     #[schema(minimum = 1)]
-    pub version: u32,
+    pub(crate) version: u32,
 }
 
 /// The last rescoring of an item of a result, which left the item's score as
@@ -113,7 +107,7 @@ impl From<LeftOut> for NotRescored {
 provatia_api::named_values! {
     /// Why an item of a result could not be scored again.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-    pub(crate) enum NotRescoredReason(
+    enum NotRescoredReason(
         "a reason an item was not rescored",
         "Why an item of a result could not be scored again: the candidate tried an adaptive item \
          more than once, whose score builds on every try, and only the last answer is kept; the \
@@ -131,10 +125,6 @@ provatia_api::named_values! {
 
 /// What the rescorings of the examination of `delivery` did, read with
 /// `client`.
-///
-/// # Errors
-///
-/// Returns the kernel's refusal, or the failure of a request to it.
 pub(crate) async fn load_rescored(
     client: &Client,
     delivery: &DeliveryId,
@@ -142,8 +132,7 @@ pub(crate) async fn load_rescored(
     let delivery = client.get_delivery(delivery).await?;
     let replacements = stream::iter(delivery.replacements)
         .map(async |ItemVersion { item, version }| {
-            let id = ResourceId::from(item.as_str().to_owned());
-            let content = client.get_content(ContentKind::Item, &id).await?;
+            let content = client.get_content(&item).await?;
             Ok::<_, RequestError>(ReplacedItem {
                 item,
                 qti_identifier: content.qti_identifier,
@@ -184,9 +173,9 @@ pub async fn insert(
          ON CONFLICT (organization_id, kernel_key) DO UPDATE SET asked_at = EXCLUDED.asked_at
          RETURNING rescoring_id",
     )
-    .bind(organization.uuid())
-    .bind(RescoringId::generate().uuid())
-    .bind(examination.uuid())
+    .bind(organization)
+    .bind(RescoringId::generate())
+    .bind(examination)
     .bind(replacement.item.to_string())
     .bind(replacement.version)
     .bind(actor.kind())
@@ -201,10 +190,6 @@ pub async fn insert(
 
 /// When the first of the unrecorded rescorings of the organisation
 /// `transaction` acts for is to be settled, or `None` when it has none.
-///
-/// # Errors
-///
-/// Returns the database's error.
 pub(crate) async fn load_due(
     transaction: &mut PgConnection,
 ) -> Result<Option<OffsetDateTime>, sqlx::Error> {
@@ -218,16 +203,12 @@ pub(crate) async fn load_due(
 
 /// Deletes `rescoring`, which the kernel did not accept, unless it is
 /// recorded.
-///
-/// # Errors
-///
-/// Returns the database's error.
 pub(crate) async fn delete(
     transaction: &mut PgConnection,
     rescoring: RescoringId,
 ) -> Result<(), sqlx::Error> {
     sqlx::query("DELETE FROM rescorings WHERE rescoring_id = $1 AND recorded_at IS NULL")
-        .bind(rescoring.uuid())
+        .bind(rescoring)
         .execute(transaction)
         .await?;
     Ok(())
@@ -235,10 +216,6 @@ pub(crate) async fn delete(
 
 /// Records that the kernel accepted `rescoring`, of `examination`, and
 /// returns the audit record of that, or `None` when it was recorded before.
-///
-/// # Errors
-///
-/// Returns the database's error.
 pub(crate) async fn record(
     transaction: &mut PgConnection,
     examination: ExaminationId,
@@ -248,7 +225,7 @@ pub(crate) async fn record(
         "UPDATE rescorings SET recorded_at = $2
          WHERE rescoring_id = $1 AND recorded_at IS NULL",
     )
-    .bind(rescoring.uuid())
+    .bind(rescoring)
     .bind(OffsetDateTime::now_utc())
     .execute(&mut *transaction)
     .await?;
@@ -260,13 +237,16 @@ pub(crate) async fn record(
 }
 
 /// A rescoring the kernel was asked for, as the table holds it.
-#[derive(Debug)]
+#[derive(Debug, sqlx::FromRow)]
 struct HeldRescoring {
     /// Its identifier.
+    #[sqlx(rename = "rescoring_id")]
     id: RescoringId,
     /// What replaces a version of the examination's test.
+    #[sqlx(flatten)]
     replacement: Replacement,
     /// Who asked for it.
+    #[sqlx(flatten)]
     actor: Actor,
     /// When it was last asked for.
     asked_at: OffsetDateTime,
@@ -274,54 +254,31 @@ struct HeldRescoring {
     recorded_at: Option<OffsetDateTime>,
 }
 
-/// Settles each rescoring of `organization` last asked for
-/// [`SETTLING_TIME`] ago or earlier, whose request is no longer at work, as
-/// `settle` does, with a client of its tenant from `kernel`, whose API
-/// credential opens with `key`. An examination whose delivery the kernel
-/// refuses to return is logged, and tried again by the next run.
+/// Settles the rescorings of each examination of `tenant` the last of which
+/// was asked for [`SETTLING_TIME`] ago or earlier, whose request is no longer
+/// at work.
 ///
 /// # Errors
 ///
-/// Returns the failure of the database, of the credential, or of the
-/// kernel itself, which would fail every rescoring.
-pub async fn settle_each(
-    pool: &PgPool,
-    kernel: &Kernel,
-    key: &SealingKeys,
-    organization: OrganizationId,
-) -> Result<(), TenantError> {
-    let mut transaction = organization_transaction(pool, organization).await?;
-    let mut last_asked = load_last_asked(&mut transaction).await?;
-    transaction.commit().await?;
-    let asked_by = OffsetDateTime::now_utc() - SETTLING_TIME;
-    last_asked.retain(|_, asked_at| *asked_at <= asked_by);
-    if last_asked.is_empty() {
-        return Ok(());
-    }
-    let client = kernel.client(pool, key, organization).await?;
-    for examination in last_asked.into_keys().map(ExaminationId::from) {
-        let done = settle(pool, &client, organization, examination).await;
-        unless_refused(
-            done,
-            "the kernel refused to settle the rescoring of an examination, which the next run tries again",
-            ("examination", json!(examination.to_string())),
-        )?;
-    }
-    Ok(())
+/// As [`Tenant::each`].
+pub async fn settle_each(tenant: &Tenant) -> Result<(), TenantError> {
+    let due = tenant.read(list_to_settle).await?;
+    tenant
+        .each(Kind::Rescorings, due, ToString::to_string, settle)
+        .await
 }
 
-/// When the last rescoring that is not recorded was asked for, by
-/// examination, of the organisation `transaction` acts for.
-async fn load_last_asked(
-    transaction: &mut PgConnection,
-) -> Result<BTreeMap<Uuid, OffsetDateTime>, sqlx::Error> {
-    let rows: Vec<(Uuid, OffsetDateTime)> = sqlx::query_as(
-        "SELECT examination_id, max(asked_at) FROM rescorings
-         WHERE recorded_at IS NULL GROUP BY examination_id",
+/// The examinations of the organisation `transaction` acts for with a
+/// rescoring that is not recorded, the last asked for [`SETTLING_TIME`] ago or
+/// earlier.
+async fn list_to_settle(transaction: &mut PgConnection) -> Result<Vec<ExaminationId>, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT examination_id FROM rescorings WHERE recorded_at IS NULL
+         GROUP BY examination_id HAVING max(asked_at) <= $1 ORDER BY examination_id",
     )
+    .bind(OffsetDateTime::now_utc() - SETTLING_TIME)
     .fetch_all(transaction)
-    .await?;
-    Ok(rows.into_iter().collect())
+    .await
 }
 
 /// Every rescoring of `examination`, recorded or not, locked until
@@ -330,64 +287,34 @@ async fn lock_by_examination(
     transaction: &mut PgConnection,
     examination: ExaminationId,
 ) -> Result<Vec<HeldRescoring>, sqlx::Error> {
-    type Row = (
-        Uuid,
-        String,
-        i32,
-        String,
-        Option<Uuid>,
-        OffsetDateTime,
-        Option<OffsetDateTime>,
-    );
-    let rows: Vec<Row> = sqlx::query_as(
+    sqlx::query_as(
         "SELECT rescoring_id, item_id, version, actor, actor_id, asked_at, recorded_at
          FROM rescorings WHERE examination_id = $1
          ORDER BY asked_at, rescoring_id FOR UPDATE",
     )
-    .bind(examination.uuid())
+    .bind(examination)
     .fetch_all(transaction)
-    .await?;
-    rows.into_iter()
-        .map(
-            |(id, item, version, actor, actor_id, asked_at, recorded_at)| {
-                Ok(HeldRescoring {
-                    id: RescoringId::from(id),
-                    replacement: Replacement {
-                        item: item
-                            .parse()
-                            .expect("the database holds an item's identifier"),
-                        version,
-                    },
-                    actor: Actor::read(&actor, actor_id)?,
-                    asked_at,
-                    recorded_at,
-                })
-            },
-        )
-        .collect()
+    .await
 }
 
-/// Settles the rescorings of `examination` that are not recorded, by those
-/// the kernel lists as accepted for its delivery, read with `client`: one
-/// whose item version the kernel lists more often than it is recorded is
-/// recorded for who asked for it, and any other is deleted, since its
-/// request was answered with a failure and changed nothing. A rescoring
-/// asked for or recorded meanwhile leaves them to the next run.
-async fn settle(
-    pool: &PgPool,
-    client: &Client,
-    organization: OrganizationId,
-    examination: ExaminationId,
-) -> Result<(), TenantError> {
-    let mut transaction = organization_transaction(pool, organization).await?;
-    let found = examinations::load(&mut transaction, examination).await?;
-    transaction.commit().await?;
+/// Settles the rescorings of `examination` that are not recorded, by those the
+/// kernel lists as accepted for its delivery: one whose item version the
+/// kernel lists more often than it is recorded is recorded for who asked for
+/// it, and any other is deleted, since its request was answered with a failure
+/// and changed nothing. A rescoring asked for or recorded meanwhile leaves
+/// them to the next run.
+async fn settle(tenant: &Tenant, examination: &ExaminationId) -> Result<(), TenantError> {
+    let examination = *examination;
+    let found = tenant
+        .read(async |transaction| examinations::load(transaction, examination).await)
+        .await?;
     let Some(delivery) = found.and_then(|found| found.delivery) else {
         return Ok(());
     };
     let read_at = OffsetDateTime::now_utc();
+    let client = tenant.client().await?;
     let accepted = client.get_delivery(&delivery).await?.accepted_rescorings;
-    let mut transaction = organization_transaction(pool, organization).await?;
+    let mut transaction = tenant.begin().await?;
     let held = lock_by_examination(&mut transaction, examination).await?;
     let moved = held.iter().any(|rescoring| {
         rescoring.recorded_at.unwrap_or(rescoring.asked_at) >= read_at
@@ -426,7 +353,7 @@ async fn settle(
         let audited = record(&mut transaction, examination, id).await?;
         records::write(
             &mut transaction,
-            organization,
+            tenant.organization,
             actor,
             audited.as_slice(),
             &[],
@@ -440,7 +367,7 @@ async fn settle(
 
 /// A request to rescore an examination with a version of an item.
 #[derive(Debug, ToSchema)]
-pub(crate) struct RescoreExamination {
+struct RescoreExamination {
     /// The item, which the examination's test presents.
     item: ItemId,
     /// The version to put in the place of the one the test presents.
@@ -477,12 +404,8 @@ impl RescoreExamination {
     request_body(content = RescoreExamination, content_type = "application/json"),
     responses(
         (status = 202, description = "The rescoring is accepted: the examination, with its progress", body = RescoredExamination),
-        (status = 400, description = "The path or the body cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        ResultsWriteChangeProblems,
-        (status = 404, description = "No examination of the organisation has the identifier, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The examination is a draft: `examination_not_published`", body = Problem, content_type = "application/problem+json"),
-        JsonProblems,
-        (status = 422, description = "The body is invalid, the test does not present the item, or the kernel does not accept the version, such as one that declares another response or another externally scored outcome: `invalid_request`; or the version uses a feature the kernel does not deliver: `content_not_deliverable`; or the `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The examination is a draft: `examination_not_published`"),
+        (status = 422, description = "The body is invalid, the test does not present the item, or the kernel does not accept the version, such as one that declares another response or another externally scored outcome: `invalid_request`; or the version uses a feature the kernel does not deliver: `content_not_deliverable`"),
         KernelProblems,
     ),
     security(("staff_session" = ["results:write"]), ("platform_credential" = ["results:write"])),

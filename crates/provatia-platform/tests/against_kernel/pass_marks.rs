@@ -9,10 +9,10 @@ use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 
 use crate::assembled_tests::{assemble, assembled, imported_items};
-use crate::instance::{Instance, SendChecked};
+use crate::instance::Instance;
 use crate::support::{
     PreviewAttempt, Published, end, examination_of, import_package, open_window, package_of,
-    publish, read, signed_in, taken_attempt, within,
+    publish, signed_in, taken_attempt, within,
 };
 
 /// The points of each item, of which `PU` holds the first two and `PK` the
@@ -129,12 +129,9 @@ pub(crate) async fn values(
     attempt: &str,
     outcomes: &[&str],
 ) -> Vec<Value> {
-    let result = read(
-        instance,
-        administrator,
-        &format!("/v1/attempts/{attempt}/result"),
-    )
-    .await;
+    let result = instance
+        .read(&format!("/v1/attempts/{attempt}/result"), administrator)
+        .await;
     let held = result["outcomes"].as_array().expect("the outcomes");
     outcomes
         .iter()
@@ -248,13 +245,11 @@ async fn a_candidate_passes_who_reaches_every_least_score_also_once_rescored() {
     assert_eq!(corrected.status(), StatusCode::CREATED);
     let rescored = published
         .instance
-        .with_session(
-            Method::POST,
+        .post(
             &format!("/v1/examinations/{}/rescoring", published.examination),
             &administrator,
+            &json!({ "item": items[3], "version": 2 }),
         )
-        .json(&json!({ "item": items[3], "version": 2 }))
-        .send_checked()
         .await;
     assert_eq!(
         rescored.status(),

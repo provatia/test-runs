@@ -14,21 +14,19 @@ use provatia_api::fingerprint;
 use provatia_kernel_client::AttemptId;
 use serde::{Deserialize, Serialize};
 use sqlx::PgConnection;
+use sqlx::types::Json as Held;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
-use uuid::Uuid;
 
 use super::breaks::{self, EntryBreak};
 use super::incidents::{self, Incident, IncidentQuery};
+use super::interventions::{self, Act};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::{Access, Changed, act_once, authorize, authorized, held_scopes};
 use crate::api::idempotency::IdempotencyKey;
 use crate::api::path_id::PathId;
-use crate::api::problem::{
-    ApiError, Code, InvigilationReadExaminationProblems, Problem, ServiceProblems,
-    SignatureProblems,
-};
+use crate::api::problem::{ApiError, Code, EXAMINATION_NOT_ASSIGNED};
 use crate::examinations::endpoints::found;
 use crate::examinations::entries::EntryState;
 use crate::examinations::moves::{self, Move};
@@ -56,7 +54,7 @@ pub(crate) struct Report {
 
 /// An entry of the attendance list.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-pub(crate) struct Attended {
+struct Attended {
     /// The entry.
     entry: EntryId,
     /// Its number.
@@ -85,7 +83,7 @@ pub(crate) struct Attended {
 
 /// When an attempt started and was completed.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-pub(crate) struct AttemptTimes {
+struct AttemptTimes {
     /// The attempt, in the kernel.
     #[schema(value_type = crate::id::AttemptId)]
     attempt: AttemptId,
@@ -100,7 +98,7 @@ pub(crate) struct AttemptTimes {
 
 /// The examination an entry was moved to.
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-pub(crate) struct MovedTo {
+struct MovedTo {
     /// The examination.
     examination: ExaminationId,
     /// Its title.
@@ -109,7 +107,7 @@ pub(crate) struct MovedTo {
 
 /// Something that happened in the examination.
 #[derive(Debug, Serialize, ToSchema)]
-pub(crate) struct Occurrence {
+struct Occurrence {
     /// What: `start_code.released`, `attempt.suspended`, `attempt.resumed`,
     /// `attempt.time_granted`, `attempt.terminated`, `break.taken`,
     /// `incident.recorded`, `entry.withdrawn`, `entry.reinstated`, or
@@ -208,7 +206,7 @@ async fn whole(
     Ok((
         Report {
             examination: examination.id,
-            title: examination.title.clone(),
+            title: examination.settings.title.clone().into(),
             attendance,
             happenings,
             signatures,
@@ -218,7 +216,7 @@ async fn whole(
 }
 
 /// The report as a reader covering `covered` reads it: the entries and the
-/// happenings of entries it covers alone (`specs/platform/access` "Lists
+/// happenings of entries it covers alone (`specs/platform/assignments` "Lists
 /// within the assignments").
 fn as_read(mut report: Report, covered: &Coverage) -> Report {
     let shown: HashSet<EntryId> = report
@@ -238,14 +236,14 @@ fn as_read(mut report: Report, covered: &Coverage) -> Report {
 
 /// The columns of an entry of the attendance list.
 type AttendedRow = (
-    Uuid,
+    EntryId,
     Option<i32>,
     Option<String>,
+    EntryState,
     String,
     String,
-    String,
-    serde_json::Value,
-    Option<Uuid>,
+    Held<Vec<AttemptTimes>>,
+    Option<ExaminationId>,
     Option<String>,
 );
 
@@ -280,44 +278,37 @@ async fn attendance(
                   record.candidate_record_id, move.to_examination_id, move.to_title
          ORDER BY entry.number NULLS LAST, entry.entry_id",
     )
-    .bind(examination.uuid())
+    .bind(examination)
     .fetch_all(transaction)
     .await?;
-    rows.into_iter()
+    Ok(rows
+        .into_iter()
         .map(
-            |(entry, number, room, state, name, reference, attempts, moved, title)| {
-                Ok(Attended {
-                    entry: EntryId::from(entry),
+            |(entry, number, room, state, name, reference, Held(attempts), moved, title)| {
+                Attended {
+                    entry,
                     number,
                     room,
-                    state: state
-                        .parse()
-                        .map_err(|_| sqlx::Error::Decode("an entry's state".into()))?,
-                    attempts: serde_json::from_value(attempts)
-                        .map_err(|error| sqlx::Error::Decode(error.into()))?,
-                    moved_to: moved.zip(title).map(|(examination, title)| MovedTo {
-                        examination: ExaminationId::from(examination),
-                        title,
-                    }),
+                    state,
+                    attempts,
+                    moved_to: moved
+                        .zip(title)
+                        .map(|(examination, title)| MovedTo { examination, title }),
                     name: named.then_some(name),
                     reference: named.then_some(reference),
-                })
+                }
             },
         )
-        .collect()
+        .collect())
 }
 
-/// The columns of an intervention of the report.
-type InterventionRow = (
-    String,
-    OffsetDateTime,
-    String,
-    Option<Uuid>,
-    Uuid,
-    String,
-    Option<String>,
-    Option<i32>,
-);
+/// A release of an examination's start code.
+#[derive(sqlx::FromRow)]
+struct Released {
+    recorded_at: OffsetDateTime,
+    #[sqlx(flatten)]
+    actor: Actor,
+}
 
 /// What happened at `occurred_at` by `actor`, of the kind `kind` alone.
 fn blank(kind: &'static str, occurred_at: OffsetDateTime, actor: Actor) -> Occurrence {
@@ -346,41 +337,33 @@ async fn happenings(
     examination: ExaminationId,
 ) -> Result<Vec<Occurrence>, ApiError> {
     let mut happenings = Vec::new();
-    let released: Vec<(OffsetDateTime, String, Option<Uuid>)> = sqlx::query_as(
+    let released: Vec<Released> = sqlx::query_as(
         "SELECT recorded_at, actor, actor_id FROM audit_records
          WHERE resource = $1 AND action = 'examination.release_start_code'",
     )
     .bind(examination.to_string())
     .fetch_all(&mut *transaction)
     .await?;
-    for (at, actor, id) in released {
-        happenings.push(blank("start_code.released", at, Actor::read(&actor, id)?));
+    for Released { recorded_at, actor } in released {
+        happenings.push(blank("start_code.released", recorded_at, actor));
     }
-    let interventions: Vec<InterventionRow> = sqlx::query_as(
-        "SELECT intervention.kind, intervention.recorded_at, intervention.actor,
-                intervention.actor_id, intervention.entry_id, intervention.attempt_id,
-                intervention.unit, intervention.seconds
-         FROM interventions AS intervention
-         JOIN entries AS entry USING (organization_id, entry_id)
-         WHERE entry.examination_id = $1 AND intervention.recorded_at IS NOT NULL
-           AND intervention.cause IS DISTINCT FROM 'move'",
-    )
-    .bind(examination.uuid())
-    .fetch_all(&mut *transaction)
-    .await?;
-    for (kind, at, actor, id, entry, attempt, unit, seconds) in interventions {
-        let kind = match kind.as_str() {
-            "suspension" => "attempt.suspended",
-            "resumption" => "attempt.resumed",
-            "time_grant" => "attempt.time_granted",
-            _ => "attempt.terminated",
+    for intervention in interventions::list_recorded(transaction, examination).await? {
+        let Some(recorded_at) = intervention.recorded_at else {
+            continue;
         };
+        let kind = match intervention.act {
+            Act::Suspend => "attempt.suspended",
+            Act::Resume => "attempt.resumed",
+            Act::GrantTime { .. } => "attempt.time_granted",
+            Act::Terminate => "attempt.terminated",
+        };
+        let (unit, seconds) = intervention.act.grant();
         happenings.push(Occurrence {
-            entry: Some(EntryId::from(entry)),
-            attempt: Some(AttemptId::from(attempt)),
-            unit,
+            entry: Some(intervention.entry),
+            unit: unit.map(str::to_owned),
             seconds,
-            ..blank(kind, at, Actor::read(&actor, id)?)
+            attempt: Some(intervention.attempt),
+            ..blank(kind, recorded_at, intervention.actor)
         });
     }
     let query = IncidentQuery {
@@ -440,19 +423,19 @@ async fn signatures(
     examination: ExaminationId,
     held: &[u8; 32],
 ) -> Result<Vec<Signature>, sqlx::Error> {
-    let rows: Vec<(Uuid, String, OffsetDateTime, Vec<u8>)> = sqlx::query_as(
+    let rows: Vec<(StaffMemberId, String, OffsetDateTime, Vec<u8>)> = sqlx::query_as(
         "SELECT staff_member_id, signer_name, signed_at, digest
          FROM report_signatures
          WHERE examination_id = $1
          ORDER BY signed_at, staff_member_id",
     )
-    .bind(examination.uuid())
+    .bind(examination)
     .fetch_all(transaction)
     .await?;
     Ok(rows
         .into_iter()
         .map(|(staff_member, name, signed_at, signed)| Signature {
-            staff_member: StaffMemberId::from(staff_member),
+            staff_member,
             name,
             signed_at,
             current: signed == held,
@@ -496,11 +479,8 @@ async fn closed_for(
     params(("examination" = ExaminationId, Path, description = "The examination")),
     responses(
         (status = 200, description = "The report", body = Report),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        InvigilationReadExaminationProblems,
-        (status = 404, description = "No examination of the organisation has the identifier, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The examination is not closed: `examination_not_closed`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 403, description = EXAMINATION_NOT_ASSIGNED),
+        (status = 409, description = "The examination is not closed: `examination_not_closed`"),
     ),
     security(("staff_session" = ["invigilation:read"]), ("platform_credential" = ["invigilation:read"])),
 )]
@@ -538,12 +518,8 @@ pub(crate) async fn get(
     params(("examination" = ExaminationId, Path, description = "The examination"), IdempotencyKey),
     responses(
         (status = 200, description = "The report, signed", body = Report),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        SignatureProblems,
-        (status = 404, description = "No examination of the organisation has the identifier, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The examination is not closed: `examination_not_closed`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The `Idempotency-Key` header is invalid: `invalid_request`, or names another request: `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
-        ServiceProblems,
+        (status = 403, description = "the request is a platform credential's: `staff_member_required`; or no assignment of the staff member covers one of its entries, in an examination with rooms: `not_assigned`"),
+        (status = 409, description = "The examination is not closed: `examination_not_closed`"),
     ),
     security(("staff_session" = ["invigilation:write"])),
 )]
@@ -595,8 +571,8 @@ pub(crate) async fn sign(
                      WHERE examination_id = $1 AND staff_member_id = $2
                      ORDER BY signed_at DESC LIMIT 1)",
             )
-            .bind(examination.uuid())
-            .bind(staff_member.uuid())
+            .bind(examination)
+            .bind(staff_member)
             .bind(held_digest.as_slice())
             .execute(&mut *transaction)
             .await?

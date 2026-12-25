@@ -10,8 +10,8 @@ import { RESOLVED_TOKENS } from "../../scripts/bundles/resolved-tokens.ts";
 
 /**
  * The assessment platform the development server sends the candidate
- * endpoints' requests to: `PROVATIA_PLATFORM_URL`, or one served locally
- * as `docs/platform.md` describes.
+ * endpoints' requests to: `PROVATIA_PLATFORM_URL`, or that of
+ * `pnpm serve-local`.
  */
 const PLATFORM_URL =
   process.env["PROVATIA_PLATFORM_URL"] ?? "http://127.0.0.1:8082";

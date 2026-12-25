@@ -8,7 +8,7 @@
 # docs/testing.md states what it needs.
 #
 # player/attempt-controller#Network activity during an attempt
-# lti/tool#Requests made by the tool
+# lti/operations#Requests made by the tool
 # platform/organisations#Kernel database unreachable from the assessment platform
 # kernel/api-conventions#Attempt started through the Rust client library
 # kernel/api-conventions#Refusal reported by the TypeScript client library
@@ -25,7 +25,7 @@ COMMAND_SECONDS=120
 engine_pid=
 installation_secrets
 PROVATIA_OPERATOR_CREDENTIAL=$(secret)
-PROVATIA_CAT_CREDENTIAL_KEY=$(secret)
+PROVATIA_CAT_CREDENTIAL_KEY=$(sealing_key)
 PROVATIA_KERNEL_PORT=$(free_port)
 # The kernel's address on the host, at which the suites reach it. The file
 # also hands it to the LTI tool and the assessment platform, which this

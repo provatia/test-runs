@@ -18,7 +18,7 @@ use tokio::sync::Notify;
 use crate::instance::{Answer, Instance, wait_for_locks};
 use crate::support::{
     LateFollower, Published, SCOPES, Unserved, answer_deleted, essay_package, from_now,
-    hold_next_page, kernel, open_window, read, send, the_attempt, within, write_essay_and_end,
+    hold_next_page, kernel, open_window, the_attempt, within, write_essay_and_end,
 };
 
 /// How soon after the kernel records a completion its entry is completed
@@ -295,7 +295,7 @@ async fn an_attempt_a_close_ends_before_its_start_is_recorded_is_none_of_its_ent
         .staff_session("ani@example.org", &[Role::Administrator])
         .await;
     let path = format!("/v1/examinations/{}/results", published.examination);
-    let results = read(&published.instance, &administrator, &path).await;
+    let results = published.instance.read(&path, &administrator).await;
     let attempts = results["data"][0]["attempts"].as_array();
     let attempts: Vec<&Value> = attempts
         .expect("the attempts")
@@ -398,17 +398,15 @@ async fn each_completed_attempt_has_a_response_to_mark_of_its_essay() {
     for (entry, _) in &published.codes {
         entry_tokens.push(published.enter(*entry).await);
     }
-    send(
-        &published.instance,
-        &published.session,
-        (
-            Method::POST,
+    published
+        .instance
+        .post(
             &format!("/v1/examinations/{}/admission", published.examination),
-        ),
-        None,
-        StatusCode::OK,
-    )
-    .await;
+            &published.session,
+            None,
+        )
+        .await
+        .json_with(StatusCode::OK);
 
     for entry_token in &entry_tokens {
         write_essay_and_end(&published, entry_token).await;

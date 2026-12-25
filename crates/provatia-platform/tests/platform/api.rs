@@ -7,7 +7,7 @@ use reqwest::header::{
     CACHE_CONTROL, CONTENT_SECURITY_POLICY, CONTENT_TYPE, REFERRER_POLICY,
     STRICT_TRANSPORT_SECURITY, X_CONTENT_TYPE_OPTIONS,
 };
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use crate::instance::{Instance, SendChecked};
 use crate::support::KERNEL;
@@ -37,7 +37,7 @@ async fn a_path_under_v1_of_no_endpoint_is_answered_404_with_a_problem_document(
     }
 }
 
-/// platform/api-conventions#Answer opened in a browser
+/// services/operations#Answer opened in a browser
 #[tokio::test]
 async fn a_browser_runs_no_answer_and_keeps_none() {
     let instance = Instance::start(KERNEL).await;
@@ -63,8 +63,8 @@ async fn a_browser_runs_no_answer_and_keeps_none() {
     }
 }
 
-/// platform/api-conventions#Page and answer read over HTTPS
-/// platform/api-conventions#Request to the kernel from a page
+/// services/operations#Page of a score report
+/// services/operations#Pages and answers read over HTTPS
 ///
 /// Each also forbids the browser to sniff another type than the one it
 /// states (OWASP ASVS 5.0.0 requirement 3.4.4).
@@ -98,36 +98,6 @@ async fn every_page_and_answer_is_asked_for_over_https_alone_and_named_to_no_oth
             answer.headers()[X_CONTENT_TYPE_OPTIONS],
             "nosniff",
             "{path}"
-        );
-    }
-}
-
-/// platform/api-conventions#Long body without an account
-#[tokio::test]
-async fn whoever_has_no_account_sends_no_body_longer_than_16_kib() {
-    let instance = Instance::start(KERNEL).await;
-    for (path, member) in [
-        ("/v1/sign-in", "password"),
-        ("/v1/sign-in-link/password", "password"),
-        ("/v1/sign-in-link/enrollment/confirmation", "code"),
-        ("/v1/entry", "access_code"),
-    ] {
-        let answer = async |length: usize| {
-            http_client()
-                .post(instance.url().join(path).expect("a path"))
-                .json(&json!({ member: "a".repeat(length) }))
-                .send_checked()
-                .await
-        };
-        let long = answer(16 * 1024).await;
-        assert_eq!(long.status(), StatusCode::PAYLOAD_TOO_LARGE, "{path}");
-        assert_eq!(long.json::<Value>()["code"], "body_too_large", "{path}");
-        let shorter = answer(15 * 1024).await;
-        assert!(
-            [StatusCode::UNAUTHORIZED, StatusCode::UNPROCESSABLE_ENTITY]
-                .contains(&shorter.status()),
-            "{path}: {}",
-            shorter.text()
         );
     }
 }

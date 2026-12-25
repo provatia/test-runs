@@ -1,10 +1,10 @@
 # API conventions
 
-The rules every endpoint follows, which `specs/kernel/api-conventions` and `specs/kernel/access` require.
+The rules every endpoint follows, which `specs/services/api-conventions`, `specs/kernel/api-conventions`, and `specs/kernel/access` require.
 
 ## Paths
 
-Every endpoint is under `/v1`. The only paths outside it are the [health checks](../kernel.md#health) `/health/live` and `/health/ready`, which an orchestrator probes; any other path answers 404 with the problem code `not_found`:
+Every endpoint is under `/v1`. The only paths outside it are the [health checks](../operating.md#health) `/health/live` and `/health/ready`, which an orchestrator probes; any other path answers 404 with the problem code `not_found`:
 
 ```sh
 refused 404 not_found "$PROVATIA_URL/deliveries" --header "Authorization: Bearer $PROVATIA_CREDENTIAL"
@@ -18,7 +18,7 @@ A path names an act on a resource by a noun, the one the specs call the act by, 
 | Closing a delivery | `POST /v1/deliveries/{delivery}/close` |
 | Revoking an API credential | `POST /v1/tenants/{tenant}/credentials/{credential}/revocation` |
 
-A path parameter is named for what it holds, in both APIs: `{item}` an item's identifier, as in `/v1/items/{item}`, and `{item_key}` an item's key within an attempt, as in `/v1/attempts/{attempt}/items/{item_key}/responses`. A verb whose noun is another word, such as `suspend`, names no path. A resource is created by a `POST` to its collection, the plural its other paths name it by, such as `POST /v1/deliveries`. Its answer, `201 Created`, names in `Location` the path at which a `GET` reads what it created, where there is one, such as `Location: /v1/deliveries/<delivery>`; without it, RFC 9110, section 15.3.2, takes the collection to be what was created. `pnpm check-api-conventions` refuses a description that breaks these rules.
+A path parameter is named for what it holds, in both APIs: `{content}` a content object's identifier, as in `/v1/content/{content}`, and `{item_key}` an item's key within an attempt, as in `/v1/attempts/{attempt}/items/{item_key}/responses`. A verb whose noun is another word, such as `suspend`, names no path. A resource is created by a `POST` to its collection, the plural its other paths name it by, such as `POST /v1/deliveries`. Its answer, `201 Created`, names in `Location` the path at which a `GET` reads what it created, where there is one, such as `Location: /v1/deliveries/<delivery>`; without it, RFC 9110, section 15.3.2, takes the collection to be what was created. `pnpm check-api-conventions` refuses a description that breaks these rules.
 
 ## Secrets and scopes
 
@@ -32,10 +32,10 @@ Authorization: Bearer pvk_ten_01m92pkxq2ebc9va3d6mefk9v4_<64 hexadecimal digits>
 |---|---|---|---|
 | API credential | `pvk_`, the tenant's identifier, `_`, and 32 random bytes in hexadecimal | Its SHA-256 digest, so it is shown once, when issued | Until it is revoked or, when issued with an expiry time, until then |
 | Candidate session token | The tenant's identifier, `_`, and 32 random bytes in hexadecimal | Its SHA-256 digest | 12 hours from issue, without an inactivity limit, since a candidate who reads or is offline sends no request; it authorises the candidate operations of one attempt ([Attempts](attempts.md#candidate-session-tokens)) |
-| Operator credential | Set by `PROVATIA_OPERATOR_CREDENTIAL` ([Kernel](../kernel.md#configuration)) | Its SHA-256 digest, in the memory of each kernel instance | Until the configuration changes |
+| Operator credential | Set by `PROVATIA_OPERATOR_CREDENTIAL` ([Configuration](../installing.md#configuration)) | Its SHA-256 digest, in the memory of each kernel instance | Until the configuration changes |
 | Asset URL grant | [Assets](assets.md#asset-urls) | Not stored; the signature is checked with a key the kernel keeps for each tenant | Its window and the next ([Assets](assets.md#validity-and-caching)) |
 
-An operator issues, lists, and revokes API credentials through the [operator endpoints](operator.md) or with `provatia-kernel credential` ([Kernel](../kernel.md#commands)); a secret begins with its tenant's identifier for the reason [Tenants](../kernel.md#tenants) gives.
+An operator issues, lists, and revokes API credentials through the [operator endpoints](operator.md) or with `provatia-kernel credential` ([Commands](../operating.md#commands)); a secret begins with its tenant's identifier for the reason [Tenants](../kernel.md#tenants) gives.
 
 A request whose secret is missing, unknown, revoked, or expired is refused with `401` and `unauthenticated`. The response's `WWW-Authenticate` header holds the challenge RFC 9110, section 15.5.2, requires: the `Bearer` scheme of RFC 6750 with a realm naming the secret the endpoint takes, `api_credential`, `candidate_session_token`, or `operator_credential`, and, when the request carried a bearer token, the error `invalid_token` (RFC 6750, section 3.1):
 
@@ -253,7 +253,7 @@ A problem lists each fault in `errors`, up to 100, and `detail` counts the rest.
 For example:
 
 ```json
-{ "type": "about:blank", "title": "Unprocessable Entity", "status": 422, "code": "invalid_content", "detail": "the document is not a valid QTI 3.0.1 item; errors lists each violation", "errors": [ { "line": 2, "column": 1, "detail": "qti-assessment-item lacks the required attribute title" } ] }
+{ "type": "about:blank", "title": "Unprocessable Entity", "status": 422, "code": "invalid_content", "detail": "the document is not valid QTI 3.0.1; errors lists each violation", "errors": [ { "line": 2, "column": 1, "detail": "qti-assessment-item lacks the required attribute title" } ] }
 ```
 
 A delivery requested of a delivery's identifier, which is no test, and of version 0 is refused with an entry for each of the two members:
@@ -312,7 +312,7 @@ Each `constraint` is named for the QTI 3 attribute that declares it, and a later
 | 409 | `timed_unit_ended` | The timed unit granted time has ended, the candidate has left it for good, or the attempt does not present it |
 | 409 | `stale_revision` | A candidate's change states an item session revision that is no longer current; `current_revision` gives the current one |
 | 409 | `stale_position` | A candidate's move states a position that is no longer current |
-| 409 | `stale_version` | The version to store `follows` one that is no longer the latest of the test; read it again |
+| 409 | `stale_version` | The version to store `follows` one that is no longer the latest of the content object; read it again |
 | 409 | `item_not_open` | The item is not presented, or is closed, so its responses cannot change |
 | 409 | `answer_final` | The delivery makes the first option chosen the answer, and the item's answer is final, so it changes no more |
 | 409 | `move_not_available` | The move goes where the test part does not let the candidate go |

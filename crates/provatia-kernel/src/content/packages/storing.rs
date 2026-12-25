@@ -16,16 +16,15 @@ use super::batches;
 use super::reading::{PackagedDocument, ReadPackage};
 use crate::api::blocking;
 use crate::api::problem::ApiError;
-use crate::cat_engines::sections;
 use crate::content::assets::{self, NewAsset};
 use crate::content::pins::{self, PinnedItem, Pins};
 use crate::content::roots::PathHolder;
 use crate::content::versions::{self, NewObject, NewVersion, NumberedVersion};
-use crate::content::{ContentKind, Location, modules, parts, roots, test_content, topics};
+use crate::content::{Location, modules, parts, roots, section_files, test_content, topics};
 use crate::database::Transaction;
 use crate::database::locks::{self, LockKey, LockMode};
 use crate::events::{EventActor, NewEvent};
-use crate::id::{AssetId, ItemId, RootId, TenantId, TestId};
+use crate::id::{AssetId, ContentId, ContentKind, ItemId, RootId, TenantId, TestId};
 use crate::storage::AssetObject;
 
 /// The bytes of the rows that one statement of an import stores: 8 MiB, or
@@ -91,7 +90,11 @@ impl Storing {
             .iter()
             .zip(&versions)
             .map(|(document, (id, version))| {
-                versions::versioned_event(self.actor, document.kind.resource(*id), *version)
+                let id = ContentId {
+                    kind: document.kind,
+                    uuid: *id,
+                };
+                versions::versioned_event(self.actor, id, *version)
             })
             .collect();
         let stored: BTreeMap<PackagePath, (Uuid, i32)> = read
@@ -146,15 +149,14 @@ impl Storing {
                 .get(&declared)
                 .and_then(|id| Some((*id, *numbers.get(id)?)));
             versions.push(next.unwrap_or_else(|| {
-                let id = document.kind.generate();
+                let id = ContentId::generate(document.kind);
                 new.push(NewObject {
                     id,
-                    kind: document.kind,
                     qti_identifier: &document.qti_identifier,
                     title: &document.title,
                     item: document.item.as_ref(),
                 });
-                (id, 1)
+                (id.uuid, 1)
             }));
         }
         let text =
@@ -294,7 +296,7 @@ impl Storing {
         for batch in statements(&documents, |(_, (path, _))| path.len()) {
             pins::insert_documents(transaction, self.tenant, batch).await?;
         }
-        sections::refuse_unsendable_files(transaction, &adaptive).await
+        section_files::refuse_unsendable_files(transaction, &adaptive).await
     }
 
     /// The location of `path` in the root.

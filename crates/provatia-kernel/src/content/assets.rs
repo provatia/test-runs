@@ -18,18 +18,16 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use super::Location;
-use super::documents::LocationQuery;
 use super::roots::{self, PathHolder};
+use super::{Location, LocationQuery};
 use provatia_api::{RequestError, fingerprint};
 
-use crate::api::authentication::Credential;
 use crate::api::idempotency::{Claim, IdempotencyKey};
 use crate::api::problem::{ApiCredentialProblems, ApiError, Code, Problem};
 use crate::database::{Transaction, tenant_transaction};
 use crate::id::{AssetId, RootId, TenantId};
-use crate::instance::Instance;
 use crate::storage::{AssetObject, Naming, Staged, Storage, StoredAsset, Upload};
+use crate::tenancy::authentication::Credential;
 use crate::tenancy::scope::Scope;
 
 /// The maximum size of an asset uploaded through the API, in bytes: 100 MB, the
@@ -86,7 +84,7 @@ pub(crate) struct Asset {
 )]
 pub(crate) async fn create(
     credential: Credential,
-    State(instance): State<Instance>,
+    State(storage): State<Storage>,
     idempotency_key: IdempotencyKey,
     location: Result<Query<LocationQuery>, QueryRejection>,
     headers: HeaderMap,
@@ -114,7 +112,7 @@ pub(crate) async fn create(
     let repeated = idempotency_key.used_for(&mut transaction).await?;
     roots::require_free(&mut transaction, &location, repeated).await?;
     transaction.commit().await?;
-    let staged = stage(&instance.storage, credential.tenant, &mut body).await;
+    let staged = stage(&storage, credential.tenant, &mut body).await;
     if staged.is_err() {
         provatia_api::discard_rest(&mut body, 2 * MAX_ASSET_BYTES).await;
     }
@@ -125,7 +123,7 @@ pub(crate) async fn create(
         staged,
     };
     let asset = uploaded
-        .record(&credential, &instance.storage, &idempotency_key)
+        .record(&credential, &storage, &idempotency_key)
         .await?;
     Ok((StatusCode::CREATED, Json(asset)))
 }

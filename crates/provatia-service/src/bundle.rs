@@ -213,10 +213,10 @@ mod tests {
         )
     }
 
-    /// platform/operations#First load of an interface
-    /// platform/operations#Interface loaded again
-    /// lti/tool#First load of the player
-    /// lti/tool#Player loaded again
+    /// services/operations#First load of a bundle
+    /// services/operations#Bundle loaded again
+    /// services/operations#First load of a bundle
+    /// services/operations#Bundle loaded again
     #[tokio::test]
     async fn a_file_is_sent_as_the_copy_the_browser_accepts() {
         let bundle = Bundle::create();
@@ -242,8 +242,8 @@ mod tests {
     /// A page open since an earlier release may ask for a chunk of it. The
     /// page in the chunk's place would be kept as the chunk for a year.
     ///
-    /// platform/operations#File of an earlier release
-    /// lti/tool#File of an earlier player
+    /// services/operations#File of an earlier release
+    /// services/operations#File of an earlier release
     #[tokio::test]
     async fn a_missing_asset_is_not_found_and_not_kept() {
         let bundle = Bundle::create();

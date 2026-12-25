@@ -78,7 +78,7 @@ test("a candidate is withdrawn unless they wait or their attempt is open, and re
   expect(published[3]).not.toContain(WORDS.finishedIsKept);
   expect(published[3]).toContain(`[${WORDS.reinstateCandidate("Dian")}]`);
   expect(published[4]).toContain(WORDS.finishedIsKept);
-  // platform/examinations#Entry admitted before its start
+  // platform/entries#Entry admitted before its start
   expect(published[5]).toContain(`[${WORDS.withdrawCandidate("Fajar")}]`);
   expect(published[6]).toContain("[no button]");
 

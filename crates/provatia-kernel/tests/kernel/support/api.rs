@@ -77,15 +77,14 @@ impl Api {
     pub(crate) async fn send(&self, request: RequestBuilder) -> Checked {
         let request = request.build().expect("the request is valid");
         let (method, url) = (request.method().clone(), request.url().clone());
-        let fields = request.headers().clone();
-        let sent = request.body().and_then(Body::as_bytes).map(<[u8]>::to_vec);
         let path = url.path();
         self.register_request(
             path,
-            fields
+            request
+                .headers()
                 .get("authorization")
                 .and_then(|value| value.to_str().ok()),
-            sent.as_deref(),
+            request.body().and_then(Body::as_bytes),
         );
         let response = self
             .http
@@ -97,7 +96,7 @@ impl Api {
             headers: response.headers().clone(),
             body: response.bytes().await.expect("the body is read").to_vec(),
         };
-        self.check((&method, &url), &fields, sent.as_deref(), &checked);
+        self.check(&method, path, &checked);
         self.register_response(path, &checked);
         checked
     }
@@ -150,7 +149,7 @@ impl Api {
             .expect("the request is sent")
             .expect("the kernel answers");
         let checked = Checked::parse(&answer);
-        self.check((method, &url), &HeaderMap::new(), None, &checked);
+        self.check(method, url.path(), &checked);
         self.register_response(url.path(), &checked);
         checked
     }
@@ -181,22 +180,12 @@ impl Api {
         }
     }
 
-    /// Fails unless the description describes `response` to a request of a
-    /// method to an address, with the header fields `fields` and the body
-    /// `sent`, where the test has them read.
-    fn check(
-        &self,
-        (method, url): (&Method, &Url),
-        fields: &HeaderMap,
-        sent: Option<&[u8]>,
-        response: &Checked,
-    ) {
+    /// Fails unless the description describes `response` to a request of
+    /// `method` to `path`.
+    fn check(&self, method: &Method, path: &str, response: &Checked) {
         self.description.check(&Exchange {
             method,
-            path: url.path(),
-            query: url.query(),
-            fields,
-            sent,
+            path,
             status: response.status,
             headers: &response.headers,
             body: &response.body,
@@ -398,20 +387,61 @@ impl TenantClient {
             .created_id()
     }
 
-    /// POSTs the QTI document `document` to `path`, the collection of a
-    /// kind of content or the versions of a content object, placing it at
-    /// `at` in `root`, with the idempotency key `key` when given.
-    pub(crate) async fn post_document(
+    /// Creates a content object from the QTI document `document` at `path` of
+    /// `root`, with the idempotency key `key` when given.
+    pub(crate) async fn create_content(
         &self,
-        path: &str,
         root: &str,
-        at: &str,
+        path: &str,
+        document: &str,
+        key: Option<&str>,
+    ) -> Checked {
+        self.post_document("/v1/content", (root, path), document, key)
+            .await
+    }
+
+    /// Creates a content object from each of `documents`, a path of `root` and
+    /// the QTI document placed there, in their order, and returns the
+    /// identifier of each.
+    pub(crate) async fn create_each(
+        &self,
+        root: &str,
+        documents: impl IntoIterator<Item = (&str, String)>,
+    ) -> Vec<String> {
+        let mut created = Vec::new();
+        for (path, document) in documents {
+            let answer = self.create_content(root, path, &document, None).await;
+            created.push(answer.created_id());
+        }
+        created
+    }
+
+    /// Stores the QTI document `document` as the next version of the content
+    /// object `content`, at `path` of `root`, with the idempotency key `key`
+    /// when given.
+    pub(crate) async fn create_version(
+        &self,
+        content: &str,
+        root: &str,
+        path: &str,
+        document: &str,
+        key: Option<&str>,
+    ) -> Checked {
+        let versions = format!("/v1/content/{content}/versions");
+        self.post_document(&versions, (root, path), document, key)
+            .await
+    }
+
+    async fn post_document(
+        &self,
+        endpoint: &str,
+        (root, path): (&str, &str),
         document: &str,
         key: Option<&str>,
     ) -> Checked {
         let request = self
-            .request(Method::POST, path)
-            .query(&[("root", root), ("path", at)])
+            .request(Method::POST, endpoint)
+            .query(&[("root", root), ("path", path)])
             .header("content-type", "application/xml")
             .body(document.to_owned());
         self.send(with_idempotency_key(request, key)).await

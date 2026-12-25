@@ -24,7 +24,7 @@ async fn binding(tool: &Installation, link: &CreatedLink) -> (DeliveryId, Option
     (DeliveryId::from(delivery), limit)
 }
 
-/// lti/tool#Delivery created from a test by an instructor
+/// lti/deep-linking#Delivery created from a test by an instructor
 #[tokio::test]
 async fn a_delivery_created_from_a_test_is_returned_as_a_link_learners_launch() {
     let (tool, _) = registered_tool().await;
@@ -58,7 +58,7 @@ async fn a_delivery_created_from_a_test_is_returned_as_a_link_learners_launch() 
 /// The tool stops after the kernel created the delivery and before it stored
 /// the choice, which is then posted again.
 ///
-/// lti/tool#Choice posted twice
+/// lti/deep-linking#Choice posted twice
 #[tokio::test]
 async fn a_choice_of_a_test_posted_again_after_a_stop_creates_no_other_delivery() {
     let (tool, _) = registered_tool().await;
@@ -86,7 +86,7 @@ async fn a_choice_of_a_test_posted_again_after_a_stop_creates_no_other_delivery(
 /// The kernel's answer to the first choice is lost, and the instructor
 /// chooses otherwise.
 ///
-/// lti/tool#Delivery created from a test by an instructor
+/// lti/deep-linking#Delivery created from a test by an instructor
 #[tokio::test]
 async fn another_choice_after_one_that_was_not_stored_is_taken() {
     let (tool, _) = registered_tool().await;
@@ -105,7 +105,7 @@ async fn another_choice_after_one_that_was_not_stored_is_taken() {
     }
 }
 
-/// lti/tool#No attempt limit chosen
+/// lti/deep-linking#No attempt limit chosen
 #[tokio::test]
 async fn a_learner_of_a_link_without_an_attempt_limit_starts_a_fourth_attempt() {
     let (tool, _) = registered_tool().await;

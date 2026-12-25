@@ -13,13 +13,6 @@ flowchart LR
   item --> frame["sandboxed frame<br/>portable custom interaction"]
 ```
 
-## Commands
-
-| Command | Does |
-|---|---|
-| `pnpm build` | Builds the bundle into `packages/player/dist/bundle/`, with the other packages |
-| `pnpm --filter @provatia/player serve-example` | Serves the [example page](#the-example-page) and prints its address |
-
 ## Embedding
 
 ```html
@@ -31,7 +24,7 @@ flowchart LR
 |---|---|
 | `base-url` | The kernel, on this origin or another |
 | `token` | The candidate session token of [starting an attempt](kernel-api/attempts.md) |
-| The bundle | Served whole from one directory, as `provatia-player.js` loads the code of each interaction from beside it when an item first uses it |
+| The bundle | Built by `pnpm build` into `packages/player/dist/bundle/`, and served whole from one directory, as `provatia-player.js` loads the code of each interaction from beside it when an item first uses it |
 | The browser | Chrome or Edge from 135, Firefox from 136, or Safari from 16.4, the first that let a control name itself by an element outside its shadow root (`ariaLabelledByElements`) |
 | A content security policy | None is needed to run the player. One whose `style-src`, `img-src`, `media-src`, and `font-src` name the kernel and the page's own origin alone also stops a stylesheet that content uploaded outside a package from loading something from another site, which the player cannot see. One that restricts styles allows the inline `<style data-provatia-tokens>` the player adds, by `'unsafe-inline'` or its hash, or the page links `tokens.css` itself; one that restricts scripts or frames allows what [Portable custom interactions](#portable-custom-interactions) lists |
 | Safe Exam Browser | Nothing of the page: where the browser's JavaScript API is present, each request to the kernel carries what it gives, with the address the page was loaded from ([Safe Exam Browser](kernel-api/candidate.md#safe-exam-browser)) |
@@ -551,7 +544,7 @@ stateDiagram-v2
 
 ## The example page
 
-`packages/player/example/index.html` embeds the player in a school's green and in Indonesian, with a calculator of its own as the tool `calculator`. With a kernel running (`pnpm serve-local`), open the address `serve-example` prints with the query `?base=http://127.0.0.1:8080&token=<candidate session token>`.
+`packages/player/example/index.html` embeds the player in a school's green and in Indonesian, with a calculator of its own as the tool `calculator`. The [local start](../README.md#run-the-whole-system-locally), `pnpm serve-local`, serves it with the sample test, and prints its address.
 
 ## Sources
 

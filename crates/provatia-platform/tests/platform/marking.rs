@@ -2,11 +2,10 @@
 //! counted, without a kernel: marks, whose values a kernel checks and
 //! receives, are tested against one.
 
-use provatia_kernel_client::{AttemptId, KernelUrl, QtiValue};
+use provatia_kernel_client::{AttemptId, QtiValue};
 use provatia_platform::access::Role;
 use provatia_platform::examinations::entries;
 use provatia_platform::id::{EntryId, ResponseToMarkId, StaffMemberId};
-use provatia_platform::kernel::Kernel;
 use provatia_platform::marking::marks::{self, NewMark, OutcomeValues};
 use provatia_platform::marking::{self, NewResponse, TakenFor, settlements};
 use provatia_platform::records::StaffActor;
@@ -16,7 +15,7 @@ use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::instance::staff_operations::identifier_of_none;
-use crate::instance::{Answer, Instance, SendChecked, sealing_key, wait_for_locks};
+use crate::instance::{Answer, Instance, SendChecked, wait_for_locks};
 use crate::support::{
     KERNEL, published_entries, signed_in, staff_member_id, transaction_of_the_organization,
 };
@@ -25,28 +24,20 @@ use crate::support::{
 /// `marking`.
 async fn create(instance: &Instance, session: &str, marking: &Value) -> Answer {
     instance
-        .with_session(Method::POST, "/v1/examinations", session)
-        .json(&json!({
-            "title": "Planets, February",
-            "test": "tst_01m92pkxq2ebc9va3d6mefk9v4",
-            "test_version": 2,
-            "opens_at": "2027-02-11T08:00:00Z",
-            "closes_at": "2027-02-11T12:00:00Z",
-            "attempt_limit": 1,
-            "marking": marking,
-        }))
-        .send_checked()
+        .post(
+            "/v1/examinations",
+            session,
+            &json!({
+                "title": "Planets, February",
+                "test": "tst_01m92pkxq2ebc9va3d6mefk9v4",
+                "test_version": 2,
+                "opens_at": "2027-02-11T08:00:00Z",
+                "closes_at": "2027-02-11T12:00:00Z",
+                "attempt_limit": 1,
+                "marking": marking,
+            }),
+        )
         .await
-}
-
-/// The JSON answer to a `GET` of `path` with `session`.
-async fn read(instance: &Instance, session: &str, path: &str) -> Value {
-    let answer = instance
-        .with_session(Method::GET, path, session)
-        .send_checked()
-        .await;
-    assert_eq!(answer.status(), StatusCode::OK, "{path}");
-    answer.json()
 }
 
 /// Creates `count` responses to mark of the item `ESSAY`, each of an attempt
@@ -180,7 +171,7 @@ async fn a_marker_lists_the_examinations_that_have_a_response_to_mark() {
     assert_eq!(other.status(), StatusCode::CREATED);
     essays(&instance, entered[0].0, 18, &[]).await;
 
-    let to_mark = read(&instance, &marker, "/v1/examinations-to-mark").await;
+    let to_mark = instance.read("/v1/examinations-to-mark", &marker).await;
 
     let listed = to_mark["data"].as_array().expect("the list");
     assert_eq!(listed.len(), 1, "{to_mark}");
@@ -203,14 +194,14 @@ async fn the_progress_of_an_item_counts_its_responses_by_where_they_stand() {
     let marker = instance
         .staff_session(organization, "ani@example.org", &[Role::Marker])
         .await;
-    let examination = read(&instance, &marker, "/v1/examinations-to-mark").await["data"].clone();
+    let examination = instance.read("/v1/examinations-to-mark", &marker).await["data"].clone();
     assert_eq!(examination, json!([]));
     essays(&instance, entered[0].0, 30, &["settled"; 12]).await;
-    let to_mark = read(&instance, &marker, "/v1/examinations-to-mark").await;
+    let to_mark = instance.read("/v1/examinations-to-mark", &marker).await;
     let examination = to_mark["data"][0]["id"].as_str().expect("an identifier");
     let path = format!("/v1/examinations/{examination}/marking-progress");
 
-    let half_done = read(&instance, &marker, &path).await;
+    let half_done = instance.read(&path, &marker).await;
     // A mark is recorded once a kernel, which this suite runs without, gives the item.
     sqlx::query(
         "UPDATE responses SET state = CASE WHEN attempt_id < 'att_2' THEN 'awaiting_second'
@@ -220,13 +211,13 @@ async fn the_progress_of_an_item_counts_its_responses_by_where_they_stand() {
     .execute(&instance.database.pool)
     .await
     .expect("the states changed");
-    let of_two_markers = read(&instance, &marker, &path).await;
+    let of_two_markers = instance.read(&path, &marker).await;
     // A mark is recorded once a kernel, which this suite runs without, gives the item.
     sqlx::query("UPDATE responses SET state = 'settled'")
         .execute(&instance.database.pool)
         .await
         .expect("the responses settled");
-    let once_settled = read(&instance, &marker, "/v1/examinations-to-mark").await;
+    let once_settled = instance.read("/v1/examinations-to-mark", &marker).await;
 
     let counts = |first: u32, second: u32, adjudication: u32, settled: u32| {
         json!({ "title": "Planets, January", "items": [{
@@ -327,10 +318,7 @@ async fn a_response_of_an_examination_the_organisation_does_not_have_is_not_foun
     for taken in ["next-response", "next-adjudication"] {
         for examination in [examination.to_string(), identifier_of_none("examination")] {
             let path = format!("/v1/examinations/{examination}/items/ESSAY/{taken}");
-            let answer = instance
-                .with_session(Method::POST, &path, &session)
-                .send_checked()
-                .await;
+            let answer = instance.post(&path, &session, None).await;
             answers.push((answer.status(), answer.json::<Value>()["code"].clone()));
         }
     }
@@ -379,27 +367,20 @@ async fn each_mark_of_a_deactivated_marker_still_names_them() {
     transaction.commit().await.expect("the marks stored");
 
     let deactivated = instance
-        .with_session(
-            Method::POST,
+        .post(
             &format!("/v1/staff-members/{ani}/deactivation"),
             &administrator,
+            None,
         )
-        .send_checked()
         .await;
 
     assert_eq!(deactivated.status(), StatusCode::OK);
-    let next = instance
-        .with_session(Method::GET, "/v1/examinations-to-mark", &marker)
-        .send_checked()
-        .await;
+    let next = instance.get("/v1/examinations-to-mark", &marker).await;
     assert_eq!(next.status(), StatusCode::UNAUTHORIZED);
     for response in responses {
-        let marks = read(
-            &instance,
-            &administrator,
-            &format!("/v1/responses/{response}/marks"),
-        )
-        .await;
+        let marks = instance
+            .read(&format!("/v1/responses/{response}/marks"), &administrator)
+            .await;
         assert_eq!(marks["marks"][0]["marker"], ani, "{marks}");
         assert_eq!(marks["marks"][0]["values"], json!({ "SCORE": 4.0 }));
     }
@@ -432,22 +413,18 @@ async fn a_pending_mark_whose_examination_is_deleted_meanwhile_is_settled_by_not
         .execute(&mut *deletion)
         .await
         .expect("the examinations are locked");
-    let kernel =
-        Kernel::new(KernelUrl::new(KERNEL.parse().expect("a URL")).expect("a kernel's base URL"));
-    let key = sealing_key();
+    let tenant = database.tenant(organization, KERNEL).await;
 
-    let (settled, ()) = tokio::join!(
-        settlements::settle_each(&database.pool, &kernel, &key, organization),
-        async {
-            wait_for_locks(&database.pool, 1).await;
-            // A deletion held between the worker's reads, as no request of the API holds one.
-            sqlx::query("DELETE FROM examinations")
-                .execute(&mut *deletion)
-                .await
-                .expect("the examination is deleted");
-            deletion.commit().await.expect("the deletion");
-        },
-    );
+    let (settled, ()) = tokio::join!(settlements::settle_each(&tenant), async {
+        wait_for_locks(&database.pool, 1).await;
+        // A deletion held between the worker's reads, as no request of the API
+        // holds one.
+        sqlx::query("DELETE FROM examinations")
+            .execute(&mut *deletion)
+            .await
+            .expect("the examination is deleted");
+        deletion.commit().await.expect("the deletion");
+    },);
 
     settled.expect("nothing is left to settle");
     let marks: i64 = sqlx::query_scalar("SELECT count(*) FROM marks")

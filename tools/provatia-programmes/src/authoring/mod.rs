@@ -10,7 +10,7 @@ mod test;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use provatia_platform::content::questions::QuestionKind;
+use provatia_authoring::questions::AnswerKind;
 use provatia_qti::xml;
 
 use crate::Result;
@@ -57,7 +57,7 @@ impl Asked {
     fn name(self) -> String {
         match self {
             Self::Kind(kind) => {
-                return format!("Questions of the kind `{}`", QuestionKind::ALL[kind]);
+                return format!("Questions of the kind `{}`", AnswerKind::ALL[kind]);
             }
             Self::Questions => "Questions",
             Self::Passages => "Passages that questions share",

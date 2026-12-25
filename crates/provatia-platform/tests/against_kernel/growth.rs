@@ -7,7 +7,7 @@ use provatia_kernel_testing::recording::RecordingProxy;
 use provatia_platform::access::Role;
 use provatia_platform::candidates::erasures;
 use provatia_platform::cohort_scoring;
-use provatia_platform::kernel::Kernel;
+use provatia_platform::kernel::Tenant;
 use provatia_platform::score_reports;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
@@ -18,12 +18,12 @@ use crate::cohort_scores::{
     PU_STD, cohort_package, computation_at_work, standardised, standardised_to,
 };
 use crate::exchanged_questions::exchange;
-use crate::instance::{Answer, PlatformDatabase, SendChecked, Served, sealing_key};
+use crate::instance::{Answer, PlatformDatabase, SendChecked, Served};
 use crate::pass_marks::scored_package;
 use crate::score_board::{board, started, with_board};
 use crate::support::{
     EXECUTABLE, Published, Unserved, attempts, end, essay_package, hold_next_page, import_package,
-    numbered_package, open_window, publish, read, send, taken_attempt, within, write_essay_and_end,
+    numbered_package, open_window, publish, taken_attempt, within, write_essay_and_end,
 };
 use crate::tests_from_templates::{WITH_PAGES, filled, made};
 
@@ -112,6 +112,16 @@ impl Counted {
         }
     }
 
+    /// The organisation with its tenant in the kernel, the requests to which
+    /// are read, as the worker of another instance reaches both.
+    async fn tenant(&self) -> Tenant {
+        let organization = self.published.organization().await;
+        let database = &self.published.instance.database;
+        database
+            .tenant(organization, self.proxy.url().as_str())
+            .await
+    }
+
     /// What `operation` returns, and what it sends.
     async fn cost_of<T>(&self, operation: impl Future<Output = T>) -> (T, Cost) {
         let before = self.proxy.recorded().len();
@@ -195,18 +205,14 @@ async fn room_read(entries: usize) -> (Value, Cost) {
     let published = &counted.published;
     let path = format!("/v1/examinations/{}/observation", published.examination);
     let reads = async {
-        let counts = read(
-            &published.instance,
-            &published.session,
-            &format!("{path}/counts"),
-        )
-        .await;
-        read(
-            &published.instance,
-            &published.session,
-            &format!("{path}?standing=writing"),
-        )
-        .await;
+        let counts = published
+            .instance
+            .read(&format!("{path}/counts"), &published.session)
+            .await;
+        published
+            .instance
+            .read(&format!("{path}?standing=writing"), &published.session)
+            .await;
         counts
     };
     counted.cost_of(reads).await
@@ -242,7 +248,7 @@ async fn an_observation_of_one_entry_sends_11_statements_and_asks_for_its_attemp
         published.entry()
     );
     let (_, cost) = counted
-        .cost_of(read(&published.instance, &published.session, &path))
+        .cost_of(published.instance.read(&path, &published.session))
         .await;
     assert_eq!(cost.statements.len(), 11, "{:#?}", cost.statements);
     assert_eq!(cost.requests, ["GET /v1/attempts/att"]);
@@ -427,12 +433,7 @@ async fn work_begun_before_a_count_is_no_part_of_it() {
 
 /// The answer to the access code of the first entry of `published`.
 async fn entered(published: &Published) -> Answer {
-    published
-        .instance
-        .request(Method::POST, "/v1/entry")
-        .json(&json!({ "access_code": published.codes[0].1 }))
-        .send_checked()
-        .await
+    published.instance.enter(&published.codes[0].1).await
 }
 
 /// Each request of a candidate sends as many statements, and as many
@@ -511,12 +512,7 @@ async fn read_of_completed(entries: usize, path: &str) -> Cost {
     let published = &counted.published;
     let path = format!("/v1/examinations/{}/{path}", published.examination);
     let (answer, cost) = counted
-        .cost_of(
-            published
-                .instance
-                .with_session(Method::GET, &path, &administrator)
-                .send_checked(),
-        )
+        .cost_of(published.instance.get(&path, &administrator))
         .await;
     assert_eq!(answer.status(), StatusCode::OK, "{path}");
     cost
@@ -566,7 +562,7 @@ async fn the_settings_of_entries_ask_for_their_tests_description_once() {
     assert_eq!(
         sent,
         [
-            vec!["GET /v1/tests/tst/versions/1/description".to_owned()],
+            vec!["GET /v1/content/tst/versions/1/description".to_owned()],
             Vec::new()
         ]
     );
@@ -620,15 +616,9 @@ async fn a_check_of_reports_sends_the_same_for_one_entry_as_for_a_hundred() {
                 .await
                 .expect("the reports are due");
         }
-        let kernel = Kernel::new(published.instance.configuration.kernel_url.clone());
-        let organization = published.organization().await;
+        let tenant = counted.tenant().await;
         let (checked, cost) = counted
-            .cost_of(Box::pin(score_reports::settle_each(
-                pool,
-                &kernel,
-                &sealing_key(),
-                organization,
-            )))
+            .cost_of(Box::pin(score_reports::settle_each(&tenant)))
             .await;
         checked.expect("the reports are checked");
         let issued: i64 = sqlx::query_scalar("SELECT count(*) FROM score_reports")
@@ -639,8 +629,8 @@ async fn a_check_of_reports_sends_the_same_for_one_entry_as_for_a_hundred() {
         assert_eq!(
             cost.requests,
             [
-                "GET /v1/deliveries/dlv/results",
-                "GET /v1/tests/tst/versions/1/description"
+                "GET /v1/content/tst/versions/1/description",
+                "GET /v1/deliveries/dlv/results"
             ]
         );
         sent.push(cost.statements);
@@ -695,10 +685,10 @@ async fn an_export_reads_the_results_of_a_hundred_entries_in_one_request() {
         read_of_completed(MANY, path).await,
     ];
     assert_eq!(one.statements, many.statements);
+    let description = "GET /v1/content/tst/versions/1/description";
     let page = "GET /v1/deliveries/dlv/results";
-    let description = "GET /v1/tests/tst/versions/1/description";
-    assert_eq!(one.requests, [page, description]);
-    assert_eq!(many.requests, [page, description]);
+    assert_eq!(one.requests, [description, page]);
+    assert_eq!(many.requests, [description, page]);
 }
 
 /// An export sends the rows of a hundred attempts before it asks for the
@@ -810,8 +800,8 @@ async fn a_page_of_results_sends_the_same_for_one_entry_as_for_a_hundred() {
     assert_eq!(
         one.requests,
         [
-            "GET /v1/deliveries/dlv/results",
-            "GET /v1/tests/tst/versions/1/description"
+            "GET /v1/content/tst/versions/1/description",
+            "GET /v1/deliveries/dlv/results"
         ]
     );
 }
@@ -861,12 +851,7 @@ async fn ranked_costs(entries: usize) -> [Cost; 3] {
 
     let page = format!("/v1/examinations/{}/results?limit=1", published.examination);
     let (staff, staff_cost) = counted
-        .cost_of(
-            published
-                .instance
-                .with_session(Method::GET, &page, &administrator)
-                .send_checked(),
-        )
+        .cost_of(published.instance.get(&page, &administrator))
         .await;
     assert_eq!(staff.status(), StatusCode::OK);
     assert_eq!(staff.json::<Value>()["data"][0]["rank"]["ranked"], entries);
@@ -1021,19 +1006,14 @@ async fn the_items_of_an_assembly_are_asked_of_the_kernel_one_a_request() {
     let mut sent = Vec::new();
     for count in [1, 5] {
         let numbers = json!({ "title": "Numbers", "items": items[..count] });
-        let request = (Method::POST, "/v1/question-sets");
-        let held = send(
-            instance,
-            session,
-            request,
-            Some(&numbers),
-            StatusCode::CREATED,
-        )
-        .await;
+        let held = instance
+            .post("/v1/question-sets", session, &numbers)
+            .await
+            .json_with(StatusCode::CREATED);
         let path = held["id"].as_str().expect("an identifier");
         let path = format!("/v1/question-sets/{path}/items");
-        let (_, of_set) = counted.cost_of(read(instance, session, &path)).await;
-        assert_eq!(of_set.requests, vec!["GET /v1/items/itm"; count]);
+        let (_, of_set) = counted.cost_of(instance.read(&path, session)).await;
+        assert_eq!(of_set.requests, vec!["GET /v1/content/itm"; count]);
         let assembly = json!({
             "title": "Numbers",
             "navigation_mode": "nonlinear",
@@ -1045,27 +1025,22 @@ async fn the_items_of_an_assembly_are_asked_of_the_kernel_one_a_request() {
                 ],
             }],
         });
-        let request = (Method::POST, "/v1/tests");
-        let test = send(
-            instance,
-            session,
-            request,
-            Some(&assembly),
-            StatusCode::CREATED,
-        )
-        .await;
+        let test = instance
+            .post("/v1/tests", session, &assembly)
+            .await
+            .json_with(StatusCode::CREATED);
         let path = format!(
             "/v1/tests/{}/assembly/items",
             test["id"].as_str().expect("an identifier")
         );
-        let (named, cost) = counted.cost_of(read(instance, session, &path)).await;
+        let (named, cost) = counted.cost_of(instance.read(&path, session)).await;
         assert_eq!(named["items"].as_array().map(Vec::len), Some(count));
-        let mut requests = vec!["GET /v1/items/itm"; count];
-        requests.push("GET /v1/sections/sec");
+        let mut requests = vec!["GET /v1/content/itm"; count];
+        requests.push("GET /v1/content/sec");
         assert_eq!(cost.requests, requests);
         // A section more each time.
         let path = "/v1/content?kind=section";
-        let (_, listed) = counted.cost_of(read(instance, session, path)).await;
+        let (_, listed) = counted.cost_of(instance.read(path, session)).await;
         sent.push((of_set.statements, cost.statements, listed));
     }
     assert_eq!(sent[0], sent[1]);
@@ -1086,22 +1061,17 @@ async fn a_test_from_a_template_sends_the_same_statements_however_many_questions
         let mut questions: Vec<Value> = alone.iter().map(|item| json!({ "item": item })).collect();
         for item in in_sets {
             let stated = json!({ "title": "Kinship", "items": [{ "item": item }] });
-            let request = (Method::POST, "/v1/question-sets");
-            let stored = send(
-                instance,
-                session,
-                request,
-                Some(&stated),
-                StatusCode::CREATED,
-            )
-            .await;
+            let stored = instance
+                .post("/v1/question-sets", session, &stated)
+                .await
+                .json_with(StatusCode::CREATED);
             questions.push(json!({ "question_set": stored["id"] }));
         }
         let sections = json!([{ "qti_identifier": "ANT", "questions": questions }]);
         let stated = json!({ "title": "Tryout", "sections": sections });
         let request = made(instance, session, "upper-secondary-anthropology", &stated);
         let (_, cost) = counted.cost_of(request).await;
-        let described = "GET /v1/items/itm/versions/1/description";
+        let described = "GET /v1/content/itm/versions/1/description";
         let asked = cost.requests.iter();
         assert_eq!(
             asked.filter(|asked| **asked == described).count(),
@@ -1127,18 +1097,18 @@ async fn a_test_after_the_first_asks_once_for_its_page_of_instructions_and_store
 
     let stored = |cost: &Cost| {
         let requests = cost.requests.iter();
-        requests.filter(|sent| *sent == "POST /v1/items").count()
+        requests.filter(|sent| *sent == "POST /v1/content").count()
     };
-    assert_eq!(stored(&first), 1);
+    assert_eq!(stored(&first), 2, "the page and the test");
     assert_eq!(
         next.requests,
         [
             "GET /v1/content",
             // As of its latest version, to answer.
-            "GET /v1/tests/tst",
-            "GET /v1/tests/tst/versions/1/description",
+            "GET /v1/content/tst",
+            "GET /v1/content/tst/versions/1/description",
+            "POST /v1/content",
             "POST /v1/roots",
-            "POST /v1/tests",
         ]
     );
 }
@@ -1159,14 +1129,14 @@ async fn an_exchange_asks_for_each_question_of_the_test_and_of_the_exchange_once
         let test = test.expect("an identifier");
         let path = format!("/v1/tests/{test}/questions");
 
-        let (read_first, first) = counted.cost_of(read(instance, session, &path)).await;
-        let (read_again, again) = counted.cost_of(read(instance, session, &path)).await;
+        let (read_first, first) = counted.cost_of(instance.read(&path, session)).await;
+        let (read_again, again) = counted.cost_of(instance.read(&path, session)).await;
         assert_eq!(read_first, read_again);
-        let test_and_document = ["GET /v1/tests/tst", "GET /v1/tests/tst/versions/1"];
+        let test_and_document = ["GET /v1/content/tst", "GET /v1/content/tst/versions/1"];
         assert_eq!(again.requests, test_and_document);
-        let mut each = vec!["GET /v1/items/itm/versions/1/description"; 2 * count];
+        let mut each = vec!["GET /v1/content/itm/versions/1/description"; 2 * count];
         each.extend(test_and_document);
-        each.push("GET /v1/tests/tst/versions/1/description");
+        each.push("GET /v1/content/tst/versions/1/description");
         assert_eq!(first.requests, each);
 
         let new = of("item").skip(count).enumerate();
@@ -1185,12 +1155,12 @@ async fn an_exchange_asks_for_each_question_of_the_test_and_of_the_exchange_once
             cost.requests,
             [
                 // As of the version named, and as of its latest, to answer.
-                "GET /v1/tests/tst",
-                "GET /v1/tests/tst",
-                "GET /v1/tests/tst/versions/1",
-                "GET /v1/tests/tst/versions/2/description",
+                "GET /v1/content/tst",
+                "GET /v1/content/tst",
+                "GET /v1/content/tst/versions/1",
+                "GET /v1/content/tst/versions/2/description",
+                "POST /v1/content/tst/versions",
                 "POST /v1/roots",
-                "POST /v1/tests/tst/versions",
             ]
         );
         sent.push((first.statements, cost.statements));
@@ -1220,16 +1190,8 @@ async fn queued_work_sends_as_much_for_each_thing_that_is_due() {
         .execute(&instance.database.pool)
         .await
         .expect("the erasures");
-        let kernel = Kernel::new(instance.configuration.kernel_url.clone());
-        let organization = counted.published.organization().await;
-        let (asked, cost) = counted
-            .cost_of(Box::pin(erasures::ask_each(
-                &instance.database.pool,
-                &kernel,
-                &sealing_key(),
-                organization,
-            )))
-            .await;
+        let tenant = counted.tenant().await;
+        let (asked, cost) = counted.cost_of(Box::pin(erasures::ask_each(&tenant))).await;
         asked.expect("the erasures are asked for");
         sent.push(cost);
     }
@@ -1286,16 +1248,9 @@ async fn computation_of(entries: usize, scores: usize) -> (Cost, Vec<u32>) {
     .execute(pool)
     .await
     .expect("a computation is due");
-    let instance = &published.instance;
-    let kernel = Kernel::new(instance.configuration.kernel_url.clone());
-    let organization = published.organization().await;
+    let tenant = counted.tenant().await;
     let (computed, mut cost) = counted
-        .cost_of(Box::pin(cohort_scoring::compute_due(
-            pool,
-            &kernel,
-            &sealing_key(),
-            organization,
-        )))
+        .cost_of(Box::pin(cohort_scoring::compute_due(&tenant)))
         .await;
     computed.expect("the cohort scores are computed");
     // The follower reads each result a score revised, as it follows the
@@ -1356,13 +1311,7 @@ async fn a_computation_of_101_cohort_scores_sends_two_requests_for_an_attempt() 
 /// What a list of tests sends, by `session` of `counted`.
 async fn list_of_tests(counted: &Counted, session: &str) -> Cost {
     let instance = &counted.published.instance;
-    let (answer, cost) = counted
-        .cost_of(
-            instance
-                .with_session(Method::GET, "/v1/tests", session)
-                .send_checked(),
-        )
-        .await;
+    let (answer, cost) = counted.cost_of(instance.get("/v1/tests", session)).await;
     assert_eq!(answer.status(), StatusCode::OK);
     cost
 }
@@ -1383,7 +1332,7 @@ async fn a_list_of_tests_asks_the_kernel_for_its_page_alone_once_each_version_is
         let outlined = first
             .requests
             .iter()
-            .filter(|request| request.starts_with("GET /v1/tests/"))
+            .filter(|request| request.starts_with("GET /v1/content/"))
             .count();
         assert_eq!(outlined, tests, "a description of each");
         again.push(list_of_tests(&counted, &published.session).await);
@@ -1447,12 +1396,12 @@ async fn a_page_of_the_board_sends_the_same_for_one_entry_as_for_a_hundred() {
         }
     }
     assert_eq!(sent[..3], sent[3..]);
+    let description = "GET /v1/content/tst/versions/1/description".to_owned();
     let results = "GET /v1/deliveries/dlv/results".to_owned();
-    let description = "GET /v1/tests/tst/versions/1/description".to_owned();
     assert_eq!(
         sent[..3],
         [
-            (9, vec![results.clone(), description]),
+            (9, vec![description, results.clone()]),
             (3, Vec::new()),
             (9, vec![results]),
         ]
@@ -1479,17 +1428,8 @@ async fn staff_requests_to_the_kernel() -> Vec<(&'static str, usize, Vec<String>
     let (candidate, attempt) = taken_attempt(published, &token).await;
     let instance = &published.instance;
     let session = &published.session;
-    let get = |path: String| {
-        instance
-            .with_session(Method::GET, &path, session)
-            .send_checked()
-    };
-    let post = |path: &str, body: Value| {
-        instance
-            .with_session(Method::POST, path, session)
-            .json(&body)
-            .send_checked()
-    };
+    let get = async |path: String| instance.get(&path, session).await;
+    let post = async |path: &str, body: Value| instance.post(path, session, &body).await;
     let mut sent = Vec::new();
     let (tests, cost) = counted.count_of(get("/v1/tests".to_owned())).await;
     sent.push(("tests", cost));
@@ -1526,7 +1466,8 @@ async fn staff_requests_to_the_kernel() -> Vec<(&'static str, usize, Vec<String>
     sent.push(("preview", cost));
     let preview: Value = started.json();
     let preview = preview["id"].as_str().expect("a preview").to_owned();
-    let ended = post(&format!("/v1/previews/{preview}/end"), json!({}));
+    let end_of_preview = format!("/v1/previews/{preview}/end");
+    let ended = post(&end_of_preview, json!({}));
     sent.push(("end of a preview", counted.count_of(ended).await.1));
     let examination = format!("/v1/examinations/{}", published.examination);
     let record = format!("{examination}/entries/{}/record", published.codes[0].0);
@@ -1590,7 +1531,7 @@ async fn a_lookup_of_a_score_report_sends_two_transactions_and_asks_the_kernel_n
     let (token, attempt) = started(&published, 0).await;
     end(&token, &attempt).await;
     let results = format!("/v1/examinations/{}/results", published.examination);
-    let report = async || read(&published.instance, &published.session, &results).await;
+    let report = async || published.instance.read(&results, &published.session).await;
     within(Duration::from_secs(60), || async {
         report().await["data"][0]["reports"][0]["state"] == "issued"
     })

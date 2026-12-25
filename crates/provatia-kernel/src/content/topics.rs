@@ -13,11 +13,11 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use super::nfc;
-use crate::api::authentication::Credential;
 use crate::api::problem::{ApiCredentialProblems, ApiError, Problem};
 use crate::database::locks::{self, LockKey, LockMode};
 use crate::database::{Transaction, tenant_transaction};
 use crate::id::TenantId;
+use crate::tenancy::authentication::Credential;
 use crate::tenancy::scope::Scope;
 
 /// The most characters of a topic.

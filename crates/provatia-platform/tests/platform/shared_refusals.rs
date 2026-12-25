@@ -16,7 +16,7 @@ use serde_json::{Value, json};
 
 use crate::instance::staff_operations::{body, filled, identifier_of_none, with_body};
 use crate::instance::{Answer, Instance, PUBLIC_URL, SendChecked, Served};
-use crate::support::{KERNEL, description, published_entries};
+use crate::support::{KERNEL, description, published_entries, signed_in};
 
 /// The operation that reads nothing but the description built into the
 /// platform.
@@ -309,31 +309,30 @@ async fn every_endpoint_that_takes_json_refuses_another_media_type_and_what_is_n
     assert!(departures.is_empty(), "{departures:#?}");
 }
 
+/// platform/api-conventions#Form on another site
 #[tokio::test]
 async fn every_endpoint_that_a_staff_session_changes_with_refuses_another_origin() {
     let (instance, secrets) = Secrets::new().await;
-    let elsewhere = HeaderMap::from_iter([(
-        ORIGIN,
-        HeaderValue::from_static("https://elsewhere.example"),
-    )]);
     let mut departures = Vec::new();
     for operation in &operations() {
         let with_session = operation.secret.as_deref() == Some("staff_session");
         if !with_session || operation.method == Method::GET {
             continue;
         }
-        let request = secrets
-            .request(instance.url(), operation, none)
-            .headers(elsewhere.clone());
-        let answer = with_body(request, &operation.method, body_of(operation).as_ref())
-            .send_checked()
-            .await;
-        departures.extend(departure(
-            &answer,
-            StatusCode::FORBIDDEN,
-            "cross_origin_request",
-            operation,
-        ));
+        for elsewhere in ["https://elsewhere.example", "null"] {
+            let origin = HeaderMap::from_iter([(ORIGIN, HeaderValue::from_static(elsewhere))]);
+            let request = secrets.request(instance.url(), operation, none);
+            let request = request.headers(origin);
+            let answer = with_body(request, &operation.method, body_of(operation).as_ref())
+                .send_checked()
+                .await;
+            departures.extend(departure(
+                &answer,
+                StatusCode::FORBIDDEN,
+                "cross_origin_request",
+                operation,
+            ));
+        }
     }
     assert!(departures.is_empty(), "{departures:#?}");
 }
@@ -386,7 +385,7 @@ async fn every_endpoint_but_the_entry_s_refuses_an_entry_token_that_ended() {
     assert!(asked > 0, "an endpoint takes a secret");
 }
 
-/// platform/operations#Database server gone during requests
+/// services/operations#Database server gone during requests
 #[tokio::test]
 async fn every_endpoint_says_when_to_ask_again_while_the_database_does_not_answer() {
     let (instance, secrets) = Secrets::new().await;
@@ -433,4 +432,40 @@ async fn every_endpoint_answers_a_failure_of_the_platform_without_its_cause() {
         "internal_error",
     )
     .await;
+}
+
+/// A name of a later release, or one written by hand, in the place of one
+/// this release knows.
+#[tokio::test]
+async fn a_stored_name_the_release_does_not_know_is_told_to_the_operator_alone() {
+    let (instance, session) = signed_in(&[Role::Administrator]).await;
+    sqlx::raw_sql(
+        "ALTER TABLE staff_members DROP CONSTRAINT staff_members_locale_check;
+         UPDATE staff_members SET locale = 'eo';",
+    )
+    .execute(&instance.database.pool)
+    .await
+    .expect("the locale is stored");
+    let served = Served::start(
+        &instance.database,
+        env!("CARGO_BIN_EXE_provatia-platform"),
+        KERNEL,
+        &[],
+    )
+    .await;
+    let url = served.url().join("/v1/staff-members").expect("a path");
+    let refused = http_client()
+        .get(url)
+        .header(COOKIE, format!("__Host-provatia-staff-session={session}"))
+        .send_checked()
+        .await;
+    assert_eq!(refused.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(refused.json::<Value>()["code"], "internal_error");
+    assert!(!refused.text().contains("eo"), "{}", refused.text());
+    let log = served.log();
+    assert!(
+        log.iter()
+            .any(|line| line.contains("locale") && line.contains("eo is not a locale")),
+        "{log:?}"
+    );
 }

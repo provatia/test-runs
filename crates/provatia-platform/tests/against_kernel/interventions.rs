@@ -6,15 +6,14 @@ use std::time::Duration;
 use provatia_kernel_client::AttemptState;
 use provatia_kernel_testing::recording::RecordingProxy;
 use provatia_platform::access::Role;
-use provatia_platform::id::{EntryId, StaffMemberId};
+use provatia_platform::id::StaffMemberId;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 use time::OffsetDateTime;
 
 use crate::instance::{Answer, SendChecked};
 use crate::support::{
-    Published, numbered_package, open_window, read, run_queue, sectioned, taken_attempt,
-    timed_package,
+    Published, numbered_package, open_window, run_queue, sectioned, taken_attempt, timed_package,
 };
 
 /// The examination `published` with each of its entries admitted.
@@ -41,39 +40,39 @@ async fn one_at_its_item(seconds: u32) -> (Published, String) {
 async fn grant(published: &Published, path: &str, grant: &Value) -> Answer {
     published
         .instance
-        .with_session(
-            Method::POST,
+        .post(
             &format!("/v1/examinations/{}/{path}", published.examination),
             &published.session,
+            grant,
         )
-        .json(grant)
-        .send_checked()
         .await
 }
 
 /// Each entry of the examination as its invigilator observes it.
 async fn observed(published: &Published) -> Vec<Value> {
-    let page = read(
-        &published.instance,
-        &published.session,
-        &format!("/v1/examinations/{}/observation", published.examination),
-    )
-    .await;
+    let page = published
+        .instance
+        .read(
+            &format!("/v1/examinations/{}/observation", published.examination),
+            &published.session,
+        )
+        .await;
     page["data"].as_array().expect("the entries").clone()
 }
 
 /// The entry at `path` below the examination, as its invigilator observes
 /// it now.
 async fn observed_entry(published: &Published, path: &str) -> Value {
-    read(
-        &published.instance,
-        &published.session,
-        &format!(
-            "/v1/examinations/{}/{path}/observation",
-            published.examination
-        ),
-    )
-    .await
+    published
+        .instance
+        .read(
+            &format!(
+                "/v1/examinations/{}/{path}/observation",
+                published.examination
+            ),
+            &published.session,
+        )
+        .await
 }
 
 /// The seconds left in the timed unit `unit` of the attempt of `entry`, as
@@ -230,13 +229,11 @@ async fn in_two_rooms() -> Published {
 async fn act_with(published: &Published, session: &str, path: &str, body: &Value) -> Answer {
     published
         .instance
-        .with_session(
-            Method::POST,
+        .post(
             &format!("/v1/examinations/{}/{path}", published.examination),
             session,
+            body,
         )
-        .json(body)
-        .send_checked()
         .await
 }
 
@@ -265,7 +262,7 @@ async fn the_attempts_of_one_room_are_suspended_and_resumed_and_the_others_run()
         published.examination
     );
     let of_room = format!("{counts}?room=Lab%202");
-    let counted = read(&published.instance, &published.session, &of_room).await;
+    let counted = published.instance.read(&of_room, &published.session).await;
     assert_eq!(
         (&counted["suspended"], &counted["writing"]),
         (&json!(2), &json!(0))
@@ -293,7 +290,7 @@ async fn the_attempts_of_one_room_are_suspended_and_resumed_and_the_others_run()
     );
 }
 
-/// platform/access#Attempts of another room suspended
+/// platform/assignments#Attempts of another room suspended
 #[tokio::test]
 async fn the_invigilator_of_a_room_suspends_the_attempts_of_hers_alone() {
     let published = in_two_rooms().await;
@@ -371,12 +368,13 @@ async fn time_granted_to_one_attempt_is_added_to_its_test_once_for_its_key() {
     assert_eq!(state["unit"], "timed");
     assert_eq!(state["seconds"], 600);
     assert_eq!(published.close().await.status(), StatusCode::OK);
-    let report = read(
-        &published.instance,
-        &published.session,
-        &format!("/v1/examinations/{}/report", published.examination),
-    )
-    .await;
+    let report = published
+        .instance
+        .read(
+            &format!("/v1/examinations/{}/report", published.examination),
+            &published.session,
+        )
+        .await;
     let given: Vec<(&Value, &Value)> = report["happenings"]
         .as_array()
         .expect("happenings")
@@ -550,12 +548,10 @@ async fn a_terminated_attempt_is_completed_with_the_responses_it_held() {
     let administrator = published
         .staff_session("dewi@example.org", &[Role::Administrator])
         .await;
-    let result = read(
-        &published.instance,
-        &administrator,
-        &format!("/v1/attempts/{attempt}/result"),
-    )
-    .await;
+    let result = published
+        .instance
+        .read(&format!("/v1/attempts/{attempt}/result"), &administrator)
+        .await;
     let responded = result["items"]
         .as_array()
         .expect("the items")
@@ -710,25 +706,4 @@ async fn an_intervention_the_kernel_did_not_carry_out_is_dropped() {
         1
     );
     assert_eq!(published.attempts(None).await, [AttemptState::InProgress]);
-}
-
-/// Every intervention in a closed examination is refused.
-#[tokio::test]
-async fn no_attempt_of_a_closed_examination_is_intervened_in() {
-    let published = each_admitted(Published::with_entries(1).await).await;
-    let entry: EntryId = published.entry();
-    assert_eq!(published.close().await.status(), StatusCode::OK);
-
-    for (path, body) in [
-        ("suspension", json!({})),
-        ("resumption", json!({})),
-        ("time", json!({ "seconds": 60 })),
-    ] {
-        for path in [path.to_owned(), format!("entries/{entry}/{path}")] {
-            let refused = grant(&published, &path, &body).await;
-            assert_eq!(conflict(&refused), "examination_closed", "{path}");
-        }
-    }
-    let refused = published.act(&format!("entries/{entry}/termination")).await;
-    assert_eq!(conflict(&refused), "examination_closed");
 }

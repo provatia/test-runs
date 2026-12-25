@@ -15,7 +15,7 @@ use uuid::Uuid;
 use crate::instance::{Instance, sealing_key};
 use crate::support::{
     Published, access_codes, every_row, examination_with_entries, kernel, open_window, publish,
-    read, signed_in, taken_attempt, timed_package, written_window,
+    signed_in, taken_attempt, timed_package, written_window,
 };
 
 /// The end of the examinations these tests publish.
@@ -23,7 +23,7 @@ const ENDS_AT: OffsetDateTime = datetime!(2047-01-11 12:30 UTC);
 
 /// platform/examinations#Examination published
 /// platform/examinations#Examination with an end
-/// platform/operations#Copy of the database
+/// services/secrets#Copy of the database
 #[tokio::test]
 async fn an_examination_is_published_with_its_delivery_and_codes_no_row_reveals() {
     let (instance, session, credential) = signed_in(&[Role::Author, Role::Invigilator]).await;
@@ -44,12 +44,9 @@ async fn an_examination_is_published_with_its_delivery_and_codes_no_row_reveals(
     assert_eq!(published.status(), StatusCode::OK);
     let published: Value = published.json();
     assert_eq!(published["state"], "published");
-    let held = read(
-        &instance,
-        &session,
-        &format!("/v1/examinations/{examination}"),
-    )
-    .await;
+    let held = instance
+        .read(&format!("/v1/examinations/{examination}"), &session)
+        .await;
     assert_eq!(held["test_title"], "Planets");
     let delivery = DeliveryId::from(
         published["delivery"]
@@ -195,7 +192,7 @@ async fn an_examination_gives_its_delivery_the_settings_of_the_question_screen()
     assert_eq!(status["time_warning_minutes"], json!(1));
 }
 
-/// platform/examinations#Answer final in EPS-TOPIK
+/// platform/attempt-settings#Answer final in EPS-TOPIK
 /// platform/examinations#Rules of an examination given to the delivery
 #[tokio::test]
 async fn an_answer_chosen_in_an_examination_whose_answers_are_final_when_chosen_is_kept() {
@@ -241,7 +238,7 @@ async fn an_answer_chosen_in_an_examination_whose_answers_are_final_when_chosen_
     );
 }
 
-/// platform/examinations#End that waits for every answer
+/// platform/attempt-settings#End that waits for every answer
 #[tokio::test]
 async fn a_candidate_ends_an_examination_whose_end_waits_once_every_question_is_answered() {
     let published = waiting_for_every_answer().await;
@@ -282,7 +279,7 @@ async fn a_candidate_ends_an_examination_whose_end_waits_once_every_question_is_
     );
 }
 
-/// platform/examinations#Two candidates of one examination
+/// platform/attempt-settings#Two candidates of one examination
 #[tokio::test]
 async fn the_first_two_candidates_of_an_examination_within_an_exposure_limit_see_different_items() {
     let files: Vec<(String, Vec<u8>)> = provatia_service_testing::content::files()

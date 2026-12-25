@@ -93,7 +93,7 @@ fn context_package() -> Vec<(String, Vec<u8>)> {
     ])
 }
 
-/// kernel/api-conventions#Location of a started attempt
+/// services/api-conventions#Location of what a request created
 #[tokio::test]
 async fn a_started_attempt_is_answered_with_the_path_that_reads_it() {
     let tenant = Tenant::new(&[&SCOPES[..], &["attempts:read"]].concat()).await;
@@ -434,7 +434,7 @@ async fn two_starts_at_once_return_one_attempt_with_two_tokens() {
     );
 }
 
-/// kernel/api-conventions#Repeated attempt start
+/// services/api-conventions#Repeated attempt start
 #[tokio::test]
 async fn a_second_start_for_the_candidate_returns_the_open_attempt_with_a_new_token() {
     let (tenant, delivery) = delivery().await;

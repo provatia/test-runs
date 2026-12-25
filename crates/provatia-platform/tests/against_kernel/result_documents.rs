@@ -21,11 +21,7 @@ use crate::support::{
 
 /// The answer to a GET of `path` with `session`.
 async fn get(published: &Published, session: &str, path: &str) -> Answer {
-    published
-        .instance
-        .with_session(Method::GET, path, session)
-        .send_checked()
-        .await
+    published.instance.get(path, session).await
 }
 
 /// The path of the document of `attempt`.

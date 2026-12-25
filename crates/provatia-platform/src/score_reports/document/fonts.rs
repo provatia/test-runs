@@ -18,7 +18,7 @@ use unicode_bidi::{BidiInfo, Level};
 /// looked for in them: Noto Sans, for Latin, Greek, and Cyrillic, Noto Sans
 /// JP, Noto Sans KR, and Noto Sans Arabic, which `fonts/fetch-fonts.sh`
 /// fetches.
-pub const FONT_FILES: [&str; 4] = [
+pub(crate) const FONT_FILES: [&str; 4] = [
     "NotoSans-Regular.ttf",
     "NotoSansJP-Regular.otf",
     "NotoSansKR-Regular.otf",

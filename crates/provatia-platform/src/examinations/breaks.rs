@@ -1,5 +1,5 @@
 //! The breaks that may not fit before the end of an examination, of which
-//! staff learn before its publication (`specs/platform/examinations`
+//! staff learn before its publication (`specs/platform/attempt-settings`
 //! "Breaks that do not fit before the end").
 
 use std::collections::BTreeMap;
@@ -36,10 +36,6 @@ pub(crate) struct UnfitBreaks {
 /// The entries of `examination`, whose test version is `described`, whose
 /// breaks may not fit before its end: none when it states no end.
 ///
-/// # Errors
-///
-/// Returns the database's error.
-///
 /// # Panics
 ///
 /// Panics if a candidate record holds no PNP document that reads, which is
@@ -50,7 +46,7 @@ pub(crate) async fn count_unfit(
     described: &ContentDescription,
 ) -> Result<UnfitBreaks, sqlx::Error> {
     let mut unfit = UnfitBreaks::default();
-    let Some(end) = examination.window.ends_at() else {
+    let Some(end) = examination.settings.window.ends_at() else {
         return Ok(unfit);
     };
     // A document that grants breaks holds the element's name, so no other
@@ -62,14 +58,14 @@ pub(crate) async fn count_unfit(
          WHERE entry.examination_id = $1 AND entry.state <> 'withdrawn'
            AND strpos(record.pnp_document, 'breaks') > 0",
     )
-    .bind(examination.id.uuid())
+    .bind(examination.id)
     .fetch(transaction);
     while let Some((document, Json(seconds))) = documents.try_next().await? {
         let document = PnpDocument::read(&document).expect("a candidate record's document reads");
         if !document.grants_breaks() {
             continue;
         }
-        let Some(minutes) = examination.break_minutes else {
+        let Some(minutes) = examination.settings.break_minutes else {
             unfit.entries += 1;
             continue;
         };
@@ -78,7 +74,7 @@ pub(crate) async fn count_unfit(
         let finished = maximum_time(described, &seconds, additional)
             .and_then(|time| time::Duration::try_from(time).ok())
             .and_then(|time| time.checked_add(time::Duration::minutes(minutes.into())))
-            .and_then(|time| examination.window.closes_at().checked_add(time));
+            .and_then(|time| examination.settings.window.closes_at().checked_add(time));
         if let Some(finished) = finished.filter(|finished| *finished > end) {
             unfit.entries += 1;
             unfit.finishes_at = unfit.finishes_at.max(Some(finished));

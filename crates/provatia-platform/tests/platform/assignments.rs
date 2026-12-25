@@ -103,12 +103,7 @@ impl Rooms {
     /// Enters the access code of each entry of `range`, which then waits.
     async fn wait(&self, range: std::ops::Range<usize>) {
         for (_, code) in &self.entries[range] {
-            let entered = self
-                .instance
-                .request(Method::POST, "/v1/entry")
-                .json(&json!({ "access_code": code }))
-                .send_checked()
-                .await;
+            let entered = self.instance.enter(&code).await;
             assert!(entered.status().is_success(), "{}", entered.text());
         }
     }
@@ -135,12 +130,7 @@ impl Rooms {
     /// The group `name` the administrator makes of `records`.
     async fn group(&self, name: &str, records: &[&str]) -> String {
         let post = async |path: &str, body: &Value| {
-            let answer = self
-                .instance
-                .with_session(Method::POST, path, &self.administrator)
-                .json(body)
-                .send_checked()
-                .await;
+            let answer = self.instance.post(path, &self.administrator, body).await;
             assert!(answer.status().is_success(), "{}", answer.text());
             answer.json::<Value>()
         };
@@ -177,9 +167,9 @@ impl Rooms {
     }
 }
 
-/// platform/access#Invigilator assigned to a room
-/// platform/access#Coordinator assigning an invigilator
-/// platform/access#Assignments of a staff member
+/// platform/assignments#Invigilator assigned to a room
+/// platform/assignments#Coordinator assigning an invigilator
+/// platform/assignments#Assignments of a staff member
 #[tokio::test]
 async fn an_administrator_assigns_an_invigilator_to_a_room_and_she_is_returned_with_it() {
     let rooms = Rooms::open().await;
@@ -273,9 +263,11 @@ async fn an_assignment_to_an_examination_deleted_meanwhile_is_refused_naming_it(
     let rooms = Rooms::open().await;
     let draft: ExaminationId = rooms
         .instance
-        .with_session(Method::POST, "/v1/examinations", &rooms.administrator)
-        .json(&algebra(&json!({})))
-        .send_checked()
+        .post(
+            "/v1/examinations",
+            &rooms.administrator,
+            &algebra(&json!({})),
+        )
         .await
         .json::<Value>()["id"]
         .as_str()
@@ -327,8 +319,8 @@ async fn an_assignment_repeated_in_a_request_is_held_once() {
     assert_eq!(assigned.json::<Value>()["assignments"], json!([lab_3]));
 }
 
-/// platform/access#Start code of another examination
-/// platform/access#Operations on an examination within the assignments
+/// platform/assignments#Start code of another examination
+/// platform/assignments#Operations on an examination within the assignments
 #[tokio::test]
 async fn a_room_s_coordinator_releases_and_reads_the_start_code_of_their_examination_alone() {
     let rooms = Rooms::open().await;
@@ -344,9 +336,11 @@ async fn a_room_s_coordinator_releases_and_reads_the_start_code_of_their_examina
         .await;
     let other = rooms
         .instance
-        .with_session(Method::POST, "/v1/examinations", &rooms.administrator)
-        .json(&algebra(&json!({})))
-        .send_checked()
+        .post(
+            "/v1/examinations",
+            &rooms.administrator,
+            &algebra(&json!({})),
+        )
         .await;
     assert_eq!(other.status(), StatusCode::CREATED, "{}", other.text());
     let path = format!("/v1/examinations/{}/start-code", rooms.examination);
@@ -382,7 +376,7 @@ async fn a_room_s_coordinator_releases_and_reads_the_start_code_of_their_examina
     assert_eq!(read.json::<Value>(), released.json::<Value>());
 }
 
-/// platform/access#Operations within the assignments
+/// platform/assignments#Operations within the assignments
 #[tokio::test]
 async fn a_repeated_addition_answers_with_no_entry_of_another_room() {
     let rooms = Rooms::open().await;
@@ -414,7 +408,7 @@ async fn a_repeated_addition_answers_with_no_entry_of_another_room() {
     }
 }
 
-/// platform/access#Operations within the assignments
+/// platform/assignments#Operations within the assignments
 #[tokio::test]
 async fn a_request_repeated_after_the_assignment_is_taken_away_is_refused() {
     let rooms = Rooms::open().await;
@@ -450,92 +444,6 @@ async fn a_request_repeated_after_the_assignment_is_taken_away_is_refused() {
     assert_eq!(repeated.json::<Value>()["code"], "not_assigned");
 }
 
-/// platform/access#Entry of another room
-#[tokio::test]
-async fn an_entry_of_another_room_is_neither_acted_on_nor_read() {
-    let rooms = Rooms::open().await;
-    rooms
-        .instance
-        .patch(
-            "/v1/organization",
-            &rooms.administrator,
-            &json!({ "photo_retention_days": 30 }),
-        )
-        .await;
-    rooms.wait(20..22).await;
-    let examination = rooms.examination;
-    let (lab_3, _) = rooms.entries[20];
-    let (other, _) = rooms.entries[21];
-    let record = rooms
-        .send(
-            &rooms.administrator,
-            Method::GET,
-            &format!("/v1/examinations/{examination}/entries?limit=100"),
-        )
-        .await
-        .json::<Value>()["data"]
-        .as_array()
-        .expect("entries")
-        .iter()
-        .find(|listed| listed["id"] == lab_3.to_string())
-        .and_then(|listed| listed["candidate_record"].as_str())
-        .expect("the record")
-        .to_owned();
-
-    for (method, path) in [
-        (
-            Method::POST,
-            format!("/v1/examinations/{examination}/entries/{lab_3}/admission"),
-        ),
-        (
-            Method::POST,
-            format!("/v1/examinations/{examination}/entries/{other}/refusal"),
-        ),
-        (
-            Method::POST,
-            format!("/v1/examinations/{examination}/entries/{lab_3}/termination"),
-        ),
-        (
-            Method::POST,
-            format!("/v1/examinations/{examination}/entries/{lab_3}/access-code"),
-        ),
-        (
-            Method::GET,
-            format!("/v1/examinations/{examination}/entries/{lab_3}/photo"),
-        ),
-        (Method::GET, format!("/v1/candidate-records/{record}")),
-    ] {
-        let refused = rooms.send(&rooms.sari, method.clone(), &path).await;
-        assert_eq!(refused.status(), StatusCode::FORBIDDEN, "{method} {path}");
-        assert_eq!(
-            refused.json::<Value>()["code"],
-            "not_assigned",
-            "{method} {path}"
-        );
-    }
-    assert_eq!(&rooms.states().await[20..22], ["waiting", "waiting"]);
-}
-
-/// platform/examinations#Entry read outside the assignments
-#[tokio::test]
-async fn a_room_s_invigilator_reads_an_entry_of_her_room_alone() {
-    let rooms = Rooms::open().await;
-    let examination = rooms.examination;
-    let read = async |place: usize| {
-        let (entry, _) = rooms.entries[place];
-        let path = format!("/v1/examinations/{examination}/entries/{entry}");
-        rooms.send(&rooms.sari, Method::GET, &path).await
-    };
-
-    let lab_3 = read(20).await;
-    let lab_2 = read(0).await;
-
-    assert_eq!(lab_3.status(), StatusCode::FORBIDDEN);
-    assert_eq!(lab_3.json::<Value>()["code"], "not_assigned");
-    assert_eq!(lab_2.status(), StatusCode::OK, "{}", lab_2.text());
-    assert_eq!(lab_2.json::<Value>()["room"], "Lab 2");
-}
-
 /// platform/invigilation#Incidents of another room
 #[tokio::test]
 async fn a_room_s_invigilator_lists_the_incidents_of_her_room_alone() {
@@ -545,13 +453,11 @@ async fn a_room_s_invigilator_lists_the_incidents_of_her_room_alone() {
     for entry in [lab_2, lab_3] {
         let recorded = rooms
             .instance
-            .with_session(
-                Method::POST,
+            .post(
                 &format!("/v1/examinations/{examination}/entries/{entry}/incidents"),
                 &rooms.administrator,
+                &json!({ "text": "Telephone rang" }),
             )
-            .json(&json!({ "text": "Telephone rang" }))
-            .send_checked()
             .await;
         assert_eq!(
             recorded.status(),
@@ -578,7 +484,7 @@ async fn a_room_s_invigilator_lists_the_incidents_of_her_room_alone() {
     assert_eq!(of_lab_3.json::<Value>()["code"], "not_assigned");
 }
 
-/// platform/access#Every waiting entry admitted from one room
+/// platform/assignments#Every waiting entry admitted from one room
 #[tokio::test]
 async fn every_waiting_entry_admitted_by_the_invigilator_of_a_room_is_one_of_hers() {
     let rooms = Rooms::open().await;
@@ -612,13 +518,11 @@ async fn every_waiting_entry_of_a_room_named_is_admitted_and_no_other() {
 
     let admitted = rooms
         .instance
-        .with_session(
-            Method::POST,
+        .post(
             &format!("/v1/examinations/{}/admission", rooms.examination),
             &rooms.administrator,
+            &json!({ "room": "Lab 2" }),
         )
-        .json(&json!({ "room": "Lab 2" }))
-        .send_checked()
         .await;
     assert_eq!(
         admitted.json::<Value>()["admitted"],
@@ -637,7 +541,7 @@ async fn every_waiting_entry_of_a_room_named_is_admitted_and_no_other() {
     );
 }
 
-/// platform/access#Administrator with no assignment
+/// platform/assignments#Administrator with no assignment
 #[tokio::test]
 async fn an_administrator_is_bound_by_no_assignment() {
     let rooms = Rooms::open().await;
@@ -720,7 +624,7 @@ async fn an_administrator_is_bound_by_no_assignment() {
     assert_eq!(viewed, 1);
 }
 
-/// platform/access#Results of every room
+/// platform/assignments#Results of every room
 #[tokio::test]
 async fn the_results_role_is_bound_by_no_assignment_and_frees_no_invigilator() {
     let rooms = Rooms::open().await;
@@ -754,7 +658,7 @@ async fn the_results_role_is_bound_by_no_assignment_and_frees_no_invigilator() {
     assert_eq!(listed(&both).await, Some(20));
 }
 
-/// platform/access#Examination without rooms
+/// platform/assignments#Examination without rooms
 #[tokio::test]
 async fn an_examination_without_rooms_binds_no_one() {
     let (instance, organization, examination, entries) = published_entries(KERNEL, 30).await;
@@ -762,29 +666,22 @@ async fn an_examination_without_rooms_binds_no_one() {
         .staff_session(organization, "sari@example.org", &[Role::Invigilator])
         .await;
     for (_, code) in &entries {
-        instance
-            .request(Method::POST, "/v1/entry")
-            .json(&json!({ "access_code": code }))
-            .send_checked()
-            .await;
+        instance.enter(&code).await;
     }
 
     let codes = instance
-        .with_session(
-            Method::GET,
+        .get(
             &format!("/v1/examinations/{examination}/access-codes?format=csv"),
             &invigilator,
         )
-        .send_checked()
         .await;
     assert_eq!(codes.text().lines().count(), 31);
     let admitted = instance
-        .with_session(
-            Method::POST,
+        .post(
             &format!("/v1/examinations/{examination}/admission"),
             &invigilator,
+            None,
         )
-        .send_checked()
         .await;
     assert_eq!(
         admitted.json::<Value>()["admitted"],
@@ -806,17 +703,19 @@ async fn an_observation_of_a_room_holds_its_entries_alone() {
     assert_eq!(observed["data"].as_array().map(Vec::len), Some(20));
 }
 
-/// platform/access#Entries of one room
-/// platform/access#Candidate records of another room
+/// platform/assignments#Entries of one room
+/// platform/assignments#Candidate records of another room
 #[tokio::test]
 async fn the_lists_of_a_room_s_invigilator_hold_its_entries_alone() {
     let rooms = Rooms::open().await;
     let examination = rooms.examination;
     let without_entry = rooms
         .instance
-        .with_session(Method::POST, "/v1/candidate-records", &rooms.administrator)
-        .json(&json!({ "name": "Eko Prasetyo", "reference": "2027-0100" }))
-        .send_checked()
+        .post(
+            "/v1/candidate-records",
+            &rooms.administrator,
+            &json!({ "name": "Eko Prasetyo", "reference": "2027-0100" }),
+        )
         .await
         .json::<Value>()["id"]
         .clone();
@@ -913,9 +812,9 @@ async fn the_lists_of_a_room_s_invigilator_hold_its_entries_alone() {
     assert_eq!(every["data"].as_array().map(Vec::len), Some(41));
 }
 
-/// platform/examinations#Room of 101 characters
-/// platform/examinations#Entry taken into another room
-/// platform/examinations#Candidate sent to another room
+/// platform/entries#Room of 101 characters
+/// platform/assignments#Entry taken into another room
+/// platform/assignments#Candidate sent to another room
 #[tokio::test]
 async fn a_room_is_given_within_the_assignments_and_its_bounds() {
     let rooms = Rooms::open().await;
@@ -950,33 +849,31 @@ async fn a_room_is_given_within_the_assignments_and_its_bounds() {
 
     let record = rooms
         .instance
-        .with_session(Method::POST, "/v1/candidate-records", &rooms.administrator)
-        .json(&json!({ "name": "Eko Prasetyo", "reference": "2027-0100" }))
-        .send_checked()
+        .post(
+            "/v1/candidate-records",
+            &rooms.administrator,
+            &json!({ "name": "Eko Prasetyo", "reference": "2027-0100" }),
+        )
         .await
         .json::<Value>()["id"]
         .clone();
     let into_another = rooms
         .instance
-        .with_session(
-            Method::POST,
+        .post(
             &format!("/v1/examinations/{}/entries", rooms.examination),
             &rooms.sari,
+            &json!({ "candidate_records": [record], "room": "Lab 3" }),
         )
-        .json(&json!({ "candidate_records": [record], "room": "Lab 3" }))
-        .send_checked()
         .await;
     assert_eq!(into_another.status(), StatusCode::FORBIDDEN);
     assert_eq!(into_another.json::<Value>()["code"], "not_assigned");
     let into_hers = rooms
         .instance
-        .with_session(
-            Method::POST,
+        .post(
             &format!("/v1/examinations/{}/entries", rooms.examination),
             &rooms.sari,
+            &json!({ "candidate_records": [record], "room": "Lab 2" }),
         )
-        .json(&json!({ "candidate_records": [record], "room": "Lab 2" }))
-        .send_checked()
         .await;
     assert_eq!(into_hers.status(), StatusCode::OK, "{}", into_hers.text());
     assert_eq!(into_hers.json::<Value>()["added"][0]["room"], "Lab 2");
@@ -1053,31 +950,31 @@ async fn a_room_spelled_with_a_combining_accent_is_the_same_room() {
     }
 }
 
-/// platform/examinations#Candidate added on the day
+/// platform/entries#Candidate added on the day
 #[tokio::test]
 async fn a_room_s_invigilator_is_answered_the_code_of_an_entry_added_to_her_room_alone() {
     let rooms = Rooms::open().await;
     let add = async |reference: &str, room: Option<&str>| -> Value {
         let record = rooms
             .instance
-            .with_session(Method::POST, "/v1/candidate-records", &rooms.administrator)
-            .json(&json!({ "name": "Eko Prasetyo", "reference": reference }))
-            .send_checked()
+            .post(
+                "/v1/candidate-records",
+                &rooms.administrator,
+                &json!({ "name": "Eko Prasetyo", "reference": reference }),
+            )
             .await
             .json::<Value>()["id"]
             .clone();
         let added = rooms
             .instance
-            .with_session(
-                Method::POST,
+            .post(
                 &format!("/v1/examinations/{}/entries", rooms.examination),
                 &rooms.sari,
+                &match room {
+                    Some(room) => json!({ "candidate_records": [record], "room": room }),
+                    None => json!({ "candidate_records": [record] }),
+                },
             )
-            .json(&match room {
-                Some(room) => json!({ "candidate_records": [record], "room": room }),
-                None => json!({ "candidate_records": [record] }),
-            })
-            .send_checked()
             .await;
         assert_eq!(added.status(), StatusCode::OK, "{}", added.text());
         added.json::<Value>()["added"][0].clone()
@@ -1091,8 +988,8 @@ async fn a_room_s_invigilator_is_answered_the_code_of_an_entry_added_to_her_room
     assert!(in_none["entry_number"].is_i64(), "{in_none}");
 }
 
-/// platform/access#Examination closed from one room
-/// platform/access#Examination of every room deleted
+/// platform/assignments#Examination closed from one room
+/// platform/assignments#Examination of every room deleted
 ///
 /// The kernel of this suite answers nothing, so that a refusal made after it
 /// was asked would answer with 503.
@@ -1158,8 +1055,8 @@ async fn a_room_s_invigilator_neither_changes_publishes_closes_nor_deletes_the_e
     );
 }
 
-/// platform/access#Last room removed
-/// platform/access#Room removed while another entry states one
+/// platform/assignments#Last room removed
+/// platform/assignments#Room removed while another entry states one
 #[tokio::test]
 async fn an_invigilator_of_a_room_does_not_remove_the_last_room() {
     let rooms = Rooms::open().await;
@@ -1388,9 +1285,7 @@ struct On<'a> {
 /// The identifier of a draft `session` creates.
 async fn draft(instance: &Instance, session: &str) -> String {
     let created = instance
-        .with_session(Method::POST, "/v1/examinations", session)
-        .json(&algebra(&json!({})))
-        .send_checked()
+        .post("/v1/examinations", session, &algebra(&json!({})))
         .await;
     assert_eq!(created.status(), StatusCode::CREATED, "{}", created.text());
     created.json::<Value>()["id"]
@@ -1447,9 +1342,11 @@ const BOUND: [Role; 4] = [
 
 /// An operation added to the API without a reach fails here.
 ///
-/// platform/access#Operations within the assignments
-/// platform/access#Operations on an examination within the assignments
-/// platform/access#Operations on the whole of an examination
+/// platform/assignments#Operations within the assignments
+/// platform/assignments#Operations on an examination within the assignments
+/// platform/assignments#Operations on the whole of an examination
+/// platform/assignments#Entry of another room
+/// platform/entries#Entry read outside the assignments
 #[tokio::test]
 async fn each_operation_on_an_examination_with_rooms_reaches_what_the_assignments_cover() {
     let rooms = Rooms::open().await;
@@ -1528,7 +1425,7 @@ async fn each_operation_on_an_examination_with_rooms_reaches_what_the_assignment
     }
 }
 
-/// platform/access#Staff bound by no assignment
+/// platform/assignments#Staff bound by no assignment
 #[tokio::test]
 async fn no_operation_on_an_examination_without_rooms_asks_for_an_assignment() {
     let (instance, organization, examination, entries) = published_entries(KERNEL, 40).await;
@@ -1665,8 +1562,8 @@ async fn codes_and_texts(
 /// An operation that is sent a candidate record or a group and has no reach
 /// fails here.
 ///
-/// platform/access#Operations within the assignments
-/// platform/access#Lists within the assignments
+/// platform/assignments#Operations within the assignments
+/// platform/assignments#Lists within the assignments
 #[tokio::test]
 async fn each_operation_sent_a_candidate_of_another_room_reaches_what_the_assignments_cover() {
     let rooms = Rooms::open().await;
@@ -1720,7 +1617,7 @@ async fn each_operation_sent_a_candidate_of_another_room_reaches_what_the_assign
     assert_eq!(reaches, BTreeMap::new(), "the API has none of these");
 }
 
-/// platform/access#Candidate of another room entered in one's own draft
+/// platform/assignments#Candidate of another room entered in one's own draft
 #[tokio::test]
 async fn a_candidate_of_another_room_is_not_entered_in_an_examination_of_ones_own() {
     let rooms = Rooms::open().await;
@@ -1730,9 +1627,11 @@ async fn a_candidate_of_another_room_is_not_entered_in_an_examination_of_ones_ow
 
     let refused = rooms
         .instance
-        .with_session(Method::POST, &entries, &rooms.sari)
-        .json(&json!({ "candidate_records": [other] }))
-        .send_checked()
+        .post(
+            &entries,
+            &rooms.sari,
+            &json!({ "candidate_records": [other] }),
+        )
         .await;
 
     assert_eq!(refused.status(), StatusCode::FORBIDDEN);
@@ -1747,7 +1646,7 @@ async fn a_candidate_of_another_room_is_not_entered_in_an_examination_of_ones_ow
 /// The same group adds nobody, and is refused to nobody, where the
 /// examination holds each member's entry already.
 ///
-/// platform/access#Group with a candidate of another room
+/// platform/assignments#Group with a candidate of another room
 #[tokio::test]
 async fn a_group_that_holds_a_candidate_of_another_room_is_refused_whole_naming_nobody() {
     let rooms = Rooms::open().await;
@@ -1759,9 +1658,7 @@ async fn a_group_that_holds_a_candidate_of_another_room_is_refused_whole_naming_
         let entries = format!("/v1/examinations/{examination}/entries");
         rooms
             .instance
-            .with_session(Method::POST, &entries, &rooms.sari)
-            .json(&json!({ "group": group }))
-            .send_checked()
+            .post(&entries, &rooms.sari, &json!({ "group": group }))
             .await
     };
 

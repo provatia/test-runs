@@ -8,9 +8,9 @@ import { learningPlatformUrl, RESOURCE_LINK } from "./addresses.ts";
 const REQUEST_TIMEOUT_MILLISECONDS = 5000;
 
 /**
- * lti/tool#First launch
- * lti/tool#Machine-scored attempt completes
- * lti/tool#Launch by a learner
+ * lti/launches#First launch
+ * lti/score-publication#Machine-scored attempt completes
+ * lti/launches#Launch by a learner
  */
 test("a learner launched from the learning platform answers in the player, and the learning platform records the score", async ({
   page,

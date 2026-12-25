@@ -24,7 +24,6 @@ use provatia_platform::examinations::{closing, entries};
 use provatia_platform::id::{
     CandidateRecordId, EntryId, ExaminationId, OrganizationId, StaffMemberId,
 };
-use provatia_platform::kernel::Kernel;
 use provatia_service_testing::{LocalServer, StandIn, free_address};
 use reqwest::header::{AUTHORIZATION, CONTENT_LENGTH, CONTENT_TYPE, RETRY_AFTER};
 use reqwest::{Method, StatusCode};
@@ -36,7 +35,7 @@ use tokio::sync::{Notify, Semaphore};
 use uuid::Uuid;
 
 use crate::instance::results::{final_results, kernel_with_results};
-use crate::instance::{Answer, Instance, SendChecked, sealing_key};
+use crate::instance::{Answer, Instance, SendChecked};
 use crate::support::{published_entries, published_on, rank_by_scores, staff_member_id};
 
 /// The attempt the tests' entry is admitted to.
@@ -63,11 +62,7 @@ pub(crate) fn refusal(status: StatusCode, code: &str) -> Response {
 
 /// Enters with `access_code` on `instance`, and returns the entry token.
 async fn enter(instance: &Instance, access_code: &str) -> String {
-    let entered = instance
-        .request(Method::POST, "/v1/entry")
-        .json(&json!({ "access_code": access_code }))
-        .send_checked()
-        .await;
+    let entered = instance.enter(&access_code).await;
     assert_eq!(entered.status(), StatusCode::CREATED, "{}", entered.text());
     let entered: Value = entered.json();
     entered["entry_token"].as_str().expect("a token").to_owned()
@@ -157,7 +152,7 @@ fn code(answer: &Answer) -> Value {
     answer.json::<Value>()["code"].clone()
 }
 
-/// platform/operations#Kernel that never answers
+/// services/operations#Kernel that never answers
 #[tokio::test]
 async fn an_import_the_kernel_never_answers_is_refused_30_seconds_after_it_is_sent() {
     // The system accepts connections into the listener's backlog, so the
@@ -204,12 +199,7 @@ async fn an_examination_is_read_without_its_test_1_second_after_a_silent_kernel_
 
     let started = Instant::now();
     let read = instance
-        .with_session(
-            Method::GET,
-            &format!("/v1/examinations/{examination}"),
-            &session,
-        )
-        .send_checked()
+        .get(&format!("/v1/examinations/{examination}"), &session)
         .await;
     let elapsed = started.elapsed();
 
@@ -239,12 +229,7 @@ async fn an_admission_while_the_kernel_accepts_no_connection_is_made_and_its_sta
         .await;
     let entries = format!("/v1/examinations/{examination}/entries");
     let admitted = instance
-        .with_session(
-            Method::POST,
-            &format!("{entries}/{entry}/admission"),
-            &session,
-        )
-        .send_checked()
+        .post(&format!("{entries}/{entry}/admission"), &session, None)
         .await;
     assert_eq!(admitted.status(), StatusCode::OK, "{}", admitted.text());
 
@@ -256,11 +241,7 @@ async fn an_admission_while_the_kernel_accepts_no_connection_is_made_and_its_sta
 
     assert_eq!(started.status(), StatusCode::SERVICE_UNAVAILABLE);
     assert_eq!(code(&started), json!("kernel_unavailable"));
-    let listed: Value = instance
-        .with_session(Method::GET, &entries, &session)
-        .send_checked()
-        .await
-        .json();
+    let listed: Value = instance.get(&entries, &session).await.json();
     assert_eq!(listed["data"][0]["state"], "admitted");
     assert_eq!(listed["data"][0]["attempt_count"], 0);
 }
@@ -360,11 +341,11 @@ async fn read_with_cut_short(sections: &[&str]) -> ([Value; 2], Answer) {
             answered(listed),
         )
         .route(
-            "/v1/tests/{test}/versions/{version}/description",
+            "/v1/content/{content}/versions/{version}/description",
             answered(description),
         )
         .route(
-            "/v1/tests/{test}/versions/{version}",
+            "/v1/content/{content}/versions/{version}",
             get(async || String::new()),
         );
     let (_kernel, instance) = completed(app).await;
@@ -382,10 +363,7 @@ async fn read_with_cut_short(sections: &[&str]) -> ([Value; 2], Answer) {
         .await;
     let examination = ExaminationId::from(examination);
     let read = async |path: String| {
-        let answer = instance
-            .with_session(Method::GET, &path, &session)
-            .send_checked()
-            .await;
+        let answer = instance.get(&path, &session).await;
         assert_eq!(answer.status(), StatusCode::OK, "{}", answer.text());
         answer
     };
@@ -444,9 +422,7 @@ async fn an_export_holds_the_releases_and_the_ranks_of_the_moment_it_began() {
         .await;
 
     let path = format!("/v1/examinations/{examination}/results/export");
-    let export = instance
-        .with_session(Method::GET, &path, &session)
-        .send_checked();
+    let export = instance.get(&path, &session);
     let (export, ()) = tokio::join!(export, async {
         asked.notified().await;
         for statement in [
@@ -546,10 +522,7 @@ async fn readings_beyond_two_of_an_organisation_wait_and_keep_nobody_else_waitin
     let (waiting, code_of_waiting) = &entries[1];
     enter(&instance, code_of_waiting).await;
     let admission = format!("/v1/examinations/{examination}/entries/{waiting}/admission");
-    let admitted = instance
-        .with_session(Method::POST, &admission, &session)
-        .send_checked()
-        .await;
+    let admitted = instance.post(&admission, &session, None).await;
     assert_eq!(admitted.status(), StatusCode::OK, "{}", admitted.text());
     assert!(started.elapsed() < Duration::from_secs(10));
 
@@ -635,14 +608,13 @@ async fn responses_an_item_and_a_test_of_any_length_leave_a_response_to_mark() {
             get(item),
         )
         .route(
-            &format!("/v1/items/{ITEM}/versions/1/description"),
-            get(description),
-        )
-        .route(
-            "/v1/tests/{test}/versions/1",
+            "/v1/content/{content}/versions/1",
             get(async || " ".repeat(2 * 1024 * 1024 + 1)),
         )
-        .route("/v1/tests/{test}/versions/1/description", get(description));
+        .route(
+            "/v1/content/{content}/versions/1/description",
+            get(description),
+        );
     let (_kernel, instance) = completed(app).await;
     let held: (String, Option<i32>) =
         sqlx::query_as("SELECT item_title, item_number FROM responses")
@@ -656,7 +628,7 @@ async fn responses_an_item_and_a_test_of_any_length_leave_a_response_to_mark() {
 async fn a_deletion_of_content_the_kernel_refuses_to_show_keeps_back_no_other() {
     let app = Router::new()
         .route(
-            "/v1/items/itm_00000000000000000000000001",
+            "/v1/content/itm_00000000000000000000000001",
             any(async || refusal(StatusCode::FORBIDDEN, "missing_scope")),
         )
         .fallback(async || refusal(StatusCode::NOT_FOUND, "not_found"));
@@ -677,9 +649,11 @@ async fn a_deletion_of_content_the_kernel_refuses_to_show_keeps_back_no_other() 
         .await
         .expect("the deletion is stored");
     }
-    let client = Kernel::new(KernelUrl::new(kernel.url().clone()).expect("a kernel's URL"));
+    let tenant = instance
+        .database
+        .tenant(organization, kernel.url().as_str());
 
-    deletion::settle_each(pool, &client, &sealing_key(), organization)
+    deletion::settle_each(&tenant.await)
         .await
         .expect("the deletions are settled");
 
@@ -707,7 +681,7 @@ async fn a_deletion_of_content_the_kernel_refuses_is_not_kept() {
     let content =
         get(async || Json(held)).delete(async || refusal(StatusCode::FORBIDDEN, "missing_scope"));
     let app = Router::new()
-        .route(&format!("/v1/items/{item}"), content)
+        .route(&format!("/v1/content/{item}"), content)
         .fallback(async || refusal(StatusCode::NOT_FOUND, "not_found"));
     let kernel = LocalServer::start(std::future::ready(app)).await;
     let instance = Instance::start(kernel.url().as_str()).await;
@@ -717,8 +691,7 @@ async fn a_deletion_of_content_the_kernel_refuses_is_not_kept() {
         .await;
 
     let refused = instance
-        .with_session(Method::DELETE, &format!("/v1/content/{item}"), &session)
-        .send_checked()
+        .delete(&format!("/v1/content/{item}"), &session)
         .await;
 
     assert_eq!(refused.status(), StatusCode::INTERNAL_SERVER_ERROR);

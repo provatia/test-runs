@@ -25,7 +25,7 @@ async fn attempts_of(delivery: &str) -> usize {
         .len()
 }
 
-/// lti/tool#First launch
+/// lti/launches#First launch
 #[tokio::test]
 async fn a_first_launch_of_a_link_with_an_attempt_limit_starts_an_attempt_at_its_first_item() {
     let (tool, _) = registered_tool().await;
@@ -49,7 +49,7 @@ async fn a_first_launch_of_a_link_with_an_attempt_limit_starts_an_attempt_at_its
     assert_eq!(attempts_of(&delivery).await, 1);
 }
 
-/// lti/tool#Relaunch mid-attempt
+/// lti/launches#Relaunch mid-attempt
 #[tokio::test]
 async fn a_relaunch_mid_attempt_shows_the_open_attempt_where_the_learner_left_it() {
     let (tool, _) = registered_tool().await;
@@ -84,7 +84,7 @@ async fn a_relaunch_mid_attempt_shows_the_open_attempt_where_the_learner_left_it
 /// Of two links of one delivery, the second allows fewer attempts than the
 /// learner has completed.
 ///
-/// lti/tool#Relaunch mid-attempt
+/// lti/launches#Relaunch mid-attempt
 #[tokio::test]
 async fn an_open_attempt_is_shown_through_a_link_whose_limit_is_reached() {
     let (tool, _) = registered_tool().await;
@@ -100,7 +100,7 @@ async fn an_open_attempt_is_shown_through_a_link_whose_limit_is_reached() {
     assert_eq!(shown.1, "in_progress");
 }
 
-/// lti/tool#Attempt limit reached
+/// lti/launches#Attempt limit reached
 #[tokio::test]
 async fn a_learner_who_completed_the_limit_is_shown_the_latest_completed_attempt() {
     let (tool, _) = registered_tool().await;
@@ -185,7 +185,7 @@ async fn a_learner_launch_starts_an_attempt_and_shows_the_player() {
     );
 }
 
-/// lti/tool#Launch by a learner
+/// lti/launches#Launch by a learner
 #[tokio::test]
 async fn a_learner_is_offered_no_break_and_a_request_for_one_is_refused() {
     let (tool, _) = registered_tool().await;

@@ -98,7 +98,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/qti-schemas
       - uses: ./.github/actions/report-fonts
-      - run: conformance/validate-documents.sh conformance/fixtures content crates/provatia-platform/src/content/test_templates/written
+      - run: conformance/validate-documents.sh conformance/fixtures content crates/provatia-authoring/src/templates/written
       - run: docker compose --file local-services/compose.yaml up --detach --wait postgres
       - run: cargo test --locked --no-fail-fast ${{ needs.changes.outputs.crates }}
       - name: Check the testing programmes, and validate the documents of their reference simulations

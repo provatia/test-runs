@@ -3,14 +3,14 @@
 //! JSON Web Signatures they make (RFC 7515), their key set (RFC 7517), and
 //! their rotation and revocation, which an operator's command asks for.
 //! The newest key created at least a minute ago signs, as the
-//! LTI tool's signing key does (`specs/lti/tool` "Signing key rotation"),
+//! LTI tool's signing key does (`specs/lti/messages` "Signing key rotation"),
 //! by the clock of the instance. The module owns the table `report_keys`.
 
 use std::cmp::Reverse;
 use std::collections::HashMap;
 
 use aws_lc_rs::rand::SystemRandom;
-use aws_lc_rs::signature::{ED25519, Ed25519KeyPair, KeyPair, UnparsedPublicKey};
+use aws_lc_rs::signature::{Ed25519KeyPair, KeyPair};
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use provatia_service::sealing::OpenError;
@@ -74,7 +74,7 @@ impl ReportKey {
 /// A public key of an organisation's key set, a JSON Web Key of the key type
 /// `OKP` (RFC 8037, section 2).
 #[derive(Debug, Serialize, ToSchema)]
-pub(crate) struct PublishedKey {
+struct PublishedKey {
     /// `OKP`.
     #[schema(example = "OKP")]
     kty: &'static str,
@@ -222,10 +222,6 @@ pub async fn load_signing(
 }
 
 /// The key set of the organisation `transaction` acts for at `now`.
-///
-/// # Errors
-///
-/// Returns the database's error.
 pub(crate) async fn list(
     transaction: &mut PgConnection,
     now: OffsetDateTime,
@@ -257,20 +253,6 @@ pub(crate) async fn list(
                 use_: "sig",
             })
             .collect(),
-    })
-}
-
-/// Whether `statement`, a JSON Web Signature in its compact serialisation,
-/// verifies under the public key `public`, of 32 bytes.
-#[must_use]
-pub fn verifies(statement: &str, public: &[u8]) -> bool {
-    let Some((input, signature)) = statement.rsplit_once('.') else {
-        return false;
-    };
-    URL_SAFE_NO_PAD.decode(signature).is_ok_and(|signature| {
-        UnparsedPublicKey::new(&ED25519, public)
-            .verify(input.as_bytes(), &signature)
-            .is_ok()
     })
 }
 
@@ -402,7 +384,18 @@ pub async fn revoke(
 
 #[cfg(test)]
 mod tests {
+    use aws_lc_rs::signature::{ED25519, UnparsedPublicKey};
+
     use super::*;
+
+    /// Whether `statement` verifies under `key`.
+    fn verifies(statement: &str, key: &ReportKey) -> bool {
+        let (input, signature) = statement.rsplit_once('.').expect("a signature");
+        let signature = URL_SAFE_NO_PAD.decode(signature).expect("base64url");
+        UnparsedPublicKey::new(&ED25519, key.pair.public_key())
+            .verify(input.as_bytes(), &signature)
+            .is_ok()
+    }
 
     fn key() -> ReportKey {
         let pkcs8 = Ed25519KeyPair::generate_pkcs8(&SystemRandom::new()).expect("a key");
@@ -416,8 +409,8 @@ mod tests {
     fn a_statement_verifies_under_its_key_alone() {
         let signer = key();
         let statement = signer.sign(br#"{"number":"7K3M9QX2T4HW8RNC"}"#);
-        assert!(verifies(&statement, signer.pair.public_key().as_ref()));
-        assert!(!verifies(&statement, key().pair.public_key().as_ref()));
+        assert!(verifies(&statement, &signer));
+        assert!(!verifies(&statement, &key()));
     }
 
     #[test]
@@ -451,10 +444,7 @@ mod tests {
                 .expect("UTF-8")
                 .replace(from, to);
             let forged = format!("{header}.{}.{signature}", URL_SAFE_NO_PAD.encode(changed));
-            assert!(
-                !verifies(&forged, signer.pair.public_key().as_ref()),
-                "{to}"
-            );
+            assert!(!verifies(&forged, &signer), "{to}");
         }
     }
 }

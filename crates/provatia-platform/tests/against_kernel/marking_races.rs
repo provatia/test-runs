@@ -5,11 +5,10 @@
 use provatia_kernel_client::{ItemScores, ResultStatus};
 use provatia_kernel_testing::recording::RecordingProxy;
 use provatia_platform::access::Role;
-use reqwest::{Method, StatusCode};
+use reqwest::StatusCode;
 use serde_json::{Value, json};
 
 use crate::corrections::{Marked, UPHELD, one_by_dewi};
-use crate::instance::SendChecked;
 use crate::marking::essay_scored_for;
 use crate::support::{Published, essay_package, essays_written_through, the_attempt};
 use crate::two_markers::{
@@ -253,11 +252,7 @@ async fn a_first_mark_overtaken_by_another_is_not_recorded_as_the_second() {
     let (overtaken, ()) = tokio::join!(published.mark(&ani, &response, &values), async {
         asked.arrived().await;
         let path = format!("/v1/responses/{response}/reservation");
-        let returned = published
-            .instance
-            .with_session(Method::DELETE, &path, &ani)
-            .send_checked()
-            .await;
+        let returned = published.instance.delete(&path, &ani).await;
         assert_eq!(returned.status(), StatusCode::NO_CONTENT);
         let first = take_and_mark(&published, &budi, &json!(3)).await;
         assert_eq!(first.status(), StatusCode::CREATED, "{}", first.text());

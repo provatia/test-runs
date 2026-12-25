@@ -105,7 +105,7 @@ pub fn pool_options() -> PgPoolOptions {
 
 /// Registers the gauge of the share of each of `pools` in use, the
 /// instance's own, by the name that each comes with.
-pub fn report_pool_use(pools: Vec<(String, PgPool)>) {
+pub(crate) fn report_pool_use(pools: Vec<(String, PgPool)>) {
     global::meter(SCOPE)
         .f64_observable_gauge("provatia.db.client.connection.utilization")
         .with_unit("1")

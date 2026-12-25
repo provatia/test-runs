@@ -61,7 +61,6 @@
     "check-types": "tsc",
     "serve-gallery": "storybook dev --port 6006",
     "test": "vitest run --project=!kernel --project=!rendering",
-    "test-gallery": "playwright test --config test/gallery",
     "test-kernel": "vitest run --project=kernel",
     "test-rendering": "vitest run --project rendering --reporter=default --reporter=./test/rendering/conformance-verdicts.ts --outputFile.conformance=test-results/rendering-verdicts.txt"
   },

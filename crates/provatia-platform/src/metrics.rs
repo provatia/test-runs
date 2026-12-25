@@ -12,8 +12,8 @@ use std::time::Duration;
 
 use opentelemetry::metrics::Counter;
 use opentelemetry::{KeyValue, global};
+use provatia_service::log;
 use provatia_service::telemetry::SCOPE;
-use provatia_service::{log, report_pool_use};
 use serde_json::json;
 use sqlx::PgPool;
 use time::OffsetDateTime;
@@ -45,7 +45,7 @@ static QUEUE_FAILURES: LazyLock<Counter<u64>> = LazyLock::new(|| {
 
 /// What became of a sign-in.
 #[derive(Debug, Clone, Copy)]
-pub enum Outcome {
+pub(crate) enum Outcome {
     /// A staff session started.
     Accepted,
     /// The request was refused, as for a wrong password.
@@ -69,12 +69,12 @@ impl Outcome {
 }
 
 /// Counts a sign-in that ended in `outcome`.
-pub fn record_sign_in(outcome: Outcome) {
+pub(crate) fn record_sign_in(outcome: Outcome) {
     SIGN_INS.add(1, &[outcome.attribute()]);
 }
 
 /// Counts a failure of a queued row of the kind of work named `kind`.
-pub fn record_queue_failure(kind: &'static str) {
+pub(crate) fn record_queue_failure(kind: &'static str) {
     QUEUE_FAILURES.add(1, &[KeyValue::new("provatia.queue", kind)]);
 }
 
@@ -86,7 +86,7 @@ pub struct Lags(Arc<Mutex<HashMap<OrganizationId, OffsetDateTime>>>);
 
 impl Lags {
     /// Records that the event log of `organization` is read up to `read_up_to`.
-    pub fn record(&self, organization: OrganizationId, read_up_to: OffsetDateTime) {
+    pub(crate) fn record(&self, organization: OrganizationId, read_up_to: OffsetDateTime) {
         self.0
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -94,7 +94,7 @@ impl Lags {
     }
 
     /// Forgets `organization`, no longer followed.
-    pub fn forget(&self, organization: OrganizationId) {
+    pub(crate) fn forget(&self, organization: OrganizationId) {
         self.0
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -116,15 +116,14 @@ impl Lags {
 /// The task that reads the entries waiting that a gauge reports, which stops
 /// when this is dropped.
 #[derive(Debug)]
-pub struct Gauges {
+pub(crate) struct Gauges {
     task: AbortHandle,
 }
 
 impl Gauges {
     /// Registers the gauges, reading the entries waiting from `pool`, and
     /// the follower's lags from `lags`, and that of the use of `pool`.
-    #[must_use]
-    pub fn start(pool: PgPool, lags: Lags) -> Self {
+    pub(crate) fn start(pool: PgPool, lags: Lags) -> Self {
         // `None` before the first read, and after a read failed.
         let waiting: Arc<Mutex<Option<i64>>> = Arc::default();
         let meter = global::meter(SCOPE);
@@ -152,7 +151,6 @@ impl Gauges {
                 }
             })
             .build();
-        report_pool_use(vec![("main".to_owned(), pool.clone())]);
         Self {
             task: tokio::spawn(keep_reading(pool, waiting)).abort_handle(),
         }

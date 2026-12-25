@@ -26,7 +26,7 @@ const SCOPES: [&str; 8] = [
     "results:read",
 ];
 
-/// lti/tool#Machine-scored attempt completes
+/// lti/score-publication#Machine-scored attempt completes
 #[tokio::test]
 async fn the_score_of_an_attempt_is_published_to_the_line_item_deep_linking_created() {
     let (tool, _) = registered_tool().await;
@@ -58,7 +58,7 @@ async fn the_score_of_an_attempt_is_published_to_the_line_item_deep_linking_crea
     publishing.abort();
 }
 
-/// lti/tool#Score that waits through a suspension
+/// lti/score-publication#Score that waits through a suspension
 #[tokio::test]
 async fn the_score_of_an_attempt_waits_for_the_reinstatement_of_its_suspended_tenant() {
     let logs = LogCapture::start();
@@ -86,7 +86,7 @@ async fn the_score_of_an_attempt_waits_for_the_reinstatement_of_its_suspended_te
     publishing.abort();
 }
 
-/// lti/tool#Result revised after rescoring
+/// lti/score-publication#Result revised after rescoring
 #[tokio::test]
 async fn a_result_a_rescoring_revises_is_published_again() {
     let (tool, _) = registered_tool().await;
@@ -120,9 +120,9 @@ async fn a_result_a_rescoring_revises_is_published_again() {
 /// places it twice: the learner is shown the completed attempt through both
 /// links in turn.
 ///
-/// lti/tool#Completed attempt launched through a new link
-/// lti/tool#Launches through two links in turn
-/// lti/tool#Result revised after launches through two links
+/// lti/score-publication#Completed attempt launched through a new link
+/// lti/score-publication#Launches through two links in turn
+/// lti/score-publication#Result revised after launches through two links
 #[tokio::test]
 async fn the_line_items_of_two_links_each_receive_the_score_once_and_its_revision() {
     let (tool, _) = registered_tool().await;
@@ -167,7 +167,7 @@ async fn the_line_items_of_two_links_each_receive_the_score_once_and_its_revisio
 /// The first attempt answers with what the rescoring makes correct, and the
 /// second with neither, so that only the first gains a point.
 ///
-/// lti/tool#Earlier attempt rescored after a later one was scored
+/// lti/score-publication#Earlier attempt rescored after a later one was scored
 #[tokio::test]
 async fn the_gradebook_keeps_the_score_of_the_latest_attempt_after_a_rescoring() {
     let (tool, _) = registered_tool().await;

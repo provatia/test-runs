@@ -5,10 +5,10 @@
 use std::time::Duration;
 
 use provatia_platform::access::Role;
-use reqwest::{Method, StatusCode};
+use reqwest::StatusCode;
 use serde_json::{Value, json};
 
-use crate::instance::{Answer, SendChecked};
+use crate::instance::Answer;
 use crate::practice_examinations::practice;
 use crate::release_at_completion::read_results;
 use crate::result_documents::document;
@@ -39,13 +39,11 @@ async fn mark(published: &Published, marker: &str, taken: &Value, given: (f64, &
     let response = taken["id"].as_str().expect("an identifier");
     let recorded = published
         .instance
-        .with_session(
-            Method::POST,
+        .post(
             &format!("/v1/responses/{response}/marks"),
             marker,
+            &json!({ "values": { "SCORE": given.0 }, "comment": given.1 }),
         )
-        .json(&json!({ "values": { "SCORE": given.0 }, "comment": given.1 }))
-        .send_checked()
         .await;
     assert_eq!(
         recorded.status(),
@@ -78,10 +76,10 @@ async fn comments_read(published: &Published) -> Vec<Value> {
     read
 }
 
-/// platform/results#Essay with a comment
-/// platform/results#Score corrected after the comment
-/// platform/results#Comment in no document
-/// platform/examinations#Comments turned off after the release
+/// platform/results-release#Essay with a comment
+/// platform/results-release#Score corrected after the comment
+/// platform/results-release#Comment in no document
+/// platform/results-release#Comments turned off after the release
 #[tokio::test]
 async fn a_candidate_reads_the_comment_of_their_marker_with_their_released_result() {
     let (published, marker) = marked_by_one(1).await;
@@ -100,13 +98,11 @@ async fn a_candidate_reads_the_comment_of_their_marker_with_their_released_resul
     let response = taken["id"].as_str().expect("an identifier");
     let corrected = published
         .instance
-        .with_session(
-            Method::POST,
+        .post(
             &format!("/v1/responses/{response}/corrections"),
             &administrator,
+            &json!({ "outcome": "SCORE", "value": 4, "reason": "Appeal upheld" }),
         )
-        .json(&json!({ "outcome": "SCORE", "value": 4, "reason": "Appeal upheld" }))
-        .send_checked()
         .await;
     assert_eq!(corrected.status(), StatusCode::CREATED);
     let results = read_results(&published, &entry_token).await;
@@ -141,7 +137,7 @@ async fn a_candidate_reads_the_comment_of_their_marker_with_their_released_resul
     assert_eq!(comments_read(&published).await, [Value::Null]);
 }
 
-/// platform/results#Comments of two markers and an adjudicator
+/// platform/results-release#Comments of two markers and an adjudicator
 #[tokio::test]
 async fn a_candidate_reads_the_comment_of_the_adjudicator_alone() {
     let (published, [first, second]) = essay_of_two_markers(SCORE, 1.0, "higher").await;
@@ -166,7 +162,7 @@ async fn a_candidate_reads_the_comment_of_the_adjudicator_alone() {
     assert_eq!(comments_read(&published).await, [expected]);
 }
 
-/// platform/results#Comment written before the choice
+/// platform/results-release#Comment written before the choice
 #[tokio::test]
 async fn a_comment_written_before_the_choice_stays_with_staff() {
     let (published, marker) = marked_by_one(2).await;
@@ -198,11 +194,7 @@ async fn a_marker_is_told_one_thing_of_their_comment_while_they_hold_the_respons
     show_comments(&published).await;
 
     let path = format!("/v1/responses/{}", kept["id"].as_str().expect("an id"));
-    let read = published
-        .instance
-        .with_session(Method::GET, &path, &first)
-        .send_checked()
-        .await;
+    let read = published.instance.get(&path, &first).await;
     assert_eq!(read.json::<Value>()["comment_shown"], false);
     let again = held(&published.take(&first).await);
     assert_eq!(again["id"], kept["id"]);
@@ -213,11 +205,7 @@ async fn a_marker_is_told_one_thing_of_their_comment_while_they_hold_the_respons
         "/v1/responses/{}/reservation",
         passed["id"].as_str().expect("an id")
     );
-    let returned = published
-        .instance
-        .with_session(Method::DELETE, &path, &second)
-        .send_checked()
-        .await;
+    let returned = published.instance.delete(&path, &second).await;
     assert_eq!(returned.status(), StatusCode::NO_CONTENT);
     let taken = held(&published.take(&first).await);
     assert_eq!(taken["id"], passed["id"]);
@@ -230,7 +218,7 @@ async fn a_marker_is_told_one_thing_of_their_comment_while_they_hold_the_respons
     assert!(!read.contains("For staff alone."), "{read}");
 }
 
-/// platform/results#Practice essay marked after the end
+/// platform/results-release#Practice essay marked after the end
 #[tokio::test]
 async fn a_comment_of_a_practice_essay_is_read_once_its_mark_is_recorded() {
     let mut members = practice();

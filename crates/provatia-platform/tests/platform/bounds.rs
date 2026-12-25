@@ -1,10 +1,9 @@
 //! How many resources one request names.
 
 use provatia_platform::access::Role;
-use reqwest::{Method, StatusCode};
+use reqwest::StatusCode;
 use serde_json::{Value, json};
 
-use crate::instance::SendChecked;
 use crate::support::{KERNEL, published_entries};
 
 /// `count` identifiers of the prefix `prefix`, each another.
@@ -60,11 +59,7 @@ async fn a_request_that_names_more_than_its_bound_is_refused_naming_the_member()
             "100",
         ),
     ] {
-        let refused = instance
-            .with_session(Method::POST, &path, &session)
-            .json(&body)
-            .send_checked()
-            .await;
+        let refused = instance.post(&path, &session, &body).await;
         assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY, "{path}");
         let problem: Value = refused.json();
         assert_eq!(problem["errors"][0]["field"], member, "{problem}");

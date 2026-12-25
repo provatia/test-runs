@@ -1,6 +1,6 @@
 # Examinations
 
-An organisation's examinations, their entries, their publication, the changes they take, their close, and their deletion, which `specs/platform/examinations` requires.
+An organisation's examinations, their entries, their publication, the changes they take, their close, and their deletion, which `specs/platform/examinations`, `attempt-settings`, and `entries` require.
 
 ```mermaid
 stateDiagram-v2
@@ -202,7 +202,7 @@ An administrator, a platform credential, and anyone in an examination without ro
 
 ## Publication
 
-`POST /v1/examinations/{examination}/publication`, with `examinations:write`, creates the examination's delivery in the kernel, with the review policy `none` and the examination's `ends_at`, and then gives each entry an access code and an `entry_number`, drawn at random from 1 to 999,999 and never changed, which no other entry of the examination has, so that the order of a class list does not tell who holds which; an entry added later is given both [as it is added](#access-codes). It makes the examination `published`, naming its delivery, also one without an entry, whose candidates come one after another while it is open. A published examination is answered as it is, and a publication repeated after it failed between the kernel's answer and its own commit creates the delivery once ([Assessment platform](../platform.md#publication)):
+`POST /v1/examinations/{examination}/publication`, with `examinations:write`, creates the examination's delivery in the kernel, with the review policy `none` and the examination's `ends_at`, and then gives each entry an access code and an `entry_number`, drawn at random from 1 to 999,999 and never changed, which no other entry of the examination has, so that the order of a class list does not tell who holds which; an entry added later is given both [as it is added](#access-codes). It makes the examination `published`, naming its delivery, also one without an entry, whose candidates come one after another while it is open. A published examination is answered as it is, and a publication repeated after it failed between the kernel's answer and its own commit creates the delivery once:
 
 ```sh
 staff --request POST "$PROVATIA_PLATFORM_URL/v1/examinations/$resit/publication" | jq '{state, delivery}'
@@ -511,4 +511,4 @@ change "$PROVATIA_PLATFORM_URL/v1/organization" --data '{"examination_retention_
 
 No examination is excepted: whoever needs one for longer raises the retention for all, or takes an [export of its results](results.md) first.
 
-The deletion leaves what a [request's](#deleting-an-examination) does, and erases each candidate record it leaves without an entry and in no group, as an [erasure](../platform.md#erasing-a-candidate) does. The audit trail holds `examination.expire` and `candidate.expire`, in the name of the administrator who last set the retention, and the event is the same `examination.deleted`. When the kernel or an instance fails half-way, the next run goes on, and an examination whose results the kernel has deleted goes though the retention was taken away meanwhile.
+The deletion leaves what a [request's](#deleting-an-examination) does, and erases each candidate record it leaves without an entry and in no group, as an [erasure](candidates.md#erasing-a-candidate-record) does. The audit trail holds `examination.expire` and `candidate.expire`, in the name of the administrator who last set the retention, and the event is the same `examination.deleted`. When the kernel or an instance fails half-way, the next run goes on, and an examination whose results the kernel has deleted goes though the retention was taken away meanwhile.

@@ -2,7 +2,7 @@
 //! Each command reads the variables it uses: `serve` a [`Configuration`],
 //! `platform` and `link bind` a [`KernelConfiguration`], `migrate` a
 //! [`DatabaseConfiguration`], and the others a [`KeyConfiguration`].
-//! `docs/lti-tool.md` lists every variable.
+//! `docs/installing.md#configuration` lists every variable.
 
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::PathBuf;

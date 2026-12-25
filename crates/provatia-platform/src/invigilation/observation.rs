@@ -21,9 +21,7 @@ use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
 use crate::api::change::authorized;
 use crate::api::path_id::{PathId, PathIds};
-use crate::api::problem::{
-    ApiError, InvigilationReadAssignedProblems, InvigilationReadProblems, KernelProblems, Problem,
-};
+use crate::api::problem::{ApiError, ENTRY_NOT_ASSIGNED, KernelProblems};
 use crate::api::{filter_text, kernel};
 use crate::candidates::CandidateRecord;
 use crate::database::organization_transaction;
@@ -66,7 +64,7 @@ struct ObservedBreakView {
 
 /// How far an open attempt is.
 #[derive(Debug, Serialize, ToSchema)]
-pub(crate) struct ObservedAttempt {
+struct ObservedAttempt {
     /// The attempt, in the kernel.
     #[schema(value_type = crate::id::AttemptId)]
     id: AttemptId,
@@ -255,10 +253,7 @@ async fn waiting_since(
     params(("examination" = ExaminationId, Path, description = "The examination"), ObservationFilter, PageQuery),
     responses(
         (status = 200, description = "A page of entries", body = Page<ObservedEntry>),
-        (status = 400, description = "The path or the query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        InvigilationReadProblems,
-        (status = 404, description = "No examination of the organisation has the identifier, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
-        (status = 422, description = "The standing is unknown, `starts_with` holds a control character, or the limit or the cursor is invalid: `invalid_request`", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "The standing is unknown, `starts_with` holds a control character, or the limit or the cursor is invalid: `invalid_request`"),
         KernelProblems,
     ),
     security(("staff_session" = ["invigilation:read"]), ("platform_credential" = ["invigilation:read"])),
@@ -433,9 +428,6 @@ pub(crate) struct ObservationCounts {
     params(("examination" = ExaminationId, Path, description = "The examination"), RoomFilter),
     responses(
         (status = 200, description = "The counts", body = ObservationCounts),
-        (status = 400, description = "The path or the query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        InvigilationReadProblems,
-        (status = 404, description = "No examination of the organisation has the identifier, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
         KernelProblems,
     ),
     security(("staff_session" = ["invigilation:read"]), ("platform_credential" = ["invigilation:read"])),
@@ -513,7 +505,7 @@ async fn count_standings(
                                 LIMIT 1) AS open ON true
              WHERE entry.examination_id = ",
     );
-    statement.push_bind(examination.uuid());
+    statement.push_bind(examination);
     if let Some(rooms) = rooms {
         statement
             .push(" AND entry.room = ANY(")
@@ -584,9 +576,7 @@ async fn count_standings(
     ),
     responses(
         (status = 200, description = "The entry", body = ObservedEntry),
-        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
-        InvigilationReadAssignedProblems,
-        (status = 404, description = "No entry of an examination of the organisation has the identifiers: `not_found`", body = Problem, content_type = "application/problem+json"),
+        (status = 403, description = ENTRY_NOT_ASSIGNED),
         KernelProblems,
     ),
     security(("staff_session" = ["invigilation:read"]), ("platform_credential" = ["invigilation:read"])),

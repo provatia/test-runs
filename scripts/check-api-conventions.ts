@@ -1,6 +1,6 @@
 /**
  * Fails when the kernel's or the assessment platform's API description
- * breaks a naming rule of `specs/kernel/api-conventions`: a path that names
+ * breaks a naming rule of `specs/services/api-conventions`: a path that names
  * an act by a verb whose noun is another word, such as `suspend` for
  * `suspension`, or that creates a resource at the singular of its
  * collection ("Names in paths"); a path parameter whose name holds two

@@ -5,7 +5,7 @@
 
 use std::borrow::Cow;
 
-use provatia_service::sealing::{OpenError, SealingKey, SealingKeys};
+use provatia_service::sealing::{OpenError, SealingKeys};
 use reqwest::Url;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -26,11 +26,6 @@ impl CredentialKeys {
     /// `keys`, as the keys of CAT engine credentials.
     pub(crate) const fn new(keys: SealingKeys) -> Self {
         Self(keys)
-    }
-
-    /// The second key, if there is one.
-    pub(crate) const fn second(&self) -> Option<&SealingKey> {
-        self.0.second()
     }
 
     /// `credentials`, given for the engine `engine` of `delivery` of
@@ -127,7 +122,7 @@ impl<'a> StoredCredentials<'a> {
 mod tests {
     use super::*;
 
-    use provatia_service::sealing::KEY_BYTES;
+    use provatia_service::sealing::{KEY_BYTES, SealingKey};
     use uuid::Uuid;
 
     /// The key whose every byte is `byte`, alone.

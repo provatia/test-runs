@@ -170,7 +170,7 @@ const CUT_LABEL =
  * platform/candidate-interface#Four outcomes on a small screen
  * platform/candidate-interface#Section scores and rank
  * platform/candidate-interface#Score of a part not taken
- * platform/results#Cut read by a candidate
+ * platform/ranks#Cut read by a candidate
  */
 test("a released result shows the outcomes the test declares for candidates that hold a value, the first as its score, each under the label its author wrote, and the rank with its cut, on a screen 320 pixels wide", async ({
   page,
