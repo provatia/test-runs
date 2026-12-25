@@ -517,7 +517,7 @@ fn an_item_body_holds_at_least_one_block() {
         AssessmentItem::read(item)
             .expect_err("the body is empty")
             .to_string(),
-        "3:3: qti-item-body needs at least one element"
+        "3:3: qti-item-body needs at least one block of content"
     );
 }
 

@@ -16,8 +16,8 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 
 use super::changes::{
-    Change, ItemPath, MAX_RESPONSE_BYTES, SavedResponses, counted_bytes, item_index, path_item_key,
-    record, record_in, responses_too_long,
+    Change, ItemPath, MAX_RESPONSE_BYTES, SavedResponses, counted_bytes, item_index, record,
+    record_in, responses_too_long,
 };
 use super::portable::{self, MAX_STATE_BYTES};
 use super::rejections::{Input, input_rejected};
@@ -114,13 +114,7 @@ pub(crate) async fn save(
     path: Result<Path<ItemPath>, PathRejection>,
     body: Result<Members, ApiError>,
 ) -> Result<Json<SavedResponses>, ApiError> {
-    let Path(ItemPath {
-        attempt,
-        item_key: item,
-    }) = path?;
-    let verified = candidate.verify(&cache).await?;
-    let id = verified.attempt(&attempt)?;
-    let item = path_item_key(&item)?;
+    let (opening, id, item) = ItemPath::verify(path, &candidate, &cache).await?;
     let request = SaveResponses::read(body)?;
     let change = Change {
         save: &request.save,
@@ -128,44 +122,28 @@ pub(crate) async fn save(
         file: None,
     };
     let restored =
-        AttemptSession::begin_save(verified.opening, &cache, (candidate.tenant, id), &item).await?;
-    let (transaction, saved) = match restored {
+        AttemptSession::begin_save(opening, &cache, (candidate.tenant, id), &item).await?;
+    let (saved, _) = match restored {
         (transaction, Restored::Item(attempt)) => {
-            let (transaction, _, saved, _) = record_in(
-                &candidate,
-                (transaction, attempt),
-                item,
-                change,
-                |attempt, item, at| apply_save(attempt, item, at, &request),
-            )
-            .await?;
-            (transaction, saved)
+            let restored = (transaction, attempt);
+            record_in(&candidate, restored, item, change, |attempt, item, at| {
+                apply_save(attempt, item, at, &request)
+            })
+            .await?
         }
         (transaction, Restored::Whole(attempt)) => {
-            let (mut transaction, mut attempt, saved, applied) = record_in(
-                &candidate,
-                (transaction, attempt),
-                item,
-                change,
-                |attempt, item, at| {
-                    let (content, session) = attempt.item(item)?;
-                    if session.answered(content) {
-                        return Err(answer_final(item));
-                    }
-                    apply_save(attempt, item, at, &request)?;
-                    make_final(attempt, item, at)
-                },
-            )
-            .await?;
-            if applied {
-                // A submission may make the attempt await the next stage of
-                // an adaptive section, which the record's update follows.
-                attempt.update_record(&mut transaction).await?;
-            }
-            (transaction, saved)
+            let restored = (transaction, attempt);
+            record_in(&candidate, restored, item, change, |attempt, item, at| {
+                let (content, session) = attempt.item(item)?;
+                if session.answered(content) {
+                    return Err(answer_final(item));
+                }
+                apply_save(attempt, item, at, &request)?;
+                make_final(attempt, item, at)
+            })
+            .await?
         }
     };
-    transaction.commit().await?;
     Ok(Json(saved))
 }
 
@@ -346,13 +324,7 @@ pub(crate) async fn play(
     path: Result<Path<ItemPath>, PathRejection>,
     body: Result<Members, ApiError>,
 ) -> Result<Json<SavedResponses>, ApiError> {
-    let Path(ItemPath {
-        attempt,
-        item_key: item,
-    }) = path?;
-    let verified = candidate.verify(&cache).await?;
-    let id = verified.attempt(&attempt)?;
-    let item = path_item_key(&item)?;
+    let (opening, id, item) = ItemPath::verify(path, &candidate, &cache).await?;
     let request = PlayMedia::read(body)?;
     let change = Change {
         save: &request.save,
@@ -362,7 +334,7 @@ pub(crate) async fn play(
     let (played, _) = record(
         &candidate,
         &cache,
-        (verified.opening, id),
+        (opening, id),
         item,
         change,
         |attempt, item, at| {

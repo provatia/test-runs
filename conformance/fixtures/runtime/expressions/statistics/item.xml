@@ -2,140 +2,89 @@
 <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
     identifier="expressions-statistics" title="Expressions" adaptive="false" time-dependent="false">
-  <qti-outcome-declaration identifier="MEAN" cardinality="single" base-type="boolean">
-    <qti-default-value>
-      <qti-value>false</qti-value>
-    </qti-default-value>
-  </qti-outcome-declaration>
-  <qti-outcome-declaration identifier="POPULATION_VARIANCE" cardinality="single" base-type="boolean">
-    <qti-default-value>
-      <qti-value>false</qti-value>
-    </qti-default-value>
-  </qti-outcome-declaration>
-  <qti-outcome-declaration identifier="POPULATION_DEVIATION" cardinality="single" base-type="boolean">
-    <qti-default-value>
-      <qti-value>false</qti-value>
-    </qti-default-value>
-  </qti-outcome-declaration>
-  <qti-outcome-declaration identifier="SAMPLE_VARIANCE" cardinality="single" base-type="boolean">
-    <qti-default-value>
-      <qti-value>false</qti-value>
-    </qti-default-value>
-  </qti-outcome-declaration>
-  <qti-outcome-declaration identifier="SAMPLE_DEVIATION" cardinality="single" base-type="boolean">
-    <qti-default-value>
-      <qti-value>false</qti-value>
-    </qti-default-value>
-  </qti-outcome-declaration>
-  <qti-outcome-declaration identifier="MEAN_OF_ONE" cardinality="single" base-type="float">
-    <qti-default-value>
-      <qti-value>99</qti-value>
-    </qti-default-value>
-  </qti-outcome-declaration>
-  <qti-outcome-declaration identifier="SAMPLE_OF_ONE" cardinality="single" base-type="float">
-    <qti-default-value>
-      <qti-value>99</qti-value>
-    </qti-default-value>
-  </qti-outcome-declaration>
-  <qti-outcome-declaration identifier="POPULATION_OF_ONE" cardinality="single" base-type="float">
-    <qti-default-value>
-      <qti-value>99</qti-value>
-    </qti-default-value>
-  </qti-outcome-declaration>
-  <qti-outcome-declaration identifier="MEAN_OF_WORDS" cardinality="single" base-type="float">
-    <qti-default-value>
-      <qti-value>99</qti-value>
-    </qti-default-value>
-  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="MEAN" cardinality="single" base-type="float"/>
+  <qti-outcome-declaration identifier="POPULATION_VARIANCE" cardinality="single" base-type="float"/>
+  <qti-outcome-declaration identifier="POPULATION_DEVIATION" cardinality="single" base-type="float"/>
+  <qti-outcome-declaration identifier="SAMPLE_VARIANCE" cardinality="single" base-type="float"/>
+  <qti-outcome-declaration identifier="SAMPLE_DEVIATION" cardinality="single" base-type="float"/>
+  <qti-outcome-declaration identifier="MEAN_OF_ONE" cardinality="single" base-type="float"/>
+  <qti-outcome-declaration identifier="SAMPLE_OF_ONE" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="POPULATION_OF_ONE" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="MEAN_OF_WORDS" cardinality="single" base-type="boolean"/>
   <qti-response-processing>
     <qti-set-outcome-value identifier="MEAN">
-      <qti-equal tolerance-mode="absolute" tolerance="1e-12">
-        <qti-stats-operator name="mean">
-          <qti-ordered>
-            <qti-base-value base-type="integer">2</qti-base-value>
-            <qti-base-value base-type="integer">4</qti-base-value>
-            <qti-base-value base-type="integer">9</qti-base-value>
-          </qti-ordered>
-        </qti-stats-operator>
-        <qti-base-value base-type="float">5.0</qti-base-value>
-      </qti-equal>
+      <qti-stats-operator name="mean">
+        <qti-ordered>
+          <qti-base-value base-type="integer">2</qti-base-value>
+          <qti-base-value base-type="integer">4</qti-base-value>
+          <qti-base-value base-type="integer">9</qti-base-value>
+        </qti-ordered>
+      </qti-stats-operator>
     </qti-set-outcome-value>
     <qti-set-outcome-value identifier="POPULATION_VARIANCE">
-      <qti-equal tolerance-mode="absolute" tolerance="1e-12">
-        <qti-stats-operator name="popVariance">
-          <qti-ordered>
-            <qti-base-value base-type="integer">2</qti-base-value>
-            <qti-base-value base-type="integer">4</qti-base-value>
-            <qti-base-value base-type="integer">9</qti-base-value>
-          </qti-ordered>
-        </qti-stats-operator>
-        <qti-base-value base-type="float">8.666666666666666</qti-base-value>
-      </qti-equal>
+      <qti-stats-operator name="popVariance">
+        <qti-ordered>
+          <qti-base-value base-type="integer">2</qti-base-value>
+          <qti-base-value base-type="integer">4</qti-base-value>
+          <qti-base-value base-type="integer">9</qti-base-value>
+        </qti-ordered>
+      </qti-stats-operator>
     </qti-set-outcome-value>
     <qti-set-outcome-value identifier="POPULATION_DEVIATION">
-      <qti-equal tolerance-mode="absolute" tolerance="1e-12">
-        <qti-stats-operator name="popSD">
-          <qti-ordered>
-            <qti-base-value base-type="integer">2</qti-base-value>
-            <qti-base-value base-type="integer">4</qti-base-value>
-            <qti-base-value base-type="integer">9</qti-base-value>
-          </qti-ordered>
-        </qti-stats-operator>
-        <qti-base-value base-type="float">2.943920288775949</qti-base-value>
-      </qti-equal>
+      <qti-stats-operator name="popSD">
+        <qti-ordered>
+          <qti-base-value base-type="integer">2</qti-base-value>
+          <qti-base-value base-type="integer">4</qti-base-value>
+          <qti-base-value base-type="integer">9</qti-base-value>
+        </qti-ordered>
+      </qti-stats-operator>
     </qti-set-outcome-value>
     <qti-set-outcome-value identifier="SAMPLE_VARIANCE">
-      <qti-equal tolerance-mode="absolute" tolerance="1e-12">
-        <qti-stats-operator name="sampleVariance">
-          <qti-ordered>
-            <qti-base-value base-type="integer">2</qti-base-value>
-            <qti-base-value base-type="integer">4</qti-base-value>
-            <qti-base-value base-type="integer">9</qti-base-value>
-          </qti-ordered>
-        </qti-stats-operator>
-        <qti-base-value base-type="float">13.0</qti-base-value>
-      </qti-equal>
+      <qti-stats-operator name="sampleVariance">
+        <qti-ordered>
+          <qti-base-value base-type="integer">2</qti-base-value>
+          <qti-base-value base-type="integer">4</qti-base-value>
+          <qti-base-value base-type="integer">9</qti-base-value>
+        </qti-ordered>
+      </qti-stats-operator>
     </qti-set-outcome-value>
     <qti-set-outcome-value identifier="SAMPLE_DEVIATION">
-      <qti-equal tolerance-mode="absolute" tolerance="1e-12">
-        <qti-stats-operator name="sampleSD">
-          <qti-ordered>
-            <qti-base-value base-type="integer">2</qti-base-value>
-            <qti-base-value base-type="integer">4</qti-base-value>
-            <qti-base-value base-type="integer">9</qti-base-value>
-          </qti-ordered>
-        </qti-stats-operator>
-        <qti-base-value base-type="float">3.605551275463989</qti-base-value>
-      </qti-equal>
+      <qti-stats-operator name="sampleSD">
+        <qti-ordered>
+          <qti-base-value base-type="integer">2</qti-base-value>
+          <qti-base-value base-type="integer">4</qti-base-value>
+          <qti-base-value base-type="integer">9</qti-base-value>
+        </qti-ordered>
+      </qti-stats-operator>
     </qti-set-outcome-value>
     <qti-set-outcome-value identifier="MEAN_OF_ONE">
       <qti-stats-operator name="mean">
-        <qti-multiple>
-          <qti-base-value base-type="float">2.5</qti-base-value>
-        </qti-multiple>
+        <qti-multiple><qti-base-value base-type="float">2.5</qti-base-value></qti-multiple>
       </qti-stats-operator>
     </qti-set-outcome-value>
     <qti-set-outcome-value identifier="SAMPLE_OF_ONE">
-      <qti-stats-operator name="sampleVariance">
-        <qti-multiple>
-          <qti-base-value base-type="float">2.5</qti-base-value>
-        </qti-multiple>
-      </qti-stats-operator>
+      <qti-is-null>
+        <qti-stats-operator name="sampleVariance">
+          <qti-multiple><qti-base-value base-type="float">2.5</qti-base-value></qti-multiple>
+        </qti-stats-operator>
+      </qti-is-null>
     </qti-set-outcome-value>
     <qti-set-outcome-value identifier="POPULATION_OF_ONE">
-      <qti-stats-operator name="popSD">
-        <qti-multiple>
-          <qti-base-value base-type="float">2.5</qti-base-value>
-        </qti-multiple>
-      </qti-stats-operator>
+      <qti-is-null>
+        <qti-stats-operator name="popSD">
+          <qti-multiple><qti-base-value base-type="float">2.5</qti-base-value></qti-multiple>
+        </qti-stats-operator>
+      </qti-is-null>
     </qti-set-outcome-value>
     <qti-set-outcome-value identifier="MEAN_OF_WORDS">
-      <qti-stats-operator name="mean">
-        <qti-multiple>
-          <qti-base-value base-type="string">two</qti-base-value>
-          <qti-base-value base-type="string">four</qti-base-value>
-        </qti-multiple>
-      </qti-stats-operator>
+      <qti-is-null>
+        <qti-stats-operator name="mean">
+          <qti-ordered>
+            <qti-base-value base-type="string">two</qti-base-value>
+            <qti-base-value base-type="string">four</qti-base-value>
+          </qti-ordered>
+        </qti-stats-operator>
+      </qti-is-null>
     </qti-set-outcome-value>
   </qti-response-processing>
 </qti-assessment-item>

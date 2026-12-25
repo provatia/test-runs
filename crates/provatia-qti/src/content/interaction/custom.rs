@@ -1,14 +1,10 @@
 //! The custom interaction, whose content and behaviour a vendor defines.
 
 use crate::content::CommonAttributes;
-use crate::content::walk::walk_fields;
 use crate::diagnostics::Location;
-use crate::element::AttributeGroup;
-use crate::element::read::{Attributes, Read, Reporter};
-use crate::element::write::{self, WriteXml, Writer, WrittenAttributes};
+use crate::element::element;
 use crate::extension::ExtensionElement;
 use crate::simple_types::Identifier;
-use crate::xml::Element;
 
 /// A `qti-custom-interaction`: an interaction a vendor defines, kept with
 /// its content as written. QTI 3.0.1 deprecates it for the portable custom
@@ -26,31 +22,6 @@ pub struct CustomInteraction {
     pub location: Location,
 }
 
-impl CustomInteraction {
-    pub(super) fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let response_identifier = attributes.required(reporter, "response-identifier");
-        let common = CommonAttributes::read(reporter, &mut attributes);
-        let content = ExtensionElement::read_any_children(reporter, element);
-        Ok(Self {
-            response_identifier: response_identifier?,
-            attributes: common?,
-            content,
-            location: Location::of(element),
-        })
-    }
-}
-
-impl WriteXml for CustomInteraction {
-    fn write(&self, writer: &mut Writer) {
-        let attributes =
-            WrittenAttributes::new().with("response-identifier", &self.response_identifier);
-        writer.elements(
-            "qti-custom-interaction",
-            self.attributes.written(attributes),
-            |writer| write::each(writer, &self.content),
-        );
-    }
-}
-
-walk_fields!(part CustomInteraction { content });
+element!(part CustomInteraction at location = "qti-custom-interaction" [
+    response_identifier, ..attributes
+] { content of ANY });

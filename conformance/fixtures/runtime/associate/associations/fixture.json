@@ -1,0 +1,163 @@
+{
+  "title": "An associate interaction takes up to max-associations pairs of two of its choices, in either order, each pair once, each choice in as many as its match-max and with those of its match-group alone, any number where the maximum is 0, and one alone where it is bound to a single pair",
+  "features": ["Q-1"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.8.2 \"max-associations\" Characteristic Description",
+      "quote": "The maximum number of associations that the candidate is allowed to make."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.131.6 \"match-max\" Characteristic Description",
+      "quote": "The maximum number of choices this choice may be associated with. If match-max is 0 then there is no restriction."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.131.5 \"match-group\" Characteristic Description",
+      "quote": "This is a list of the identifiers for the objects that can be matched with this choice."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.4.1.3 Associate Interaction",
+      "quote": "must be bound to a response variable with base-type pair and either single or multiple cardinality"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "8.14 BaseTypeEnum Vocabulary Description",
+      "quote": "\"pair\" - a pair value represents a pair of identifiers corresponding to an association between two objects. The association is undirected so (A,B) and (B,A) are equivalent."
+    }
+  ],
+  "interpretations": ["INT-030"],
+  "scenarios": ["qti/item-processing#Too many associations"],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "pair": [
+                ["Telephone", "Bell"],
+                ["BernersLee", "Web"]
+              ]
+            }
+          },
+          "BORDERS": {
+            "list": {
+              "pair": [
+                ["Portugal", "Spain"],
+                ["Spain", "France"],
+                ["France", "Belgium"]
+              ]
+            }
+          },
+          "ELEMENT": { "base": { "pair": ["Fe", "Iron"] } }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "list": { "pair": [["Bell", "Radio"]] } } }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "list": { "pair": [["Bell", "Bell"]] } } }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "pair": [
+                ["Bell", "Telephone"],
+                ["Bell", "Web"]
+              ]
+            }
+          }
+        }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "pair": [
+                ["Bell", "Telephone"],
+                ["BernersLee", "Web"],
+                ["Edison", "Phonograph"]
+              ]
+            }
+          }
+        }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:35Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "BORDERS": {
+            "list": {
+              "pair": [
+                ["Spain", "France"],
+                ["France", "Spain"]
+              ]
+            }
+          }
+        }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:40Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "BORDERS": { "list": { "pair": [["Portugal", "France"]] } }
+        }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:45Z",
+      "input": { "type": "submit" },
+      "expect": {
+        "item": {
+          "variables": {
+            "BORDERS": {
+              "list": {
+                "pair": [
+                  ["Portugal", "Spain"],
+                  ["Spain", "France"],
+                  ["France", "Belgium"]
+                ]
+              }
+            },
+            "ELEMENT": { "base": { "pair": ["Fe", "Iron"] } },
+            "SCORE": { "base": { "float": 1 } }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -63,7 +63,7 @@ impl Kind {
 
     /// Runs the model and comparison parts of the round-trip check on the
     /// document `name`, returning the written document.
-    pub(crate) fn round_trip(self, name: &str, text: &str) -> String {
+    fn round_trip(self, name: &str, text: &str) -> String {
         match self {
             Kind::Item => {
                 support::round_trip(name, text, AssessmentItem::read, AssessmentItem::to_xml)
@@ -100,18 +100,38 @@ impl Kind {
 /// The QTI 3 documents of the corpus, by their path below its directory,
 /// with their text and kind.
 pub(crate) fn documents() -> Vec<(String, String, Kind)> {
-    support::documents_under(CORPUS)
+    qti_documents(CORPUS)
+}
+
+/// The QTI 3 documents under `directory`, a path relative to the repository
+/// root, by their path below it, with their text and kind.
+pub(crate) fn qti_documents(directory: &str) -> Vec<(String, String, Kind)> {
+    support::documents_under(directory)
         .into_iter()
         .filter_map(|path| {
             let text = support::document(&path);
             let kind = Kind::of(&path, &text)?;
             let relative = path
-                .strip_prefix(&format!("{CORPUS}/"))
-                .expect("the document is in the corpus")
+                .strip_prefix(&format!("{directory}/"))
+                .expect("the document is under the directory")
                 .to_owned();
             Some((relative, text, kind))
         })
         .collect()
+}
+
+/// Runs the round-trip check on `documents`, each a name and a text, with the
+/// reader and the writer of its kind, and validates what is written.
+pub(crate) fn round_trip(documents: &[(&str, &str)]) {
+    let written: Vec<(&str, String)> = documents
+        .iter()
+        .map(|(name, text)| {
+            let kind =
+                Kind::of(name, text).unwrap_or_else(|| panic!("{name} is no QTI 3 document"));
+            (*name, kind.round_trip(name, text))
+        })
+        .collect();
+    support::validate(&written);
 }
 
 /// The violations of each document of `conformance/corpus-exclusions.tsv`,

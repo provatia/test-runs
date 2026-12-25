@@ -23,10 +23,30 @@ import {
 import { qtiElement } from "../content/content-document.js";
 import { defaultRegistry } from "../item/default-registry.js";
 import { RenderingFailedEvent } from "../events.js";
-import { feedbackSection } from "../content/feedback-section.js";
+import { contentPart } from "../content/content-part.js";
 import { copyLanguage } from "../content/html-subset.js";
 import type { Registry } from "../content/registry.js";
 import { LaterElement } from "./later-element.js";
+
+/**
+ * What a description, which is words alone, does not say as it reads: a
+ * formula, also while it loads, a table, a recording, and the cards beside
+ * what refers to a catalog.
+ */
+const NOT_WORDS =
+  "math, .provatia-awaited, table, audio, video, [data-catalog-idref]";
+
+/** Whether `content` is one paragraph, and holds nothing of {@link NOT_WORDS}. */
+function isOneParagraph(content: readonly Node[]): boolean {
+  const [paragraph, ...others] = content.filter(
+    (node) => node instanceof Element || node.textContent?.trim() !== "",
+  );
+  return (
+    others.length === 0 &&
+    paragraph instanceof Element &&
+    paragraph.matches(`p:not(:has(${NOT_WORDS}))`)
+  );
+}
 
 /**
  * The modal feedback of an item as the kernel presents it, from the item's
@@ -200,32 +220,48 @@ export class ProvatiaModalFeedback extends LaterElement {
       return;
     }
     try {
-      const base = new URL(this.base);
+      const setting = {
+        registry: this.registry,
+        base: new URL(this.base),
+        locale: this.locale,
+        unloaded: (error: unknown) =>
+          this.dispatchEvent(new RenderingFailedEvent(asError(error))),
+      };
       const item = qtiElement(this.markup, "qti-assessment-item", "the markup");
-      const sections = [...item.children]
-        .filter((child) => child.localName === "qti-modal-feedback")
-        .map((feedback) =>
-          feedbackSection(feedback, this.registry, base, this.locale, item),
+      const feedback = [...item.children].filter(
+        (child) => child.localName === "qti-modal-feedback",
+      );
+      if (feedback.length > 0) {
+        const sections = feedback.map((shown) =>
+          contentPart(
+            document.createElement("div"),
+            [shown],
+            [item, shown],
+            setting,
+          ),
         );
-      if (sections.length > 0) {
         const host = document.createElement("div");
         host.className = "sections";
         host.id = "sections";
         host.append(...sections.map((section) => section.host));
         copyLanguage(item, host);
         this.#language = declaredLanguage(item);
-        for (const { loaded } of sections) {
-          loaded.catch((error: unknown) => {
-            this.dispatchEvent(new RenderingFailedEvent(asError(error)));
-          });
-        }
         const roots = sections.map(({ root }) => root);
+        const section = roots[0]?.querySelector("section");
+        const heading = feedback[0]?.hasAttribute("title")
+          ? (section?.querySelector("h2") ?? undefined)
+          : undefined;
         this.#feedback = {
           sections: host,
           roots,
-          heading: sections[0]?.heading,
+          heading,
           isParagraph:
-            sections.length === 1 && sections[0]?.isParagraph === true,
+            feedback.length === 1 &&
+            isOneParagraph(
+              [...(section?.childNodes ?? [])].filter(
+                (node) => node !== heading,
+              ),
+            ),
           styled: Promise.all(sections.map(({ styled }) => styled)),
         };
         this.#cards = new DocumentCards(

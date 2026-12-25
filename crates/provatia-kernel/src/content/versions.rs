@@ -2,13 +2,14 @@
 //! the first version of a new content object or as the next version of one,
 //! and reading versions back.
 
+use std::borrow::Borrow;
 use std::collections::{BTreeMap, BTreeSet};
 
 use axum::extract::Path;
 use axum::extract::rejection::PathRejection;
 use axum::http::header;
 use axum::response::{IntoResponse, Response};
-use provatia_qti::Identifier;
+use provatia_qti::{ExternalScored, Identifier, OutcomeDeclaration};
 use serde::Deserialize;
 use serde_json::json;
 use uuid::Uuid;
@@ -190,6 +191,8 @@ pub(super) struct NewVersion<'d> {
     pub(super) title: &'d str,
     /// What a list says of the document, when it is an item.
     pub(super) item: Option<ItemSummary>,
+    /// Who, other than processing, scores an outcome the document declares.
+    pub(super) scorers: Vec<&'static str>,
     /// The document as submitted.
     pub(super) document: &'d str,
     /// The paths within its root that it refers to other content by, unless
@@ -212,6 +215,21 @@ pub(super) struct NumberedVersion<'d> {
     pub(super) path: &'d str,
     /// The version.
     pub(super) new: NewVersion<'d>,
+}
+
+/// Who, other than processing, scores one of `outcomes`, as `external-scored`
+/// names them.
+pub(super) fn scorers(outcomes: &[OutcomeDeclaration]) -> Vec<&'static str> {
+    ExternalScored::ALL
+        .iter()
+        .copied()
+        .filter(|scorer| {
+            outcomes
+                .iter()
+                .any(|outcome| outcome.external_scored == Some(*scorer))
+        })
+        .map(ExternalScored::token)
+        .collect()
 }
 
 /// Stores `new` as version 1 of a new content object at `location`.
@@ -267,14 +285,16 @@ pub(super) async fn insert_objects(
         kinds.push(object.id.kind);
         identifiers.push(object.qti_identifier.as_str());
         titles.push(object.title);
-        interactions.push(object.item.map(joined_interactions));
+        interactions.push(object.item.map(|item| joined(&item.interactions)));
         maxima.push(object.item.and_then(|item| item.maximum_score));
     }
+    // Who scores a test is known once its pins are stored.
     sqlx::query(
         "INSERT INTO content_objects
-             (tenant_id, content_id, kind, qti_identifier, title, interactions, maximum_score)
+             (tenant_id, content_id, kind, qti_identifier, title, interactions, maximum_score, external_scored)
          SELECT $1, object.content_id, object.kind, object.qti_identifier, object.title,
-                string_to_array(object.interactions, E'\\x1f'), object.maximum_score
+                string_to_array(object.interactions, E'\\x1f'), object.maximum_score,
+                CASE object.kind WHEN 'test' THEN '{}'::text[] END
          FROM unnest($2::uuid[], $3::text[], $4::text[], $5::text[], $6::text[], $7::float8[])
               AS object (content_id, kind, qti_identifier, title, interactions, maximum_score)",
     )
@@ -290,11 +310,10 @@ pub(super) async fn insert_objects(
     Ok(())
 }
 
-/// The names of the interactions of `item`, with a unit separator between
-/// them, which no text of XML holds, since `unnest` takes no array of lists
-/// of different lengths.
-fn joined_interactions(item: &ItemSummary) -> String {
-    item.interactions.join("\u{1f}")
+/// `names` with a unit separator between them, which no text of XML holds,
+/// since `unnest` takes no array of lists of different lengths.
+fn joined(names: &[impl Borrow<str>]) -> String {
+    names.join("\u{1f}")
 }
 
 /// Stores `new` as the next version of the content object `id` at
@@ -385,6 +404,7 @@ pub(super) async fn insert_versions(
     let mut interactions = Vec::with_capacity(versions.len());
     let mut maxima = Vec::with_capacity(versions.len());
     let mut documents = Vec::with_capacity(versions.len());
+    let mut scorers = Vec::with_capacity(versions.len());
     let mut imported = Vec::with_capacity(versions.len());
     for version in versions {
         ids.push(version.id);
@@ -392,15 +412,19 @@ pub(super) async fn insert_versions(
         paths.push(version.path);
         titles.push(version.new.title);
         let item = version.new.item.as_ref();
-        interactions.push(item.map(joined_interactions));
+        interactions.push(item.map(|item| joined(&item.interactions)));
         maxima.push(item.and_then(|item| item.maximum_score));
         documents.push(version.new.document);
+        scorers.push(joined(&version.new.scorers));
         imported.push(version.new.imported);
     }
     sqlx::query(
-        "INSERT INTO content_versions (tenant_id, root_id, content_id, version, path, title, document, imported)
-         SELECT $1, $2, version.*
-         FROM unnest($3::uuid[], $4::integer[], $5::text[], $6::text[], $7::text[], $8::boolean[]) AS version",
+        "INSERT INTO content_versions
+             (tenant_id, root_id, content_id, version, path, title, document, external_scored, imported)
+         SELECT $1, $2, version.content_id, version.version, version.path, version.title, version.document,
+                string_to_array(version.scorers, E'\\x1f'), version.imported
+         FROM unnest($3::uuid[], $4::integer[], $5::text[], $6::text[], $7::text[], $8::text[], $9::boolean[])
+              AS version (content_id, version, path, title, document, scorers, imported)",
     )
     .bind(tenant.uuid())
     .bind(root.uuid())
@@ -409,6 +433,7 @@ pub(super) async fn insert_versions(
     .bind(&paths)
     .bind(&titles)
     .bind(&documents)
+    .bind(&scorers)
     .bind(&imported)
     .execute(&mut **transaction)
     .await?;

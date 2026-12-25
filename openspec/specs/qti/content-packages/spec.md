@@ -7,7 +7,7 @@ Reads and writes QTI 3 content packages: the manifest, the resources it declares
 ## Requirements
 
 ### Requirement: Read content packages
-The library SHALL read a QTI 3 content package: a ZIP archive whose `imsmanifest.xml` declares item, test, section, and stimulus resources, the further QTI resources of "Included fragments", "Response processing templates in the package", and "Outcome declaration resources", their files, and the dependencies between them.
+The library SHALL read a QTI 3 content package: a ZIP archive whose `imsmanifest.xml` declares item, test, section, and stimulus resources, the further QTI resources of "Included fragments", "Response processing templates in the package", and "Outcome declaration resources", their files, and the dependencies between them. It SHALL refuse a package of QTI 1 or 2 by naming the version that the package declares.
 
 #### Scenario: Test package
 - **WHEN** a package containing one test, the items it references, a shared stimulus, and images is read
@@ -16,6 +16,10 @@ The library SHALL read a QTI 3 content package: a ZIP archive whose `imsmanifest
 #### Scenario: Item-only package
 - **WHEN** a package containing items and no test is read
 - **THEN** the library yields each item and its assets
+
+#### Scenario: Package of QTI 2.1
+- **WHEN** a package is read whose manifest is of the namespace `http://www.imsglobal.org/xsd/imscp_v1p1` and declares a resource of the type `imsqti_item_xmlv2p1`
+- **THEN** the library refuses it, and says that it is QTI 2.1 and has to be converted to QTI 3
 
 ### Requirement: Files of the package
 A package SHALL hold the files its resources declare and its manifest; an archive entry no resource declares lies outside the package and counts only against "Archive limits" and "Limit on all files". The library SHALL reject a resource whose `href` names a file no resource declares, naming the resource and the file.
@@ -28,6 +32,13 @@ A package SHALL hold the files its resources declare and its manifest; an archiv
 - **WHEN** a package's item resource has the `href` `items/mars.xml` and declares only `items/phobos.xml`, and the archive holds both files
 - **THEN** the library rejects the package, stating that the resource's `href` names `items/mars.xml`, which no resource declares as a file
 
+### Requirement: Manifest at the root
+The library SHALL reject an archive that holds no `imsmanifest.xml` at its root, and SHALL name the one nearest the root when a directory holds one: whoever made the archive took the directory in place of what it holds.
+
+#### Scenario: Directory archived in place of its content
+- **WHEN** an archive holds `planets/imsmanifest.xml` and `planets/2025/imsmanifest.xml`, and no `imsmanifest.xml` at its root
+- **THEN** the library rejects the archive, naming `planets/imsmanifest.xml`
+
 ### Requirement: One resource for each document
 The library SHALL reject a package in which two resources name one file as their document, whether a QTI document, an LTI resource link, or external metadata, naming the file and both resources: which of the two a reference to the file means, and whose metadata and variants are the document's, is not known. A file of another kind, such as an image, MAY be named by several.
 
@@ -36,11 +47,19 @@ The library SHALL reject a package in which two resources name one file as their
 - **THEN** the library rejects the package, naming `mars.xml` and both resources
 
 ### Requirement: Complete diagnostics
-The library SHALL reject a package that has a manifest error, a missing declared file, an unresolved reference, or an invalid QTI document, and SHALL report every problem found, each with the path of its file, a violation in a document counting as one problem. It SHALL report at most as many problems as `specs/qti/content-model` "Located diagnostics" reports violations for one document, and the number of the others.
+The library SHALL reject a package that has a manifest error, a missing declared file, an unresolved reference, or an invalid QTI document, and SHALL report every problem found, each once and with the path of its file, a violation in a document counting as one problem. It SHALL report at most as many problems as `specs/qti/content-model` "Located diagnostics" reports violations for one document, and the number of the others.
 
 #### Scenario: Missing file and invalid item
 - **WHEN** a package declares an image that is absent from the archive and contains one invalid item
 - **THEN** the library rejects the package and reports both problems with their file paths
+
+#### Scenario: Encrypted entry
+- **WHEN** the image `images/mars.png` of a package is encrypted
+- **THEN** the library rejects the package, naming `images/mars.png`
+
+#### Scenario: Broken file that many items include
+- **WHEN** 120 items of a package include one fragment that is not well-formed, and another item shows an absent image twice
+- **THEN** the library rejects the package and reports two problems, that of the fragment and that of the image
 
 #### Scenario: More than a hundred problems
 - **WHEN** a package with 150 items that each hold one violation is read
@@ -54,22 +73,26 @@ The library SHALL cut a value of the package that a problem quotes, such as an `
 - **THEN** the library rejects the package, quoting the first 1,024 bytes of the URL followed by `…`
 
 ### Requirement: Assets are files of the package
-The library SHALL reject a package in which a document refers to an asset by an absolute URL, naming the document and the URL: every asset is a file of the package, so that content stays whole when another site changes or disappears and no third party learns which candidates load it. "Module locations are files of the package" applies this to modules.
+The library SHALL reject a package in which a document refers to an asset by what a browser reads as an absolute URL, naming the document and the URL: every asset is a file of the package, so that content stays whole when another site changes or disappears and no third party learns which candidates load it. "Module locations are files of the package" applies this to modules.
 
 #### Scenario: Image at an absolute URL
 - **WHEN** an item's body holds `<img src="http://farm3.static.flickr.com/mars.jpg" alt="Mars"/>`
 - **THEN** the library rejects the package, naming the item and `http://farm3.static.flickr.com/mars.jpg`
 
 #### Scenario: Asset at another host, wherever content names it
-- **WHEN** a document names a file at `https://other.example/mars`, `//other.example/mars`, or `\\other.example\mars` in an attribute or an element by which content loads one: in HTML, in the SSML `audio` and `lexicon`, in the MathML `math` and `mglyph`, in a catalog card, or in content kept as written
+- **WHEN** a document names a file at `https://other.example/mars`, `//other.example/mars`, `\\other.example\mars`, or, with a tab in it, `/&#9;/other.example/mars` in an attribute or an element by which content loads one: in HTML, in the SSML `audio` and `lexicon`, in the MathML `math` and `mglyph`, in a catalog card, or in content kept as written
 - **THEN** the library rejects the package, naming the document and the reference
 
 ### Requirement: Stylesheets load files of the package
-The library SHALL reject a package in which a file whose name ends in `.css` names, by `url()`, by `@import`, or by a string that a function of CSS may load from, a URL of another host, naming the file and the URL, for the reasons of "Assets are files of the package". It SHALL keep a `data:` URL, which requests nothing, and the URL of an `@namespace`, which names no file.
+The library SHALL reject a package in which a file whose name ends in `.css` names, by `url()`, by `@import`, or by a string that a function of CSS may load from, a URL of another host, or a `data:` URL of the media type `text/css`, a stylesheet that may import one from there, naming the file and the URL, for the reasons of "Assets are files of the package". It SHALL keep any other `data:` URL, which requests nothing, and the URL of an `@namespace`, which names no file.
 
 #### Scenario: Stylesheet that loads from another host
 - **WHEN** a package's stylesheet `item.css` holds `@import "https://fonts.other.example/css";` and a rule whose background is `url(//other.example/mars.png)`
 - **THEN** the library rejects the package, naming `item.css` and each of the two URLs
+
+#### Scenario: Stylesheet written in the URL of an import
+- **WHEN** a package's stylesheet `item.css` holds `@import "data:text/css,@import%20'https://other.example/mars.css';";`
+- **THEN** the library rejects the package, naming `item.css` and the `data:` URL
 
 ### Requirement: Stylesheets are UTF-8
 The library SHALL reject a stylesheet whose `@charset` names an encoding other than UTF-8, in which a browser may read a URL where the library sees none.
@@ -77,6 +100,17 @@ The library SHALL reject a stylesheet whose `@charset` names an encoding other t
 #### Scenario: Stylesheet in another encoding
 - **WHEN** a package's stylesheet `item.css` begins with `@charset "iso-2022-jp";`
 - **THEN** the library rejects the package, naming `item.css` and `iso-2022-jp`
+
+### Requirement: Documents are UTF-8
+The library SHALL reject a package whose manifest, a QTI document, a file that a document includes, or a module resolution file is not UTF-8, naming the file. It SHALL leave out the byte order mark with which some editors begin such a file.
+
+#### Scenario: Document in another encoding
+- **WHEN** an item of a package is written in UTF-16
+- **THEN** the library rejects the package, naming the item
+
+#### Scenario: Files that begin with a byte order mark
+- **WHEN** the manifest, an item, a text it includes, and the module resolution file of its modules each begin with a byte order mark
+- **THEN** the library yields the item with the text, which holds no mark, and with the location of each module
 
 ### Requirement: Playlists are rejected
 The library SHALL reject a package that holds a playlist, a file whose name ends in `.m3u8` or `.m3u`, or one of any name that begins with `#EXTM3U`, as HTTP Live Streaming writes one: Firefox plays none, so that some candidates would miss the sound or the film, and a playlist may name media at another host.
@@ -120,11 +154,11 @@ The library SHALL reject an archive containing an entry whose path escapes the a
 - **THEN** the library yields its content and no file is created or changed
 
 ### Requirement: Entry names a file system may refuse
-The library SHALL reject an archive containing an entry whose name holds a `:` or an ASCII control character, a C0 control or DEL, or is longer than 1,024 bytes, as written or in Unicode Normalization Form C, the longest path macOS takes, each of which a file system may refuse, with a failure that says so. An `href` whose path in the package would be longer SHALL resolve to no file. A rejection names such an entry with each control character escaped as `\u{..}`.
+The library SHALL reject an archive containing an entry whose name holds a `:`, a `\`, or an ASCII control character, a C0 control or DEL, or is longer than 1,024 bytes, as written or in Unicode Normalization Form C, the longest path macOS takes, each of which a file system may refuse, with a failure that says so. An `href` whose path in the package would be longer SHALL resolve to no file. A rejection names such an entry with each control character escaped as `\u{..}`.
 
-#### Scenario: Entry name with a colon
-- **WHEN** an archive contains an entry named `images/ratio 1:2.png`
-- **THEN** the library rejects the archive, stating that the entry's name holds a colon or a control character
+#### Scenario: Entry name with a colon or a backslash
+- **WHEN** an archive contains an entry named `images/ratio 1:2.png`, or `images\mars.png`, where ZIP separates directories by `/`
+- **THEN** the library rejects the archive, stating that the entry's name holds a colon, a backslash, or a control character
 
 #### Scenario: Entry name with a control character
 - **WHEN** an archive contains an entry whose name holds a line feed
@@ -158,11 +192,15 @@ The library SHALL reject an archive that exceeds a limit its caller sets, stoppi
 - **THEN** the library stops reading and rejects the archive
 
 ### Requirement: Limit on all files
-The library SHALL reject an archive whose files, uncompressed, exceed a limit its caller sets on all files, 500 MB by default, five files at the one-file limit, stopping at the first byte past it.
+The library SHALL reject an archive whose files, uncompressed, exceed a limit its caller sets on all files, 500 MB by default, five files at the one-file limit, stopping at the first byte past it. An entry that expands and then proves unreadable counts as far as it expanded.
 
 #### Scenario: Package expanding beyond its limit
 - **WHEN** an archive is read with a limit of 10,000 bytes for a package and holds three files that expand to 4,000 bytes each
 - **THEN** the library stops reading and rejects the archive
+
+#### Scenario: Entries of a wrong checksum expanding beyond the limit
+- **WHEN** an archive is read with a limit of 10,000 bytes for a package and holds four files that expand to 4,000 bytes each and do not match their checksums
+- **THEN** the library names the first two as unreadable, and stops reading at the third
 
 ### Requirement: Files expanded again
 What reading a package expands again SHALL count again, with the files its resources declare, against the limit on all files: each file an inclusion names, and a section document, with what it includes, for each test that includes it.
@@ -185,8 +223,16 @@ The library SHALL reject an archive whose documents exceed a limit its caller se
 - **WHEN** an archive of 178 kB that holds ten items of 900,000 empty paragraphs each is read with a limit of 256 MiB of memory for its documents
 - **THEN** the library rejects the archive, naming the limit and the first item, and takes less memory than the limit
 
+#### Scenario: Items with long names
+- **WHEN** an archive of eight items, each of which declares 250 variables whose names have 1,000 characters, is read with a limit on the memory for its documents of what reading them takes
+- **THEN** the library rejects the archive, since each name counts at no less than it takes
+
 ### Requirement: Items yielded when asked for
-The library SHALL hold no item and no stimulus whole: it yields each when it is asked for, so that the items of a package need not fit in memory together.
+The library SHALL hold no item and no stimulus whole: it yields each when it is asked for, so that the items of a package need not fit in memory together. It SHALL hold each file as the archive does, compressed or not, and a copy only of one less than half as long as its compressed form.
+
+#### Scenario: Image that compressing made no smaller
+- **WHEN** an archive that holds an image of 1 MB, compressed to no fewer bytes, is read
+- **THEN** reading takes less than 100 kB of memory beside the archive
 
 #### Scenario: Bank of 5,000 items
 - **WHEN** a package of 5,000 items of 110 elements and attributes each, the mean of the `qti-examples` corpus, and of a test that refers to each is read with a limit of 256 MiB of memory for its documents
@@ -210,6 +256,10 @@ The library SHALL read and write the module files of portable custom interaction
 #### Scenario: Unresolved module
 - **WHEN** an item names a module that nothing in the package resolves
 - **THEN** the library rejects the package and identifies the item and the module
+
+#### Scenario: Module that two interactions declare
+- **WHEN** two interactions of an item declare the module `graph`, the first at `modules/absent.js`, which the package lacks, the second at `modules/graph.js`, which it holds
+- **THEN** the library yields `modules/graph.js` as the location of `graph`
 
 ### Requirement: Module locations are files of the package
 The library SHALL count as absent a module location that an item's `primary-path` or `fallback-path`, or a module resolution file, writes as an absolute URL, `//host` references included, so that the module loads from its other location, and SHALL name each such URL when it rejects a package whose module no location resolves: a module is code run in the candidate's browser, and is a file of the package for the reasons of "Assets are files of the package".
@@ -287,7 +337,7 @@ The library SHALL reject a package holding an `xi:include` whose inclusions nest
 - **THEN** the library reads the package
 
 ### Requirement: XInclude fatal errors
-The library SHALL reject a package holding a fatal error of XInclude 1.0: an `xi:include` that includes as XML with an absent `href` (section 3.1) or an empty one (section 4.2.7), or that holds more than one `xi:fallback` or another element of the XInclude namespace (section 3.1); an `xi:fallback` outside an `xi:include` (section 3.2); or text included that holds a character XML does not allow (section 4.3). It SHALL give the location "Unresolvable inclusions" gives.
+The library SHALL reject a package holding a fatal error of XInclude 1.0: an `xi:include` whose `parse` is neither `xml` nor `text`, or that includes as XML without an `href` (section 3.1) or with an empty one (4.2.7), or that holds two `xi:fallback`s or another element of the XInclude namespace (3.1); an `xi:fallback` outside an `xi:include` (3.2); or text included that holds a character XML does not allow (4.3). It SHALL give the location "Unresolvable inclusions" gives.
 
 #### Scenario: Second fallback
 - **WHEN** an item holds `<xi:include href="missing.xml"><xi:fallback><p>A</p></xi:fallback><xi:fallback><p>B</p></xi:fallback></xi:include>`
@@ -405,3 +455,14 @@ The library SHALL write a content package for a set of items, or for a test with
 #### Scenario: File its resource does not declare
 - **WHEN** a resource that declares `images/mars.svg` is given with the files `images/mars.svg` and `images/mras.svg`
 - **THEN** the library refuses to write the package, naming `images/mras.svg`
+
+### Requirement: Resources written as declared
+The library SHALL write a resource given as a manifest declared it with its type, files, and metadata, with its identifier unless the manifest or an earlier resource has it, and with each dependency and variant that names a resource of the package. It SHALL leave out the others, so that a part of a package can be written as one.
+
+#### Scenario: Part of a package
+- **WHEN** a resource that depends on `glossary` and `notes` is written in a package that holds the resource `notes` alone beside it
+- **THEN** the manifest declares its dependency on `notes`, and none on `glossary`
+
+#### Scenario: Two resources of one identifier
+- **WHEN** two resources given as declared have the identifier `item-1`
+- **THEN** the manifest declares the first with it, and the second with one that no other has

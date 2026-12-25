@@ -206,12 +206,18 @@ test.for([true, false])(
 test("what of a version cannot be run is told in plain words, with its place", () => {
   const { host } = showScreen(
     <NotRun
-      extensions={[{ kind: "qti-custom-operator", line: 12, column: 5 }]}
+      extensions={[
+        { kind: "qti-custom-operator", line: 12, column: 5 },
+        { kind: "qti-selection", line: 4, column: 7 },
+      ]}
     />,
   );
-  expect(host.querySelector("li")?.textContent).toBe(
+  expect(
+    [...host.querySelectorAll("li")].map(({ textContent }) => textContent),
+  ).toEqual([
     "A step of the scoring at line 12, column 5",
-  );
+    "The choice of a section's questions at line 4, column 7",
+  ]);
   expect(host.querySelector(".provatia-notice")?.textContent).toContain(
     ITEM_BANK.itemBank.cannotRun,
   );

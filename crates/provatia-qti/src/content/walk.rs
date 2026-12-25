@@ -116,13 +116,6 @@ pub(crate) trait Walk {
         self.children_mut(&mut |child| child.prune(keep));
     }
 
-    /// Prunes the node where the XSD requires it to hold one part or more:
-    /// a list whose parts `keep` refuses all keeps them, and is pruned
-    /// inside them.
-    fn prune_non_empty(&mut self, keep: &mut dyn FnMut(BodyPart<'_>) -> bool) {
-        self.prune(keep);
-    }
-
     /// Whether `keep` accepts the node, or the node that this one wraps; it
     /// refuses only a part.
     fn kept(&self, keep: &mut dyn FnMut(BodyPart<'_>) -> bool) -> bool {
@@ -165,7 +158,7 @@ pub(crate) trait Walk {
 /// Implements [`Walk`] for a struct whose fields named, in order, hold its
 /// content. A field marked `#[non_empty]` is a list the XSD requires to
 /// hold one part or more, none of which is feedback or a rubric block,
-/// pruned by [`Walk::prune_non_empty`]. A struct named after `part` is the
+/// pruned by [`prune_non_empty`]. A struct named after `part` is the
 /// part that [`Part`](super::part::Part) gives.
 macro_rules! walk_fields {
     (part $type:ident $(<$held:ident>)? { $($fields:tt)* }) => {
@@ -186,7 +179,10 @@ macro_rules! walk_fields {
     };
     (
         @implement $type:ident $(<$held:ident>)?
-        { $($(#[$non_empty:ident])? $field:ident $(in $model:ident)? $(= $name:literal)?),+ }
+        { $(
+            $(#[$non_empty:ident])? $field:ident
+            $(in $body:ident)? $(of $left:ident)? $(= $name:literal)?
+        ),+ }
         { $($as_part:tt)* }
     ) => {
         impl $crate::content::Walk for $type $(<$held>)? {
@@ -212,14 +208,14 @@ macro_rules! walk_fields {
 
 pub(crate) use walk_fields;
 
-/// Prunes a field [`walk_fields!`] names, by [`Walk::prune_non_empty`] when
+/// Prunes a field [`walk_fields!`] names, by [`prune_non_empty`] when
 /// the field is marked `#[non_empty]`.
 macro_rules! prune_field {
     ($field:expr, $keep:ident) => {
         $crate::content::Walk::prune(&mut $field, $keep)
     };
     (non_empty $field:expr, $keep:ident) => {
-        $crate::content::Walk::prune_non_empty(&mut $field, $keep)
+        $crate::content::prune_non_empty(&mut $field, $keep)
     };
 }
 
@@ -301,15 +297,20 @@ impl<T: Walk> Walk for Vec<T> {
         self.retain(|item| item.kept(keep));
         self.children_mut(&mut |item| item.prune(keep));
     }
+}
 
-    fn prune_non_empty(&mut self, keep: &mut dyn FnMut(BodyPart<'_>) -> bool) {
-        let kept: Vec<bool> = self.iter().map(|item| item.kept(keep)).collect();
-        if kept.contains(&true) {
-            let mut kept = kept.into_iter();
-            self.retain(|_| kept.next().unwrap_or(true));
-        }
-        self.children_mut(&mut |item| item.prune(keep));
+/// Prunes `list`, which the XSD requires to hold one part or more: when
+/// `keep` refuses them all it keeps them, and is pruned inside them.
+pub(crate) fn prune_non_empty<T: Walk>(
+    list: &mut Vec<T>,
+    keep: &mut dyn FnMut(BodyPart<'_>) -> bool,
+) {
+    let kept: Vec<bool> = list.iter().map(|item| item.kept(keep)).collect();
+    if kept.contains(&true) {
+        let mut kept = kept.into_iter();
+        list.retain(|_| kept.next().unwrap_or(true));
     }
+    list.children_mut(&mut |item| item.prune(keep));
 }
 
 impl<T: Walk, const N: usize> Walk for [T; N] {
@@ -407,9 +408,9 @@ mod tests {
     use crate::content::{HtmlInline, HtmlPart};
     use crate::item::AssessmentItem;
 
-    /// An item whose prompt holds an image in emphasis in a paragraph, and
-    /// whose choice holds an image in a `div`.
-    const NESTED_IMAGES: &str = r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="i" title="Planets" time-dependent="false"><qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"/><qti-item-body><qti-choice-interaction response-identifier="RESPONSE"><qti-prompt><p>Choose <em><img src="one.png" alt="one"/></em>.</p></qti-prompt><qti-simple-choice identifier="A"><div><img src="mars.png" alt="Mars"/></div></qti-simple-choice></qti-choice-interaction></qti-item-body></qti-assessment-item>"#;
+    /// An item whose prompt holds an image in emphasis in a paragraph, whose
+    /// choice holds an image in a `div`, and whose match sets hold one each.
+    const NESTED_IMAGES: &str = r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="i" title="Planets" time-dependent="false"><qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"/><qti-response-declaration identifier="MATCH" cardinality="single" base-type="directedPair"/><qti-item-body><qti-choice-interaction response-identifier="RESPONSE"><qti-prompt><p>Choose <em><img src="one.png" alt="one"/></em>.</p></qti-prompt><qti-simple-choice identifier="A"><div><img src="mars.png" alt="Mars"/></div></qti-simple-choice></qti-choice-interaction><qti-match-interaction response-identifier="MATCH"><qti-simple-match-set><qti-simple-associable-choice identifier="M" match-max="1"><img src="moon.png" alt="Phobos"/></qti-simple-associable-choice></qti-simple-match-set><qti-simple-match-set><qti-simple-associable-choice identifier="P" match-max="1"><img src="planet.png" alt="Mars"/></qti-simple-associable-choice></qti-simple-match-set></qti-match-interaction></qti-item-body></qti-assessment-item>"#;
 
     /// An item whose images are in a table cell, a list item, a picture, an
     /// object's fallback content, and a figure.
@@ -427,7 +428,10 @@ mod tests {
                 }
                 BodyPart::Img(img) => img.src.clone(),
                 BodyPart::Stylesheet(stylesheet) => stylesheet.href.clone(),
-                BodyPart::SimpleChoice(_) | BodyPart::Prompt(_) => return,
+                BodyPart::SimpleChoice(_)
+                | BodyPart::Prompt(_)
+                | BodyPart::MatchInteraction(_)
+                | BodyPart::SimpleAssociableChoice(_) => return,
                 part if part.is_html() => return,
                 _ => panic!("the bodies of these tests hold no other part"),
             });
@@ -519,7 +523,13 @@ mod tests {
         });
         assert_eq!(
             sources(body),
-            ["RESPONSE", "images/one.png", "images/mars.png"]
+            [
+                "RESPONSE",
+                "images/one.png",
+                "images/mars.png",
+                "images/moon.png",
+                "images/planet.png",
+            ]
         );
     }
 

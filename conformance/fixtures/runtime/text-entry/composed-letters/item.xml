@@ -14,9 +14,10 @@
   <qti-outcome-declaration identifier="STRING_MATCHED" cardinality="single" base-type="boolean"/>
   <qti-outcome-declaration identifier="FOUND" cardinality="single" base-type="boolean"/>
   <qti-outcome-declaration identifier="PATTERN_MATCHED" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="PATTERN_IN_PARTS" cardinality="single" base-type="boolean"/>
   <qti-outcome-declaration identifier="MAPPED" cardinality="single" base-type="float"/>
   <qti-item-body>
-    <p>The imperial city of Vietnam was <qti-text-entry-interaction response-identifier="RESPONSE" expected-length="10"/>.</p>
+    <p>The imperial city of Vietnam was <qti-text-entry-interaction response-identifier="RESPONSE"/>.</p>
   </qti-item-body>
   <qti-response-processing>
     <qti-set-outcome-value identifier="MATCHED">
@@ -30,6 +31,9 @@
     </qti-set-outcome-value>
     <qti-set-outcome-value identifier="PATTERN_MATCHED">
       <qti-pattern-match pattern="Hu[eế]"><qti-variable identifier="RESPONSE"/></qti-pattern-match>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="PATTERN_IN_PARTS">
+      <qti-pattern-match pattern="Hue&#x302;&#x301;"><qti-variable identifier="RESPONSE"/></qti-pattern-match>
     </qti-set-outcome-value>
     <qti-set-outcome-value identifier="MAPPED">
       <qti-map-response identifier="RESPONSE"/>

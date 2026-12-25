@@ -147,6 +147,8 @@ impl Namespaces {
 /// What an element may contain.
 #[derive(Clone, Copy)]
 pub(super) enum Content {
+    /// Nothing, whitespace included.
+    Empty,
     /// The children the particle admits, and no text but whitespace.
     Elements(&'static Particle),
     /// The children the particle admits, and text.

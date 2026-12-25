@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="slider-values" title="Scales" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="EVEN" cardinality="single" base-type="integer"/>
+  <qti-response-declaration identifier="ODD" cardinality="single" base-type="integer"/>
+  <qti-response-declaration identifier="WHOLE" cardinality="single" base-type="integer"/>
+  <qti-response-declaration identifier="TENTHS" cardinality="single" base-type="float"/>
+  <qti-response-declaration identifier="SURE" cardinality="single" base-type="float"/>
+  <qti-item-body>
+    <qti-slider-interaction response-identifier="EVEN" lower-bound="0" upper-bound="10" step="2">
+      <qti-prompt>How many legs does an insect have?</qti-prompt>
+    </qti-slider-interaction>
+    <qti-slider-interaction response-identifier="ODD" lower-bound="1" upper-bound="9" step="2">
+      <qti-prompt>How many arms does a starfish mostly have?</qti-prompt>
+    </qti-slider-interaction>
+    <qti-slider-interaction response-identifier="WHOLE" lower-bound="2.5" upper-bound="9.5">
+      <qti-prompt>How many months of the year have 31 days?</qti-prompt>
+    </qti-slider-interaction>
+    <qti-slider-interaction response-identifier="TENTHS" lower-bound="0" upper-bound="1" step="0.1">
+      <qti-prompt>What part of the Earth is land, to one decimal place?</qti-prompt>
+    </qti-slider-interaction>
+    <qti-slider-interaction response-identifier="SURE" lower-bound="0" upper-bound="1">
+      <qti-prompt>How sure are you of your last answer, from 0 to 1?</qti-prompt>
+    </qti-slider-interaction>
+  </qti-item-body>
+</qti-assessment-item>

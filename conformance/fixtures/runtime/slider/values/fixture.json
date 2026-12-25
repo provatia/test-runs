@@ -1,0 +1,137 @@
+{
+  "title": "A slider takes the values its step reaches from its lower bound, up to its upper bound: whole numbers where an integer names no step, between bounds rounded outwards, and any number where a float names none",
+  "features": ["Q-19"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.134.3 \"step\" Characteristic Description",
+      "quote": "For example, if the lower-bound and upper-bound are [0,10] and step is 2 then the response would be constrained to the set of values {0,2,4,6,8,10}."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.134.3 \"step\" Characteristic Description",
+      "quote": "If the response variable is bound to a float, and the step attribute is not declared, the slider is assumed to operate on an approximately continuous scale."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.134.1 \"lower-bound\" Characteristic Description",
+      "quote": "If the associated response variable is of type integer then the lower-bound must be rounded down to the greatest integer less than or equal to the value given."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.134.2 \"upper-bound\" Characteristic Description",
+      "quote": "If the associated response variable is of type integer then the upper-bound must be rounded up to the least integer greater than or equal to the value given."
+    }
+  ],
+  "interpretations": ["INT-021"],
+  "scenarios": ["qti/item-processing#Slider value off the step"],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": { "type": "begin" },
+      "expect": { "item": { "variables": { "EVEN": { "base": null } } } }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": { "EVEN": { "base": { "integer": 7 } } }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "respond",
+        "responses": { "EVEN": { "base": { "integer": 12 } } }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": { "ODD": { "base": { "integer": 4 } } }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": {
+        "type": "respond",
+        "responses": { "WHOLE": { "base": { "integer": 1 } } }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "respond",
+        "responses": { "WHOLE": { "base": { "integer": 11 } } }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:35Z",
+      "input": {
+        "type": "respond",
+        "responses": { "TENTHS": { "base": { "float": 0.25 } } }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:40Z",
+      "input": {
+        "type": "respond",
+        "responses": { "SURE": { "base": { "float": 1.5 } } }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:45Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "EVEN": { "base": { "integer": 6 } },
+          "ODD": { "base": { "integer": 5 } },
+          "WHOLE": { "base": { "integer": 2 } },
+          "TENTHS": { "base": { "float": 0.3 } },
+          "SURE": { "base": { "float": 0.37 } }
+        }
+      },
+      "expect": {
+        "item": {
+          "variables": {
+            "EVEN": { "base": { "integer": 6 } },
+            "ODD": { "base": { "integer": 5 } },
+            "WHOLE": { "base": { "integer": 2 } },
+            "TENTHS": { "base": { "float": 0.3 } },
+            "SURE": { "base": { "float": 0.37 } }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:50Z",
+      "input": {
+        "type": "respond",
+        "responses": { "WHOLE": { "base": { "integer": 10 } } }
+      },
+      "expect": {
+        "item": { "variables": { "WHOLE": { "base": { "integer": 10 } } } }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:55Z",
+      "input": {
+        "type": "respond",
+        "responses": { "WHOLE": { "base": { "integer": 7 } } }
+      },
+      "expect": {
+        "item": { "variables": { "WHOLE": { "base": { "integer": 7 } } } }
+      }
+    }
+  ]
+}

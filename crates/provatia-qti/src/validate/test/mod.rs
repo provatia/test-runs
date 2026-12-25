@@ -10,7 +10,7 @@ mod variables;
 
 use super::expressions::{self, Wanted};
 use super::{Report, body, item};
-use crate::content::{BodyPart, Walk};
+use crate::content::Walk;
 use crate::diagnostics::Position;
 use crate::element::read::Reporter;
 use crate::test::{AssessmentSection, AssessmentTest, Controls};
@@ -81,15 +81,12 @@ pub(crate) fn test<'m>(
             Wanted::OutcomeThatShows,
             location,
         );
-        printed_variables(&mut report, &outcome_processing, &feedback.content_body);
+        content(&mut report, &outcome_processing, feedback);
     }
     let rubric_blocks = test.rubric_blocks.iter().map(|block| (None, block));
     for (inclusion, block) in structure.rubric_blocks.iter().copied().chain(rubric_blocks) {
         let mut report = structure.report_in(&mut report, inclusion);
-        printed_variables(&mut report, &outcome_processing, &block.content_body);
-        if let Some(printed) = &block.printed_variable {
-            body::printed_variable(&mut report, &outcome_processing, printed);
-        }
+        content(&mut report, &outcome_processing, block);
     }
 }
 
@@ -103,18 +100,10 @@ pub(crate) fn section(reporter: &mut Reporter, section: &AssessmentSection, root
     structure.check_targets(&mut report, false);
 }
 
-/// Checks the printed variables of `content`, which name the test's
-/// variables.
-fn printed_variables(
-    report: &mut Report<'_>,
-    variables: &InContext<'_, '_, '_>,
-    content: &impl Walk,
-) {
-    content.walk(&mut |part| {
-        if let BodyPart::PrintedVariable(printed) = part {
-            body::printed_variable(report, variables, printed);
-        }
-    });
+/// Checks the variables that `content`, a rubric block or the feedback of a
+/// test, names.
+fn content(report: &mut Report<'_>, variables: &InContext<'_, '_, '_>, content: &impl Walk) {
+    content.walk(&mut |part| body::references(report, variables, part));
 }
 
 /// Checks the expressions of the pre-conditions and branch rules of

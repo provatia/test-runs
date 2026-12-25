@@ -79,7 +79,8 @@ impl IssuedCredential {
         Self::for_tenant(&tenant, scopes).await
     }
 
-    /// Issues an API credential with `scopes` to `tenant`.
+    /// Issues an API credential with `scopes` to `tenant`, whether or not
+    /// another starts attempts already.
     ///
     /// # Panics
     ///
@@ -87,7 +88,7 @@ impl IssuedCredential {
     pub async fn for_tenant(tenant: &str, scopes: &[&str]) -> Self {
         let issued = json(
             operate(Method::POST, &["v1", "tenants", tenant, "credentials"])
-                .json(&json!({ "scopes": scopes })),
+                .json(&json!({ "scopes": scopes, "even_if_another_starts_attempts": true })),
         )
         .await;
         let field = |name: &str| {
@@ -422,7 +423,11 @@ async fn import_planets(credential: &str) -> String {
 
 /// Delivers the latest version of `test` in the tenant of the API credential
 /// `credential`, and returns the delivery's identifier.
-async fn deliver(credential: &str, test: &str) -> String {
+///
+/// # Panics
+///
+/// Panics if the kernel cannot be reached or refuses a request.
+pub async fn deliver(credential: &str, test: &str) -> String {
     let read = manage_with(credential, Method::GET, &["v1", "content", test]);
     let version = json(read).await["version"].clone();
     let delivery = json(

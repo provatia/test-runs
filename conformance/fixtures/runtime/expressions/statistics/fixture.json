@@ -13,68 +13,25 @@
       "quote": "If any value contained in the sub-expression is not a numerical value, then the result is NULL."
     }
   ],
-  "subject": {
-    "item": "item.xml"
-  },
-  "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1
-  },
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
   "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
     {
-      "at": "2026-01-05T09:00:05Z",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
-      "at": "2026-01-05T09:00:15Z",
-      "input": {
-        "type": "submit"
-      },
+      "at": "2026-01-05T09:00:10Z",
+      "input": { "type": "submit" },
       "expect": {
         "item": {
-          "state": "closed",
           "variables": {
-            "MEAN": {
-              "base": {
-                "boolean": true
-              }
-            },
-            "POPULATION_VARIANCE": {
-              "base": {
-                "boolean": true
-              }
-            },
-            "POPULATION_DEVIATION": {
-              "base": {
-                "boolean": true
-              }
-            },
-            "SAMPLE_VARIANCE": {
-              "base": {
-                "boolean": true
-              }
-            },
-            "SAMPLE_DEVIATION": {
-              "base": {
-                "boolean": true
-              }
-            },
-            "MEAN_OF_ONE": {
-              "base": {
-                "float": 2.5
-              }
-            },
-            "SAMPLE_OF_ONE": {
-              "base": null
-            },
-            "POPULATION_OF_ONE": {
-              "base": null
-            },
-            "MEAN_OF_WORDS": {
-              "base": null
-            }
+            "MEAN": { "base": { "float": 5 } },
+            "POPULATION_VARIANCE": { "base": { "float": 8.666666666666666 } },
+            "POPULATION_DEVIATION": { "base": { "float": 2.943920288775949 } },
+            "SAMPLE_VARIANCE": { "base": { "float": 13 } },
+            "SAMPLE_DEVIATION": { "base": { "float": 3.605551275463989 } },
+            "MEAN_OF_ONE": { "base": { "float": 2.5 } },
+            "SAMPLE_OF_ONE": { "base": { "boolean": true } },
+            "POPULATION_OF_ONE": { "base": { "boolean": true } },
+            "MEAN_OF_WORDS": { "base": { "boolean": true } }
           }
         }
       }

@@ -7,46 +7,42 @@
  * that can be (`specs/player/shell` "Answer final once chosen"). It loads
  * with the first such item.
  */
-import type { ItemKey, QtiValue } from "@provatia/kernel-client";
+import type { ItemKey, QtiValue, ResponseId } from "@provatia/kernel-client";
 import { html, nothing } from "lit";
 
+import { valuesOf } from "../content/response-values.js";
 import { ResponseChangedEvent } from "../events.js";
+import type { InteractionComponent } from "../interactions/renderer.js";
+import { textAlternativeOf } from "../interactions/text-alternative.js";
+import { LoadedWords } from "../locales/loaded-words.js";
 import type { ProvatiaItem } from "./item.js";
-import type { FinalAnswerStrings, Locale } from "../locales/locale.js";
-import { shippedWords } from "../locales/selection.js";
 
-/** The words of the confirmation of `locale`, loaded once asked for. */
-function wordsOf(locale: Locale): Promise<FinalAnswerStrings> {
-  return shippedWords(locale, "finalAnswer", {
-    en: async () =>
-      (await import("../locales/final-answer-english.js")).ENGLISH_FINAL_ANSWER,
-    id: async () =>
-      (await import("../locales/final-answer-indonesian.js"))
-        .INDONESIAN_FINAL_ANSWER,
-  });
+/** An option that waits for its confirmation. */
+interface Chosen {
+  /** The item it answers. */
+  readonly key: ItemKey | undefined;
+  readonly response: ResponseId;
+  readonly value: QtiValue;
+  /** Its text, or its place among the options where it has none. */
+  readonly option: string | number;
 }
 
 /**
- * The text of the option `identifier` of the choice interaction
- * `component`, or the identifier where it shows none.
+ * The option that `value` chooses in the choice interaction `interaction`, by
+ * its text, or by its place where it has none, as a picture without an
+ * alternative; undefined where it chooses none.
  */
-function textOf(component: Element, identifier: string): string {
-  const slot = component.shadowRoot
-    ?.querySelector(`[data-choice-identifier="${CSS.escape(identifier)}"]`)
-    ?.closest("label")
-    ?.querySelector("slot");
-  const text = (slot?.assignedNodes({ flatten: true }) ?? [])
-    .map((node) => node.textContent)
-    .join("")
-    .trim();
-  return text === "" ? identifier : text;
-}
-
-/** The identifier a response of one choice names, if it names one. */
-function identifierOf(value: QtiValue): string | undefined {
-  const identifier = (value as { base?: { identifier?: unknown } | null }).base
-    ?.identifier;
-  return typeof identifier === "string" ? identifier : undefined;
+function optionOf(
+  interaction: Element,
+  value: QtiValue,
+): string | number | undefined {
+  const options = [...interaction.querySelectorAll("qti-simple-choice")];
+  const place = options.findIndex(
+    (option) =>
+      option.getAttribute("identifier") === valuesOf(value, "identifier")[0],
+  );
+  const option = options[place];
+  return option && (textAlternativeOf(option) || place + 1);
 }
 
 /**
@@ -55,18 +51,12 @@ function identifierOf(value: QtiValue): string | undefined {
  */
 export class FinalAnswer {
   readonly #item: ProvatiaItem;
-  /** The choice waiting for its confirmation, of the item `key`. */
-  #pending:
-    | {
-        key: ItemKey | undefined;
-        event: ResponseChangedEvent;
-        text: string;
-      }
-    | undefined;
-  #words: FinalAnswerStrings | undefined;
+  readonly #words: LoadedWords<"finalAnswer">;
+  #chosen: Chosen | undefined;
 
-  private constructor(item: ProvatiaItem) {
+  private constructor(item: ProvatiaItem, words: LoadedWords<"finalAnswer">) {
     this.#item = item;
+    this.#words = words;
     item.renderRoot.addEventListener(
       ResponseChangedEvent.type,
       (event) => {
@@ -78,36 +68,34 @@ export class FinalAnswer {
     );
   }
 
-  /** The confirmation of `item`, once the words of its locale have loaded. */
-  static async of(item: ProvatiaItem): Promise<FinalAnswer> {
-    const confirmation = new FinalAnswer(item);
-    confirmation.#words = await wordsOf(item.locale);
-    return confirmation;
-  }
-
   /**
-   * Whether the item takes no other option: it is answered, also where it
-   * stays open for the recording beside it, or closed without an answer.
+   * The confirmation of `item`, once the words of its locale have loaded;
+   * rejects where they do not load.
    */
-  get isFinal(): boolean {
-    const { finalOnceChosen, status, answered } = this.#item;
-    return finalOnceChosen && (status === "closed" || answered);
+  static async of(item: ProvatiaItem): Promise<FinalAnswer> {
+    const words = new LoadedWords(item, "finalAnswer", {
+      en: async () =>
+        (await import("../locales/final-answer-english.js"))
+          .ENGLISH_FINAL_ANSWER,
+      id: async () =>
+        (await import("../locales/final-answer-indonesian.js"))
+          .INDONESIAN_FINAL_ANSWER,
+    });
+    words.locale();
+    await words.loading;
+    if (words.locale() === undefined) {
+      throw new Error("the words of the confirmation did not load");
+    }
+    return new FinalAnswer(item, words);
   }
 
   /**
    * The choice of the response `identifier` that waits for its
    * confirmation, which the item keeps showing until then.
    */
-  waiting(identifier: string): QtiValue | undefined {
-    const pending = this.#pending;
-    if (
-      pending === undefined ||
-      pending.key !== this.#item.itemKey ||
-      pending.event.identifier !== identifier
-    ) {
-      return undefined;
-    }
-    return pending.event.value;
+  waiting(identifier: ResponseId): QtiValue | undefined {
+    const waiting = this.#waiting;
+    return waiting?.response === identifier ? waiting.value : undefined;
   }
 
   /**
@@ -115,86 +103,89 @@ export class FinalAnswer {
    * confirmation of the option chosen, and then says that it is final.
    */
   template() {
-    const item = this.#item;
-    const words = this.#words;
+    const { finalOnceChosen, answered, status, readOnly } = this.#item;
+    const locale = this.#words.locale();
     if (
-      !item.finalOnceChosen ||
-      words === undefined ||
-      (this.isFinal && !item.answered)
+      !finalOnceChosen ||
+      locale === undefined ||
+      (status !== "interacting" && !answered)
     ) {
       return nothing;
     }
-    const pending =
-      this.#pending?.key === item.itemKey ? this.#pending : undefined;
+    const words = locale.strings.finalAnswer;
+    const waiting = this.#waiting;
     return html`<div
       part="final-answer"
       class="provatia-notice"
-      lang=${item.locale.language}
+      lang=${locale.language}
     >
       <span role="status" tabindex="-1"
-        >${this.isFinal ? words.final : words.notice}</span
+        >${answered ? words.final : words.notice}</span
       >
       ${
-        pending === undefined || this.isFinal || item.readOnly
+        waiting === undefined || readOnly
           ? nothing
           : html`<button
               class="provatia-button"
               data-variant="primary"
-              @click=${() => this.#confirm()}
+              @click=${() => this.#confirm(waiting)}
             >
-              ${words.confirm(pending.text)}
+              ${words.confirm(waiting.option)}
             </button>`
       }
     </div>`;
   }
 
   /**
+   * The option of the item shown that waits for its confirmation, for as long
+   * as the item can still be answered.
+   */
+  get #waiting(): Chosen | undefined {
+    const { itemKey, status, answered } = this.#item;
+    return this.#chosen?.key === itemKey &&
+      status === "interacting" &&
+      !answered
+      ? this.#chosen
+      : undefined;
+  }
+
+  /**
    * Keeps the choice `event` reports from the host until the candidate
-   * confirms it, while the item's answer is not final.
+   * confirms it.
    */
   #hold(event: ResponseChangedEvent): void {
     const item = this.#item;
-    if (!item.finalOnceChosen || this.isFinal || event.target === item) {
+    if (!item.finalOnceChosen || event.target === item) {
       return;
     }
     event.stopImmediatePropagation();
-    const component = event.composedPath()[0] as Element;
-    const chosen = identifierOf(event.value);
-    this.#pending =
-      chosen === undefined
+    const { interaction } = event.composedPath()[0] as InteractionComponent;
+    const { identifier: response, value } = event;
+    const option = optionOf(interaction, value);
+    this.#chosen =
+      option === undefined
         ? undefined
-        : {
-            key: item.itemKey,
-            event,
-            text: textOf(component, chosen),
-          };
+        : { key: item.itemKey, response, value, option };
     item.requestUpdate();
   }
 
   /**
-   * Gives the choice waiting for its confirmation, as the final answer, and
-   * moves the focus from the control, which goes, to the words that say the
-   * answer is final, where it would otherwise be lost to the page.
+   * Gives `chosen` as the final answer, and moves the focus from the control,
+   * which goes, to the words that say the answer is final, where it would
+   * otherwise be lost to the page.
    */
-  #confirm(): void {
-    const pending = this.#pending;
+  #confirm({ response, value }: Chosen): void {
     const item = this.#item;
-    if (pending === undefined || pending.key !== item.itemKey) {
-      return;
-    }
-    this.#pending = undefined;
-    item.dispatchEvent(
-      new ResponseChangedEvent(
-        pending.event.identifier,
-        pending.event.value,
-        pending.event.state,
-      ),
-    );
+    this.#chosen = undefined;
+    item.dispatchEvent(new ResponseChangedEvent(response, value));
     item.requestUpdate();
-    void item.updateComplete.then(() => {
-      item.renderRoot
-        .querySelector<HTMLElement>('[part="final-answer"] [role="status"]')
-        ?.focus();
-    });
+    void item.updateComplete
+      // What of the item does not load is told of by its event.
+      .catch(() => undefined)
+      .then(() => {
+        item.renderRoot
+          .querySelector<HTMLElement>('[part="final-answer"] [role="status"]')
+          ?.focus();
+      });
   }
 }

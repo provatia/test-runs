@@ -1,15 +1,7 @@
 {
-  "title": "Template processing follows a template condition, sets a correct response and an outcome default, draws a float, and stops at qti-exit-template",
-  "features": ["I-3", "I-5"],
+  "title": "Template processing draws numbers and sets the correct response and the default values of a response and an outcome from them, runs the first branch of a template condition whose expression is true, passing over one that is NULL, and stops at qti-exit-template",
+  "features": ["I-3", "I-5", "I-9a"],
   "sources": [
-    {
-      "document": "QTI 3 Conformance Certification Guide",
-      "section": "A.3 QTI 3.0 Items, I-3 Template Declaration"
-    },
-    {
-      "document": "QTI 3 Conformance Certification Guide",
-      "section": "A.3 QTI 3.0 Items, I-5 Template Processing"
-    },
     {
       "document": "QTI 3.0.1 information model",
       "section": "2.7 Item Templates",
@@ -17,8 +9,18 @@
     },
     {
       "document": "QTI 3.0.1 information model",
+      "section": "7.34 RandomInteger Class Description",
+      "quote": "Selects a random integer from the specified range [min,max] satisfying min + step * n for some integer n."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
       "section": "5.149 TemplateCondition Class Description",
       "quote": "This class enables the definition of the template processing 'If..Then..Else' clause."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.149.2 \"qti-template-else-if\" Attribute Description",
+      "quote": "If the expression is true then the sub-rules are processed, otherwise they are skipped (including if the expression is NULL) and the following qti-template-else-if or qti-template-else parts (if any) are considered instead."
     },
     {
       "document": "QTI 3.0.1 information model",
@@ -29,34 +31,21 @@
       "document": "QTI 3.0.1 information model",
       "section": "6.51.4 \"qti-set-default-value\" Attribute Description",
       "quote": "The response variable or outcome variable to have its default value set."
-    },
-    {
-      "document": "QTI 3.0.1 information model",
-      "section": "7.33 RandomFloat Class Description",
-      "quote": "Selects a random float from the specified range [min,max]."
-    },
-    {
-      "document": "QTI 3.0.1 information model",
-      "section": "2.5 Response Processing",
-      "quote": "For a Non-adaptive Item the values of the outcome variables are reset to their default values (or NULL if no default is given) before each invocation of response processing."
     }
   ],
-  "subject": {
-    "item": "item.xml"
-  },
+  "scenarios": ["qti/item-processing#Randomised operands"],
+  "subject": { "item": "item.xml" },
   "session": {
     "at": "2026-01-05T09:00:00Z",
     "seed": 1,
     "expect": {
       "item": {
-        "state": "initial",
         "variables": {
-          "N": {
-            "$range": [3, 5]
-          },
-          "RATE": {
-            "$range": [0, 1]
-          }
+          "A": { "$range": [1, 9] },
+          "B": { "$range": [1, 9] },
+          "AFTER_NULL": { "base": { "identifier": "Third" } },
+          "OTHERWISE": { "base": { "identifier": "Last" } },
+          "AFTER_EXIT": { "base": null }
         }
       }
     }
@@ -64,63 +53,19 @@
   "steps": [
     {
       "at": "2026-01-05T09:00:05Z",
-      "input": {
-        "type": "begin"
-      },
+      "input": { "type": "begin" },
       "expect": {
-        "item": {
-          "state": "interacting"
-        }
+        "item": { "variables": { "GIVEN": { "base": { "integer": 7 } } } }
       }
     },
     {
-      "at": "2026-01-05T09:00:30Z",
-      "input": {
-        "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "Few"
-            }
-          }
-        }
-      },
+      "at": "2026-01-05T09:00:10Z",
+      "input": { "type": "submit" },
       "expect": {
         "item": {
           "variables": {
-            "RESPONSE": {
-              "base": {
-                "identifier": "Few"
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "at": "2026-01-05T09:00:40Z",
-      "input": {
-        "type": "submit"
-      },
-      "expect": {
-        "item": {
-          "state": "closed",
-          "variables": {
-            "SCORE": {
-              "base": {
-                "float": -1
-              }
-            },
-            "N": {
-              "$range": [3, 5]
-            }
-          },
-          "solution": {
-            "RESPONSE": {
-              "base": {
-                "identifier": "Many"
-              }
-            }
+            "KEY_IS_SUM": { "base": { "boolean": true } },
+            "BONUS": { "base": { "integer": -1 } }
           }
         }
       }

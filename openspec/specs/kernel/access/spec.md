@@ -82,6 +82,29 @@ Each write scope SHALL authorise:
 - **WHEN** an API credential with only `attempts:write` gives a completed attempt the review policy `responses_and_solutions`
 - **THEN** the kernel refuses the request and names `deliveries:write`, and the attempt's review is as before
 
+### Requirement: One client that starts attempts
+The kernel SHALL refuse to issue an API credential with `attempts:write` to a tenant that has another with it which is neither revoked nor expired, naming that one, unless the request says that both are wanted. This SHALL hold for the command and for the operator endpoint, and for two requests at once.
+
+#### Scenario: Second client of a tenant
+- **WHEN** an operator issues a tenant that has a valid API credential with `attempts:write` another with it
+- **THEN** the kernel refuses, naming the first, and issues none
+
+#### Scenario: Credential of a client replaced
+- **WHEN** an operator issues the second and says that both are wanted
+- **THEN** the kernel issues it, and the first authenticates until it is revoked
+
+#### Scenario: First credential revoked or expired
+- **WHEN** an operator issues one with `attempts:write` after the only other with it was revoked or has expired
+- **THEN** the kernel issues it
+
+#### Scenario: Client that starts nothing
+- **WHEN** an operator issues a credential without `attempts:write` to a tenant that has one with it
+- **THEN** the kernel issues it
+
+#### Scenario: Two issued at once
+- **WHEN** two requests at once each issue a credential with `attempts:write` to a tenant without one
+- **THEN** one is issued, and the other refused, naming it
+
 ### Requirement: Candidate session tokens
 A candidate session token SHALL authorise only the candidate operations of the single attempt it was issued for, and SHALL grant no access to any other resource or to results beyond the review policy that holds for that attempt (`specs/kernel/review` "Review policy of an attempt").
 

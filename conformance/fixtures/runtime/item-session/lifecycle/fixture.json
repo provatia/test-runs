@@ -1,11 +1,11 @@
 {
-  "title": "An item session moves from initial through interacting and suspended to closed, and its duration leaves out the suspended interval",
+  "title": "An item session moves from initial through interacting and suspended to closed, takes a response and ends an attempt while interacting alone, and its duration leaves out the suspended interval",
   "features": ["I-0"],
   "sources": [
     {
       "document": "QTI 3.0.1 information model",
       "section": "2.2.1 The Item Session Lifecycle",
-      "quote": "At the end of a candidate session the item may be placed into the suspended state ready for the next candidate session."
+      "quote": "At the end of a candidate session the item may be placed into the suspended state ready for the next candidate session. During a candidate session the item session is in the interacting state."
     },
     {
       "document": "QTI 3.0.1 information model",
@@ -18,15 +18,13 @@
       "quote": "It starts with the reserved value \"not_attempted\". At the start of the first attempt it changes to the reserved value \"unknown\"."
     }
   ],
+  "interpretations": ["INT-036", "INT-040"],
   "scenarios": [
     "qti/item-processing#First attempt begins",
     "qti/item-processing#Suspended interval in an item session",
     "qti/item-processing#Closed session"
   ],
-  "interpretations": ["INT-040"],
-  "subject": {
-    "item": "item.xml"
-  },
+  "subject": { "item": "item.xml" },
   "session": {
     "at": "2026-01-05T09:00:00Z",
     "seed": 1,
@@ -34,103 +32,85 @@
       "item": {
         "state": "initial",
         "variables": {
-          "numAttempts": {
-            "base": {
-              "integer": 0
-            }
-          },
-          "completionStatus": {
-            "base": {
-              "identifier": "not_attempted"
-            }
-          }
+          "numAttempts": { "base": { "integer": 0 } },
+          "completionStatus": { "base": { "identifier": "not_attempted" } }
         }
       }
     }
   },
   "steps": [
     {
-      "at": "2026-01-05T09:00:05Z",
+      "at": "2026-01-05T09:00:02Z",
       "input": {
-        "type": "begin"
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "string": "Venus" } } }
       },
+      "expect": {
+        "rejected": true,
+        "item": {
+          "state": "initial",
+          "variables": { "RESPONSE": { "base": null } }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": { "type": "begin" },
       "expect": {
         "item": {
           "state": "interacting",
           "variables": {
-            "numAttempts": {
-              "base": {
-                "integer": 1
-              }
-            },
-            "completionStatus": {
-              "base": {
-                "identifier": "unknown"
-              }
-            }
+            "numAttempts": { "base": { "integer": 1 } },
+            "completionStatus": { "base": { "identifier": "unknown" } }
           }
         }
       }
     },
     {
       "at": "2026-01-05T09:00:45Z",
+      "input": { "type": "suspend" },
+      "expect": { "item": { "state": "suspended" } }
+    },
+    {
+      "at": "2026-01-05T09:01:00Z",
       "input": {
-        "type": "suspend"
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "string": "Venus" } } }
       },
       "expect": {
+        "rejected": true,
         "item": {
-          "state": "suspended"
+          "state": "suspended",
+          "variables": { "RESPONSE": { "base": null } }
         }
       }
     },
     {
+      "at": "2026-01-05T09:01:05Z",
+      "input": { "type": "submit" },
+      "expect": { "rejected": true, "item": { "state": "suspended" } }
+    },
+    {
       "at": "2026-01-05T09:01:45Z",
-      "input": {
-        "type": "resume"
-      },
-      "expect": {
-        "item": {
-          "state": "interacting"
-        }
-      }
+      "input": { "type": "resume" },
+      "expect": { "item": { "state": "interacting" } }
     },
     {
       "at": "2026-01-05T09:01:50Z",
       "input": {
         "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "ChoiceB"
-            }
-          }
-        }
+        "responses": { "RESPONSE": { "base": { "string": "Mars" } } }
       }
     },
     {
       "at": "2026-01-05T09:02:05Z",
-      "input": {
-        "type": "submit"
-      },
+      "input": { "type": "submit" },
       "expect": {
         "item": {
           "state": "closed",
           "variables": {
-            "duration": {
-              "base": {
-                "duration": "PT60S"
-              }
-            },
-            "SCORE": {
-              "base": {
-                "float": 1
-              }
-            },
-            "numAttempts": {
-              "base": {
-                "integer": 1
-              }
-            }
+            "duration": { "base": { "duration": "PT60S" } },
+            "numAttempts": { "base": { "integer": 1 } }
           }
         }
       }
@@ -139,49 +119,24 @@
       "at": "2026-01-05T09:02:10Z",
       "input": {
         "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "ChoiceA"
-            }
-          }
-        }
+        "responses": { "RESPONSE": { "base": { "string": "Venus" } } }
       },
       "expect": {
         "rejected": true,
         "item": {
           "state": "closed",
-          "variables": {
-            "RESPONSE": {
-              "base": {
-                "identifier": "ChoiceB"
-              }
-            },
-            "SCORE": {
-              "base": {
-                "float": 1
-              }
-            }
-          }
+          "variables": { "RESPONSE": { "base": { "string": "Mars" } } }
         }
       }
     },
     {
       "at": "2026-01-05T09:02:15Z",
-      "input": {
-        "type": "submit"
-      },
+      "input": { "type": "submit" },
       "expect": {
         "rejected": true,
         "item": {
           "state": "closed",
-          "variables": {
-            "duration": {
-              "base": {
-                "duration": "PT60S"
-              }
-            }
-          }
+          "variables": { "duration": { "base": { "duration": "PT60S" } } }
         }
       }
     }

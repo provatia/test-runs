@@ -1,24 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
-    identifier="expressions-tables" title="Number kinds" adaptive="false" time-dependent="false">
+    identifier="expressions-tables" title="Expressions" adaptive="false" time-dependent="false">
   <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="integer"/>
-  <qti-outcome-declaration identifier="GRADE_ABOVE" cardinality="single" base-type="identifier">
+  <qti-outcome-declaration identifier="GRADE" cardinality="single" base-type="identifier">
     <qti-interpolation-table default-value="F">
       <qti-interpolation-table-entry source-value="9" include-boundary="false" target-value="A"/>
       <qti-interpolation-table-entry source-value="5" target-value="C"/>
-    </qti-interpolation-table>
-  </qti-outcome-declaration>
-  <qti-outcome-declaration identifier="GRADE_AT_BOUNDARY" cardinality="single" base-type="identifier">
-    <qti-interpolation-table default-value="F">
-      <qti-interpolation-table-entry source-value="9" include-boundary="false" target-value="A"/>
-      <qti-interpolation-table-entry source-value="5" target-value="C"/>
-    </qti-interpolation-table>
-  </qti-outcome-declaration>
-  <qti-outcome-declaration identifier="GRADE_BELOW" cardinality="single" base-type="identifier">
-    <qti-interpolation-table default-value="F">
-      <qti-interpolation-table-entry source-value="9" include-boundary="false" target-value="A"/>
-      <qti-interpolation-table-entry source-value="5" target-value="C"/>
+      <qti-interpolation-table-entry source-value="8" target-value="B"/>
     </qti-interpolation-table>
   </qti-outcome-declaration>
   <qti-outcome-declaration identifier="KIND" cardinality="single" base-type="identifier">
@@ -27,31 +16,43 @@
       <qti-match-table-entry source-value="2" target-value="float"/>
     </qti-match-table>
   </qti-outcome-declaration>
-  <qti-outcome-declaration identifier="KIND_UNMATCHED" cardinality="single" base-type="identifier">
-    <qti-match-table default-value="none">
-      <qti-match-table-entry source-value="1" target-value="integer"/>
-      <qti-match-table-entry source-value="2" target-value="float"/>
-    </qti-match-table>
+  <qti-outcome-declaration identifier="POINTS" cardinality="single" base-type="float">
+    <qti-default-value><qti-value>99</qti-value></qti-default-value>
+    <qti-interpolation-table>
+      <qti-interpolation-table-entry source-value="5" target-value="1"/>
+    </qti-interpolation-table>
   </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="ABOVE_BOUNDARY" cardinality="single" base-type="identifier"/>
+  <qti-outcome-declaration identifier="AT_BOUNDARY_LEFT_OUT" cardinality="single" base-type="identifier"/>
+  <qti-outcome-declaration identifier="FIRST_REACHED" cardinality="single" base-type="identifier"/>
+  <qti-outcome-declaration identifier="AT_BOUNDARY" cardinality="single" base-type="identifier"/>
+  <qti-outcome-declaration identifier="SECONDS" cardinality="single" base-type="identifier"/>
+  <qti-outcome-declaration identifier="BELOW" cardinality="single" base-type="identifier"/>
+  <qti-outcome-declaration identifier="OF_NULL" cardinality="single" base-type="identifier"/>
+  <qti-outcome-declaration identifier="MATCHED" cardinality="single" base-type="identifier"/>
+  <qti-outcome-declaration identifier="UNMATCHED" cardinality="single" base-type="identifier"/>
   <qti-item-body>
-    <p>Choice 1 names whole numbers and choice 2 decimal numbers. The number 2.5 is of choice
-      <qti-text-entry-interaction response-identifier="RESPONSE"/>.</p>
+    <p><qti-text-entry-interaction response-identifier="RESPONSE"/></p>
   </qti-item-body>
   <qti-response-processing>
-    <qti-lookup-outcome-value identifier="GRADE_ABOVE">
-      <qti-base-value base-type="float">9.5</qti-base-value>
-    </qti-lookup-outcome-value>
-    <qti-lookup-outcome-value identifier="GRADE_AT_BOUNDARY">
-      <qti-base-value base-type="float">9</qti-base-value>
-    </qti-lookup-outcome-value>
-    <qti-lookup-outcome-value identifier="GRADE_BELOW">
-      <qti-base-value base-type="integer">4</qti-base-value>
-    </qti-lookup-outcome-value>
-    <qti-lookup-outcome-value identifier="KIND">
-      <qti-variable identifier="RESPONSE"/>
-    </qti-lookup-outcome-value>
-    <qti-lookup-outcome-value identifier="KIND_UNMATCHED">
-      <qti-base-value base-type="integer">3</qti-base-value>
-    </qti-lookup-outcome-value>
+    <qti-lookup-outcome-value identifier="GRADE"><qti-base-value base-type="float">9.5</qti-base-value></qti-lookup-outcome-value>
+    <qti-set-outcome-value identifier="ABOVE_BOUNDARY"><qti-variable identifier="GRADE"/></qti-set-outcome-value>
+    <qti-lookup-outcome-value identifier="GRADE"><qti-base-value base-type="float">9</qti-base-value></qti-lookup-outcome-value>
+    <qti-set-outcome-value identifier="AT_BOUNDARY_LEFT_OUT"><qti-variable identifier="GRADE"/></qti-set-outcome-value>
+    <qti-lookup-outcome-value identifier="GRADE"><qti-base-value base-type="float">8.5</qti-base-value></qti-lookup-outcome-value>
+    <qti-set-outcome-value identifier="FIRST_REACHED"><qti-variable identifier="GRADE"/></qti-set-outcome-value>
+    <qti-lookup-outcome-value identifier="GRADE"><qti-base-value base-type="integer">5</qti-base-value></qti-lookup-outcome-value>
+    <qti-set-outcome-value identifier="AT_BOUNDARY"><qti-variable identifier="GRADE"/></qti-set-outcome-value>
+    <qti-lookup-outcome-value identifier="GRADE"><qti-base-value base-type="duration">6.5</qti-base-value></qti-lookup-outcome-value>
+    <qti-set-outcome-value identifier="SECONDS"><qti-variable identifier="GRADE"/></qti-set-outcome-value>
+    <qti-lookup-outcome-value identifier="GRADE"><qti-base-value base-type="integer">4</qti-base-value></qti-lookup-outcome-value>
+    <qti-set-outcome-value identifier="BELOW"><qti-variable identifier="GRADE"/></qti-set-outcome-value>
+    <qti-lookup-outcome-value identifier="GRADE"><qti-null/></qti-lookup-outcome-value>
+    <qti-set-outcome-value identifier="OF_NULL"><qti-variable identifier="GRADE"/></qti-set-outcome-value>
+    <qti-lookup-outcome-value identifier="KIND"><qti-variable identifier="RESPONSE"/></qti-lookup-outcome-value>
+    <qti-set-outcome-value identifier="MATCHED"><qti-variable identifier="KIND"/></qti-set-outcome-value>
+    <qti-lookup-outcome-value identifier="KIND"><qti-base-value base-type="integer">3</qti-base-value></qti-lookup-outcome-value>
+    <qti-set-outcome-value identifier="UNMATCHED"><qti-variable identifier="KIND"/></qti-set-outcome-value>
+    <qti-lookup-outcome-value identifier="POINTS"><qti-base-value base-type="integer">4</qti-base-value></qti-lookup-outcome-value>
   </qti-response-processing>
 </qti-assessment-item>

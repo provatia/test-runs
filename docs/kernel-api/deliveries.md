@@ -64,7 +64,7 @@ Creation accepts an idempotency key, and is refused when:
 |---|---|---|
 | The tenant has no such test | `invalid_request` | `/test` |
 | The test has no such version | `invalid_request` | `/test_version` |
-| The test version, or an item version it pins, uses `qti-custom-interaction` or `qti-custom-operator`, whose behaviour QTI leaves to a vendor | `content_not_deliverable` | Each use in `errors`: the path of its document within the root in `file`, its place in `line` and `column`, and in `detail` the QTI identifier of the test or item and the element |
+| The test version, or a section or item version it pins, holds an element whose behaviour a vendor defines, one of its [`vendor_extensions`](content.md#descriptions) | `content_not_deliverable` | Each use in `errors`: the path of its document within the root in `file`, its place in `line` and `column`, and in `detail` the QTI identifier of the test, section, or item and the element |
 | The test version holds a `pattern-mask`, or a `pattern` of `qti-pattern-match`, beyond the bounds the QTI runtime compiles: longer than 1,024 characters, of more than 1,000 characters and classes once its repetitions are unrolled, or needing an automaton of more than 1 MiB, or 4 MiB for the patterns of one item together | `content_not_deliverable` | The test, the item reference, and the pattern, in `detail` |
 | The test presents no item: its sections reference none | `content_not_deliverable` | The test, in `detail` |
 

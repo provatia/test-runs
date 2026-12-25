@@ -328,7 +328,7 @@ mod tests {
         )];
         for (element, attributes) in cases {
             let processing = format!(
-                "  <qti-outcome-processing><qti-set-outcome-value identifier=\"SCORE\"><qti-sum><{element}{attributes} {}{attributes}/></qti-sum></qti-set-outcome-value></qti-outcome-processing>",
+                "  <qti-outcome-processing><qti-set-outcome-value identifier=\"SCORE\"><qti-sum><qti-base-value base-type=\"float\">0</qti-base-value><{element}{attributes} {}{attributes}/></qti-sum></qti-set-outcome-value></qti-outcome-processing>",
                 subset.replace('X', element)
             );
             let sections = "    <qti-assessment-section-ref identifier=\"R\" href=\"r.xml\"/>";
@@ -378,12 +378,45 @@ mod tests {
         );
     }
 
+    /// In the rubric blocks of a test and of its sections, in its feedback,
+    /// and in the cards of their catalogs.
     #[test]
-    fn a_printed_variable_in_a_rubric_block_names_a_variable_of_the_test() {
-        let sections = "    <qti-assessment-section identifier=\"S\" title=\"s\" visible=\"true\">\n      <qti-rubric-block view=\"candidate\"><qti-content-body><p><qti-printed-variable identifier=\"RANK\"/><qti-printed-variable identifier=\"SCORE\"/></p></qti-content-body></qti-rubric-block>\n      <qti-assessment-item-ref identifier=\"I\" href=\"a.xml\"/>\n    </qti-assessment-section>";
+    fn the_content_of_a_test_names_the_variables_of_the_test() {
+        let names = "<p><qti-printed-variable identifier=\"RANK\"/><qti-printed-variable identifier=\"SCORE\"/></p>\n<p><qti-feedback-inline outcome-identifier=\"SCORE\" identifier=\"A\">a</qti-feedback-inline></p>\n<p><qti-template-inline template-identifier=\"UNIT\" identifier=\"A\">b</qti-template-inline></p>";
+        // On its second line and on its fifth, `names`.
+        let content = |catalog: &str| {
+            format!(
+                "<qti-content-body>\n{names}</qti-content-body><qti-catalog-info><qti-catalog id=\"{catalog}\"><qti-card support=\"spoken\"><qti-html-content>\n{names}</qti-html-content></qti-card></qti-catalog></qti-catalog-info>"
+            )
+        };
+        let outcomes = format!(
+            "{SCORE}<qti-outcome-declaration identifier=\"GRADE\" cardinality=\"single\" base-type=\"identifier\"/><qti-rubric-block view=\"candidate\">{}</qti-rubric-block>",
+            content("A")
+        );
+        let sections = format!(
+            "<qti-assessment-section identifier=\"S\" title=\"s\" visible=\"true\"><qti-rubric-block view=\"candidate\">{}</qti-rubric-block></qti-assessment-section>",
+            content("B")
+        );
+        let feedback = format!(
+            "<qti-test-feedback access=\"atEnd\" outcome-identifier=\"GRADE\" show-hide=\"show\" identifier=\"A\">{}</qti-test-feedback>",
+            content("C")
+        );
+        let expected: Vec<String> = [3, 6, 11, 14, 19, 22]
+            .into_iter()
+            .flat_map(|line| {
+                [
+                    format!("{line}:4: qti-printed-variable names RANK, which the test does not declare"),
+                    format!("{}:4: qti-feedback-inline names SCORE, an outcome variable of another type; it must name an outcome variable of base type identifier and single or multiple cardinality", line + 1),
+                    format!("{}:4: qti-template-inline names UNIT, which the test does not declare", line + 2),
+                ]
+            })
+            .collect();
         assert_eq!(
-            diagnostics(AssessmentTest::read, &test_document(SCORE, sections, "")),
-            ["5:63: qti-printed-variable names RANK, which the test does not declare"]
+            diagnostics(
+                AssessmentTest::read,
+                &test_document(&outcomes, &sections, &feedback)
+            ),
+            expected
         );
     }
 
@@ -458,9 +491,9 @@ mod tests {
     #[test]
     fn a_test_writes_no_area_in_percentages() {
         let sections = "    <qti-assessment-section identifier=\"S\" title=\"s\" visible=\"true\">\n      <qti-assessment-item-ref identifier=\"I\" href=\"a.xml\"/>\n    </qti-assessment-section>";
-        let processing = "  <qti-outcome-processing><qti-outcome-condition><qti-outcome-if><qti-inside shape=\"circle\" coords=\"50%,50%,10\"><qti-variable identifier=\"I.RESPONSE\"/></qti-inside><qti-set-outcome-value identifier=\"SCORE\"><qti-map-response-point identifier=\"I.RESPONSE\"/></qti-set-outcome-value></qti-outcome-if></qti-outcome-condition><qti-outcome-condition><qti-outcome-if><qti-inside shape=\"default\" coords=\"0%,0%,100%,100%\"><qti-variable identifier=\"I.RESPONSE\"/></qti-inside><qti-set-outcome-value identifier=\"SCORE\"><qti-base-value base-type=\"float\">0</qti-base-value></qti-set-outcome-value></qti-outcome-if></qti-outcome-condition></qti-outcome-processing>";
+        let processing = "  <qti-outcome-processing><qti-outcome-condition><qti-outcome-if><qti-inside shape=\"circle\" coords=\"50%,50%,10\"><qti-variable identifier=\"I.RESPONSE\"/></qti-inside><qti-set-outcome-value identifier=\"SCORE\"><qti-map-response-point identifier=\"I.RESPONSE\"/></qti-set-outcome-value></qti-outcome-if></qti-outcome-condition><qti-outcome-condition><qti-outcome-if><qti-inside shape=\"default\" coords=\"0%,0%,100%,100%\"><qti-variable identifier=\"I.RESPONSE\"/></qti-inside><qti-set-outcome-value identifier=\"SCORE\"><qti-map-response-point identifier=\"I.PIXELS\"/></qti-set-outcome-value></qti-outcome-if></qti-outcome-condition></qti-outcome-processing>";
         let item = item_declaring(
-            "<qti-response-declaration identifier=\"RESPONSE\" cardinality=\"single\" base-type=\"point\"><qti-area-mapping default-value=\"0\"><qti-area-map-entry shape=\"rect\" coords=\"0,0,50%,50%\" mapped-value=\"1\"/></qti-area-mapping></qti-response-declaration>",
+            "<qti-response-declaration identifier=\"RESPONSE\" cardinality=\"single\" base-type=\"point\"><qti-area-mapping default-value=\"0\"><qti-area-map-entry shape=\"rect\" coords=\"0,0,50%,50%\" mapped-value=\"1\"/></qti-area-mapping></qti-response-declaration><qti-response-declaration identifier=\"PIXELS\" cardinality=\"single\" base-type=\"point\"><qti-area-mapping default-value=\"0\"><qti-area-map-entry shape=\"rect\" coords=\"0,0,50,50\" mapped-value=\"1\"/><qti-area-map-entry shape=\"default\" coords=\"0%,0%,100%,100%\" mapped-value=\"0\"/></qti-area-mapping></qti-response-declaration>",
             false,
         );
         assert_eq!(

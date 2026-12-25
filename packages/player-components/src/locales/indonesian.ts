@@ -90,6 +90,8 @@ export const INDONESIAN: Locale = {
         "Sedang dijeda. Jawaban Anda aman, dan Anda bisa melanjutkan di sini begitu jeda selesai.",
     },
     item: {
+      timeCounts:
+        "Waktu yang Anda pakai untuk soal ini ikut menentukan nilainya.",
       unloaded:
         "Sebagian soal ini tidak bisa ditampilkan. Periksa jaringan Anda, lalu coba lagi. Jika tetap begitu, lanjutkan saja, dan beri tahu pemberi tes.",
       retry: "Coba lagi",

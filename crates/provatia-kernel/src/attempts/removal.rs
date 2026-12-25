@@ -1,13 +1,12 @@
 //! Removing attempts whose removal a client asked for: the objects under
 //! each in the object store, and then every row they have, in one
-//! transaction of their tenant, each table's rows deleted by the module that
-//! owns the table. No request retrieves an attempt from the moment its
-//! removal is asked for, so its rows are removed at the pace of the bulk job
-//! that removes it.
+//! transaction of their tenant. No request retrieves an attempt from the
+//! moment its removal is asked for, so its rows are removed at the pace of
+//! the bulk job that removes it.
 
 use uuid::Uuid;
 
-use super::{candidate_session_tokens, deadlines, files, plan, result, session, stages, trail};
+use super::{candidate_session_tokens, deadlines, result};
 use crate::api::idempotency;
 use crate::cat_engines::calls;
 use crate::database::Transaction;
@@ -17,7 +16,7 @@ use crate::id::{AttemptId, DeliveryId};
 #[derive(Debug, sqlx::FromRow)]
 pub(crate) struct RemovedAttempt {
     /// The attempt.
-    #[sqlx(rename = "attempt_id", try_from = "Uuid")]
+    #[sqlx(rename = "attempt_id")]
     pub(crate) id: AttemptId,
     /// Whether an upload to it was begun, so that the object store may hold
     /// objects under it.
@@ -27,11 +26,10 @@ pub(crate) struct RemovedAttempt {
 /// Deletes every row of `attempts`, of one tenant, whose removal was asked
 /// for and under which the object store holds nothing any more, or whose
 /// tenant is being deleted: their records, which it locks first, in order of
-/// identifier, their files, item sessions, plans, trails, deadlines, calls to
-/// CAT engines, engine sessions, results, candidate session tokens, and the
-/// idempotency keys of the requests that started them or acted on them, whose
-/// fingerprints may be derived from their PNP documents. Attempts already
-/// deleted are passed.
+/// identifier, and what refers to them, with the idempotency keys of the
+/// requests that started them or acted on them, whose fingerprints may be
+/// derived from their PNP documents. Attempts already deleted are passed
+/// over.
 pub(crate) async fn delete(
     transaction: &mut Transaction,
     attempts: &[AttemptId],
@@ -41,17 +39,25 @@ pub(crate) async fn delete(
         .bind(&ids)
         .execute(&mut **transaction)
         .await?;
-    files::delete(transaction, attempts).await?;
-    session::delete(transaction, attempts).await?;
-    plan::delete(transaction, attempts).await?;
-    trail::delete(transaction, attempts).await?;
     deadlines::delete(transaction, attempts).await?;
     calls::delete_stage_calls(transaction, attempts).await?;
-    stages::delete(transaction, attempts).await?;
     result::delete(transaction, attempts).await?;
     candidate_session_tokens::delete(transaction, attempts).await?;
     idempotency::delete(transaction, &ids).await?;
-    super::delete(transaction, attempts).await
+    for statement in [
+        "DELETE FROM candidate_files WHERE attempt_id = ANY ($1)",
+        "DELETE FROM item_sessions WHERE attempt_id = ANY ($1)",
+        "DELETE FROM attempt_plans WHERE attempt_id = ANY ($1)",
+        "DELETE FROM attempt_trail WHERE attempt_id = ANY ($1)",
+        "DELETE FROM attempt_engine_sessions WHERE attempt_id = ANY ($1)",
+        "DELETE FROM attempts WHERE attempt_id = ANY ($1)",
+    ] {
+        sqlx::query(statement)
+            .bind(attempts)
+            .execute(&mut **transaction)
+            .await?;
+    }
+    Ok(())
 }
 
 /// The first attempts, at most `most`, whose removal is the bulk job `job`,
@@ -85,7 +91,7 @@ pub(crate) async fn list_by_delivery(
         "SELECT attempt_id, uploaded FROM attempts WHERE delivery_id = $1 AND attempt_id > $2
          ORDER BY attempt_id LIMIT $3",
     )
-    .bind(delivery.uuid())
+    .bind(delivery)
     .bind(first_after(after))
     .bind(i64::try_from(most).unwrap_or(i64::MAX))
     .fetch_all(&mut **transaction)

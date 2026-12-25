@@ -15,49 +15,22 @@
   ],
   "interpretations": ["INT-001"],
   "scenarios": ["qti/item-processing#Template supplied by its package"],
-  "subject": {
-    "item": "item.xml"
-  },
-  "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1
-  },
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
   "steps": [
-    {
-      "at": "2026-01-05T09:00:05Z",
-      "input": {
-        "type": "begin"
-      }
-    },
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
     {
       "at": "2026-01-05T09:00:10Z",
       "input": {
         "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "ChoiceB"
-            }
-          }
-        }
+        "responses": { "RESPONSE": { "base": { "string": "Mars" } } }
       }
     },
     {
       "at": "2026-01-05T09:00:15Z",
-      "input": {
-        "type": "submit"
-      },
+      "input": { "type": "submit" },
       "expect": {
-        "item": {
-          "state": "closed",
-          "variables": {
-            "SCORE": {
-              "base": {
-                "float": 0.5
-              }
-            }
-          }
-        }
+        "item": { "variables": { "SCORE": { "base": { "float": 0.5 } } } }
       }
     }
   ]

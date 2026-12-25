@@ -5,71 +5,28 @@
   <qti-response-declaration identifier="CHOICE" cardinality="single" base-type="identifier"/>
   <qti-response-declaration identifier="HOTTEXT" cardinality="single" base-type="identifier"/>
   <qti-response-declaration identifier="INLINE" cardinality="single" base-type="identifier"/>
+  <qti-response-declaration identifier="HOTSPOT" cardinality="single" base-type="identifier"/>
   <qti-response-declaration identifier="GAPS" cardinality="multiple" base-type="directedPair"/>
   <qti-response-declaration identifier="GRAPHIC_GAPS" cardinality="multiple" base-type="directedPair"/>
-  <qti-response-declaration identifier="HOTSPOT" cardinality="single" base-type="identifier"/>
   <qti-response-declaration identifier="ASSOCIATE" cardinality="multiple" base-type="pair"/>
-  <qti-template-declaration identifier="MODE" cardinality="single" base-type="integer"/>
-  <qti-template-declaration identifier="HIDDEN" cardinality="multiple" base-type="identifier"/>
-  <qti-template-processing>
-    <qti-set-template-value identifier="MODE">
-      <qti-base-value base-type="integer">2</qti-base-value>
-    </qti-set-template-value>
-    <qti-template-condition>
-      <qti-template-if>
-        <qti-match>
-          <qti-variable identifier="MODE"/>
-          <qti-base-value base-type="integer">1</qti-base-value>
-        </qti-match>
-        <qti-set-template-value identifier="HIDDEN">
-          <qti-multiple>
-            <qti-base-value base-type="identifier">Mercury</qti-base-value>
-          </qti-multiple>
-        </qti-set-template-value>
-      </qti-template-if>
-      <qti-template-else-if>
-        <qti-match>
-          <qti-variable identifier="MODE"/>
-          <qti-base-value base-type="integer">2</qti-base-value>
-        </qti-match>
-        <qti-set-template-value identifier="HIDDEN">
-          <qti-multiple>
-            <qti-base-value base-type="identifier">Pluto</qti-base-value>
-            <qti-base-value base-type="identifier">Comet</qti-base-value>
-            <qti-base-value base-type="identifier">Green</qti-base-value>
-            <qti-base-value base-type="identifier">Icy</qti-base-value>
-            <qti-base-value base-type="identifier">G2</qti-base-value>
-            <qti-base-value base-type="identifier">Ring</qti-base-value>
-            <qti-base-value base-type="identifier">Saturn</qti-base-value>
-            <qti-base-value base-type="identifier">Summit</qti-base-value>
-            <qti-base-value base-type="identifier">Edison</qti-base-value>
-          </qti-multiple>
-        </qti-set-template-value>
-      </qti-template-else-if>
-      <qti-template-else-if>
-        <qti-match>
-          <qti-variable identifier="MODE"/>
-          <qti-base-value base-type="integer">2</qti-base-value>
-        </qti-match>
-        <qti-set-template-value identifier="HIDDEN">
-          <qti-multiple>
-            <qti-base-value base-type="identifier">Venus</qti-base-value>
-          </qti-multiple>
-        </qti-set-template-value>
-      </qti-template-else-if>
-      <qti-template-else>
-        <qti-set-template-value identifier="HIDDEN">
-          <qti-multiple>
-            <qti-base-value base-type="identifier">Mercury</qti-base-value>
-          </qti-multiple>
-        </qti-set-template-value>
-      </qti-template-else>
-    </qti-template-condition>
-  </qti-template-processing>
+  <qti-template-declaration identifier="HIDDEN" cardinality="multiple" base-type="identifier">
+    <qti-default-value>
+      <qti-value>Pluto</qti-value>
+      <qti-value>Comet</qti-value>
+      <qti-value>Green</qti-value>
+      <qti-value>Icy</qti-value>
+      <qti-value>G2</qti-value>
+      <qti-value>Ring</qti-value>
+      <qti-value>Saturn</qti-value>
+      <qti-value>Summit</qti-value>
+    </qti-default-value>
+  </qti-template-declaration>
+  <qti-template-declaration identifier="ONE" cardinality="single" base-type="identifier">
+    <qti-default-value><qti-value>Edison</qti-value></qti-default-value>
+  </qti-template-declaration>
   <qti-item-body>
     <qti-choice-interaction response-identifier="CHOICE" max-choices="1">
       <qti-prompt>Which planet is nearest the Sun?</qti-prompt>
-      <qti-simple-choice identifier="Mercury">Mercury</qti-simple-choice>
       <qti-simple-choice id="venus" identifier="Venus" template-identifier="HIDDEN" show-hide="show">Venus</qti-simple-choice>
       <qti-simple-choice id="pluto" identifier="Pluto" template-identifier="HIDDEN" show-hide="hide">Pluto</qti-simple-choice>
       <qti-simple-choice id="mars" identifier="Mars" template-identifier="HIDDEN" show-hide="hide">Mars</qti-simple-choice>
@@ -83,7 +40,6 @@
     <p>Mars is known as the
       <qti-inline-choice-interaction response-identifier="INLINE">
         <qti-inline-choice identifier="Red">red</qti-inline-choice>
-        <qti-inline-choice identifier="Blue">blue</qti-inline-choice>
         <qti-inline-choice identifier="Green" template-identifier="HIDDEN" show-hide="hide">green</qti-inline-choice>
       </qti-inline-choice-interaction> planet.</p>
     <qti-gap-match-interaction response-identifier="GAPS" max-associations="2">
@@ -95,12 +51,8 @@
     <qti-graphic-gap-match-interaction response-identifier="GRAPHIC_GAPS" max-associations="2">
       <qti-prompt>Place the moon beside its planet.</qti-prompt>
       <img src="planets.png" width="400" height="200" alt="Earth and Saturn side by side"/>
-      <qti-gap-img identifier="Moon" match-max="1">
-        <img src="moon.png" width="20" height="20" alt="A moon"/>
-      </qti-gap-img>
-      <qti-gap-img identifier="Ring" match-max="1" template-identifier="HIDDEN" show-hide="hide">
-        <img src="ring.png" width="40" height="20" alt="A ring"/>
-      </qti-gap-img>
+      <qti-gap-img identifier="Moon" match-max="1"><img src="moon.png" width="20" height="20" alt="A moon"/></qti-gap-img>
+      <qti-gap-img identifier="Ring" match-max="1" template-identifier="HIDDEN" show-hide="hide"><img src="ring.png" width="40" height="20" alt="A ring"/></qti-gap-img>
       <qti-associable-hotspot identifier="Earth" match-max="1" shape="circle" coords="100,100,60"/>
       <qti-associable-hotspot identifier="Saturn" match-max="1" shape="circle" coords="300,100,80" template-identifier="HIDDEN" show-hide="hide"/>
     </qti-graphic-gap-match-interaction>
@@ -114,7 +66,7 @@
       <qti-prompt>Pair the inventor with the invention.</qti-prompt>
       <qti-simple-associable-choice identifier="Bell" match-max="1">Alexander Graham Bell</qti-simple-associable-choice>
       <qti-simple-associable-choice identifier="Telephone" match-max="1">Telephone</qti-simple-associable-choice>
-      <qti-simple-associable-choice identifier="Edison" match-max="1" template-identifier="HIDDEN" show-hide="hide">Thomas Edison</qti-simple-associable-choice>
+      <qti-simple-associable-choice identifier="Edison" match-max="1" template-identifier="ONE" show-hide="hide">Thomas Edison</qti-simple-associable-choice>
     </qti-associate-interaction>
   </qti-item-body>
 </qti-assessment-item>

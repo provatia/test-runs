@@ -299,6 +299,7 @@ Each `constraint` is named for the QTI 3 attribute that declares it, and a later
 | 404 | `not_found` | No endpoint or resource at the path, or an identifier of another type, whose expected type `detail` states |
 | 405 | `method_not_allowed` | No endpoint at the path takes the method; `Allow` names those that one takes |
 | 409 | `tenant_deleting` | The tenant is [being deleted](operator.md#suspending-and-reinstating-a-tenant), so it is neither suspended nor reinstated, and its use is not read |
+| 409 | `another_starts_attempts` | Another API credential of the tenant, which `detail` names, [starts attempts](operator.md#issuing-an-api-credential) already |
 | 409 | `path_in_use` | The path of the root already holds another content object or an asset |
 | 409 | `qti_identifier_in_use` | Content of the same kind already has the QTI identifier |
 | 409 | `content_in_use` | A delivery or a test version references a version of the content to delete, which `referenced_by` lists, or a delivery whose removal is in progress does |
@@ -329,7 +330,7 @@ Each `constraint` is named for the QTI 3 attribute that declares it, and a later
 | 415 | `unsupported_media_type` | The body is not in the media type the endpoint takes |
 | 422 | `invalid_request` | Request fields are missing or invalid; `errors` names each |
 | 422 | `invalid_content` | The submitted document does not validate; `errors` lists each diagnostic |
-| 422 | `content_not_deliverable` | The test version uses a feature the kernel does not deliver, which `detail` names; `errors` lists each use of `qti-custom-interaction` and `qti-custom-operator` |
+| 422 | `content_not_deliverable` | The test version uses a feature the kernel does not deliver, which `detail` names; `errors` lists each element whose behaviour a vendor defines |
 | 422 | `cat_engine_refused` | A CAT engine or its token endpoint is at an address the kernel does not call: one without `https`, or an internal one |
 | 422 | `item_pool_mismatch` | The item pool a CAT engine reports for an adaptive section differs from the items the section references; `errors` names each item |
 | 422 | `invalid_response` | A response is not a value the item accepts, or breaks a constraint of its interaction; `errors` names each response, once for each constraint it breaks; or the responses of the attempt would take more than [4 MiB](candidate.md) together |

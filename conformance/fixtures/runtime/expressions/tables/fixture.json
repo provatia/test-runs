@@ -1,20 +1,11 @@
 {
-  "title": "An interpolation table, with a boundary it excludes and a default, and a match table, with a default, give the outcome values they look up",
+  "title": "An interpolation table gives the value of its first entry that the source reaches, though a later one is nearer, and takes a duration by its seconds; a match table that of the entry equal to the source; and either gives its default for a source without an entry and for NULL, or NULL where it names none",
   "features": ["I-9a"],
   "sources": [
-    {
-      "document": "QTI 3 Conformance Certification Guide",
-      "section": "A.3 QTI 3.0 Items, I-9a Response Processing: Full"
-    },
     {
       "document": "QTI 3.0.1 information model",
       "section": "5.87 LookupOutcomeValue Class Description",
       "quote": "The lookupOutcomeValue rule sets the value of an outcome variable to the value obtained by looking up the value of the associated expression in the lookupTable associated with the outcome's declaration."
-    },
-    {
-      "document": "QTI 3.0.1 information model",
-      "section": "5.87.1 \"identifier\" Characteristic Description",
-      "quote": "The identifier of the outcome variable to be set."
     },
     {
       "document": "QTI 3.0.1 information model",
@@ -23,23 +14,13 @@
     },
     {
       "document": "QTI 3.0.1 information model",
-      "section": "5.78.1 \"default-value\" Characteristic Description",
-      "quote": "The default outcome value to be used when no matching tabel entry is found. If omitted, the NULL value is used."
-    },
-    {
-      "document": "QTI 3.0.1 information model",
-      "section": "7.18.1 \"source-value\" Characteristic Description",
-      "quote": "The lower bound for the source value to match this entry."
-    },
-    {
-      "document": "QTI 3.0.1 information model",
       "section": "7.18.2 \"include-boundary\" Characteristic Description",
-      "quote": "Determines if an exact match of source-value matches this entry. If 'true', the default, then an exact match of the value is considered a match of this entry."
+      "quote": "If 'true', the default, then an exact match of the value is considered a match of this entry."
     },
     {
       "document": "QTI 3.0.1 information model",
-      "section": "7.18.3 \"target-value\" Characteristic Description",
-      "quote": "The target value that is used to set the outcome when a match is found."
+      "section": "5.78.1 \"default-value\" Characteristic Description",
+      "quote": "If omitted, the NULL value is used."
     },
     {
       "document": "QTI 3.0.1 information model",
@@ -49,81 +30,37 @@
     {
       "document": "QTI 3.0.1 information model",
       "section": "5.90.1 \"default-value\" Characteristic Description",
-      "quote": "The default outcome value to be used when no matching table entry is found. If omitted, the NULL value is used."
-    },
-    {
-      "document": "QTI 3.0.1 information model",
-      "section": "7.23.1 \"source-value\" Characteristic Description",
-      "quote": "The lower bound for the source value to match this entry."
-    },
-    {
-      "document": "QTI 3.0.1 information model",
-      "section": "7.23.2 \"target-value\" Characteristic Description",
-      "quote": "The target value that is used to set the outcome when a match is found."
+      "quote": "The default outcome value to be used when no matching table entry is found."
     }
   ],
-  "interpretations": ["INT-019"],
-  "subject": {
-    "item": "item.xml"
-  },
-  "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1
-  },
+  "interpretations": ["INT-019", "INT-135"],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
   "steps": [
-    {
-      "at": "2026-01-05T09:00:05Z",
-      "input": {
-        "type": "begin"
-      }
-    },
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
     {
       "at": "2026-01-05T09:00:10Z",
       "input": {
         "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "integer": 2
-            }
-          }
-        }
+        "responses": { "RESPONSE": { "base": { "integer": 2 } } }
       }
     },
     {
-      "at": "2026-01-05T09:00:35Z",
-      "input": {
-        "type": "submit"
-      },
+      "at": "2026-01-05T09:00:15Z",
+      "input": { "type": "submit" },
       "expect": {
         "item": {
-          "state": "closed",
           "variables": {
-            "GRADE_ABOVE": {
-              "base": {
-                "identifier": "A"
-              }
-            },
-            "GRADE_AT_BOUNDARY": {
-              "base": {
-                "identifier": "C"
-              }
-            },
-            "GRADE_BELOW": {
-              "base": {
-                "identifier": "F"
-              }
-            },
-            "KIND": {
-              "base": {
-                "identifier": "float"
-              }
-            },
-            "KIND_UNMATCHED": {
-              "base": {
-                "identifier": "none"
-              }
-            }
+            "ABOVE_BOUNDARY": { "base": { "identifier": "A" } },
+            "AT_BOUNDARY_LEFT_OUT": { "base": { "identifier": "C" } },
+            "FIRST_REACHED": { "base": { "identifier": "C" } },
+            "AT_BOUNDARY": { "base": { "identifier": "C" } },
+            "SECONDS": { "base": { "identifier": "C" } },
+            "BELOW": { "base": { "identifier": "F" } },
+            "OF_NULL": { "base": { "identifier": "F" } },
+            "MATCHED": { "base": { "identifier": "float" } },
+            "UNMATCHED": { "base": { "identifier": "none" } },
+            "POINTS": { "base": null }
           }
         }
       }

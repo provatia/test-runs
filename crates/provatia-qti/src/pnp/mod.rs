@@ -40,7 +40,8 @@ use std::fmt;
 
 use crate::diagnostics::DocumentError;
 use crate::element::read::{self, Attributes, Children, Read, Reporter};
-use crate::element::write::{self, WriteXml, Writer, WrittenAttributes};
+use crate::element::write::{WriteXml, Writer, WrittenAttributes};
+use crate::element::{ChildField, ElementType, element};
 use crate::extension::ExtensionElement;
 use crate::simple_types::FromText;
 use crate::xml::{self, Element, Name};
@@ -102,7 +103,7 @@ impl PnpDocument {
             &xml::parse(text)?,
             NAMESPACE,
             "access-for-all-pnp",
-            Self::read_element,
+            ElementType::read,
             // Every rule of the profile is checked while reading.
             |_, _, _| {},
         )
@@ -164,39 +165,9 @@ impl PnpDocument {
     pub fn to_xml(&self) -> String {
         Writer::document_in(NAMESPACE, SCHEMA_LOCATION, |writer| self.write(writer))
     }
-
-    pub(crate) fn read_element(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        Attributes::new(element).finish(reporter);
-        let children = Children::new(reporter, element);
-        let content = unordered(
-            reporter,
-            element,
-            children,
-            &["hazard-avoidance", "language-of-interface"],
-            &[],
-            |reporter, child| {
-                if is_extension(&child.name) {
-                    return Some(Ok(PnpEntry::Extension(ExtensionElement::from_tree(child))));
-                }
-                let local = pnp_local(&child.name)?;
-                match SetKind::from_token(local) {
-                    Some(kind) => Some(SupportSet::read(reporter, child, kind).map(PnpEntry::Set)),
-                    None => Support::read(reporter, child, local)
-                        .map(|support| support.map(PnpEntry::Support)),
-                }
-            },
-        );
-        Ok(Self { content: content? })
-    }
 }
 
-impl WriteXml for PnpDocument {
-    fn write(&self, writer: &mut Writer) {
-        writer.elements("access-for-all-pnp", WrittenAttributes::new(), |writer| {
-            write::each(writer, &self.content);
-        });
-    }
-}
+element!(PnpDocument = "access-for-all-pnp" [] { content });
 
 /// A child of a PNP document.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -207,6 +178,23 @@ pub enum PnpEntry {
     Set(SupportSet),
     /// An element of another namespace.
     Extension(ExtensionElement),
+}
+
+impl ChildField for Vec<PnpEntry> {
+    fn read_from(reporter: &mut Reporter, children: &mut Children<'_>) -> Read<Self> {
+        let repeatable = &["hazard-avoidance", "language-of-interface"];
+        unordered(reporter, children, repeatable, &[], |reporter, child| {
+            if is_extension(&child.name) {
+                return Some(Ok(PnpEntry::Extension(ExtensionElement::from_tree(child))));
+            }
+            match SetKind::from_token(pnp_local(&child.name)?) {
+                Some(kind) => Some(SupportSet::read(reporter, child, kind).map(PnpEntry::Set)),
+                None => {
+                    Support::read(reporter, child).map(|support| support.map(PnpEntry::Support))
+                }
+            }
+        })
+    }
 }
 
 impl WriteXml for PnpEntry {
@@ -233,8 +221,8 @@ pub struct SupportSet {
 impl SupportSet {
     fn read(reporter: &mut Reporter, element: &Element, kind: SetKind) -> Read<Self> {
         Attributes::new(element).finish(reporter);
-        let children = Children::new(reporter, element);
-        let members = unordered(reporter, element, children, &[], &[], |reporter, child| {
+        let children = &mut Children::new(reporter, element);
+        let members = unordered(reporter, children, &[], &[], |reporter, child| {
             if is_extension(&child.name) {
                 return Some(Ok(SetMember::Extension(ExtensionElement::from_tree(child))));
             }
@@ -296,18 +284,18 @@ fn is_extension(name: &Name) -> bool {
     read::is_outside(name, NAMESPACE)
 }
 
-/// Reads what remains of `children` as the unordered content of `parent`,
-/// each child with `read`, which returns `None` for a child the content
-/// model does not have. A child of the profile's namespace may occur once
-/// unless `repeatable` names it, and must occur when `required` names it.
+/// Reads what remains of `children` as unordered content, each child with
+/// `read`, which returns `None` for a child the content model does not have.
+/// A child of the profile's namespace may occur once unless `repeatable`
+/// names it, and must occur when `required` names it.
 fn unordered<'e, T>(
     reporter: &mut Reporter,
-    parent: &Element,
-    mut children: Children<'e>,
+    children: &mut Children<'e>,
     repeatable: &[&str],
     required: &[&str],
     mut read: impl FnMut(&mut Reporter, &'e Element) -> Option<Read<T>>,
 ) -> Read<Vec<T>> {
+    let parent = children.parent();
     let mut seen = HashSet::new();
     let mut entries = Vec::new();
     while let Some(child) = children.next_element() {
@@ -326,7 +314,6 @@ fn unordered<'e, T>(
         }
         entries.push(entry);
     }
-    children.finish(reporter);
     for local in required {
         if !seen.contains(local) {
             reporter.report(
@@ -338,42 +325,93 @@ fn unordered<'e, T>(
     read::all(entries)
 }
 
-/// Reads the value of an element with a simple type and a default, which
-/// is `None` when the element is empty: the default stands for it.
-fn defaulted<T: FromText>(reporter: &mut Reporter, element: &Element) -> Read<Option<T>> {
-    if element.content.is_empty() {
-        Attributes::new(element).finish(reporter);
-        return Ok(None);
+/// Binds an enum of the model, whose variants each hold one element of the
+/// profile, to the elements: `choice!(Font { Name(name) = "font-name" })`.
+/// The name between the parentheses stands for the [`SettingValue`] that the
+/// variant holds; the element of a variant without them is empty.
+macro_rules! choice {
+    ($type:ident { $($variant:ident $(($held:ident))? = $name:literal,)+ }) => {
+        impl $type {
+            /// Reads `element`, if it is one of them.
+            fn read(
+                reporter: &mut $crate::element::read::Reporter,
+                element: &$crate::xml::Element,
+            ) -> Option<$crate::element::read::Read<Self>> {
+                Some(match $crate::pnp::pnp_local(&element.name)? {
+                    $($name => $crate::pnp::choice!(
+                        @read reporter, element, $type::$variant $(, $held)?
+                    ),)+
+                    _ => return None,
+                })
+            }
+        }
+
+        impl $crate::element::write::WriteXml for $type {
+            fn write(&self, writer: &mut $crate::element::write::Writer) {
+                match self {
+                    $($type::$variant $(($held))? => {
+                        $crate::pnp::choice!(@write writer, $name $(, $held)?);
+                    })+
+                }
+            }
+        }
+    };
+
+    (@read $reporter:ident, $element:ident, $variant:expr, $held:ident) => {
+        $crate::pnp::SettingValue::read($reporter, $element).map($variant)
+    };
+    (@read $reporter:ident, $element:ident, $variant:expr) => {{
+        $crate::pnp::empty($reporter, $element);
+        Ok($variant)
+    }};
+    (@write $writer:ident, $name:literal, $held:ident) => {
+        $crate::pnp::SettingValue::write_as($held, $writer, $name)
+    };
+    (@write $writer:ident, $name:literal) => {
+        $writer.empty($name, $crate::element::write::WrittenAttributes::new())
+    };
+}
+
+pub(crate) use choice;
+
+/// What the element of a setting holds: a value of a simple type; an
+/// `Option` of one that has a default in the profile, which is `None` when
+/// the element is empty; or what a type of its own states.
+trait SettingValue: Sized {
+    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self>;
+
+    fn write_as(&self, writer: &mut Writer, name: &str);
+}
+
+impl<V: FromText + fmt::Display> SettingValue for V {
+    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
+        read::simple_value(reporter, element)
     }
-    read::simple_value(reporter, element).map(Some)
+
+    fn write_as(&self, writer: &mut Writer, name: &str) {
+        writer.text_element(name, WrittenAttributes::new(), &self.to_string());
+    }
+}
+
+impl<V: FromText + fmt::Display> SettingValue for Option<V> {
+    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
+        if element.content.is_empty() {
+            Attributes::new(element).finish(reporter);
+            return Ok(None);
+        }
+        SettingValue::read(reporter, element).map(Some)
+    }
+
+    fn write_as(&self, writer: &mut Writer, name: &str) {
+        match self {
+            Some(value) => value.write_as(writer, name),
+            None => writer.empty(name, WrittenAttributes::new()),
+        }
+    }
 }
 
 /// Reads an element whose type admits neither attributes nor content.
 fn empty(reporter: &mut Reporter, element: &Element) {
     Attributes::new(element).finish(reporter);
-    empty_content(reporter, element);
-}
-
-/// Reports the content of an element whose type admits none, whitespace
-/// included, as XML Schema's empty content type does.
-fn empty_content(reporter: &mut Reporter, element: &Element) {
-    if !element.content.is_empty() {
-        reporter.report(
-            element.position,
-            format!("{} allows no content", element.qualified),
-        );
-    }
-}
-
-/// Writes an element with a simple type holding `value`.
-fn write_value(writer: &mut Writer, name: &str, value: &impl fmt::Display) {
-    writer.text_element(name, WrittenAttributes::new(), &value.to_string());
-}
-
-/// Writes an element with a simple type and a default, empty for `None`.
-fn write_defaulted(writer: &mut Writer, name: &str, value: Option<&impl fmt::Display>) {
-    match value {
-        Some(value) => write_value(writer, name, value),
-        None => writer.empty(name, WrittenAttributes::new()),
-    }
+    read::empty_content(reporter, element);
 }

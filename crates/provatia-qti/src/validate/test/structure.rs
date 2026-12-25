@@ -440,6 +440,7 @@ mod tests {
     use crate::validate::test::branch_rules::tests::branch_rule;
     use crate::validate::test::tests::{section_document, with_sections};
     use crate::validate::tests::test_document;
+    use crate::xml::MAX_DEPTH;
     use crate::{AssessmentSection, AssessmentTest};
 
     #[test]
@@ -586,6 +587,18 @@ mod tests {
                  sections, counted through the section documents the test includes"
             ]
         );
+    }
+
+    #[test]
+    fn sections_beside_one_another_do_not_count_as_nested() {
+        let sections: Vec<String> = (0..=MAX_DEPTH)
+            .map(|section| {
+                format!(
+                    "<qti-assessment-section identifier=\"S{section}\" title=\"s\" visible=\"true\"/>"
+                )
+            })
+            .collect();
+        AssessmentTest::read(&test_document("", &sections.concat(), "")).expect("the test reads");
     }
 
     #[test]

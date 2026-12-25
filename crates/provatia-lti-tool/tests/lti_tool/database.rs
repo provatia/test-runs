@@ -12,7 +12,7 @@ use sqlx::{AssertSqlSafe, PgPool};
 use crate::key_replacement::{replacing, run};
 
 /// The tables of the tool's schema.
-const TABLES: [&str; 14] = [
+const TABLES: [&str; 15] = [
     "registrations",
     "deployments",
     "signing_keys",
@@ -22,6 +22,7 @@ const TABLES: [&str; 14] = [
     "links",
     "attempts",
     "launch_starts",
+    "launch_choices",
     "event_positions",
     "pending_scores",
     "publication_holds",
@@ -285,6 +286,8 @@ const TWO_REGISTRATIONS: &str = "
     INSERT INTO launch_starts (registration_id, candidate, delivery_id, deployment_id, subject, launches)
         SELECT registration_id, 'candidate-a', 'delivery-1', 'deployment-1', 'learner-a', 1
         FROM registrations WHERE client_id = 'a';
+    INSERT INTO launch_choices (choice_id, registration_id, attempt_id, delivery_id, deployment_id, locale)
+        SELECT 'choice-a', registration_id, attempt_id, 'delivery-1', 'deployment-1', 'en' FROM attempts;
     INSERT INTO event_positions SELECT registration_id, '1' FROM registrations WHERE client_id = 'a';
     INSERT INTO pending_scores (registration_id, deployment_id, line_item, subject, attempt_id, occurred_at)
         SELECT registration_id, 'deployment-1', 'https://platform.example/lineitems/a', subject, attempt_id, now()

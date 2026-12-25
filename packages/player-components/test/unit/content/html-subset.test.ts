@@ -74,6 +74,26 @@ test("the control of a glossary entry inside content suppressed for screen reade
   expect(focusedElement()?.textContent).toBe("Definition of accurate");
 });
 
+test("the controls of a recording inside content suppressed for screen readers, a stimulus's body among it, keep their names", async () => {
+  const item = placeItem(
+    itemMarkup(
+      '<div data-qti-suppress-tts="screen-reader"><audio src="/orbit.wav" autoplay="true"/></div>',
+    ),
+  );
+  item.stimuli = [
+    {
+      identifier: "listening",
+      markup:
+        '<qti-assessment-stimulus xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="listening" title="Listening"><qti-stimulus-body data-qti-suppress-tts="all"><audio src="/orbit.wav" controls="true"/></qti-stimulus-body></qti-assessment-stimulus>',
+    },
+  ];
+  await item.updateComplete;
+  const sliders = (await accessibleNodes()).filter(
+    ({ role, name }) => role === "slider" && name === "Volume",
+  );
+  expect(sliders).toHaveLength(2);
+});
+
 test("elements of the HTML subset are rendered with the attributes the subset allows", async () => {
   const { body } = await renderBody(
     itemMarkup(
@@ -147,6 +167,21 @@ test("event handlers and styles of content are not carried over", async () => {
   );
   expect(shown(body)).toBe(
     '<p id="lead">Mars <img src="https://kernel.example/v1/assets/grant/root/mars.png" alt="Mars"></p>',
+  );
+});
+
+test("a comma in the name of an image of a srcset, or in the parentheses of its descriptor, ends no candidate", async () => {
+  const { body } = await renderBody(
+    itemMarkup(
+      '<picture><source srcset=" /v1/assets/grant/root/phobos,deimos.png 1x (a, b),/v1/assets/grant/root/mars.png,, /v1/assets/grant/root/mars@2x.png 2x "/><img src="/v1/assets/grant/root/mars.png" alt="Mars"/></picture>',
+    ),
+  );
+  expect(body.querySelector("source")?.getAttribute("srcset")).toBe(
+    [
+      "https://kernel.example/v1/assets/grant/root/phobos,deimos.png 1x (a, b)",
+      "https://kernel.example/v1/assets/grant/root/mars.png",
+      "https://kernel.example/v1/assets/grant/root/mars@2x.png 2x",
+    ].join(", "),
   );
 });
 

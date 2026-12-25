@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="feedback-in-the-body" title="Gas giants" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="identifier"/>
+  <qti-outcome-declaration identifier="CHOSEN" cardinality="multiple" base-type="identifier"/>
+  <qti-outcome-declaration identifier="RESULT" cardinality="single" base-type="identifier"/>
+  <qti-item-body>
+    <qti-choice-interaction response-identifier="RESPONSE" max-choices="0">
+      <qti-prompt>Which planets are gas giants?</qti-prompt>
+      <qti-simple-choice identifier="Jupiter">Jupiter</qti-simple-choice>
+      <qti-simple-choice identifier="Mars">Mars</qti-simple-choice>
+      <qti-simple-choice identifier="Saturn">Saturn</qti-simple-choice>
+    </qti-choice-interaction>
+    <qti-feedback-block id="jupiter-show" outcome-identifier="CHOSEN" identifier="Jupiter" show-hide="show">
+      <qti-content-body><p>Jupiter is a gas giant.</p></qti-content-body>
+    </qti-feedback-block>
+    <qti-feedback-block id="saturn-show" outcome-identifier="CHOSEN" identifier="Saturn" show-hide="show">
+      <qti-content-body><p>Saturn is a gas giant.</p></qti-content-body>
+    </qti-feedback-block>
+    <qti-feedback-block id="mars-hide" outcome-identifier="CHOSEN" identifier="Mars" show-hide="hide">
+      <qti-content-body><p>Mars is one to leave out.</p></qti-content-body>
+    </qti-feedback-block>
+    <qti-feedback-block id="saturn-hide" outcome-identifier="CHOSEN" identifier="Saturn" show-hide="hide">
+      <qti-content-body><p>Saturn is one to add.</p></qti-content-body>
+    </qti-feedback-block>
+    <p>
+      <qti-feedback-inline id="wrong-unset" outcome-identifier="RESULT" identifier="wrong">Not quite.</qti-feedback-inline>
+      <qti-feedback-inline id="right-unset" outcome-identifier="RESULT" identifier="right">Well done.</qti-feedback-inline>
+      <qti-feedback-inline id="wrong-hide" outcome-identifier="RESULT" identifier="wrong" show-hide="hide">Take your time.</qti-feedback-inline>
+      <qti-feedback-inline id="right-hide" outcome-identifier="RESULT" identifier="right" show-hide="hide">There are two.</qti-feedback-inline>
+    </p>
+  </qti-item-body>
+  <qti-response-processing>
+    <qti-set-outcome-value identifier="CHOSEN"><qti-variable identifier="RESPONSE"/></qti-set-outcome-value>
+    <qti-set-outcome-value identifier="RESULT"><qti-base-value base-type="identifier">wrong</qti-base-value></qti-set-outcome-value>
+  </qti-response-processing>
+</qti-assessment-item>

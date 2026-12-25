@@ -375,7 +375,7 @@ pub(crate) async fn item_version(
             extension_uses(&path, &holder, document.vendor_extensions()).collect();
         if !uses.is_empty() {
             return Err(not_delivered(
-                "it uses elements whose behaviour QTI leaves to a vendor, which errors lists",
+                "it uses elements whose behaviour a vendor defines, which errors lists",
             )
             .with_errors(uses));
         }
@@ -534,8 +534,7 @@ impl ReadTest {
         } = self;
         let uses = vendor_extension_uses(&location.path, &document, &sections, &read);
         if !uses.is_empty() {
-            let reason =
-                "it uses elements whose behaviour QTI leaves to a vendor, which errors lists";
+            let reason = "it uses elements whose behaviour a vendor defines, which errors lists";
             return Err(not_delivered(test, reason).with_errors(uses));
         }
         let references: BTreeMap<(ItemId, i32), &Identifier> = pins
@@ -883,13 +882,12 @@ fn included_sections(
     included
 }
 
-/// Each use of `qti-custom-interaction` and `qti-custom-operator` in `test`,
-/// the document at `test_path`, in `sections`, by their paths, and in
-/// `items`, as a problem lists it: by the path of its document within the
-/// root, its place there when the document was read from text, and the QTI
-/// identifier of the test, section, or item that holds it. The test's uses
-/// come first, then those of the section documents and of the items in the
-/// order of their paths, each document's in document order.
+/// Each vendor-defined extension of `test`, the document at `test_path`, of
+/// `sections`, by their paths, and of `items`, as a problem lists it: by the
+/// path of its document within the root, its place there when the document was
+/// read from text, and the QTI identifier of the test, section, or item that
+/// holds it. The test's come first, then those of the section documents and of
+/// the items in the order of their paths, each document's in document order.
 fn vendor_extension_uses(
     test_path: &str,
     test: &AssessmentTest,
@@ -939,7 +937,7 @@ fn extension_uses(
             path,
             extension.location.position(),
             format!(
-                "{holder} uses {}, whose behaviour QTI leaves to a vendor",
+                "{holder} uses a {} whose behaviour a vendor defines",
                 extension.kind.token()
             ),
         )

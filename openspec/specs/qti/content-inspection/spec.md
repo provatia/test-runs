@@ -14,7 +14,7 @@ The library SHALL produce an item as it is to be seen in a given QTI view (`auth
 - **THEN** it contains the rubric block declared for scorers and not the one declared for candidates
 
 ### Requirement: Content the candidate view omits
-The `candidate` view SHALL omit correct responses, mappings, response processing, template processing, outcome declarations, template and context declarations, whose values can be a correct response, and feedback content, wherever the item holds them: as all that an interaction holds, and in an element of a vendor kept as written.
+The `candidate` view SHALL omit correct responses, mappings, response processing, template processing, outcome declarations, template and context declarations, whose values can be a correct response, and feedback content, wherever the item holds them: as all that an interaction holds, and in an element of a vendor kept as written, whose catalogs it omits as well, since nothing says for which candidates their cards are.
 
 #### Scenario: Candidate view of a choice item
 - **WHEN** the `candidate` view of a choice item is produced
@@ -29,15 +29,15 @@ The `candidate` view SHALL omit correct responses, mappings, response processing
 - **THEN** it holds neither that variable's declaration nor any context declaration
 
 #### Scenario: Correct response in a vendor's element outside the content
-- **WHEN** the `candidate` view is produced of an item in which a vendor's element of the companion materials holds a correct response and a rubric block of scorers
-- **THEN** it holds the vendor's element without either
+- **WHEN** the `candidate` view is produced of an item in which a vendor's element of the companion materials holds a correct response, a rubric block of scorers, and a catalog
+- **THEN** it holds the vendor's element without any of them
 
 #### Scenario: Feedback in a catalog card
 - **WHEN** the `candidate` view is produced of an item whose catalog card holds inline feedback
 - **THEN** it holds the card without the feedback
 
 ### Requirement: Catalogs of omitted content
-A view SHALL omit each of an item's own catalogs that something refers to and that neither content it holds nor a card of another catalog it holds refers to, since its cards give content it omits in another form.
+A view SHALL hold, of an item's catalogs, wherever they stand, only those that content it holds, or a card of another catalog it holds, refers to: the cards of another would give content it omits in another form.
 
 #### Scenario: Catalog of what a view omits
 - **WHEN** the `candidate` view is produced of an item whose feedback block refers to a catalog of the item, and whose prompt refers to another
@@ -46,6 +46,14 @@ A view SHALL omit each of an item's own catalogs that something refers to and th
 #### Scenario: Catalog that only omitted content leads to
 - **WHEN** the `candidate` view is produced of an item whose feedback refers to a catalog whose card refers to another
 - **THEN** it holds neither catalog
+
+#### Scenario: Catalog inside content that a view holds
+- **WHEN** the `candidate` view is produced of an item in which a rubric block for candidates, a template block, and a portable custom interaction each hold a catalog that they refer to and one that only a feedback block refers to
+- **THEN** it holds each with the first catalog and without the second
+
+#### Scenario: Catalog of the companion materials
+- **WHEN** the `candidate` view is produced of an item in whose companion materials a vendor's element refers to one catalog of the item, and a rubric block of scorers inside it to another
+- **THEN** it holds the first catalog and not the second
 
 ### Requirement: Catalog cards for a PNP document
 Given a PNP document, the library SHALL limit the catalog cards of a view to those whose support the PNP document activates at initialisation or offers as an option, and SHALL omit cards whose support the PNP document prohibits or does not mention.
@@ -101,22 +109,15 @@ For any valid document, the library SHALL report the conformance features it use
 - **THEN** the inventory includes `Q-2` and `I-9b` and does not include `I-9a`
 
 ### Requirement: Vendor-defined extensions are identified
-For any valid document, the library SHALL report each use of `qti-custom-interaction` and `qti-custom-operator`, whose behaviour QTI leaves to a vendor, with its location.
+For any valid document, the library SHALL report, with its location, each element whose behaviour a vendor defines: each `qti-custom-interaction`, each `qti-custom-operator`, and each `qti-selection` and `qti-ordering` that carries an attribute or an element of a vendor's namespace (interpretation INT-132).
 
 #### Scenario: Custom operator in response processing
 - **WHEN** an item's response processing contains a `qti-custom-operator`
 - **THEN** the library reports the operator and its location
 
-### Requirement: Rules that give their variable no value
-For any valid item or test, the library SHALL report each rule of its processing whose expression gives only values of another cardinality or base type than the variable it sets, which never gives the variable a value (interpretation INT-109), with the variable, both types, and the rule's location. It SHALL NOT report a rule whose expression's type the document does not tell, as of a custom operator, a field of a record, or in a test a variable of an item.
-
-#### Scenario: Integer set to a float
-- **WHEN** response processing sets `SCORE`, a single float, to the `qti-container-size` of a response
-- **THEN** the library reports the rule, with `SCORE`, `single float`, `single integer`, and the rule's location
-
-#### Scenario: Number of a custom operator
-- **WHEN** response processing sets `SCORE` to the `qti-sum` of an integer and a `qti-custom-operator`
-- **THEN** the library reports no rule
+#### Scenario: Selection by a vendor's algorithm
+- **WHEN** a section of a test declares a `qti-selection` with an attribute of a vendor's namespace, and a `qti-ordering` with none
+- **THEN** the library reports the selection and its location, and does not report the ordering
 
 ### Requirement: Structure of a test
 The description of a test SHALL give its own time limits, and its test parts in order, each with its identifier, its title where it has one, its navigation and submission modes, and its time limits, and the sections of each part in order, nested as they are, each with its identifier, title, time limits, the identifiers of the item references it holds, and the number its selection presents.

@@ -196,10 +196,10 @@ CREATE TABLE item_sessions (
     FOREIGN KEY (tenant_id, attempt_id) REFERENCES attempts (tenant_id, attempt_id)
 ) WITH (fillfactor = 85);
 
--- The deadline queue: the deadline of each attempt whose maximum time runs,
--- or whose candidate is on a break with a limit, which a worker of any instance claims once it has passed, for the time of
--- its lease, and processes in a transaction of the attempt's tenant. The
--- row is the only record of the attempt's next deadline. It has no foreign
+-- The deadline queue: the next moment at which time alone changes an
+-- attempt, which a worker of any instance claims once it has passed, for
+-- the time of its lease, and applies in a transaction of the attempt's
+-- tenant. The row is the only record of that moment. It has no foreign
 -- key to the attempt, whose check would lock the attempt: applying a
 -- delivery's end writes the deadlines of its open attempts with the
 -- delivery locked, while a completion holds the attempt and waits for the
@@ -207,8 +207,9 @@ CREATE TABLE item_sessions (
 CREATE TABLE attempt_deadlines (
     tenant_id     uuid        NOT NULL,
     attempt_id    uuid        NOT NULL,
-    -- The next moment a maximum time of the attempt elapses or a break of it
-    -- reaches its limit, by the kernel's clock.
+    -- When a maximum time of the attempt elapses, a scheduled test part
+    -- opens or closes, a break reaches its limit, or the delivery has ended,
+    -- whichever is first, by the kernel's clock.
     due_at        timestamptz NOT NULL,
     -- Until when the worker that claimed the row holds it; another worker
     -- claims it after, as when the first stopped.

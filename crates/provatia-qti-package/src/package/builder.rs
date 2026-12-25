@@ -7,13 +7,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use bytes::Bytes;
 use provatia_qti::{Identifier, xml};
 
-use super::Package;
 use super::inclusion::included_files;
 use super::memory::Memory;
-use super::reading::{count_manifest, read_manifest};
-use crate::archive::{self, Limits, PackagedFile};
+use super::{Package, text_of};
+use crate::archive::{Limits, PackagedFile};
 use crate::manifest::{
-    MANIFEST, Manifest, ManifestIdentifier, ManifestMetadata, PackageSchema, QtiMetadata, Resource,
+    Manifest, ManifestIdentifier, ManifestMetadata, PackageSchema, QtiMetadata, Resource,
     ResourceFile, ResourceIdentifier, ResourceMetadata, ResourceType, Variant, VariantIdentifier,
 };
 use crate::path::PackagePath;
@@ -78,7 +77,7 @@ const RESOURCE_TYPES: [ResourceType; 9] = [
 ///         ResourceType::WebContent,
 ///         Bytes::from_static(b"<svg xmlns=\"http://www.w3.org/2000/svg\"/>"),
 ///     );
-/// let archive = builder.build(Limits::default())?.write()?;
+/// let archive = builder.build(Limits::default())?;
 ///
 /// let package = Package::read(&archive, Limits::default())?;
 /// assert_eq!(package.item("items/mars.xml"), Some(item));
@@ -185,23 +184,21 @@ impl PackageBuilder {
         Some(declaring.metadata.get_or_insert_default())
     }
 
-    /// The package of what was added, each document written as given, the
-    /// metadata of an item completed with what its document states, and
-    /// read as [`Package::read`] reads a package within `limits`, which the
-    /// files, the manifest among them, stay within; [`Package::write`]
-    /// writes it.
+    /// The ZIP archive of the package of what was added, each document
+    /// written as given and the metadata of an item completed with what its
+    /// document states, once [`Package::read`] has read it within `limits`.
     ///
     /// # Errors
     ///
     /// Returns each file given with [`PackageBuilder::resource`] that the
     /// resource does not declare, and reads nothing; otherwise every
-    /// problem that keeps the package from being read, as [`Package::read`]
-    /// would: among them each reference of a document to a document, a
-    /// part, or a file that was not added, so that a test is written only
-    /// with every item, section, stimulus, template, fragment, and file it
-    /// refers to, a file a resource declares and whose bytes were not
-    /// given, and each file that passes a limit.
-    pub fn build(&self, limits: Limits) -> Result<Package, PackageError> {
+    /// problem for which [`Package::read`] rejects the package: among them
+    /// each reference of a document to a document, a part, or a file that
+    /// was not added, so that a test is written only with every item,
+    /// section, stimulus, template, fragment, and file it refers to, a file
+    /// a resource declares and whose bytes were not given, and what passes
+    /// a limit.
+    pub fn build(&self, limits: Limits) -> Result<Bytes, PackageError> {
         let mut undeclared = Rejections::new();
         for path in self.resources.values().flat_map(|added| &added.undeclared) {
             undeclared.push(Some(path.as_str()), PackageFailure::UndeclaredGivenFile);
@@ -242,30 +239,15 @@ impl PackageBuilder {
             metadata: self.metadata.clone(),
             resources,
         };
-        let as_added = manifest.to_xml();
-        let mut memory = Memory::new(limits.document_memory_bytes);
-        count_manifest(&as_added, &mut memory)?;
-        let (mut package, taken) =
-            Package::from_parts(manifest, self.files.clone(), limits, memory)?;
+        let memory = Memory::new(limits.document_memory_bytes);
+        let mut package = Package::from_parts(manifest, self.files.clone(), limits, memory)?;
         package.depend();
         package.complete_metadata();
-        let manifest = package.manifest.to_xml();
-        // The dependencies and the metadata found make the manifest that a reader holds beside
-        // each document longer, by as much as its own count grows.
-        let held = |text: &str| -> Result<u64, Rejections> {
-            let mut memory = Memory::new(limits.document_memory_bytes);
-            count_manifest(text, &mut memory)?;
-            Ok(memory.held())
-        };
-        let longer = held(&manifest)?.saturating_sub(held(&as_added)?);
-        let mut memory = Memory::new(limits.document_memory_bytes);
-        if let Err(Some(limit_bytes)) = memory.count(taken.memory.saturating_add(longer)) {
-            let failure = PackageFailure::TooMuchMemory { limit_bytes };
-            return Err(Rejections::one(Some(MANIFEST), failure).into());
-        }
-        read_manifest(&manifest)?;
-        archive::check(&package.files, &manifest, taken.expanded_again, limits)?;
-        Ok(package)
+        let archive = package.write();
+        // One package is held at a time.
+        drop(package);
+        Package::read(&archive, limits)?;
+        Ok(archive)
     }
 
     /// Adds `added`, with the bytes of its files, in place of each resource
@@ -349,7 +331,7 @@ impl Package {
             .filter_map(|resource| {
                 let path = resource.main_file()?;
                 let bytes = self.files.get(path)?.bytes();
-                let root = xml::parse(std::str::from_utf8(&bytes).ok()?).ok()?;
+                let root = xml::parse(text_of(&bytes).ok()?).ok()?;
                 let files = included_files(&root, path)
                     .into_iter()
                     .map(|(file, _)| file);

@@ -1,0 +1,102 @@
+{
+  "title": "Under validate-responses an order or a graphic order interaction needs all of its choices, whatever its max-choices, or as many as its min-choices where it has one",
+  "features": ["Q-9", "Q-15", "T-5"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.19.7 \"validate-responses\" Characteristic Description",
+      "quote": "When validate-responses is turned on (true) then the candidates are not allowed to submit the item until they have provided valid responses for all interactions."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.97.2 \"min-choices\" Characteristic Description",
+      "quote": "If unspecified, all of the choices must be ordered and max-choices is ignored."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.61.1 \"min-choices\" Characteristic Description",
+      "quote": "If unspecified, all of the choices must be ordered and max-choices is ignored."
+    }
+  ],
+  "subject": { "test": "test.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RIVERS": { "list": { "identifier": ["Nile", "Amazon"] } },
+          "PLANETS": { "list": { "identifier": ["Earth", "Saturn"] } },
+          "HIGHEST": { "list": { "identifier": ["Everest", "Kilimanjaro"] } },
+          "NEAREST": { "list": { "identifier": ["Venus", "Jupiter"] } }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": { "type": "submit" },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RIVERS": { "list": { "identifier": ["Nile", "Amazon", "Danube"] } },
+          "PLANETS": { "list": { "identifier": ["Earth"] } }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": { "type": "submit" },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "PLANETS": { "list": { "identifier": ["Earth", "Saturn"] } },
+          "HIGHEST": { "list": { "identifier": ["Everest"] } }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:35Z",
+      "input": { "type": "submit" },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:40Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "HIGHEST": { "list": { "identifier": ["Everest", "Kilimanjaro"] } },
+          "NEAREST": { "list": { "identifier": ["Venus"] } }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:45Z",
+      "input": { "type": "submit" },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:50Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "NEAREST": { "list": { "identifier": ["Venus", "Jupiter"] } }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:55Z",
+      "input": { "type": "submit" },
+      "expect": { "test": { "items": { "I1": { "state": "closed" } } } }
+    }
+  ]
+}

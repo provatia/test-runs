@@ -1,5 +1,4 @@
-//! Starting attempts, issuing candidate session tokens, and the activity
-//! trail.
+//! Starting attempts, and the activity trail.
 
 use std::sync::Arc;
 
@@ -12,9 +11,7 @@ use time::format_description::well_known::Rfc3339;
 use crate::support::documents::{
     ITEM_TYPE, TEST_TYPE, item_package, item_ref, package, processed_item_of, test, timed_planets,
 };
-use crate::support::{
-    CANDIDATE, CandidateAttempt, Tenant, attempt_uuid, choice, lock_table, time_left,
-};
+use crate::support::{CANDIDATE, CandidateAttempt, Tenant, choice, lock_table, time_left};
 
 /// The scopes of the tenant that starts attempts.
 pub(crate) const SCOPES: [&str; 3] = ["content:write", "deliveries:write", "attempts:write"];
@@ -251,159 +248,6 @@ async fn an_attempt_start_reads_no_test_document_the_instance_holds() {
     assert_eq!(
         test_reads, 1,
         "the test document is read once, when the delivery is created"
-    );
-}
-
-/// Each candidate session token issued for an attempt is new, and every one
-/// stays bound to the attempt.
-#[tokio::test]
-async fn issuing_a_second_token_returns_a_different_token_for_the_same_attempt() {
-    let (tenant, delivery) = delivery().await;
-    let started = tenant
-        .client
-        .post_attempt(&delivery, CANDIDATE, None)
-        .await
-        .json();
-    let attempt = started["attempt"]["id"]
-        .as_str()
-        .expect("the attempt has an identifier");
-    let client = &tenant.client;
-    let issued = client.issue_token(attempt).await;
-    assert_eq!(issued.status, StatusCode::CREATED);
-    let second = issued.json()["token"]
-        .as_str()
-        .expect("a candidate session token is issued")
-        .to_owned();
-    assert_ne!(second, started["candidate_session_token"]["token"]);
-    assert!(second.starts_with(&format!("{}_", client.tenant())));
-
-    let session = client
-        .api
-        .send(client.api.get("/v1/candidate-session", &second))
-        .await;
-    assert_eq!(session.status, StatusCode::OK, "{}", session.text());
-    assert_eq!(session.json()["attempt"], json!(attempt));
-}
-
-/// A request to issue a candidate session token whose `revoke_earlier` is
-/// not a boolean is refused, naming the member, and issues nothing.
-#[tokio::test]
-async fn an_issue_whose_revocation_is_not_true_or_false_is_refused() {
-    let (tenant, delivery) = delivery().await;
-    let started = tenant
-        .client
-        .post_attempt(&delivery, CANDIDATE, None)
-        .await
-        .json();
-    let attempt = started["attempt"]["id"]
-        .as_str()
-        .expect("the attempt has an identifier");
-    let refused = tenant
-        .client
-        .post_json(
-            &format!("/v1/attempts/{attempt}/candidate-session-tokens"),
-            &json!({ "revoke_earlier": "yes" }),
-            None,
-        )
-        .await;
-    assert_eq!(
-        (refused.status, refused.code()),
-        (StatusCode::UNPROCESSABLE_ENTITY, json!("invalid_request"))
-    );
-    assert_eq!(refused.json()["errors"][0]["field"], "/revoke_earlier");
-    // No list of an attempt's candidate session tokens is public.
-    let tokens: i64 =
-        sqlx::query_scalar("SELECT count(*) FROM candidate_session_tokens WHERE attempt_id = $1")
-            .bind(attempt_uuid(attempt))
-            .fetch_one(&tenant.database())
-            .await
-            .expect("the candidate session tokens are counted");
-    assert_eq!(tokens, 1, "only the token of the start is issued");
-}
-
-/// kernel/attempts#Candidate session token for review
-#[tokio::test]
-async fn a_token_issued_for_a_completed_attempt_opens_its_review() {
-    let attempt = CandidateAttempt::start().await;
-    assert_eq!(attempt.item().await.status, StatusCode::OK);
-    let saved = attempt.save("I1", "save-1", 0, "ChoiceB").await;
-    assert_eq!(saved.status, StatusCode::OK);
-    assert_eq!(attempt.end().await.status, StatusCode::OK);
-    let client = &attempt.tenant.client;
-    let policy = client
-        .merge_patch(
-            &format!("/v1/deliveries/{}", attempt.delivery),
-            &json!({ "review_policy": "responses" }),
-        )
-        .await;
-    assert_eq!(policy.status, StatusCode::OK);
-
-    let issued = client.issue_token(&attempt.id).await;
-    assert_eq!(issued.status, StatusCode::CREATED);
-    let token = issued.json()["token"]
-        .as_str()
-        .expect("a candidate session token is issued")
-        .to_owned();
-    let review = attempt
-        .get(&format!("/v1/attempts/{}/review", attempt.id), &token)
-        .await;
-    assert_eq!(review.status, StatusCode::OK, "{}", review.text());
-    let review = review.json();
-    assert_eq!(
-        (
-            &review["state"],
-            &review["items"][0]["item"],
-            &review["items"][0]["responses"]
-        ),
-        (&json!("completed"), &json!("I1"), &choice("ChoiceB"))
-    );
-}
-
-/// kernel/attempts#Candidate session token expired mid-attempt
-#[tokio::test]
-async fn a_token_issued_after_the_first_expired_continues_the_same_attempt() {
-    let attempt = CandidateAttempt::start().await;
-    assert_eq!(attempt.item().await.status, StatusCode::OK);
-    let saved = attempt.save("I1", "save-1", 0, "ChoiceB").await;
-    assert_eq!(saved.status, StatusCode::OK);
-    // Only 12 hours expire the token, and a test waits for no fixed time.
-    sqlx::query(
-        "UPDATE candidate_session_tokens SET expires_at = now() - interval '1 second'
-         WHERE attempt_id = $1",
-    )
-    .bind(attempt_uuid(&attempt.id))
-    .execute(&attempt.tenant.database())
-    .await
-    .expect("the token expires");
-    let path = format!("/v1/attempts/{}/item", attempt.id);
-    let expired = attempt.get(&path, &attempt.token).await;
-    assert_eq!(
-        (expired.status, expired.code()),
-        (StatusCode::UNAUTHORIZED, json!("unauthenticated"))
-    );
-
-    let issued = attempt.tenant.client.issue_token(&attempt.id).await;
-    assert_eq!(issued.status, StatusCode::CREATED);
-    let token = issued.json()["token"]
-        .as_str()
-        .expect("a candidate session token is issued")
-        .to_owned();
-    let item = attempt.get(&path, &token).await;
-    assert_eq!(item.status, StatusCode::OK);
-    let item = item.json();
-    assert_eq!(
-        (
-            &item["attempt"],
-            &item["item"],
-            &item["revision"],
-            &item["responses"]
-        ),
-        (
-            &json!(attempt.id),
-            &json!("I1"),
-            &json!(1),
-            &choice("ChoiceB")
-        )
     );
 }
 

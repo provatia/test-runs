@@ -59,11 +59,8 @@ fn read_and_written(manifest: &str) -> (Package, Package) {
             &support::item("item", "", "    <p>Mars</p>", ""),
         ),
     ]);
-    let written = Package::read(
-        &package.write().expect("the package is written"),
-        Limits::default(),
-    )
-    .expect("the written package reads");
+    let written =
+        Package::read(&package.write(), Limits::default()).expect("the written package reads");
     (package, written)
 }
 
@@ -158,14 +155,14 @@ fn every_manifest_written_validates_against_the_content_package_schema() {
     let mut archives = Vec::new();
     for directory in support::package_fixtures() {
         let package = support::read_fixture(&directory);
-        archives.push(package.write().expect("the package is written"));
+        archives.push(package.write());
     }
     let lom = "    <imsmd:lom><imsmd:general/></imsmd:lom>";
     let item_metadata = format!(
         "        <imsqti:qtiMetadata><imsqti:composite>false</imsqti:composite></imsqti:qtiMetadata>\n        {CURRICULUM_STANDARDS}\n{lom}"
     );
     let (_, written) = read_and_written(&manifest(lom, &item_metadata, lom));
-    archives.push(written.write().expect("the package is written"));
+    archives.push(written.write());
     let item = AssessmentItem::read(&support::item("mars", "", "    <p>Mars</p>", ""))
         .expect("the item reads");
     let mut builder = PackageBuilder::new(Identifier::from_static("planets"));
@@ -177,9 +174,7 @@ fn every_manifest_written_validates_against_the_content_package_schema() {
     archives.push(
         builder
             .build(Limits::default())
-            .expect("the package builds")
-            .write()
-            .expect("the package is written"),
+            .expect("the package builds"),
     );
     for archive in &archives {
         validate_manifest(archive);
@@ -197,9 +192,7 @@ fn a_file_name_that_a_uri_cannot_hold_is_encoded_in_the_manifest() {
     );
     let archive = builder
         .build(Limits::default())
-        .expect("the package builds")
-        .write()
-        .expect("the package is written");
+        .expect("the package builds");
     let manifest = written_manifest(&archive);
     let manifest = std::str::from_utf8(&manifest).expect("a manifest is written in UTF-8");
     assert!(
@@ -307,7 +300,7 @@ fn the_manifests_of_the_public_examples_that_name_version_3_0_1_read() {
         (MANIFEST, &later),
         ("item.xml", &support::item("mars", "", "<p>Mars</p>", "")),
     ]);
-    validate_manifest(&package.write().expect("the package is written"));
+    validate_manifest(&package.write());
 }
 
 /// The `href`s of a manifest are of the type `xs:anyURI`, whose whitespace

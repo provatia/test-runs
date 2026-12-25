@@ -3,18 +3,17 @@ import { FOCUS } from "@provatia/tokens/parts/focus";
 import { css, html, nothing, type PropertyValues } from "lit";
 
 import { LocalizedElement } from "../localized-element.js";
-import { playMedia } from "./play-media.js";
+import { hasFailed, playMedia } from "./play-media.js";
 
 /**
  * The control that starts `media`, an audio or a video of content with
- * `autoplay` and without `controls`, where it did not start by itself, as
- * where the browser refuses to start media that no person started, or the
- * media did not load: shown until the media plays, as which its focus goes
- * to the volume control before it, and after which nothing starts the media
- * again, so that it plays once (`specs/player/rendering`
- * "Media", INT-105). Media that left the page as it played, as at a break,
- * goes on from there once it is back. Media whose `autoplay` a media
- * interaction took away is not started.
+ * `autoplay` and without `controls`, wherever it stands still before its end:
+ * the browser refused to start media that no person started, the media did not
+ * load, or the device took the sound for a call. It goes as the media plays,
+ * its focus to the volume control before it, and nothing starts media that has
+ * ended, so that it plays once (`specs/player/rendering` "Recording that plays
+ * once", INT-105). Media that left the page, as at a break, goes on once it is
+ * back. Media whose `autoplay` a media interaction took away is not started.
  */
 class ProvatiaMediaStart extends LocalizedElement {
   static override properties = {
@@ -38,12 +37,8 @@ class ProvatiaMediaStart extends LocalizedElement {
   /** The media the control starts. */
   declare media: HTMLMediaElement | undefined;
 
-  /** Whether the media did not start by itself, and has not played since. */
-  #isWaiting = false;
-  /** Whether the media has played since it was last to start by itself. */
-  #hasPlayed = false;
-  /** Whether the media played as it left the page, which paused it. */
-  #isInterrupted = false;
+  /** The media, once it was to start by itself. */
+  #started: HTMLMediaElement | undefined;
 
   constructor() {
     super();
@@ -52,64 +47,76 @@ class ProvatiaMediaStart extends LocalizedElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    const { media } = this;
-    if (this.#isInterrupted && media !== undefined) {
-      this.#isInterrupted = false;
-      // Once the update of the item now under way has renewed its asset URL.
-      setTimeout(() => this.#start(media));
+    if (this.#started !== undefined) {
+      const start = () => this.#start();
+      // After the update of the item now under way, which may ask for this
+      // code to renew the media's asset URL.
+      setTimeout(() => {
+        import("./asset-renewal.js").then(start, start);
+      });
     }
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     const { media } = this;
-    if (!changed.has("media") || media === undefined) {
+    if (!changed.has("media") || !media?.autoplay || media.controls) {
       return;
     }
+    this.#started = media;
     media.addEventListener("playing", () => {
-      this.#hasPlayed = true;
       if (this.shadowRoot?.activeElement) {
-        // The control leaves, and its focus would be lost with it.
+        // The control leaves, and its focus would be lost with it. Where the
+        // volume has no control, as on an iPhone, the focus keeps its place.
+        this.shadowRoot.querySelector("span")?.focus();
         (this.previousElementSibling as HTMLElement | null)?.focus();
       }
-      this.#isWaiting = false;
       this.requestUpdate();
     });
-    if (media.autoplay && !media.controls) {
-      media.addEventListener("pause", () => {
-        this.#isInterrupted = !this.isConnected && !media.ended;
-      });
-      this.#start(media);
+    for (const stop of ["pause", "error"]) {
+      media.addEventListener(stop, () => this.requestUpdate());
     }
+    this.#start();
   }
 
-  /** Starts the media, and offers the control where it does not start. */
-  #start(media: HTMLMediaElement): void {
-    this.#hasPlayed = false;
-    media.play().catch(() => {
-      if (!this.#hasPlayed) {
-        this.#isWaiting = true;
-        this.requestUpdate();
-      }
-    });
+  /** Whether the media stands still in the page before its end. */
+  get #isWaiting(): boolean {
+    const media = this.#started;
+    return (
+      media !== undefined &&
+      this.isConnected &&
+      !media.ended &&
+      (media.paused || hasFailed(media))
+    );
+  }
+
+  /** Starts the media where it stands still. */
+  #start(): void {
+    if (this.#isWaiting) {
+      this.#started?.play().catch(() => this.requestUpdate());
+    }
   }
 
   protected override render() {
     const { language, strings } = this.locale;
-    return this.#isWaiting
-      ? html`<button
-          class="provatia-button"
-          part="start"
-          lang=${language}
-          @click=${() => {
-            // A play that fails leaves the control, which starts it again.
-            if (this.media !== undefined) {
-              playMedia(this.media).catch(() => undefined);
-            }
-          }}
-        >
-          ${strings.media.play}
-        </button>`
-      : nothing;
+    return html`<span tabindex="-1"
+      >${
+        this.#isWaiting
+          ? html`<button
+              class="provatia-button"
+              part="start"
+              lang=${language}
+              @click=${() => {
+                // A play that fails leaves the control, which starts it again.
+                if (this.#started !== undefined) {
+                  playMedia(this.#started).catch(() => undefined);
+                }
+              }}
+            >
+              ${strings.media.play}
+            </button>`
+          : nothing
+      }</span
+    >`;
   }
 }
 

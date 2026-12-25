@@ -22,6 +22,7 @@ const QTI: &str = r#"xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0""#;
 static COUNTING: Mutex<()> = Mutex::new(());
 
 /// qti/content-packages#Documents beyond the memory
+/// qti/content-packages#Items with long names
 #[test]
 fn the_documents_of_a_package_take_no_more_memory_than_the_limit() {
     let _counting = COUNTING
@@ -45,17 +46,55 @@ fn the_documents_of_a_package_take_no_more_memory_than_the_limit() {
     assert!((1..LIMIT).contains(&peak), "reading took {peak} bytes");
 
     // The count is at least what reading takes: each package is refused
-    // within a limit of the memory it took.
-    for (name, archive) in &constructs() {
+    // within a limit of the memory it took. It is no more than the percentage
+    // given, since a count too high refuses a package that has room.
+    for (name, percent, archive) in &constructs() {
         let (package, peak) = self::read(archive, Limits::default());
         package.unwrap_or_else(|error| panic!("{name}: {error}"));
-        let limits = Limits {
-            document_memory_bytes: peak,
-            ..Limits::default()
+        let reads_within = |document_memory_bytes| {
+            let limits = Limits {
+                document_memory_bytes,
+                ..Limits::default()
+            };
+            self::read(archive, limits).0.is_ok()
         };
-        let (within, _) = self::read(archive, limits);
-        assert!(within.is_err(), "{name}: reading took {peak} bytes");
+        assert!(!reads_within(peak), "{name}: more than counted, {peak}");
+        assert!(
+            reads_within(peak * percent / 100),
+            "{name}: counted at more than {percent}% of {peak}"
+        );
     }
+}
+
+/// qti/content-packages#Image that compressing made no smaller
+#[test]
+fn reading_a_package_holds_no_copy_of_its_files() {
+    let _counting = COUNTING
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    // The high bytes of a linear congruential generator, which DEFLATE
+    // cannot make smaller.
+    let next = |state: &u64| {
+        Some(
+            state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1),
+        )
+    };
+    let image: Vec<u8> = std::iter::successors(Some(1), next)
+        .map(|state| state.to_be_bytes()[0])
+        .take(1_000_000)
+        .collect();
+    let archive = with_files(
+        &[item(r#"<p><img src="mars.png" alt=""/></p>"#)],
+        "",
+        "",
+        vec![("items/mars.png".to_owned(), image)],
+    );
+    assert!(archive.len() > 1_000_000, "{} bytes", archive.len());
+    let (package, peak) = read(&archive, Limits::default());
+    package.expect("the package reads");
+    assert!((1..100_000).contains(&peak), "reading took {peak} bytes");
 }
 
 #[test]
@@ -73,96 +112,116 @@ fn writing_a_package_holds_no_file_whole() {
     let package = Package::read(&archive, Limits::default()).expect("the package reads");
     let before = ALLOCATOR.current_usage();
     ALLOCATOR.reset_peak_usage();
-    let written = package.write().expect("the package is written");
+    let written = package.write();
     let peak = ALLOCATOR.peak_usage().saturating_sub(before);
     assert!(written.len() < 100_000, "{} bytes", written.len());
     assert!((1..image / 10).contains(&peak), "writing took {peak} bytes");
 }
 
-/// Packages that each repeat one construct, with its name.
-fn constructs() -> Vec<(&'static str, Bytes)> {
+/// Packages in each of which one estimate decides, with its name, and the
+/// most that its memory may be counted at, in percent of what reading takes.
+fn constructs() -> [(&'static str, u64, Bytes); 12] {
+    let tables = "a<table><tr><td/></tr></table>".repeat(2_000);
+    // The package keeps the model of a section, and none of an item.
+    let section = format!(
+        r#"<qti-assessment-section {QTI} identifier="s" title="t" visible="true"><qti-rubric-block use="instructions" view="candidate"><qti-content-body>{tables}</qti-content-body></qti-rubric-block></qti-assessment-section>"#
+    );
     let identifiers = "a ".repeat(20_000);
-    let mut entries = String::new();
-    for entry in 0..4_000 {
-        let written = write!(
-            entries,
-            r#"<qti-map-entry map-key="{entry}" mapped-value="1"/>"#
-        );
-        written.expect("a string takes every write");
-    }
-    let mut references = String::new();
-    for place in 0..10_000 {
-        let written = write!(
-            references,
-            r#"<qti-assessment-item-ref identifier="r{place}" href="items/0.xml"/>"#
-        );
-        written.expect("a string takes every write");
-    }
+    let name = "n".repeat(1_000);
+    let references = repeated(2_000, |place| {
+        format!(r#"<qti-assessment-item-ref identifier="r{place}" href="items/0.xml"/>"#)
+    });
     let metadata = format!(
         r#"<metadata><lom xmlns="http://ltsc.ieee.org/xsd/LOM">{}</lom></metadata>"#,
-        r#"<a b=""/>"#.repeat(20_000)
+        r#"<a b=""/>"#.repeat(5_000)
     );
-    vec![
-        ("paragraphs", package(&[item(&"<p/>".repeat(20_000))], "")),
-        (
-            "cells",
-            package(
-                &[item(&format!(
-                    "<table><tr>{}</tr></table>",
-                    "<td/>".repeat(20_000)
-                ))],
-                "",
-            ),
-        ),
-        (
-            "tables",
-            package(
-                &[item(&format!(
-                    "<div>{}</div>",
-                    "a<table><tr><td/></tr></table>".repeat(10_000)
-                ))],
-                "",
-            ),
-        ),
+    let images = |href: &str| format!(r#"<p><img src="{href}" alt=""/></p>"#).repeat(100);
+    let stimulus = format!(
+        r#"<qti-assessment-stimulus {QTI} identifier="s" title="t"><qti-stimulus-body>{}</qti-stimulus-body></qti-assessment-stimulus>"#,
+        images(&format!("0.xml#{name}"))
+    );
+    let variables = repeated(250, |place| {
+        format!(r#"<qti-outcome-declaration identifier="{name}{place}" cardinality="single"/>"#)
+    });
+    let modules = repeated(250, |place| {
+        format!(r#"<qti-interaction-module id="{name}{place}" primary-path="graph.js"/>"#)
+    });
+    let modules = format!("<qti-interaction-modules>{modules}</qti-interaction-modules>");
+    let locations = repeated(5_000, |place| format!(r#""{place}":"graph","#));
+    let locations = format!(r#"{{"paths":{{{locations}"graph":"graph"}}}}"#);
+    let graph = || ("graph.js".to_owned(), b"define([])".to_vec());
+    let one = |body: &str| package(&[item(body)], "");
+    [
+        ("tables", 135, one(&format!("<div>{tables}</div>"))),
+        ("tables of sections", 130, package(&vec![section; 4], "")),
         (
             "identifiers",
-            package(
-                &[item(&format!(
-                    r#"<p id="a" aria-labelledby="{identifiers}"/>"#
-                ))],
-                "",
-            ),
+            185,
+            one(&format!(r#"<p id="a" aria-labelledby="{identifiers}"/>"#)),
         ),
         (
             "text",
-            package(&[item(&format!("<p>{}</p>", "a".repeat(8_000_000)))], ""),
+            160,
+            one(&format!("<p>{}</p>", "a".repeat(1_000_000))),
         ),
+        ("references", 190, package(&[item("<p/>")], &references)),
         (
-            "images",
-            package(
-                &vec![item(&r#"<p><img src="0.xml" alt=""/></p>"#.repeat(1_000)); 20],
-                "",
-            ),
-        ),
-        (
-            "mapping",
-            package(
-                &[format!(
-                    r#"<qti-assessment-item {QTI} identifier="i" title="t" time-dependent="false"><qti-response-declaration identifier="R" cardinality="multiple" base-type="integer"><qti-mapping>{entries}</qti-mapping></qti-response-declaration></qti-assessment-item>"#
-                )],
-                "",
-            ),
+            "metadata",
+            145,
+            with_files(&[item("<p/>")], "", &metadata, Vec::new()),
         ),
         (
             "small items",
-            package(&vec![item("<p>Mars</p>"); 2_000], ""),
+            195,
+            package(&vec![item("<p>Mars</p>"); 500], ""),
         ),
-        ("references", package(&[item("<p/>")], &references)),
         (
-            "metadata",
-            with_files(&[item("<p/>")], "", &metadata, Vec::new()),
+            "images",
+            660,
+            package(&vec![item(&images("0.xml")); 50], ""),
+        ),
+        (
+            "long references of stimuli",
+            200,
+            package(&vec![stimulus; 10], ""),
+        ),
+        (
+            "names of variables",
+            170,
+            package(&vec![declaring(&variables, "<p/>"); 8], ""),
+        ),
+        (
+            "names of modules",
+            190,
+            with_files(
+                &vec![graph_item(&format!("{name}0"), &modules); 8],
+                "",
+                "",
+                vec![graph()],
+            ),
+        ),
+        (
+            "locations of modules",
+            320,
+            with_files(
+                &[graph_item("graph", "")],
+                "",
+                "",
+                vec![
+                    graph(),
+                    (
+                        "modules/module_resolution.js".to_owned(),
+                        locations.into_bytes(),
+                    ),
+                ],
+            ),
         ),
     ]
+}
+
+/// What `written` gives for each place below `count`, one after another.
+fn repeated(count: usize, written: impl Fn(usize) -> String) -> String {
+    (0..count).map(written).collect()
 }
 
 /// The package read from `archive` within `limits`, and the most bytes that
@@ -180,12 +239,28 @@ fn read(archive: &Bytes, limits: Limits) -> (Result<Package, PackageError>, u64)
 
 /// An item with `body`.
 fn item(body: &str) -> String {
+    declaring("", body)
+}
+
+/// An item with `declarations` of variables, and `body`.
+fn declaring(declarations: &str, body: &str) -> String {
     format!(
-        r#"<qti-assessment-item {QTI} identifier="i" title="t" time-dependent="false"><qti-item-body>{body}</qti-item-body></qti-assessment-item>"#
+        r#"<qti-assessment-item {QTI} identifier="i" title="t" time-dependent="false">{declarations}<qti-item-body>{body}</qti-item-body></qti-assessment-item>"#
     )
 }
 
-/// The archive of `items`, and of a test of `references` when it has any.
+/// An item with an interaction of the module `name`, which declares `modules`.
+fn graph_item(name: &str, modules: &str) -> String {
+    declaring(
+        r#"<qti-response-declaration identifier="R" cardinality="single" base-type="string"/>"#,
+        &format!(
+            r#"<qti-portable-custom-interaction response-identifier="R" module="{name}" custom-interaction-type-identifier="urn:graph">{modules}<qti-interaction-markup/></qti-portable-custom-interaction>"#
+        ),
+    )
+}
+
+/// The archive of `items`, each an item, a stimulus, or a section, and of a
+/// test of `references` when it has any.
 fn package(items: &[String], references: &str) -> Bytes {
     with_files(items, references, "", Vec::new())
 }
@@ -207,9 +282,13 @@ fn with_files(
     }
     for (place, item) in items.iter().enumerate() {
         let path = format!("items/{place}.xml");
+        let kind = ["stimulus", "section"]
+            .into_iter()
+            .find(|kind| item.starts_with(&format!("<qti-assessment-{kind}")))
+            .unwrap_or("item");
         let written = write!(
             resources,
-            r#"<resource identifier="i{place}" type="imsqti_item_xmlv3p0" href="{path}">{metadata}<file href="{path}"/>{declared}</resource>"#
+            r#"<resource identifier="i{place}" type="imsqti_{kind}_xmlv3p0" href="{path}">{metadata}<file href="{path}"/>{declared}</resource>"#
         );
         written.expect("a string takes every write");
         files.push((path, item.clone().into_bytes()));

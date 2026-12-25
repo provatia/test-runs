@@ -28,6 +28,10 @@ pub(crate) enum LockKey<'a> {
     /// deleted while an item is given it. It is the last lock of a request,
     /// after the rows of the items.
     Topics(TenantId),
+    /// The API credentials of a tenant that start attempts, held alone while
+    /// a request looks for another before it issues one, so that two requests
+    /// cannot both find none.
+    StartingCredentials(TenantId),
     /// The numbering of a content object's versions, held while a request
     /// takes the next number, so that two requests cannot take the same.
     VersionNumbers(Uuid),
@@ -49,6 +53,7 @@ impl LockKey<'_> {
             Self::ContentObject(id) => format!("content object {id}"),
             Self::Roots(tenant) => format!("roots {tenant}"),
             Self::Topics(tenant) => format!("topics {tenant}"),
+            Self::StartingCredentials(tenant) => format!("starting credentials {tenant}"),
             Self::VersionNumbers(id) => format!("version numbers {id}"),
             Self::QtiIdentifier(tenant, kind, identifier) => {
                 format!("qti identifier {tenant} {kind} {identifier}")

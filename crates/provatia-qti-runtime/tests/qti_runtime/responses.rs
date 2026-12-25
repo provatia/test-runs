@@ -60,8 +60,8 @@ fn a_number_bound_with_a_string_identifier_is_the_one_the_string_typed_reads_as(
     let mut session = ItemSession::new(&item, 1);
     session.begin(&item, at(0)).expect("the attempt begins");
     let (response, typed) = (
-        Identifier::from_static("RESPONSE"),
-        Identifier::from_static("TYPED"),
+        Identifier::from_static("MOONS"),
+        Identifier::from_static("MOONS_TYPED"),
     );
     let string = |text: &str| VariableValue::Single(Single::String(text.to_owned()));
     let before = session.clone();
@@ -82,12 +82,12 @@ fn a_number_bound_with_a_string_identifier_is_the_one_the_string_typed_reads_as(
     session
         .respond(&item, BTreeMap::from([(typed.clone(), string("02"))]))
         .expect("the string typed is recorded");
-    assert_eq!(variable(&session, "RESPONSE"), Some(integer(2)));
+    assert_eq!(variable(&session, "MOONS"), Some(integer(2)));
     session
         .respond(&item, BTreeMap::from([(typed, string("two"))]))
         .expect("a string that is no number is recorded");
     assert_eq!(
-        variable(&session, "RESPONSE"),
+        variable(&session, "MOONS"),
         Some(VariableValue::Null),
         "a string that is no number gives no integer"
     );
@@ -105,7 +105,7 @@ fn a_number_bound_with_a_string_identifier_is_the_one_the_string_typed_reads_as(
             .clone()
             .map(|number| (response.clone(), number))
             .into_iter()
-            .chain(typed_string.map(|text| (Identifier::from_static("TYPED"), string(text))))
+            .chain(typed_string.map(|text| (Identifier::from_static("MOONS_TYPED"), string(text))))
             .collect();
         assert_eq!(
             session.respond(&item, input).is_ok(),
@@ -623,8 +623,8 @@ fn a_default_the_candidate_saves_is_an_answer_until_they_clear_it_whatever_anoth
 /// qti/item-processing#Play limit reached
 #[test]
 fn a_play_counts_in_the_response_up_to_max_plays_and_nothing_else_sets_it() {
-    let item = support::item("media/max-plays");
-    let plays = Identifier::from_static("RESPONSE");
+    let item = support::item("media/plays");
+    let plays = Identifier::from_static("LISTENING");
     let mut session = ItemSession::new(&item, 1);
     assert_eq!(
         session.play(&item, &plays),
@@ -658,16 +658,14 @@ fn a_play_counts_in_the_response_up_to_max_plays_and_nothing_else_sets_it() {
         Err(ItemInputError::NoMedia(other))
     );
     assert_eq!(session, before);
-    assert_eq!(variable(&session, "RESPONSE"), Some(integer(2)));
+    assert_eq!(variable(&session, "LISTENING"), Some(integer(2)));
 }
 
 /// qti/item-processing#Media without a play limit
 #[test]
 fn a_media_object_without_max_plays_plays_a_42nd_time() {
-    let item = support::item_with("media/max-plays", |text| {
-        text.replace(r#" max-plays="2""#, "")
-    });
-    let plays = Identifier::from_static("RESPONSE");
+    let item = support::item("media/plays");
+    let plays = Identifier::from_static("WATCHING");
     let mut session = ItemSession::new(&item, 1);
     session.begin(&item, at(5_000)).expect("the attempt begins");
     for play in 1..=42 {
@@ -675,5 +673,5 @@ fn a_media_object_without_max_plays_plays_a_42nd_time() {
             .play(&item, &plays)
             .unwrap_or_else(|error| panic!("play {play} is accepted: {error:?}"));
     }
-    assert_eq!(variable(&session, "RESPONSE"), Some(integer(42)));
+    assert_eq!(variable(&session, "WATCHING"), Some(integer(42)));
 }

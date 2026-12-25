@@ -260,6 +260,25 @@ fn a_location_naming_a_file_the_package_lacks_counts_as_absent() {
     );
 }
 
+/// qti/content-packages#Files that begin with a byte order mark
+#[test]
+fn a_resolution_file_may_begin_with_a_byte_order_mark() {
+    let resolution = "\u{feff}{\"paths\": {\"graph\": \"modules/graph\"}}";
+    let files = package_files(
+        &interaction("graph", ""),
+        &[
+            ("modules/graph.js", MODULE),
+            ("modules/module_resolution.js", resolution),
+        ],
+    );
+    let locations = ModuleLocations {
+        primary: Some(located("modules/graph.js", 7)),
+        fallback: None,
+    };
+    assert_eq!(item(&files).modules, modules(&[("graph", locations)]));
+}
+
+/// qti/content-packages#Module that two interactions declare
 #[test]
 fn a_module_resolves_through_the_first_interaction_whose_locations_name_a_file() {
     let declared = |path: &str| {
@@ -334,19 +353,21 @@ fn a_module_at_an_absolute_url_loads_from_its_fallback_in_the_package() {
 /// qti/content-packages#Module only at an absolute URL
 #[test]
 fn a_module_only_at_an_absolute_url_is_rejected_naming_the_url() {
-    let files = package_files(
-        &interaction("graph", ""),
-        &[(
-            "modules/module_resolution.js",
-            r#"{"paths": {"graph": "//cdn.example/modules/graph"}}"#,
-        )],
-    );
-    assert_eq!(
-        support::rejections(&support::owned_text_archive(&files), Limits::default()),
-        [
-            "item.xml: module graph has no location that is a file of the package, only the absolute URLs //cdn.example/modules/graph"
-        ]
-    );
+    for url in ["//cdn.example/modules/graph", "javascript:alert(1)"] {
+        let files = package_files(
+            &interaction("graph", ""),
+            &[(
+                "modules/module_resolution.js",
+                &format!(r#"{{"paths": {{"graph": "{url}"}}}}"#),
+            )],
+        );
+        assert_eq!(
+            support::rejections(&support::owned_text_archive(&files), Limits::default()),
+            [format!(
+                "item.xml: module graph has no location that is a file of the package, only the absolute URLs {url}"
+            )]
+        );
+    }
 }
 
 #[test]
@@ -377,24 +398,6 @@ fn a_resolution_file_that_is_not_one_is_rejected() {
     assert!(
         rejection.failure.source().is_some(),
         "the failure carries the error of the JSON reader"
-    );
-}
-
-#[test]
-fn a_location_whose_scheme_runs_script_is_rejected_in_its_resolution_file() {
-    let files = package_files(
-        &interaction("graph", ""),
-        &[(
-            "modules/module_resolution.js",
-            r#"{"paths": {"graph": "javascript:alert(1)"}}"#,
-        )],
-    );
-    assert_eq!(
-        support::rejections(&support::owned_text_archive(&files), Limits::default()),
-        [
-            "modules/module_resolution.js: module graph is located at javascript:alert(1), whose scheme runs script",
-            "item.xml: module graph has no location that is a file of the package",
-        ]
     );
 }
 
@@ -438,9 +441,10 @@ fn an_item_depends_on_the_resolution_files_its_modules_resolve_through() {
             file.bytes(),
         );
     }
-    let built = builder
+    let archive = builder
         .build(Limits::default())
         .expect("the package builds");
+    let built = Package::read(&archive, Limits::default()).expect("the package reads");
     let dependencies: Vec<&str> = built.manifest().resources[0]
         .dependencies
         .iter()
@@ -474,11 +478,8 @@ fn modules_and_their_resolution_files_are_written_back() {
     );
     let package = Package::read(&support::owned_text_archive(&files), Limits::default())
         .expect("the package reads");
-    let written = Package::read(
-        &package.write().expect("the package is written"),
-        Limits::default(),
-    )
-    .expect("the written package reads");
+    let written =
+        Package::read(&package.write(), Limits::default()).expect("the written package reads");
     assert_eq!(written.items(), package.items());
     for path in ["modules/graph.js", "modules/module_resolution.js"] {
         let bytes = |package: &Package| package.file(path).map(PackagedFile::bytes);

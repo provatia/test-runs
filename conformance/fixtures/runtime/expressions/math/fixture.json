@@ -1,0 +1,136 @@
+{
+  "title": "Each function of qti-math-operator gives its value, an angle in radians, and signum, floor, and ceil an integer; outside its domain and for NaN it is NULL; an infinity gives the infinity or the limit the vocabulary states; and atan2 gives the angle of each quadrant and each infinity",
+  "features": ["I-9a"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.1.7 Math Constant Expression",
+      "quote": "The result is a mathematical constant returned as a single float, e.g. Pi and e."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.39 Math Operator Expression",
+      "quote": "The result is a single float, except for the functions signum, floor and ceil, which return a single integer."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "8.25 MathOperatorNameEnum Vocabulary Description",
+      "quote": "\"acos\" - the inverse trigonometric cosine of the argument. The returned value is in the range 0 to Pi."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.39 Math Operator Expression",
+      "quote": "If any of the sub-expressions falls outside the natural domain of the function called by qti-math-operator, e.g. log(0) or asin(2), then the result is NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.39 Math Operator Expression",
+      "quote": "If the value of a trigonometric or hyperbolic function for the argument is 0, then the value of the corresponding reciprocal trigonometric or hyperbolic function is NULL;"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.39 Math Operator Expression",
+      "quote": "If both arguments are negative infinity, then the result is the double value closest to -3*Pi/4."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "8.25 MathOperatorNameEnum Vocabulary Description",
+      "quote": "\"exp\" - the exponential function evaluated at the numerical value of the argument. If the argument is NaN, the result is NULL. If the argument is INF, the result is INF. If the argument is -INF, the result is 0."
+    }
+  ],
+  "interpretations": ["INT-033"],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": { "type": "submit" },
+      "expect": {
+        "item": {
+          "variables": {
+            "PI": { "base": { "float": 3.141592653589793 } },
+            "E": { "base": { "float": 2.718281828459045 } },
+            "SIN": { "base": { "float": 0.5 } },
+            "COS": { "base": { "float": 0.5 } },
+            "TAN": { "base": { "float": 1 } },
+            "SEC": { "base": { "float": 2 } },
+            "CSC": { "base": { "float": 2 } },
+            "COT": { "base": { "float": 1 } },
+            "ASIN": { "base": { "float": 1.5707963267948966 } },
+            "ACOS": { "base": { "float": 3.141592653589793 } },
+            "ATAN": { "base": { "float": 0.7853981633974483 } },
+            "ASEC": { "base": { "float": 1.0471975511965976 } },
+            "ACSC": { "base": { "float": 0.5235987755982988 } },
+            "ACOT": { "base": { "float": 0.7853981633974483 } },
+            "ACOT_NEGATIVE": { "base": { "float": -0.7853981633974483 } },
+            "SINH": { "base": { "float": 1.1752011936438014 } },
+            "COSH": { "base": { "float": 1.5430806348152437 } },
+            "TANH": { "base": { "float": 0.7615941559557649 } },
+            "SECH": { "base": { "float": 0.6480542736638855 } },
+            "CSCH": { "base": { "float": 0.8509181282393216 } },
+            "COTH": { "base": { "float": 1.3130352854993315 } },
+            "LOG": { "base": { "float": 3 } },
+            "LN": { "base": { "float": 1 } },
+            "EXP": { "base": { "float": 2.718281828459045 } },
+            "TO_DEGREES": { "base": { "float": 180 } },
+            "TO_RADIANS": { "base": { "float": 3.141592653589793 } },
+            "ABS": { "base": { "float": 2.5 } },
+            "SIGNUM_NEGATIVE": { "base": { "integer": -1 } },
+            "SIGNUM_ZERO": { "base": { "integer": 0 } },
+            "SIGNUM_POSITIVE": { "base": { "integer": 1 } },
+            "FLOOR": { "base": { "integer": -3 } },
+            "CEIL": { "base": { "integer": -2 } },
+            "CEIL_OF_WHOLE": { "base": { "integer": 4 } },
+            "ASIN_OF_2": { "base": { "boolean": true } },
+            "ACOS_OF_MINUS_2": { "base": { "boolean": true } },
+            "ASEC_OF_HALF": { "base": { "boolean": true } },
+            "ACSC_OF_HALF": { "base": { "boolean": true } },
+            "LOG_OF_0": { "base": { "boolean": true } },
+            "LN_OF_MINUS_1": { "base": { "boolean": true } },
+            "CSC_OF_0": { "base": { "boolean": true } },
+            "COT_OF_0": { "base": { "boolean": true } },
+            "CSCH_OF_0": { "base": { "boolean": true } },
+            "COTH_OF_0": { "base": { "boolean": true } },
+            "ABS_OF_NAN": { "base": { "boolean": true } },
+            "ATAN2_OF_NAN": { "base": { "boolean": true } },
+            "EXP_OF_MINUS_INF": { "base": { "float": 0 } },
+            "TANH_OF_INF": { "base": { "float": 1 } },
+            "SECH_OF_INF": { "base": { "float": 0 } },
+            "CSCH_OF_MINUS_INF": { "base": { "float": 0 } },
+            "ABS_OF_MINUS_INF": { "base": { "float": "INF" } },
+            "COSH_OF_MINUS_INF": { "base": { "float": "INF" } },
+            "SINH_OF_MINUS_INF": { "base": { "float": "-INF" } },
+            "LN_OF_INF": { "base": { "float": "INF" } },
+            "TODEGREES_OF_INF": { "base": { "float": "INF" } },
+            "ATAN2_INTEGERS": { "base": { "float": -2.356194490192345 } },
+            "ATAN2_ZERO_POSITIVE": { "base": { "float": 0 } },
+            "ATAN2_ZERO_NEGATIVE": { "base": { "float": 3.141592653589793 } },
+            "ATAN2_MINUS_ZERO_NEGATIVE": {
+              "base": { "float": -3.141592653589793 }
+            },
+            "ATAN2_POSITIVE_ZERO": { "base": { "float": 1.5707963267948966 } },
+            "ATAN2_NEGATIVE_ZERO": { "base": { "float": -1.5707963267948966 } },
+            "ATAN2_FINITE_INF": { "base": { "float": 0 } },
+            "ATAN2_POSITIVE_MINUS_INF": {
+              "base": { "float": 3.141592653589793 }
+            },
+            "ATAN2_NEGATIVE_MINUS_INF": {
+              "base": { "float": -3.141592653589793 }
+            },
+            "ATAN2_INF_FINITE": { "base": { "float": 1.5707963267948966 } },
+            "ATAN2_MINUS_INF_FINITE": {
+              "base": { "float": -1.5707963267948966 }
+            },
+            "ATAN2_INF_INF": { "base": { "float": 0.7853981633974483 } },
+            "ATAN2_INF_MINUS_INF": { "base": { "float": 2.356194490192345 } },
+            "ATAN2_MINUS_INF_INF": { "base": { "float": -0.7853981633974483 } },
+            "ATAN2_MINUS_INF_MINUS_INF": {
+              "base": { "float": -2.356194490192345 }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -653,10 +653,16 @@ impl FormatSheet {
             .collect()
     }
 
-    /// Whether every candidate is given `part`: nobody chooses it, and no
-    /// part routes to it.
-    pub(crate) fn is_given_to_all(&self, part: &Part) -> bool {
-        part.chosen.is_none() && self.routers_to(&part.identifier).is_empty()
+    /// Whether a candidate who answers every question correctly reaches
+    /// `part`: no part routes to it, or one they reach has it as its upper.
+    pub(crate) fn is_reached_by_right_answers(&self, part: &Part) -> bool {
+        let routers = self.routers_to(&part.identifier);
+        let leads_up = |router: &&Part| {
+            let routing = router.routing.as_ref();
+            routing.is_some_and(|routing| routing.upper == part.identifier)
+                && self.is_reached_by_right_answers(router)
+        };
+        routers.is_empty() || routers.iter().any(leads_up)
     }
 
     /// Puts one score, out of their points together, in the place of the

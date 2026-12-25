@@ -136,6 +136,8 @@ export const ENGLISH = {
     extensions: {
       "qti-custom-interaction": "A question",
       "qti-custom-operator": "A step of the scoring",
+      "qti-ordering": "The order of a section's questions",
+      "qti-selection": "The choice of a section's questions",
     },
     misfitRules:
       "These rules never give their variable a value. Convert the value to the type the variable declares, or declare the variable as the value's type:",

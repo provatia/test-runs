@@ -1,0 +1,73 @@
+{
+  "title": "An interaction inside a feedback block of an adaptive item takes no response while the block is hidden, and takes one once response processing shows the block, whose inner feedback stays hidden until its own outcome matches",
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.49 FeedbackBlock Class Description",
+      "quote": "When an interaction is contained in a hidden feedback element it must also be hidden. The candidate must not be able to set or update the value of the associated response variables. Feedback elements can be embedded inside each other"
+    }
+  ],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": { "type": "begin" },
+      "expect": {
+        "item": {
+          "presented": {
+            "reason": null,
+            "reason-choices": null,
+            "reason-note": null
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": { "REASON": { "base": { "identifier": "Rust" } } }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "identifier": "Mars" } } }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": { "type": "submit" },
+      "expect": {
+        "item": {
+          "presented": {
+            "reason": { "element": "qti-feedback-block" },
+            "reason-choices": { "element": "qti-choice-interaction" },
+            "reason-note": null
+          }
+        }
+      }
+    },
+    { "at": "2026-01-05T09:00:25Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "respond",
+        "responses": { "REASON": { "base": { "identifier": "Rust" } } }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:35Z",
+      "input": { "type": "submit" },
+      "expect": {
+        "item": {
+          "variables": { "REASON": { "base": { "identifier": "Rust" } } },
+          "presented": { "reason-note": { "text": "Iron oxide is rust." } }
+        }
+      }
+    }
+  ]
+}

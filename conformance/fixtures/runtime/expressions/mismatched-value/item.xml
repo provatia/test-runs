@@ -2,47 +2,36 @@
 <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
     identifier="expressions-mismatched-value" title="Expressions" adaptive="false" time-dependent="false">
-  <qti-outcome-declaration identifier="INTEGER_TO_FLOAT" cardinality="single" base-type="float">
+  <qti-outcome-declaration identifier="FIELDS" cardinality="record">
     <qti-default-value>
-      <qti-value>99</qti-value>
+      <qti-value field-identifier="integer" base-type="integer">1</qti-value>
+      <qti-value field-identifier="float" base-type="float">1</qti-value>
+      <qti-value field-identifier="string" base-type="string">A</qti-value>
     </qti-default-value>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="INTEGER_TO_FLOAT" cardinality="single" base-type="float">
+    <qti-default-value><qti-value>99</qti-value></qti-default-value>
   </qti-outcome-declaration>
   <qti-outcome-declaration identifier="FLOAT_TO_INTEGER" cardinality="single" base-type="integer">
-    <qti-default-value>
-      <qti-value>99</qti-value>
-    </qti-default-value>
+    <qti-default-value><qti-value>99</qti-value></qti-default-value>
   </qti-outcome-declaration>
   <qti-outcome-declaration identifier="STRING_TO_IDENTIFIER" cardinality="single" base-type="identifier">
-    <qti-default-value>
-      <qti-value>Unset</qti-value>
-    </qti-default-value>
+    <qti-default-value><qti-value>Unset</qti-value></qti-default-value>
   </qti-outcome-declaration>
-  <qti-outcome-declaration identifier="SINGLE_TO_MULTIPLE" cardinality="multiple" base-type="identifier">
-    <qti-default-value>
-      <qti-value>Unset</qti-value>
-    </qti-default-value>
-  </qti-outcome-declaration>
-  <qti-outcome-declaration identifier="CONVERTED" cardinality="single" base-type="float">
-    <qti-default-value>
-      <qti-value>99</qti-value>
-    </qti-default-value>
-  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="CONVERTED" cardinality="single" base-type="float"/>
   <qti-response-processing>
     <qti-set-outcome-value identifier="INTEGER_TO_FLOAT">
-      <qti-base-value base-type="integer">1</qti-base-value>
+      <qti-field-value field-identifier="integer"><qti-variable identifier="FIELDS"/></qti-field-value>
     </qti-set-outcome-value>
     <qti-set-outcome-value identifier="FLOAT_TO_INTEGER">
-      <qti-base-value base-type="float">1</qti-base-value>
+      <qti-field-value field-identifier="float"><qti-variable identifier="FIELDS"/></qti-field-value>
     </qti-set-outcome-value>
     <qti-set-outcome-value identifier="STRING_TO_IDENTIFIER">
-      <qti-base-value base-type="string">A</qti-base-value>
-    </qti-set-outcome-value>
-    <qti-set-outcome-value identifier="SINGLE_TO_MULTIPLE">
-      <qti-base-value base-type="identifier">A</qti-base-value>
+      <qti-field-value field-identifier="string"><qti-variable identifier="FIELDS"/></qti-field-value>
     </qti-set-outcome-value>
     <qti-set-outcome-value identifier="CONVERTED">
       <qti-integer-to-float>
-        <qti-base-value base-type="integer">1</qti-base-value>
+        <qti-field-value field-identifier="integer"><qti-variable identifier="FIELDS"/></qti-field-value>
       </qti-integer-to-float>
     </qti-set-outcome-value>
   </qti-response-processing>

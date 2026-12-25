@@ -396,8 +396,8 @@ struct DescribedOutcome {
 /// to a vendor.
 #[derive(Debug, Serialize, ToSchema)]
 struct VendorExtension {
-    /// The element's name: `qti-custom-interaction` or
-    /// `qti-custom-operator`.
+    /// The element's name: `qti-custom-interaction`, `qti-custom-operator`,
+    /// `qti-selection`, or `qti-ordering`.
     kind: String,
     /// The line it is at, counted from 1.
     line: u32,

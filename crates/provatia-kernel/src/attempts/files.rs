@@ -19,12 +19,11 @@ use provatia_service::log;
 use serde::Deserialize;
 use serde_json::json;
 use time::OffsetDateTime;
-use uuid::Uuid;
 
 use super::AttemptState;
-use super::changes::{Change, ItemPath, SavedResponses, applies, path_item_key, record};
-use super::rejections::{Input, input_rejected};
-use super::session::{AttemptSession, Following, suspended};
+use super::changes::{Change, ItemPath, SavedResponses, applies, record};
+use super::rejections::{Input, input_rejected, suspended};
+use super::session::{AttemptSession, Following, begin_reading};
 use super::trail::TrailKind;
 use crate::api::problem::{
     ApiCredentialProblems, ApiError, CandidateSessionTokenProblems, Code, Invalid, Problem,
@@ -173,18 +172,12 @@ pub(crate) async fn upload(
     mut body: Body,
 ) -> Result<Json<SavedResponses>, ApiError> {
     let answer = async {
-        let Path(ItemPath {
-            attempt,
-            item_key: item,
-        }) = path?;
-        let verified = candidate.verify(&cache).await?;
-        let target = (verified.attempt(&attempt)?, path_item_key(&item)?);
+        let target = ItemPath::verify(path, &candidate, &cache).await?;
         let upload = query?.0.validate()?;
-        let opening = verified.opening;
         receive(
             &candidate,
             (&cache, &storage),
-            (opening, target),
+            target,
             upload,
             &headers,
             &mut body,
@@ -235,24 +228,14 @@ pub(crate) async fn download_by_candidate(
     let Path((attempt, file)) = path?;
     let attempt = verified.attempt(&attempt)?;
     let file: FileId = provatia_api::from_path(&file)?;
-    let (mut transaction, _) = verified.opening.begin(candidate.tenant).await?;
+    let (mut transaction, _) =
+        begin_reading(verified.opening, &cache, (candidate.tenant, attempt)).await?;
     let stored = load(&mut transaction, file)
         .await?
         .filter(|stored| stored.attempt == attempt)
         .ok_or_else(|| not_found(file))?;
-    // The delivery's end completes a suspended attempt, also before a worker
-    // has applied it.
-    let is_suspended: bool = sqlx::query_scalar(
-        "SELECT attempt.state = $2 AND coalesce(delivery.ends_at > now(), true)
-         FROM attempts attempt JOIN deliveries delivery USING (delivery_id)
-         WHERE attempt.attempt_id = $1",
-    )
-    .bind(attempt.uuid())
-    .bind(AttemptState::Suspended)
-    .fetch_one(&mut *transaction)
-    .await?;
     transaction.commit().await?;
-    if is_suspended {
+    if stored.state == AttemptState::Suspended {
         return Err(suspended());
     }
     downloaded(&storage, candidate.tenant, file, stored).await
@@ -309,9 +292,9 @@ pub(super) async fn insert(
     sqlx::query(
         "INSERT INTO candidate_files (tenant_id, file_id, attempt_id, media_type, size) VALUES ($1, $2, $3, $4, $5)",
     )
-    .bind(tenant.uuid())
-    .bind(file.id.uuid())
-    .bind(attempt.uuid())
+    .bind(tenant)
+    .bind(file.id)
+    .bind(attempt)
     .bind(file.media_type)
     .bind(file.size)
     .execute(&mut **transaction)
@@ -357,24 +340,10 @@ pub(super) async fn delete_replaced(
     if replaced.is_empty() {
         return Ok(());
     }
-    let ids: Vec<Uuid> = replaced.iter().map(|file| file.uuid()).collect();
+    let replaced: Vec<FileId> = replaced.iter().copied().collect();
     sqlx::query("DELETE FROM candidate_files WHERE attempt_id = $1 AND file_id = ANY($2)")
-        .bind(attempt.uuid())
-        .bind(ids)
-        .execute(&mut **transaction)
-        .await?;
-    Ok(())
-}
-
-/// Deletes the rows of the candidate files of `attempts`, whose bytes the
-/// object store no longer holds.
-pub(super) async fn delete(
-    transaction: &mut Transaction,
-    attempts: &[AttemptId],
-) -> Result<(), sqlx::Error> {
-    let attempts: Vec<Uuid> = attempts.iter().map(|attempt| attempt.uuid()).collect();
-    sqlx::query("DELETE FROM candidate_files WHERE attempt_id = ANY ($1)")
-        .bind(&attempts)
+        .bind(attempt)
+        .bind(replaced)
         .execute(&mut **transaction)
         .await?;
     Ok(())
@@ -390,7 +359,7 @@ pub(super) async fn delete(
 async fn receive(
     candidate: &Candidate,
     (cache, storage): (&Arc<ContentCache>, &Storage),
-    (opening, (id, item)): (Opening<'_>, (AttemptId, ItemKey)),
+    (opening, id, item): (Opening<'_>, AttemptId, ItemKey),
     upload: Upload,
     headers: &HeaderMap,
     body: &mut Body,
@@ -472,12 +441,12 @@ async fn mark_uploaded(candidate: &Candidate, id: AttemptId) -> Result<(), ApiEr
     let uploaded: Option<bool> = sqlx::query_scalar(
         "SELECT uploaded FROM attempts WHERE attempt_id = $1 AND removal IS NULL FOR UPDATE",
     )
-    .bind(id.uuid())
+    .bind(id)
     .fetch_optional(&mut *transaction)
     .await?;
     if !uploaded.ok_or_else(|| super::not_found(id))? {
         sqlx::query("UPDATE attempts SET uploaded = true WHERE attempt_id = $1")
-            .bind(id.uuid())
+            .bind(id)
             .execute(&mut *transaction)
             .await?;
     }
@@ -547,7 +516,10 @@ async fn check(
 
 /// Removes the bytes of `file`, an upload of `attempt` that no row names
 /// since the save that would have recorded it refused it, or found it
-/// applied by a concurrent repeat.
+/// applied by a concurrent repeat. The daily collection would remove them
+/// too, but not soon enough where the attempt's candidate was erased as the
+/// file arrived: the removal of their data, which has completed, saw no
+/// object of it.
 async fn discard(storage: &Storage, tenant: TenantId, attempt: AttemptId, file: FileId) {
     if let Err(error) = storage.delete_file(tenant, attempt, file).await {
         // The object stays, which no row names.
@@ -561,8 +533,9 @@ async fn discard(storage: &Storage, tenant: TenantId, attempt: AttemptId, file: 
 /// A candidate file as stored.
 #[derive(sqlx::FromRow)]
 struct StoredFile {
-    #[sqlx(try_from = "Uuid")]
     attempt: AttemptId,
+    /// Where the attempt stands.
+    state: AttemptState,
     media_type: String,
 }
 
@@ -571,11 +544,12 @@ async fn load(
     file: FileId,
 ) -> Result<Option<StoredFile>, sqlx::Error> {
     sqlx::query_as(
-        "SELECT file.attempt_id AS attempt, file.media_type FROM candidate_files file
-             JOIN retrievable_attempts USING (tenant_id, attempt_id)
+        "SELECT file.attempt_id AS attempt, attempt.state, file.media_type
+         FROM candidate_files file
+             JOIN retrievable_attempts attempt USING (tenant_id, attempt_id)
          WHERE file.file_id = $1",
     )
-    .bind(file.uuid())
+    .bind(file)
     .fetch_optional(&mut **transaction)
     .await
 }

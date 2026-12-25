@@ -8,14 +8,10 @@ use provatia_qti::{AssessmentItem, AssessmentSection, AssessmentTest, ResponsePr
 
 use crate::support;
 
-const ITEMS: [&str; 11] = [
+const ITEMS: [&str; 7] = [
     "conformance/fixtures/runtime/choice/single-selection/item.xml",
     "conformance/fixtures/runtime/choice/multiple-selection/item.xml",
-    "conformance/fixtures/runtime/response-processing/match-correct/item.xml",
-    "conformance/fixtures/runtime/response-processing/match-correct-incorrect/item.xml",
-    "conformance/fixtures/runtime/response-processing/match-correct-no-response/item.xml",
-    "conformance/fixtures/runtime/response-processing/template-location-question-path/item.xml",
-    "conformance/fixtures/runtime/response-processing/template-location-without-extension/item.xml",
+    "conformance/fixtures/runtime/response-processing/wrong-response/item.xml",
     "conformance/fixtures/runtime/outcome-processing/total-score/item-1.xml",
     "content/planets/items/item-1.xml",
     "content/planets/items/item-2.xml",

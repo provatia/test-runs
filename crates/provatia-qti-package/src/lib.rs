@@ -16,7 +16,7 @@ pub use manifest::{
 pub use package::{
     AssetReference, DocumentSource, ModuleLocation, ModuleLocations, ModuleResolution, Package,
     PackageBuilder, PackagedItem, PackagedLtiLink, PackagedMetadata, PackagedOutcomeDeclaration,
-    PackagedSection, PackagedStimulus, PackagedTemplate, PackagedTest, WriteError, included_files,
+    PackagedSection, PackagedStimulus, PackagedTemplate, PackagedTest, included_files,
     name_moved_documents, names_other_files, reading_bytes, resolve_inclusions,
 };
 pub use path::{PackagePath, package_path, require_asset_files, resolve_href};

@@ -3,7 +3,7 @@
     xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
     identifier="constraint-validation-not-requested-item" title="Primary colours" adaptive="false" time-dependent="false">
   <qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="identifier">
-    <qti-mapping default-value="0">
+    <qti-mapping>
       <qti-map-entry map-key="Red" mapped-value="1"/>
       <qti-map-entry map-key="Green" mapped-value="1"/>
       <qti-map-entry map-key="Blue" mapped-value="1"/>

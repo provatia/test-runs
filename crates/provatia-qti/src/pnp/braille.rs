@@ -1,12 +1,11 @@
 //! The support `braille`: the braille devices a candidate uses.
 
-use super::support::{AccessMode, read_access_modes, write_access_modes};
+use super::support::AccessMode;
 use super::vocabulary::{BrailleGrade, BrailleType, DeliveryMode, Extensible, MathType};
-use super::{defaulted, pnp_local, unordered, write_defaulted, write_value};
-use crate::element::read::{self, Attributes, Children, Read, Reporter};
-use crate::element::write::{WriteXml, Writer, WrittenAttributes};
+use super::{choice, unordered};
+use crate::element::read::{Children, Read, Reporter};
+use crate::element::{ChildField, element};
 use crate::simple_types::Language;
-use crate::xml::Element;
 
 /// `braille`: braille devices.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -19,52 +18,7 @@ pub struct Braille {
     pub settings: Vec<BrailleSetting>,
 }
 
-impl Braille {
-    pub(super) fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let xml_lang = attributes.optional(reporter, "xml:lang");
-        attributes.finish(reporter);
-        let mut children = Children::new(reporter, element);
-        let replaces = read_access_modes(reporter, element, &mut children);
-        let settings = unordered(reporter, element, children, &[], &[], |reporter, child| {
-            Some(match pnp_local(&child.name)? {
-                "delivery-mode" => defaulted(reporter, child).map(BrailleSetting::DeliveryMode),
-                "grade" => defaulted(reporter, child).map(BrailleSetting::Grade),
-                "braille-type" => {
-                    read::simple_value(reporter, child).map(BrailleSetting::BrailleType)
-                }
-                "math-type" => read::simple_value(reporter, child).map(BrailleSetting::MathType),
-                _ => return None,
-            })
-        });
-        Ok(Self {
-            xml_lang: xml_lang?,
-            replaces,
-            settings: settings?,
-        })
-    }
-}
-
-impl WriteXml for Braille {
-    fn write(&self, writer: &mut Writer) {
-        let attributes = WrittenAttributes::new().with_optional("xml:lang", self.xml_lang.as_ref());
-        writer.elements("braille", attributes, |writer| {
-            write_access_modes(writer, &self.replaces);
-            for setting in &self.settings {
-                match setting {
-                    BrailleSetting::DeliveryMode(mode) => {
-                        write_defaulted(writer, "delivery-mode", mode.as_ref());
-                    }
-                    BrailleSetting::Grade(grade) => {
-                        write_defaulted(writer, "grade", grade.as_ref());
-                    }
-                    BrailleSetting::BrailleType(code) => write_value(writer, "braille-type", code),
-                    BrailleSetting::MathType(code) => write_value(writer, "math-type", code),
-                }
-            }
-        });
-    }
-}
+element!(Braille = "braille" [xml_lang = "xml:lang"] { replaces, settings });
 
 /// A setting of `braille`. A setting whose element the profile gives a
 /// default holds `None` when its element is empty, which stands for the
@@ -79,4 +33,17 @@ pub enum BrailleSetting {
     BrailleType(Extensible<BrailleType>),
     /// `math-type`: the code for mathematics.
     MathType(Extensible<MathType>),
+}
+
+choice!(BrailleSetting {
+    DeliveryMode(mode) = "delivery-mode",
+    Grade(grade) = "grade",
+    BrailleType(code) = "braille-type",
+    MathType(code) = "math-type",
+});
+
+impl ChildField for Vec<BrailleSetting> {
+    fn read_from(reporter: &mut Reporter, children: &mut Children<'_>) -> Read<Self> {
+        unordered(reporter, children, &[], &[], BrailleSetting::read)
+    }
 }

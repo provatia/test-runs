@@ -7,7 +7,9 @@
 /// ```ignore
 /// element!(part Moon at location = "qti-moon" [
 ///     identifier, mime_type = "type", href as Url, ..attributes
-/// ] { prompt, #[non_empty] craters, basin = "qti-basin" });
+/// ] {
+///     prompt, #[non_empty] craters, basin = "qti-basin", content of BLOCK_STATIC
+/// } checked by reject_picture_of_another);
 /// ```
 ///
 /// - `"qti-moon"` is the element's name. A struct without one is named by
@@ -24,8 +26,13 @@
 ///   after an `=` is that of children whose type has none
 ///   ([`NamedChildren`]), and `content_body in PROMPT` holds the content of
 ///   a `qti-content-body` of that [`ContentModel`].
+///   `content of BLOCK_STATIC` stands last: it takes every child left, as
+///   content of that model.
 /// - An element of text and elements has `mixed { content in PROMPT }` in
 ///   place of children.
+/// - `checked by` names functions that look at the element as it is written
+///   and report what no field shows, such as an attribute that another one
+///   asks for. The element is read all the same.
 /// - `part` makes it a part of an item body, with [`walk_fields!`] over the
 ///   same children.
 /// - `at location` names the field that holds where it was read from.
@@ -42,11 +49,13 @@ macro_rules! element {
         part $type:ident $(at $location:ident)? $(= $name:literal)? [$($attributes:tt)*]
         $(mixed { $mixed:ident in $model:ident })?
         $({ $($children:tt)* })?
+        $(checked by $($check:ident),+)?
     ) => {
         $crate::element::element!(
             $type $(at $location)? $(= $name)? [$($attributes)*]
             $(mixed { $mixed in $model })?
             $({ $($children)* })?
+            $(checked by $($check),+)?
         );
         $crate::content::walk_fields!(part $type { $($mixed)? $($($children)*)? });
     };
@@ -60,14 +69,17 @@ macro_rules! element {
         // The content is mixed or children.
         $(mixed { $mixed:ident in $model:ident })?
         $({ $(
-            $(#[$non_empty:ident])? $child:ident $(in $body:ident)? $(= $element:literal)?
+            $(#[$non_empty:ident])? $child:ident
+            $(in $body:ident)? $(of $left:ident)? $(= $element:literal)?
         ),* })?
+        $(checked by $($check:ident),+)?
     ) => {
         impl $crate::element::ElementType for $type {
             fn read(
                 reporter: &mut $crate::element::read::Reporter,
                 element: &$crate::xml::Element,
             ) -> $crate::element::read::Read<Self> {
+                $($($check(reporter, element);)+)?
                 // Everything is read before the first `?`, so that every
                 // violation is reported.
                 let attributes = &mut $crate::element::read::Attributes::new(element);
@@ -85,10 +97,11 @@ macro_rules! element {
                     $crate::content::ContentModel::$model,
                 );)?
                 $(
-                    let children = &mut $crate::element::read::Children::new(reporter, element);
+                    let children =
+                        &mut $crate::element::element!(@children reporter, element, $($child)*);
                     $(let $child = $crate::element::element!(
                         @read_children reporter, children,
-                        $($non_empty)? $(in $body)? $(= $element)?
+                        $($non_empty)? $(in $body)? $(of $left)? $(= $element)?
                     );)*
                     children.finish(reporter);
                 )?
@@ -158,6 +171,14 @@ macro_rules! element {
         )
     };
 
+    // The children, of which an element with no field for any has none.
+    (@children $reporter:ident, $element:ident,) => {
+        $crate::element::read::Children::none($reporter, $element)
+    };
+    (@children $reporter:ident, $element:ident, $($child:ident)+) => {
+        $crate::element::read::Children::new($reporter, $element)
+    };
+
     // Reads the children that a field holds.
     (@read_children $reporter:ident, $children:ident,) => {
         $crate::element::ChildField::read_from($reporter, $children)
@@ -174,6 +195,14 @@ macro_rules! element {
             $children,
             $crate::content::ContentModel::$model,
         )
+    };
+    // Every child that is left.
+    (@read_children $reporter:ident, $children:ident, of $model:ident) => {
+        $crate::content::read_left($reporter, $children, $crate::content::ContentModel::$model)
+    };
+    (@read_children $reporter:ident, $children:ident, non_empty of $model:ident) => {
+        $crate::element::element!(@read_children $reporter, $children, of $model)
+            .and_then(|content| $children.non_empty($reporter, content, "block of content"))
     };
 
     // The children that a field holds, to be written.
@@ -289,13 +318,14 @@ pub(crate) use elements;
 
 #[cfg(test)]
 mod tests {
+    use crate::content::BlockStatic;
     use crate::diagnostics::Location;
     use crate::element::ElementType;
-    use crate::element::read;
+    use crate::element::read::{self, Reporter};
     use crate::element::unsafe_markup::Url;
     use crate::element::write::Writer;
     use crate::simple_types::{ExtensionAttribute, Identifier, Lexical};
-    use crate::xml::{self, QTI};
+    use crate::xml::{self, Element, QTI};
 
     /// A `qti-moon`, an element of no schema.
     #[derive(Debug, PartialEq)]
@@ -307,12 +337,25 @@ mod tests {
         extensions: Vec<ExtensionAttribute>,
         craters: Vec<Crater>,
         basin: Option<Crater>,
+        content: Vec<BlockStatic>,
         location: Location,
     }
 
     element!(Moon at location = "qti-moon" [
         identifier, orbit_days, mime_type = "type", href as Url, ..extensions
-    ] { #[non_empty] craters, basin = "qti-basin" });
+    ] {
+        #[non_empty] craters, basin = "qti-basin", content of BLOCK_STATIC
+    } checked by reject_picture_of_another);
+
+    /// Reports a moon whose `href` does not begin with its `identifier`.
+    fn reject_picture_of_another(reporter: &mut Reporter, moon: &Element) {
+        let value = |name| moon.attribute(None, name).map(|it| it.value.as_str());
+        if let (Some(identifier), Some(href)) = (value("identifier"), value("href"))
+            && !href.starts_with(identifier)
+        {
+            reporter.report(moon.position, "qti-moon shows the picture of another");
+        }
+    }
 
     /// A `qti-crater`, or a `qti-basin`, a crater that a sea fills.
     #[derive(Debug, PartialEq)]
@@ -334,25 +377,26 @@ mod tests {
   <qti-crater width="9"/>
   <qti-crater width="2"/>
   <qti-basin width="1"/>
+  <p>It rises in the west.</p>
 </qti-moon>"#;
         let moon = read(written).expect("the moon reads");
         assert_eq!(moon.identifier.as_str(), "phobos");
         assert_eq!(moon.href, "phobos.png");
-        assert_eq!(moon.craters.len(), 2);
+        assert_eq!((moon.craters.len(), moon.content.len()), (2, 1));
         assert_eq!(Writer::element(&moon), written);
     }
 
     #[test]
     fn a_statement_reports_every_violation_at_once() {
         let refused = read(
-            r#"<qti-moon xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
+            r#"<qti-moon xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="deimos"
     orbit-days="long" href="javascript:orbit()">
   <qti-basin/>
   <qti-crater width="9"/>
 </qti-moon>"#,
         );
         let expected = [
-            "1:1: qti-moon lacks the required attribute identifier",
+            "1:1: qti-moon shows the picture of another",
             "1:1: qti-moon needs at least one qti-crater",
             "2:5: attribute orbit-days of qti-moon is \"long\"; expected a number",
             "2:23: attribute href of qti-moon is \"javascript:orbit()\"; expected a URL whose scheme is not javascript or vbscript",

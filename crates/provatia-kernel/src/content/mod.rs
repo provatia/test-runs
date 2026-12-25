@@ -17,7 +17,8 @@ macro_rules! topic_of_object {
 macro_rules! select_objects {
     ($as_of:literal, $($rest:literal),+) => {
         concat!(
-            "SELECT o.content_id AS id, o.kind, o.qti_identifier, o.interactions, o.maximum_score, ",
+            "SELECT o.content_id AS id, o.kind, o.qti_identifier, o.interactions, o.maximum_score,
+                    o.external_scored, ",
             topic_of_object!(),
             ", held.title, held.version, held.root_id AS root, held.path, o.created_at
              FROM content_objects o

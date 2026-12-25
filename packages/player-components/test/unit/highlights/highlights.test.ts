@@ -617,6 +617,7 @@ test("Enter pressed twice on the control that has words chosen highlights none, 
   await userEvent.keyboard("{ArrowRight}");
   pressEnterAt(start);
   await expect.poll(() => item.highlights).toHaveLength(1);
+  await item.updateComplete;
   await expect
     .poll(() => bodyRoot(item).activeElement)
     .toBe(controlOf(bodyRoot(item), "has"));

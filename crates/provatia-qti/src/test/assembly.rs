@@ -1,6 +1,7 @@
 //! How a section's members are chosen and arranged for each test session:
 //! by selection and ordering rules, or by a CAT engine.
 
+use crate::diagnostics::Location;
 use crate::element::read::{Attributes, Children, Read, Reporter};
 use crate::element::write::{WriteXml, Writer, WrittenAttributes};
 use crate::element::{ChildField, ElementType, NamedElement, element};
@@ -69,6 +70,8 @@ pub struct Selection {
     pub extensions: Vec<ExtensionAttribute>,
     /// Vendor-defined content, each element of another namespace.
     pub content: Vec<ExtensionElement>,
+    /// Where the rule was read from.
+    pub location: Location,
 }
 
 impl NamedElement for Selection {
@@ -89,6 +92,7 @@ impl ElementType for Selection {
             with_replacement: with_replacement?,
             extensions,
             content: content?,
+            location: Location::of(element),
         })
     }
 
@@ -112,6 +116,8 @@ pub struct Ordering {
     pub extensions: Vec<ExtensionAttribute>,
     /// Vendor-defined content, each element of another namespace.
     pub content: Vec<ExtensionElement>,
+    /// Where the rule was read from.
+    pub location: Location,
 }
 
 impl NamedElement for Ordering {
@@ -130,6 +136,7 @@ impl ElementType for Ordering {
             shuffle: shuffle?,
             extensions,
             content: content?,
+            location: Location::of(element),
         })
     }
 

@@ -6,8 +6,10 @@ use std::str::Chars;
 
 use bytes::Bytes;
 
-/// Passes to `found` each URL in the stylesheet `bytes` that names another
-/// host, as the browser reads it, its escapes resolved: that of each
+use crate::path::as_browsers_read;
+
+/// Passes to `found` each URL in the stylesheet `bytes` by which a browser may
+/// request something from another host, its escapes resolved: that of each
 /// `url()`, and that of each string, by which an `@import` or a function
 /// such as `image-set()` names a file. A string counts wherever it stands,
 /// since a custom property may carry it into such a function; those of
@@ -48,7 +50,7 @@ pub(super) fn urls_of_other_hosts(bytes: &Bytes, mut found: impl FnMut(&str)) {
                 stylesheet.unquoted_url()
             }
         };
-        if !in_namespace && names_another_host(&url) {
+        if !in_namespace && reaches_another_host(&url) {
             found(&url);
         }
     }
@@ -86,22 +88,21 @@ fn decoded(bytes: &Bytes) -> String {
         .collect()
 }
 
-/// Whether a browser resolves `url` to another host than the one it loaded
-/// the stylesheet from, as the basic URL parser of the WHATWG URL Standard
-/// reads it: leading and trailing C0 controls and spaces are removed, tabs
-/// and newlines wherever they are, and `\` is `/`.
-fn names_another_host(url: &str) -> bool {
-    let url: String = url
-        .trim_matches(|character: char| character <= ' ')
-        .chars()
-        .filter(|character| !matches!(character, '\t' | '\n' | '\r'))
-        .map(|character| if character == '\\' { '/' } else { character })
-        .collect();
-    let scheme = url.split_once(':').map_or("", |(scheme, _)| scheme);
-    ["http", "https", "ftp"]
-        .iter()
-        .any(|named| scheme.eq_ignore_ascii_case(named))
-        || url.strip_prefix("//").is_some_and(|host| !host.is_empty())
+/// Whether `url` may make a browser request something from another host than
+/// the one it loaded the stylesheet from. A `data:` URL does when it is
+/// itself a stylesheet, whose imports a browser follows, and which counts as
+/// one whatever they name.
+fn reaches_another_host(url: &str) -> bool {
+    let url = as_browsers_read(url);
+    let (scheme, rest) = url.split_once(':').unwrap_or_default();
+    match scheme.to_ascii_lowercase().as_str() {
+        "http" | "https" | "ftp" => true,
+        "data" => rest
+            .split([';', ','])
+            .next()
+            .is_some_and(|media_type| media_type.trim().eq_ignore_ascii_case("text/css")),
+        _ => url.strip_prefix("//").is_some_and(|host| !host.is_empty()),
+    }
 }
 
 /// Whether CSS counts `character` as a newline.
@@ -208,7 +209,7 @@ impl Tokens<'_> {
         while let Some(character) = self.0.next() {
             match character {
                 ')' => break,
-                '\\' if !self.0.as_str().starts_with(is_newline) => url.push(self.escaped()),
+                '\\' => url.push(self.escaped()),
                 _ => url.push(character),
             }
         }
@@ -244,6 +245,11 @@ mod tests {
             "p { width: 5%url(https://other.example/a.css) }",
             "/* a \" quote */ p { background: url(https://other.example/a.css) }",
             "p { content: \"a\n} p { background: url(https://other.example/a.css) }",
+            "p { font: 1em/2 serif; background: url(https://other.example/a.css) }",
+            "p { background: \\000075rl(https://other.example/a.css) }",
+            "p { background: \\\nurl(https://other.example/a.css) }",
+            "p { background: url('ht\\\r\ntps://other.example/a.css') }",
+            "@namespace url(http://www.w3.org/1999/xhtml); p { background: url(https://other.example/a.css) }",
             "@namespace svg url(http://www.w3.org/2000/svg); @import 'https://other.example/a.css';",
         ] {
             assert_eq!(found(text), ["https://other.example/a.css"], "{text}");
@@ -262,6 +268,14 @@ mod tests {
                 "p { background: url(' HTTP:other.example') }",
                 " HTTP:other.example",
             ),
+            (
+                "@import url(data:text/css;base64,QGltcG9ydA==);",
+                "data:text/css;base64,QGltcG9ydA==",
+            ),
+            (
+                "@import ' DATA: Text/CSS ;charset=utf-8,p{}';",
+                " DATA: Text/CSS ;charset=utf-8,p{}",
+            ),
         ] {
             assert_eq!(found(text), [url], "{text}");
         }
@@ -272,6 +286,7 @@ mod tests {
         for text in [
             "p { background: url(../images/mars.png) }",
             "p { background: url(data:image/png;base64,AAAA) }",
+            "@import 'data:,@import%20url(https://other.example/a.css)';",
             "p { background: url(#halo) }",
             "@import 'planets.css';",
             "@namespace url(http://www.w3.org/1999/xhtml);",
@@ -280,6 +295,7 @@ mod tests {
             "p::before { content: '// ' }",
             "p::before { content: 'Note: see https://other.example' }",
             "p { my-url: curl(https) }",
+            "p { background: my-url(https://other.example/a.png) }",
             "p { background: url(",
             "p { content: '\\",
         ] {

@@ -4,6 +4,7 @@ import { userEvent } from "vitest/browser";
 
 import { itemMarkup, RESPONSE_DECLARATION } from "../../../samples/items.ts";
 import { ResponseChangedEvent } from "../../../src/index.ts";
+import { INDONESIAN } from "../../../src/locales/index.ts";
 import { bodyRoot, placeItem } from "../../placed-item.ts";
 
 /** The choice interaction of four options, A to D. */
@@ -205,11 +206,82 @@ test("the default its author gave an open item is no final answer until the cand
   expect(given).toEqual([{ base: { identifier: "B" } }]);
 });
 
-test("a question closed without an answer, as by its time, does not say that an answer is final", async () => {
-  const { item, notice } = await placeFinal();
+/** player/rendering#Option not confirmed as the question closes */
+test("a question closed without an answer, as by its time, shows no option chosen, and does not say that an answer is final", async () => {
+  const { item, component, given, inputs, notice } = await placeFinal();
+  inputs()[1]?.click();
+  await item.updateComplete;
   item.status = "closed";
   await item.updateComplete;
+  await component.updateComplete;
   expect(notice()).toBeUndefined();
+  expect(inputs().map((input) => input.checked)).toEqual(Array(4).fill(false));
+  expect(given).toEqual([]);
+});
+
+/** player/shell#Final answer after a reload */
+test("the other options of an answer that becomes final while the attempt is suspended are unavailable", async () => {
+  const { item, component, inputs } = await placeFinal();
+  item.readOnly = true;
+  item.responses = { RESPONSE: { base: { identifier: "B" } } } as never;
+  await item.updateComplete;
+  await component.updateComplete;
+  item.answered = true;
+  await item.updateComplete;
+  await component.updateComplete;
+  expect(inputs().map((input) => input.getAttribute("aria-disabled"))).toEqual([
+    "true",
+    null,
+    "true",
+    "true",
+  ]);
+});
+
+/** A picture, described where `alt` is given. */
+const picture = (alt = "") =>
+  `<img src="/v1/assets/grant/root/mars.png" alt="${alt}"/>`;
+
+/** player/shell#Choice confirmed by the keyboard */
+test.each([
+  ["its picture's description", picture("A red planet"), "“A red planet”"],
+  ["its place, where nothing describes its picture", picture(), "option 2"],
+])("the confirmation names an option by %s", async (_, content, named) => {
+  const { item, inputs, confirmation } = await placeFinal(
+    "interacting",
+    QUESTION.replace(">B<", `>${content}<`),
+  );
+  inputs()[1]?.click();
+  await item.updateComplete;
+  expect(confirmation()?.textContent.trim()).toBe(
+    `Confirm ${named} as your final answer`,
+  );
+});
+
+/** player/shell#Choice confirmed by the keyboard */
+test("the one option of a response that could hold several is given once confirmed", async () => {
+  const { item, given, inputs, confirmation } = await placeFinal(
+    "interacting",
+    QUESTION.replace('cardinality="single"', 'cardinality="multiple"'),
+  );
+  inputs()[1]?.click();
+  await item.updateComplete;
+  confirmation()?.click();
+  expect(given).toEqual([{ list: { identifier: ["B"] } }]);
+});
+
+test("the words of a final answer follow the locale of the item", async () => {
+  const { item, inputs, notice, confirmation } = await placeFinal();
+  inputs()[1]?.click();
+  item.locale = INDONESIAN;
+  await expect
+    .poll(notice)
+    .toBe(
+      "Jawaban pertama yang Anda konfirmasi bersifat final: pilih satu opsi, lalu konfirmasikan.",
+    );
+  expect(confirmation()?.textContent.trim()).toBe(
+    "Konfirmasi “B” sebagai jawaban final",
+  );
+  expect(confirmation()?.closest("[lang]")?.getAttribute("lang")).toBe("id");
 });
 
 /** player/shell#Suspended before the confirmation */

@@ -16,10 +16,7 @@ import {
   readAloudElement,
 } from "../accessibility/active-supports.js";
 import { AppliedPresentation } from "../accessibility/applied-presentation.js";
-import {
-  type CardRoot,
-  DocumentCards,
-} from "../accessibility/card-documents.js";
+import { DocumentCards } from "../accessibility/card-documents.js";
 import type { LineReader } from "../accessibility/line-reader.js";
 import type { ReadAloudControl } from "../accessibility/read-aloud-control.js";
 import {
@@ -32,7 +29,8 @@ import {
   loadImagesAgain,
   renewAssets,
 } from "../content/content-changes.js";
-import { CONTENT_STYLES } from "../content/content-document.js";
+import { CONTENT_STYLES } from "../content/content-styles.js";
+import { Loads } from "../content/loads.js";
 import { defaultRegistry } from "./default-registry.js";
 import type { FinalAnswer } from "./final-answer.js";
 import type { Highlights } from "../highlights/highlights.js";
@@ -49,16 +47,18 @@ import type {
 } from "../interactions/renderer.js";
 import { heldFor, isSame } from "../content/response-values.js";
 import {
-  cardDocuments,
   componentsRendered,
+  contentLoaded,
   contentRoots,
   type FeedbackPart,
   framedComponents,
+  type ItemPart,
   type ItemRendering,
   NOTHING_SHOWN,
+  partsOf,
   portableComponents,
   renderItem,
-  type StimulusRegion,
+  type SharedPart,
 } from "./item-rendering.js";
 import type { Registry } from "../content/registry.js";
 import { LocalizedElement } from "../localized-element.js";
@@ -94,11 +94,12 @@ const CONTENT = ["markup", "stimuli", "rubricBlocks", "catalogCards"] as const;
  * gives is dispatched as a `ResponseChangedEvent`, and each play of a media
  * interaction as a `MediaPlayedEvent`, which bubble out of the renderer
  * naming the key of the item shown when the interaction reported it. While
- * `readOnly` is true, as in a review, the item takes no input: each
- * interaction is told it is read-only and refuses input through its
- * controls' own states and handlers, which keep its content focusable and
- * perceivable, and the modal feedback is shown after the item's body
- * instead of in a dialog. Where something of the item did not load, as the
+ * `readOnly` is true, as in a review, and once the item's `status` is
+ * another than `interacting`, the item takes no input: each interaction is
+ * told it is read-only and refuses input through its controls' own states
+ * and handlers, which keep its content focusable and perceivable. A
+ * read-only item shows its modal feedback after its body instead of in a
+ * dialog. Where something of the item did not load, as the
  * code of an interaction without a connection, the part `unloaded` says so
  * and offers to try again.
  *
@@ -162,6 +163,7 @@ export class ProvatiaItem extends LocalizedElement {
       }
       [part="read-aloud"],
       [part="unloaded"],
+      [part="time-counts"],
       [part="rubric-blocks"] {
         margin-block-end: var(--provatia-semantic-space-gap-large);
       }
@@ -320,9 +322,9 @@ export class ProvatiaItem extends LocalizedElement {
   declare portableCustomInteractions: ItemView["portable_custom_interactions"];
 
   /**
-   * The status of the item, `interacting` unless the host gives another,
-   * which its portable custom interactions are told; `interacting` is
-   * told as `closed` while the item is read-only.
+   * The status of the item, `interacting` unless the host gives another, at
+   * which the item takes no input. Its portable custom interactions are told
+   * it, and `interacting` as `closed` while the item is read-only.
    */
   declare status: ItemStatus;
 
@@ -330,7 +332,7 @@ export class ProvatiaItem extends LocalizedElement {
    * Whether the first option the candidate chooses is the item's final
    * answer, as the item view's `answer_final_once_chosen` says: a choice is
    * given once the candidate confirms it, by the code of `final-answer.js`,
-   * which loads with the first such item.
+   * which loads with the first such item, and which the choice waits for.
    */
   declare finalOnceChosen: boolean;
 
@@ -351,8 +353,10 @@ export class ProvatiaItem extends LocalizedElement {
   declare registry: Registry;
 
   #rendering: ItemRendering = NOTHING_SHOWN;
-  /** Whether something of the rendering shown did not load. */
+  /** Whether something of the item shown did not load. */
   #isUnloaded = false;
+  /** The code the item renderer itself waits for, whatever item it shows. */
+  readonly #loads = new Loads((error) => this.#tellUnloaded(error));
   /**
    * The rendering that stays until its portable custom interactions have
    * completed, which what the host gives since is not for.
@@ -360,12 +364,14 @@ export class ProvatiaItem extends LocalizedElement {
   #leaving: ItemRendering | undefined;
   /**
    * The supports whose presentation the item renderer last applied, and the
-   * rendering it applied it to.
+   * rendering it applied it to, with the part of its modal feedback once that
+   * was built.
    */
   #presented:
     | {
         readonly supports: ActiveSupports;
         readonly rendering: ItemRendering;
+        readonly feedback: FeedbackPart | undefined;
       }
     | undefined;
   /**
@@ -387,33 +393,27 @@ export class ProvatiaItem extends LocalizedElement {
   #highlights: Promise<Highlights> | undefined;
   /** The confirmation of a final answer, once its code has loaded. */
   #finalAnswer: FinalAnswer | undefined;
-  #finalAnswerLoad: Promise<void> | undefined;
-  /** The loading of what shows modal feedback, once some is to be shown. */
-  #feedbackLoad: Promise<unknown> | undefined;
+  readonly #loadFinalAnswer: () => Promise<void>;
+  /** Loads what shows modal feedback, once some is to be shown. */
+  readonly #loadFeedback: () => Promise<unknown>;
   /** Settles once the highlights last asked for are shown. */
   #highlightsShown: Promise<unknown> = Promise.resolve();
   /** Aborted as the item renderer leaves the page. */
   #connection = new AbortController();
   /** The line reader, while the supports turn it on. */
   #lineReader: LineReader | undefined;
-  /** The catalog cards of each stimulus region, by the region. */
-  readonly #keptCards = new WeakMap<StimulusRegion, DocumentCards>();
   /**
-   * What the rendering shown was rendered with, which a later rendering
-   * keeps its stimuli by where it is the same.
+   * The catalog cards of each part shown, which a stimulus or a rubric block
+   * keeps for the next item.
    */
+  readonly #cards = new WeakMap<ItemPart, DocumentCards>();
+  /**
+   * The stimuli and rubric blocks shown since the item renderer last had no
+   * item, for the next item that shows one of them.
+   */
+  readonly #shared = new Set<SharedPart>();
+  /** What the rendering shown, and with it each of `#shared`, was rendered with. */
   #renderedWith: readonly unknown[] = [];
-  /**
-   * The catalog cards of the rendering shown, the rendering, and the part of
-   * its modal feedback, once built, whose cards are among them.
-   */
-  #cards:
-    | {
-        readonly rendering: ItemRendering;
-        readonly feedback: FeedbackPart | undefined;
-        readonly cards: readonly DocumentCards[];
-      }
-    | undefined;
   /** The key of the item the rendering shows. */
   #renderedKey: ItemKey | undefined;
   /**
@@ -448,6 +448,12 @@ export class ProvatiaItem extends LocalizedElement {
     this.showsModalFeedback = true;
     this.base = undefined;
     this.registry = defaultRegistry;
+    this.#loadFeedback = () => loadLaterComponents(this.locale);
+    this.#loadFinalAnswer = async () => {
+      const { FinalAnswer } = await import("./final-answer.js");
+      this.#finalAnswer = await FinalAnswer.of(this);
+      this.requestUpdate();
+    };
     // On the host, before any listener of the page, so that a response
     // reported while the rendering of an item stays for its portable custom
     // interactions to complete is given for that item, and not for the
@@ -526,22 +532,28 @@ export class ProvatiaItem extends LocalizedElement {
 
   /**
    * Asks again for what of the item failed to load, as a host does once the
-   * connection is back: its images, and the code of its interactions, for
-   * which the item is rendered again unless the candidate is at work in it.
+   * connection is back: its images, the code of its interactions, and all else
+   * its content waits for, which takes its place in the item as it stands.
    */
   loadAgain(): void {
-    if (this.#isUnloaded && !this.matches(":focus-within")) {
-      this.#retry();
-      return;
-    }
-    for (const root of contentRoots(this.#rendering)) {
-      loadImagesAgain(root);
+    this.#isUnloaded = false;
+    this.#loads.loadAgain();
+    for (const part of partsOf(this.#rendering)) {
+      part.rendering.loadAgain();
+      loadImagesAgain(part.root);
+      this.#cards.get(part)?.loadAgain();
     }
     for (const component of this.#rendering.interactions) {
       component.loadImageAgain?.();
     }
+    if (this.#rendering.refusal !== undefined) {
+      this.#show();
+    }
     // For the presentation that the supports ask for, where it failed to.
     this.requestUpdate();
+    if (this.shadowRoot?.querySelector('[part="unloaded"] :focus') != null) {
+      void this.#keepFocus();
+    }
   }
 
   /**
@@ -569,9 +581,13 @@ export class ProvatiaItem extends LocalizedElement {
       },
       { signal },
     );
-    void this.#highlights?.then((highlights) => {
-      highlights.listen(signal);
-    });
+    // A failure to load them is reported where they are shown.
+    void this.#highlights?.then(
+      (highlights) => {
+        highlights.listen(signal);
+      },
+      () => undefined,
+    );
   }
 
   override disconnectedCallback(): void {
@@ -601,40 +617,19 @@ export class ProvatiaItem extends LocalizedElement {
       // it was made with, so an item that holds one is rendered again.
       this.#replace();
     }
-    if (this.finalOnceChosen && this.#finalAnswerLoad === undefined) {
-      this.#finalAnswerLoad = import("./final-answer.js")
-        .then(({ FinalAnswer }) => FinalAnswer.of(this))
-        .then(
-          (confirmation) => {
-            this.#finalAnswer = confirmation;
-            this.requestUpdate();
-          },
-          // Until its code loads, the item takes no choice; the next
-          // update asks for it again.
-          () => {
-            this.#finalAnswerLoad = undefined;
-          },
-        );
+    if (this.finalOnceChosen) {
+      this.#loads.waitFor(this.#loadFinalAnswer);
     }
     if (
       this.#rendering.modalFeedback.isHeld &&
       this.showsModalFeedback &&
       !this.readOnly
     ) {
-      this.#feedbackLoad ??= loadLaterComponents(this.locale).catch(
-        (error: unknown) => {
-          // The next update asks for it again.
-          this.#feedbackLoad = undefined;
-          this.dispatchEvent(new RenderingFailedEvent(asError(error)));
-        },
-      );
+      this.#loads.waitFor(this.#loadFeedback);
     }
     if (this.#leaving === this.#rendering) {
       return;
     }
-    const isFinal =
-      this.finalOnceChosen &&
-      (this.#finalAnswer === undefined || this.#finalAnswer.isFinal);
     const portable = portableComponents(this.#rendering);
     const framed: readonly InteractionComponent[] = framedComponents(
       this.#rendering,
@@ -651,12 +646,14 @@ export class ProvatiaItem extends LocalizedElement {
       component.brokenConstraints =
         heldFor(this.brokenConstraints, component.responseIdentifier) ??
         NONE_BROKEN;
-      component.readOnly = this.readOnly;
-      // A final answer locks the choice alone, so that a recording beside
-      // it still plays.
-      if ("isFinal" in component) {
-        component.readOnly ||= isFinal;
-        component.isFinal = isFinal && this.#finalAnswer !== undefined;
+      component.readOnly = !this.#isOpen;
+      if (component.interaction.localName === "qti-choice-interaction") {
+        // A final answer locks the choice alone, so that a recording beside
+        // it still plays; nor does it take one that nothing would confirm.
+        component.readOnly ||=
+          this.finalOnceChosen &&
+          (this.answered || this.#finalAnswer === undefined);
+        component.finalOnceChosen = this.finalOnceChosen;
       }
       // A portable custom interaction in a frame is given the supports once
       // their presentation applies, which its frame takes from the page.
@@ -680,10 +677,9 @@ export class ProvatiaItem extends LocalizedElement {
   /**
    * Resolves once the item is rendered, the stylesheets of what it shows have
    * loaded or failed to, the component of each of its interactions is
-   * defined and rendered, and its highlights are shown; rejects when the markup cannot be
-   * shown or a module the item's renderers wait for fails to load, which a
-   * `RenderingFailedEvent` reports; and, where the first option confirmed is
-   * final, once the code of the confirmation has loaded.
+   * defined and rendered, and its highlights are shown; rejects when the
+   * markup cannot be shown or a module the item waits for fails to load, which
+   * a `RenderingFailedEvent` reports.
    */
   protected override async getUpdateComplete(): Promise<boolean> {
     await super.getUpdateComplete();
@@ -695,65 +691,30 @@ export class ProvatiaItem extends LocalizedElement {
       await super.getUpdateComplete();
     }
     const rendering = this.#rendering;
-    for (const shown of [rendering, rendering.modalFeedback.shown()]) {
-      await shown?.loaded;
-      await shown?.styled;
+    if (rendering.refusal !== undefined) {
+      throw rendering.refusal;
     }
-    await componentsRendered(rendering);
-    await this.#feedbackLoad;
+    await contentLoaded(rendering);
+    await Promise.all(partsOf(rendering).map(({ styled }) => styled));
+    await this.#loads.loaded;
     await this.renderRoot.querySelector("provatia-modal-feedback")
       ?.updateComplete;
     await this.#cardsShown();
     await this.#presenting;
     await this.#highlightsShown;
-    await this.#finalAnswerLoad;
     // The controls whose code has loaded since are drawn too.
     return super.getUpdateComplete();
   }
 
   /**
-   * Presents the catalog cards in the rendering once it is shown, and in
-   * the part of its modal feedback once that is built, and shows each
-   * while the supports turn its support on.
+   * Presents the catalog cards in each part once it is shown, each while the
+   * supports turn its support on, the presentation the supports ask for, and
+   * the highlights.
    */
   protected override updated(): void {
     const rendering = this.#rendering;
-    const feedback = rendering.modalFeedback.shown();
-    if (feedback !== undefined && this.#cards?.feedback !== feedback) {
-      this.#tellUnloaded(rendering, feedback.loaded);
-    }
-    if (this.#cards?.rendering !== rendering) {
-      this.#cards = {
-        rendering,
-        feedback,
-        cards: [
-          this.#cardsIn(
-            rendering,
-            cardDocuments(rendering).filter(
-              ([, document]) => document.kind !== "stimulus",
-            ),
-          ),
-          ...rendering.stimuli.map((stimulus, index) =>
-            this.#stimulusCards(rendering, stimulus, index),
-          ),
-        ],
-      };
-    } else if (this.#cards.feedback !== feedback && feedback !== undefined) {
-      // The part is built after the rendering was presented: its cards are
-      // presented, and the presentation applied again reaches it.
-      const added = this.#cardsIn(
-        rendering,
-        feedback.roots.map((root) => [root, { kind: "item" }]),
-      );
-      this.#cards = {
-        rendering,
-        feedback,
-        cards: [...this.#cards.cards, added],
-      };
-      this.#presented = undefined;
-    }
-    for (const cards of this.#cards.cards) {
-      cards.show(this.supports);
+    for (const part of partsOf(rendering)) {
+      this.#cardsOf(part).show(this.supports);
     }
     this.#present(rendering);
     if (this.highlights.length > 0 || this.#highlights !== undefined) {
@@ -763,8 +724,9 @@ export class ProvatiaItem extends LocalizedElement {
 
   /**
    * Shows the highlights in the rendering, once their code has loaded and the
-   * rendering holds the text they are in, and gives them; a failure to load it is reported with a
-   * `RenderingFailedEvent`, and the next update asks for it again.
+   * rendering holds the text they are in, and gives them; a failure to load
+   * that code is reported with a `RenderingFailedEvent`, and the next update
+   * asks for it again.
    */
   async #showHighlights(): Promise<Highlights | undefined> {
     this.#highlights ??= import("../highlights/highlights.js").then(
@@ -793,14 +755,39 @@ export class ProvatiaItem extends LocalizedElement {
     }
   }
 
+  /**
+   * The catalog cards of `part`, presented once the components of the
+   * interactions shown with it have rendered their content, at the elements
+   * that refer to a catalog, unless the part has left by then.
+   */
+  #cardsOf(part: ItemPart): DocumentCards {
+    let cards = this.#cards.get(part);
+    if (cards === undefined) {
+      cards = new DocumentCards(
+        this,
+        [[part.root, part.document]],
+        () => partsOf(this.#rendering).includes(part),
+        // An item of which a module fails to load shows no cards.
+        () => this.#isContentComplete(this.#rendering),
+        (error) => this.#tellUnloaded(error),
+      );
+      this.#cards.set(part, cards);
+    }
+    return cards;
+  }
+
   /** Settles once the catalog cards last asked for show. */
   async #cardsShown(): Promise<void> {
-    await Promise.all(this.#cards?.cards.map(({ shown }) => shown) ?? []);
+    await Promise.all(
+      partsOf(this.#rendering).map(async (part) => {
+        await this.#cards.get(part)?.shown;
+      }),
+    );
   }
 
   /**
    * Applies to `rendering` the presentation the supports ask for, where it
-   * shows another rendering or the supports changed: the host names the
+   * shows another rendering or part, or the supports changed: the host names the
    * variant of the theme they ask for, and, once the code of each support
    * turned on has loaded, the item renderer's own root and the root of
    * the body, the modal feedback, each stimulus, and each rubric block
@@ -813,13 +800,15 @@ export class ProvatiaItem extends LocalizedElement {
    */
   #present(rendering: ItemRendering): void {
     const { supports } = this;
+    const feedback = rendering.modalFeedback.shown();
     if (
       this.#presented?.rendering === rendering &&
-      this.#presented.supports === supports
+      this.#presented.supports === supports &&
+      this.#presented.feedback === feedback
     ) {
       return;
     }
-    const presented = { supports, rendering };
+    const presented = { supports, rendering, feedback };
     this.#presented = presented;
     this.#variant.apply(supportedVariant(supports));
     this.#presenting = this.#applyPresentation(presented).catch(
@@ -866,13 +855,11 @@ export class ProvatiaItem extends LocalizedElement {
       this.#readAloud = new readAloud.ReadAloudControl(this, () => {
         const { rubricBlocks, stimuli, body, modalFeedback } = this.#rendering;
         return [
-          ...[
-            ...rubricBlocks,
-            ...stimuli.map(({ region }) => region),
-            body,
-          ].map((shown) => shown?.shadowRoot),
-          ...(modalFeedback.shown()?.roots ?? []),
-        ];
+          ...rubricBlocks,
+          ...stimuli,
+          body,
+          ...(modalFeedback.shown()?.sections ?? []),
+        ].map((part) => part?.root);
       });
       this.requestUpdate();
     }
@@ -894,58 +881,18 @@ export class ProvatiaItem extends LocalizedElement {
   }
 
   /**
-   * The catalog cards of `stimulus`, the stimulus at `index` of
-   * `rendering`, which stay with its region while a later item keeps it,
-   * so that they are presented once.
-   */
-  #stimulusCards(
-    rendering: ItemRendering,
-    stimulus: StimulusRegion,
-    index: number,
-  ): DocumentCards {
-    let cards = this.#keptCards.get(stimulus);
-    if (cards === undefined) {
-      cards = this.#cardsIn(
-        rendering,
-        [[stimulus.root, { kind: "stimulus", index }]],
-        () => this.#rendering.stimuli.includes(stimulus),
-      );
-      this.#keptCards.set(stimulus, cards);
-    }
-    return cards;
-  }
-
-  /**
-   * The catalog cards of `documents` in `rendering`, presented once its
-   * interactions' components have rendered their content, at the elements
-   * of each document's root that refer to a catalog, unless `isShown` says
-   * that they have left by then.
-   */
-  #cardsIn(
-    rendering: ItemRendering,
-    documents: readonly CardRoot[],
-    isShown = () => this.#rendering === rendering,
-  ): DocumentCards {
-    // An item of which a module fails to load shows no cards.
-    return new DocumentCards(this, documents, isShown, () =>
-      this.#isContentComplete(rendering),
-    );
-  }
-
-  /**
    * Whether `rendering` holds all its content, once its formulas and the
    * components of its interactions have rendered theirs: false where a module
    * fails to load, which is reported as the rendering is shown.
    */
   async #isContentComplete(rendering: ItemRendering): Promise<boolean> {
-    const rendered = componentsRendered(rendering);
+    const loaded = contentLoaded(rendering);
     try {
       // A portable custom interaction is constructed after its component
       // is rendered, and may take as long as it likes.
       await (portableComponents(rendering).length === 0
-        ? rendering.loaded
-        : Promise.race([rendered, rendering.loaded]));
-      await rendered;
+        ? loaded
+        : Promise.race([loaded, componentsRendered(rendering)]));
       return true;
     } catch {
       return false;
@@ -953,12 +900,10 @@ export class ProvatiaItem extends LocalizedElement {
   }
 
   /**
-   * Renders the markup with its stimuli and rubric blocks, keeping each
-   * stimulus shown that the markup references at the same place, unless
-   * the base URL, the registry, the locale, or the PNP document changed
-   * (`specs/player/rendering` "Shared stimuli"). A failure to show them, or to load a module the renderers wait for, is reported
-   * with a `RenderingFailedEvent` unless other markup has replaced them by
-   * then, and rejects the update.
+   * Renders the markup with its stimuli and rubric blocks, each as the
+   * candidate left it where an item before showed it, unless the base URL, the
+   * registry, the locale, or the PNP document changed (`specs/player/rendering`
+   * "Shared stimuli").
    */
   #show(): void {
     this.#readAloud?.stop();
@@ -970,63 +915,73 @@ export class ProvatiaItem extends LocalizedElement {
       this.locale,
       this.supports.document,
     ];
-    const kept = renderedWith.every(
-      (value, index) => value === this.#renderedWith[index],
-    )
-      ? this.#rendering.stimuli
-      : [];
+    if (
+      // The next item may be of another attempt, which hears all anew.
+      this.markup === undefined ||
+      renderedWith.some((value, index) => value !== this.#renderedWith[index])
+    ) {
+      this.#shared.clear();
+    }
     this.#renderedWith = renderedWith;
-    if (this.markup !== undefined && this.base !== undefined) {
+    const { markup, stimuli, rubricBlocks, catalogCards } = this;
+    if (markup !== undefined && this.base !== undefined) {
       try {
         rendering = renderItem(
-          this.markup,
-          this.stimuli,
-          this.rubricBlocks,
-          this.registry,
-          new URL(this.base),
-          this.locale,
-          kept,
+          { markup, stimuli, rubricBlocks, catalogCards },
+          {
+            registry: this.registry,
+            base: new URL(this.base),
+            locale: this.locale,
+            unloaded: (error, host) => {
+              if (partsOf(this.#rendering).some((part) => part.host === host)) {
+                this.#tellUnloaded(error);
+              }
+            },
+          },
+          this.#shared,
         );
       } catch (error) {
-        rendering = {
-          ...NOTHING_SHOWN,
-          loaded: Promise.reject(asError(error)),
-        };
+        rendering = { ...NOTHING_SHOWN, refusal: asError(error) };
+        // The host hears of it once the update is through.
+        queueMicrotask(() => {
+          if (this.#rendering === rendering) {
+            this.#tellUnloaded(error);
+          }
+        });
       }
     }
     this.#rendering = rendering;
     this.#renderedKey = this.itemKey;
-    this.#tellUnloaded(rendering, rendering.loaded);
+    for (const part of partsOf(rendering)) {
+      this.#cards.get(part)?.loadAgain();
+    }
   }
 
   /**
-   * Says that part of `rendering` did not load, where `loaded` rejects while
-   * it is shown, and reports it with a `RenderingFailedEvent`.
+   * Says that part of the item did not load, and reports the first that did
+   * not, since the item was shown or it was last asked for, with a
+   * `RenderingFailedEvent`.
    */
-  #tellUnloaded(rendering: ItemRendering, loaded: Promise<unknown>): void {
-    loaded.catch((error: unknown) => {
-      if (this.#rendering === rendering) {
-        this.#isUnloaded = true;
-        this.requestUpdate();
-        this.dispatchEvent(new RenderingFailedEvent(asError(error)));
-      }
-    });
+  #tellUnloaded(error: unknown): void {
+    if (!this.#isUnloaded) {
+      this.#isUnloaded = true;
+      this.requestUpdate();
+      this.dispatchEvent(new RenderingFailedEvent(asError(error)));
+    }
   }
 
-  /** Renders the item again, which asks again for what did not load. */
-  #retry(): void {
-    this.#replace();
-    this.requestUpdate();
+  /** Whether the item takes input. */
+  get #isOpen(): boolean {
+    return !this.readOnly && this.status === "interacting";
   }
 
   /**
-   * Renders the item again as the candidate asks for it, and gives the focus,
-   * which the control pressed leaves with nothing, to the item, or to the
-   * control where it did not load this time either.
+   * Gives the focus of the control that asks for what did not load, which goes
+   * as that is asked for, to the item, or to the control where it did not load
+   * this time either.
    */
-  async #retryAsked(): Promise<void> {
-    this.#retry();
-    // What did not load is reported as the rendering is shown.
+  async #keepFocus(): Promise<void> {
+    // What does not load is told as it fails.
     await this.updateComplete.catch(() => undefined);
     if (document.activeElement === document.body) {
       this.tabIndex = -1;
@@ -1098,12 +1053,27 @@ export class ProvatiaItem extends LocalizedElement {
               <span>${strings.item.unloaded}</span>
               <button
                 class="provatia-button"
-                @click=${() => {
-                  void this.#retryAsked();
+                @click=${({ currentTarget }: Event) => {
+                  // Safari gives the focus to no button that is clicked.
+                  (currentTarget as HTMLElement).focus();
+                  this.loadAgain();
                 }}
               >
                 ${strings.item.retry}
               </button>
+            </div>`
+          : nothing
+      }
+      ${
+        rendering.isTimeDependent &&
+        this.#isOpen &&
+        !(this.finalOnceChosen && this.answered)
+          ? html`<div
+              part="time-counts"
+              class="provatia-notice"
+              lang=${language}
+            >
+              ${strings.item.timeCounts}
             </div>`
           : nothing
       }
@@ -1115,18 +1085,20 @@ export class ProvatiaItem extends LocalizedElement {
       ${
         rendering.rubricBlocks.length === 0
           ? nothing
-          : html`<div part="rubric-blocks">${rendering.rubricBlocks}</div>`
+          : html`<div part="rubric-blocks">
+              ${rendering.rubricBlocks.map(({ host }) => host)}
+            </div>`
       }
       <div class="layout">
         ${
           rendering.stimuli.length === 0
             ? nothing
             : html`<div part="stimuli">
-                ${rendering.stimuli.map(({ region }) => region)}
+                ${rendering.stimuli.map(({ host }) => host)}
               </div>`
         }
         ${
-          rendering.body ??
+          rendering.body?.host ??
           html`<section part="body" class="qti-item-body"></section>`
         }
       </div>
@@ -1135,7 +1107,7 @@ export class ProvatiaItem extends LocalizedElement {
         !rendering.modalFeedback.isHeld || !this.showsModalFeedback
           ? nothing
           : this.readOnly
-            ? rendering.modalFeedback.part().part
+            ? rendering.modalFeedback.part().host
             : html`<provatia-modal-feedback
                 exportparts="feedback, feedback-close"
                 .markup=${this.markup}

@@ -1,0 +1,129 @@
+{
+  "title": "An area holds the points on its edge and has one shape of five, a default one every point; qti-map-response-point adds each area once, the default value for each point in none, 0 where none is given, and bounds the sum of a container alone; qti-inside is true for any point of a container",
+  "features": ["Q-18", "I-9a"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.1.6 Map Response Point Expression",
+      "quote": "When mapping containers each area can be mapped once only."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.5.4 \"qti-area-map-entry\" Attribute Description",
+      "quote": "When mapping points each area is tested in turn, with those listed first taking priority in the case where areas overlap and a point falls in the intersection"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.5 AreaMapping Class Description",
+      "quote": "The attributes have the same meaning as the similarly named attributes on mapping."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.88.1 \"lower-bound\" Characteristic Description",
+      "quote": "The lower bound for the result of mapping a container."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.88.2 \"upper-bound\" Characteristic Description",
+      "quote": "The upper bound for the result of mapping a container."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.7 Inside Expression",
+      "quote": "If the sub-expression is a container the result is true if any of the points are inside the area."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.75.2 \"coords\" Characteristic Description",
+      "quote": "(a) rect: left-x, top-y, right-x, bottom-y; (b) circle: center-x, center-y, radius."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.75.2 \"coords\" Characteristic Description",
+      "quote": "When these coordinate values are not the same, user agents should infer an additional coordinate pair to close the polygon; (d) ellipse: center-x, center-y, h-radius, v-radius."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.75.2 \"coords\" Characteristic Description",
+      "quote": "(e) default: no coordinates should be given."
+    }
+  ],
+  "interpretations": ["INT-031", "INT-032"],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "SHAPES": {
+            "list": {
+              "point": [
+                [20, 20],
+                [15, 15],
+                [60, 50],
+                [80, 80],
+                [170, 50],
+                [0, 0],
+                [165, 58]
+              ]
+            }
+          },
+          "UPPER": {
+            "list": {
+              "point": [
+                [5, 5],
+                [50, 52]
+              ]
+            }
+          },
+          "LOWER": { "list": { "point": [[70, 70]] } },
+          "UNBOUNDED": { "base": { "point": [5, 5] } },
+          "ELSEWHERE": {
+            "list": {
+              "point": [
+                [10, 10],
+                [150, 50]
+              ]
+            }
+          },
+          "ANYWHERE": {
+            "list": {
+              "point": [
+                [10, 10],
+                [150, 50]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": { "type": "submit" },
+      "expect": {
+        "item": {
+          "variables": {
+            "SHAPES_SCORE": { "base": { "float": 14 } },
+            "UPPER_SCORE": { "base": { "float": 3 } },
+            "LOWER_SCORE": { "base": { "float": -1 } },
+            "UNBOUNDED_SCORE": { "base": { "float": 2 } },
+            "UNANSWERED_SCORE": { "base": { "float": 0.25 } },
+            "ELSEWHERE_SCORE": { "base": { "float": 1 } },
+            "ANYWHERE_SCORE": { "base": { "float": 3 } },
+            "IN_CIRCLE": { "base": { "boolean": true } },
+            "BESIDE_CIRCLE": { "base": { "boolean": false } },
+            "IN_RECTANGLE": { "base": { "boolean": false } },
+            "IN_TRIANGLE": { "base": { "boolean": true } },
+            "LEFT_OF_TRIANGLE": { "base": { "boolean": false } },
+            "IN_ELLIPSE": { "base": { "boolean": true } },
+            "ABOVE_ELLIPSE": { "base": { "boolean": false } },
+            "IN_DEFAULT": { "base": { "boolean": true } }
+          }
+        }
+      }
+    }
+  ]
+}

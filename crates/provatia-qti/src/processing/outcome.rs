@@ -41,18 +41,19 @@ mod tests {
     use crate::AssessmentTest;
     use crate::test_support::messages;
 
-    /// A test that declares `SCORE`, and `GRADE` with a lookup table, and
-    /// whose outcome processing holds `rules`, which start on line 8.
+    /// A test that declares `SCORE`, `COUNT`, and `GRADE` with a lookup
+    /// table, and whose outcome processing holds `rules`, which start on
+    /// line 9.
     fn test(rules: &str) -> Result<AssessmentTest, Vec<String>> {
         AssessmentTest::read(&format!(
-            "<qti-assessment-test xmlns=\"http://www.imsglobal.org/xsd/imsqtiasi_v3p0\" xmlns:v=\"urn:example:vendor\" identifier=\"t\" title=\"t\">\n  <qti-outcome-declaration identifier=\"SCORE\" cardinality=\"single\" base-type=\"float\"/><qti-outcome-declaration identifier=\"GRADE\" cardinality=\"single\" base-type=\"string\"><qti-interpolation-table><qti-interpolation-table-entry source-value=\"0.5\" target-value=\"pass\"/></qti-interpolation-table></qti-outcome-declaration>\n  <qti-test-part identifier=\"P\" navigation-mode=\"linear\" submission-mode=\"individual\">\n    <qti-assessment-section identifier=\"S\" title=\"s\" visible=\"true\">\n      <qti-assessment-item-ref identifier=\"I\" href=\"a.xml\"/>\n    </qti-assessment-section>\n  </qti-test-part>\n  <qti-outcome-processing>\n{rules}\n  </qti-outcome-processing>\n</qti-assessment-test>"
+            "<qti-assessment-test xmlns=\"http://www.imsglobal.org/xsd/imsqtiasi_v3p0\" xmlns:v=\"urn:example:vendor\" identifier=\"t\" title=\"t\">\n  <qti-outcome-declaration identifier=\"SCORE\" cardinality=\"single\" base-type=\"float\"/><qti-outcome-declaration identifier=\"COUNT\" cardinality=\"single\" base-type=\"integer\"/><qti-outcome-declaration identifier=\"GRADE\" cardinality=\"single\" base-type=\"string\"><qti-interpolation-table><qti-interpolation-table-entry source-value=\"0.5\" target-value=\"pass\"/></qti-interpolation-table></qti-outcome-declaration>\n  <qti-test-part identifier=\"P\" navigation-mode=\"linear\" submission-mode=\"individual\">\n    <qti-assessment-section identifier=\"S\" title=\"s\" visible=\"true\">\n      <qti-assessment-item-ref identifier=\"I\" href=\"a.xml\"/>\n    </qti-assessment-section>\n  </qti-test-part>\n  <qti-outcome-processing>\n{rules}\n  </qti-outcome-processing>\n</qti-assessment-test>"
         ))
         .map_err(messages)
     }
 
     #[test]
     fn every_kind_of_outcome_rule_reads_in_order() {
-        let rules = "<qti-outcome-condition><qti-outcome-if><qti-null/><qti-exit-test/></qti-outcome-if><qti-outcome-else/></qti-outcome-condition>\n<qti-outcome-processing-fragment><qti-set-outcome-value identifier=\"SCORE\"><qti-number-correct section-identifier=\"S\"/></qti-set-outcome-value></qti-outcome-processing-fragment>\n<qti-lookup-outcome-value identifier=\"GRADE\"><qti-custom-operator class=\"Grade\" v:engine=\"cas\"><qti-null/></qti-custom-operator></qti-lookup-outcome-value>";
+        let rules = "<qti-outcome-condition><qti-outcome-if><qti-null/><qti-exit-test/></qti-outcome-if><qti-outcome-else/></qti-outcome-condition>\n<qti-outcome-processing-fragment><qti-set-outcome-value identifier=\"COUNT\"><qti-number-correct section-identifier=\"S\"/></qti-set-outcome-value></qti-outcome-processing-fragment>\n<qti-lookup-outcome-value identifier=\"GRADE\"><qti-custom-operator class=\"Grade\" v:engine=\"cas\"><qti-null/></qti-custom-operator></qti-lookup-outcome-value>";
         let processing = test(rules)
             .expect("the test reads")
             .outcome_processing

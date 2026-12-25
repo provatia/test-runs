@@ -1,6 +1,5 @@
 {
   "title": "An empty template names no template, so the item runs, and its outcomes stay as they started",
-  "features": [],
   "sources": [
     {
       "document": "QTI 3.0.1 information model",
@@ -10,43 +9,19 @@
   ],
   "interpretations": ["INT-129"],
   "scenarios": ["qti/item-processing#Empty template"],
-  "subject": {
-    "item": "item.xml"
-  },
-  "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1
-  },
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
   "steps": [
-    {
-      "at": "2026-01-05T09:00:05Z",
-      "input": {
-        "type": "begin"
-      }
-    },
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
     {
       "at": "2026-01-05T09:00:10Z",
-      "input": {
-        "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "ChoiceB"
-            }
-          }
-        }
-      }
-    },
-    {
-      "at": "2026-01-05T09:00:15Z",
-      "input": {
-        "type": "submit"
-      },
+      "input": { "type": "submit" },
       "expect": {
         "item": {
           "state": "closed",
           "variables": {
-            "SCORE": { "base": { "float": 0 } }
+            "SCORE": { "base": { "float": 0 } },
+            "BONUS": { "base": { "float": 1 } }
           }
         }
       }

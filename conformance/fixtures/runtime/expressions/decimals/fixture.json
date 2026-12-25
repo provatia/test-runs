@@ -1,7 +1,6 @@
 {
-  "title": "The operators give decimals as they are written where adding, multiplying, or dividing binary floats misses them by a last digit: 1 less 0.9 reaches 0.1, 0.3 by 0.1 is 3, and three times a third is 1",
+  "title": "The operators give decimals as they are written where adding, multiplying, or dividing binary floats misses them by a last digit: 0.2, 0.7, and 0.1 reach 1 in that order, 1 less 0.9 reaches 0.1, 0.3 by 0.1 is 3, and three times a third is 1",
   "features": ["I-9a"],
-  "interpretations": ["INT-119"],
   "sources": [
     {
       "document": "QTI 3.0.1 information model",
@@ -10,13 +9,8 @@
     },
     {
       "document": "QTI 3.0.1 information model",
-      "section": "2.11.3.16 Product Expression",
-      "quote": "The result is a single float or, if all sub-expressions are of integer type, a single integer that corresponds to the product of the numerical values of the sub-expressions."
-    },
-    {
-      "document": "QTI 3.0.1 information model",
-      "section": "2.11.3.31 Subtract Expression",
-      "quote": "The result is a single float or, if both sub-expressions are of integer type, a single integer that corresponds to the first value minus the second."
+      "section": "2.11.1.5 Map Response Exprssion",
+      "quote": "If the response variable has multiple or ordered cardinality then the value returned is the sum of the mapped target values."
     },
     {
       "document": "QTI 3.0.1 information model",
@@ -29,95 +23,41 @@
       "quote": "When comparing two floating point numbers for equality it is often desirable to have a tolerance to ensure that spurious errors in scoring are not introduced by rounding errors."
     }
   ],
+  "interpretations": ["INT-119"],
   "scenarios": ["qti/item-processing#Result at its threshold"],
-  "subject": {
-    "item": "item.xml"
-  },
-  "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1
-  },
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
   "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
     {
-      "at": "2026-01-05T09:00:05Z",
+      "at": "2026-01-05T09:00:10Z",
       "input": {
-        "type": "begin"
+        "type": "respond",
+        "responses": {
+          "RESPONSE": { "list": { "identifier": ["B", "C", "A"] } }
+        }
       }
     },
     {
       "at": "2026-01-05T09:00:15Z",
-      "input": {
-        "type": "submit"
-      },
+      "input": { "type": "submit" },
       "expect": {
         "item": {
-          "state": "closed",
           "variables": {
-            "SUM": {
-              "base": {
-                "boolean": true
-              }
-            },
-            "DIFFERENCE": {
-              "base": {
-                "boolean": true
-              }
-            },
-            "PRODUCT": {
-              "base": {
-                "boolean": true
-              }
-            },
-            "QUOTIENT": {
-              "base": {
-                "boolean": true
-              }
-            },
-            "POWER": {
-              "base": {
-                "boolean": true
-              }
-            },
-            "FUNCTION": {
-              "base": {
-                "boolean": true
-              }
-            },
-            "THIRDS": {
-              "base": {
-                "boolean": true
-              }
-            },
-            "FIFTY_FIRSTS": {
-              "base": {
-                "boolean": true
-              }
-            },
-            "MEAN": {
-              "base": {
-                "boolean": true
-              }
-            },
-            "DEVIATION": {
-              "base": {
-                "boolean": true
-              }
-            },
-            "ABSOLUTE": {
-              "base": {
-                "boolean": true
-              }
-            },
-            "RELATIVE": {
-              "base": {
-                "boolean": true
-              }
-            },
-            "WHOLE": {
-              "base": {
-                "boolean": true
-              }
-            }
+            "SUM": { "base": { "boolean": true } },
+            "MAPPED": { "base": { "boolean": true } },
+            "DIFFERENCE": { "base": { "boolean": true } },
+            "PRODUCT": { "base": { "boolean": true } },
+            "QUOTIENT": { "base": { "boolean": true } },
+            "TRUNCATED_QUOTIENT": { "base": { "integer": 3 } },
+            "POWER": { "base": { "boolean": true } },
+            "FUNCTION": { "base": { "boolean": true } },
+            "THIRDS": { "base": { "boolean": true } },
+            "FIFTY_FIRSTS": { "base": { "boolean": true } },
+            "MEAN": { "base": { "boolean": true } },
+            "DEVIATION": { "base": { "boolean": true } },
+            "ABSOLUTE": { "base": { "boolean": true } },
+            "RELATIVE": { "base": { "boolean": true } }
           }
         }
       }

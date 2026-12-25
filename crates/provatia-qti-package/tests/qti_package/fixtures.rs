@@ -315,11 +315,8 @@ fn each_package_fixture_is_written_back_to_an_equal_package() {
     for directory in support::package_fixtures() {
         let fixture = directory.display();
         let package = support::read_fixture(&directory);
-        let written = Package::read(
-            &package.write().expect("the package is written"),
-            Limits::default(),
-        )
-        .unwrap_or_else(|error| panic!("{fixture}: {error}"));
+        let written = Package::read(&package.write(), Limits::default())
+            .unwrap_or_else(|error| panic!("{fixture}: {error}"));
         assert_eq!(written.manifest(), package.manifest(), "{fixture}");
         assert_eq!(written.tests(), package.tests(), "{fixture}");
         assert_eq!(written.sections(), package.sections(), "{fixture}");

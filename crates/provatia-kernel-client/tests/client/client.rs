@@ -7,8 +7,8 @@ use axum::response::Redirect;
 use provatia_kernel_client::{
     ANY_TAG, AttemptId, AttemptQuery, AttemptState, CandidateId, Client, CreateDelivery, Cursor,
     DeliveryEnd, DeliveryQuery, DeliveryState, EarlierTokens, EventPosition, EventQuery, EventType,
-    EventWait, ItemId, OutcomeScore, ProblemCode, QtiValue, RequestError, ResultQuery,
-    ReviewPolicy, StartAttempt, SupplyScores, TestId, TestQuery, UpdateDelivery,
+    EventWait, ExternalScored, ItemId, OutcomeScore, ProblemCode, QtiValue, RequestError,
+    ResultQuery, ReviewPolicy, StartAttempt, SupplyScores, TestId, TestQuery, UpdateDelivery,
 };
 use provatia_service_testing::{LocalServer, StandIn, free_address};
 use reqwest::{StatusCode, Url};
@@ -320,12 +320,13 @@ async fn a_page_of_attempts_over_a_mebibyte_is_read() {
 }
 
 #[tokio::test]
-async fn a_list_of_tests_names_the_kind_and_the_title_and_cursor_given() {
+async fn a_list_of_tests_names_the_kind_and_the_tests_title_and_cursor_given() {
     let kernel = StandIn::start(
         StatusCode::OK,
         "application/json",
         br#"{ "data": [{ "id": "tst_01m92px12yf8qvgv88322cfnjs", "kind": "test",
               "qti_identifier": "planets", "title": "Planets", "version": 2,
+              "external_scored": ["externalMachine", "human"],
               "created_at": "2026-12-05T09:00:00Z" }], "next_cursor": "c2" }"#
             .to_vec(),
     )
@@ -336,9 +337,14 @@ async fn a_list_of_tests_names_the_kind_and_the_title_and_cursor_given() {
         .await
         .expect("a page");
     assert_eq!(page.data[0].title, "Planets");
+    assert_eq!(
+        page.data[0].external_scored,
+        [ExternalScored::ExternalMachine, ExternalScored::Human]
+    );
     let cursor = page.next_cursor.expect("a cursor");
     client
         .list_tests(&TestQuery {
+            ids: &["tst_1", "tst_2"],
             title: Some("red planet"),
             cursor: Some(&cursor),
             ..TestQuery::default()
@@ -349,7 +355,7 @@ async fn a_list_of_tests_names_the_kind_and_the_title_and_cursor_given() {
         kernel.requests(),
         [
             "/v1/content?kind=test",
-            "/v1/content?kind=test&title=red+planet&cursor=c2"
+            "/v1/content?kind=test&ids=tst_1%2Ctst_2&title=red+planet&cursor=c2"
         ]
     );
 }

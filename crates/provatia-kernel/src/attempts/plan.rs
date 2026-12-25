@@ -9,9 +9,7 @@
 
 use provatia_qti_runtime::ItemKey;
 use serde_json::Value;
-use uuid::Uuid;
 
-use super::session::stored_index;
 use crate::api::problem::ApiError;
 use crate::database::Transaction;
 use crate::id::{AttemptId, ItemId, TenantId};
@@ -64,10 +62,7 @@ pub(super) async fn insert(
         .iter()
         .map(|planned| planned.delivered.key.to_string())
         .collect();
-    let items: Vec<Uuid> = plan
-        .iter()
-        .map(|planned| planned.delivered.item.uuid())
-        .collect();
+    let items: Vec<ItemId> = plan.iter().map(|planned| planned.delivered.item).collect();
     let versions: Vec<i32> = plan
         .iter()
         .map(|planned| planned.delivered.version)
@@ -77,8 +72,8 @@ pub(super) async fn insert(
         "INSERT INTO attempt_plans (tenant_id, attempt_id, plan_index, item_key, item_id, item_version, instance)
          SELECT $1, $2, * FROM unnest($3::integer[], $4::text[], $5::uuid[], $6::integer[], $7::jsonb[])",
     )
-    .bind(tenant.uuid())
-    .bind(attempt.uuid())
+    .bind(tenant)
+    .bind(attempt)
     .bind(&indexes)
     .bind(&keys)
     .bind(&items)
@@ -110,14 +105,14 @@ pub(super) async fn list(
                 "SELECT plan_index, item_key, item_id, item_version, instance FROM attempt_plans
                  WHERE attempt_id = $1",
             )
-            .bind(attempt.uuid())
+            .bind(attempt)
             .fetch_all(&mut **transaction)
             .await?,
             Rows::Except(indexes) => sqlx::query_as(
                 "SELECT plan_index, item_key, item_id, item_version, instance FROM attempt_plans
                  WHERE attempt_id = $1 AND plan_index <> ALL ($2)",
             )
-            .bind(attempt.uuid())
+            .bind(attempt)
             .bind(indexes)
             .fetch_all(&mut **transaction)
             .await?,
@@ -125,7 +120,7 @@ pub(super) async fn list(
                 "SELECT plan_index, item_key, item_id, item_version, instance FROM attempt_plans
                  WHERE attempt_id = $1 AND plan_index = ANY ($2)",
             )
-            .bind(attempt.uuid())
+            .bind(attempt)
             .bind(indexes)
             .fetch_all(&mut **transaction)
             .await?,
@@ -136,7 +131,7 @@ pub(super) async fn list(
                  SELECT plan_index, item_key, item_id, item_version, instance FROM attempt_plans
                  WHERE attempt_id = $1 AND item_key = $3 AND plan_index <> ALL ($2)",
             )
-            .bind(attempt.uuid())
+            .bind(attempt)
             .bind(indexes)
             .bind(key.to_string())
             .fetch_all(&mut **transaction)
@@ -171,7 +166,7 @@ pub(super) async fn keys(
     let keys: Vec<String> = sqlx::query_scalar(
         "SELECT item_key FROM attempt_plans WHERE attempt_id = $1 ORDER BY plan_index",
     )
-    .bind(attempt.uuid())
+    .bind(attempt)
     .fetch_all(&mut **transaction)
     .await?;
     keys.iter().map(|key| stored_key(key)).collect()
@@ -184,24 +179,17 @@ pub(super) async fn delete_from(
     from: i32,
 ) -> Result<(), sqlx::Error> {
     sqlx::query("DELETE FROM attempt_plans WHERE attempt_id = $1 AND plan_index >= $2")
-        .bind(attempt.uuid())
+        .bind(attempt)
         .bind(from)
         .execute(&mut **transaction)
         .await?;
     Ok(())
 }
 
-/// Deletes the plans of `attempts`.
-pub(super) async fn delete(
-    transaction: &mut Transaction,
-    attempts: &[AttemptId],
-) -> Result<(), sqlx::Error> {
-    let attempts: Vec<Uuid> = attempts.iter().map(|attempt| attempt.uuid()).collect();
-    sqlx::query("DELETE FROM attempt_plans WHERE attempt_id = ANY ($1)")
-        .bind(&attempts)
-        .execute(&mut **transaction)
-        .await?;
-    Ok(())
+/// The plan index `index` as the database stores it.
+pub(super) fn stored_index(index: usize) -> Result<i32, ApiError> {
+    i32::try_from(index)
+        .map_err(|_| ApiError::unusable_stored("attempt", "a plan index exceeds the stored range"))
 }
 
 /// The item key a stored column holds as `text`.
@@ -216,7 +204,6 @@ struct Row {
     #[sqlx(try_from = "i32")]
     plan_index: usize,
     item_key: String,
-    #[sqlx(try_from = "Uuid")]
     item_id: ItemId,
     item_version: i32,
     instance: Value,

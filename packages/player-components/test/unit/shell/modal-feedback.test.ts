@@ -309,6 +309,39 @@ test("the dialog is described by a feedback of one paragraph, in the language of
   });
 });
 
+test("a paragraph on lines of its own, with words that stand out in it, describes the dialog too", async () => {
+  const feedback = await placeModalFeedback(
+    withFeedback("x").replace(
+      "<p>x</p>",
+      "\n<p>Look <strong>closer</strong>.</p>\n",
+    ),
+  );
+  expect(dialogOf(feedback)?.hasAttribute("aria-describedby")).toBe(true);
+});
+
+/** player/rendering#Feedback longer than the screen */
+test.each([
+  ["two paragraphs", "<p>Look closer.</p><p>Mars is red.</p>"],
+  ["words beside a paragraph", "Look closer.<p>Mars is red.</p>"],
+  [
+    "a block of a paragraph and a table",
+    "<div><p>Look closer.</p><table><tr><td>Mars</td></tr></table></div>",
+  ],
+  [
+    "a paragraph with a formula",
+    '<p>It is <math xmlns="http://www.w3.org/1998/Math/MathML"><mfrac><mn>1</mn><mn>2</mn></mfrac></math>.</p>',
+  ],
+  [
+    "a paragraph with a term that cards explain",
+    '<p>Look at its <span data-catalog-idref="orbit">orbit</span>.</p>',
+  ],
+])("the dialog is not described by %s", async (_, content) => {
+  const feedback = await placeModalFeedback(
+    withFeedback("x").replace("<p>x</p>", content),
+  );
+  expect(dialogOf(feedback)?.hasAttribute("aria-describedby")).toBe(false);
+});
+
 test("a video of modal feedback shows its captions while they are on", async () => {
   const feedback = await placeModalFeedback(
     withFeedback(

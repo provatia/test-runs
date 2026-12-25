@@ -222,11 +222,12 @@ test("a loop the media element declares plays the media no more often than max-p
 
 /**
  * player/rendering#Video with captions
+ * player/rendering#Two caption tracks in one language
  */
-test("a video's caption tracks are offered in a list, named by their languages or, without a well-formed language tag, by their place, from which the candidate shows one", async () => {
+test("a video's caption tracks are offered in a list, named by their labels, or else by their languages or, without a well-formed language tag, by their place, from which the candidate shows one", async () => {
   const { component } = await placeInteraction(
     itemMarkup(
-      '<qti-media-interaction response-identifier="RESPONSE" autostart="false"><qti-prompt>Watch.</qti-prompt><video width="320" height="180"><track kind="captions" src="/en.vtt" srclang="en"/><track kind="subtitles" src="/id.vtt" srclang="id"/><track kind="captions" src="/us.vtt" srclang="en_US"/></video></qti-media-interaction>',
+      '<qti-media-interaction response-identifier="RESPONSE" autostart="false"><qti-prompt>Watch.</qti-prompt><video width="320" height="180"><track kind="captions" src="/en.vtt" srclang="en"/><track kind="subtitles" src="/id.vtt" srclang="id"/><track kind="captions" src="/us.vtt" srclang="en_US"/><track kind="captions" src="/simplified.vtt" srclang="en" label="English, simplified"/></video></qti-media-interaction>',
       '<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="integer"/>',
     ),
     "provatia-media-interaction",
@@ -243,19 +244,16 @@ test("a video's caption tracks are offered in a list, named by their languages o
     "English",
     "Indonesian",
     "Captions 3",
+    "English, simplified",
   ]);
-  await userEvent.selectOptions(list, "English");
-  expect([...video.textTracks].map((track) => track.mode)).toEqual([
-    "showing",
-    "disabled",
-    "disabled",
-  ]);
+  const shown = () =>
+    [...video.textTracks]
+      .filter((track) => track.mode === "showing")
+      .map((track) => track.label);
+  await userEvent.selectOptions(list, "English, simplified");
+  expect(shown()).toEqual(["English, simplified"]);
   await userEvent.selectOptions(list, "Off");
-  expect([...video.textTracks].map((track) => track.mode)).toEqual([
-    "disabled",
-    "disabled",
-    "disabled",
-  ]);
+  expect(shown()).toEqual([]);
 });
 
 test("the description toggle shows the description of the video's current time in a polite live region, until it is turned off", async () => {

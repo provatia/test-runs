@@ -2,7 +2,7 @@
 //! can give. The owner publishes both, so a number copied wrongly makes them
 //! disagree.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use provatia_qti::decimal;
 
@@ -10,14 +10,17 @@ use crate::Result;
 use crate::format_sheet::{FormatSheet, Scale, Total, TotalRule};
 
 /// Each maximum of `sheet`, at `path`, that differs from what its questions
-/// give: that of a section, and that of a score or a total of sections that
-/// every candidate is given.
+/// give: that of a section, that of a score for a candidate who chose all its
+/// parts, and that of a total of which candidates choose no part.
 pub(crate) fn problems(path: &str, sheet: &FormatSheet) -> Result<Vec<String>> {
     let mut maxima = Vec::new();
-    // The most points of what every candidate is given, and the most it adds
-    // to a total that names it: on its scale, where it has one.
+    // The most points of each section that right answers lead to.
     let mut points = BTreeMap::new();
+    // What each of them and each score adds to a total that names it: the
+    // maximum of its scale, where it has one.
     let mut added = BTreeMap::new();
+    // The sections of the parts that candidates choose, and their scores.
+    let mut chosen = BTreeSet::new();
     let on = |scale: Option<&Scale>, points| scale.map_or(points, |scale| scale.maximum);
     for (place, part) in sheet.parts.iter().enumerate() {
         for (number, section) in part.sections.iter().enumerate() {
@@ -26,28 +29,38 @@ pub(crate) fn problems(path: &str, sheet: &FormatSheet) -> Result<Vec<String>> {
                 let at = format!("/parts/{place}/sections/{number}/maximum");
                 maxima.push((at, stated.points, most));
             }
-            if sheet.is_given_to_all(part) {
+            if sheet.is_reached_by_right_answers(part) {
                 points.insert(&section.identifier, most);
                 added.insert(&section.identifier, on(section.scale.as_ref(), most));
+            }
+            if part.chosen.is_some() {
+                chosen.insert(&section.identifier);
             }
         }
     }
     for (place, score) in sheet.scores.iter().enumerate() {
-        if let Some(most) = together(&score.sections, &points) {
-            maxima.push((format!("/scores/{place}/maximum"), score.maximum, most));
-            added.insert(&score.identifier, on(score.scale.as_ref(), most));
+        let most = together(&score.sections, &points);
+        maxima.push((format!("/scores/{place}/maximum"), score.maximum, most));
+        added.insert(&score.identifier, on(score.scale.as_ref(), most));
+        if score.sections.iter().any(|name| chosen.contains(name)) {
+            chosen.insert(&score.identifier);
         }
     }
     if let Some(total) = &sheet.total {
         let sections = sheet.parts.iter().flat_map(|part| &part.sections);
         let counted = sections.filter(|section| section.counted());
-        let most = match &total.of {
-            Some(of) => together(of, &added)
-                .map(|sum| by_its_rule(total, sum, of.len()))
-                .transpose()?,
-            None => together(counted.map(|section| &section.identifier), &points),
+        let of = match &total.of {
+            Some(of) => of.iter().collect::<Vec<_>>(),
+            None => counted.map(|section| &section.identifier).collect(),
         };
-        maxima.extend(most.map(|most| ("/total/maximum".to_owned(), total.maximum, most)));
+        // The sheet does not say which choices go together.
+        if !of.iter().any(|name| chosen.contains(name)) {
+            let most = match total.of {
+                Some(_) => by_its_rule(total, of.len(), together(of, &added))?,
+                None => together(of, &points),
+            };
+            maxima.push(("/total/maximum".to_owned(), total.maximum, most));
+        }
     }
     let differing = maxima
         .into_iter()
@@ -59,18 +72,17 @@ pub(crate) fn problems(path: &str, sheet: &FormatSheet) -> Result<Vec<String>> {
         .collect())
 }
 
-/// The sum of the maxima that `maxima` holds of `names`, or none where it
-/// lacks one.
+/// The sum of the maxima that `maxima` holds of `names`.
 fn together<'a>(
     names: impl IntoIterator<Item = &'a String>,
     maxima: &BTreeMap<&String, f64>,
-) -> Option<f64> {
-    let each = names.into_iter().map(|name| maxima.get(name).copied());
-    Some(decimal::sum(&each.collect::<Option<Vec<_>>>()?))
+) -> f64 {
+    let each = names.into_iter().filter_map(|name| maxima.get(name));
+    decimal::sum(&each.copied().collect::<Vec<_>>())
 }
 
 /// What `total` gives of `count` scores that come to `sum` together.
-fn by_its_rule(total: &Total, sum: f64, count: usize) -> Result<f64> {
+fn by_its_rule(total: &Total, count: usize, sum: f64) -> Result<f64> {
     let scores = match total.rule {
         TotalRule::Sum => 1.0,
         TotalRule::Mean => f64::from(u32::try_from(count)?),
@@ -160,14 +172,59 @@ mod tests {
     }
 
     #[test]
-    fn a_total_over_parts_that_not_every_candidate_is_given_is_not_judged() {
+    fn a_total_of_what_a_candidate_chooses_is_not_judged_and_its_scores_are() {
         let mut format = programme().format;
+        format["scores"] = json!([
+            { "identifier": "BOTH", "sections": ["listening1", "reading1"], "maximum": 99 },
+        ]);
         format["total"]["maximum"] = json!(50);
-        assert_eq!(problems_of(&format).len(), 1);
-        let mut chosen = format.clone();
-        chosen["parts"][1]["chosen"] = json!({});
-        assert_eq!(problems_of(&chosen), Vec::<String>::new());
-        format["parts"][0]["routing"] = json!({ "atLeast": 9, "upper": "reading" });
-        assert_eq!(problems_of(&format), Vec::<String>::new());
+        assert_eq!(problems_of(&format).len(), 2);
+        format["parts"][1]["chosen"] = json!({});
+        for of in [json!(null), json!(["BOTH"]), json!(["reading1"])] {
+            format["total"]["of"] = of;
+            assert_eq!(
+                problems_of(&format),
+                ["format.json: /scores/0/maximum: is 99, and its questions give 100 at most"]
+            );
+        }
+    }
+
+    #[test]
+    fn a_part_that_right_answers_do_not_lead_to_gives_no_points() {
+        // programmes/coverage#Score of a test that routes its candidates
+        let mut format = programme().format;
+        let part = |identifier: &str, questions: u32, routing| {
+            let mut part = format["parts"][0].clone();
+            part["identifier"] = json!(identifier);
+            part["routing"] = routing;
+            let section = &mut part["sections"][0];
+            section["identifier"] = json!(identifier.to_uppercase());
+            section["questions"]["count"] = json!(questions);
+            section["maximum"]["points"] = json!(questions);
+            part
+        };
+        let parts = [
+            part(
+                "first",
+                20,
+                json!({ "atLeast": 12, "upper": "upper", "lower": "lower" }),
+            ),
+            part("lower", 15, json!({ "atLeast": 18, "upper": "raised" })),
+            part("raised", 5, json!(null)),
+            part("upper", 15, json!(null)),
+        ];
+        format["parts"] = json!(parts);
+        format["scores"] = json!([{
+            "identifier": "ALL",
+            "sections": ["FIRST", "LOWER", "RAISED", "UPPER"],
+            "maximum": 50,
+        }]);
+        assert_eq!(
+            problems_of(&format),
+            [
+                "format.json: /scores/0/maximum: is 50, and its questions give 35 at most",
+                "format.json: /total/maximum: is 100, and its questions give 35 at most",
+            ]
+        );
     }
 }

@@ -1,0 +1,98 @@
+{
+  "title": "An order interaction takes each of its choices once, up to max-choices of them, and keeps the order given: the right choices in another order are no match",
+  "features": ["Q-15", "I-1", "I-9a"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.97 OrderInteraction Class Description",
+      "quote": "In an Order Interaction the candidate's task is to reorder the choices"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.97.3 \"max-choices\" Characteristic Description",
+      "quote": "The maximum number of choices that the candidate may select and order when responding to the interaction."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.28 Match Expression",
+      "quote": "The result is a single boolean with a value of true if the two expressions represent the same value and false if they do not."
+    }
+  ],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": { "type": "begin" },
+      "expect": { "item": { "variables": { "RESPONSE": { "list": null } } } }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": { "identifier": ["Jupiter", "Pluto", "Earth"] }
+          }
+        }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": { "identifier": ["Jupiter", "Jupiter", "Mercury"] }
+          }
+        }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RIVERS": { "list": { "identifier": ["Nile", "Amazon", "Yangtze"] } }
+        }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": { "identifier": ["Jupiter", "Earth", "Mercury"] }
+          },
+          "RIVERS": { "list": { "identifier": ["Amazon", "Nile"] } }
+        }
+      },
+      "expect": {
+        "item": {
+          "variables": {
+            "RESPONSE": {
+              "list": { "identifier": ["Jupiter", "Earth", "Mercury"] }
+            },
+            "RIVERS": { "list": { "identifier": ["Amazon", "Nile"] } }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": { "type": "submit" },
+      "expect": {
+        "item": {
+          "variables": {
+            "PLANETS_RIGHT": { "base": { "boolean": true } },
+            "RIVERS_RIGHT": { "base": { "boolean": false } }
+          }
+        }
+      }
+    }
+  ]
+}

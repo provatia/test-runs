@@ -177,7 +177,7 @@ pub(crate) fn asset_url<'a>(
     move |reference| {
         let base = match reference.kind {
             AssetKind::Module => MANIFEST,
-            AssetKind::File | AssetKind::Stimulus => path,
+            AssetKind::File => path,
         };
         resolve_href(base, reference.href).map_or_else(
             || reference.href.to_owned(),

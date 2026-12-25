@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
-    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
     identifier="interactions-omitted-maximum" title="Two lakes" adaptive="false" time-dependent="false">
   <qti-response-declaration identifier="CHOICE" cardinality="multiple" base-type="identifier"/>
@@ -19,12 +18,12 @@
       <qti-simple-choice identifier="South">South</qti-simple-choice>
     </qti-choice-interaction>
     <qti-hottext-interaction response-identifier="HOTTEXT">
-      <p>The <qti-hottext identifier="North">northern</qti-hottext> lake is deeper than the <qti-hottext identifier="South">southern</qti-hottext> one.</p>
+      <p>The <qti-hottext identifier="Upper">upper</qti-hottext> lake is deeper than the <qti-hottext identifier="Lower">lower</qti-hottext> one.</p>
     </qti-hottext-interaction>
     <qti-hotspot-interaction response-identifier="HOTSPOT">
       <img src="map.svg" alt="A map of two lakes" width="200" height="100"/>
-      <qti-hotspot-choice identifier="North" shape="circle" coords="50,50,20"/>
-      <qti-hotspot-choice identifier="South" shape="circle" coords="150,50,20"/>
+      <qti-hotspot-choice identifier="West" shape="circle" coords="50,50,20"/>
+      <qti-hotspot-choice identifier="East" shape="circle" coords="150,50,20"/>
     </qti-hotspot-interaction>
     <qti-position-object-stage>
       <img src="map.svg" alt="A map of two lakes" width="200" height="100"/>
@@ -33,14 +32,14 @@
       </qti-position-object-interaction>
     </qti-position-object-stage>
     <qti-associate-interaction response-identifier="ASSOCIATE">
-      <qti-simple-associable-choice identifier="North" match-max="0">North</qti-simple-associable-choice>
-      <qti-simple-associable-choice identifier="South" match-max="0">South</qti-simple-associable-choice>
-      <qti-simple-associable-choice identifier="East" match-max="0">East</qti-simple-associable-choice>
+      <qti-simple-associable-choice identifier="Como" match-max="0">Como</qti-simple-associable-choice>
+      <qti-simple-associable-choice identifier="Garda" match-max="0">Garda</qti-simple-associable-choice>
+      <qti-simple-associable-choice identifier="Iseo" match-max="0">Iseo</qti-simple-associable-choice>
     </qti-associate-interaction>
     <qti-match-interaction response-identifier="MATCH">
       <qti-simple-match-set>
-        <qti-simple-associable-choice identifier="North" match-max="0">North</qti-simple-associable-choice>
-        <qti-simple-associable-choice identifier="South" match-max="0">South</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="Baikal" match-max="0">Baikal</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="Erie" match-max="0">Erie</qti-simple-associable-choice>
       </qti-simple-match-set>
       <qti-simple-match-set>
         <qti-simple-associable-choice identifier="Deep" match-max="0">Deep</qti-simple-associable-choice>
@@ -48,22 +47,22 @@
       </qti-simple-match-set>
     </qti-match-interaction>
     <qti-gap-match-interaction response-identifier="GAP">
-      <qti-gap-text identifier="North" match-max="0">North</qti-gap-text>
-      <qti-gap-text identifier="South" match-max="0">South</qti-gap-text>
-      <p>The deeper lake: <qti-gap identifier="Deep"/>. The shallower lake: <qti-gap identifier="Shallow"/>.</p>
+      <qti-gap-text identifier="Tanganyika" match-max="0">Tanganyika</qti-gap-text>
+      <qti-gap-text identifier="Chad" match-max="0">Chad</qti-gap-text>
+      <p>The deeper lake: <qti-gap identifier="Deeper"/>. The shallower lake: <qti-gap identifier="Shallower"/>.</p>
     </qti-gap-match-interaction>
     <qti-graphic-associate-interaction response-identifier="GRAPHIC_ASSOCIATE">
       <img src="map.svg" alt="A map of two lakes" width="200" height="100"/>
-      <qti-associable-hotspot identifier="North" shape="circle" coords="50,50,20" match-max="0"/>
-      <qti-associable-hotspot identifier="South" shape="circle" coords="150,50,20" match-max="0"/>
-      <qti-associable-hotspot identifier="East" shape="circle" coords="100,50,20" match-max="0"/>
+      <qti-associable-hotspot identifier="Huron" shape="circle" coords="50,50,20" match-max="0"/>
+      <qti-associable-hotspot identifier="Michigan" shape="circle" coords="150,50,20" match-max="0"/>
+      <qti-associable-hotspot identifier="Superior" shape="circle" coords="100,50,20" match-max="0"/>
     </qti-graphic-associate-interaction>
     <qti-graphic-gap-match-interaction response-identifier="GRAPHIC_GAP">
       <img src="map.svg" alt="A map of two lakes" width="200" height="100"/>
-      <qti-gap-text identifier="Deep" match-max="0">Deep</qti-gap-text>
-      <qti-gap-text identifier="Shallow" match-max="0">Shallow</qti-gap-text>
-      <qti-associable-hotspot identifier="North" shape="circle" coords="50,50,20" match-max="0"/>
-      <qti-associable-hotspot identifier="South" shape="circle" coords="150,50,20" match-max="0"/>
+      <qti-gap-text identifier="Fresh" match-max="0">Fresh</qti-gap-text>
+      <qti-gap-text identifier="Salt" match-max="0">Salt</qti-gap-text>
+      <qti-associable-hotspot identifier="Left" shape="circle" coords="50,50,20" match-max="0"/>
+      <qti-associable-hotspot identifier="Right" shape="circle" coords="150,50,20" match-max="0"/>
     </qti-graphic-gap-match-interaction>
     <qti-select-point-interaction response-identifier="POINTS">
       <img src="map.svg" alt="A map of two lakes" width="200" height="100"/>

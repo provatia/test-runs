@@ -18,9 +18,7 @@
       "quote": "The candidate's task is to select one or more of the choices, up to a maximum of max-choices."
     }
   ],
-  "subject": {
-    "item": "item.xml"
-  },
+  "subject": { "item": "item.xml" },
   "session": {
     "at": "2026-01-05T09:00:00Z",
     "seed": 1,
@@ -28,19 +26,9 @@
       "item": {
         "state": "initial",
         "variables": {
-          "RESPONSE": {
-            "list": null
-          },
-          "numAttempts": {
-            "base": {
-              "integer": 0
-            }
-          },
-          "completionStatus": {
-            "base": {
-              "identifier": "not_attempted"
-            }
-          }
+          "RESPONSE": { "list": null },
+          "numAttempts": { "base": { "integer": 0 } },
+          "completionStatus": { "base": { "identifier": "not_attempted" } }
         }
       }
     }
@@ -48,23 +36,13 @@
   "steps": [
     {
       "at": "2026-01-05T09:00:05Z",
-      "input": {
-        "type": "begin"
-      },
+      "input": { "type": "begin" },
       "expect": {
         "item": {
           "state": "interacting",
           "variables": {
-            "numAttempts": {
-              "base": {
-                "integer": 1
-              }
-            },
-            "completionStatus": {
-              "base": {
-                "identifier": "unknown"
-              }
-            }
+            "numAttempts": { "base": { "integer": 1 } },
+            "completionStatus": { "base": { "identifier": "unknown" } }
           }
         }
       }
@@ -75,21 +53,13 @@
         "type": "respond",
         "responses": {
           "RESPONSE": {
-            "list": {
-              "identifier": ["ChoiceA", "ChoiceB", "ChoiceC"]
-            }
+            "list": { "identifier": ["ChoiceA", "ChoiceB", "ChoiceC"] }
           }
         }
       },
       "expect": {
         "rejected": true,
-        "item": {
-          "variables": {
-            "RESPONSE": {
-              "list": null
-            }
-          }
-        }
+        "item": { "variables": { "RESPONSE": { "list": null } } }
       }
     },
     {
@@ -97,22 +67,12 @@
       "input": {
         "type": "respond",
         "responses": {
-          "RESPONSE": {
-            "list": {
-              "identifier": ["ChoiceA", "ChoiceA"]
-            }
-          }
+          "RESPONSE": { "list": { "identifier": ["ChoiceA", "ChoiceA"] } }
         }
       },
       "expect": {
         "rejected": true,
-        "item": {
-          "variables": {
-            "RESPONSE": {
-              "list": null
-            }
-          }
-        }
+        "item": { "variables": { "RESPONSE": { "list": null } } }
       }
     },
     {
@@ -120,40 +80,22 @@
       "input": {
         "type": "respond",
         "responses": {
-          "RESPONSE": {
-            "list": {
-              "identifier": ["ChoiceC", "ChoiceA"]
-            }
-          }
+          "RESPONSE": { "list": { "identifier": ["ChoiceC", "ChoiceA"] } }
         }
       },
       "expect": {
         "item": {
           "variables": {
-            "RESPONSE": {
-              "list": {
-                "identifier": ["ChoiceC", "ChoiceA"]
-              }
-            }
+            "RESPONSE": { "list": { "identifier": ["ChoiceC", "ChoiceA"] } }
           }
         }
       }
     },
     {
       "at": "2026-01-05T09:00:30Z",
-      "input": {
-        "type": "submit"
-      },
+      "input": { "type": "submit" },
       "expect": {
-        "item": {
-          "variables": {
-            "SCORE": {
-              "base": {
-                "float": 1
-              }
-            }
-          }
-        }
+        "item": { "variables": { "SCORE": { "base": { "float": 1 } } } }
       }
     }
   ]

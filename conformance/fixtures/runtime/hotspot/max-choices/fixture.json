@@ -13,41 +13,21 @@
       "quote": "The maximum number of choices that the candidate is allowed to select."
     }
   ],
-  "subject": {
-    "item": "item.xml"
-  },
-  "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1
-  },
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
   "steps": [
-    {
-      "at": "2026-01-05T09:00:05Z",
-      "input": {
-        "type": "begin"
-      }
-    },
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
     {
       "at": "2026-01-05T09:00:10Z",
       "input": {
         "type": "respond",
         "responses": {
-          "RESPONSE": {
-            "list": {
-              "identifier": ["Mercury", "Pluto"]
-            }
-          }
+          "RESPONSE": { "list": { "identifier": ["Mercury", "Pluto"] } }
         }
       },
       "expect": {
         "rejected": true,
-        "item": {
-          "variables": {
-            "RESPONSE": {
-              "list": null
-            }
-          }
-        }
+        "item": { "variables": { "RESPONSE": { "list": null } } }
       }
     },
     {
@@ -55,22 +35,12 @@
       "input": {
         "type": "respond",
         "responses": {
-          "RESPONSE": {
-            "list": {
-              "identifier": ["Venus", "Venus"]
-            }
-          }
+          "RESPONSE": { "list": { "identifier": ["Venus", "Venus"] } }
         }
       },
       "expect": {
         "rejected": true,
-        "item": {
-          "variables": {
-            "RESPONSE": {
-              "list": null
-            }
-          }
-        }
+        "item": { "variables": { "RESPONSE": { "list": null } } }
       }
     },
     {
@@ -78,22 +48,12 @@
       "input": {
         "type": "respond",
         "responses": {
-          "RESPONSE": {
-            "list": {
-              "identifier": ["Mercury", "Venus", "Mars"]
-            }
-          }
+          "RESPONSE": { "list": { "identifier": ["Mercury", "Venus", "Mars"] } }
         }
       },
       "expect": {
         "rejected": true,
-        "item": {
-          "variables": {
-            "RESPONSE": {
-              "list": null
-            }
-          }
-        }
+        "item": { "variables": { "RESPONSE": { "list": null } } }
       }
     },
     {
@@ -101,40 +61,24 @@
       "input": {
         "type": "respond",
         "responses": {
-          "RESPONSE": {
-            "list": {
-              "identifier": ["Venus", "Mercury"]
-            }
-          }
+          "RESPONSE": { "list": { "identifier": ["Venus", "Mercury"] } }
         }
       },
       "expect": {
         "item": {
           "variables": {
-            "RESPONSE": {
-              "list": {
-                "identifier": ["Venus", "Mercury"]
-              }
-            }
+            "RESPONSE": { "list": { "identifier": ["Venus", "Mercury"] } }
           }
         }
       }
     },
     {
       "at": "2026-01-05T09:00:30Z",
-      "input": {
-        "type": "submit"
-      },
+      "input": { "type": "submit" },
       "expect": {
         "item": {
           "state": "closed",
-          "variables": {
-            "SCORE": {
-              "base": {
-                "float": 1
-              }
-            }
-          }
+          "variables": { "SCORE": { "base": { "float": 1 } } }
         }
       }
     }

@@ -1,34 +1,22 @@
-//! The checks of an interaction: the variables it names, the Schematron
-//! rules that compare its attributes and those of its choices, and the
-//! identifiers of its choices, unique among them.
+//! The checks of an interaction: the variables it names, and the Schematron
+//! rules that compare its attributes.
 
 use std::collections::HashMap;
 
+use super::Report;
 use super::binding::{
     binding, cardinality_of_maximum, portable_custom_variables, string_identifier,
 };
 use super::expressions::{Resolution, Scope};
 use super::item::ItemVariables;
-use super::{Report, Unique};
 use crate::content::interaction::InteractionKind;
-use crate::content::{
-    AssociableAttributes, AssociableHotspot, BodyPart, ExtendedTextInteraction, GapChoice,
-    HotspotChoice, InlineChoice, Interaction, SimpleAssociableChoice, SimpleChoice,
-};
+use crate::content::{AssociableAttributes, BodyPart, ExtendedTextInteraction, Interaction};
 use crate::diagnostics::{Location, excerpt};
-use crate::simple_types::{Identifier, Lexical, Shape};
+use crate::simple_types::{Lexical, Shape};
 use crate::variables::Cardinality;
 
-/// The choices among which an identifier must be unique (interpretation
-/// INT-016), completing "it must be unique ...".
-const CHOICES: &str = "among the choices of an interaction";
-const HOTSPOTS: &str = "among the hotspots of an interaction";
-const GAP_CHOICES: &str = "among the gap choices of an interaction";
-const GAPS: &str = "among the gaps of an interaction";
-const HOTTEXTS: &str = "among the hottexts of an interaction";
-
-/// Checks the interaction `part`, `found`: its binding, the Schematron
-/// rules of its attributes, and its choices.
+/// Checks the interaction `part`, `found`: its binding, and the rules of its
+/// attributes.
 pub(super) fn interaction<'m>(
     report: &mut Report<'_>,
     variables: &ItemVariables<'_>,
@@ -40,31 +28,6 @@ pub(super) fn interaction<'m>(
     if let Some(bounds) = bounds(part) {
         bounds.check(report, &found.location);
     }
-    let mut unique: HashMap<&'static str, Unique<'m>> = HashMap::new();
-    choices(part, &mut |choice| {
-        if let Some(bounds) = &choice.bounds {
-            bounds.check(report, &choice.location);
-        }
-        let (identifier, location) = (choice.identifier, choice.location);
-        let class = unique
-            .entry(choice.class)
-            .or_insert_with(|| Unique::new(choice.class));
-        class.record(report, identifier, choice.element, location);
-        if let Resolution::Declared(variable) = variables.resolve(identifier)
-            && !variable.built_in
-        {
-            let declared = report.position(&variable.location);
-            report.at(
-                &location,
-                format!(
-                    "{} has the identifier {identifier}, which the {} at {declared} declares; a \
-                     choice's identifier must not be an item variable's",
-                    choice.element,
-                    variable.kind.element()
-                ),
-            );
-        }
-    });
     default_hotspot(report, part);
     least_and_available(report, part, &found.location);
     match part {
@@ -183,8 +146,9 @@ fn least_and_available(report: &mut Report<'_>, part: BodyPart<'_>, location: &L
 /// Checks the numbers of strings the extended text `interaction`, `found`,
 /// accepts and requires. "The max-strings characteristic is required when
 /// the interaction is bound to a response variable that is a container",
-/// `min-strings` is at most `max-strings`, and bound to a single value it is
-/// at most 1 (QTI 3.0.1 information model, Tables 5.48.6 and 5.48.7).
+/// `min-strings` is at most `max-strings`, of which 0 accepts none, and bound
+/// to a single value it is at most 1 (QTI 3.0.1 information model, Tables
+/// 5.48.6 and 5.48.7).
 fn strings(
     report: &mut Report<'_>,
     variables: &ItemVariables<'_>,
@@ -197,7 +161,7 @@ fn strings(
         min: ("min-strings", min.as_ref()),
         assertion: "QTI 3.0.1 information model, Table 5.48.7",
     }
-    .check(report, &found.location);
+    .compare(report, &found.location);
     let Resolution::Declared(variable) = variables.resolve(found.response) else {
         return;
     };
@@ -229,9 +193,9 @@ fn pattern_mask(report: &mut Report<'_>, found: Interaction<'_>, mask: Option<&s
 }
 
 /// Two attributes of an element that a Schematron assertion, or the
-/// information model, compares: the first, unless it is 0, must not be less
-/// than the second, where both are written.
-struct Bounds<'m> {
+/// information model, compares: the first must not be less than the second,
+/// where both are written.
+pub(super) struct Bounds<'m> {
     max: (&'static str, Option<&'m Lexical<u64>>),
     min: (&'static str, Option<&'m Lexical<u64>>),
     assertion: &'static str,
@@ -265,7 +229,10 @@ impl<'m> Bounds<'m> {
     }
 
     /// The bounds `match-max` and `match-min` of an associable choice.
-    const fn matches(associable: &'m AssociableAttributes, assertion: &'static str) -> Self {
+    pub(super) const fn matches(
+        associable: &'m AssociableAttributes,
+        assertion: &'static str,
+    ) -> Self {
         Self {
             max: ("match-max", Some(&associable.match_max)),
             min: ("match-min", associable.match_min.as_ref()),
@@ -274,12 +241,20 @@ impl<'m> Bounds<'m> {
     }
 
     /// Reports the element at `location` when its bounds break the
-    /// assertion.
-    fn check(&self, report: &mut Report<'_>, location: &Location) {
+    /// assertion, which a maximum of 0, no limit, does not.
+    pub(super) fn check(&self, report: &mut Report<'_>, location: &Location) {
+        if self.max.1.is_some_and(|max| *max.value() != 0) {
+            self.compare(report, location);
+        }
+    }
+
+    /// Reports the element at `location` when its maximum is less than its
+    /// minimum.
+    fn compare(&self, report: &mut Report<'_>, location: &Location) {
         let ((max_name, Some(max)), (min_name, Some(min))) = (self.max, self.min) else {
             return;
         };
-        if *max.value() != 0 && max.value() < min.value() {
+        if max.value() < min.value() {
             report.at(
                 location,
                 format!(
@@ -360,174 +335,6 @@ fn bounds(part: BodyPart<'_>) -> Option<Bounds<'_>> {
         ),
         _ => return None,
     })
-}
-
-/// A choice of an interaction, met to check that its identifier is its own
-/// and its match bounds.
-struct Choice<'m> {
-    element: &'static str,
-    /// The choices among which the identifier must be unique, completing
-    /// "it must be unique ...".
-    class: &'static str,
-    identifier: &'m Identifier,
-    location: Location,
-    bounds: Option<Bounds<'m>>,
-}
-
-/// Calls `visit` with each choice of the interaction `part`.
-fn choices<'m>(part: BodyPart<'m>, visit: &mut impl FnMut(Choice<'m>)) {
-    match part {
-        BodyPart::AssociateInteraction(interaction) => {
-            interaction.choices.iter().map(associable).for_each(visit);
-        }
-        BodyPart::ChoiceInteraction(interaction) => {
-            interaction.choices.iter().map(simple).for_each(visit);
-        }
-        BodyPart::GapMatchInteraction(interaction) => {
-            interaction
-                .choices
-                .iter()
-                .map(gap_choice)
-                .for_each(&mut *visit);
-            for gap in interaction.gaps() {
-                visit(Choice {
-                    element: "qti-gap",
-                    class: GAPS,
-                    identifier: &gap.choice.identifier,
-                    location: gap.location,
-                    bounds: None,
-                });
-            }
-        }
-        BodyPart::GraphicAssociateInteraction(interaction) => {
-            interaction
-                .choices
-                .iter()
-                .map(associable_hotspot)
-                .for_each(visit);
-        }
-        BodyPart::GraphicGapMatchInteraction(interaction) => {
-            interaction
-                .choices
-                .iter()
-                .map(gap_choice)
-                .for_each(&mut *visit);
-            interaction
-                .hotspots
-                .iter()
-                .map(associable_hotspot)
-                .for_each(visit);
-        }
-        BodyPart::GraphicOrderInteraction(interaction) => {
-            interaction.choices.iter().map(hotspot).for_each(visit);
-        }
-        BodyPart::HotspotInteraction(interaction) => {
-            interaction.choices.iter().map(hotspot).for_each(visit);
-        }
-        BodyPart::HottextInteraction(interaction) => {
-            for hottext in interaction.hottexts() {
-                visit(Choice {
-                    element: "qti-hottext",
-                    class: HOTTEXTS,
-                    identifier: &hottext.choice.identifier,
-                    location: hottext.location,
-                    bounds: None,
-                });
-            }
-        }
-        BodyPart::InlineChoiceInteraction(interaction) => {
-            interaction.choices.iter().map(inline).for_each(visit);
-        }
-        BodyPart::MatchInteraction(interaction) => {
-            let choices = interaction.match_sets.iter().flat_map(|set| &set.choices);
-            choices.map(associable).for_each(visit);
-        }
-        BodyPart::OrderInteraction(interaction) => {
-            interaction.choices.iter().map(simple).for_each(visit);
-        }
-        _ => {}
-    }
-}
-
-fn simple(simple: &SimpleChoice) -> Choice<'_> {
-    Choice {
-        element: "qti-simple-choice",
-        class: CHOICES,
-        identifier: &simple.choice.identifier,
-        location: simple.location,
-        bounds: None,
-    }
-}
-
-fn associable(associable: &SimpleAssociableChoice) -> Choice<'_> {
-    Choice {
-        element: "qti-simple-associable-choice",
-        class: CHOICES,
-        identifier: &associable.choice.identifier,
-        location: associable.location,
-        bounds: Some(Bounds::matches(
-            &associable.associable,
-            "RULE INTERACTION-RELATED 4a: Assertion 1",
-        )),
-    }
-}
-
-fn inline(inline: &InlineChoice) -> Choice<'_> {
-    Choice {
-        element: "qti-inline-choice",
-        class: CHOICES,
-        identifier: &inline.choice.identifier,
-        location: inline.location,
-        bounds: None,
-    }
-}
-
-fn hotspot(hotspot: &HotspotChoice) -> Choice<'_> {
-    Choice {
-        element: "qti-hotspot-choice",
-        class: HOTSPOTS,
-        identifier: &hotspot.choice.identifier,
-        location: hotspot.location,
-        bounds: None,
-    }
-}
-
-fn associable_hotspot(hotspot: &AssociableHotspot) -> Choice<'_> {
-    Choice {
-        element: "qti-associable-hotspot",
-        class: HOTSPOTS,
-        identifier: &hotspot.choice.identifier,
-        location: hotspot.location,
-        bounds: Some(Bounds::matches(
-            &hotspot.associable,
-            "RULE INTERACTION-RELATED 3a: Assertion 1",
-        )),
-    }
-}
-
-fn gap_choice(choice: &GapChoice) -> Choice<'_> {
-    match choice {
-        GapChoice::Text(text) => Choice {
-            element: "qti-gap-text",
-            class: GAP_CHOICES,
-            identifier: &text.choice.identifier,
-            location: text.location,
-            bounds: Some(Bounds::matches(
-                &text.associable,
-                "RULE INTERACTION-RELATED 1a: Assertion 1",
-            )),
-        },
-        GapChoice::Img(img) => Choice {
-            element: "qti-gap-img",
-            class: GAP_CHOICES,
-            identifier: &img.choice.identifier,
-            location: img.location,
-            bounds: Some(Bounds::matches(
-                &img.associable,
-                "RULE INTERACTION-RELATED 2a: Assertion 1",
-            )),
-        },
-    }
 }
 
 #[cfg(test)]
@@ -709,39 +516,6 @@ mod tests {
         );
     }
 
-    /// The test of interpretation INT-016 of the conformance suite.
-    #[test]
-    fn choices_have_identifiers_of_their_own() {
-        let declarations = "  <qti-response-declaration identifier=\"GAPS\" cardinality=\"multiple\" base-type=\"directedPair\"/>\n  <qti-template-declaration identifier=\"T\" cardinality=\"single\" base-type=\"identifier\"/>";
-        let body = "    <qti-gap-match-interaction response-identifier=\"GAPS\"><qti-gap-text identifier=\"T\" match-max=\"1\">a</qti-gap-text><p><qti-gap identifier=\"G\"/><qti-gap identifier=\"G\"/></p></qti-gap-match-interaction>\n    <qti-choice-interaction response-identifier=\"RESPONSE\"><qti-simple-choice identifier=\"G\">a</qti-simple-choice></qti-choice-interaction>";
-        assert_eq!(
-            body_diagnostics(declarations, body),
-            [
-                "7:59: qti-gap-text has the identifier T, which the qti-template-declaration at 5:3 declares; a choice's identifier must not be an item variable's",
-                "7:146: qti-gap has the identifier G, which the qti-gap at 7:121 already has; it must be unique among the gaps of an interaction",
-            ]
-        );
-    }
-
-    /// The test of interpretation INT-016 of the conformance suite.
-    #[test]
-    fn the_choices_of_every_kind_are_compared() {
-        let declarations = "  <qti-response-declaration identifier=\"WORD\" cardinality=\"single\" base-type=\"identifier\"/>\n  <qti-response-declaration identifier=\"PAIRS\" cardinality=\"multiple\" base-type=\"directedPair\"/>";
-        let associable = "<qti-simple-associable-choice identifier=\"B\" match-max=\"1\">b</qti-simple-associable-choice>";
-        let body = format!(
-            "    <p><qti-inline-choice-interaction response-identifier=\"WORD\"><qti-inline-choice identifier=\"A\">a</qti-inline-choice><qti-inline-choice identifier=\"A\">a</qti-inline-choice></qti-inline-choice-interaction></p>\n    <qti-match-interaction response-identifier=\"PAIRS\"><qti-simple-match-set>{associable}</qti-simple-match-set><qti-simple-match-set>\n{associable}</qti-simple-match-set></qti-match-interaction>\n    <qti-choice-interaction response-identifier=\"RESPONSE\"><qti-simple-choice identifier=\"numAttempts\">a</qti-simple-choice></qti-choice-interaction>"
-        );
-        // A choice may have the name of a built-in variable, which the item
-        // does not declare.
-        assert_eq!(
-            body_diagnostics(declarations, &body),
-            [
-                "7:121: qti-inline-choice has the identifier A, which the qti-inline-choice at 7:66 already has; it must be unique among the choices of an interaction",
-                "9:1: qti-simple-associable-choice has the identifier B, which the qti-simple-associable-choice at 8:78 already has; it must be unique among the choices of an interaction",
-            ]
-        );
-    }
-
     /// qti/content-model#Pattern mask beyond a bound
     #[test]
     fn a_pattern_mask_has_at_most_10000_characters() {
@@ -821,14 +595,15 @@ mod tests {
     /// qti/content-model#Several texts without a maximum
     #[test]
     fn the_strings_of_an_extended_text_interaction_suit_its_variable() {
-        let declarations = "  <qti-response-declaration identifier=\"NONE\" cardinality=\"multiple\" base-type=\"string\"/>\n  <qti-response-declaration identifier=\"LESS\" cardinality=\"ordered\" base-type=\"string\"/>\n  <qti-response-declaration identifier=\"ONE\" cardinality=\"single\" base-type=\"string\"/>\n  <qti-response-declaration identifier=\"FITS\" cardinality=\"single\" base-type=\"string\"/>";
-        let body = "    <qti-extended-text-interaction response-identifier=\"NONE\"/>\n    <qti-extended-text-interaction response-identifier=\"LESS\" min-strings=\"3\" max-strings=\"2\"/>\n    <qti-extended-text-interaction response-identifier=\"ONE\" min-strings=\"2\"/>\n    <qti-extended-text-interaction response-identifier=\"FITS\" min-strings=\"1\"/>";
+        let declarations = "  <qti-response-declaration identifier=\"NONE\" cardinality=\"multiple\" base-type=\"string\"/>\n  <qti-response-declaration identifier=\"LESS\" cardinality=\"ordered\" base-type=\"string\"/>\n  <qti-response-declaration identifier=\"ONE\" cardinality=\"single\" base-type=\"string\"/>\n  <qti-response-declaration identifier=\"FITS\" cardinality=\"single\" base-type=\"string\"/>\n  <qti-response-declaration identifier=\"NO\" cardinality=\"multiple\" base-type=\"string\"/>";
+        let body = "    <qti-extended-text-interaction response-identifier=\"NONE\"/>\n    <qti-extended-text-interaction response-identifier=\"LESS\" min-strings=\"3\" max-strings=\"2\"/>\n    <qti-extended-text-interaction response-identifier=\"ONE\" min-strings=\"2\"/>\n    <qti-extended-text-interaction response-identifier=\"FITS\" min-strings=\"1\"/>\n    <qti-extended-text-interaction response-identifier=\"NO\" min-strings=\"1\" max-strings=\"0\"/>";
         assert_eq!(
             body_diagnostics(declarations, body),
             [
-                "9:5: qti-extended-text-interaction is bound to NONE, of multiple cardinality, so it needs max-strings",
-                "10:5: max-strings is 2, less than min-strings, 3 (QTI 3.0.1 information model, Table 5.48.7)",
-                "11:5: qti-extended-text-interaction is bound to ONE, of single cardinality, so its min-strings must be 0 or 1",
+                "10:5: qti-extended-text-interaction is bound to NONE, of multiple cardinality, so it needs max-strings",
+                "11:5: max-strings is 2, less than min-strings, 3 (QTI 3.0.1 information model, Table 5.48.7)",
+                "12:5: qti-extended-text-interaction is bound to ONE, of single cardinality, so its min-strings must be 0 or 1",
+                "14:5: max-strings is 0, less than min-strings, 1 (QTI 3.0.1 information model, Table 5.48.7)",
             ]
         );
     }

@@ -1,15 +1,18 @@
-//! Vendor-defined extensions: the uses in a document of the elements whose
-//! behaviour QTI leaves to a vendor, each with where it was read from.
+//! Vendor-defined extensions: the elements of a document whose behaviour a
+//! vendor defines, each with where it was read from.
 
 use crate::content::BodyPart;
 use crate::diagnostics::Location;
 use crate::expression::Expression;
+use crate::extension::ExtensionElement;
 use crate::item::AssessmentItem;
 use crate::processing::{Rule, each_rule};
-use crate::test::{AssessmentSection, AssessmentTest, Controls, Member};
+use crate::simple_types::ExtensionAttribute;
+use crate::test::{AssessmentSection, AssessmentTest, Controls, Member, SectionAssembly};
+use crate::xml::XML;
 
 crate::enumeration! {
-    /// An element whose behaviour QTI leaves to a vendor, whose token is its
+    /// An element whose behaviour a vendor may define, whose token is its
     /// name.
     pub VendorExtensionKind {
         /// An interaction, with content of the vendor's own.
@@ -17,13 +20,18 @@ crate::enumeration! {
         /// An operator of an expression, which processing evaluates as the
         /// vendor defines.
         CustomOperator = "qti-custom-operator",
+        /// A selection of a section's members that carries an attribute or
+        /// an element of the vendor's.
+        Selection = "qti-selection",
+        /// An ordering of a section's members that carries one.
+        Ordering = "qti-ordering",
     }
 }
 
-/// A use of an element whose behaviour QTI leaves to a vendor.
+/// An element of a document whose behaviour a vendor defines.
 #[derive(Debug, Clone, Copy)]
 pub struct VendorExtension {
-    /// Whether it is a custom interaction or a custom operator.
+    /// Which element it is.
     pub kind: VendorExtensionKind,
     /// Where it was read from.
     pub location: Location,
@@ -58,18 +66,18 @@ impl AssessmentItem {
 }
 
 impl AssessmentTest {
-    /// The test's uses of `qti-custom-operator`, in document order: in the
-    /// pre-conditions and branch rules of its test parts, of the sections
-    /// they define, and of their item references, in an item reference's
-    /// template defaults, and in outcome processing. A test holds no
-    /// interaction.
+    /// The test's uses of `qti-custom-operator`, and the selections and
+    /// orderings a vendor extends ([`SectionAssembly::vendor_extensions`]),
+    /// in document order: in the pre-conditions and branch rules of its test
+    /// parts, in the sections they define, and in outcome processing. A test
+    /// holds no interaction.
     #[must_use]
     pub fn vendor_extensions(&self) -> Vec<VendorExtension> {
         let mut extensions = Vec::new();
         for part in &self.test_parts {
             add_operators_of_controls(&part.controls, &mut extensions);
             for section in part.inline_sections() {
-                add_operators_of_section(section, &mut extensions);
+                add_those_of_section(section, &mut extensions);
             }
         }
         if let Some(processing) = &self.outcome_processing {
@@ -80,16 +88,55 @@ impl AssessmentTest {
 }
 
 impl AssessmentSection {
-    /// The section document's uses of `qti-custom-operator`, in document
-    /// order: in the pre-conditions and branch rules of the section, of the
-    /// sections inside it, and of their item references, and in an item
-    /// reference's template defaults.
+    /// The section document's uses of `qti-custom-operator`, and the
+    /// selections and orderings a vendor extends
+    /// ([`SectionAssembly::vendor_extensions`]), in document order: those of
+    /// the section and of the sections inside it.
     #[must_use]
     pub fn vendor_extensions(&self) -> Vec<VendorExtension> {
         let mut extensions = Vec::new();
-        add_operators_of_section(self, &mut extensions);
+        add_those_of_section(self, &mut extensions);
         extensions
     }
+}
+
+impl SectionAssembly {
+    /// The `qti-selection` and the `qti-ordering`, in document order, that
+    /// carry an attribute or an element of a vendor's namespace: the draw is
+    /// then the vendor's, which nobody else can make from the attributes of
+    /// QTI alone (interpretation INT-132 of the conformance suite). An
+    /// attribute of XML's own namespace, such as `xml:lang`, is no vendor's.
+    #[must_use]
+    pub fn vendor_extensions(&self) -> Vec<VendorExtension> {
+        let SectionAssembly::Rules {
+            selection,
+            ordering,
+        } = self
+        else {
+            return Vec::new();
+        };
+        let selection = selection
+            .iter()
+            .filter(|rule| is_a_vendors(&rule.extensions, &rule.content))
+            .map(|rule| (VendorExtensionKind::Selection, rule.location));
+        let ordering = ordering
+            .iter()
+            .filter(|rule| is_a_vendors(&rule.extensions, &rule.content))
+            .map(|rule| (VendorExtensionKind::Ordering, rule.location));
+        selection
+            .chain(ordering)
+            .map(|(kind, location)| VendorExtension { kind, location })
+            .collect()
+    }
+}
+
+/// Whether `attributes` and `content`, what a rule carries of namespaces
+/// other than QTI's, hold anything of a vendor's.
+fn is_a_vendors(attributes: &[ExtensionAttribute], content: &[ExtensionElement]) -> bool {
+    !content.is_empty()
+        || attributes
+            .iter()
+            .any(|attribute| attribute.namespace.as_deref() != Some(XML))
 }
 
 /// Adds to `extensions` the custom operators of `rules` and of the rules
@@ -105,10 +152,11 @@ fn add_operators_of_rules<'r, R: Rule + 'r>(
     });
 }
 
-/// Adds to `extensions` the custom operators of the controls of `section`,
-/// of its members, and of the sections inside it, in document order.
-fn add_operators_of_section(section: &AssessmentSection, extensions: &mut Vec<VendorExtension>) {
+/// Adds to `extensions` those of `section` and of the sections inside it, in
+/// document order.
+fn add_those_of_section(section: &AssessmentSection, extensions: &mut Vec<VendorExtension>) {
     add_operators_of_controls(&section.controls, extensions);
+    extensions.extend(section.assembly.vendor_extensions());
     for member in section.members_with_fallbacks() {
         match member {
             Member::ItemRef(item_ref) => {
@@ -117,7 +165,7 @@ fn add_operators_of_section(section: &AssessmentSection, extensions: &mut Vec<Ve
                     add_operators(&default.expression, extensions);
                 }
             }
-            Member::Section(section) => add_operators_of_section(section, extensions),
+            Member::Section(section) => add_those_of_section(section, extensions),
             Member::SectionRef(_) => {}
         }
     }

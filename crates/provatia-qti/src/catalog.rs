@@ -2,15 +2,16 @@
 //! that each serve one support a candidate may need, such as a sign
 //! language video or a glossary entry.
 
-use std::collections::BTreeSet;
+use std::collections::HashSet;
 use std::fmt;
 
 use crate::content::{self, BodyPartMut, FlowStatic, Inline, Walk as _, walk_fields};
+use crate::diagnostics::excerpt;
 use crate::element::read::{self, Attributes, Children, Read, Reporter};
 use crate::element::unsafe_markup::Url;
 use crate::element::write::{WriteXml, Writer, WrittenAttributes};
-use crate::element::{self, ChildField, ElementType, NamedElement, element};
-use crate::pnp::{LanguageSupport, OnScreenTool, SimpleSupport, SupportName};
+use crate::element::{ChildField, ElementType, NamedElement, element};
+use crate::pnp::SupportName;
 use crate::simple_types::{
     ExtensionAttribute, ExtensionName, FromText, Identifier, Language, Lexical, MimeType,
     qti_enumeration,
@@ -57,25 +58,7 @@ impl DefinedSupport {
     /// The support of a PNP document that a card for this support serves:
     /// the one whose element has this support's token as its name.
     pub(crate) fn pnp_support(self) -> SupportName {
-        match self {
-            Self::AdditionalDirections => SupportName::Simple(SimpleSupport::AdditionalDirections),
-            Self::AudioDescription => SupportName::Simple(SimpleSupport::AudioDescription),
-            Self::Braille => SupportName::Braille,
-            Self::GlossaryOnScreen => SupportName::OnScreenTool(OnScreenTool::Glossary),
-            Self::HighContrast => SupportName::Simple(SimpleSupport::HighContrast),
-            Self::KeyboardDirections => SupportName::Simple(SimpleSupport::KeyboardDirections),
-            Self::KeywordTranslation => SupportName::Language(LanguageSupport::KeywordTranslation),
-            Self::LinguisticGuidance => SupportName::Simple(SimpleSupport::LinguisticGuidance),
-            Self::LongDescription => SupportName::LongDescription,
-            Self::SignLanguage => SupportName::Language(LanguageSupport::SignLanguage),
-            Self::SimplifiedLanguagePortions => {
-                SupportName::Simple(SimpleSupport::SimplifiedLanguagePortions)
-            }
-            Self::SimplifiedGraphics => SupportName::Simple(SimpleSupport::SimplifiedGraphics),
-            Self::Spoken => SupportName::Spoken,
-            Self::Tactile => SupportName::Simple(SimpleSupport::Tactile),
-            Self::Transcript => SupportName::Simple(SimpleSupport::Transcript),
-        }
+        SupportName::from_token(self.token()).expect("PNP names each support a card serves")
     }
 }
 
@@ -170,42 +153,28 @@ pub struct Catalog {
     pub cards: Vec<Card>,
 }
 
-impl ElementType for Catalog {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let id = attributes.required(reporter, "id");
-        attributes.finish(reporter);
-        let mut children = Children::new(reporter, element);
-        let cards = element::at_least_one(reporter, &mut children);
-        children.finish(reporter);
-        if let Ok(cards) = &cards {
-            let mut supports = BTreeSet::new();
-            for Card { support, .. } in cards {
-                if !supports.insert(support.to_string()) {
-                    reporter.report(
-                        element.position,
-                        format!("qti-catalog has more than one qti-card of the support {support}"),
-                    );
-                }
-            }
-        }
-        Ok(Self {
-            id: id?,
-            cards: cards?,
-        })
-    }
-
-    fn write_as(&self, writer: &mut Writer, name: &str) {
-        let attributes = WrittenAttributes::new().with("id", &self.id);
-        writer.children(name, attributes, &[&self.cards]);
-    }
-}
-
-impl NamedElement for Catalog {
-    const NAME: &'static str = "qti-catalog";
-}
+element!(Catalog = "qti-catalog" [id] { #[non_empty] cards } checked by reject_repeated_supports);
 
 walk_fields!(Catalog { cards });
+
+/// Reports each card of `catalog` whose support an earlier one serves: "Use
+/// only one card for any particular named support in a catalog" (QTI 3.0.1
+/// information model, Table 5.26.1).
+fn reject_repeated_supports(reporter: &mut Reporter, catalog: &Element) {
+    let mut supports = HashSet::new();
+    let cards = catalog.elements();
+    for support in cards.filter_map(|card| card.attribute(None, "support")) {
+        if !supports.insert(&support.value) {
+            reporter.report(
+                catalog.position,
+                format!(
+                    "qti-catalog has more than one qti-card of the support {}",
+                    excerpt(&support.value)
+                ),
+            );
+        }
+    }
+}
 
 /// A `qti-card`: the alternative content that serves one support.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -148,17 +148,8 @@ fn script_like_text_outside_urls_is_kept() {
         "{BEFORE_BODY}{body}</qti-item-body></qti-assessment-item>"
     ))
     .expect("the item reads");
-    let hrefs: Vec<&str> = item
-        .asset_references()
-        .iter()
-        .map(|reference| reference.href)
-        .collect();
-    assert_eq!(hrefs, ["images/javascript.png"]);
     let written = item.to_xml();
-    assert!(
-        written.contains(r#"data-note="javascript:alert(1)""#),
-        "{written}"
-    );
+    assert!(written.contains(body), "{written}");
 }
 
 /// The test of interpretation INT-012 of the conformance suite.

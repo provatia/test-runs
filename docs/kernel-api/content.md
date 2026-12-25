@@ -151,7 +151,7 @@ An item naming a module with no location among the assets of its root, or whose 
 | `interactions_except` | Items that hold an interaction of any other kind than those given, which finds what a client that knows some kinds cannot show |
 | `topic` | Items of the [topic](#topics), compared without regard to case |
 
-`order=newest_first` has the object created last lead, in the place of the first. An item whose latest version declares a maximum for its outcome variable `SCORE` has it as `maximum_score`.
+`order=newest_first` has the object created last lead, in the place of the first. An item whose latest version declares a maximum for its outcome variable `SCORE` has it as `maximum_score`. A test names in `external_scored` who, other than processing, scores an outcome of its latest version or of an item it pins: `human`, `externalMachine`, both, or nobody.
 
 ```sh
 api "$PROVATIA_URL/v1/content?kind=item&title=red%20planet&interactions=qti-choice-interaction&order=newest_first" \
@@ -329,6 +329,7 @@ The manifest is kept as the package holds it, so that an [export](#exports) decl
 | Expanding past 500 MB, or holding a file past 100 MB | `invalid_content` |
 | Whose documents, read, take more than 256 MiB of memory less the package's length | `invalid_content`, naming the document that passed the limit: split the package. It takes [5,000 items and more](../kernel.md#limits) |
 | Unreadable, or holding a resource of another type than these and `webcontent` | `invalid_content` |
+| Of QTI 1 or 2 | `invalid_content`, naming the version: convert the package to QTI 3 |
 | Holding two documents of one kind with one QTI identifier | `invalid_content` |
 | Holding a document [Documents](#documents) refuses | `invalid_content` |
 
@@ -400,7 +401,7 @@ api "$PROVATIA_URL/v1/content/$test_id/versions/1/description" \
 | `context_variables` | Its context variables, in order of first declaration, each by `identifier` with its cardinality and its base type unless it is a record: an item's own, a test's own and then those of the items its version pins, and a section document's those of the items its references name now. A variable declared with another cardinality or base type elsewhere is listed with each |
 | `adaptive_sections` | Each section whose items a CAT engine chooses, by `identifier`, with the `engine` its `qti-adaptive-engine-ref` names, those of the section documents a test version pins, or a section document's references name, included |
 | `features` | The identifiers of the features of the QTI 3 Conformance Certification Guide the version's own document uses |
-| `vendor_extensions` | Each `qti-custom-interaction` and `qti-custom-operator` of the version's own document, by `kind`, at its `line` and `column` |
+| `vendor_extensions` | Each element of the version's own document whose behaviour a vendor defines, by `kind`, at its `line` and `column`: a `qti-custom-interaction`, a `qti-custom-operator`, and a `qti-selection` or `qti-ordering` with an attribute or an element of a vendor's namespace |
 | `misfit_rules` | Each rule of the processing of an item's or a test's own document that never gives its `variable` a value, since its expression gives another cardinality or base type than the variable declares, as `integer` to a `float`: the types as `declared` and `given`, such as `single float`, and the rule's `line` and `column` |
 | `structure` | A test's alone: its own `time_limits`, and its `parts` in order, each with its `identifier`, its `title` when it has one, its `navigation_mode`, `submission_mode`, and `time_limits`, and its `sections` in document order, those of the section documents its version pins included. A section has its `depth`, 0 for one the test part holds and one more for each section around it, which stands before it; its `identifier`, `title`, and `time_limits`; the `identifier` of each item reference it holds itself, in document order, as `item_references`; and, when it selects, how many members it `presented`. Each `time_limits` gives `minimum_seconds` and `maximum_seconds` where its `qti-time-limits` declares them |
 | `items` | A test's: the QTI identifier of each item its version pins, those of the section documents it pins included, in order, each once, by which a client finds the tests that can present an item, whatever their test; empty for another kind |

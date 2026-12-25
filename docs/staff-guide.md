@@ -281,7 +281,7 @@ On a question's page, **More** › **Make another like this** opens a new one th
 ### Import a package
 
 1. In **Questions**, press **More** › **Import a package**, or **Import a package** when nothing is there yet.
-2. Press **Choose a file**, and choose a QTI 3 package: a ZIP file of at most 128 MiB.
+2. Press **Choose a file**, and choose a QTI 3 package: a ZIP file of at most 128 MiB. A package of QTI 1.2 or 2 is refused: convert it first.
 3. Press **Import**. A large package takes some minutes: keep the page open.
 4. "… imported." lists **What was in it**. Or nothing is stored, and **What to correct in the package** names the **File**, **Line**, **Column**, and **What is wrong** of each fault. Correct the package where it was made, and import it again.
 

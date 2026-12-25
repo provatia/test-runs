@@ -25,7 +25,8 @@ function isVolumeLocked(media: HTMLMediaElement): boolean {
  * plays before the test: a range from 0 to 100% in steps of 10%, which the
  * arrow keys move, named "Volume" and read with its value. The media starts
  * at the volume the candidate set last, at this control or at the browser's
- * own controls of another media. Where the browser lets no page set the
+ * own controls of another media. While the media is muted the control is at
+ * 0%, and setting it has the media heard. Where the browser lets no page set the
  * volume, the control hides itself.
  */
 class ProvatiaVolumeControl extends LocalizedElement {
@@ -94,7 +95,8 @@ class ProvatiaVolumeControl extends LocalizedElement {
 
   protected override render() {
     const { language, strings } = this.locale;
-    const percent = Math.round((this.media?.volume ?? lastVolume()) * 100);
+    const volume = this.media?.volume ?? lastVolume();
+    const percent = this.media?.muted ? 0 : Math.round(volume * 100);
     const shown = new Intl.NumberFormat(language, { style: "percent" }).format(
       percent / 100,
     );
@@ -115,6 +117,7 @@ class ProvatiaVolumeControl extends LocalizedElement {
           keepVolume(volume);
           if (this.media !== undefined) {
             this.media.volume = volume;
+            this.media.muted = false;
           }
           this.requestUpdate();
         }}

@@ -1,0 +1,269 @@
+{
+  "fixture": "constraint-validation/directed-pairs",
+  "states": [
+    {
+      "saved": {
+        "items": {
+          "0": {
+            "instance": {
+              "state": {
+                "sections": [
+                  "S1"
+                ],
+                "seed": 13757245211066428519
+              },
+              "version": 1
+            },
+            "reference": "I1",
+            "session": {
+              "state": {
+                "choiceOrders": {
+                  "ORBITS": [
+                    "Mercury",
+                    "Venus",
+                    "Earth"
+                  ],
+                  "PLANETS": [
+                    "Phobos",
+                    "Deimos",
+                    "Titan",
+                    "Mars",
+                    "Saturn"
+                  ]
+                },
+                "completionStatus": "unknown",
+                "durationMilliseconds": 0,
+                "given": [
+                  "MOONS",
+                  "ORBITS",
+                  "PLANETS"
+                ],
+                "interactingSince": 1767603605000,
+                "maxAttempts": 1,
+                "numAttempts": 1,
+                "qtiContext": "null",
+                "randomState": 13757245211066428519,
+                "responses": {
+                  "MOONS": {
+                    "multiple": [
+                      {
+                        "directedPair": {
+                          "first": "Moonlet",
+                          "second": "Neptune"
+                        }
+                      }
+                    ]
+                  },
+                  "ORBITS": {
+                    "multiple": [
+                      {
+                        "directedPair": {
+                          "first": "Mercury",
+                          "second": "First"
+                        }
+                      },
+                      {
+                        "directedPair": {
+                          "first": "Venus",
+                          "second": "Second"
+                        }
+                      }
+                    ]
+                  },
+                  "PLANETS": {
+                    "multiple": [
+                      {
+                        "directedPair": {
+                          "first": "Phobos",
+                          "second": "Mars"
+                        }
+                      },
+                      {
+                        "directedPair": {
+                          "first": "Deimos",
+                          "second": "Mars"
+                        }
+                      },
+                      {
+                        "directedPair": {
+                          "first": "Titan",
+                          "second": "Saturn"
+                        }
+                      }
+                    ]
+                  }
+                },
+                "seed": 13757245211066428519,
+                "state": "interacting",
+                "validateResponses": true
+              },
+              "version": 1
+            }
+          }
+        },
+        "test": {
+          "state": {
+            "clock": 1767603640000,
+            "durationMilliseconds": {
+              "P1": 40000,
+              "S1": 40000
+            },
+            "given": [
+              [
+                0,
+                1
+              ]
+            ],
+            "planLength": 1,
+            "position": 0,
+            "processed": false,
+            "random": 10451216379200822465,
+            "state": "interacting",
+            "suspended": false,
+            "testDurationMilliseconds": 40000,
+            "testGrantedMilliseconds": 0,
+            "testPart": "P1"
+          },
+          "version": 1
+        }
+      },
+      "steps": 8,
+      "versions": {}
+    },
+    {
+      "saved": {
+        "items": {
+          "0": {
+            "instance": {
+              "state": {
+                "sections": [
+                  "S1"
+                ],
+                "seed": 13757245211066428519
+              },
+              "version": 1
+            },
+            "reference": "I1",
+            "session": {
+              "state": {
+                "choiceOrders": {
+                  "ORBITS": [
+                    "Mercury",
+                    "Venus",
+                    "Earth"
+                  ],
+                  "PLANETS": [
+                    "Phobos",
+                    "Deimos",
+                    "Titan",
+                    "Mars",
+                    "Saturn"
+                  ]
+                },
+                "completionStatus": "unknown",
+                "durationMilliseconds": 80000,
+                "given": [
+                  "MOONS",
+                  "ORBITS",
+                  "PLANETS"
+                ],
+                "maxAttempts": 1,
+                "numAttempts": 1,
+                "qtiContext": "null",
+                "randomState": 13757245211066428519,
+                "responses": {
+                  "MOONS": {
+                    "multiple": [
+                      {
+                        "directedPair": {
+                          "first": "Moon",
+                          "second": "Uranus"
+                        }
+                      },
+                      {
+                        "directedPair": {
+                          "first": "Moonlet",
+                          "second": "Neptune"
+                        }
+                      }
+                    ]
+                  },
+                  "ORBITS": {
+                    "multiple": [
+                      {
+                        "directedPair": {
+                          "first": "Mercury",
+                          "second": "First"
+                        }
+                      },
+                      {
+                        "directedPair": {
+                          "first": "Venus",
+                          "second": "Second"
+                        }
+                      }
+                    ]
+                  },
+                  "PLANETS": {
+                    "multiple": [
+                      {
+                        "directedPair": {
+                          "first": "Phobos",
+                          "second": "Mars"
+                        }
+                      },
+                      {
+                        "directedPair": {
+                          "first": "Deimos",
+                          "second": "Mars"
+                        }
+                      },
+                      {
+                        "directedPair": {
+                          "first": "Titan",
+                          "second": "Saturn"
+                        }
+                      }
+                    ]
+                  }
+                },
+                "seed": 13757245211066428519,
+                "state": "closed",
+                "stoppedInteracting": 1767603685000,
+                "validateResponses": true
+              },
+              "version": 1
+            }
+          }
+        },
+        "test": {
+          "state": {
+            "clock": 1767603685000,
+            "durationMilliseconds": {
+              "P1": 85000,
+              "S1": 85000
+            },
+            "given": [
+              [
+                0,
+                1
+              ]
+            ],
+            "planLength": 1,
+            "position": 0,
+            "processed": true,
+            "random": 10451216379200822465,
+            "state": "interacting",
+            "suspended": false,
+            "testDurationMilliseconds": 85000,
+            "testGrantedMilliseconds": 0,
+            "testPart": "P1"
+          },
+          "version": 1
+        }
+      },
+      "steps": 17,
+      "versions": {}
+    }
+  ]
+}

@@ -107,6 +107,12 @@ export interface InteractionComponent extends HTMLElement {
   /** The locale of the strings the component shows beside the content. */
   locale: Locale;
   /**
+   * Whether the first option the candidate confirms is the item's final
+   * answer, which a choice interaction is told: once it is `readOnly` too, it
+   * shows that no other option can be chosen.
+   */
+  finalOnceChosen?: boolean;
+  /**
    * Reports the response with a `ResponseChangedEvent` now, where the
    * component has told by a `ResponseDelayedEvent` that it reports a change
    * later, as the built-in text interactions do while the candidate types.
@@ -187,8 +193,8 @@ export interface PortableCustomInteractionComponent extends InteractionComponent
  * its `id` and ARIA attributes, and in the language and direction it
  * declares. `load` imports the module that defines the element when an
  * item uses the interaction, so an item without it does not load its code;
- * the browser imports a module once. The item's rendering is complete once
- * `load` resolves, and fails with its error if it rejects.
+ * the browser imports a module once. The item waits for `load` as
+ * {@link RenderContext.waitFor} says.
  *
  * @example
  * ```ts
@@ -213,7 +219,7 @@ export function interactionRenderer(
   load: () => Promise<unknown>,
 ): Renderer {
   return (element, context) => {
-    context.waitFor(load());
+    context.waitFor(load);
     const component = document.createElement(tagName) as InteractionComponent;
     const identifier = (element.getAttribute("response-identifier") ??
       "") as ResponseId;

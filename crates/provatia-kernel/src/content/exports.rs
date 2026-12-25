@@ -22,7 +22,6 @@ use provatia_qti_package::{
     name_moved_documents, package_path,
 };
 use provatia_service::log;
-use serde_json::json;
 use tokio::sync::{OwnedSemaphorePermit, mpsc};
 use utoipa::ToSchema;
 use uuid::Uuid;
@@ -834,15 +833,9 @@ fn write(exported: &Files) -> Result<Bytes, ApiError> {
     }
     let files = exported.by_directory.values().flat_map(BTreeMap::values);
     let length = files.map(|file| file.bytes.len()).sum();
-    let package = builder
+    builder
         .build(packages::limits(length))
-        .map_err(|error| unbuilt(&error))?;
-    package.write().map_err(|error| {
-        ApiError::internal(
-            "an export was not written",
-            [("error", json!(log::chain(&error)))],
-        )
-    })
+        .map_err(|error| unbuilt(&error))
 }
 
 /// The refusal of an export whose package was not built for `error`: its

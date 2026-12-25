@@ -10,8 +10,9 @@ run=$(dirname "$0")
 silence=${SILENCE:-900}
 echo "github-run: the command begins"
 # The machines share the tests of `cargo test`. Where they share broken lines
-# instead, each line meets every test, or it would be called missed.
-if [ "$SHARDS" -gt 1 ] && ! grep -q mutants "$run/command"; then
+# instead, each line meets every test, or it would be called missed; and a
+# command that names SHARD says itself what each machine does, whole.
+if [ "$SHARDS" -gt 1 ] && ! grep -q 'mutants\|SHARD' "$run/command"; then
   export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER=$run/one-share.sh
 fi
 begun=$SECONDS

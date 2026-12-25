@@ -2,7 +2,7 @@ use std::fmt::Write;
 
 use bytes::Bytes;
 use provatia_qti::{Identifier, xml};
-use provatia_qti_package::{Limits, MAX_REJECTIONS_REPORTED, Package};
+use provatia_qti_package::{Limits, MAX_REJECTIONS_REPORTED, Package, require_asset_files};
 
 use crate::support::{self, METADATA, QTI, adaptive_package, half_credit, hrefs_and_paths};
 
@@ -73,7 +73,7 @@ fn a_file_no_resource_declares_is_left_out_of_the_package() {
     let package = Package::read(&support::archive(&files), Limits::default())
         .expect("a package whose declared files are valid reads");
     assert!(package.file("__MACOSX/._item-1.xml").is_none());
-    let written = Package::write(&package).expect("the package writes");
+    let written = package.write();
     let rewritten = Package::read(&written, Limits::default()).expect("the written package reads");
     assert!(rewritten.file("__MACOSX/._item-1.xml").is_none());
 
@@ -129,6 +129,43 @@ fn a_resource_whose_href_names_a_file_no_resource_declares_is_rejected() {
             "imsmanifest.xml: resource mars names items/mars.xml in its href, which no resource declares as a file"
         ]
     );
+}
+
+/// qti/content-packages#Broken file that many items include
+#[test]
+fn a_problem_that_many_documents_lead_to_is_reported_once() {
+    let mut resources = String::from(
+        r#"<resource identifier="passage" type="imsqti_fragment_xmlv3p0"><file href="passage.xml"/></resource>
+<resource identifier="moon" type="imsqti_item_xmlv3p0" href="moon.xml"><file href="moon.xml"/></resource>"#,
+    );
+    let moon = r#"<p><img src="moon.png" alt="Phobos"/><img src="moon.png" alt="Phobos"/></p>"#;
+    let mut files = vec![
+        (
+            "passage.xml".to_owned(),
+            "<div>Mars has two moons".to_owned(),
+        ),
+        ("moon.xml".to_owned(), support::item("moon", "", moon, "")),
+    ];
+    for number in 1..=120 {
+        write!(
+            resources,
+            r#"<resource identifier="i{number}" type="imsqti_item_xmlv3p0" href="i{number}.xml"><file href="i{number}.xml"/></resource>"#
+        )
+        .expect("a string takes any text");
+        let body = r#"<div><xi:include href="passage.xml"/></div>"#;
+        let item = support::item(&format!("i{number}"), "", body, "");
+        files.push((format!("i{number}.xml"), item));
+    }
+    files.push(("imsmanifest.xml".to_owned(), support::manifest(&resources)));
+    let rejected = support::rejections(&support::owned_text_archive(&files), Limits::default());
+    let [image, passage] = &rejected[..] else {
+        panic!("two problems are reported: {rejected:?}");
+    };
+    assert_eq!(
+        image,
+        "moon.xml: moon.png does not resolve to a file of the package"
+    );
+    assert!(passage.starts_with("passage.xml: 1:"), "{passage}");
 }
 
 /// qti/content-packages#More than a hundred problems
@@ -491,41 +528,38 @@ fn an_asset_at_another_host_is_rejected_wherever_content_names_it() {
     let catalogs = catalogs.map(|card| {
         format!("<qti-catalog-info><qti-catalog id=\"c\">{card}</qti-catalog></qti-catalog-info>")
     });
-    // Each is a URL of another host to a browser, or, for the last two, a
-    // reference that leaves the package.
-    let urls = [
-        (
-            "https://other.example/mars",
-            "is an absolute URL, and every asset is a file of the package",
-        ),
-        (
-            "//other.example/mars",
-            "is an absolute URL, and every asset is a file of the package",
-        ),
-        (
-            "ftp://other.example/mars",
-            "is an absolute URL, and every asset is a file of the package",
-        ),
-        (
-            r"\\other.example\mars",
-            "does not resolve to a file of the package",
-        ),
-        (
-            r"/\other.example/mars",
-            "does not resolve to a file of the package",
-        ),
-    ];
-    for (url, failure) in urls {
-        let expected = [format!("item.xml: {url} {failure}")];
-        for body in bodies {
-            let archive = styled_item(&body.replace("{url}", url), "", "");
+    // Each is a URL of another host to a browser, which takes a backslash for
+    // a slash and leaves out a tab and a line feed.
+    for url in [
+        "https://other.example/mars",
+        "//other.example/mars",
+        "ftp://other.example/mars",
+        r"\\other.example\mars",
+        r"/\other.example/mars",
+        "/&#9;/other.example/mars",
+        "https&#10;://other.example/mars",
+    ] {
+        let read = url.replace("&#9;", "\t").replace("&#10;", "\n");
+        let expected = [format!(
+            "item.xml: {read} is an absolute URL, and every asset is a file of the package"
+        )];
+        // White space ends a URL of a `srcset`.
+        let documents = bodies
+            .iter()
+            .filter(|body| !(url.contains("&#") && body.contains("srcset")))
+            .map(|body| (body.replace("{url}", url), String::new()))
+            .chain(
+                catalogs
+                    .iter()
+                    .map(|catalog| ("<p/>".to_owned(), catalog.replace("{url}", url))),
+            );
+        for (body, after_body) in documents {
+            let archive = styled_item(&body, &after_body, "");
             let rejected = support::rejections(&archive, Limits::default());
-            assert_eq!(rejected, expected, "{body}");
-        }
-        for catalog in &catalogs {
-            let archive = styled_item("<p/>", &catalog.replace("{url}", url), "");
-            let rejected = support::rejections(&archive, Limits::default());
-            assert_eq!(rejected, expected, "{catalog}");
+            assert_eq!(rejected, expected, "{body}{after_body}");
+            let item = xml::parse(&support::item("item", "", &body, &after_body))
+                .expect("the item is well-formed");
+            assert!(require_asset_files(&item).is_err(), "{body}{after_body}");
         }
     }
 }
@@ -589,6 +623,24 @@ fn a_stylesheet_that_names_a_file_at_another_host_is_rejected_with_the_url() {
     let css = "@namespace svg url(http://www.w3.org/2000/svg);\n\
                p { background: url(data:image/gif;base64,R0lGODlhAQABAAAAACw=); }\n";
     Package::read(&styled_item("<p/>", "", css), Limits::default()).expect("the package reads");
+}
+
+/// qti/content-packages#Stylesheet written in the URL of an import
+#[test]
+fn a_stylesheet_that_imports_one_from_a_data_url_is_rejected_with_the_url() {
+    // The import inside, in base64, is of https://other.example/mars.css.
+    for url in [
+        "data:text/css,@import%20'https://other.example/mars.css';",
+        "data:text/css;base64,QGltcG9ydCAnaHR0cHM6Ly9vdGhlci5leGFtcGxlL21hcnMuY3NzJzs=",
+    ] {
+        let css = format!("@import \"{url}\";");
+        assert_eq!(
+            support::rejections(&styled_item("<p/>", "", &css), Limits::default()),
+            [format!(
+                "item.css: {url} is an absolute URL, and every asset is a file of the package"
+            )]
+        );
+    }
 }
 
 /// qti/content-packages#Stylesheet in another encoding

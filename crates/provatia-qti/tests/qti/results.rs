@@ -1,5 +1,7 @@
 //! Documents of Results Reporting 3.0, each checked against its XSD.
 
+use std::iter;
+
 use provatia_qti::results::{
     AssessmentResult, ItemResult, OutcomeVariable, SessionIdentifier, SessionStatus, TestResult,
     Variable,
@@ -133,6 +135,12 @@ fn variables() -> Vec<(Variable, Vec<&'static str>)> {
     variables
 }
 
+/// The value of the attribute `name` of `element`.
+fn attribute<'e>(element: &'e xml::Element, name: &str) -> Option<&'e str> {
+    let attribute = element.attribute(None, name)?;
+    Some(attribute.value.as_str())
+}
+
 /// The text `element` holds.
 fn text(element: &xml::Element) -> String {
     let texts = element.content.iter().filter_map(|node| match node {
@@ -189,12 +197,20 @@ fn a_result_of_every_base_type_and_cardinality_is_valid_and_holds_each_value() {
     support::validate_against(RESULTS_XSD, &[("the result", document.clone())]);
 
     let root = xml::parse(&document).expect("the document reads");
-    let mut results = 0;
-    for held in root
+    let results: Vec<_> = root
         .elements()
         .filter(|held| held.name.local.ends_with("Result"))
-    {
-        results += 1;
+        .collect();
+    let statuses: Vec<_> = results
+        .iter()
+        .map(|result| attribute(result, "sessionStatus"))
+        .collect();
+    let of_items = SessionStatus::ALL.iter().map(|status| Some(status.token()));
+    assert_eq!(
+        statuses,
+        iter::once(None).chain(of_items).collect::<Vec<_>>()
+    );
+    for held in results {
         for kind in ["responseVariable", "templateVariable", "outcomeVariable"] {
             let of_kind: Vec<_> = held
                 .elements()
@@ -206,28 +222,48 @@ fn a_result_of_every_base_type_and_cardinality_is_valid_and_holds_each_value() {
             }
             assert_eq!(of_kind.len(), variables.len(), "{kind}");
             for ((element, variable), texts) in of_kind.into_iter().zip(&variables).zip(&texts) {
+                assert_eq!(
+                    ["identifier", "cardinality", "baseType"].map(|name| attribute(element, name)),
+                    [
+                        Some(variable.identifier.as_str()),
+                        Some(variable.cardinality.token()),
+                        variable.base_type.map(BaseType::token),
+                    ],
+                    "{kind}"
+                );
+                let declared = if kind == "outcomeVariable" {
+                    ["author testConstructor", "Of 60 \"points\"", "60"].map(Some)
+                } else {
+                    [None; 3]
+                };
+                assert_eq!(
+                    ["view", "interpretation", "normalMaximum"]
+                        .map(|name| attribute(element, name)),
+                    declared,
+                    "{kind}"
+                );
                 let holder = element
                     .elements()
                     .find(|child| child.name.local == "candidateResponse")
                     .unwrap_or(element);
                 let written: Vec<String> = holder.elements().map(text).collect();
                 assert_eq!(&written, texts, "{kind} {variable:?}");
-                let fields: Vec<Option<&str>> = holder
+                let fields: Vec<_> = holder
                     .elements()
-                    .map(|value| {
-                        let field = value.attribute(None, "fieldIdentifier")?;
-                        Some(field.value.as_str())
+                    .map(|value| ["fieldIdentifier", "baseType"].map(|name| attribute(value, name)))
+                    .collect();
+                let expected: Vec<_> = variable
+                    .value
+                    .entries()
+                    .map(|(field, value)| match field {
+                        Some(field) => [field.as_str(), value.base_type().token()].map(Some),
+                        None => [None; 2],
                     })
                     .collect();
-                if variable.cardinality == Cardinality::Record {
-                    assert_eq!(fields, [Some("first"), Some("second")]);
-                } else {
-                    assert!(fields.iter().all(Option::is_none), "{variable:?}");
-                }
+                assert_eq!(fields, expected, "{kind} {variable:?}");
             }
         }
     }
-    assert_eq!(results, 1 + SessionStatus::ALL.len());
 }
 
 #[test]

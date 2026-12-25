@@ -1,0 +1,118 @@
+{
+  "title": "An upload interaction takes a file of the types it names, one or several, and any file where it names none, and holds its name and media type",
+  "features": ["Q-21"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.165.1 \"type\" Characteristic Description",
+      "quote": "The expected set of mime-types for the uploaded file."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "8.14 BaseTypeEnum Vocabulary Description",
+      "quote": "\"file\" - a file value is any sequence of octets (bytes) qualified by a content-type and an optional filename given to the file"
+    }
+  ],
+  "scenarios": ["qti/item-processing#Upload restricted to PDF"],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": { "type": "begin" },
+      "expect": { "item": { "variables": { "ESSAY": { "base": null } } } }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "ESSAY": {
+            "base": {
+              "file": {
+                "data": "iVBORw0KGgo=",
+                "mime": "image/png",
+                "name": "essay.png"
+              }
+            }
+          }
+        }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "SKETCH": {
+            "base": {
+              "file": {
+                "data": "JVBERi0xLjQK",
+                "mime": "application/pdf",
+                "name": "essay.pdf"
+              }
+            }
+          }
+        }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "ESSAY": {
+            "base": {
+              "file": {
+                "data": "JVBERi0xLjQK",
+                "mime": "application/pdf",
+                "name": "essay.pdf"
+              }
+            }
+          },
+          "SKETCH": {
+            "base": {
+              "file": {
+                "data": "/9j/4AAQSkZJRgABAQ==",
+                "mime": "image/jpeg",
+                "name": "sketch.jpg"
+              }
+            }
+          },
+          "NOTES": {
+            "base": {
+              "file": {
+                "data": "aGVsbG8=",
+                "mime": "text/plain",
+                "name": "notes.txt"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": { "type": "submit" },
+      "expect": {
+        "item": {
+          "variables": {
+            "ESSAY": {
+              "base": {
+                "file": { "mime": "application/pdf", "name": "essay.pdf" }
+              }
+            },
+            "SKETCH": {
+              "base": { "file": { "mime": "image/jpeg", "name": "sketch.jpg" } }
+            },
+            "NOTES": {
+              "base": { "file": { "mime": "text/plain", "name": "notes.txt" } }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -6,9 +6,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use provatia_qti::xml::{self, Element};
 use provatia_qti::{
-    AssessmentItem, AssessmentSection, AssessmentStimulus, AssessmentTest, AssetHref, AssetKind,
-    CappedList, DeclaredVariables, Diagnostic, DocumentError, ExtensionElement, Identifier,
+    AssessmentItem, AssessmentSection, AssessmentStimulus, AssessmentTest, CappedList,
+    DeclaredVariables, Diagnostic, DocumentError, ExtensionElement, Identifier,
     MAX_DIAGNOSTICS_REPORTED, OutcomeDeclaration, ResponseProcessing, excerpt,
+    visit_asset_references,
 };
 
 use super::inclusion::Fragments;
@@ -19,6 +20,7 @@ use super::stylesheet;
 use super::{
     AssetReference, DocumentSource, Package, PackagedItem, PackagedLtiLink, PackagedMetadata,
     PackagedOutcomeDeclaration, PackagedSection, PackagedStimulus, PackagedTemplate, PackagedTest,
+    text_of,
 };
 use crate::archive::{Limits, PackagedFile};
 use crate::manifest::{
@@ -53,9 +55,6 @@ const TEMPLATE_TYPES: [ResourceType; 2] = [
 /// 4.3.1.1).
 const PLAYLIST: &[u8] = b"#EXTM3U";
 
-/// The byte order mark of UTF-8.
-const BYTE_ORDER_MARK: &[u8] = b"\xef\xbb\xbf";
-
 /// Whether the name of the file at `path` ends in `.` and `extension`, in any
 /// case.
 fn has_extension(path: &PackagePath, extension: &str) -> bool {
@@ -70,19 +69,23 @@ pub(super) fn manifest(
     files: &BTreeMap<PackagePath, PackagedFile>,
     memory: &mut Memory,
 ) -> Result<Manifest, Rejections> {
-    let text = files
+    let bytes = files
         .get(MANIFEST)
-        .ok_or_else(|| Rejections::one(None, PackageFailure::NoManifest))?
+        .ok_or_else(|| {
+            let elsewhere = files
+                .keys()
+                .filter(|path| path.as_str().rsplit('/').next() == Some(MANIFEST))
+                .min_by_key(|path| path.as_str().split('/').count())
+                .cloned();
+            Rejections::one(None, PackageFailure::NoManifest { elsewhere })
+        })?
         .bytes();
-    // A text that is not UTF-8 has no position to report beyond its file.
-    let text = std::str::from_utf8(&text)
-        .map_err(|_| Rejections::one(Some(MANIFEST), PackageFailure::NotUtf8))?;
-    count_manifest(text, memory)?;
-    read_manifest(text)
-}
-
-/// The manifest `text`, rejecting one that cannot be read.
-pub(super) fn read_manifest(text: &str) -> Result<Manifest, Rejections> {
+    let text = text_of(&bytes).map_err(|failure| Rejections::one(Some(MANIFEST), failure))?;
+    let counted = memory.read(text, MANIFEST_NODE);
+    if let Err(Some(limit_bytes)) = counted.and_then(|()| memory.hold_model()) {
+        let failure = PackageFailure::TooMuchMemory { limit_bytes };
+        return Err(Rejections::one(Some(MANIFEST), failure));
+    }
     Manifest::read(text).map_err(|error| {
         let mut rejections = Rejections::new();
         rejections.push_invalid(MANIFEST, error);
@@ -90,37 +93,16 @@ pub(super) fn read_manifest(text: &str) -> Result<Manifest, Rejections> {
     })
 }
 
-/// What reading a package took, in bytes.
-pub(super) struct Taken {
-    /// Those that its inclusions and section documents expanded again.
-    pub(super) expanded_again: u64,
-    /// The most memory its documents took at once.
-    pub(super) memory: u64,
-}
-
-/// Counts `text`, a manifest, in `memory`, rejecting it when it passes the
-/// limit.
-pub(super) fn count_manifest(text: &str, memory: &mut Memory) -> Result<(), Rejections> {
-    let counted = memory.read(text, MANIFEST_NODE);
-    match counted.and_then(|()| memory.hold_model()) {
-        Err(Some(limit_bytes)) => {
-            let failure = PackageFailure::TooMuchMemory { limit_bytes };
-            Err(Rejections::one(Some(MANIFEST), failure))
-        }
-        Ok(()) | Err(None) => Ok(()),
-    }
-}
-
 impl Package {
     /// The package of `files` that `manifest` declares, whose documents are
     /// read with inclusions within `limits` and `memory`, rejecting it with
-    /// every problem found; with what reading it took.
+    /// every problem found.
     pub(super) fn from_parts(
         manifest: Manifest,
         mut files: BTreeMap<PackagePath, PackagedFile>,
         limits: Limits,
         memory: Memory,
-    ) -> Result<(Self, Taken), PackageError> {
+    ) -> Result<Self, PackageError> {
         // An entry no resource declares lies outside the package
         // (interpretation INT-078).
         let in_package: BTreeSet<&PackagePath> = manifest
@@ -154,12 +136,8 @@ impl Package {
         if !reading.rejections.is_empty() {
             return Err(reading.rejections.into());
         }
-        let taken = Taken {
-            expanded_again: reading.fragments.expanded_again,
-            memory: reading.fragments.memory.peak(),
-        };
         let places = places(&manifest);
-        let package = Self {
+        Ok(Self {
             manifest,
             files,
             tests,
@@ -172,8 +150,7 @@ impl Package {
             lti_links,
             fragments,
             places,
-        };
-        Ok((package, taken))
+        })
     }
 
     /// The tree of the item or the stimulus at `path`, its inclusions
@@ -181,7 +158,7 @@ impl Package {
     pub(super) fn tree(&self, path: &PackagePath) -> Option<Element> {
         let resource = self.manifest.resources.get(*self.places.get(path)?)?;
         let bytes = self.files.get(path)?.bytes();
-        let mut root = xml::parse(std::str::from_utf8(&bytes).ok()?).ok()?;
+        let mut root = xml::parse(text_of(&bytes).ok()?).ok()?;
         let own_files = resource.files.iter().map(|file| &file.path);
         Fragments::again(&self.files, &self.fragments)
             .resolve(&mut root, path, own_files, &mut Rejections::new())
@@ -349,8 +326,8 @@ impl<'p> Reading<'p> {
     /// begins with, or one a `type` calls so, a byte order mark before it.
     fn check_playlists(&mut self) {
         for (path, file) in self.files {
-            let head = file.head(BYTE_ORDER_MARK.len() + PLAYLIST.len());
-            let text = head.strip_prefix(BYTE_ORDER_MARK).unwrap_or(&head);
+            let head = file.head(super::BYTE_ORDER_MARK.len() + PLAYLIST.len());
+            let text = head.strip_prefix(super::BYTE_ORDER_MARK).unwrap_or(&head);
             if text.starts_with(PLAYLIST)
                 || has_extension(path, "m3u8")
                 || has_extension(path, "m3u")
@@ -366,7 +343,7 @@ impl<'p> Reading<'p> {
         let mut templates = BTreeMap::new();
         for resource in self.resources(&TEMPLATE_TYPES) {
             let read = |_: &PackagePath, root: &Element| ResponseProcessing::read_tree(root);
-            if let Some((source, processing)) = self.document(resource, read) {
+            if let Some((source, processing, _)) = self.document(resource, read) {
                 let path = source.path.clone();
                 templates.insert(path, PackagedTemplate { source, processing });
             }
@@ -380,7 +357,7 @@ impl<'p> Reading<'p> {
         let mut declarations = Vec::new();
         for resource in self.resources(&[ResourceType::OutcomeDeclaration]) {
             let read = |_: &PackagePath, root: &Element| OutcomeDeclaration::read_tree(root);
-            if let Some((source, declaration)) = self.document(resource, read) {
+            if let Some((source, declaration, _)) = self.document(resource, read) {
                 declarations.push(PackagedOutcomeDeclaration {
                     source,
                     declaration,
@@ -471,10 +448,10 @@ impl<'p> Reading<'p> {
         let mut stimuli = BTreeMap::new();
         for resource in self.resources(&[ResourceType::Stimulus]) {
             let read = |_: &PackagePath, root: &Element| AssessmentStimulus::read_tree(root);
-            let Some((source, stimulus)) = self.document(resource, read) else {
+            let Some((source, stimulus, files)) = self.document(resource, read) else {
                 continue;
             };
-            let assets = self.assets(&source.path, files(&stimulus.asset_references()));
+            let assets = self.assets(&source.path, files.iter().map(String::as_str));
             let path = source.path.clone();
             let packaged = PackagedStimulus {
                 source,
@@ -495,7 +472,7 @@ impl<'p> Reading<'p> {
         let mut items = BTreeMap::new();
         for resource in self.resources(&[ResourceType::Item]) {
             let read = |_: &PackagePath, root: &Element| AssessmentItem::read_tree(root);
-            let Some((source, item)) = self.document(resource, read) else {
+            let Some((source, item, files)) = self.document(resource, read) else {
                 continue;
             };
             let path = &source.path;
@@ -514,7 +491,7 @@ impl<'p> Reading<'p> {
                     ),
                 }
             }
-            let assets = self.assets(path, files(&item.asset_references()));
+            let assets = self.assets(path, files.iter().map(String::as_str));
             let template = self.template(path, &item, &declared.templates);
             let modules = self.resolution_files.modules(
                 path,
@@ -523,6 +500,7 @@ impl<'p> Reading<'p> {
                 &mut self.rejections,
             );
             let path = path.clone();
+            let variables = memory::held_by_variables(&item);
             let packaged = PackagedItem {
                 source,
                 qti_metadata: QtiMetadata::of(&item),
@@ -535,7 +513,8 @@ impl<'p> Reading<'p> {
                 modules: modules.modules,
                 resolution_files: modules.resolution_files,
             };
-            self.drop_model(&path, memory::held_by_item(&packaged));
+            let held = memory::held_by_item(&packaged).saturating_add(variables);
+            self.drop_model(&path, held);
             items.insert(path, packaged);
         }
         items
@@ -547,13 +526,13 @@ impl<'p> Reading<'p> {
         let mut sections = BTreeMap::new();
         for resource in self.resources(&[ResourceType::Section]) {
             let read = |_: &PackagePath, root: &Element| AssessmentSection::read_tree(root);
-            let Some((source, section)) = self.document(resource, read) else {
+            let Some((source, section, files)) = self.document(resource, read) else {
                 continue;
             };
             let references = References::of_section(&section);
             let targets = self.references(&source.path, &references, declared);
-            let content = section.asset_references();
-            let hrefs = references.adaptive_hrefs().chain(files(&content));
+            let files = files.iter().map(String::as_str);
+            let hrefs = references.adaptive_hrefs().chain(files);
             let assets = self.assets(&source.path, hrefs);
             let path = source.path.clone();
             let packaged = PackagedSection {
@@ -610,13 +589,13 @@ impl<'p> Reading<'p> {
             {
                 break;
             }
-            let Some((source, test)) = read else {
+            let Some((source, test, files)) = read else {
                 continue;
             };
             let references = References::of_test(&test);
             let targets = self.references(&source.path, &references, declared);
-            let content = test.asset_references();
-            let hrefs = references.adaptive_hrefs().chain(files(&content));
+            let files = files.iter().map(String::as_str);
+            let hrefs = references.adaptive_hrefs().chain(files);
             let assets = self.assets(&source.path, hrefs);
             tests.push(PackagedTest {
                 source,
@@ -642,12 +621,13 @@ impl<'p> Reading<'p> {
 
     /// Reads the QTI document of `resource` with `read`, given its package
     /// path, once its inclusions are resolved, rejecting it when it cannot
-    /// be read.
+    /// be read. Returns with it the references to files that its content
+    /// holds, in document order.
     fn document<T>(
         &mut self,
         resource: &'p Resource,
         read: impl FnOnce(&'p PackagePath, &Element) -> Result<T, DocumentError>,
-    ) -> Option<(DocumentSource, T)> {
+    ) -> Option<(DocumentSource, T, Vec<String>)> {
         let (path, mut root) = self.parsed(resource)?;
         let included = self.fragments.resolve(
             &mut root,
@@ -668,7 +648,9 @@ impl<'p> Reading<'p> {
                     resource: resource.identifier.clone(),
                     path: path.clone(),
                 };
-                Some((source, document))
+                let mut files = Vec::new();
+                visit_asset_references(&root, &mut |_, href| files.push(href.to_owned()));
+                Some((source, document, files))
             }
             Err(error) => {
                 self.rejections.push_invalid(path.as_str(), error);
@@ -704,10 +686,12 @@ impl<'p> Reading<'p> {
         self.documents
             .insert(path, (&resource.identifier, file.size()));
         let bytes = file.bytes();
-        // A text that is not UTF-8 has no position to report beyond its file.
-        let Ok(text) = std::str::from_utf8(&bytes) else {
-            self.reject(path.as_str(), PackageFailure::NotUtf8);
-            return None;
+        let text = match text_of(&bytes) {
+            Ok(text) => text,
+            Err(failure) => {
+                self.reject(path.as_str(), failure);
+                return None;
+            }
         };
         let counted = self.fragments.memory.read(text, DOCUMENT_NODE);
         if !self.count_memory(path, counted) {
@@ -915,17 +899,6 @@ fn unexpected_root(root: &Element, local: &str, namespace: &str) -> Diagnostic {
             root.qualified
         ),
     )
-}
-
-/// The `href` of each of `references` that names a file: a stimulus
-/// reference, which resolves to a stimulus of the package, and a module
-/// location, which resolves as "Portable custom interaction modules" in
-/// `qti/content-packages` states, are left out.
-fn files<'r>(references: &'r [AssetHref<'_>]) -> impl Iterator<Item = &'r str> {
-    references
-        .iter()
-        .filter(|reference| reference.kind == AssetKind::File)
-        .map(|reference| reference.href)
 }
 
 /// The package path `href`, written in the document at `base`, resolves to,

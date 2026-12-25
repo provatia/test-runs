@@ -10,7 +10,6 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
-use uuid::Uuid;
 
 use super::breaks::{Breaks, CurrentBreak};
 use super::plan::stored_key;
@@ -226,7 +225,7 @@ pub(crate) async fn list(
            AND ($5::text IS NULL OR attempt.state = $5)
          ORDER BY attempt.attempt_id LIMIT $3"
     )))
-    .bind(delivery.uuid())
+    .bind(delivery)
     .bind(page.after())
     .bind(page.rows_to_fetch())
     .bind(filter.candidate)
@@ -253,7 +252,7 @@ pub(super) async fn load(
         "attempt.pnp_document",
         "WHERE attempt.attempt_id = $1"
     ))
-    .bind(id.uuid())
+    .bind(id)
     .fetch_optional(&mut **transaction)
     .await?;
     row.map(AttemptRow::attempt).transpose()
@@ -271,9 +270,7 @@ struct CheckedFilter {
 #[derive(sqlx::FromRow)]
 struct AttemptRow {
     now: OffsetDateTime,
-    #[sqlx(try_from = "Uuid")]
     attempt_id: AttemptId,
-    #[sqlx(try_from = "Uuid")]
     delivery_id: DeliveryId,
     candidate: String,
     preview: bool,

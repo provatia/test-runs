@@ -1,12 +1,13 @@
 //! API credentials: issued with their scopes and an optional expiry time,
-//! listed without their secrets, and revoked, from the command line and
-//! through the operator endpoints, refused once revoked or expired, and
-//! read by the client that holds one.
+//! one of a tenant to start attempts with, listed without their secrets, and
+//! revoked, from the command line and through the operator endpoints,
+//! refused once revoked or expired, and read by the client that holds one.
 
 use provatia_kernel::configuration::DatabaseName;
 use reqwest::{Method, StatusCode};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
+use sqlx::PgPool;
 
 use crate::support::{Api, Checked, Installation, OperatorClient, poll, tenant_of};
 
@@ -183,6 +184,41 @@ async fn a_credential_is_not_issued_with_an_expiry_time_that_has_passed() {
     assert_eq!(listed(&installation, &tenant), Vec::<Value>::new());
 }
 
+/// Why a second credential that starts attempts is refused beside `first`,
+/// where `both` says in the request that two are wanted.
+fn refusal_beside(first: &str, both: &str) -> String {
+    format!(
+        "the credential {first} of this tenant starts attempts already. Whoever holds a second \
+         one starts attempts in every delivery of the tenant, those of the other client included. \
+         Create a tenant for the new client. To replace the old credential, add {both}."
+    )
+}
+
+/// kernel/access#Second client of a tenant
+/// kernel/access#Credential of a client replaced
+#[tokio::test]
+async fn the_command_refuses_a_second_credential_that_starts_attempts_unless_two_are_wanted() {
+    let installation = Installation::new().await;
+    let tenant = installation.create_tenant(&DatabaseName::main());
+    installation.issue_credential(&tenant, &["attempts:write"]);
+    let first = listed(&installation, &tenant)[0]["id"]
+        .as_str()
+        .expect("a credential has an identifier")
+        .to_owned();
+    let mut issue = vec!["credential", "issue", "--tenant", &tenant];
+    issue.extend(["--scope", "attempts:write"]);
+
+    let refused = installation.run_refused(&issue);
+
+    let option = "--even-if-another-starts-attempts";
+    let expected = refusal_beside(&first, option);
+    assert_eq!(refused, format!("provatia-kernel: {expected}\n"));
+    assert_eq!(listed(&installation, &tenant).len(), 1);
+    issue.push(option);
+    installation.run(&issue);
+    assert_eq!(listed(&installation, &tenant).len(), 2);
+}
+
 /// The challenge names no error when the request carried no bearer token
 /// (RFC 6750, section 3.1).
 ///
@@ -289,21 +325,132 @@ async fn a_repeated_issue_returns_the_same_credential_without_its_secret() {
     assert_eq!(listed["data"].as_array().map(Vec::len), Some(1));
 }
 
-/// The credential's commit takes a second, as on a busy disk, in which the
-/// client leaves; its repeat finds the credential.
+/// kernel/access#Second client of a tenant
+/// kernel/access#Credential of a client replaced
+/// kernel/access#Client that starts nothing
 #[tokio::test]
-async fn an_issue_repeated_after_its_client_left_issues_no_second_credential() {
+async fn a_second_credential_that_starts_attempts_is_refused_unless_two_are_wanted() {
+    let (_installation, server, operator, tenant) = operator_and_tenant().await;
+    let path = format!("/v1/tenants/{tenant}/credentials");
+    let first = operator
+        .issue_credential(&tenant, &["attempts:read", "attempts:write"])
+        .await;
+    let listed = operator.get(&path).await.json();
+    let id = listed["data"][0]["id"].as_str().expect("an identifier");
+    let mut body = json!({ "scopes": ["attempts:write"] });
+
+    let refused = operator.post_json(&path, &body, None).await;
+
+    assert_eq!(
+        (refused.status, refused.code()),
+        (StatusCode::CONFLICT, json!("another_starts_attempts"))
+    );
+    assert_eq!(
+        refused.json()["detail"],
+        refusal_beside(id, r#""even_if_another_starts_attempts": true"#)
+    );
+    assert_eq!(operator.get(&path).await.json(), listed);
+    operator.issue_credential(&tenant, &["content:read"]).await;
+    body["even_if_another_starts_attempts"] = json!(true);
+    let second = operator.post_json(&path, &body, None).await;
+    assert_eq!(second.status, StatusCode::CREATED, "{}", second.text());
+    let second = second.json();
+    let api = Api::new(server.url()).await;
+    for secret in [&first, second["secret"].as_str().expect("the secret")] {
+        assert_eq!(read_credential(&api, secret).await.status, StatusCode::OK);
+    }
+}
+
+/// kernel/access#First credential revoked or expired
+#[tokio::test]
+async fn a_credential_starts_attempts_after_the_one_before_it_was_revoked_or_has_expired() {
     let (installation, _server, operator, tenant) = operator_and_tenant().await;
-    let database = installation.pool(&DatabaseName::main());
+    let path = format!("/v1/tenants/{tenant}/credentials");
+    let scopes = ["attempts:write"];
+    operator.issue_credential(&tenant, &scopes).await;
+    let listed = operator.get(&path).await.json();
+    let first = listed["data"][0]["id"].as_str().expect("an identifier");
+    let revocation = format!("{path}/{first}/revocation");
+    let revoked = operator.post_json(&revocation, &json!({}), None).await;
+    assert_eq!(revoked.status, StatusCode::OK, "{}", revoked.text());
+
+    operator.issue_credential(&tenant, &scopes).await;
+    // As if the next were issued 1 second after this one's expiry time.
+    sqlx::query("UPDATE api_credentials SET expires_at = now() - interval '1 second'")
+        .execute(&installation.pool(&DatabaseName::main()))
+        .await
+        .expect("the credential's expiry time is moved");
+    operator.issue_credential(&tenant, &scopes).await;
+}
+
+/// The commit of the credential issued first takes a second, in which the
+/// other request looks for one.
+///
+/// kernel/access#Two issued at once
+#[tokio::test]
+async fn of_two_credentials_that_start_attempts_issued_at_once_the_second_is_refused() {
+    let (installation, _server, operator, tenant) = operator_and_tenant().await;
+    commit_credentials_slowly(&installation.pool(&DatabaseName::main())).await;
+    let path = format!("/v1/tenants/{tenant}/credentials");
+    let body = json!({ "scopes": ["attempts:write"] });
+
+    let (one, other) = tokio::join!(
+        operator.post_json(&path, &body, None),
+        operator.post_json(&path, &body, None),
+    );
+
+    let (issued, refused) = if one.status == StatusCode::CREATED {
+        (one, other)
+    } else {
+        (other, one)
+    };
+    assert_eq!(issued.status, StatusCode::CREATED, "{}", issued.text());
+    assert_eq!(refused.code(), json!("another_starts_attempts"));
+    let id = issued.json()["id"]
+        .as_str()
+        .expect("an identifier")
+        .to_owned();
+    assert!(refused.text().contains(&id), "{}", refused.text());
+}
+
+/// services/api-conventions#Repeated issue of a secret
+#[tokio::test]
+async fn a_repeated_issue_of_a_credential_that_starts_attempts_is_no_second_one() {
+    let (_installation, _server, operator, tenant) = operator_and_tenant().await;
+    let path = format!("/v1/tenants/{tenant}/credentials");
+    let mut body = json!({ "scopes": ["attempts:write"] });
+    let first = operator.post_json(&path, &body, Some("issue-1")).await;
+
+    let repeat = operator.post_json(&path, &body, Some("issue-1")).await;
+
+    assert_eq!(repeat.status, StatusCode::CREATED, "{}", repeat.text());
+    assert_eq!(repeat.json()["id"], first.json()["id"]);
+    body["even_if_another_starts_attempts"] = json!(true);
+    let changed = operator.post_json(&path, &body, Some("issue-1")).await;
+    assert_eq!(changed.code(), json!("idempotency_key_reused"));
+}
+
+/// Makes each commit of a credential on `database` take a second, as on a
+/// busy disk.
+async fn commit_credentials_slowly(database: &PgPool) {
     sqlx::raw_sql(
         "CREATE FUNCTION commit_slowly() RETURNS trigger LANGUAGE plpgsql
              AS $$ BEGIN PERFORM pg_sleep(1); RETURN NULL; END $$;
          CREATE CONSTRAINT TRIGGER slow AFTER INSERT ON api_credentials DEFERRABLE INITIALLY DEFERRED
              FOR EACH ROW EXECUTE FUNCTION commit_slowly()",
     )
-    .execute(&database)
+    .execute(database)
     .await
     .expect("the commit of a credential is slowed");
+}
+
+/// The client leaves while the credential's commit takes its second; its
+/// repeat finds the credential.
+#[tokio::test]
+async fn an_issue_repeated_after_its_client_left_issues_no_second_credential() {
+    let (installation, _server, operator, tenant) = operator_and_tenant().await;
+    let database = installation.pool(&DatabaseName::main());
+    commit_credentials_slowly(&database).await;
     let committing = async || {
         sqlx::query_scalar::<_, i64>(
             "SELECT count(*) FROM pg_stat_activity
@@ -372,6 +519,10 @@ async fn a_credential_is_issued_only_with_known_scopes_each_once_and_a_future_ex
         (
             json!({ "scopes": ["content:read"], "expires_at": "2020-01-01T00:00:00Z" }),
             "/expires_at",
+        ),
+        (
+            json!({ "scopes": ["content:read"], "even_if_another_starts_attempts": "yes" }),
+            "/even_if_another_starts_attempts",
         ),
     ] {
         let refused = operator.post_json(&path, &body, None).await;

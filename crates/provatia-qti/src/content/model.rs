@@ -68,6 +68,13 @@ impl ContentModel {
     /// template block.
     pub(crate) const TEMPLATE_FEEDBACK_BLOCK: Self = Self(1 << 24);
 
+    /// `source` and `track`, the content of `AudioDType` and `VideoDType`.
+    pub(crate) const MEDIA_CONTENT: Self = Self(1 << 25);
+
+    /// Any element, the content of `CustomInteractionDType` and
+    /// `TemplateDType`.
+    pub(crate) const ANY: Self = Self(u32::MAX);
+
     /// The content of `BDODType`.
     pub(crate) const BDO: Self = Self::PHRASING.with(Self::OBSOLETE).with(Self::SSML);
     /// The content of `RubricBlockTemplateInlineDType`.

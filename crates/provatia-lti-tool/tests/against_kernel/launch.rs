@@ -1,15 +1,17 @@
-//! Launches into the planets test, which start or resume an attempt, or show
-//! the latest completed one once the link's attempt limit is reached.
+//! Launches into the planets test, which start or resume an attempt, ask a
+//! learner who has completed one, or show the latest completed one once no
+//! other may be taken.
 
-use provatia_kernel_client::{AttemptQuery, DeliveryId};
+use provatia_kernel_client::{AttemptId, AttemptQuery, DeliveryId};
+use provatia_lti_tool_testing::Installation;
 use provatia_service_testing::http_client;
-use provatia_test_learning_platform::Browser;
+use provatia_test_learning_platform::{Browser, CreatedLink};
 use reqwest::{Method, StatusCode};
 use serde_json::json;
 
 use crate::support::{
-    answer_and_end, attempt_of, bound_tool, deep_link, kernel, launch_learner, launch_of, learner,
-    player_attribute, registered_tool,
+    answer_and_end, attempt_of, bound_tool, deep_link, kernel, launch_again, launch_learner,
+    launch_of, learner, open, player_attribute, press, registered_tool,
 };
 
 /// The number of attempts of `delivery`, every candidate's.
@@ -94,7 +96,7 @@ async fn an_open_attempt_is_shown_through_a_link_whose_limit_is_reached() {
     let first = launch_of(&deep_link(&tool, &first).await, "learner-1");
     let second = launch_of(&deep_link(&tool, &second).await, "learner-1");
     answer_and_end(&launch_learner(&tool.platform, &first).await).await;
-    let opened = attempt_of(&launch_learner(&tool.platform, &first).await).await;
+    let opened = attempt_of(&launch_again(&tool.platform, &first).await).await;
     let shown = attempt_of(&launch_learner(&tool.platform, &second).await).await;
     assert_eq!(shown, opened);
     assert_eq!(shown.1, "in_progress");
@@ -104,34 +106,152 @@ async fn an_open_attempt_is_shown_through_a_link_whose_limit_is_reached() {
 #[tokio::test]
 async fn a_learner_who_completed_the_limit_is_shown_the_latest_completed_attempt() {
     let (tool, _) = registered_tool().await;
-    let delivery = provatia_kernel_testing::deliver_planets().await;
-    let link = deep_link(&tool, &[("delivery", &delivery), ("attempt_limit", "2")]).await;
+    let (link, delivery) = reviewed_link(&tool, "2").await;
     let launch = launch_of(&link, "learner-1");
-    let mut completed = Vec::new();
-    for _ in 0..2 {
-        let token = launch_learner(&tool.platform, &launch).await;
-        completed.push(attempt_of(&token).await.0);
-        answer_and_end(&token).await;
-    }
+    answer_and_end(&launch_learner(&tool.platform, &launch).await).await;
+    let token = launch_again(&tool.platform, &launch).await;
+    let (second, _) = attempt_of(&token).await;
+    answer_and_end(&token).await;
     let token = launch_learner(&tool.platform, &launch).await;
-    let (shown, state) = attempt_of(&token).await;
-    assert_eq!(
-        (shown.as_str(), state.as_str()),
-        (completed[1].as_str(), "completed")
-    );
+    assert_reviews(&token, &second).await;
+    assert_eq!(attempts_of(&delivery).await, 2);
+}
+
+/// Asserts that the player of the candidate session token `token` shows the
+/// answers of `attempt`, which is completed.
+async fn assert_reviews(token: &str, attempt: &str) {
+    let shown = attempt_of(token).await;
+    assert_eq!(shown, (attempt.to_owned(), "completed".to_owned()));
     // The player of a completed attempt shows its review.
     let review = provatia_kernel_testing::send_as_candidate(
-        &token,
+        token,
         Method::GET,
-        &["v1", "attempts", &shown, "review"],
+        &["v1", "attempts", attempt, "review"],
         None,
     )
     .await;
     assert_eq!(
-        (&review["attempt"], &review["state"]),
-        (&json!(completed[1]), &json!("completed"))
+        (&review["attempt"], &review["review_policy"]),
+        (&json!(attempt), &json!("responses"))
     );
+}
+
+/// A link of the attempt limit `limit` to a new delivery of the planets test
+/// that shows a completed attempt's answers, and the delivery.
+async fn reviewed_link(tool: &Installation, limit: &str) -> (CreatedLink, String) {
+    let test = provatia_kernel_testing::planets_test().await;
+    let choice = [
+        ("test", test.as_str()),
+        ("review_policy", "responses"),
+        ("attempt_limit", limit),
+    ];
+    let link = deep_link(tool, &choice).await;
+    let delivery = sqlx::query_scalar("SELECT delivery_id FROM deep_links")
+        .fetch_one(&tool.database.pool)
+        .await
+        .expect("the delivery");
+    (link, delivery)
+}
+
+/// lti/launches#Answers seen again
+/// lti/launches#Assessment closed after an attempt
+#[tokio::test]
+async fn a_learner_sees_their_answers_again_and_starts_no_attempt() {
+    let (tool, _) = registered_tool().await;
+    let (link, delivery) = reviewed_link(&tool, "").await;
+    let launch = launch_of(&link, "learner-1");
+    let token = launch_learner(&tool.platform, &launch).await;
+    let (attempt, _) = attempt_of(&token).await;
+    answer_and_end(&token).await;
+
+    let asking = open(&tool.platform, &launch).await;
+    let review = press(&asking, "review").await;
+    assert_eq!(review.status, StatusCode::OK, "{}", review.body);
+    assert_reviews(player_attribute(&review.body, "token"), &attempt).await;
+
+    kernel()
+        .close_delivery(&DeliveryId::from(delivery.clone()), &delivery)
+        .await
+        .expect("the delivery closes");
+    assert_reviews(&launch_learner(&tool.platform, &launch).await, &attempt).await;
+    let refused = press(&asking, "again").await;
+    assert_reviews(player_attribute(&refused.body, "token"), &attempt).await;
+    assert_eq!(attempts_of(&delivery).await, 1);
+}
+
+/// lti/launches#Another attempt
+/// lti/launches#Pressed again after the attempt
+#[tokio::test]
+async fn a_further_attempt_is_started_once_however_often_it_is_asked_for() {
+    let (tool, _) = registered_tool().await;
+    let (link, delivery) = reviewed_link(&tool, "").await;
+    let launch = launch_of(&link, "learner-1");
+    let token = launch_learner(&tool.platform, &launch).await;
+    let (first, _) = attempt_of(&token).await;
+    answer_and_end(&token).await;
+
+    let asking = open(&tool.platform, &launch).await;
+    let (once, twice) = tokio::join!(press(&asking, "again"), press(&asking, "again"));
+    let [once, twice] = [once, twice].map(|page| player_attribute(&page.body, "token").to_owned());
+    let (second, state) = attempt_of(&once).await;
+    assert_eq!(attempt_of(&twice).await, (second.clone(), state.clone()));
+    assert_eq!(state, "in_progress");
+    assert_ne!(second, first);
+
+    answer_and_end(&once).await;
+    let after = press(&asking, "again").await;
+    assert_reviews(player_attribute(&after.body, "token"), &second).await;
     assert_eq!(attempts_of(&delivery).await, 2);
+}
+
+/// lti/launches#Learner erased meanwhile
+#[tokio::test]
+async fn a_choice_of_a_learner_erased_meanwhile_is_refused_and_starts_no_attempt() {
+    let (tool, _) = registered_tool().await;
+    let (link, delivery) = reviewed_link(&tool, "").await;
+    let launch = launch_of(&link, "learner-1");
+    let token = launch_learner(&tool.platform, &launch).await;
+    let attempt = AttemptId::from(attempt_of(&token).await.0);
+    answer_and_end(&token).await;
+    let asking = open(&tool.platform, &launch).await;
+    let candidate = kernel().get_attempt(&attempt).await.expect("the attempt");
+    kernel()
+        .erase_candidate(&candidate.candidate, attempt.as_str())
+        .await
+        .expect("the erasure");
+    for button in ["review", "again"] {
+        let refused = press(&asking, button).await;
+        assert_eq!(refused.status, StatusCode::NOT_FOUND, "{}", refused.body);
+        let again = "Open it again from the learning platform.";
+        assert!(refused.body.contains(again), "{}", refused.body);
+    }
+    assert_eq!(attempts_of(&delivery).await, 0);
+}
+
+/// lti/launches#Page left open
+#[tokio::test]
+async fn a_choice_made_too_late_is_refused_and_starts_no_attempt() {
+    let tool = bound_tool().await;
+    answer_and_end(&launch_learner(&tool.platform, &learner()).await).await;
+    let asking = open(&tool.platform, &learner()).await;
+    sqlx::query("UPDATE launch_choices SET created_at = created_at - interval '11 minutes'")
+        .execute(&tool.database.pool)
+        .await
+        .expect("eleven minutes pass");
+    let refused = press(&asking, "again").await;
+    assert_eq!(refused.status, StatusCode::NOT_FOUND, "{}", refused.body);
+    assert!(
+        refused
+            .body
+            .contains("Open it again from the learning platform."),
+        "{}",
+        refused.body
+    );
+    let started: i64 = sqlx::query_scalar("SELECT count(*) FROM attempts")
+        .fetch_one(&tool.database.pool)
+        .await
+        .expect("the attempts");
+    assert_eq!(started, 1);
 }
 
 #[tokio::test]

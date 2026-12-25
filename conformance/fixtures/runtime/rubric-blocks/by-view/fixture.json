@@ -3,18 +3,6 @@
   "features": ["T-13", "S-5", "I-11"],
   "sources": [
     {
-      "document": "QTI 3 Conformance Certification Guide",
-      "section": "A.1 QTI Tests, T-13 Rubric Block for AssessmentTest"
-    },
-    {
-      "document": "QTI 3 Conformance Certification Guide",
-      "section": "A.2 QTI Sections, S-5 Rubric Block"
-    },
-    {
-      "document": "QTI 3 Conformance Certification Guide",
-      "section": "A.3 QTI 3.0 Items, I-11 Rubric Block"
-    },
-    {
       "document": "QTI 3.0.1 information model",
       "section": "2.8.6 Rubric Blocks",
       "quote": "A rubric block identifies part of the content that represents instructions (candidate instructions, scoring instructions, authoring instructions, etc.) to one or more of the actors that view the item in the context of their role."
@@ -29,18 +17,12 @@
     "qti/test-processing#Candidate view",
     "qti/test-processing#Rubric blocks of the test and its test part"
   ],
-  "subject": {
-    "test": "test.xml"
-  },
+  "subject": { "test": "test.xml" },
   "session": {
     "at": "2026-01-05T09:00:00Z",
     "seed": 1,
     "expect": {
       "test": {
-        "position": {
-          "testPart": "P1",
-          "item": "I1"
-        },
         "rubricBlocks": {
           "candidate": ["r-test", "r-part", "r-section", "r-item"],
           "scorer": ["r-scoring"],
@@ -51,15 +33,9 @@
   },
   "steps": [
     {
-      "at": "2026-01-05T09:00:10Z",
-      "input": {
-        "type": "endTest"
-      },
-      "expect": {
-        "test": {
-          "state": "closed"
-        }
-      }
+      "at": "2026-01-05T09:00:05Z",
+      "input": { "type": "endTest" },
+      "expect": { "test": { "state": "closed" } }
     }
   ]
 }

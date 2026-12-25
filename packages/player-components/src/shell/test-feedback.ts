@@ -19,10 +19,7 @@ import {
 import { qtiElement } from "../content/content-document.js";
 import { defaultRegistry } from "../item/default-registry.js";
 import { RenderingFailedEvent } from "../events.js";
-import {
-  type FeedbackSection,
-  feedbackSection,
-} from "../content/feedback-section.js";
+import { type ContentPart, contentPart } from "../content/content-part.js";
 import type { Registry } from "../content/registry.js";
 import { LaterElement } from "./later-element.js";
 
@@ -112,12 +109,12 @@ export class ProvatiaTestFeedback extends LaterElement {
   /** The renderers of the feedback's content. */
   declare registry: Registry;
 
-  #sections: readonly FeedbackSection[] = [];
+  #sections: readonly ContentPart[] = [];
   readonly #readAloud = new ReadAloudControl(this, () => this.#roots);
   /** The catalog cards of the sections. */
   #cards: DocumentCards | undefined;
   /** The sections whose presentation was last applied. */
-  #presented: readonly FeedbackSection[] | undefined;
+  #presented: readonly ContentPart[] | undefined;
   /** The presentation the supports ask for. */
   readonly #presentation = new AppliedPresentation(this);
   /** Settles once the presentation last asked for is applied. */
@@ -151,20 +148,22 @@ export class ProvatiaTestFeedback extends LaterElement {
         return;
       }
       try {
-        const base = new URL(this.base);
-        const sections = this.feedback.map((markup) =>
-          feedbackSection(
-            qtiElement(markup, "qti-test-feedback", "a test feedback's markup"),
-            this.registry,
-            base,
-            this.locale,
-          ),
-        );
-        for (const { loaded } of sections) {
-          loaded.catch((error: unknown) => {
-            this.dispatchEvent(new RenderingFailedEvent(asError(error)));
-          });
-        }
+        const setting = {
+          registry: this.registry,
+          base: new URL(this.base),
+          locale: this.locale,
+          unloaded: (error: unknown) =>
+            this.dispatchEvent(new RenderingFailedEvent(asError(error))),
+        };
+        const sections = this.feedback.map((markup) => {
+          const feedback = qtiElement(
+            markup,
+            "qti-test-feedback",
+            "a test feedback's markup",
+          );
+          const host = document.createElement("div");
+          return contentPart(host, [feedback], [feedback], setting);
+        });
         this.#sections = sections;
         this.#cards = new DocumentCards(
           this,

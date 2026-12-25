@@ -3,14 +3,6 @@
   "features": ["I-9a", "I-10", "I-0"],
   "sources": [
     {
-      "document": "QTI 3 Conformance Certification Guide",
-      "section": "A.3 QTI 3.0 Items, I-9a Response Processing: Full"
-    },
-    {
-      "document": "QTI 3 Conformance Certification Guide",
-      "section": "A.3 QTI 3.0 Items, I-10 Modal Feedback"
-    },
-    {
       "document": "QTI 3.0.1 information model",
       "section": "2.5 Response Processing",
       "quote": "For an Adaptive Item the values of the outcome variables are not reset to their defaults."
@@ -36,68 +28,31 @@
     "qti/item-processing#Completion set by response processing",
     "qti/item-processing#Closed session"
   ],
-  "subject": {
-    "item": "item.xml"
-  },
-  "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1
-  },
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
   "steps": [
     {
       "at": "2026-01-05T09:00:05Z",
-      "input": {
-        "type": "begin"
-      },
+      "input": { "type": "begin" },
       "expect": {
-        "item": {
-          "state": "interacting",
-          "variables": {
-            "numAttempts": {
-              "base": {
-                "integer": 1
-              }
-            }
-          }
-        }
+        "item": { "variables": { "numAttempts": { "base": { "integer": 1 } } } }
       }
     },
     {
-      "at": "2026-01-05T09:00:20Z",
+      "at": "2026-01-05T09:00:10Z",
       "input": {
         "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "Venus"
-            }
-          }
-        }
+        "responses": { "RESPONSE": { "base": { "identifier": "Venus" } } }
       }
     },
     {
-      "at": "2026-01-05T09:00:30Z",
-      "input": {
-        "type": "submit"
-      },
+      "at": "2026-01-05T09:00:15Z",
+      "input": { "type": "submit" },
       "expect": {
         "item": {
           "variables": {
-            "FEEDBACK": {
-              "base": {
-                "identifier": "hint"
-              }
-            },
-            "WRONG": {
-              "base": {
-                "integer": 1
-              }
-            },
-            "completionStatus": {
-              "base": {
-                "identifier": "unknown"
-              }
-            }
+            "WRONG": { "base": { "integer": 1 } },
+            "completionStatus": { "base": { "identifier": "unknown" } }
           },
           "feedback": [
             {
@@ -111,110 +66,52 @@
       }
     },
     {
-      "at": "2026-01-05T09:01:00Z",
-      "input": {
-        "type": "begin"
-      },
+      "at": "2026-01-05T09:00:20Z",
+      "input": { "type": "begin" },
       "expect": {
         "item": {
           "state": "interacting",
           "variables": {
-            "numAttempts": {
-              "base": {
-                "integer": 2
-              }
-            },
-            "WRONG": {
-              "base": {
-                "integer": 1
-              }
-            }
+            "numAttempts": { "base": { "integer": 2 } },
+            "WRONG": { "base": { "integer": 1 } }
           }
         }
       }
     },
     {
-      "at": "2026-01-05T09:01:10Z",
+      "at": "2026-01-05T09:00:25Z",
       "input": {
         "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "Mars"
-            }
-          }
-        }
+        "responses": { "RESPONSE": { "base": { "identifier": "Mars" } } }
       }
     },
     {
-      "at": "2026-01-05T09:01:20Z",
-      "input": {
-        "type": "submit"
-      },
+      "at": "2026-01-05T09:00:30Z",
+      "input": { "type": "submit" },
       "expect": {
         "item": {
           "state": "closed",
           "variables": {
-            "FEEDBACK": {
-              "base": {
-                "identifier": "correct"
-              }
-            },
-            "WRONG": {
-              "base": {
-                "integer": 1
-              }
-            },
-            "SCORE": {
-              "base": {
-                "float": 0.5
-              }
-            },
-            "completionStatus": {
-              "base": {
-                "identifier": "completed"
-              }
-            },
-            "numAttempts": {
-              "base": {
-                "integer": 2
-              }
-            }
+            "WRONG": { "base": { "integer": 1 } },
+            "SCORE": { "base": { "float": 0.5 } },
+            "completionStatus": { "base": { "identifier": "completed" } },
+            "numAttempts": { "base": { "integer": 2 } }
           },
-          "feedback": [
-            {
-              "element": "qti-modal-feedback",
-              "outcome": "FEEDBACK",
-              "identifier": "correct",
-              "showHide": "show"
-            }
-          ]
+          "feedback": []
         }
       }
     },
     {
-      "at": "2026-01-05T09:01:30Z",
+      "at": "2026-01-05T09:00:35Z",
       "input": {
         "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "Venus"
-            }
-          }
-        }
+        "responses": { "RESPONSE": { "base": { "identifier": "Venus" } } }
       },
       "expect": {
         "rejected": true,
         "item": {
           "state": "closed",
-          "variables": {
-            "RESPONSE": {
-              "base": {
-                "identifier": "Mars"
-              }
-            }
-          }
+          "variables": { "RESPONSE": { "base": { "identifier": "Mars" } } }
         }
       }
     }

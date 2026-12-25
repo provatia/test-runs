@@ -63,9 +63,9 @@ Every JSON response to the candidate carries the attempt as the candidate follow
 | `attempt` | The attempt the candidate session token is for |
 | `state` | `in_progress`, `suspended` while a client has [suspended](attempts.md#suspending-and-resuming) the attempt or the candidate is on a [break](#taking-a-break), or `completed` |
 | `version` | The version [Following the attempt](#following-the-attempt) waits on |
-| `position` | The key of the item the candidate is at, while the attempt is in progress and awaits neither a stage nor the opening of a test part |
+| `position` | The key of the item the candidate is at, while the attempt is open and awaits neither a stage nor the opening of a test part |
 | `position_change` | Why the position last changed: `started`, the attempt's first item; `moved`, a move of the candidate's; `time_limit_elapsed`, the end of a timed unit, which in a test part navigated in linear mode moves the candidate past a section and for the test ends the attempt; `ended`, the candidate ending the attempt; `terminated`, a client terminating it; `delivery_ended`, the end of the delivery ([Deliveries](deliveries.md#the-end-of-a-delivery)); or `test_part_opened`, the opening of the scheduled test part the attempt awaited ([Deliveries](deliveries.md#the-schedule-of-test-parts)). The arrival of a stage leaves it that of the start or the move that asked for the stage |
-| `awaiting_stage` | Whether the attempt awaits the next stage of an adaptive section from its CAT engine, suspended or not: the next item is not yet available, a request for the item is refused with `awaiting_stage`, and the arrival of the stage changes the version, which ends a wait. While the engine fails, the kernel sends its call again and the attempt keeps waiting, its time standing still |
+| `awaiting_stage` | Whether the attempt awaits the next stage of an adaptive section from its CAT engine, suspended or not: the next item is not yet available, a request for the item is refused with `awaiting_stage`, and the arrival of the stage changes the version, which ends a wait. While the engine fails, the kernel sends its call again and the attempt keeps waiting, its time standing still but for that of a scheduled test part, which closes at its hour all the same |
 | `awaiting_test_part` | While the attempt awaits the opening of a scheduled test part, suspended or not, the part's QTI `identifier`, its `title` where it declares one, and when it `opens_at`: a request for the item is refused with `awaiting_opening`, and the opening changes the version, which ends a wait |
 | `seconds_until_opening` | While the attempt awaits the opening of a test part, the seconds left, to the millisecond, before it opens, by the kernel's clock |
 | `test_parts_closed_before_start` | The scheduled test parts that closed before the attempt started, each with its `identifier` and `title`, which the attempt never enters and for which no time is added; absent when none did |
@@ -176,7 +176,7 @@ curl "${curl_options[@]}" "$PROVATIA_URL/v1/attempts/$attempt/items/I1/responses
 { "type": "about:blank", "title": "Unprocessable Entity", "status": 422, "code": "invalid_response", "detail": "responses are not values the item accepts; errors lists each", "errors": [ { "pointer": "/responses/RESPONSE", "detail": "the response to RESPONSE names ChoiceZ, which its interaction does not offer" } ] }
 ```
 
-The save identifier is chosen by the sender and kept with the attempt. A save based on revision 0, now that the item session is at revision 1, is refused; the first save sent again is acknowledged with the revision it gave:
+The save identifier is chosen by the sender and kept with the attempt. It names one change of the item, which a save, a comment, a play, or an upload makes: a comment with the identifier of a save of the item is taken for that save sent again, and not kept. A save based on revision 0, now that the item session is at revision 1, is refused; the first save sent again is acknowledged with the revision it gave:
 
 ```sh
 refused 409 stale_revision "$PROVATIA_URL/v1/attempts/$attempt/items/I1/responses" \

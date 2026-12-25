@@ -237,23 +237,8 @@ fn holds_catalog(markup: &Value) -> bool {
 /// returns the review of the attempt.
 async fn review(attempt: &CandidateAttempt) -> Value {
     assert_eq!(attempt.end().await.status, StatusCode::OK);
-    let updated = attempt
-        .tenant
-        .client
-        .merge_patch(
-            &format!("/v1/deliveries/{}", attempt.delivery),
-            &json!({ "review_policy": "responses" }),
-        )
-        .await;
-    assert_eq!(updated.status, StatusCode::OK, "{}", updated.text());
-    let review = attempt
-        .get(
-            &format!("/v1/attempts/{}/review", attempt.id),
-            &attempt.token,
-        )
-        .await;
-    assert_eq!(review.status, StatusCode::OK, "{}", review.text());
-    review.json()
+    attempt.set_review_policy("responses").await;
+    attempt.review().await
 }
 
 /// kernel/accommodations#Invalid document

@@ -2,6 +2,7 @@
 
 use provatia_qti::{Identifier, Single, VariableValue};
 use provatia_qti_runtime::ItemState;
+use provatia_service_testing::content::{edited, files};
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 
@@ -9,31 +10,19 @@ use crate::candidate::stored_item_sessions;
 use crate::support::documents::{item_package, processed_item_package};
 use crate::support::{CandidateAttempt, choice};
 
-/// The planets test, its part linear where `linear`, and submitting its
-/// items together where `simultaneous`.
-fn planets(linear: bool, simultaneous: bool) -> Vec<(String, Vec<u8>)> {
-    provatia_service_testing::content::files()
-        .into_iter()
-        .map(|(name, bytes)| {
-            if name != "test.xml" {
-                return (name, bytes);
-            }
-            let mut text = String::from_utf8(bytes).expect("the file is UTF-8");
-            if linear {
-                text = text.replace(
-                    r#"navigation-mode="nonlinear""#,
-                    r#"navigation-mode="linear""#,
-                );
-            }
-            if simultaneous {
-                text = text.replace(
-                    r#"submission-mode="individual""#,
-                    r#"submission-mode="simultaneous""#,
-                );
-            }
-            (name, text.into_bytes())
-        })
-        .collect()
+/// A part whose items are met in order.
+const LINEAR: &str = r#"navigation-mode="linear" submission-mode="individual""#;
+
+/// A part whose items are submitted together.
+const SIMULTANEOUS: &str = r#"navigation-mode="nonlinear" submission-mode="simultaneous""#;
+
+/// The planets test, its part of the modes `modes`.
+fn planets(modes: &str) -> Vec<(String, Vec<u8>)> {
+    edited(
+        "test.xml",
+        r#"navigation-mode="nonlinear" submission-mode="individual""#,
+        modes,
+    )
 }
 
 /// An attempt of `files`, delivered with answers final when chosen.
@@ -51,9 +40,7 @@ async fn final_when_chosen(files: &[(String, Vec<u8>)]) -> CandidateAttempt {
 async fn a_delivery_carries_whether_answers_are_final_when_chosen_false_unless_stated() {
     let mut carried = Vec::new();
     for members in [json!({ "answers_final_when_chosen": true }), json!({})] {
-        let attempt =
-            CandidateAttempt::start_of_package_delivered_with(&planets(false, false), &members)
-                .await;
+        let attempt = CandidateAttempt::start_of_package_delivered_with(&files(), &members).await;
         let delivery = attempt
             .tenant
             .client
@@ -68,7 +55,7 @@ async fn a_delivery_carries_whether_answers_are_final_when_chosen_false_unless_s
 /// kernel/candidate-session#Moving on from a final answer
 #[tokio::test]
 async fn the_first_choice_saved_in_a_linear_individual_part_closes_and_scores_the_item() {
-    let attempt = final_when_chosen(&planets(true, false)).await;
+    let attempt = final_when_chosen(&planets(LINEAR)).await;
     let view = attempt.item().await.json();
     assert_eq!(
         (&view["answer_final_once_chosen"], &view["item_state"]),
@@ -106,7 +93,7 @@ async fn the_first_choice_saved_in_a_linear_individual_part_closes_and_scores_th
 /// kernel/candidate-session#Part that submits simultaneously
 #[tokio::test]
 async fn the_first_choice_saved_in_a_simultaneous_part_is_final_and_unscored_until_the_part_ends() {
-    let attempt = final_when_chosen(&planets(false, true)).await;
+    let attempt = final_when_chosen(&planets(SIMULTANEOUS)).await;
     attempt.item().await;
     let saved = attempt.save("I1", "save-1", 0, "ChoiceB").await;
     assert_eq!(saved.status, StatusCode::OK, "{}", saved.text());
@@ -166,7 +153,7 @@ async fn a_second_choice_is_recorded_where_the_delivery_states_nothing_of_final_
 /// kernel/candidate-session#Final save sent again
 #[tokio::test]
 async fn a_final_answer_refuses_every_change_but_its_own_save_sent_again() {
-    let attempt = final_when_chosen(&planets(false, true)).await;
+    let attempt = final_when_chosen(&planets(SIMULTANEOUS)).await;
     attempt.item().await;
     let first = attempt.save("I1", "save-1", 0, "ChoiceB").await.json();
     let refusals: Vec<(StatusCode, Value)> = [
@@ -260,7 +247,7 @@ async fn a_final_answer_beside_a_recording_leaves_its_plays_until_the_item_is_su
 /// kernel/candidate-session#Two choices sent at once
 #[tokio::test]
 async fn of_two_choices_sent_at_once_the_one_recorded_is_final_and_the_other_refused() {
-    let attempt = final_when_chosen(&planets(true, false)).await;
+    let attempt = final_when_chosen(&planets(LINEAR)).await;
     attempt.item().await;
     let (first, second) = tokio::join!(
         attempt.save("I1", "save-1", 0, "ChoiceB"),

@@ -442,109 +442,142 @@ fn a_candidate_view_holds_the_cards_of_a_catalog_without_their_feedback() {
     assert!(item.view(View::Tutor).to_xml().contains("Phobos"));
 }
 
-/// qti/content-inspection#Catalog of what a view omits
-#[test]
-fn a_view_keeps_the_catalog_that_content_kept_as_written_refers_to() {
-    let item = AssessmentItem::read(&format!(
-        r#"<qti-assessment-item {NAMESPACES} identifier="mars" title="Mars" time-dependent="false">
+/// A catalog `id` whose card holds `card`.
+fn catalog(id: &str, card: &str) -> String {
+    format!(
+        r#"<qti-catalog id="{id}"><qti-card support="spoken"><qti-html-content>{card}</qti-html-content></qti-card></qti-catalog>"#
+    )
+}
+
+/// The catalogs `catalogs` in the element that holds them.
+fn catalog_info(catalogs: &[String]) -> String {
+    format!("<qti-catalog-info>{}</qti-catalog-info>", catalogs.concat())
+}
+
+/// Feedback whose content refers to the catalog `id`.
+fn feedback_naming(id: &str) -> String {
+    format!(
+        r#"<qti-feedback-block outcome-identifier="FEEDBACK" identifier="hint" show-hide="show"><qti-content-body><p data-catalog-idref="{id}">Phobos.</p></qti-content-body></qti-feedback-block>"#
+    )
+}
+
+/// The item of the companion materials `materials` and the body `body`, whose
+/// variables `RESPONSE`, `FEEDBACK`, and `MOON` its content may name, with
+/// `after` after the body.
+fn item_of(materials: &str, body: &str, after: &str) -> AssessmentItem {
+    AssessmentItem::read(&format!(
+        r#"<qti-assessment-item {NAMESPACES} xmlns:ssml="http://www.w3.org/2001/10/synthesis" xmlns:v="urn:example:vendor" identifier="mars" title="Mars" time-dependent="false">
   <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/>
   <qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="identifier"/>
-  <qti-item-body>
-    <qti-custom-interaction response-identifier="RESPONSE"><p data-catalog-idref="moons">Name a moon.</p></qti-custom-interaction>
-    <qti-feedback-block outcome-identifier="FEEDBACK" identifier="hint" show-hide="show"><qti-content-body><p data-catalog-idref="moons">Phobos.</p></qti-content-body></qti-feedback-block>
-  </qti-item-body>
-  <qti-catalog-info><qti-catalog id="moons"><qti-card support="spoken"><qti-html-content>Moons</qti-html-content></qti-card></qti-catalog></qti-catalog-info>
+  <qti-template-declaration identifier="MOON" cardinality="single" base-type="identifier"/>
+  <qti-companion-materials-info>{materials}</qti-companion-materials-info>
+  <qti-item-body>{body}</qti-item-body>
+  {after}
 </qti-assessment-item>"#
     ))
-    .expect("the item reads");
-    assert_eq!(item.view(View::Candidate).catalog_info, item.catalog_info);
+    .expect("the item reads")
+}
+
+/// The `id` of each catalog that the `view` view of `item` holds, wherever it
+/// stands, in document order.
+fn catalogs(item: &AssessmentItem, view: View) -> Vec<String> {
+    let markup = item.view(view).to_xml();
+    let catalogs = markup.split(r#"<qti-catalog id=""#).skip(1);
+    catalogs
+        .filter_map(|rest| Some(rest.split_once('"')?.0.to_owned()))
+        .collect()
 }
 
 /// qti/content-inspection#Catalog of what a view omits
 #[test]
 fn a_view_omits_the_catalogs_that_only_what_it_omits_refers_to() {
-    let catalog = |id: &str, card: &str| {
-        format!(
-            r#"<qti-catalog id="{id}"><qti-card support="spoken"><qti-html-content>{card}</qti-html-content></qti-card></qti-catalog>"#
-        )
-    };
-    let item = AssessmentItem::read(&format!(
-        r#"<qti-assessment-item {NAMESPACES} identifier="mars" title="Mars" time-dependent="false">
-  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/>
-  <qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="identifier"/>
-  <qti-item-body>
-    <qti-rubric-block use="scoring" view="scorer" data-catalog-idref="rubric"><qti-content-body><p>Phobos.</p></qti-content-body></qti-rubric-block>
-    <qti-extended-text-interaction response-identifier="RESPONSE"><qti-prompt data-catalog-idref="prompt">Name a moon.</qti-prompt></qti-extended-text-interaction>
-    <qti-feedback-block outcome-identifier="FEEDBACK" identifier="hint" show-hide="show"><qti-content-body><p data-catalog-idref="feedback">Phobos.</p></qti-content-body></qti-feedback-block>
-  </qti-item-body>
-  <qti-catalog-info>{}{}{}{}</qti-catalog-info>
-  <qti-modal-feedback outcome-identifier="FEEDBACK" identifier="hint" show-hide="show"><qti-content-body><p data-catalog-idref="modal">Phobos.</p></qti-content-body></qti-modal-feedback>
-</qti-assessment-item>"#,
-        catalog("rubric", "Phobos, spoken."),
-        catalog("prompt", "Name a moon, spoken."),
-        catalog("feedback", "Phobos, spoken."),
-        catalog("modal", "Phobos, spoken."),
-    ))
-    .expect("the item reads");
-    let catalogs = |view| -> Vec<String> {
-        let seen = item.view(view).catalog_info.expect("the view has catalogs");
-        seen.catalogs
-            .iter()
-            .map(|catalog| catalog.id.to_string())
-            .collect()
-    };
-    assert_eq!(catalogs(View::Candidate), ["prompt"]);
-    assert_eq!(catalogs(View::Tutor), ["prompt", "feedback", "modal"]);
-    assert_eq!(
-        catalogs(View::Scorer),
-        ["rubric", "prompt", "feedback", "modal"]
+    let item = item_of(
+        "",
+        &format!(
+            r#"<qti-rubric-block use="scoring" view="scorer" data-catalog-idref="rubric"><qti-content-body><p>Phobos.</p></qti-content-body></qti-rubric-block>
+    <qti-custom-interaction response-identifier="RESPONSE"><p data-catalog-idref="custom">Name a moon.</p></qti-custom-interaction>
+    <p data-catalog-idref="body">Mars.</p>{}{}"#,
+            feedback_naming("body"),
+            feedback_naming("feedback"),
+        ),
+        &format!(
+            r#"{}<qti-modal-feedback outcome-identifier="FEEDBACK" identifier="hint" show-hide="show"><qti-content-body><p data-catalog-idref="modal">Phobos.</p></qti-content-body></qti-modal-feedback>"#,
+            catalog_info(
+                &["rubric", "custom", "body", "feedback", "modal"].map(|id| catalog(id, id))
+            ),
+        ),
     );
+    assert_eq!(catalogs(&item, View::Candidate), ["custom", "body"]);
+    assert_eq!(
+        catalogs(&item, View::Tutor),
+        ["custom", "body", "feedback", "modal"]
+    );
+    assert_eq!(item.view(View::Scorer), item);
 }
 
 /// qti/content-inspection#Catalog that only omitted content leads to
 #[test]
 fn a_view_omits_the_catalogs_that_only_what_it_omits_leads_to() {
-    let catalog = |id: &str, card: &str| {
-        format!(
-            r#"<qti-catalog id="{id}"><qti-card support="spoken"><qti-html-content>{card}</qti-html-content></qti-card></qti-catalog>"#
-        )
-    };
-    let item = AssessmentItem::read(&format!(
-        r#"<qti-assessment-item {NAMESPACES} xmlns:ssml="http://www.w3.org/2001/10/synthesis" identifier="mars" title="Mars" time-dependent="false">
-  <qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="identifier"/>
-  <qti-item-body>
-    <p data-catalog-idref="question">Name a moon.</p>
-    <qti-feedback-block outcome-identifier="FEEDBACK" identifier="hint" show-hide="show"><qti-content-body><p data-catalog-idref="feedback"><ssml:emphasis><b data-catalog-idref="in-speech">Phobos.</b></ssml:emphasis></p></qti-content-body></qti-feedback-block>
-  </qti-item-body>
-  <qti-catalog-info>{}{}{}{}{}{}{}</qti-catalog-info>
-</qti-assessment-item>"#,
-        catalog(
-            "question",
-            r#"<p>Name a <span data-catalog-idref="moon">moon</span>.<qti-feedback-inline outcome-identifier="FEEDBACK" identifier="hint" show-hide="show" data-catalog-idref="in-card">Phobos.</qti-feedback-inline></p>"#
-        ),
-        catalog("moon", "A moon orbits a planet."),
-        catalog("feedback", r#"<span data-catalog-idref="answer">Phobos.</span>"#),
-        catalog("answer", "Phobos."),
-        catalog("in-speech", "Phobos."),
-        catalog("in-card", "Phobos."),
-        catalog("unnamed", "Mars."),
-    ))
-    .expect("the item reads");
-    let candidate = item.view(View::Candidate);
-    let left: Vec<&str> = candidate
-        .catalog_info
-        .iter()
-        .flat_map(|info| &info.catalogs)
-        .map(|catalog| catalog.id.as_str())
-        .collect();
-    assert_eq!(left, ["question", "moon", "unnamed"]);
+    let item = item_of(
+        "",
+        r#"<p data-catalog-idref="question">Name a moon.</p>
+    <qti-feedback-block outcome-identifier="FEEDBACK" identifier="hint" show-hide="show"><qti-content-body><p data-catalog-idref="feedback"><ssml:emphasis><b data-catalog-idref="in-speech">Phobos.</b></ssml:emphasis></p></qti-content-body></qti-feedback-block>"#,
+        &catalog_info(&[
+            catalog(
+                "question",
+                r#"<p>Name a <span data-catalog-idref="moon">moon</span>.<qti-feedback-inline outcome-identifier="FEEDBACK" identifier="hint" show-hide="show" data-catalog-idref="in-card">Phobos.</qti-feedback-inline></p>"#,
+            ),
+            catalog("moon", "A moon orbits a planet."),
+            catalog("feedback", r#"<b data-catalog-idref="answer">Phobos.</b>"#),
+            catalog("answer", r#"<b data-catalog-idref="feedback">Phobos.</b>"#),
+            catalog("in-speech", "Phobos."),
+            catalog("in-card", "Phobos."),
+        ]),
+    );
+    assert_eq!(catalogs(&item, View::Candidate), ["question", "moon"]);
     assert_eq!(item.view(View::Tutor), item);
+}
+
+/// qti/content-inspection#Catalog inside content that a view holds
+#[test]
+fn a_view_omits_the_catalogs_of_omitted_content_from_the_content_it_holds() {
+    let holding = |held: &str, omitted: &str| {
+        catalog_info(&[catalog(held, "Mars."), catalog(omitted, "Phobos.")])
+    };
+    let feedback = ["f1", "f2", "f3"].map(feedback_naming).concat();
+    let item = item_of(
+        "",
+        &format!(
+            r#"<qti-rubric-block use="instructions" view="candidate"><qti-content-body><p data-catalog-idref="c1">Read.</p></qti-content-body>{}</qti-rubric-block>
+    <qti-template-block template-identifier="MOON" identifier="phobos" show-hide="show"><qti-content-body><p data-catalog-idref="c2">Mars.</p></qti-content-body>{}</qti-template-block>
+    <qti-portable-custom-interaction response-identifier="RESPONSE" custom-interaction-type-identifier="urn:example:orbit" module="orbit"><qti-interaction-markup><p data-catalog-idref="c3">Draw.</p></qti-interaction-markup>{}</qti-portable-custom-interaction>
+    {feedback}"#,
+            holding("c1", "f1"),
+            holding("c2", "f2"),
+            holding("c3", "f3"),
+        ),
+        "",
+    );
+    assert_eq!(catalogs(&item, View::Candidate), ["c1", "c2", "c3"]);
+    assert_eq!(catalogs(&item, View::Tutor), ["c2", "f2", "c3", "f3"]);
+}
+
+/// qti/content-inspection#Catalog of the companion materials
+#[test]
+fn a_view_omits_the_catalogs_of_what_it_omits_of_the_companion_materials() {
+    let item = item_of(
+        r#"<v:map data-catalog-idref="map">Mars<qti-rubric-block use="scoring" view="scorer" data-catalog-idref="key">Phobos.</qti-rubric-block></v:map>"#,
+        &format!("<p>Name a moon.</p>{}", feedback_naming("map")),
+        &catalog_info(&["map", "key"].map(|id| catalog(id, id))),
+    );
+    assert_eq!(catalogs(&item, View::Candidate), ["map"]);
+    assert_eq!(item.view(View::Scorer), item);
 }
 
 /// qti/content-inspection#Correct response in a vendor's element outside the content
 #[test]
 fn a_candidate_view_holds_no_answer_in_a_vendors_element_outside_the_content() {
-    let key = r#"<v:key xmlns:v="urn:example:vendor">kept<qti-correct-response><qti-value>phobos</qti-value></qti-correct-response><qti-rubric-block use="scoring" view="scorer">phobos</qti-rubric-block></v:key>"#;
+    let key = r#"<v:key xmlns:v="urn:example:vendor">kept<qti-correct-response><qti-value>phobos</qti-value></qti-correct-response><qti-rubric-block use="scoring" view="scorer">phobos</qti-rubric-block><qti-catalog-info><qti-catalog id="key"><qti-card support="spoken"><qti-html-content>phobos</qti-html-content></qti-card></qti-catalog></qti-catalog-info></v:key>"#;
     let item = AssessmentItem::read(&format!(
         r#"<qti-assessment-item {NAMESPACES} identifier="mars" title="Mars" time-dependent="false"><qti-companion-materials-info>{key}</qti-companion-materials-info></qti-assessment-item>"#
     ))

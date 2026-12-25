@@ -1,11 +1,12 @@
 //! Candidate session tokens: what one authorises and until when, and its
 //! revocation.
 
+use provatia_service_testing::wait_for_locks;
 use reqwest::StatusCode;
 use serde_json::json;
 use sha2::{Digest, Sha256};
 
-use crate::support::{CandidateAttempt, Checked};
+use crate::support::{CandidateAttempt, Checked, choice};
 
 /// The seconds a candidate's request waits for the attempt's state in the
 /// tests of a revocation during the wait, shorter than the other tests wait, so
@@ -18,6 +19,16 @@ fn issued_token(issued: &Checked) -> String {
         .as_str()
         .expect("the candidate session token is a string")
         .to_owned()
+}
+
+/// Makes the candidate session tokens of the tenant of `attempt` older by
+/// `interval`.
+async fn age(attempt: &CandidateAttempt, interval: &str) {
+    sqlx::query("UPDATE candidate_session_tokens SET expires_at = expires_at - $1::text::interval")
+        .bind(interval)
+        .execute(&attempt.tenant.database())
+        .await
+        .expect("the candidate session tokens are aged");
 }
 
 /// kernel/access#Candidate session token used on another attempt
@@ -60,20 +71,11 @@ async fn a_candidate_session_token_is_refused_on_a_management_endpoint() {
 #[tokio::test]
 async fn an_expired_candidate_session_token_is_refused_as_unauthenticated() {
     let attempt = CandidateAttempt::start().await;
-    let age = async |interval: &str| {
-        sqlx::query(
-            "UPDATE candidate_session_tokens SET expires_at = expires_at - $1::text::interval",
-        )
-        .bind(interval)
-        .execute(&attempt.tenant.database())
-        .await
-        .expect("the candidate session token is aged");
-    };
     // As if the token were used 5 seconds before 12 hours after its issue,
     // when it still authorises, and then 12 hours and 1 second after it.
-    age("11 hours 59 minutes 55 seconds").await;
+    age(&attempt, "11 hours 59 minutes 55 seconds").await;
     assert_eq!(attempt.item().await.status, StatusCode::OK);
-    age("6 seconds").await;
+    age(&attempt, "6 seconds").await;
     let refused = attempt.item().await;
     assert_eq!(
         (refused.status, refused.code()),
@@ -97,6 +99,88 @@ async fn the_candidate_session_names_the_attempt_of_the_token() {
         (unauthenticated.status, unauthenticated.code()),
         (StatusCode::UNAUTHORIZED, json!("unauthenticated"))
     );
+}
+
+/// kernel/attempts#Candidate session token for review
+#[tokio::test]
+async fn a_token_issued_for_a_completed_attempt_opens_its_review() {
+    let attempt = CandidateAttempt::start().await;
+    attempt.view().await;
+    let saved = attempt.save("I1", "save-1", 0, "ChoiceB").await;
+    assert_eq!(saved.status, StatusCode::OK);
+    assert_eq!(attempt.end().await.status, StatusCode::OK);
+    attempt.set_review_policy("responses").await;
+    let issued = attempt.tenant.client.issue_token(&attempt.id).await;
+    assert_eq!(issued.status, StatusCode::CREATED);
+    let review = attempt.with_token(issued_token(&issued)).review().await;
+    assert_eq!(
+        (
+            &review["state"],
+            &review["items"][0]["item"],
+            &review["items"][0]["responses"]
+        ),
+        (&json!("completed"), &json!("I1"), &choice("ChoiceB"))
+    );
+}
+
+/// kernel/attempts#Candidate session token expired mid-attempt
+#[tokio::test]
+async fn a_token_issued_after_the_first_expired_continues_the_same_attempt() {
+    let first = CandidateAttempt::start().await;
+    first.view().await;
+    let saved = first.save("I1", "save-1", 0, "ChoiceB").await;
+    assert_eq!(saved.status, StatusCode::OK);
+    age(&first, "12 hours").await;
+    let expired = first.item().await;
+    assert_eq!(
+        (expired.status, expired.code()),
+        (StatusCode::UNAUTHORIZED, json!("unauthenticated"))
+    );
+    let issued = first.tenant.client.issue_token(&first.id).await;
+    assert_eq!(issued.status, StatusCode::CREATED);
+    let second = first.with_token(issued_token(&issued));
+    let view = second.view().await;
+    assert_eq!(
+        (
+            &view["attempt"],
+            &view["item"],
+            &view["revision"],
+            &view["responses"]
+        ),
+        (
+            &json!(second.id),
+            &json!("I1"),
+            &json!(1),
+            &choice("ChoiceB")
+        )
+    );
+}
+
+/// A request to issue a candidate session token whose `revoke_earlier` is
+/// not a boolean is refused, naming the member, and issues nothing.
+#[tokio::test]
+async fn an_issue_whose_revocation_is_not_true_or_false_is_refused() {
+    let attempt = CandidateAttempt::start().await;
+    let refused = attempt
+        .tenant
+        .client
+        .post_json(
+            &format!("/v1/attempts/{}/candidate-session-tokens", attempt.id),
+            &json!({ "revoke_earlier": "yes" }),
+            None,
+        )
+        .await;
+    assert_eq!(
+        (refused.status, refused.code()),
+        (StatusCode::UNPROCESSABLE_ENTITY, json!("invalid_request"))
+    );
+    assert_eq!(refused.json()["errors"][0]["field"], "/revoke_earlier");
+    // No list of an attempt's candidate session tokens is public.
+    let tokens: i64 = sqlx::query_scalar("SELECT count(*) FROM candidate_session_tokens")
+        .fetch_one(&attempt.tenant.database())
+        .await
+        .expect("the candidate session tokens are counted");
+    assert_eq!(tokens, 1, "only the token of the start is issued");
 }
 
 /// kernel/attempts#Earlier candidate session token after a new one
@@ -132,6 +216,43 @@ async fn an_earlier_token_is_refused_once_a_new_one_revokes_it() {
     let saved = second.save("I1", "save-2", 0, "ChoiceC").await;
     assert_eq!(saved.status, StatusCode::OK);
     assert_eq!(saved.json()["revision"], 1);
+}
+
+/// kernel/attempts#Two new candidate session tokens at once
+///
+/// The first token's row is held, so that both requests wait before either
+/// has issued its token.
+#[tokio::test]
+async fn of_two_tokens_that_revoke_the_earlier_ones_at_once_one_is_accepted() {
+    let attempt = CandidateAttempt::start().await;
+    let database = attempt.tenant.database();
+    let mut holder = database.begin().await.expect("a transaction begins");
+    sqlx::query("SELECT FROM candidate_session_tokens FOR UPDATE")
+        .execute(&mut *holder)
+        .await
+        .expect("the first token's row is held");
+    let client = &attempt.tenant.client;
+    let (one, other, ()) = tokio::join!(
+        client.issue_token_revoking(&attempt.id),
+        client.issue_token_revoking(&attempt.id),
+        async {
+            wait_for_locks(&database, 2).await;
+            holder.rollback().await.expect("the row is released");
+        }
+    );
+    let mut answers = Vec::new();
+    for issued in [one, other] {
+        assert_eq!(issued.status, StatusCode::CREATED, "{}", issued.text());
+        answers.push(
+            attempt
+                .with_token(issued_token(&issued))
+                .item()
+                .await
+                .status,
+        );
+    }
+    answers.sort();
+    assert_eq!(answers, [StatusCode::OK, StatusCode::UNAUTHORIZED]);
 }
 
 /// kernel/attempts#Request after revocation
@@ -194,24 +315,16 @@ async fn a_review_with_a_token_issued_before_the_revocation_is_refused() {
     let attempt = CandidateAttempt::start().await;
     attempt.view().await;
     assert_eq!(attempt.end().await.status, StatusCode::OK);
-    let client = &attempt.tenant.client;
-    let policy = client
-        .merge_patch(
-            &format!("/v1/deliveries/{}", attempt.delivery),
-            &json!({ "review_policy": "responses" }),
+    attempt.set_review_policy("responses").await;
+    attempt.review().await;
+    let revoked = attempt.tenant.client.revoke_tokens(&attempt.id).await;
+    assert_eq!(revoked.status, StatusCode::NO_CONTENT);
+    let refused = attempt
+        .get(
+            &format!("/v1/attempts/{}/review", attempt.id),
+            &attempt.token,
         )
         .await;
-    assert_eq!(policy.status, StatusCode::OK);
-    let review = format!("/v1/attempts/{}/review", attempt.id);
-    assert_eq!(
-        attempt.get(&review, &attempt.token).await.status,
-        StatusCode::OK
-    );
-    assert_eq!(
-        client.revoke_tokens(&attempt.id).await.status,
-        StatusCode::NO_CONTENT
-    );
-    let refused = attempt.get(&review, &attempt.token).await;
     assert_eq!(
         (refused.status, refused.code()),
         (StatusCode::UNAUTHORIZED, json!("unauthenticated"))

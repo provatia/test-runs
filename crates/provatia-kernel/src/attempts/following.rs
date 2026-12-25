@@ -89,7 +89,8 @@ pub(crate) struct AttemptStatus {
     #[schema(minimum = 0)]
     version: i32,
     /// The key of the item the candidate is at, as the item view gives it,
-    /// while the attempt is in progress.
+    /// while the attempt is open and awaits neither a stage nor the opening
+    /// of a test part.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(nullable = false)]
     position: Option<String>,
@@ -355,7 +356,7 @@ pub(super) async fn load_status(
                  WHERE attempt.attempt_id = $1"
         )
     ))
-    .bind(id.uuid())
+    .bind(id)
     .fetch_optional(&mut **transaction)
     .await?
     .ok_or_else(|| not_found(id))?;

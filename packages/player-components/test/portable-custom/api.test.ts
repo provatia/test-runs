@@ -11,7 +11,7 @@ import {
   reportsUntil,
 } from "@provatia/player-testing/api-reports";
 import { beforeAll, expect, onTestFinished, test, vi } from "vitest";
-import { commands, page } from "vitest/browser";
+import { commands, page, userEvent } from "vitest/browser";
 
 import {
   type ProvatiaItem,
@@ -561,8 +561,8 @@ test.each([
   },
 );
 
-/** A module whose interaction never calls onready. */
-const NEVER_READY = moduleConstructing(`dom.changed = function () {
+/** A module whose interaction has a button that gives an answer. */
+const ANSWERING = moduleConstructing(`dom.changed = function () {
         response = { base: { string: "Deimos" } };
         dom.dispatchEvent(new CustomEvent("qti-interaction-changed", {
           detail: { interaction: instance },
@@ -571,7 +571,35 @@ const NEVER_READY = moduleConstructing(`dom.changed = function () {
       var button = document.createElement("button");
       button.textContent = "Answer";
       button.onclick = dom.changed;
-      dom.append(button);`).replace("configuration.onready(instance);", "");
+      dom.append(button);`);
+
+/** The answer given at the button of the interaction `item` shows. */
+async function answerGiven(item: ProvatiaItem): Promise<unknown> {
+  const given = nextEvent<ResponseChangedEvent>(
+    item,
+    ResponseChangedEvent.type,
+  );
+  await frameContent(item).getByRole("button", { name: "Answer" }).click();
+  return (await given).value;
+}
+
+/** player/portable-custom-interactions#Interaction whose script fails */
+test("an interaction whose script failed is constructed in its place once the candidate tries again", async () => {
+  const item = await placeModule("mended", 'throw new Error("broken");');
+  const component = componentOf(item);
+  const retry = () =>
+    item.shadowRoot?.querySelector<HTMLElement>('[part="unloaded"] button');
+  await expect.poll(retry).not.toBeNull();
+  await commands.serveText(`${ASSETS_PATH}modules/mended.js`, ANSWERING);
+  await userEvent.click(retry() ?? item);
+  await item.updateComplete;
+  expect(retry()).toBeNull();
+  expect(componentOf(item)).toBe(component);
+  expect(await answerGiven(item)).toEqual({ base: { string: "Deimos" } });
+});
+
+/** A module whose interaction never calls onready. */
+const NEVER_READY = ANSWERING.replace("configuration.onready(instance);", "");
 
 /** player/portable-custom-interactions#Interaction that never starts */
 test("an interaction that does not say that it is ready is told of after 30 seconds and the waits of its modules, until it gives an answer", async () => {
@@ -593,12 +621,7 @@ test("an interaction that does not say that it is ready is told of after 30 seco
   await componentOf(item).updateComplete;
   expect(messageOf(item)).toBe(ENGLISH.strings.portableCustom.silent);
   vi.useRealTimers();
-  const given = nextEvent<ResponseChangedEvent>(
-    item,
-    ResponseChangedEvent.type,
-  );
-  await frameContent(item).getByRole("button", { name: "Answer" }).click();
-  expect((await given).value).toEqual({ base: { string: "Deimos" } });
+  expect(await answerGiven(item)).toEqual({ base: { string: "Deimos" } });
   await componentOf(item).updateComplete;
   expect(messageOf(item)).toBeUndefined();
 });

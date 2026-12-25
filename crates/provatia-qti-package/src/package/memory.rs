@@ -6,7 +6,9 @@
 //! that repeat one construct of QTI content. A model takes at most two
 //! thirds of what reading its document takes.
 
-use super::{PackagedItem, PackagedStimulus};
+use provatia_qti::{AssessmentItem, Identifier};
+
+use super::{AssetReference, PackagedItem, PackagedStimulus};
 use crate::path::PackagePath;
 
 /// The bytes that an element or an attribute of a QTI document takes while
@@ -28,7 +30,7 @@ const TEXT_BYTE: u64 = 3;
 const SEPARATOR: u64 = 100;
 
 /// The bytes that an item or a stimulus takes once its model is dropped,
-/// beside the members of its lists.
+/// beside its title, its identifier, and the members of its lists.
 const PACKAGED: u64 = 2_000;
 
 /// The bytes that a member of a list takes, beside its texts.
@@ -45,8 +47,6 @@ pub(super) struct Memory {
     reading: u64,
     /// The most that reading a document took whose model is dropped.
     largest_dropped: u64,
-    /// The most that the documents took at once so far.
-    peak: u64,
     /// Whether the limit has been passed, which is reported once.
     passed: bool,
 }
@@ -62,19 +62,8 @@ impl Memory {
             held: 0,
             reading: 0,
             largest_dropped: 0,
-            peak: 0,
             passed: false,
         }
-    }
-
-    /// What the package holds of the documents counted so far.
-    pub(super) const fn held(&self) -> u64 {
-        self.held
-    }
-
-    /// The most that the documents took at once so far.
-    pub(super) const fn peak(&self) -> u64 {
-        self.peak
     }
 
     /// Counts the reading of the document `text`, each of whose elements and
@@ -112,8 +101,7 @@ impl Memory {
             return Err(None);
         }
         let one = self.reading.max(self.largest_dropped);
-        self.peak = self.peak.max(self.held.saturating_add(one));
-        self.passed = self.peak > self.limit;
+        self.passed = self.held.saturating_add(one) > self.limit;
         if self.passed {
             return Err(Some(self.limit));
         }
@@ -161,38 +149,59 @@ fn reading(text: &str, node: u64) -> u64 {
         .saturating_add(separators.saturating_mul(SEPARATOR))
 }
 
-/// The bytes that a package holds of `item`.
+/// The bytes that the variables of `item` take once its model is dropped.
+pub(super) fn held_by_variables(item: &AssessmentItem) -> u64 {
+    let context = item.context_declarations.iter().map(|it| &it.identifier);
+    let response = item.response_declarations.iter().map(|it| &it.identifier);
+    let outcome = item.outcome_declarations.iter().map(|it| &it.identifier);
+    let template = item.template_declarations.iter().map(|it| &it.identifier);
+    let names = context.chain(response).chain(outcome).chain(template);
+    listed(names.map(Identifier::as_str))
+}
+
+/// The bytes that a package holds of `item`, beside its variables.
 pub(super) fn held_by_item(item: &PackagedItem) -> u64 {
-    let modules = item.modules.values();
-    let locations = modules.flat_map(|module| [&module.primary, &module.fallback]);
-    let paths = item
-        .stimulus_paths
+    // Each field is named, so that none is added without a count.
+    let PackagedItem {
+        source: _,
+        identifier,
+        title,
+        qti_metadata,
+        variables: _,
+        stimulus_paths,
+        assets,
+        template,
+        modules,
+        resolution_files,
+    } = item;
+    let names = stimulus_paths.keys().chain(modules.keys());
+    let locations = modules
         .values()
-        .chain(&item.resolution_files)
-        .chain(locations.flatten().map(|location| &location.file));
-    let assets = item
-        .assets
-        .iter()
-        .flat_map(|asset| [asset.href.as_str(), asset.path.as_str()]);
-    let tool = [
-        &item.qti_metadata.tool_name,
-        &item.qti_metadata.tool_version,
-    ];
-    let texts = paths
-        .map(PackagePath::as_str)
-        .chain(assets)
-        .chain(tool.into_iter().flatten().map(String::as_str));
-    let members = item.variables.len().saturating_add(item.modules.len());
-    held(&item.title, members, texts)
+        .flat_map(|module| [&module.primary, &module.fallback])
+        .flatten();
+    let paths = stimulus_paths
+        .values()
+        .chain(template)
+        .chain(resolution_files)
+        .chain(locations.map(|location| &location.file));
+    let tool = [&qti_metadata.tool_name, &qti_metadata.tool_version];
+    let members = names
+        .map(Identifier::as_str)
+        .chain(paths.map(PackagePath::as_str))
+        .chain(tool.into_iter().flatten().map(String::as_str))
+        .chain(texts(assets));
+    held(identifier, title, members)
 }
 
 /// The bytes that a package holds of `stimulus`.
 pub(super) fn held_by_stimulus(stimulus: &PackagedStimulus) -> u64 {
-    let assets = stimulus
-        .assets
-        .iter()
-        .flat_map(|asset| [asset.href.as_str(), asset.path.as_str()]);
-    held(&stimulus.title, 0, assets)
+    let PackagedStimulus {
+        source: _,
+        identifier,
+        title,
+        assets,
+    } = stimulus;
+    held(identifier, title, texts(assets))
 }
 
 /// The bytes that a module resolution file of `text` holds: each location
@@ -204,15 +213,27 @@ pub(super) fn held_by_resolution_file(text: &[u8]) -> u64 {
         .saturating_add(wide(text.len()).saturating_mul(2))
 }
 
-/// The bytes of a document titled `title` whose lists have `members` and
-/// `texts` as members.
-fn held<'t>(title: &str, members: usize, texts: impl Iterator<Item = &'t str>) -> u64 {
-    let listed = wide(members).saturating_mul(MEMBER);
-    texts
-        .map(|text| wide(text.len()).saturating_add(MEMBER))
-        .fold(wide(title.len()), u64::saturating_add)
-        .saturating_add(listed)
+/// The texts of `assets`.
+fn texts(assets: &[AssetReference]) -> impl Iterator<Item = &str> {
+    assets
+        .iter()
+        .flat_map(|asset| [asset.href.as_str(), asset.path.as_str()])
+}
+
+/// The bytes of a document of this `identifier` and `title`, whose lists have
+/// `members`.
+fn held<'t>(identifier: &Identifier, title: &str, members: impl Iterator<Item = &'t str>) -> u64 {
+    listed(members)
+        .saturating_add(wide(identifier.as_str().len()))
+        .saturating_add(wide(title.len()))
         .saturating_add(PACKAGED)
+}
+
+/// The bytes that `members` take in the lists of a document.
+fn listed<'t>(members: impl Iterator<Item = &'t str>) -> u64 {
+    members
+        .map(|member| wide(member.len()).saturating_add(MEMBER))
+        .fold(0, u64::saturating_add)
 }
 
 fn wide(length: usize) -> u64 {

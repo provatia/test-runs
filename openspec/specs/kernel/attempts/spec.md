@@ -97,6 +97,10 @@ The kernel SHALL issue a new candidate session token for any attempt, open or co
 - **WHEN** a client issues a second candidate session token for an attempt in progress, asking the kernel to revoke the earlier ones, and the candidate then saves a response with the first and another with the second
 - **THEN** the kernel refuses the first save as unauthenticated, changing nothing of the attempt, and records the second
 
+#### Scenario: Two new candidate session tokens at once
+- **WHEN** a client asks at once for two candidate session tokens of one attempt, each revoking the earlier ones
+- **THEN** the kernel issues both, and accepts only the one issued last
+
 ### Requirement: Preview attempts
 The kernel SHALL start a preview attempt when the client asks for one. A preview attempt SHALL behave for the candidate as any other attempt and SHALL be marked as a preview on the attempt and on its result; its events carry the mark that `specs/kernel/events` "Event log" states.
 
@@ -202,6 +206,10 @@ The kernel SHALL answer an erasure request with the identifier of the erasure, a
 #### Scenario: Nothing of the candidate left
 - **WHEN** a candidate who uploaded a file to an attempt started with a PNP document and an idempotency key is erased, and the removal completes
 - **THEN** no row of the database and no object of the object store holds the candidate identifier, a digest of it, the PNP document, the start's idempotency key, or the file
+
+#### Scenario: Upload under way at an erasure
+- **WHEN** a candidate is erased while a file they upload is still arriving, and the rest of it arrives once the removal has completed
+- **THEN** the kernel refuses the upload as not found, and no object of the object store holds the file
 
 ### Requirement: Revoking candidate session tokens
 The kernel SHALL revoke, at a client's request, every candidate session token of an attempt, open or completed, and SHALL refuse as unauthenticated every request made with a revoked candidate session token after the revocation is answered. Revoking SHALL change nothing else of the attempt, and SHALL succeed for an attempt that has no candidate session token left.

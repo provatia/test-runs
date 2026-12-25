@@ -17,25 +17,30 @@ pub use modules::{ModuleLocation, ModuleLocations, ModuleResolution};
 pub use moving::{name_moved_documents, names_other_files};
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::io::{Cursor, Write};
+use std::iter;
 
 use bytes::Bytes;
 use provatia_qti::{
     AssessmentItem, AssessmentSection, AssessmentStimulus, AssessmentTest, DeclaredVariables,
     ExtensionElement, Identifier, OutcomeDeclaration, ResponseProcessing,
 };
-use thiserror::Error;
-use zip::write::SimpleFileOptions;
-use zip::{CompressionMethod, ZipWriter};
 
 use self::memory::Memory;
 use crate::archive::{self, Limits, PackagedFile};
 use crate::manifest::{MANIFEST, Manifest, QtiMetadata, ResourceIdentifier};
 use crate::path::PackagePath;
-use crate::rejection::PackageError;
+use crate::rejection::{PackageError, PackageFailure};
 
-/// The bytes of a file that [`Package::write`] writes at a time.
-const WRITTEN_CHUNK_BYTES: usize = 64 * 1024;
+/// The byte order mark of UTF-8, with which some editors begin a file.
+const BYTE_ORDER_MARK: &[u8] = b"\xef\xbb\xbf";
+
+/// The text that the bytes of a file hold, without its byte order mark, by
+/// "Documents are UTF-8" of `qti/content-packages`. A file of another
+/// encoding has no position to report beyond its name.
+fn text_of(bytes: &[u8]) -> Result<&str, PackageFailure> {
+    std::str::from_utf8(bytes.strip_prefix(BYTE_ORDER_MARK).unwrap_or(bytes))
+        .map_err(|_| PackageFailure::NotUtf8)
+}
 
 /// A content package whose every reference resolves within it.
 #[derive(Debug, Clone)]
@@ -109,7 +114,7 @@ impl Package {
         let files = archive::unpack(archive, limits)?;
         let mut memory = Memory::new(limits.document_memory_bytes);
         let manifest = reading::manifest(&files, &mut memory)?;
-        Self::from_parts(manifest, files, limits, memory).map(|(package, _)| package)
+        Self::from_parts(manifest, files, limits, memory)
     }
 
     /// The manifest the package was read with, its resources in the order
@@ -194,32 +199,25 @@ impl Package {
         self.files.get(path)
     }
 
-    /// Writes the package as a ZIP archive: its manifest, written from
+    /// The package as a ZIP archive: its manifest, written from
     /// [`Package::manifest`], and each of its other files as read, so that
     /// each document keeps its `xi:include`s and each fragment its bytes.
     /// [`Package::read`] reads the archive to an equal package.
     ///
-    /// # Errors
+    /// # Panics
     ///
-    /// Returns the error of the ZIP writer the archive is written with.
-    pub fn write(&self) -> Result<Bytes, WriteError> {
-        let deflated = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
-        let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
+    /// Never: a ZIP archive written in memory holds files of any number and
+    /// size, and names longer than those of [`PackagePath`].
+    #[must_use]
+    pub fn write(&self) -> Bytes {
         let manifest = PackagedFile::from(Bytes::from(self.manifest.to_xml()));
         let others = self
             .files
             .iter()
             .filter(|(path, _)| path.as_str() != MANIFEST)
             .map(|(path, file)| (path.as_str(), file));
-        for (name, file) in std::iter::once((MANIFEST, &manifest)).chain(others) {
-            let large = u32::try_from(file.size()).is_err();
-            writer.start_file(name, deflated.large_file(large))?;
-            // A file is written a part at a time, so that writing holds no
-            // more of it than reading did.
-            file.read_chunks(WRITTEN_CHUNK_BYTES, |chunk| writer.write_all(&chunk))
-                .map_err(zip::result::ZipError::Io)?;
-        }
-        Ok(Bytes::from(writer.finish()?.into_inner()))
+        archive::pack(iter::once((MANIFEST, &manifest)).chain(others))
+            .expect("the files of a package are written to memory")
     }
 }
 
@@ -387,8 +385,3 @@ pub struct AssetReference {
     /// The package path it resolves to.
     pub path: PackagePath,
 }
-
-/// Why a package could not be written: the ZIP writer failed.
-#[derive(Debug, Error)]
-#[error("the package cannot be written as a ZIP archive")]
-pub struct WriteError(#[from] zip::result::ZipError);

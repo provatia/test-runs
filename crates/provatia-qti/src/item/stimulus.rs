@@ -2,12 +2,12 @@
 //! refer to and present with themselves.
 
 use crate::catalog::CatalogInfo;
-use crate::content::{self, BlockStatic, CommonAttributes, ContentModel};
+use crate::content::{BlockStatic, CommonAttributes};
 use crate::diagnostics::DocumentError;
-use crate::element::read::{self, Attributes, Read, Reporter};
+use crate::element::read;
 use crate::element::unsafe_markup::Url;
-use crate::element::write::{Writer, WrittenAttributes};
-use crate::element::{AttributeGroup, ElementType, NamedElement, element};
+use crate::element::write::Writer;
+use crate::element::{ElementType, element};
 use crate::simple_types::{ExtensionAttribute, Identifier, Language};
 use crate::stylesheet::Stylesheet;
 use crate::xml::{self, Element, QTI};
@@ -47,8 +47,9 @@ impl AssessmentStimulus {
     ///
     /// # Errors
     ///
-    /// Returns the diagnostics of a document that is not well-formed XML or
-    /// violates the QTI 3.0.1 binding.
+    /// Returns the diagnostics of a document that is not well-formed XML,
+    /// violates the QTI 3.0.1 binding, or names a variable: a stimulus
+    /// declares none.
     pub fn read(text: &str) -> Result<Self, DocumentError> {
         Self::read_tree(&xml::parse(text)?)
     }
@@ -61,15 +62,14 @@ impl AssessmentStimulus {
     /// # Errors
     ///
     /// Returns the diagnostics of a tree that violates the QTI 3.0.1
-    /// binding.
+    /// binding or names a variable.
     pub fn read_tree(root: &Element) -> Result<Self, DocumentError> {
         read::tree(
             root,
             QTI,
             "qti-assessment-stimulus",
             ElementType::read,
-            // A stimulus declares no variable and refers to none.
-            |_, _, _| {},
+            crate::validate::stimulus,
         )
     }
 
@@ -93,26 +93,9 @@ pub struct StimulusBody {
     pub content: Vec<BlockStatic>,
 }
 
-impl NamedElement for StimulusBody {
-    const NAME: &'static str = "qti-stimulus-body";
-}
-
-impl ElementType for StimulusBody {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let attributes = CommonAttributes::read(reporter, &mut Attributes::new(element));
-        let content =
-            content::read_non_empty_elements(reporter, element, ContentModel::STIMULUS_BODY);
-        Ok(Self {
-            attributes: attributes?,
-            content: content?,
-        })
-    }
-
-    fn write_as(&self, writer: &mut Writer, name: &str) {
-        let attributes = self.attributes.written(WrittenAttributes::new());
-        writer.children(name, attributes, &[&self.content]);
-    }
-}
+element!(StimulusBody = "qti-stimulus-body" [..attributes] {
+    #[non_empty] content of STIMULUS_BODY
+});
 
 /// A `qti-assessment-stimulus-ref`: an item's reference to a shared
 /// stimulus it presents.

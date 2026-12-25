@@ -389,6 +389,7 @@ mod tests {
     use std::cell::Cell;
     use std::collections::BTreeMap;
 
+    use provatia_qti::expression::{self, UnaryOperator};
     use provatia_qti::{AssessmentItem, Lexical, ResponseRule};
 
     use super::*;
@@ -456,7 +457,7 @@ mod tests {
                  <qti-outcome-declaration identifier="FOUND" cardinality="single" base-type="boolean"/>
                  <qti-outcome-declaration identifier="COUNT" cardinality="single" base-type="integer"/>
                  <qti-response-processing>
-                   <qti-set-outcome-value identifier="FOUND">{expression}</qti-set-outcome-value>
+                   <qti-set-outcome-value identifier="FOUND"><qti-is-null>{expression}</qti-is-null></qti-set-outcome-value>
                  </qti-response-processing>
                </qti-assessment-item>"#
         ))
@@ -469,12 +470,16 @@ mod tests {
         let [ResponseRule::SetOutcomeValue(set)] = processing.rules.as_slice() else {
             panic!("the processing sets one outcome")
         };
+        let expression::Expression::Unary(UnaryOperator::IsNull, expression) = &set.expression
+        else {
+            panic!("the outcome is whether the expression is NULL")
+        };
         let scope = ItemScope {
             item: &item,
             declarations: &crate::item_session::Declarations::of(&item),
             spaces: &BTreeMap::new(),
         };
-        Expression::of(&set.expression, &scope, &Patterns::new())
+        Expression::of(expression, &scope, &Patterns::new())
             .map(|expression| expression.evaluate(&Planets::new(1)))
     }
 

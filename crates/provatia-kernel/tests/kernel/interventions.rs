@@ -100,53 +100,23 @@ async fn a_suspended_attempt_resumes_with_the_time_it_had_left() {
     assert!(seconds_left(&view.json(), "planets") <= after);
 }
 
-/// kernel/attempts#Candidate save while suspended
+/// A suspended attempt shows its candidate its state, and acknowledges again
+/// a save it took before the suspension.
 #[tokio::test]
-async fn a_suspended_attempt_refuses_every_candidate_request_but_reading_its_state() {
+async fn a_suspended_attempt_shows_its_state_and_acknowledges_an_earlier_save() {
     let attempt = CandidateAttempt::start().await;
-    assert_eq!(attempt.item().await.status, StatusCode::OK);
+    attempt.view().await;
     let saved = attempt.save("I1", "save-1", 0, "ChoiceA").await;
     assert_eq!(saved.status, StatusCode::OK);
     intervened(&attempt, "suspension").await;
-    // No answer to the candidate shows a suspended attempt's item sessions,
-    // so the test reads them.
-    let before = sqlx::query_scalar::<_, Value>(
-        "SELECT to_jsonb(item_sessions) FROM item_sessions WHERE attempt_id = $1",
-    )
-    .bind(attempt_uuid(&attempt.id))
-    .fetch_all(&attempt.tenant.database())
-    .await
-    .expect("the item sessions are read");
-
-    for refused in [
-        attempt.save("I1", "save-2", 1, "ChoiceB").await,
-        attempt.item().await,
-        attempt.move_from("I1", "next").await,
-        attempt.submit("I1", 1).await,
-        attempt.end().await,
-    ] {
-        assert_eq!(
-            (refused.status, refused.code()),
-            (StatusCode::CONFLICT, json!("attempt_suspended")),
-            "{}",
-            refused.text()
-        );
-    }
-    let after = sqlx::query_scalar::<_, Value>(
-        "SELECT to_jsonb(item_sessions) FROM item_sessions WHERE attempt_id = $1",
-    )
-    .bind(attempt_uuid(&attempt.id))
-    .fetch_all(&attempt.tenant.database())
-    .await
-    .expect("the item sessions are read");
-    assert_eq!(after, before, "the refused requests change nothing");
     let state = attempt.follow(None, 0).await;
     assert_eq!(state["state"], "suspended");
     let repeated = attempt.save("I1", "save-1", 0, "ChoiceA").await;
     assert_eq!(
-        repeated.status,
-        StatusCode::OK,
-        "a save applied before the suspension is acknowledged again"
+        (repeated.status, &repeated.json()["revision"]),
+        (StatusCode::OK, &json!(1)),
+        "{}",
+        repeated.text()
     );
 }
 

@@ -378,10 +378,11 @@ mod tests {
 
     /// The roots of the content whose elements the model reads by the
     /// content models of `provatia-qti`, inside the document roots.
-    const CONTENT_ROOTS: [&str; 5] = [
+    const CONTENT_ROOTS: [&str; 6] = [
         "qti-catalog-info",
         "qti-item-body",
         "qti-modal-feedback",
+        "qti-rubric-block",
         "qti-stimulus-body",
         "qti-test-feedback",
     ];

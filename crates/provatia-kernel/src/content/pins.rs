@@ -141,6 +141,38 @@ pub(super) async fn insert_documents(
     Ok(())
 }
 
+/// Gives each test of `versions`, its latest version, who, other than
+/// processing, scores an outcome of that version or of one of `pinned`, the
+/// item versions it pins.
+pub(super) async fn update_scorers(
+    transaction: &mut Transaction,
+    versions: &[TestVersion],
+    pinned: &[(TestVersion, (String, PinnedItem))],
+) -> Result<(), sqlx::Error> {
+    let own = versions
+        .iter()
+        .map(|(test, version)| (test.uuid(), test.uuid(), *version));
+    let items = pinned
+        .iter()
+        .map(|((test, _), (_, item))| (test.uuid(), item.item.uuid(), item.version));
+    let (tests, contents, numbers): (Vec<Uuid>, Vec<Uuid>, Vec<i32>) = own.chain(items).collect();
+    sqlx::query(
+        "UPDATE content_objects AS held SET external_scored = scored.external_scored
+         FROM (SELECT test_id, array_remove(array_agg(DISTINCT scorer ORDER BY scorer), NULL) AS external_scored
+               FROM unnest($1::uuid[], $2::uuid[], $3::integer[]) AS scoring (test_id, content_id, version)
+               JOIN content_versions v USING (content_id, version)
+               LEFT JOIN LATERAL unnest(v.external_scored) AS scorer ON true
+               GROUP BY test_id) AS scored
+         WHERE held.content_id = scored.test_id AND held.external_scored <> scored.external_scored",
+    )
+    .bind(&tests)
+    .bind(&contents)
+    .bind(&numbers)
+    .execute(&mut **transaction)
+    .await?;
+    Ok(())
+}
+
 /// The items each of the test versions `versions` pins, with its test, in
 /// order of reference identifier.
 pub(super) async fn list(

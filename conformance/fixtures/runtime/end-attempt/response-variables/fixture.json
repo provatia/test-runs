@@ -1,0 +1,76 @@
+{
+  "title": "An attempt ended through an end-attempt interaction is processed with its variable true and that of every other false, and one ended by the default submission with each false; before it ends the variable is NULL, whatever default it declares",
+  "features": ["Q-4"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.45 EndAttemptInteraction Class Description",
+      "quote": "If the candidate invokes response processing using an endAttemptInteraction then the associated response variable is set to 'true'. If response processing is invoked in any other way, either through a different endAttemptInteraction or through the default method for the delivery engine, then the associated response variable is set to 'false'."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.45 EndAttemptInteraction Class Description",
+      "quote": "The default value of the response variable is always ignored."
+    }
+  ],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": { "type": "begin" },
+      "expect": {
+        "item": {
+          "variables": { "HINT": { "base": null }, "UNSURE": { "base": null } }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": { "type": "submit", "endAttemptInteraction": "UNSURE" },
+      "expect": {
+        "item": {
+          "variables": {
+            "HINT": { "base": { "boolean": false } },
+            "UNSURE": { "base": { "boolean": true } },
+            "ENDED_AS": { "base": { "identifier": "Unsure" } }
+          }
+        }
+      }
+    },
+    { "at": "2026-01-05T09:00:15Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": { "type": "submit", "endAttemptInteraction": "HINT" },
+      "expect": {
+        "item": {
+          "variables": {
+            "HINT": { "base": { "boolean": true } },
+            "UNSURE": { "base": { "boolean": false } },
+            "ENDED_AS": { "base": { "identifier": "Hint" } }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": { "type": "begin" },
+      "expect": {
+        "item": { "variables": { "numAttempts": { "base": { "integer": 3 } } } }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": { "type": "submit" },
+      "expect": {
+        "item": {
+          "variables": {
+            "HINT": { "base": { "boolean": false } },
+            "UNSURE": { "base": { "boolean": false } },
+            "ENDED_AS": { "base": { "identifier": "Default" } }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="match-associations" title="Moons and their planets" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="directedPair">
+    <qti-correct-response>
+      <qti-value>Phobos Mars</qti-value>
+      <qti-value>Deimos Mars</qti-value>
+      <qti-value>Io Jupiter</qti-value>
+    </qti-correct-response>
+  </qti-response-declaration>
+  <qti-response-declaration identifier="GROUPS" cardinality="multiple" base-type="directedPair"/>
+  <qti-response-declaration identifier="NEAREST" cardinality="single" base-type="directedPair"/>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
+  <qti-item-body>
+    <qti-match-interaction response-identifier="RESPONSE" max-associations="3">
+      <qti-prompt>Match three of the moons to the planets they orbit.</qti-prompt>
+      <qti-simple-match-set>
+        <qti-simple-associable-choice identifier="Phobos" match-max="1">Phobos</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="Deimos" match-max="1">Deimos</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="Io" match-max="1">Io</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="Europa" match-max="1">Europa</qti-simple-associable-choice>
+      </qti-simple-match-set>
+      <qti-simple-match-set>
+        <qti-simple-associable-choice identifier="Mars" match-max="2">Mars</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="Jupiter" match-max="2">Jupiter</qti-simple-associable-choice>
+      </qti-simple-match-set>
+    </qti-match-interaction>
+    <qti-match-interaction response-identifier="GROUPS" max-associations="0">
+      <qti-prompt>Match each moon to the planets a probe may reach it from.</qti-prompt>
+      <qti-simple-match-set>
+        <qti-simple-associable-choice identifier="Ariel" match-max="0" match-group="Uranus">Ariel</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="Triton" match-max="0">Triton</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="Titan" match-max="0">Titan</qti-simple-associable-choice>
+      </qti-simple-match-set>
+      <qti-simple-match-set>
+        <qti-simple-associable-choice identifier="Uranus" match-max="0">Uranus</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="Neptune" match-max="0">Neptune</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="Saturn" match-max="0" match-group="Titan">Saturn</qti-simple-associable-choice>
+      </qti-simple-match-set>
+    </qti-match-interaction>
+    <qti-match-interaction response-identifier="NEAREST" max-associations="1">
+      <qti-prompt>Match the nearest moon to its planet.</qti-prompt>
+      <qti-simple-match-set>
+        <qti-simple-associable-choice identifier="Moon" match-max="1">Moon</qti-simple-associable-choice>
+      </qti-simple-match-set>
+      <qti-simple-match-set>
+        <qti-simple-associable-choice identifier="Earth" match-max="1">Earth</qti-simple-associable-choice>
+        <qti-simple-associable-choice identifier="Venus" match-max="1">Venus</qti-simple-associable-choice>
+      </qti-simple-match-set>
+    </qti-match-interaction>
+  </qti-item-body>
+  <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/>
+</qti-assessment-item>

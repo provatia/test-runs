@@ -6,9 +6,10 @@
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
+use sqlx::AssertSqlSafe;
 use uuid::Uuid;
 
-use crate::support::documents::item_package;
+use crate::files::upload_package;
 use crate::support::{
     CANDIDATE, CandidateAttempt, SCOPES, Tenant, TenantClient, attempt_uuid, poll,
 };
@@ -53,31 +54,37 @@ async fn complete(attempt: &CandidateAttempt<&TenantClient>) {
     assert_eq!(ended.status, StatusCode::OK, "{}", ended.text());
 }
 
-/// The rows the tenant's database holds of the attempts `attempts`, in
-/// each table a bulk job removes them from, and the bulk jobs it holds.
-async fn attempt_rows(tenant: &Tenant, attempts: &[Uuid]) -> Vec<i64> {
-    let mut counts = Vec::new();
-    for query in [
-        "SELECT count(*) FROM attempts WHERE attempt_id = ANY ($1)",
-        "SELECT count(*) FROM attempt_plans WHERE attempt_id = ANY ($1)",
-        "SELECT count(*) FROM item_sessions WHERE attempt_id = ANY ($1)",
-        "SELECT count(*) FROM attempt_trail WHERE attempt_id = ANY ($1)",
-        "SELECT count(*) FROM attempt_deadlines WHERE attempt_id = ANY ($1)",
-        "SELECT count(*) FROM candidate_session_tokens WHERE attempt_id = ANY ($1)",
-        "SELECT count(*) FROM candidate_files WHERE attempt_id = ANY ($1)",
-        "SELECT count(*) FROM results WHERE attempt_id = ANY ($1)",
-        "SELECT count(*) FROM result_revisions revision
-         JOIN results result USING (tenant_id, result_id) WHERE result.attempt_id = ANY ($1)",
-        "SELECT count(*) FROM bulk_jobs WHERE $1 IS NOT NULL",
-    ] {
-        let count: i64 = sqlx::query_scalar(query)
-            .bind(attempts)
-            .fetch_one(&tenant.database())
-            .await
-            .expect("the rows are counted");
-        counts.push(count);
+/// The tables of the tenant's database that hold a row of the attempts
+/// `attempts`, and `bulk_jobs` while it holds a job.
+async fn tables_holding(tenant: &Tenant, attempts: &[Uuid]) -> Vec<String> {
+    let database = tenant.database();
+    let tables: Vec<String> = sqlx::query_scalar(
+        "SELECT table_name::text FROM information_schema.columns
+         JOIN information_schema.tables USING (table_schema, table_name)
+         WHERE column_name = 'attempt_id' AND table_type = 'BASE TABLE'
+         ORDER BY table_name",
+    )
+    .fetch_all(&database)
+    .await
+    .expect("the tables of attempts are listed");
+    let of_attempts = tables
+        .iter()
+        .map(|table| (table.as_str(), "attempt_id = ANY ($1)"));
+    let mut holding = Vec::new();
+    for (table, condition) in of_attempts.chain([("bulk_jobs", "$1 IS NOT NULL")]) {
+        // The table's name is one of the kernel's, never a value.
+        let holds: bool = sqlx::query_scalar(AssertSqlSafe(format!(
+            "SELECT EXISTS (SELECT FROM {table} WHERE {condition})"
+        )))
+        .bind(attempts)
+        .fetch_one(&database)
+        .await
+        .expect("the rows are looked for");
+        if holds {
+            holding.push(table.to_owned());
+        }
     }
-    counts
+    holding
 }
 
 /// Uploads a file as the response to the first item of `attempt`, an
@@ -127,10 +134,7 @@ async fn an_erased_candidates_attempts_files_and_results_are_not_retrievable_and
     for _ in 0..2 {
         deliveries.push(client.deliver_planets().await.1);
     }
-    let uploads = item_package(
-        r#"<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="file"/>"#,
-        r#"<qti-upload-interaction response-identifier="RESPONSE"/>"#,
-    );
+    let uploads = upload_package(None);
     deliveries.push(client.deliver(&uploads).await.1);
 
     let completed = CandidateAttempt::start_through(client, &deliveries[0], CANDIDATE).await;
@@ -145,10 +149,23 @@ async fn an_erased_candidates_attempts_files_and_results_are_not_retrievable_and
         .await
         .json();
     let objects_before = tenant.stored_objects().await;
+    let erased = [&completed, &open, &uploading];
+    let ids = erased.map(|attempt| attempt_uuid(&attempt.id));
+    assert_eq!(
+        tables_holding(&tenant, &ids).await,
+        [
+            "attempt_plans",
+            "attempt_trail",
+            "attempts",
+            "candidate_files",
+            "candidate_session_tokens",
+            "item_sessions",
+            "results"
+        ]
+    );
 
     erase(client, CANDIDATE, None).await;
 
-    let erased = [&completed, &open, &uploading];
     for attempt in erased {
         assert_not_retrievable(client, &attempt.id).await;
     }
@@ -174,18 +191,10 @@ async fn an_erased_candidates_attempts_files_and_results_are_not_retrievable_and
         [json!(other.id)]
     );
 
-    let ids: Vec<Uuid> = erased
-        .iter()
-        .map(|attempt| attempt_uuid(&attempt.id))
-        .collect();
-    let removed = poll(
-        async || attempt_rows(&tenant, &ids).await,
-        |counts| counts.iter().all(|count| *count == 0),
-    )
-    .await;
-    assert_eq!(
-        removed, [0; 10],
-        "the bulk job removes every row of the attempts, and ends"
+    let holding = poll(async || tables_holding(&tenant, &ids).await, Vec::is_empty).await;
+    assert!(
+        holding.is_empty(),
+        "the bulk job removes every row of the attempts, and ends: {holding:?}"
     );
     let objects_after = tenant.stored_objects().await;
     let removed_objects: Vec<&String> = objects_before
@@ -347,10 +356,10 @@ async fn an_erasure_records_when_its_attempts_data_is_removed() {
         "it follows the erasure's acceptance and names the erasure"
     );
     let ids = [attempt_uuid(&one), attempt_uuid(&two)];
-    assert_eq!(
-        attempt_rows(&tenant, &ids).await,
-        [0; 10],
-        "the attempts' data is removed when it is recorded"
+    let holding = tables_holding(&tenant, &ids).await;
+    assert!(
+        holding.is_empty(),
+        "the attempts' data is removed when it is recorded: {holding:?}"
     );
 }
 
@@ -402,15 +411,36 @@ async fn an_erasure_of_preview_attempts_only_is_marked_as_preview() {
     );
 }
 
+/// kernel/attempts#Upload under way at an erasure
+#[tokio::test]
+async fn a_file_that_arrives_after_its_candidates_erasure_is_not_kept() {
+    let tenant = Tenant::new(&observing()).await;
+    let client = &tenant.client;
+    let (_, delivery) = client.deliver(&upload_package(None)).await;
+    let attempt = CandidateAttempt::start_through(client, &delivery, CANDIDATE).await;
+    attempt.view().await;
+    let (save, named) = (("upload-1", 0), ("mars.txt", "text/plain"));
+    let upload = attempt
+        .begin_upload(&tenant.database(), "I1", save, named, b"Mars is ")
+        .await;
+    erase(client, CANDIDATE, None).await;
+    client.removals(1).await;
+
+    let answer = upload.finish(b"red.").await;
+    assert!(answer.starts_with("HTTP/1.1 404 "), "{answer}");
+    let objects = tenant.stored_objects().await;
+    assert!(
+        !objects.iter().any(|object| object.contains("/files/")),
+        "{objects:?}"
+    );
+}
+
 /// kernel/attempts#Nothing of the candidate left
 #[tokio::test]
 async fn nothing_derived_from_an_erased_candidates_identifier_stays() {
     let tenant = Tenant::new(&observing()).await;
     let client = &tenant.client;
-    let uploads = item_package(
-        r#"<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="file"/>"#,
-        r#"<qti-upload-interaction response-identifier="RESPONSE"/>"#,
-    );
+    let uploads = upload_package(None);
     let (_, delivery) = client.deliver(&uploads).await;
     let started = client
         .post_attempt(&delivery, CANDIDATE, Some("start-7f3a"))
@@ -470,7 +500,7 @@ async fn nothing_derived_from_an_erased_candidates_identifier_stays() {
     assert!(tables.contains(&"attempts".to_owned()), "{tables:?}");
     for table in &tables {
         // The name comes from the catalogue of the test's own database.
-        let holding: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        let holding: i64 = sqlx::query_scalar(AssertSqlSafe(format!(
             r#"SELECT count(*) FROM "{table}" row
                WHERE strpos(row::text, $1) > 0 OR strpos(row::text, $2) > 0
                    OR strpos(row::text, $3) > 0"#

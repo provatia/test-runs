@@ -3,20 +3,20 @@
     xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
     identifier="rubric-blocks" title="Rubric blocks">
   <qti-rubric-block id="r-test" view="candidate" use="instructions">
-      <qti-content-body><p>Answer every question.</p></qti-content-body>
-    </qti-rubric-block>
+    <qti-content-body><p>Answer every question.</p></qti-content-body>
+  </qti-rubric-block>
   <qti-test-part identifier="P1" navigation-mode="nonlinear" submission-mode="individual">
     <qti-rubric-block id="r-part" view="candidate proctor" use="instructions">
       <qti-content-body><p>You have one part.</p></qti-content-body>
     </qti-rubric-block>
-    <qti-assessment-section identifier="S1" title="S1" visible="true">
+    <qti-assessment-section identifier="S1" title="Sums" visible="true">
       <qti-rubric-block id="r-section" view="candidate" use="instructions">
-      <qti-content-body><p>This section is about sums.</p></qti-content-body>
-    </qti-rubric-block>
+        <qti-content-body><p>This section is about sums.</p></qti-content-body>
+      </qti-rubric-block>
       <qti-rubric-block id="r-scoring" view="scorer" use="instructions">
-      <qti-content-body><p>Accept only the exact sum.</p></qti-content-body>
-    </qti-rubric-block>
-      <qti-assessment-item-ref identifier="I1" href="item-1.xml"/>
+        <qti-content-body><p>Accept only the exact sum.</p></qti-content-body>
+      </qti-rubric-block>
+      <qti-assessment-item-ref identifier="I1" href="item.xml"/>
     </qti-assessment-section>
   </qti-test-part>
 </qti-assessment-test>

@@ -2594,6 +2594,7 @@ name = "provatia-qti-package"
 version = "0.0.0"
 dependencies = [
  "bytes",
+ "flate2",
  "peak_alloc",
  "provatia-qti",
  "provatia-service-testing",

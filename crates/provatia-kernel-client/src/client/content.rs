@@ -52,6 +52,9 @@ pub struct TestSummary {
     pub title: String,
     /// The number of that version, its versions being numbered from 1.
     pub version: u32,
+    /// Who, other than processing, scores an outcome of that version or of
+    /// an item it pins; empty where processing scores them all.
+    pub external_scored: Vec<ExternalScored>,
 }
 
 /// The item version an item reference of a test version pins.
@@ -595,6 +598,9 @@ pub struct ContentQuery<'a> {
 /// What a list of the tenant's tests asks for.
 #[derive(Debug, Default, Serialize)]
 pub struct TestQuery<'a> {
+    /// The identifiers of the tests, up to 100, or none for any.
+    #[serde(serialize_with = "joined", skip_serializing_if = "<[_]>::is_empty")]
+    pub ids: &'a [&'a str],
     /// Text the title of a test's latest version contains, compared
     /// without regard to case, or `None` for every test.
     pub title: Option<&'a str>,

@@ -47,6 +47,11 @@ pub(crate) fn kinds(description: &Description) -> Vec<InteractionKind> {
 /// The XSD of the documents of QTI 3.0.1.
 const QTI_XSD: &str = "imsqti_asiv3p0p1_v1p0.xsd";
 
+/// The text of the XSD of the documents of QTI 3.0.1.
+pub(crate) fn qti_xsd() -> String {
+    fs::read_to_string(xsd(QTI_XSD)).expect("the QTI XSD reads")
+}
+
 /// A document's path relative to the repository root, read as text.
 pub(crate) fn document(relative: &str) -> String {
     let path = repository().join(relative);
@@ -344,7 +349,7 @@ fn parse(document: &str) -> Element {
 fn mixed_elements() -> &'static HashSet<String> {
     static MIXED: OnceLock<HashSet<String>> = OnceLock::new();
     MIXED.get_or_init(|| {
-        let schema = parse(&fs::read_to_string(xsd(QTI_XSD)).expect("the QTI XSD reads"));
+        let schema = parse(&qti_xsd());
         let mut named_types = HashMap::new();
         for node in &schema.content {
             if let Node::Element(child) = node

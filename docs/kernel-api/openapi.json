@@ -9678,7 +9678,7 @@
           "operator"
         ],
         "summary": "Issue an API credential",
-        "description": "Issues the tenant an API credential with the scopes given, which authenticates until it is revoked or reaches its expiry time. Only this response holds its secret. The credential is committed before the idempotency key, so a request answered with `internal_error` may have issued a credential whose secret no response held, which the tenant's list of credentials shows.",
+        "description": "Issues the tenant an API credential with the scopes given, which authenticates until it is revoked or reaches its expiry time. A second one that starts attempts is refused unless the body says that two are wanted, since whoever holds it starts attempts in every delivery of the tenant, those of the other client included. Only this response holds its secret. The credential is committed before the idempotency key, so a request answered with `internal_error` may have issued a credential whose secret no response held, which the tenant's list of credentials shows.",
         "operationId": "issue_credential",
         "parameters": [
           {
@@ -9759,6 +9759,16 @@
           },
           "404": {
             "description": "No such tenant, or an identifier of another type: `not_found`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another API credential of the tenant starts attempts already, which `detail` names: `another_starts_attempts`",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -11001,7 +11011,7 @@
           },
           "position": {
             "type": "string",
-            "description": "The key of the item the candidate is at, as the item view gives it,\nwhile the attempt is in progress."
+            "description": "The key of the item the candidate is at, as the item view gives it,\nwhile the attempt is open and awaits neither a stage nor the opening\nof a test part."
           },
           "position_change": {
             "$ref": "#/components/schemas/PositionChange",
@@ -11495,6 +11505,7 @@
           "not_found",
           "method_not_allowed",
           "tenant_deleting",
+          "another_starts_attempts",
           "path_in_use",
           "qti_identifier_in_use",
           "content_in_use",
@@ -11822,6 +11833,13 @@
             "type": "string",
             "format": "date-time",
             "description": "When it was created."
+          },
+          "external_scored": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExternalScored"
+            },
+            "description": "Who, other than processing, scores an outcome of its latest version or\nof an item that version pins, each once, and nobody where processing\nscores them all; present for a test."
           },
           "id": {
             "$ref": "#/components/schemas/ContentId",
@@ -12780,6 +12798,11 @@
           "scopes"
         ],
         "properties": {
+          "even_if_another_starts_attempts": {
+            "type": "boolean",
+            "description": "Whether the credential is issued although another of the tenant starts\nattempts already, as to replace that one; `false` when omitted.",
+            "default": false
+          },
           "expires_at": {
             "type": "string",
             "format": "date-time",
@@ -13683,6 +13706,13 @@
                   "type": "string",
                   "format": "date-time",
                   "description": "When it was created."
+                },
+                "external_scored": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ExternalScored"
+                  },
+                  "description": "Who, other than processing, scores an outcome of its latest version or\nof an item that version pins, each once, and nobody where processing\nscores them all; present for a test."
                 },
                 "id": {
                   "$ref": "#/components/schemas/ContentId",
@@ -15897,7 +15927,9 @@
         "type": "string",
         "enum": [
           "qti-custom-interaction",
-          "qti-custom-operator"
+          "qti-custom-operator",
+          "qti-selection",
+          "qti-ordering"
         ]
       }
     },

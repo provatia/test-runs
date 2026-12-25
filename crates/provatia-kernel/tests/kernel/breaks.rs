@@ -54,7 +54,7 @@ async fn granted_by<'c>(
 
 /// Moves the start of the break `attempt` is on `by` into the past, as the
 /// passing of that time would.
-async fn pass(tenant: &Tenant, attempt: &str, by: Duration) {
+pub(crate) async fn pass(tenant: &Tenant, attempt: &str, by: Duration) {
     for statement in [
         "UPDATE attempts SET break_started_at = break_started_at - $2 WHERE attempt_id = $1",
         "UPDATE attempt_deadlines SET due_at = due_at - $2 WHERE attempt_id = $1",

@@ -46,6 +46,29 @@ pub(crate) fn item_from(text: &str) -> ItemContent {
         .expect("the runtime runs the item")
 }
 
+/// The text of an item that asks for the sum of two numbers from 1 to 9, `A`
+/// and `B`, which its template processing draws.
+pub(crate) const SUM: &str = r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="sum" title="Sum" time-dependent="false">
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
+  <qti-template-declaration identifier="A" cardinality="single" base-type="integer"/>
+  <qti-template-declaration identifier="B" cardinality="single" base-type="integer"/>
+  <qti-template-declaration identifier="SUM" cardinality="single" base-type="integer"/>
+  <qti-template-processing>
+    <qti-set-template-value identifier="A"><qti-random-integer min="1" max="9"/></qti-set-template-value>
+    <qti-set-template-value identifier="B"><qti-random-integer min="1" max="9"/></qti-set-template-value>
+    <qti-set-template-value identifier="SUM">
+      <qti-sum><qti-variable identifier="A"/><qti-variable identifier="B"/></qti-sum>
+    </qti-set-template-value>
+    <qti-set-correct-response identifier="RESPONSE"><qti-variable identifier="SUM"/></qti-set-correct-response>
+  </qti-template-processing>
+  <qti-item-body>
+    <p>What is <qti-printed-variable identifier="A"/> + <qti-printed-variable identifier="B"/>?
+      <qti-text-entry-interaction response-identifier="RESPONSE"/></p>
+  </qti-item-body>
+  <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/>
+</qti-assessment-item>"#;
+
 /// The test of the fixture `submission/individual`, with its two items.
 pub(crate) fn individual() -> TestContent {
     individual_with(|test| test)

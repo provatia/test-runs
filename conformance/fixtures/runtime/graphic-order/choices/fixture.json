@@ -1,0 +1,79 @@
+{
+  "title": "A graphic order interaction takes each of its hotspots once, up to max-choices of them, and keeps the order given",
+  "features": ["Q-9"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.4.3.2 Graphic Order Interaction",
+      "quote": "The candidate's task is to impose an ordering on the areas (hotspots)."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.61.2 \"max-choices\" Characteristic Description",
+      "quote": "The maximum number of choices that the candidate may select and order when responding to the interaction."
+    }
+  ],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": { "type": "begin" },
+      "expect": { "item": { "variables": { "RESPONSE": { "list": null } } } }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": { "list": { "identifier": ["North", "East", "West"] } }
+        }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": { "list": { "identifier": ["North", "North", "South"] } }
+        }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "PLANETS": {
+            "list": { "identifier": ["Jupiter", "Saturn", "Uranus"] }
+          }
+        }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": { "identifier": ["North", "Middle", "South"] }
+          },
+          "PLANETS": { "list": { "identifier": ["Saturn", "Jupiter"] } }
+        }
+      },
+      "expect": {
+        "item": {
+          "variables": {
+            "RESPONSE": {
+              "list": { "identifier": ["North", "Middle", "South"] }
+            },
+            "PLANETS": { "list": { "identifier": ["Saturn", "Jupiter"] } }
+          }
+        }
+      }
+    }
+  ]
+}

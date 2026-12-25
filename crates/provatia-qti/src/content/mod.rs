@@ -71,9 +71,9 @@ pub use text::{A, Bdo, HtmlText, PhrasingElement, Q, Rtc, Ruby};
 pub(crate) use model::ContentModel;
 pub(crate) use part::{Interaction, Part};
 pub(crate) use vocabulary::{MATHML, SSML};
-pub(crate) use walk::{Walk, prune_field, walk_fields, walk_variants};
+pub(crate) use walk::{Walk, prune_field, prune_non_empty, walk_fields, walk_variants};
 
-use crate::element::{Child, ElementType};
+use crate::element::ElementType;
 use std::fmt;
 
 use crate::diagnostics::DocumentError;
@@ -201,7 +201,7 @@ impl Kind for Block {
             return Recognized::Read(interaction.map(Block::Interaction));
         }
         if model.admits(ContentModel::POSITION_OBJECT_STAGE)
-            && read::qti_local(&element.name) == Some("qti-position-object-stage")
+            && element.name.is(Some(QTI), "qti-position-object-stage")
         {
             return Recognized::Read(
                 PositionObjectStage::read(reporter, element)
@@ -292,38 +292,6 @@ impl WriteXml for BlockStatic {
             BlockStatic::TemplateBlock(block) => block.write(writer),
             BlockStatic::RubricBlock(block) => block.write(writer),
         }
-    }
-}
-
-/// The blocks of an item body.
-impl Child for Block {
-    const NAMES: &'static str = "element";
-
-    fn read_next(reporter: &mut Reporter, children: &mut Children<'_>) -> Option<Read<Self>> {
-        let block = children.next_element()?;
-        let model = ContentModel::ITEM_BODY;
-        Some(recognize_or_reject(
-            reporter,
-            block,
-            children.parent(),
-            model,
-        ))
-    }
-}
-
-/// The blocks that a gap match or a hottext interaction holds last.
-impl Child for BlockStatic {
-    const NAMES: &'static str = "block of content";
-
-    fn read_next(reporter: &mut Reporter, children: &mut Children<'_>) -> Option<Read<Self>> {
-        let block = children.next_element()?;
-        let model = ContentModel::BLOCK_STATIC;
-        Some(recognize_or_reject(
-            reporter,
-            block,
-            children.parent(),
-            model,
-        ))
     }
 }
 
@@ -591,47 +559,22 @@ impl<T> Recognized<T> {
     }
 }
 
-/// Reads element-only content of one kind, as `model` admits it.
-pub(crate) fn read_elements<T: Kind>(
+/// Reads every child that is left as content of one kind, as `model` admits
+/// it.
+pub(crate) fn read_left<T: Kind>(
     reporter: &mut Reporter,
-    parent: &Element,
+    children: &mut Children<'_>,
     model: ContentModel,
 ) -> Read<Vec<T>> {
-    let children = Children::new(reporter, parent);
-    read_remaining(reporter, children, parent, model)
-}
-
-/// Reads element-only content of one kind, as `model` admits it, of which
-/// the content model of `parent` requires at least one element: its
-/// absence is reported.
-pub(crate) fn read_non_empty_elements<T: Kind>(
-    reporter: &mut Reporter,
-    parent: &Element,
-    model: ContentModel,
-) -> Read<Vec<T>> {
-    let content = read_elements(reporter, parent, model)?;
-    if content.is_empty() {
-        return reporter.reject(
-            parent.position,
-            format!("{} needs at least one element", parent.qualified),
-        );
-    }
-    Ok(content)
-}
-
-/// Reads the children of `parent` that `children` has left unmatched as
-/// content of one kind, as `model` admits it.
-pub(crate) fn read_remaining<T: Kind>(
-    reporter: &mut Reporter,
-    mut children: Children<'_>,
-    parent: &Element,
-    model: ContentModel,
-) -> Read<Vec<T>> {
-    let mut content = Vec::new();
+    let mut content = Vec::with_capacity(children.left());
     while let Some(element) = children.next_element() {
-        content.push(recognize_or_reject(reporter, element, parent, model));
+        content.push(recognize_or_reject(
+            reporter,
+            element,
+            children.parent(),
+            model,
+        ));
     }
-    children.finish(reporter);
     read::all(content)
 }
 

@@ -94,7 +94,7 @@ Where the test declares the context variable `CHOSEN_PARTS`, a `chosen` part is 
 | Each demand a sheet names | `demands.json` holds it, and it is no practice demand |
 | Each demand of `demands.json` | A sheet names it, unless it is a practice demand |
 | Each reference simulation | It can be written from its format sheet |
-| Each maximum of a section, and of a score or a total of sections that every candidate is given | It is the most that the questions of these sections give |
+| Each maximum of a section, of a score, and of a total that is of no `chosen` part | It is the most that their questions give a candidate who is given the upper part of each router |
 | Each [test template](#test-templates) | It holds what `write` writes from the format sheet and `templates.json`; the reference simulation has questions for each of its sections and places; no mark stands in what it is found by, nor in a title or a label that a candidate reads |
 | `templates.json` | Each testing programme has a template or a reason for none, and each part whose questions count is in one |
 | Each score of the test of each reference simulation, as a number that the test itself sets | A script expects it above its least, its `normal-minimum`, or 0 where it has none |

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="constraint-validation-choices-item" title="Colours and planets" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="COLOURS" cardinality="multiple" base-type="identifier"/>
+  <qti-response-declaration identifier="ROCKY" cardinality="multiple" base-type="identifier"/>
+  <qti-response-declaration identifier="GIANTS" cardinality="multiple" base-type="identifier"/>
+  <qti-response-declaration identifier="HOTTEST" cardinality="single" base-type="identifier"/>
+  <qti-response-declaration identifier="BELT" cardinality="single" base-type="identifier"/>
+  <qti-item-body>
+    <qti-choice-interaction response-identifier="COLOURS" min-choices="2" max-choices="3">
+      <qti-prompt>Which of these are primary colours of light?</qti-prompt>
+      <qti-simple-choice identifier="Red">Red</qti-simple-choice>
+      <qti-simple-choice identifier="Yellow">Yellow</qti-simple-choice>
+      <qti-simple-choice identifier="Green">Green</qti-simple-choice>
+      <qti-simple-choice identifier="Blue">Blue</qti-simple-choice>
+    </qti-choice-interaction>
+    <qti-hotspot-interaction response-identifier="ROCKY" min-choices="2" max-choices="3">
+      <qti-prompt>Select at least two planets that have no rings.</qti-prompt>
+      <img src="planets.png" width="300" height="200" alt="Mercury, Mars, and Uranus in a row"/>
+      <qti-hotspot-choice identifier="Mercury" shape="circle" coords="60,100,10"/>
+      <qti-hotspot-choice identifier="Mars" shape="circle" coords="150,100,10"/>
+      <qti-hotspot-choice identifier="Uranus" shape="circle" coords="240,100,30"/>
+    </qti-hotspot-interaction>
+    <qti-hottext-interaction response-identifier="GIANTS" min-choices="2" max-choices="3">
+      <qti-prompt>Select at least two giant planets in the sentence.</qti-prompt>
+      <p>The probe passed <qti-hottext identifier="Jupiter">Jupiter</qti-hottext>, <qti-hottext identifier="Saturn">Saturn</qti-hottext>,
+        and the dwarf planet <qti-hottext identifier="Pluto">Pluto</qti-hottext>.</p>
+    </qti-hottext-interaction>
+    <p>The largest planet is
+      <qti-inline-choice-interaction response-identifier="HOTTEST" min-choices="1">
+        <qti-inline-choice identifier="Venus">Venus</qti-inline-choice>
+        <qti-inline-choice identifier="Earth">Earth</qti-inline-choice>
+      </qti-inline-choice-interaction>,
+      and the dwarf planet in the asteroid belt is
+      <qti-inline-choice-interaction response-identifier="BELT" required="true">
+        <qti-inline-choice identifier="Ceres">Ceres</qti-inline-choice>
+        <qti-inline-choice identifier="Makemake">Makemake</qti-inline-choice>
+      </qti-inline-choice-interaction>.</p>
+  </qti-item-body>
+</qti-assessment-item>

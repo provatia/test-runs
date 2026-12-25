@@ -1,0 +1,41 @@
+{
+  "title": "The solution state of a closed session holds the correct response of each response variable, that which template processing computed for the session included, and NULL for one without",
+  "features": ["I-3", "I-5"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.2.1 The Item Session Lifecycle",
+      "quote": "In this state, the candidate's responses are temporarily replaced by the correct values supplied in the corresponding response declarations (or NULL if none was declared)."
+    }
+  ],
+  "scenarios": ["qti/item-processing#Solution of a templated item"],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": { "base": { "string": "Venus" } },
+          "COMMENT": { "base": { "string": "I guessed" } }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": { "type": "submit" },
+      "expect": {
+        "item": {
+          "variables": { "RESPONSE": { "base": { "string": "Venus" } } },
+          "solution": {
+            "RESPONSE": { "base": { "string": "Mars" } },
+            "SUM": { "base": { "integer": 5 } },
+            "COMMENT": { "base": null }
+          }
+        }
+      }
+    }
+  ]
+}

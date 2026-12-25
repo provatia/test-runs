@@ -1,11 +1,7 @@
 {
   "title": "In a time-dependent item, duration holds the 30 seconds an attempt lasted, and qti-duration-gte and qti-duration-lt compare it with shorter, equal, and longer durations",
-  "features": ["I-9a", "I-0"],
+  "features": ["I-0", "I-9a"],
   "sources": [
-    {
-      "document": "QTI 3 Conformance Certification Guide",
-      "section": "A.3 QTI 3.0 Items, I-9a Response Processing: Full"
-    },
     {
       "document": "QTI 3.0.1 information model",
       "section": "4.1.8 \"time-dependent\" Characteristic Description",
@@ -14,7 +10,7 @@
     {
       "document": "QTI 3.0.1 information model",
       "section": "2.2.2.2 Response Variable",
-      "quote": "Systems that support Time Dependent Items must also maintain the value of duration. The duration is defined as being a single float that records the accumulated time (in seconds) of all Candidate Sessions for all Attempts. In other words the time between the beginning and the end of the item session minus any time the session was in the suspended state."
+      "quote": "Systems that support Time Dependent Items must also maintain the value of duration. The duration is defined as being a single float that records the accumulated time (in seconds) of all Candidate Sessions for all Attempts."
     },
     {
       "document": "QTI 3.0.1 information model",
@@ -28,77 +24,22 @@
     }
   ],
   "interpretations": ["INT-036", "INT-040"],
-  "subject": {
-    "item": "item.xml"
-  },
-  "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1
-  },
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
   "steps": [
-    {
-      "at": "2026-01-05T09:00:05Z",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
-      "at": "2026-01-05T09:00:10Z",
-      "input": {
-        "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "integer": 12
-            }
-          }
-        }
-      }
-    },
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
     {
       "at": "2026-01-05T09:00:35Z",
-      "input": {
-        "type": "submit"
-      },
+      "input": { "type": "submit" },
       "expect": {
         "item": {
-          "state": "closed",
           "variables": {
-            "duration": {
-              "base": {
-                "duration": "PT30S"
-              }
-            },
-            "AT_LEAST_TWENTY": {
-              "base": {
-                "boolean": true
-              }
-            },
-            "AT_LEAST_THIRTY": {
-              "base": {
-                "boolean": true
-              }
-            },
-            "AT_LEAST_SIXTY": {
-              "base": {
-                "boolean": false
-              }
-            },
-            "UNDER_TWENTY": {
-              "base": {
-                "boolean": false
-              }
-            },
-            "UNDER_THIRTY": {
-              "base": {
-                "boolean": false
-              }
-            },
-            "UNDER_SIXTY": {
-              "base": {
-                "boolean": true
-              }
-            }
+            "AT_LEAST_TWENTY": { "base": { "boolean": true } },
+            "AT_LEAST_THIRTY": { "base": { "boolean": true } },
+            "AT_LEAST_SIXTY": { "base": { "boolean": false } },
+            "UNDER_TWENTY": { "base": { "boolean": false } },
+            "UNDER_THIRTY": { "base": { "boolean": false } },
+            "UNDER_SIXTY": { "base": { "boolean": true } }
           }
         }
       }

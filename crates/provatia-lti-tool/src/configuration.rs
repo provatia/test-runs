@@ -110,12 +110,22 @@ impl PublicUrls {
 
     /// The picker of the deep linking session `session`.
     pub(crate) fn picker(&self, session: &str) -> Url {
-        let mut url = self.deep_linking.clone();
-        url.path_segments_mut()
-            .expect("an http:// or https:// URL has a path")
-            .push(session);
-        url
+        below(&self.deep_linking, session)
     }
+
+    /// Where the page that asks a learner posts their choice `choice`.
+    pub(crate) fn launch_choice(&self, choice: &str) -> Url {
+        below(&self.launch, choice)
+    }
+}
+
+/// `url` with `segment` at the end of its path.
+fn below(url: &Url, segment: &str) -> Url {
+    let mut url = url.clone();
+    url.path_segments_mut()
+        .expect("an http:// or https:// URL has a path")
+        .push(segment);
+    url
 }
 
 /// The configuration of `serve`, from the `PROVATIA_LTI_*` variables.

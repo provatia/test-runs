@@ -8,7 +8,6 @@ use axum::http::request::Parts;
 use axum::http::{HeaderMap, Uri};
 use provatia_api::{BearerError, safe_exam_browser};
 use provatia_service::telemetry::RequestContext;
-use uuid::Uuid;
 
 use super::interventions;
 use super::trail::SuspensionReason;
@@ -151,7 +150,7 @@ impl Candidate {
                 .await?;
                 return Err(ApiError::new(
                     Code::SafeExamBrowserRequired,
-                    "the attempt is taken in Safe Exam Browser, and the request carries not the hashes of the delivery's keys, so the attempt is suspended until a client resumes it",
+                    "the attempt is taken in Safe Exam Browser, and the request does not carry the hashes of the delivery's keys, so the attempt is suspended until a client resumes it",
                 ));
             }
         }
@@ -244,11 +243,11 @@ async fn verify_candidate_session_token(
                 config_key,
                 browser_exam_keys,
             });
-        (AttemptId::from(attempt), keys)
+        (attempt, keys)
     }))
 }
 
 /// A candidate session token as [`verify_candidate_session_token`] reads it:
 /// its attempt, and the Config Key and Browser Exam Keys of Safe
 /// Exam Browser of the attempt's delivery while the attempt is open.
-type IssuedToken = (Uuid, Option<String>, Option<Vec<String>>);
+type IssuedToken = (AttemptId, Option<String>, Option<Vec<String>>);

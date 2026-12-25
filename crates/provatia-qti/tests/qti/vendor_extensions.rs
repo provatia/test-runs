@@ -1,6 +1,6 @@
-//! Vendor-defined extensions: the custom interactions and custom operators
-//! of items, tests, and section documents, each reported with its
-//! position.
+//! Vendor-defined extensions of items, tests, and section documents: custom
+//! interactions, custom operators, and the selections and orderings a vendor
+//! extends, each reported with its position.
 
 use provatia_qti::{
     AssessmentItem, AssessmentSection, AssessmentTest, VendorExtension, VendorExtensionKind,
@@ -107,6 +107,56 @@ fn the_custom_operators_of_a_test_and_a_section_document_are_reported() {
         reported(section.vendor_extensions()),
         [(VendorExtensionKind::CustomOperator, "4:58".to_owned())]
     );
+}
+
+/// qti/content-inspection#Selection by a vendor's algorithm
+///
+/// The test of interpretation INT-132 of the conformance suite.
+#[test]
+fn a_selection_and_an_ordering_are_reported_where_they_carry_what_is_a_vendors() {
+    use VendorExtensionKind::{Ordering, Selection};
+    // Each pair stands on the lines 4 and 5 of the test, from column 7 on.
+    for (selection, ordering, expected) in [
+        (
+            r#"<qti-selection select="1" v:strategy="balanced"/>"#,
+            r#"<qti-ordering shuffle="true"/>"#,
+            vec![(Selection, "4:7")],
+        ),
+        (
+            r#"<qti-selection select="1"/>"#,
+            r#"<qti-ordering shuffle="true" v:by="topic"/>"#,
+            vec![(Ordering, "5:7")],
+        ),
+        (
+            r#"<qti-selection select="1"><v:strategy/></qti-selection>"#,
+            "<qti-ordering><v:by-topic/></qti-ordering>",
+            vec![(Selection, "4:7"), (Ordering, "5:7")],
+        ),
+        (
+            r#"<qti-selection select="1" xml:lang="en"/>"#,
+            r#"<qti-ordering shuffle="true" xml:lang="en"/>"#,
+            vec![],
+        ),
+    ] {
+        let test = AssessmentTest::read(&format!(
+            r#"<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:v="urn:example:vendor" identifier="planets" title="Planets">
+  <qti-test-part identifier="P" navigation-mode="linear" submission-mode="individual">
+    <qti-assessment-section identifier="S" title="Planets" visible="true">
+      {selection}
+      {ordering}
+      <qti-assessment-item-ref identifier="I1" href="items/mars.xml"/>
+    </qti-assessment-section>
+  </qti-test-part>
+</qti-assessment-test>"#
+        ))
+        .expect("the test reads");
+        let reported = reported(test.vendor_extensions());
+        let reported: Vec<(VendorExtensionKind, &str)> = reported
+            .iter()
+            .map(|(kind, position)| (*kind, position.as_str()))
+            .collect();
+        assert_eq!(reported, expected, "{selection} {ordering}");
+    }
 }
 
 #[test]

@@ -1,4 +1,5 @@
-//! The problem of an input an attempt's test session rejects.
+//! The problems of a request that an attempt's state or its test session
+//! refuses.
 
 use provatia_qti_runtime::{
     BrokenConstraint, InvalidResponse, ItemInputError, ItemKey, RefusedResponse, TestInputError,
@@ -6,8 +7,6 @@ use provatia_qti_runtime::{
 };
 use provatia_service::log;
 use serde_json::json;
-
-use super::session;
 
 use crate::api::problem::{ApiError, Code, Invalid, ResponseConstraint};
 
@@ -37,8 +36,8 @@ pub(super) fn input_rejected(input: Input<'_>, rejection: &TestInputError) -> Ap
         (_, TestInputError::OtherContent) => {
             ApiError::unusable_stored("attempt", &log::chain(rejection))
         }
-        (_, TestInputError::AwaitingStage) => session::awaiting_stage(),
-        (_, TestInputError::AwaitingOpening) => session::awaiting_opening(),
+        (_, TestInputError::AwaitingStage) => awaiting_stage(),
+        (_, TestInputError::AwaitingOpening) => awaiting_opening(),
         (Input::Begin, _) => ApiError::internal("the current item cannot begin", reason()),
         (_, TestInputError::Closed) => {
             ApiError::new(Code::AttemptNotInProgress, "the test has ended")
@@ -50,9 +49,13 @@ pub(super) fn input_rejected(input: Input<'_>, rejection: &TestInputError) -> Ap
         (_, TestInputError::Comment(_)) => {
             ApiError::new(Code::CommentNotAllowed, rejection.to_string())
         }
+        // The plan is wanting only where a time limit elapsed while a save
+        // waited for the attempt's record, which the next request applies.
         (
             Input::Save(item) | Input::Submission(item),
-            TestInputError::Item(ItemInputError::WrongState { .. }) | TestInputError::NotCurrent(_),
+            TestInputError::Item(ItemInputError::WrongState { .. })
+            | TestInputError::NotCurrent(_)
+            | TestInputError::PlanNotRestored,
         ) => item_not_open(item),
         (Input::Save(_), TestInputError::Item(error)) => match refused_entries(error) {
             Some(errors) => ApiError::new(
@@ -157,6 +160,36 @@ pub(super) fn item_not_open(key: &ItemKey) -> ApiError {
     ApiError::new(
         Code::ItemNotOpen,
         format!("the item {key} is not presented, or is closed"),
+    )
+}
+
+/// The problem of a change to a completed attempt.
+pub(super) fn completed() -> ApiError {
+    ApiError::new(Code::AttemptNotInProgress, "the attempt is completed")
+}
+
+/// The problem of a request for the item of an attempt that awaits a stage.
+pub(super) fn awaiting_stage() -> ApiError {
+    ApiError::new(
+        Code::AwaitingStage,
+        "the attempt awaits the next stage of an adaptive section, so it presents no item until the stage arrives",
+    )
+}
+
+/// The problem of a request for the item of an attempt that awaits the
+/// opening of a test part.
+pub(super) fn awaiting_opening() -> ApiError {
+    ApiError::new(
+        Code::AwaitingOpening,
+        "the attempt awaits the opening of a test part, so it presents no item until the part opens",
+    )
+}
+
+/// The problem of a change to a suspended attempt.
+pub(super) fn suspended() -> ApiError {
+    ApiError::new(
+        Code::AttemptSuspended,
+        "the attempt is suspended, so it accepts no change until it is resumed",
     )
 }
 

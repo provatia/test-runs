@@ -1,15 +1,13 @@
 //! Elements of text: paragraphs, headings, phrases, links, quotations,
 //! bidirectional text, and ruby annotations.
 
-use crate::content::html::{HtmlInline, mixed_element};
-use crate::content::walk::walk_fields;
-use crate::content::{self, CommonAttributes, ContentModel, Direction, Inline};
-use crate::element::read::{Attributes, Read, Reporter};
+use crate::content::html::mixed_element;
+use crate::content::{CommonAttributes, Direction, Inline};
+use crate::element::element;
+use crate::element::read::Reporter;
 use crate::element::unsafe_markup::Url;
-use crate::element::write::{Writer, WrittenAttributes};
-use crate::element::{AttributeGroup, ElementType, element};
 use crate::simple_types::MimeType;
-use crate::xml::Element;
+use crate::xml::{Element, QTI};
 
 mixed_element! {
     /// An element of text, with no attributes of its own: the type of `p`,
@@ -58,37 +56,20 @@ pub struct Bdo {
     pub content: Vec<Inline>,
 }
 
-impl ElementType for Bdo {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let title = attributes.optional(reporter, "title");
-        let common = CommonAttributes::read(reporter, &mut attributes);
-        // "Authors must specify the dir attribute on this tag" and "The auto
-        // value must not be specified" (QTI 3.0.1 information model, section
-        // 5.11).
-        if let Ok(common) = &common
-            && !matches!(common.dir, Some(Direction::Ltr | Direction::Rtl))
-        {
-            reporter.report(
-                element.position,
-                "bdo needs the attribute dir, with the value ltr or rtl",
-            );
-        }
-        let content = content::read_mixed(reporter, element, ContentModel::BDO);
-        Ok(Self {
-            title: title?,
-            attributes: common?,
-            content: content?,
-        })
-    }
+element!(part Bdo [title, ..attributes] mixed { content in BDO } checked by reject_unset_direction);
 
-    fn write_as(&self, writer: &mut Writer, name: &str) {
-        let attributes = WrittenAttributes::new().with_optional("title", self.title.as_ref());
-        writer.mixed(name, self.attributes.written(attributes), &self.content);
+/// Reports a `bdo` that sets no direction: "Authors must specify the dir
+/// attribute on this tag" and "The auto value must not be specified" (QTI
+/// 3.0.1 information model, section 5.11).
+fn reject_unset_direction(reporter: &mut Reporter, bdo: &Element) {
+    let direction = bdo.attribute(None, "dir");
+    if direction.is_none_or(|direction| direction.value == Direction::Auto.token()) {
+        reporter.report(
+            bdo.position,
+            "bdo needs the attribute dir, with the value ltr or rtl",
+        );
     }
 }
-
-walk_fields!(part Bdo { content });
 
 mixed_element! {
     /// An element of HTML5 phrasing content, with no attributes of its own:
@@ -112,35 +93,20 @@ pub struct Rtc {
     pub content: Vec<Inline>,
 }
 
-impl ElementType for Rtc {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let attributes = CommonAttributes::read(reporter, &mut Attributes::new(element));
-        let content: Vec<Inline> = content::read_mixed(reporter, element, ContentModel::RTC)?;
-        let is_rt = |inline: &&Inline| matches!(inline, Inline::Html(HtmlInline::Rt(_)));
-        let is_text = |inline: &&Inline| matches!(inline, Inline::Text(_));
-        if content.iter().any(|inline| is_rt(&inline))
-            && content
-                .iter()
-                .any(|inline| !is_rt(&inline) && !is_text(&inline))
-        {
-            return reporter.reject(
-                element.position,
-                format!(
-                    "{} holds both rt elements and phrasing elements; it holds one or the other",
-                    element.qualified
-                ),
-            );
-        }
-        Ok(Self {
-            attributes: attributes?,
-            content,
-        })
-    }
+element!(part Rtc [..attributes] mixed { content in RTC } checked by reject_mixed_ruby_texts);
 
-    fn write_as(&self, writer: &mut Writer, name: &str) {
-        let attributes = self.attributes.written(WrittenAttributes::new());
-        writer.mixed(name, attributes, &self.content);
+/// Reports an `rtc` that holds phrasing elements beside `rt` elements.
+fn reject_mixed_ruby_texts(reporter: &mut Reporter, rtc: &Element) {
+    let (texts, phrasing): (Vec<&Element>, Vec<_>) = rtc
+        .elements()
+        .partition(|child| child.name.is(Some(QTI), "rt"));
+    if !texts.is_empty() && !phrasing.is_empty() {
+        reporter.report(
+            rtc.position,
+            format!(
+                "{} holds both rt elements and phrasing elements; it holds one or the other",
+                rtc.qualified
+            ),
+        );
     }
 }
-
-walk_fields!(part Rtc { content });

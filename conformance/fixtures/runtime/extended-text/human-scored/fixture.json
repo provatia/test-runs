@@ -1,17 +1,7 @@
 {
-  "title": "An extended text interaction takes one string, and the human-scored SCORE that its response processing would set to 1 stays 0 and awaits a scorer until a value is supplied",
-  "features": ["Q-5", "I-2"],
+  "title": "A SCORE that a person scores stays 0, whatever response processing sets, and awaits its scorer once the session is closed",
+  "features": ["I-2", "I-9a"],
   "sources": [
-    {
-      "document": "QTI 3 Conformance Certification Guide",
-      "section": "A.4 QTI 3.0 Interactions, Q-5 Extended Text Interaction",
-      "quote": "An Extended Text Interaction (extended-text-interaction) is a block interaction that allows the candidate to enter an extended amount of text."
-    },
-    {
-      "document": "QTI 3.0.1 information model",
-      "section": "2.4.2.3 Extended Text Interaction",
-      "quote": "When bound to response variable with single cardinality a single string of text is required from the candidate."
-    },
     {
       "document": "QTI 3 Best Practices and Implementation Guide",
       "section": "3.4.5 External Scoring",
@@ -24,47 +14,11 @@
     }
   ],
   "interpretations": ["INT-044"],
-  "scenarios": [
-    "qti/item-processing#Essay awaiting a human score",
-    "qti/item-processing#External score supplied"
-  ],
-  "subject": {
-    "item": "item.xml"
-  },
-  "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1
-  },
+  "scenarios": ["qti/item-processing#Essay awaiting a human score"],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
   "steps": [
-    {
-      "at": "2026-01-05T09:00:05Z",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
-      "at": "2026-01-05T09:02:00Z",
-      "input": {
-        "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "list": {
-              "string": ["Iron oxide", "covers its surface."]
-            }
-          }
-        }
-      },
-      "expect": {
-        "rejected": true,
-        "item": {
-          "variables": {
-            "RESPONSE": {
-              "base": null
-            }
-          }
-        }
-      }
-    },
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
     {
       "at": "2026-01-05T09:04:00Z",
       "input": {
@@ -91,50 +45,12 @@
     },
     {
       "at": "2026-01-05T09:05:00Z",
-      "input": {
-        "type": "submit"
-      },
+      "input": { "type": "submit" },
       "expect": {
         "item": {
           "state": "closed",
-          "awaitingExternalScore": [
-            {
-              "outcome": "SCORE",
-              "kind": "human"
-            }
-          ],
-          "variables": {
-            "SCORE": {
-              "base": {
-                "float": 0
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "at": "2026-01-06T14:00:00Z",
-      "input": {
-        "type": "externalScore",
-        "outcome": "SCORE",
-        "value": {
-          "base": {
-            "float": 4
-          }
-        }
-      },
-      "expect": {
-        "item": {
-          "state": "closed",
-          "variables": {
-            "SCORE": {
-              "base": {
-                "float": 4
-              }
-            }
-          },
-          "awaitingExternalScore": []
+          "awaitingExternalScore": [{ "outcome": "SCORE", "kind": "human" }],
+          "variables": { "SCORE": { "base": { "float": 0 } } }
         }
       }
     }

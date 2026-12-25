@@ -558,9 +558,9 @@ fn a_run_of_outcome_processing_that_spends_its_work_sets_nothing() {
              <qti-base-value base-type="float">1</qti-base-value>
            </qti-set-outcome-value>
            <qti-set-outcome-value identifier="SCORE">
-             <qti-repeat number-repeats="65536">
+             <qti-integer-to-float><qti-container-size><qti-repeat number-repeats="65536">
                <qti-pattern-match pattern="(a{{1,999}})*b"><qti-base-value base-type="string">{long}</qti-base-value></qti-pattern-match>
-             </qti-repeat>
+             </qti-repeat></qti-container-size></qti-integer-to-float>
            </qti-set-outcome-value>"#
     ));
     let mut session = TestSession::new(&content, at(0), 7);

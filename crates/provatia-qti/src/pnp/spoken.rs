@@ -1,13 +1,12 @@
 //! The support `spoken`: how content is spoken.
 
-use super::support::{AccessMode, read_access_modes, write_access_modes};
+use super::support::AccessMode;
 use super::vocabulary::{Extensible, LinkIndication, ReadingType, RestrictionType, TypingEcho};
-use super::{defaulted, pnp_local, unordered, write_defaulted, write_value};
+use super::{choice, unordered};
 use crate::diagnostics::excerpt;
-use crate::element::read::{self, Attributes, Children, Read, Reporter};
-use crate::element::write::{WriteXml, Writer, WrittenAttributes};
+use crate::element::read::{Children, Read, Reporter};
+use crate::element::{ChildField, element};
 use crate::simple_types::Lexical;
-use crate::xml::Element;
 
 /// `spoken`: how content is spoken.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -21,71 +20,7 @@ pub struct Spoken {
     pub settings: Vec<SpokenSetting>,
 }
 
-impl Spoken {
-    pub(super) fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        Attributes::new(element).finish(reporter);
-        let mut children = Children::new(reporter, element);
-        let replaces = read_access_modes(reporter, element, &mut children);
-        let settings = unordered(
-            reporter,
-            element,
-            children,
-            &["restriction-type"],
-            &["reading-type", "link-indication", "typing-echo"],
-            |reporter, child| {
-                Some(match pnp_local(&child.name)? {
-                    "reading-type" => defaulted(reporter, child).map(SpokenSetting::ReadingType),
-                    "restriction-type" => {
-                        defaulted(reporter, child).map(SpokenSetting::RestrictionType)
-                    }
-                    "speech-rate" => defaulted(reporter, child).map(SpokenSetting::SpeechRate),
-                    "pitch" => defaulted(reporter, child).map(SpokenSetting::Pitch),
-                    "volume" => volume(reporter, child).map(SpokenSetting::Volume),
-                    "link-indication" => {
-                        read::simple_value(reporter, child).map(SpokenSetting::LinkIndication)
-                    }
-                    "typing-echo" => {
-                        read::simple_value(reporter, child).map(SpokenSetting::TypingEcho)
-                    }
-                    _ => return None,
-                })
-            },
-        );
-        Ok(Self {
-            replaces,
-            settings: settings?,
-        })
-    }
-}
-
-impl WriteXml for Spoken {
-    fn write(&self, writer: &mut Writer) {
-        writer.elements("spoken", WrittenAttributes::new(), |writer| {
-            write_access_modes(writer, &self.replaces);
-            for setting in &self.settings {
-                match setting {
-                    SpokenSetting::ReadingType(reading) => {
-                        write_defaulted(writer, "reading-type", reading.as_ref());
-                    }
-                    SpokenSetting::RestrictionType(restriction) => {
-                        write_defaulted(writer, "restriction-type", restriction.as_ref());
-                    }
-                    SpokenSetting::SpeechRate(rate) => {
-                        write_defaulted(writer, "speech-rate", rate.as_ref());
-                    }
-                    SpokenSetting::Pitch(pitch) => write_defaulted(writer, "pitch", pitch.as_ref()),
-                    SpokenSetting::Volume(volume) => {
-                        write_defaulted(writer, "volume", volume.as_ref());
-                    }
-                    SpokenSetting::LinkIndication(link) => {
-                        write_value(writer, "link-indication", link);
-                    }
-                    SpokenSetting::TypingEcho(echo) => write_value(writer, "typing-echo", echo),
-                }
-            }
-        });
-    }
-}
+element!(Spoken = "spoken" [] { replaces, settings });
 
 /// A setting of `spoken`. A setting whose element the profile gives a
 /// default holds `None` when its element is empty, which stands for the
@@ -110,21 +45,44 @@ pub enum SpokenSetting {
     TypingEcho(TypingEcho),
 }
 
-/// Reads `volume`, whose type admits numbers no greater than 1.
-fn volume(reporter: &mut Reporter, element: &Element) -> Read<Option<Lexical<f64>>> {
-    let volume: Option<Lexical<f64>> = defaulted(reporter, element)?;
-    // XML Schema orders NaN with no other value, so NaN fails the bound too.
-    if let Some(volume) = &volume
-        && (volume.value().is_nan() || *volume.value() > 1.0)
-    {
-        return reporter.reject(
-            element.position,
-            format!(
-                "{} is \"{}\"; expected a number no greater than 1",
-                element.qualified,
-                excerpt(&volume.to_string())
-            ),
-        );
+choice!(SpokenSetting {
+    ReadingType(reading) = "reading-type",
+    RestrictionType(restriction) = "restriction-type",
+    SpeechRate(rate) = "speech-rate",
+    Pitch(pitch) = "pitch",
+    Volume(volume) = "volume",
+    LinkIndication(link) = "link-indication",
+    TypingEcho(echo) = "typing-echo",
+});
+
+impl ChildField for Vec<SpokenSetting> {
+    fn read_from(reporter: &mut Reporter, children: &mut Children<'_>) -> Read<Self> {
+        let repeatable = &["restriction-type"];
+        let required = &["reading-type", "link-indication", "typing-echo"];
+        unordered(
+            reporter,
+            children,
+            repeatable,
+            required,
+            |reporter, child| {
+                let read = SpokenSetting::read(reporter, child)?;
+                // The type of `volume` admits numbers no greater than 1. XML
+                // Schema orders NaN with no other value, so NaN fails the bound
+                // too.
+                if let Ok(SpokenSetting::Volume(Some(volume))) = &read
+                    && (volume.value().is_nan() || *volume.value() > 1.0)
+                {
+                    return Some(reporter.reject(
+                        child.position,
+                        format!(
+                            "{} is \"{}\"; expected a number no greater than 1",
+                            child.qualified,
+                            excerpt(&volume.to_string())
+                        ),
+                    ));
+                }
+                Some(read)
+            },
+        )
     }
-    Ok(volume)
 }

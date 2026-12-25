@@ -154,19 +154,17 @@ function regionsOf(
   rendering: ItemRendering,
   key: ItemKey | undefined,
 ): ShownRegion[] {
-  const shown: [HighlightRegion, HTMLElement | undefined][] = [
+  const shown: [HighlightRegion, ShadowRoot | undefined][] = [
     ...rendering.stimuli.map(
-      ({ region }, index): [HighlightRegion, HTMLElement] => [
+      ({ root }, index): [HighlightRegion, ShadowRoot] => [
         { kind: "stimulus", identifier: item.stimuli[index]?.identifier ?? "" },
-        region,
+        root,
       ],
     ),
-    [{ kind: "item", identifier: key ?? "" }, rendering.body],
+    [{ kind: "item", identifier: key ?? "" }, rendering.body?.root],
   ];
-  return shown.flatMap(([region, element]) =>
-    element?.shadowRoot == null || region.identifier === ""
-      ? []
-      : [{ region, root: element.shadowRoot }],
+  return shown.flatMap(([region, root]) =>
+    root === undefined || region.identifier === "" ? [] : [{ region, root }],
   );
 }
 

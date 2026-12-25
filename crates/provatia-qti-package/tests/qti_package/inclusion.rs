@@ -80,10 +80,60 @@ fn a_text_inclusion_is_replaced_by_the_text_of_its_file() {
     );
 }
 
+/// qti/content-packages#Files that begin with a byte order mark
+#[test]
+fn a_byte_order_mark_is_no_part_of_a_document_or_of_a_text_it_includes() {
+    let body = r#"    <p><xi:include href="name.txt" parse="text"/></p>"#;
+    let marked = |text: &str| format!("\u{feff}{text}");
+    let package = support::read(&[
+        ("imsmanifest.xml", &marked(&manifest(&["name.txt"], &[]))),
+        ("item.xml", &marked(&support::item("rtest01", "", body, ""))),
+        ("name.txt", &marked("Ada Lovelace")),
+    ]);
+    assert_eq!(
+        package.item("item.xml"),
+        Some(item("    <p>Ada Lovelace</p>"))
+    );
+}
+
+/// qti/content-packages#Document in another encoding
+#[test]
+fn a_file_that_is_not_utf_8_is_rejected() {
+    let body = r#"    <p><xi:include href="name.txt" parse="text"/></p>"#;
+    let files = [
+        ("imsmanifest.xml", manifest(&["name.txt"], &[])),
+        ("item.xml", support::item("rtest01", "", body, "")),
+        ("name.txt", "Ada Lovelace".to_owned()),
+    ];
+    for (encoded, _) in &files {
+        let files: Vec<(String, Vec<u8>)> = files
+            .iter()
+            .map(|(path, text)| {
+                let bytes = if path == encoded {
+                    "\u{feff}"
+                        .encode_utf16()
+                        .chain(text.encode_utf16())
+                        .flat_map(u16::to_le_bytes)
+                        .collect()
+                } else {
+                    text.clone().into_bytes()
+                };
+                ((*path).to_owned(), bytes)
+            })
+            .collect();
+        assert_eq!(
+            support::rejections(&support::archive(&files), Limits::default()),
+            [format!("{encoded}: the file is not UTF-8")]
+        );
+    }
+}
+
 /// qti/content-packages#Fallback content
 #[test]
 fn an_inclusion_of_an_absent_file_is_replaced_by_its_fallback() {
-    let body = r#"    <xi:include href="missing.xml"><xi:fallback><p>No passage</p></xi:fallback></xi:include>"#;
+    // An element of another namespace is passed over (XInclude 1.0, section
+    // 3.1).
+    let body = r#"    <xi:include href="missing.xml"><p>Mars</p><xi:fallback><p>No passage</p></xi:fallback></xi:include>"#;
     let package = support::read(&[
         ("imsmanifest.xml", &manifest(&[], &[])),
         ("item.xml", &support::item("rtest01", "", body, "")),
@@ -291,11 +341,8 @@ fn a_package_is_written_with_its_inclusions_and_fragments_as_read() {
         ("item.xml", &item),
         ("rtest01-fragment.xml", &fragment),
     ]);
-    let written = Package::read(
-        &package.write().expect("the package is written"),
-        Limits::default(),
-    )
-    .expect("the written package reads");
+    let written =
+        Package::read(&package.write(), Limits::default()).expect("the written package reads");
     assert_eq!(
         written.file("item.xml").map(PackagedFile::bytes),
         Some(Bytes::from(item)),
@@ -376,22 +423,26 @@ fn inclusions_that_expand_a_document_beyond_the_limit_on_one_file_are_rejected()
         .map(|_| r#"    <xi:include href="passage.xml"/>"#)
         .collect::<Vec<_>>()
         .join("\n");
-    let limits = Limits {
-        file_bytes: 1_000,
+    let manifest = manifest(&[], &["passage.xml"]);
+    let item = support::item("rtest01", "", &body, "");
+    let files = [
+        ("imsmanifest.xml", manifest.as_str()),
+        ("item.xml", &item),
+        ("passage.xml", &fragment),
+    ];
+    let included = 4 * u64::try_from(fragment.len()).expect("a length fits in 64 bits");
+    let limits = |file_bytes| Limits {
+        file_bytes,
         ..Limits::default()
     };
+    Package::read(&support::text_archive(&files), limits(included))
+        .expect("the document is within the limit");
     assert_eq!(
-        rejections(
-            &[
-                ("imsmanifest.xml", &manifest(&[], &["passage.xml"])),
-                ("item.xml", &support::item("rtest01", "", &body, "")),
-                ("passage.xml", &fragment),
-            ],
-            limits
-        ),
-        [
-            "item.xml: 8:5: the inclusions expand the document beyond the limit of 1000 bytes for one file"
-        ]
+        rejections(&files, limits(included - 1)),
+        [format!(
+            "item.xml: 9:5: the inclusions expand the document beyond the limit of {} bytes for one file",
+            included - 1
+        )]
     );
 }
 
@@ -801,31 +852,53 @@ fn a_fallback_not_taken_refers_to_nothing() {
 }
 
 #[test]
-fn inclusions_that_nest_a_document_too_deep_are_rejected() {
-    let nested = |inner: &str| format!("{}{inner}{}", "<div>".repeat(50), "</div>".repeat(50));
+fn inclusions_nest_a_document_to_the_limit_and_no_deeper() {
+    let nested = |depth: usize, inner: &str| {
+        format!("{}{inner}{}", "<div>".repeat(depth), "</div>".repeat(depth))
+    };
     let outer = format!(
         r#"<div {QTI} xmlns:xi="http://www.w3.org/2001/XInclude">{}</div>"#,
-        nested(r#"<xi:include href="inner.xml"/>"#)
+        nested(50, r#"<xi:include href="inner.xml"/>"#)
     );
-    let inner = format!("<div {QTI}>{}</div>", nested(""));
-    let body = r#"    <xi:include href="outer.xml"/>"#;
-    assert_eq!(
-        rejections(
-            &[
-                (
-                    "imsmanifest.xml",
-                    &manifest(&[], &["outer.xml", "inner.xml"])
-                ),
-                ("item.xml", &support::item("rtest01", "", body, "")),
-                ("outer.xml", &outer),
-                ("inner.xml", &inner),
-            ],
-            Limits::default()
+    let manifest = manifest(&[], &["outer.xml", "inner.xml"]);
+    let item = support::item("rtest01", "", r#"    <xi:include href="outer.xml"/>"#, "");
+    // The item, its body, and the roots of both fragments are 4 elements of
+    // the 100.
+    for (depth, expected) in [
+        (46, None),
+        (
+            47,
+            Some(
+                "item.xml: 6:5: the inclusions nest the document's elements or one another deeper than 100",
+            ),
         ),
-        [
-            "item.xml: 6:5: the inclusions nest the document's elements or one another deeper than 100"
-        ]
-    );
+    ] {
+        let inner = format!("<div {QTI}>{}</div>", nested(depth, ""));
+        let files = [
+            ("imsmanifest.xml", manifest.as_str()),
+            ("item.xml", &item),
+            ("outer.xml", &outer),
+            ("inner.xml", &inner),
+        ];
+        let read = Package::read(&support::text_archive(&files), Limits::default());
+        let rejection = read.err().map(|error| error.to_string());
+        assert_eq!(rejection.as_deref(), expected, "{depth}");
+    }
+}
+
+#[test]
+fn inclusions_beside_one_another_do_not_nest() {
+    let body = r#"    <xi:include href="passage.xml"/>
+    <xi:include href="missing.xml"><xi:fallback><p>No passage</p></xi:fallback></xi:include>
+"#;
+    support::read(&[
+        ("imsmanifest.xml", &manifest(&[], &["passage.xml"])),
+        (
+            "item.xml",
+            &support::item("rtest01", "", &body.repeat(101), ""),
+        ),
+        ("passage.xml", &format!("<p {QTI}>Mars</p>")),
+    ]);
 }
 
 /// The package path `name` denotes.
@@ -836,6 +909,7 @@ fn path(name: &str) -> PackagePath {
 #[test]
 fn the_files_a_document_includes_are_found_before_they_are_read_and_then_included() {
     let body = r#"    <xi:include href="../fragments/moons.xml"/>
+    <p><a href="../fragments/linked.xml">Moons</a></p>
     <xi:include href="../fragments/absent.xml"><xi:fallback><p>No passage</p></xi:fallback></xi:include>"#;
     let item = support::item("mars", "", body, "");
     let moons = format!(

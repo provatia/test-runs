@@ -8,7 +8,7 @@ use axum::extract::{Path, State};
 use provatia_api::member;
 use utoipa::ToSchema;
 
-use super::changes::{Change, ItemPath, SavedResponses, path_item_key, record};
+use super::changes::{Change, ItemPath, SavedResponses, record};
 use super::rejections::{Input, input_rejected};
 
 use crate::api::body::Members;
@@ -95,13 +95,7 @@ pub(crate) async fn comment(
     path: Result<Path<ItemPath>, PathRejection>,
     body: Result<Members, ApiError>,
 ) -> Result<Json<SavedResponses>, ApiError> {
-    let Path(ItemPath {
-        attempt,
-        item_key: item,
-    }) = path?;
-    let verified = candidate.verify(&cache).await?;
-    let id = verified.attempt(&attempt)?;
-    let item = path_item_key(&item)?;
+    let (opening, id, item) = ItemPath::verify(path, &candidate, &cache).await?;
     let request = SaveComment::read(body)?;
     let change = Change {
         save: &request.save,
@@ -111,7 +105,7 @@ pub(crate) async fn comment(
     let (saved, _) = record(
         &candidate,
         &cache,
-        (verified.opening, id),
+        (opening, id),
         item,
         change,
         |attempt, item, at| {

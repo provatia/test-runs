@@ -51,6 +51,7 @@ A candidate changes their time or their outcomes from the device the attempt run
 | Whoever knows the issuer of a learning platform registered with the LTI tool fills the tool's database with logins that name long storage frames, 6.9 GB for each learning platform | `specs/lti/messages` "Name of a storage frame" |
 | A candidate session token reaches another attempt | `specs/kernel/access` "Candidate session tokens" |
 | A learner reads the titles of the tests, or opens a delivery that shows the correct responses, in the picker of the LTI tool | `specs/lti/deep-linking` "Deep linking request of a learner" |
+| Whoever takes a shared computer after a learner opens the learner's answers, or starts an attempt in their name, by the page of the LTI tool that asked them | `specs/lti/launches` "Life of the choice of a further attempt" |
 | A candidate session token reaches a management endpoint | `specs/kernel/access` "Candidate session tokens" |
 | A candidate session token taken from a device stays usable after the examination day | `specs/kernel/access` "Candidate session token lifetime" |
 | A candidate session token copied to a second browser continues the attempt beside the browser a client admitted | `specs/kernel/attempts` "Issuing candidate session tokens" |
@@ -84,6 +85,7 @@ One tenant reads, changes, or learns of another tenant's data, or a credential a
 | The role that reads the tenant directory reads tenant data | `specs/kernel/access` "Tenant isolation" |
 | A worker processing one tenant's deadline reads another tenant's rows | `specs/kernel/access` "Tenant isolation" |
 | A tenant's data is stored on a database other than the one named for it | `specs/kernel/access` "Tenant placement" |
+| A teacher or a learner of a learning platform opens an examination of the organisation, whose tenant the LTI tool holds an API credential of | `specs/kernel/access` "One client that starts attempts" and `specs/lti/registrations` "Scopes of a registration's API credential" |
 | An API credential performs an operation its scopes do not authorise | `specs/kernel/access` "Scopes" |
 | A revoked API credential keeps authenticating | `specs/kernel/access` "Revoked and expired API credentials" |
 | An API credential keeps authenticating after its expiry time | `specs/kernel/access` "Revoked and expired API credentials" |

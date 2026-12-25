@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="constraint-validation-strings-item" title="Autumn, years, and numbers" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="REASONS" cardinality="multiple" base-type="string"/>
+  <qti-response-declaration identifier="WHY" cardinality="single" base-type="string"/>
+  <qti-response-declaration identifier="LAUNCHES" cardinality="multiple" base-type="string"/>
+  <qti-response-declaration identifier="YEAR" cardinality="single" base-type="string"/>
+  <qti-response-declaration identifier="PRICE" cardinality="single" base-type="float"/>
+  <qti-response-declaration identifier="PRICE_TEXT" cardinality="single" base-type="string"/>
+  <qti-response-declaration identifier="HEIGHT" cardinality="single" base-type="integer"/>
+  <qti-response-declaration identifier="NAME" cardinality="single" base-type="string"/>
+  <qti-item-body>
+    <qti-extended-text-interaction response-identifier="REASONS" min-strings="2" max-strings="3">
+      <qti-prompt>Give two reasons why leaves change colour in autumn.</qti-prompt>
+    </qti-extended-text-interaction>
+    <qti-extended-text-interaction response-identifier="WHY" min-strings="1" expected-length="5" expected-lines="1">
+      <qti-prompt>Why do leaves change colour in autumn?</qti-prompt>
+    </qti-extended-text-interaction>
+    <qti-extended-text-interaction response-identifier="LAUNCHES" max-strings="2" pattern-mask="[0-9]{4}">
+      <qti-prompt>In which years were Voyager 1 and Voyager 2 launched? Give each year as four digits.</qti-prompt>
+    </qti-extended-text-interaction>
+    <p>The Berlin Wall fell in <qti-text-entry-interaction response-identifier="YEAR" pattern-mask="[0-9]{4}"/>.
+      The ticket costs <qti-text-entry-interaction response-identifier="PRICE" string-identifier="PRICE_TEXT" pattern-mask="[0-9]+\.[0-9]{2}"/> euros.
+      The mountain is <qti-text-entry-interaction response-identifier="HEIGHT" pattern-mask="[0-9],[0-9]{3}"/> metres high,
+      and its other name is <qti-text-entry-interaction response-identifier="NAME" pattern-mask="[A-Z][a-z]+"/>.</p>
+  </qti-item-body>
+</qti-assessment-item>

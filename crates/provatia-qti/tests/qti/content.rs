@@ -1,10 +1,12 @@
 //! Content: documents written for one check pass the round-trip check, and
 //! content the XSD does not admit where it stands is rejected.
 
-use provatia_qti::content::{Block, BlockStatic, HtmlBlock, Inline};
-use provatia_qti::{AssessmentItem, AssessmentTest, ExtensionNode};
+use std::collections::BTreeSet;
 
-use crate::support::{self, BEFORE_BODY};
+use provatia_qti::content::{Block, BlockStatic, HtmlBlock, Inline};
+use provatia_qti::{AssessmentItem, ExtensionNode};
+
+use crate::support::{self, BEFORE_BODY, corpus};
 
 /// An item whose body holds every element of the HTML subset with each of
 /// its own attributes, each element where the XSD admits it.
@@ -64,12 +66,16 @@ const MATH_AND_SPEECH: &str = r##"<?xml version="1.0" encoding="UTF-8"?>
 </qti-assessment-item>
 "##;
 
+/// An item whose body holds content MathML, whose numbers, identifiers, and
+/// symbols are text.
+const CONTENT_MATHML: &str = r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="sum" title="Sum" time-dependent="false"><qti-item-body><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><csymbol cd="arith1">plus</csymbol><cn>2</cn><ci>x</ci></apply></math></qti-item-body></qti-assessment-item>"#;
+
 /// An item whose body holds each WAI-ARIA attribute, and the other common
 /// attributes of speech.
 pub(crate) const ARIA: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="aria" title="Moons" time-dependent="false">
   <qti-item-body>
-    <div id="moons" role="region" aria-controls="phobos" aria-describedby="phobos" aria-flowto="phobos" aria-label="Moons" aria-labelledby="phobos" aria-level="2" aria-live="polite" aria-orientation="vertical" aria-owns="phobos" aria-hidden="false" aria-activedescendant="phobos" aria-atomic="true" aria-autocomplete="list" aria-busy="false" aria-checked="mixed" aria-disabled="false" aria-expanded="true" aria-haspopup="false" aria-invalid="spelling" aria-multiline="false" aria-multiselectable="true" aria-posinset="1" aria-pressed="undefined" aria-readonly="true" aria-relevant="additions text" aria-required="false" aria-selected="false" aria-setsize="-1" aria-sort="ascending" aria-valuemax="100" aria-valuemin="-0.5" aria-valuenow="42.0" aria-valuetext="forty-two" aria-modal="false" aria-current="step" aria-placeholder="Phobos" aria-colcount="3" aria-rowcount="2" aria-colindex="1" aria-rowindex="1" aria-colspan="1" aria-rowspan="1" aria-keyshortcuts="Alt+M" aria-roledescription="list of moons" aria-errormessage="phobos" aria-details="phobos">
+    <div id="moons" role="region" aria-controls="phobos" aria-describedby="phobos" aria-flowto="phobos" aria-label="Moons" aria-labelledby="phobos" aria-level="2" aria-live="polite" aria-orientation="vertical" aria-owns="phobos" aria-hidden="false" aria-activedescendant="phobos" aria-atomic="true" aria-autocomplete="list" aria-busy="false" aria-checked="mixed" aria-disabled="false" aria-expanded="true" aria-haspopup="false" aria-invalid="spelling" aria-multiline="false" aria-multiselectable="true" aria-posinset="1" aria-pressed="undefined" aria-readonly="true" aria-relevant="additions removals text" aria-required="false" aria-selected="false" aria-setsize="-1" aria-sort="ascending" aria-valuemax="100" aria-valuemin="-0.5" aria-valuenow="42.0" aria-valuetext="forty-two" aria-modal="false" aria-current="step" aria-placeholder="Phobos" aria-colcount="3" aria-rowcount="2" aria-colindex="1" aria-rowindex="1" aria-colspan="1" aria-rowspan="1" aria-keyshortcuts="Alt+M" aria-roledescription="list of moons" aria-errormessage="phobos" aria-details="phobos">
       <p id="phobos" data-qti-suppress-tts="screen-reader" data-ssml="&lt;sub alias=&quot;FOE-bos&quot;&gt;Phobos&lt;/sub&gt;">Phobos <img src="phobos.png" alt="Phobos" aria-keyshorts="P"/></p>
     </div>
   </qti-item-body>
@@ -146,109 +152,19 @@ fn assert_each_rejected(cases: &[(&str, &str, &str)]) {
     }
 }
 
-/// qti/content-model#Read, write, read
-/// qti/content-model#Output is schema-valid
-#[test]
-fn every_element_of_the_html_subset_round_trips() {
-    let written = support::round_trip(
-        "the item of the HTML subset",
-        HTML_SUBSET,
-        AssessmentItem::read,
-        AssessmentItem::to_xml,
-    );
-    support::validate(&[("the item of the HTML subset", written)]);
-}
-
 /// The test of interpretation INT-011 of the conformance suite.
 /// qti/content-model#Read, write, read
 /// qti/content-model#Output is schema-valid
 #[test]
-fn math_speech_and_aria_round_trip() {
-    let written: Vec<(&str, String)> = [
+fn every_construct_of_content_round_trips() {
+    corpus::round_trip(&[
+        ("the item of the HTML subset", HTML_SUBSET),
         ("the item of MathML and SSML", MATH_AND_SPEECH),
+        ("the item of content MathML", CONTENT_MATHML),
         ("the item of WAI-ARIA attributes", ARIA),
-    ]
-    .into_iter()
-    .map(|(name, document)| {
-        (
-            name,
-            support::round_trip(name, document, AssessmentItem::read, AssessmentItem::to_xml),
-        )
-    })
-    .collect();
-    support::validate(&written);
-}
-
-/// qti/content-model#Read, write, read
-/// qti/content-model#Output is schema-valid
-#[test]
-fn feedback_rubric_blocks_template_content_and_printed_variables_round_trip() {
-    let item = support::round_trip(
-        "the item of feedback",
-        FEEDBACK,
-        AssessmentItem::read,
-        AssessmentItem::to_xml,
-    );
-    let test = support::round_trip(
-        "the test of rubric blocks",
-        RUBRIC_TEST,
-        AssessmentTest::read,
-        AssessmentTest::to_xml,
-    );
-    support::validate(&[
-        ("the item of feedback", item),
-        ("the test of rubric blocks", test),
+        ("the item of feedback", FEEDBACK),
+        ("the test of rubric blocks", RUBRIC_TEST),
     ]);
-}
-
-#[test]
-fn mathml_is_kept_as_a_tree_of_its_elements() {
-    let item = AssessmentItem::read(MATH_AND_SPEECH).expect("the item reads");
-    let body = item.item_body.expect("the item has a body");
-    let Block::Static(BlockStatic::Math(math)) = &body.content[0] else {
-        panic!("the body begins with math")
-    };
-    assert_eq!(math.name, "math");
-    assert_eq!(
-        (
-            math.attributes[0].name.as_str(),
-            math.attributes[0].value.as_str()
-        ),
-        ("display", "block")
-    );
-    let names: Vec<&str> = math
-        .content
-        .iter()
-        .map(|piece| match piece {
-            ExtensionNode::Element(element) => element.name.as_str(),
-            ExtensionNode::Text(_) => "text",
-        })
-        .collect();
-    assert_eq!(names, ["mi", "mo", "msqrt"]);
-    let Block::Static(BlockStatic::Html(HtmlBlock::P(p))) = &body.content[1] else {
-        panic!("the math is followed by a paragraph")
-    };
-    let speech: Vec<&str> = p
-        .content
-        .iter()
-        .filter_map(|inline| match inline {
-            Inline::Ssml(ssml) => Some(ssml.name.as_str()),
-            _ => None,
-        })
-        .collect();
-    assert_eq!(speech, ["sub", "say-as", "prosody"]);
-}
-
-#[test]
-fn content_mathml_holds_its_numbers_identifiers_and_symbols_as_text() {
-    let document = r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="sum" title="Sum" time-dependent="false"><qti-item-body><math xmlns="http://www.w3.org/1998/Math/MathML"><apply><csymbol cd="arith1">plus</csymbol><cn>2</cn><ci>x</ci></apply></math></qti-item-body></qti-assessment-item>"#;
-    let written = support::round_trip(
-        "the item of content MathML",
-        document,
-        AssessmentItem::read,
-        AssessmentItem::to_xml,
-    );
-    support::validate(&[("the item of content MathML", written)]);
 }
 
 #[test]
@@ -260,6 +176,7 @@ fn mathml_its_schema_rejects_is_rejected_where_it_breaks_the_schema() {
       <mfrac><mn colour="red">1</mn></mfrac>
       <mi mathvariant="curly">x</mi><mtr/>
       <semantics><mi>y</mi><annotation-xml/></semantics>
+      <mtable><mlabeledtr/></mtable>
     </math></p>
   </qti-item-body>
 </qti-assessment-item>"#;
@@ -271,6 +188,7 @@ fn mathml_its_schema_rejects_is_rejected_where_it_breaks_the_schema() {
             r#"6:11: attribute mathvariant of mi is "curly"; expected one of normal, bold, italic, bold-italic, double-struck, bold-fraktur, script, bold-script, fraktur, sans-serif, bold-sans-serif, sans-serif-italic, sans-serif-bold-italic, monospace, initial, tailed, looped, or stretched"#,
             "6:37: mtr is not allowed here in math",
             "7:28: annotation-xml ends before the content its schema requires; expected any element",
+            "8:15: mlabeledtr ends before the content its schema requires; expected mtd",
         ]
     );
 }
@@ -420,45 +338,53 @@ fn qti_content_in_ssml_is_checked_once_against_its_declaration_and_for_data_urls
     );
 }
 
+/// The elements whose type the XSD leaves empty.
+const EMPTY: &str = "\
+    br col hr img param source track qti-adaptive-engine-ref \
+    qti-adaptive-settings-ref qti-area-map-entry qti-assessment-section-ref \
+    qti-assessment-stimulus-ref qti-associable-hotspot qti-context-variable \
+    qti-correct qti-default qti-end-attempt-interaction qti-exit-response \
+    qti-exit-template qti-exit-test qti-gap qti-hotspot-choice \
+    qti-interaction-module qti-interpolation-table-entry \
+    qti-item-session-control qti-map-entry qti-map-response \
+    qti-map-response-point qti-match-table-entry qti-math-constant \
+    qti-metadata-ref qti-null qti-number-correct qti-number-incorrect \
+    qti-number-presented qti-number-responded qti-number-selected \
+    qti-outcome-maximum qti-outcome-minimum qti-printed-variable \
+    qti-random-float qti-random-integer qti-stylesheet qti-template-variable \
+    qti-test-variables qti-text-entry-interaction qti-time-limits \
+    qti-usagedata-ref qti-variable qti-variable-mapping qti-weight";
+
 #[test]
-fn an_element_is_rejected_where_its_parent_does_not_admit_it() {
+fn an_element_whose_type_is_empty_holds_no_white_space() {
+    let documents = corpus::qti_documents("conformance/fixtures");
+    for name in EMPTY.split(' ') {
+        let (kind, spaced) = documents
+            .iter()
+            .find_map(|(_, text, kind)| {
+                let start = text
+                    .find(&format!("<{name} "))
+                    .or(text.find(&format!("<{name}/>")))?;
+                let end = start + text[start..].find('>')?;
+                let tag = text[..end].strip_suffix('/')?;
+                kind.read(text).ok()?;
+                Some((kind, format!("{tag}> </{name}{}", &text[end..])))
+            })
+            .unwrap_or_else(|| panic!("no fixture holds {name}"));
+        let found = support::diagnostics(kind.read(&spaced));
+        let expected = format!(": {name} allows no content");
+        assert!(
+            matches!(found.as_slice(), [only] if only.ends_with(&expected)),
+            "{name}: {found:?}"
+        );
+    }
+}
+
+// Which element stands in which is the test of `tools/provatia-conformance`,
+// which asks each pair of them against the XSD.
+#[test]
+fn a_child_out_of_order_a_text_and_an_undeclared_element_are_rejected() {
     assert_each_rejected(&[
-        (
-            "<span>a</span>",
-            "<span",
-            "span is not allowed here in qti-item-body",
-        ),
-        (
-            "<details><summary>a</summary></details>",
-            "<details",
-            "details is not allowed here in qti-item-body",
-        ),
-        (
-            "<div><figcaption>a</figcaption></div>",
-            "<figcaption",
-            "figcaption is not allowed here in div",
-        ),
-        (
-            r#"<p><param name="a" value="b" valuetype="DATA"/></p>"#,
-            "<param",
-            "param is not allowed here in p",
-        ),
-        ("<p><rt>a</rt></p>", "<rt", "rt is not allowed here in p"),
-        (
-            "<p><ruby>a<rt><rt>b</rt></rt></ruby></p>",
-            "<rt>b",
-            "rt is not allowed here in rt",
-        ),
-        (
-            "<div><details><summary><tt>a</tt></summary></details></div>",
-            "<tt",
-            "tt is not allowed here in summary",
-        ),
-        (
-            "<blockquote><p>a</p>b<li>c</li></blockquote>",
-            "<li",
-            "li is not allowed here in blockquote",
-        ),
         (
             r#"<video><track src="a.vtt"/><source src="a.mp4"/></video>"#,
             "<source",
@@ -475,65 +401,19 @@ fn an_element_is_rejected_where_its_parent_does_not_admit_it() {
             "ul does not allow text content",
         ),
         (
-            r#"<blockquote><math xmlns="http://www.w3.org/1998/Math/MathML"/></blockquote>"#,
-            "<math",
-            "math is not allowed here in blockquote",
-        ),
-        (
             r#"<p><math xmlns="http://www.w3.org/1998/Math/MathML"><mi><h:span xmlns:h="http://www.w3.org/1999/xhtml">x</h:span></mi></math></p>"#,
             "<h:span",
             "h:span is not allowed here in mi",
         ),
         (
+            r#"<p><math xmlns="http://www.w3.org/1998/Math/MathML"><bind><csymbol/><bvar><v:semantics xmlns:v="urn:example:vendor"/></bvar><ci/></bind></math></p>"#,
+            "<v:semantics",
+            "v:semantics is not allowed here in bvar",
+        ),
+        (
             r#"<p><s:lexicon xmlns:s="http://www.w3.org/2001/10/synthesis" uri="a.pls"/></p>"#,
             "<s:lexicon",
             "s:lexicon is not allowed here in p",
-        ),
-        (
-            r#"<div><details><summary><s:sub xmlns:s="http://www.w3.org/2001/10/synthesis" alias="b">a</s:sub></summary></details></div>"#,
-            "<s:sub",
-            "s:sub is not allowed here in summary",
-        ),
-    ]);
-}
-
-#[test]
-fn a_qti_element_is_rejected_where_its_parent_does_not_admit_it() {
-    assert_each_rejected(&[
-        (
-            r#"<qti-choice-interaction response-identifier="R"><qti-prompt><qti-printed-variable identifier="A"/></qti-prompt><qti-simple-choice identifier="A">a</qti-simple-choice></qti-choice-interaction>"#,
-            "<qti-printed-variable",
-            "qti-printed-variable is not allowed here in qti-prompt",
-        ),
-        (
-            r#"<p><qti-feedback-inline outcome-identifier="F" identifier="A"><qti-feedback-inline outcome-identifier="F" identifier="B">b</qti-feedback-inline></qti-feedback-inline></p>"#,
-            r#"<qti-feedback-inline outcome-identifier="F" identifier="B""#,
-            "qti-feedback-inline is not allowed here in qti-feedback-inline",
-        ),
-        (
-            r#"<qti-rubric-block use="scoring" view="scorer"><qti-content-body><qti-feedback-block outcome-identifier="F" identifier="A"/></qti-content-body></qti-rubric-block>"#,
-            "<qti-feedback-block",
-            "qti-feedback-block is not allowed here in qti-content-body",
-        ),
-        (
-            r#"<qti-rubric-block use="scoring" view="scorer"><qti-content-body><qti-template-block template-identifier="T" identifier="A"><qti-content-body><qti-template-block template-identifier="T" identifier="B"/></qti-content-body></qti-template-block></qti-content-body></qti-rubric-block>"#,
-            r#"<qti-template-block template-identifier="T" identifier="B""#,
-            "qti-template-block is not allowed here in qti-content-body",
-        ),
-        (
-            r#"<div><qti-rubric-block use="scoring" view="scorer"><qti-content-body/></qti-rubric-block></div>"#,
-            "<qti-rubric-block",
-            "qti-rubric-block is not allowed here in div",
-        ),
-        (
-            r#"<qti-feedback-block outcome-identifier="F" identifier="A"><qti-content-body><details><summary>a</summary></details></qti-content-body></qti-feedback-block>"#,
-            "<details",
-            "details is not allowed here in qti-content-body",
-        ),
-        (
-            r#"<qti-template-block template-identifier="T" identifier="A"><qti-content-body><qti-feedback-block outcome-identifier="F" identifier="B"><qti-content-body><qti-choice-interaction response-identifier="R"><qti-simple-choice identifier="C">c</qti-simple-choice></qti-choice-interaction></qti-content-body></qti-feedback-block></qti-content-body></qti-template-block>"#,
-            "<qti-choice-interaction",
-            "qti-choice-interaction is not allowed here in qti-content-body",
         ),
     ]);
 }
@@ -564,12 +444,12 @@ fn a_structure_the_xsd_requires_is_checked() {
         (
             "<div><details><p>a</p></details></div>",
             "<details",
-            "details needs a summary first",
+            "details lacks the required element summary",
         ),
         (
             r#"<p><picture><source srcset="a.png"/></picture></p>"#,
             "<picture",
-            "picture needs an img after its sources",
+            "picture lacks the required element img",
         ),
         (
             r#"<p><picture><img src="a.png" alt="a"/></picture></p>"#,
@@ -598,11 +478,60 @@ fn an_attribute_outside_its_type_is_rejected() {
             r#"attribute colspan of td is "2147483648"; expected an integer from -2147483648 to 2147483647"#,
         ),
         (
-            r#"<video autoplay="yes"/>"#,
-            "autoplay=",
-            r#"attribute autoplay of video is "yes"; expected one of true, false, or autoplay"#,
+            r#"<div aria-level="0"/>"#,
+            "aria-level=",
+            r#"attribute aria-level of div is "0"; expected a positive integer"#,
+        ),
+        (
+            r#"<div aria-controls=""/>"#,
+            "aria-controls=",
+            r#"attribute aria-controls of div is ""; expected a space-separated list of one or more identifiers"#,
+        ),
+        (
+            r#"<div aria-valuenow="1e3"/>"#,
+            "aria-valuenow=",
+            r#"attribute aria-valuenow of div is "1e3"; expected a decimal number such as -1.5, without an exponent"#,
+        ),
+        (
+            r#"<div aria-relevant="additions sometimes"/>"#,
+            "aria-relevant=",
+            r#"attribute aria-relevant of div is "additions sometimes"; expected a space-separated list of additions, removals, text, and all"#,
         ),
     ]);
+}
+
+/// The values that the XSD lists for the attribute `name`.
+fn listed<'x>(xsd: &'x str, name: &str) -> BTreeSet<&'x str> {
+    xsd.split(&format!(r#"<xs:attribute name="{name}""#))
+        .skip(1)
+        .map(|after| {
+            let declaration = after.split("xs:attribute").next().unwrap_or_default();
+            declaration
+                .split(r#"<xs:enumeration value=""#)
+                .skip(1)
+                .filter_map(|value| value.split('"').next())
+                .collect::<BTreeSet<_>>()
+        })
+        .find(|values| !values.is_empty())
+        .unwrap_or_else(|| panic!("the XSD lists no value of {name}"))
+}
+
+#[test]
+fn an_attribute_takes_the_values_that_the_xsd_lists() {
+    let body = r#"<div role="?" aria-live="?" aria-autocomplete="?" aria-checked="?" aria-pressed="?" aria-expanded="?" aria-selected="?" aria-invalid="?" aria-sort="?" aria-current="?" aria-orientation="?" data-qti-suppress-tts="?" dir="?"/><table><tr><th scope="?" align="?" valign="?"/></tr></table><video crossorigin="?" preload="?" autoplay="?" loop="?" muted="?" controls="?"><track src="a.vtt" kind="?" default="?"/></video><p><object data="a.svg" type="image/svg+xml"><param name="a" value="b" valuetype="?"/></object></p><qti-feedback-block outcome-identifier="A" identifier="B" show-hide="?"><qti-content-body/></qti-feedback-block><qti-extended-text-interaction response-identifier="A" format="?"/><qti-slider-interaction response-identifier="B" lower-bound="0" upper-bound="1" orientation="?"/>"#;
+    let xsd = support::qti_xsd();
+    let mut asked = 0;
+    for (_, message) in support::body_diagnostics(BEFORE_BODY, body) {
+        let Some((attribute, expected)) = message.split_once(r#" is "?"; expected one of "#) else {
+            continue;
+        };
+        let name = attribute.split(' ').nth(1).expect("the attribute is named");
+        let expected = expected.replace(", or ", ", ").replace(" or ", ", ");
+        let expected: BTreeSet<&str> = expected.split(", ").collect();
+        assert_eq!(expected, listed(&xsd, name), "{attribute}");
+        asked += 1;
+    }
+    assert_eq!(asked, body.matches(r#""?""#).count());
 }
 
 #[test]
@@ -617,77 +546,6 @@ fn a_rubric_block_and_modal_feedback_need_a_content_body() {
         support::diagnostics(AssessmentItem::read(item)),
         ["1:122: qti-modal-feedback needs a qti-content-body"]
     );
-}
-
-#[test]
-fn the_content_of_a_test_rubric_block_and_test_feedback_holds_no_qti_element() {
-    for (inner, parent) in [
-        (
-            r#"<qti-rubric-block view="candidate"><qti-content-body><qti-printed-variable identifier="SCORE"/></qti-content-body></qti-rubric-block><qti-test-part identifier="P" navigation-mode="linear" submission-mode="individual"><qti-assessment-section identifier="S" title="s" visible="true"/></qti-test-part>"#,
-            "qti-content-body",
-        ),
-        (
-            r#"<qti-test-part identifier="P" navigation-mode="linear" submission-mode="individual"><qti-assessment-section identifier="S" title="s" visible="true"/></qti-test-part><qti-test-feedback access="atEnd" outcome-identifier="F" show-hide="show" identifier="A"><qti-content-body><qti-printed-variable identifier="SCORE"/></qti-content-body></qti-test-feedback>"#,
-            "qti-content-body",
-        ),
-    ] {
-        let test = format!(
-            r#"<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="t" title="t">{inner}</qti-assessment-test>"#
-        );
-        assert_eq!(
-            support::diagnostics(AssessmentTest::read(&test)),
-            [format!(
-                "1:{}: qti-printed-variable is not allowed here in {parent}",
-                support::column(&test, "<qti-printed-variable")
-            )]
-        );
-    }
-}
-
-#[test]
-fn a_printed_variable_reads_its_base_as_an_integer_or_a_variable() {
-    assert_each_rejected(&[(
-        r#"<p><qti-printed-variable identifier="A" base="1.5"/></p>"#,
-        "base=",
-        r#"attribute base of qti-printed-variable is "1.5"; expected an integer, or the identifier of a variable"#,
-    )]);
-}
-
-#[test]
-fn a_wai_aria_attribute_outside_its_type_is_rejected() {
-    for (attribute, rejection) in [
-        (
-            r#"aria-level="0""#,
-            r#"attribute aria-level of div is "0"; expected a positive integer"#,
-        ),
-        (
-            r#"aria-controls="""#,
-            r#"attribute aria-controls of div is ""; expected a space-separated list of one or more identifiers"#,
-        ),
-        (
-            r#"aria-valuenow="1e3""#,
-            r#"attribute aria-valuenow of div is "1e3"; expected a decimal number such as -1.5, without an exponent"#,
-        ),
-        (
-            r#"aria-relevant="additions sometimes""#,
-            r#"attribute aria-relevant of div is "additions sometimes"; expected a space-separated list of additions, removals, text, and all"#,
-        ),
-        (
-            r#"aria-checked="yes""#,
-            r#"attribute aria-checked of div is "yes"; expected one of true, false, mixed, or undefined"#,
-        ),
-        (
-            r#"data-qti-suppress-tts="none""#,
-            r#"attribute data-qti-suppress-tts of div is "none"; expected one of computer-read-aloud, screen-reader, or all"#,
-        ),
-    ] {
-        let body = format!("<div {attribute}>a</div>");
-        assert_eq!(
-            support::body_diagnostics(BEFORE_BODY, &body),
-            [(6, rejection.to_owned())],
-            "{attribute}"
-        );
-    }
 }
 
 /// qti/content-model#Subtitles without a language

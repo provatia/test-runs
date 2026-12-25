@@ -218,6 +218,7 @@ impl Storing {
                     new: NewVersion {
                         title: &document.title,
                         item: document.item.clone(),
+                        scorers: document.scorers.clone(),
                         document: text,
                         references: references(&read.package, &document.path),
                         imported: true,
@@ -269,6 +270,7 @@ impl Storing {
         package: &Package,
         stored: &BTreeMap<PackagePath, (Uuid, i32)>,
     ) -> Result<(), ApiError> {
+        let mut tests = Vec::new();
         let mut items = Vec::new();
         let mut documents = Vec::new();
         let mut adaptive = Vec::new();
@@ -276,6 +278,7 @@ impl Storing {
             let path = &packaged.source.path;
             let (id, version) = stored_version(stored, path)?;
             let test = (TestId::from(id), version);
+            tests.push(test);
             let pins = test_pins(package, packaged, stored)?;
             items.extend(pins.items.into_iter().map(|item| (test, item)));
             documents.extend(pins.documents.into_iter().map(|pinned| (test, pinned)));
@@ -296,6 +299,7 @@ impl Storing {
         for batch in statements(&documents, |(_, (path, _))| path.len()) {
             pins::insert_documents(transaction, self.tenant, batch).await?;
         }
+        pins::update_scorers(transaction, &tests, &items).await?;
         section_files::refuse_unsendable_files(transaction, &adaptive).await
     }
 

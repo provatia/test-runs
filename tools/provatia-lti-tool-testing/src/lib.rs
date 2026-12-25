@@ -598,10 +598,7 @@ fn configuration(database: &ToolDatabase, address: SocketAddr, kernel_url: &str)
         (configuration::KERNEL_URL, kernel_url),
         (
             configuration::PLAYER_DIRECTORY,
-            concat!(
-                env!("CARGO_MANIFEST_DIR"),
-                "/../../packages/player/dist/bundle"
-            ),
+            concat!(env!("CARGO_MANIFEST_DIR"), "/player"),
         ),
         (configuration::SECRET_KEY, SECRET_KEY),
     ]

@@ -2,24 +2,28 @@
 //! attempt, and downloaded only by its candidate and by clients holding
 //! `results:read`.
 
+use std::time::Duration;
+
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 
+use crate::breaks::{pass, pnp_document};
 use crate::delivery_ends::hold_ends;
 use crate::support::documents::{
-    IMAGE, ITEM_TYPE, PDF, TEST_TYPE, item_of, item_ref, package, test,
+    IMAGE, ITEM_TYPE, PDF, TEST_TYPE, item_of, item_package, item_ref, package, test,
 };
-use crate::support::{CANDIDATE, CandidateAttempt, Checked, SCOPES, end_now, intervene};
+use crate::support::operations::EVERY_SCOPE;
+use crate::support::{CANDIDATE, CandidateAttempt, Checked, SCOPES, Tenant, end_now, intervene};
 
 /// The declaration of the response of a file interaction.
 const FILE_RESPONSE: &str =
     r#"<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="file"/>"#;
 
-/// An attempt at an upload interaction that accepts `accepted`, a media
-/// type, or any file when it is `None`.
-async fn uploading(accepted: Option<&str>) -> CandidateAttempt {
+/// A test of one upload interaction that accepts `accepted`, a media type,
+/// or any file when it is `None`.
+pub(crate) fn upload_package(accepted: Option<&str>) -> Vec<(String, Vec<u8>)> {
     let accepts = accepted.map_or_else(String::new, |accepted| format!(r#" type="{accepted}""#));
-    CandidateAttempt::presenting(
+    item_package(
         FILE_RESPONSE,
         &format!(
             r#"<qti-upload-interaction response-identifier="RESPONSE"{accepts}>
@@ -27,7 +31,13 @@ async fn uploading(accepted: Option<&str>) -> CandidateAttempt {
                </qti-upload-interaction>"#
         ),
     )
-    .await
+}
+
+/// An attempt of [`upload_package`], its item presented.
+async fn uploading(accepted: Option<&str>) -> CandidateAttempt {
+    let attempt = CandidateAttempt::start_of_package(&upload_package(accepted)).await;
+    attempt.view().await;
+    attempt
 }
 
 /// The candidate file an upload's answer records as the response.
@@ -74,12 +84,7 @@ async fn a_suspended_attempt_refuses_the_candidates_uploads_and_downloads() {
         .expect("the file has an identifier")
         .to_owned();
     let client = &attempt.tenant.client;
-    let suspended = client
-        .send(client.request(
-            reqwest::Method::POST,
-            &format!("/v1/attempts/{}/suspension", attempt.id),
-        ))
-        .await;
+    let suspended = intervene(client, &attempt.id, "suspension", None).await;
     assert_eq!(suspended.status, StatusCode::OK);
     let downloaded = attempt
         .get(
@@ -101,6 +106,53 @@ async fn a_suspended_attempt_refuses_the_candidates_uploads_and_downloads() {
             (StatusCode::CONFLICT, json!("attempt_suspended"))
         );
     }
+}
+
+/// kernel/breaks#File read after the limit
+#[tokio::test]
+async fn a_file_is_downloaded_once_the_break_has_reached_its_limit() {
+    let tenant = Tenant::new(&EVERY_SCOPE).await;
+    let (_, delivery) = tenant
+        .client
+        .deliver_with(&upload_package(None), &json!({ "break_seconds": 600 }))
+        .await;
+    let start = json!({ "candidate": CANDIDATE, "pnp_document": pnp_document(true) });
+    let (id, token) = tenant.client.start_attempt_with(&delivery, &start).await;
+    let attempt = CandidateAttempt {
+        tenant: &tenant.client,
+        delivery,
+        id,
+        token,
+    };
+    attempt.view().await;
+    let uploaded = attempt
+        .upload(
+            "I1",
+            ("upload-1", 0),
+            ("report.pdf", "application/pdf"),
+            PDF.to_vec(),
+        )
+        .await;
+    let file = uploaded_file(&uploaded)["id"].clone();
+    let on_break = attempt.take_break("break-1").await;
+    assert_eq!(on_break.status, StatusCode::OK, "{}", on_break.text());
+    // No worker comes to the limit before the candidate's request does.
+    sqlx::query("UPDATE attempt_deadlines SET claimed_until = now() + interval '1 hour'")
+        .execute(&tenant.database())
+        .await
+        .expect("the deadline is held");
+    pass(&tenant, &attempt.id, Duration::from_secs(601)).await;
+    let downloaded = attempt
+        .get(
+            &format!(
+                "/v1/attempts/{}/files/{}",
+                attempt.id,
+                file.as_str().expect("the file has an identifier")
+            ),
+            &attempt.token,
+        )
+        .await;
+    assert_eq!(downloaded.status, StatusCode::OK, "{}", downloaded.text());
 }
 
 /// kernel/deliveries#File read after the end

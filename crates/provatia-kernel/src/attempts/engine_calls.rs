@@ -213,7 +213,7 @@ impl CatEngineCalls {
         // The attempt's record is locked before the call's row, as every
         // change to the attempt that deletes its call locks them.
         if let Some((attempt, _)) = stage {
-            match stages::lock_record(&mut transaction, attempt).await {
+            match super::lock(&mut transaction, attempt).await {
                 Ok(_) => {}
                 // A client asked for the attempt's removal, which removed
                 // the call with it.

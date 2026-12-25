@@ -131,6 +131,7 @@ pub(crate) async fn list(
             title: filter.title.as_deref(),
             limit: Some(page.limit()),
             cursor: cursor.as_ref(),
+            ..TestQuery::default()
         })
         .await
         .map_err(failed)?;

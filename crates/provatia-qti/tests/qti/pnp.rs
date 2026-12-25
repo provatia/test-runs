@@ -698,6 +698,23 @@ fn elements_of_empty_types_allow_no_content() {
 }
 
 #[test]
+fn a_support_without_parameters_allows_no_attribute() {
+    let document = support::pnp_document(concat!(
+        "  <captions lang=\"en\"/>\n",
+        "  <tactile kind=\"1\"><replace-access-mode-visual/></tactile>\n",
+        "  <glossary-on-screen lang=\"en\"/>",
+    ));
+    assert_eq!(
+        support::diagnostics(PnpDocument::read(&document)),
+        [
+            "2:13: captions does not allow the attribute lang",
+            "3:12: tactile does not allow the attribute kind",
+            "4:23: glossary-on-screen does not allow the attribute lang",
+        ]
+    );
+}
+
+#[test]
 fn values_are_checked_against_their_types() {
     let document = support::pnp_document(concat!(
         "  <spoken>\n",

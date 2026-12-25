@@ -1,5 +1,6 @@
 //! Why a package is rejected: each problem found, naming the file it is in.
 
+use std::collections::BTreeSet;
 use std::error::Error;
 use std::fmt::{self, Write};
 
@@ -89,11 +90,10 @@ pub enum PackageFailure {
         /// The limit, in entries.
         limit: usize,
     },
-    /// An entry of the archive cannot be read.
-    #[error("entry {index} cannot be read")]
+    /// The entry is encrypted, damaged, or compressed in a way that the
+    /// library does not read.
+    #[error("the entry cannot be read")]
     UnreadableEntry {
-        /// The entry's index in the archive.
-        index: usize,
         /// The error of the ZIP reader.
         #[source]
         cause: Box<dyn Error + Send + Sync>,
@@ -101,10 +101,10 @@ pub enum PackageFailure {
     /// The entry's path leaves the package.
     #[error("the entry's path leaves the package")]
     OutsidePackage,
-    /// The entry's name holds a `:` or an ASCII control character, or is
-    /// longer than 1,024 bytes, which a file system may refuse.
+    /// The entry's name holds a `:`, a `\`, or an ASCII control character, or
+    /// is longer than 1,024 bytes, which a file system may refuse.
     #[error(
-        "the entry's name holds a colon or a control character, or is longer than {} bytes, which a file system may refuse",
+        "the entry's name holds a colon, a backslash, or a control character, or is longer than {} bytes, which a file system may refuse",
         MAX_PATH_BYTES
     )]
     UnportableName,
@@ -144,8 +144,11 @@ pub enum PackageFailure {
         limit_bytes: u64,
     },
     /// The package has no manifest at its root.
-    #[error("the package has no {} at its root", MANIFEST)]
-    NoManifest,
+    #[error("the package has no {} at its root{}", MANIFEST, manifest_elsewhere(elsewhere.as_ref()))]
+    NoManifest {
+        /// The manifest nearest the root, if a directory holds one.
+        elsewhere: Option<PackagePath>,
+    },
     /// The file is not UTF-8 text.
     #[error("the file is not UTF-8")]
     NotUtf8,
@@ -299,16 +302,6 @@ pub enum PackageFailure {
         #[source]
         cause: Box<dyn Error + Send + Sync>,
     },
-    /// A module resolution file gives a module a location with a scripting
-    /// scheme, which a browser runs as script (interpretation INT-003 of
-    /// the conformance suite).
-    #[error("module {module} is located at {location}, whose scheme runs script")]
-    ScriptingModuleLocation {
-        /// The module, as the file names it.
-        module: String,
-        /// The location, as written.
-        location: String,
-    },
     /// An `xi:include` of the file cannot be resolved.
     #[error("{position}: {failure}")]
     Inclusion {
@@ -344,7 +337,7 @@ impl Error for PackageError {}
 impl From<Rejections> for PackageError {
     fn from(rejections: Rejections) -> Self {
         Self {
-            rejections: rejections.0,
+            rejections: rejections.listed,
         }
     }
 }
@@ -453,13 +446,22 @@ pub enum InclusionFailure {
     TooManyNodes,
 }
 
-/// The problems of a package found so far, up to [`MAX_REJECTIONS_REPORTED`].
+/// The problems of a package found so far, each once, up to
+/// [`MAX_REJECTIONS_REPORTED`].
 #[derive(Debug)]
-pub(crate) struct Rejections(CappedList<Rejection>);
+pub(crate) struct Rejections {
+    listed: CappedList<Rejection>,
+    /// The texts of the problems listed, by which one that several documents
+    /// lead to is known.
+    texts: BTreeSet<String>,
+}
 
 impl Rejections {
     pub(crate) fn new() -> Self {
-        Self(CappedList::new(MAX_REJECTIONS_REPORTED))
+        Self {
+            listed: CappedList::new(MAX_REJECTIONS_REPORTED),
+            texts: BTreeSet::new(),
+        }
     }
 
     /// The rejections of the one problem `failure`, in `file` if it concerns
@@ -472,20 +474,32 @@ impl Rejections {
 
     /// Records the problem `failure`, in `file` if it concerns one.
     pub(crate) fn push(&mut self, file: Option<&str>, failure: PackageFailure) {
-        self.0.push(Rejection::new(file, failure));
+        let rejection = Rejection::new(file, failure);
+        if self.is_new(&rejection) {
+            self.listed.push(rejection);
+        }
     }
 
     /// Records each violation of the document at `path`, those it reports
-    /// and those it counts.
+    /// and those it counts, which are the same each time it is read.
     pub(crate) fn push_invalid(&mut self, path: &str, error: DocumentError) {
         let violations = error
             .into_list()
             .map(|diagnostic| Rejection::new(Some(path), PackageFailure::Invalid(diagnostic)));
-        self.0.append(violations);
+        if violations.kept().iter().any(|first| self.is_new(first)) {
+            self.listed.append(violations);
+        }
+    }
+
+    /// Whether `rejection` is not listed yet. Each is new to a full list,
+    /// which counts it and keeps no text more.
+    fn is_new(&mut self, rejection: &Rejection) -> bool {
+        self.listed.kept().len() == MAX_REJECTIONS_REPORTED
+            || self.texts.insert(rejection.to_string())
     }
 
     pub(crate) fn is_empty(&self) -> bool {
-        self.0.is_empty()
+        self.listed.is_empty()
     }
 }
 
@@ -493,6 +507,14 @@ impl Rejections {
 // quoted in a rejection", `qti/content-packages`), which must quote a path
 // of the package whole.
 const _: () = assert!(MAX_PATH_BYTES <= provatia_qti::MAX_QUOTED_BYTES);
+
+/// What the manifest `elsewhere`, if there is one, adds to the failure of a
+/// package without a manifest at its root.
+fn manifest_elsewhere(elsewhere: Option<&PackagePath>) -> String {
+    elsewhere.map_or_else(String::new, |path| {
+        format!(", but one at {path}: archive what that directory holds, and not the directory")
+    })
+}
 
 /// Writes the failure of response processing that names `template`, at
 /// `location` if it gives one, which is no template of the package.

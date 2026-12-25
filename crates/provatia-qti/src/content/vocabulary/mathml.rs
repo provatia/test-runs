@@ -135,7 +135,7 @@ static CONTENT_EXPRESSIONS: &[Declaration] = &[
         ])),
         &[COMMON],
     ),
-    declare("share", EMPTY, &[COMMON, SOURCE]),
+    declare("share", Content::Empty, &[COMMON, SOURCE]),
     declare(
         "cerror",
         Content::Elements(&Sequence(&[Element("csymbol"), Many(&CONTENT_EXPRESSION)])),
@@ -207,7 +207,7 @@ static CONTENT_EXPRESSIONS: &[Declaration] = &[
     ),
     declare(
         "tendsto",
-        EMPTY,
+        Content::Empty,
         &[COMMON, DEFINITION, &[optional("type", &ANY)]],
     ),
     // The functions, operators, relations, and constants.
@@ -222,7 +222,7 @@ static CONTENT_EXPRESSIONS: &[Declaration] = &[
          variance median mode determinant transpose selector vectorproduct scalarproduct \
          outerproduct integers reals rationals naturalnumbers complexes primes emptyset \
          exponentiale imaginaryi notanumber true false pi eulergamma infinity",
-        EMPTY,
+        Content::Empty,
         &[COMMON, DEFINITION],
     ),
 ];
@@ -258,7 +258,7 @@ static PRESENTATION_EXPRESSIONS: &[Declaration] = &[
     ),
     declare(
         "mspace",
-        EMPTY,
+        Content::Empty,
         &[
             COMMON,
             COLORS,
@@ -287,12 +287,12 @@ static PRESENTATION_EXPRESSIONS: &[Declaration] = &[
     ),
     declare(
         "malignmark",
-        EMPTY,
+        Content::Empty,
         &[COMMON, COLORS, &[optional("edge", &EDGE)]],
     ),
     declare(
         "maligngroup",
-        EMPTY,
+        Content::Empty,
         &[COMMON, COLORS, &[optional("groupalign", &GROUP_ALIGNMENT)]],
     ),
     declare(
@@ -516,7 +516,7 @@ static PARTS: &[Declaration] = &[
         ]))),
         &[COMMON],
     ),
-    declare("sep", EMPTY, &[]),
+    declare("sep", Content::Empty, &[]),
     declare(
         "domainofapplication condition lowlimit uplimit degree momentabout logbase",
         Content::Elements(&CONTENT_EXPRESSION),
@@ -534,7 +534,7 @@ static PARTS: &[Declaration] = &[
     ),
     declare(
         "mglyph",
-        EMPTY,
+        Content::Empty,
         &[
             COMMON,
             COLORS,
@@ -549,7 +549,7 @@ static PARTS: &[Declaration] = &[
             ],
         ],
     ),
-    declare("none mprescripts", EMPTY, &[COMMON, COLORS]),
+    declare("none mprescripts", Content::Empty, &[COMMON, COLORS]),
     declare(
         "mtr",
         Content::Elements(&Many(&Element("mtd"))),
@@ -576,7 +576,7 @@ static PARTS: &[Declaration] = &[
     ),
     declare(
         "msline",
-        EMPTY,
+        Content::Empty,
         &[
             COMMON,
             COLORS,
@@ -636,7 +636,6 @@ static IDENTIFIER_SEMANTICS: Declaration = declare(
     SEMANTICS_ATTRIBUTES,
 );
 
-const EMPTY: Content = Content::Elements(&Sequence(&[]));
 const TEXT: Content = Content::Mixed(&Sequence(&[]));
 
 const CONTENT_EXPRESSION: Particle = Particle::Group(Group::ContentExpression);

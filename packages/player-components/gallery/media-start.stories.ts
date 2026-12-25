@@ -8,7 +8,7 @@ import { focusOnceUpdated, onceUpdated } from "./support.ts";
 
 /** What a story of the start control shows. */
 interface Arguments {
-  /** Whether the audio has played, which the browser then let start. */
+  /** Whether the audio plays, which the browser then let start. */
   readonly played: boolean;
   /** Whether the control has the focus. */
   readonly focused: boolean;
@@ -33,11 +33,12 @@ function render(story: Arguments): HTMLElement {
   const media = document.createElement("audio");
   media.autoplay = true;
   // The audio is not played: the browser refuses it, or the story says
-  // that it has played.
+  // that it plays.
   media.play = () => {
     if (!story.played) {
       return Promise.reject(new DOMException("Not started", "NotAllowedError"));
     }
+    Object.defineProperty(media, "paused", { value: false });
     media.dispatchEvent(new Event("playing"));
     return Promise.resolve();
   };
@@ -60,10 +61,10 @@ function render(story: Arguments): HTMLElement {
 }
 
 /**
- * `<provatia-media-start>` starts an audio or a video of content that asks
- * to start by itself and offers no controls, where the browser refuses to
- * start it: a button named "Play", which leaves once the media plays, so
- * that nothing plays it again. The media shows nothing of its own; its
+ * `<provatia-media-start>` plays on an audio or a video of content that asks
+ * to start by itself and offers no controls, wherever it stands still before
+ * its end, as where the browser refuses to start it: a button named "Play",
+ * which leaves as the media plays. The media shows nothing of its own; its
  * volume control stands beside it.
  */
 const META: Meta<Arguments> = {
@@ -73,7 +74,7 @@ const META: Meta<Arguments> = {
   parameters: {
     absentStates: {
       disabled:
-        "The control is shown only while the media waits to start, when it always can.",
+        "The control is shown only while the media stands still, when it always can play.",
       selected: "The control is a button that holds no state.",
       invalid: "The control takes no value, so none is invalid.",
     },
@@ -94,7 +95,7 @@ export const Default: Story = {};
 /** The control has the focus, as after the candidate tabs to it. */
 export const Focused: Story = { args: { focused: true } };
 
-/** The audio has played: the control has left, and nothing plays it again. */
+/** The audio plays, and the control has left. */
 export const Played: Story = { args: { played: true } };
 
 /** The control in Indonesian. */

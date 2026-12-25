@@ -3,7 +3,7 @@
     xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
     identifier="map-response" title="Rocky planets" adaptive="false" time-dependent="false">
   <qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="identifier">
-    <qti-mapping default-value="0" upper-bound="1">
+    <qti-mapping upper-bound="1">
       <qti-map-entry map-key="A" mapped-value="1"/>
       <qti-map-entry map-key="B" mapped-value="0.5"/>
     </qti-mapping>

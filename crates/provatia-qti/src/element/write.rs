@@ -15,6 +15,9 @@ use crate::xml::{QTI, XML, XSI};
 /// The location of the QTI 3.0.1 schema, written on every root element.
 const SCHEMA_LOCATION: &str = "http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd";
 
+/// What the writer's own namespace prefixes start with.
+const EXTENSION_PREFIX: &str = "data-ext";
+
 /// A model type that writes itself as an element, with what it holds,
 /// through a [`Writer`].
 pub(crate) trait WriteXml {
@@ -83,7 +86,7 @@ impl<'a> WrittenAttributes<'a> {
     /// Binds `prefix`, or the default namespace for `None`, to `namespace`
     /// on the element, which declares the binding unless it is in scope
     /// already. An empty `namespace` undeclares the default namespace. The
-    /// prefixes `ext0`, `ext1`, and so on are the writer's own.
+    /// prefixes `data-ext0`, `data-ext1`, and so on are the writer's own.
     #[must_use]
     pub fn binding(mut self, prefix: Option<&'a str>, namespace: &'a str) -> Self {
         self.bindings.push((prefix, namespace));
@@ -265,7 +268,7 @@ impl Writer {
     ///         writer.extension_element(&lom);
     ///     });
     /// });
-    /// assert!(text.contains(r#"<ext0:lom xmlns:ext0="http://ltsc.ieee.org/xsd/LOM">"#), "{text}");
+    /// assert!(text.contains(r#"<data-ext0:lom xmlns:data-ext0="http://ltsc.ieee.org/xsd/LOM">"#), "{text}");
     /// # Ok::<(), provatia_qti::DocumentError>(())
     /// ```
     pub fn extension_element(&mut self, element: &ExtensionElement) {
@@ -366,30 +369,27 @@ impl Writer {
             .map(|(_, namespace)| namespace.as_str())
     }
 
-    /// The prefix to write a name of `namespace` with where the writer is:
-    /// one bound to it, or else the first of `ext0`, `ext1`, and so on that is
-    /// bound to nothing, which the start tag being written is to declare. No
-    /// prefix is bound to a second namespace, so the bindings in scope are
-    /// no more than the namespaces in use.
+    /// The prefix to write a name of `namespace` with where the writer is: the
+    /// one of its own that is bound to it there, or else the next, which the
+    /// start tag being written is to declare. They are `data-ext0`,
+    /// `data-ext1`, and so on, since the name of an extension attribute, with
+    /// its prefix, is to start with `data-` ([`super::extension_naming`]).
+    /// None is bound to a second namespace, so the bindings in scope are no
+    /// more than the namespaces in use.
     pub(crate) fn prefix_for(&self, namespace: &str) -> String {
         if namespace == XML {
             return "xml".to_owned();
         }
-        let bindings = || self.scopes.iter().flatten();
-        let in_scope = bindings().find_map(|(prefix, bound)| {
+        let mut own = self.scopes.iter().flatten().filter(|(prefix, _)| {
             prefix
                 .as_deref()
-                .filter(|prefix| bound == namespace && self.bound(Some(prefix)) == Some(namespace))
+                .is_some_and(|it| it.starts_with(EXTENSION_PREFIX))
         });
-        if let Some(prefix) = in_scope {
-            return prefix.to_owned();
-        }
-        // The extension prefixes in scope are numbered without a gap, as
-        // each is declared inside the ones before it.
-        let number = bindings()
-            .filter(|(prefix, _)| prefix.as_deref().is_some_and(|it| it.starts_with("ext")))
-            .count();
-        format!("ext{number}")
+        // Those in scope are numbered without a gap, as each is declared
+        // inside the ones before it.
+        let count = own.clone().count();
+        let number = own.position(|(_, bound)| bound == namespace);
+        format!("{EXTENSION_PREFIX}{}", number.unwrap_or(count))
     }
 
     /// Declares the binding of `prefix`, or of the default namespace for

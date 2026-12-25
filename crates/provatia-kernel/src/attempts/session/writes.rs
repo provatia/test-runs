@@ -6,33 +6,29 @@ use std::collections::BTreeMap;
 use provatia_qti::Identifier;
 use provatia_qti_runtime::{ItemKey, ItemState, Plan, TestContent, TestSession};
 use serde_json::{Value, json};
-use uuid::Uuid;
 
 use super::super::following::AwaitedTestPart;
 use super::super::interaction_states::InteractionStates;
-use super::super::plan::{self, DeliveredItem, PlannedItem};
+use super::super::plan::{self, DeliveredItem, PlannedItem, stored_index};
 use super::super::timers::Timers;
 use super::super::trail::{self, Action};
 use super::super::{AttemptState, deadlines, stages};
-use super::{AttemptSession, Following, ItemRow, index_in, stored_index};
+use super::{AttemptSession, Following, ItemRow, index_in};
 use crate::api::problem::ApiError;
 use crate::cat_engines::calls;
 use crate::content::pins::PinnedItem;
 use crate::database::Transaction;
 use crate::database::notifications::Subject;
-use crate::id::AttemptId;
 
 impl AttemptSession {
-    /// Writes the attempt record as [`AttemptSession::write_record`] writes
-    /// it, and follows the session's adaptive sections: a session that
-    /// comes to await a stage queues the call for it, one that no longer
-    /// awaits it drops the call still unsent, and one that left an adaptive
-    /// section ends the attempt's engine session in it.
-    pub(in crate::attempts) async fn update_record(
+    /// Follows the session's adaptive sections: a session that comes to
+    /// await a stage queues the call for it, one that no longer awaits it
+    /// drops the call still unsent, and one that left an adaptive section
+    /// ends the attempt's engine session in it.
+    pub(super) async fn follow_sections(
         &mut self,
         transaction: &mut Transaction,
     ) -> Result<(), ApiError> {
-        self.write_record(transaction).await?;
         let awaited = self.session.stage_request(&self.record.content);
         if let Some(request) = awaited
             .as_ref()
@@ -104,7 +100,7 @@ impl AttemptSession {
             .unwrap_or(self.plan.len());
         plan::delete_from(transaction, self.record.id, stored_index(at)?).await?;
         sqlx::query("DELETE FROM item_sessions WHERE attempt_id = $1 AND plan_index >= $2")
-            .bind(self.record.id.uuid())
+            .bind(self.record.id)
             .bind(stored_index(at)?)
             .execute(&mut **transaction)
             .await?;
@@ -164,8 +160,9 @@ impl AttemptSession {
 
 impl<P: Following> AttemptSession<P> {
     /// Writes the attempt record: the attempt's state and the test-level
-    /// part of the session; and its deadline when the next one changes.
-    pub(in crate::attempts) async fn write_record(
+    /// part of the session; its deadline when the next one changes; and what
+    /// its adaptive sections ask of their CAT engines.
+    pub(in crate::attempts) async fn update_record(
         &mut self,
         transaction: &mut Transaction,
     ) -> Result<(), ApiError> {
@@ -207,7 +204,7 @@ impl<P: Following> AttemptSession<P> {
                  questions_answered = $20, refused_rescorings = $21
              WHERE attempt_id = $1",
         )
-        .bind(self.record.id.uuid())
+        .bind(self.record.id)
         .bind(self.record.state)
         .bind(self.record.version)
         .bind(position)
@@ -249,7 +246,7 @@ impl<P: Following> AttemptSession<P> {
             deadlines::update(transaction, self.record.tenant, self.record.id, deadline).await?;
             self.record.deadline = deadline;
         }
-        Ok(())
+        P::follow_sections(self, transaction).await
     }
 
     /// Brings the items the record holds as responded to, those it holds as
@@ -390,8 +387,8 @@ impl<P: Following> AttemptSession<P> {
              DO UPDATE SET session = excluded.session, revision = excluded.revision,
                            interaction_states = excluded.interaction_states",
         )
-        .bind(self.record.tenant.uuid())
-        .bind(self.record.id.uuid())
+        .bind(self.record.tenant)
+        .bind(self.record.id)
         .bind(&indexes)
         .bind(&sessions)
         .bind(&revisions)
@@ -416,19 +413,6 @@ impl<P: Following> AttemptSession<P> {
 /// it is for most attempts, since each change writes the whole row anew.
 fn unless_empty<T, L: AsRef<[T]>>(list: L) -> Option<L> {
     (!list.as_ref().is_empty()).then_some(list)
-}
-
-/// Deletes the item sessions of `attempts`.
-pub(in crate::attempts) async fn delete(
-    transaction: &mut Transaction,
-    attempts: &[AttemptId],
-) -> Result<(), sqlx::Error> {
-    let attempts: Vec<Uuid> = attempts.iter().map(|attempt| attempt.uuid()).collect();
-    sqlx::query("DELETE FROM item_sessions WHERE attempt_id = ANY ($1)")
-        .bind(&attempts)
-        .execute(&mut **transaction)
-        .await?;
-    Ok(())
 }
 
 /// A write of an item session.

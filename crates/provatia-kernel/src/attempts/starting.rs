@@ -21,15 +21,14 @@ use serde::Serialize;
 use serde_json::{Map, Value, json};
 use time::OffsetDateTime;
 use utoipa::ToSchema;
-use uuid::Uuid;
 
 use super::accommodations::Granted;
 use super::candidate_session_tokens::{self, CandidateSessionToken};
 use super::following::{AwaitedTestPart, NamedTestPart, PositionChange};
 use super::observation::{Attempt, load};
-use super::plan::{DeliveredItem, PlannedItem};
+use super::plan::{DeliveredItem, PlannedItem, stored_index};
 use super::rescoring::Refused;
-use super::session::{AttemptSession, Restore, stored_index};
+use super::session::{AttemptSession, Restore};
 use super::timers::Timers;
 use super::{AttemptState, accommodations, deadlines, not_found, plan, rescoring, stages};
 
@@ -265,8 +264,7 @@ pub(crate) async fn start(
 
 /// Refuses `seconds`, which a start that returns the candidate's open
 /// attempt ignores, where they name a unit the test of `delivery` does not
-/// hold, as a start of a new attempt refuses them, so that one rule
-/// refuses a start.
+/// hold, as a start of a new attempt refuses them.
 async fn require_units(
     transaction: &mut Transaction,
     cache: &ContentCache,
@@ -295,15 +293,14 @@ async fn open_attempt(
     delivery: DeliveryId,
     candidate: &str,
 ) -> Result<Option<AttemptId>, sqlx::Error> {
-    let open: Option<Uuid> = sqlx::query_scalar(
+    sqlx::query_scalar(
         "SELECT attempt_id FROM attempts
          WHERE delivery_id = $1 AND candidate = $2 AND state <> 'completed' AND removal IS NULL",
     )
-    .bind(delivery.uuid())
+    .bind(delivery)
     .bind(candidate)
     .fetch_optional(&mut **transaction)
-    .await?;
-    Ok(open.map(AttemptId::from))
+    .await
 }
 
 /// Stores the attempt `id` of `delivery`, which must be open, as
@@ -375,9 +372,9 @@ async fn insert(
               scored_rescoring, awaiting_test_part, test_parts_closed_before_start, breaks_granted)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $13, $14, $15, $16)",
     )
-    .bind(tenant.uuid())
-    .bind(id.uuid())
-    .bind(delivery.uuid())
+    .bind(tenant)
+    .bind(id)
+    .bind(delivery)
     .bind(&request.candidate)
     .bind(preview)
     .bind(&request.pnp_document)

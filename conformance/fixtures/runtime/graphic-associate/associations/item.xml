@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="graphic-associate-associations" title="Routes and railways" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="pair">
+    <qti-correct-response>
+      <qti-value>Aarau Bern</qti-value>
+      <qti-value>Bern Chur</qti-value>
+    </qti-correct-response>
+  </qti-response-declaration>
+  <qti-response-declaration identifier="RAILWAYS" cardinality="multiple" base-type="pair"/>
+  <qti-response-declaration identifier="TUNNEL" cardinality="single" base-type="pair"/>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
+  <qti-item-body>
+    <qti-graphic-associate-interaction response-identifier="RESPONSE" max-associations="2">
+      <qti-prompt>Mark the two routes the airline flies.</qti-prompt>
+      <img src="map.svg" width="200" height="200" alt="Map of four towns"/>
+      <qti-associable-hotspot identifier="Aarau" shape="circle" coords="40,40,10" match-max="1"/>
+      <qti-associable-hotspot identifier="Bern" shape="circle" coords="40,160,10" match-max="3"/>
+      <qti-associable-hotspot identifier="Chur" shape="circle" coords="160,100,10" match-max="1"/>
+      <qti-associable-hotspot identifier="Davos" shape="circle" coords="180,140,10" match-max="1"/>
+    </qti-graphic-associate-interaction>
+    <qti-graphic-associate-interaction response-identifier="RAILWAYS" max-associations="0">
+      <qti-prompt>Mark the railways between the towns.</qti-prompt>
+      <img src="map.svg" width="200" height="200" alt="Map of four towns"/>
+      <qti-associable-hotspot identifier="Lausanne" shape="circle" coords="40,40,10" match-max="0" match-group="Montreux"/>
+      <qti-associable-hotspot identifier="Montreux" shape="circle" coords="40,160,10" match-max="0"/>
+      <qti-associable-hotspot identifier="Sion" shape="circle" coords="160,100,10" match-max="0"/>
+      <qti-associable-hotspot identifier="Visp" shape="circle" coords="180,140,10" match-max="0"/>
+    </qti-graphic-associate-interaction>
+    <qti-graphic-associate-interaction response-identifier="TUNNEL" max-associations="1">
+      <qti-prompt>Mark the towns that the tunnel joins.</qti-prompt>
+      <img src="map.svg" width="200" height="200" alt="Map of four towns"/>
+      <qti-associable-hotspot identifier="Bodio" shape="circle" coords="40,160,10" match-max="1"/>
+      <qti-associable-hotspot identifier="Erstfeld" shape="circle" coords="160,100,10" match-max="1"/>
+    </qti-graphic-associate-interaction>
+  </qti-item-body>
+  <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/>
+</qti-assessment-item>

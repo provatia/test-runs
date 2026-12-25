@@ -18,41 +18,21 @@
       "quote": "The result is a single boolean with a value of true if the two expressions represent the same value and false if they do not."
     }
   ],
-  "subject": {
-    "item": "item.xml"
-  },
-  "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1
-  },
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
   "steps": [
-    {
-      "at": "2026-01-05T09:00:05Z",
-      "input": {
-        "type": "begin"
-      }
-    },
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
     {
       "at": "2026-01-05T09:00:10Z",
       "input": {
         "type": "respond",
         "responses": {
-          "RESPONSE": {
-            "list": {
-              "identifier": ["Jupiter", "Neptune"]
-            }
-          }
+          "RESPONSE": { "list": { "identifier": ["Jupiter", "Neptune"] } }
         }
       },
       "expect": {
         "rejected": true,
-        "item": {
-          "variables": {
-            "RESPONSE": {
-              "list": null
-            }
-          }
-        }
+        "item": { "variables": { "RESPONSE": { "list": null } } }
       }
     },
     {
@@ -60,22 +40,12 @@
       "input": {
         "type": "respond",
         "responses": {
-          "RESPONSE": {
-            "list": {
-              "identifier": ["Saturn", "Saturn"]
-            }
-          }
+          "RESPONSE": { "list": { "identifier": ["Saturn", "Saturn"] } }
         }
       },
       "expect": {
         "rejected": true,
-        "item": {
-          "variables": {
-            "RESPONSE": {
-              "list": null
-            }
-          }
-        }
+        "item": { "variables": { "RESPONSE": { "list": null } } }
       }
     },
     {
@@ -84,21 +54,13 @@
         "type": "respond",
         "responses": {
           "RESPONSE": {
-            "list": {
-              "identifier": ["Mars", "Jupiter", "Saturn"]
-            }
+            "list": { "identifier": ["Mars", "Jupiter", "Saturn"] }
           }
         }
       },
       "expect": {
         "rejected": true,
-        "item": {
-          "variables": {
-            "RESPONSE": {
-              "list": null
-            }
-          }
-        }
+        "item": { "variables": { "RESPONSE": { "list": null } } }
       }
     },
     {
@@ -106,40 +68,24 @@
       "input": {
         "type": "respond",
         "responses": {
-          "RESPONSE": {
-            "list": {
-              "identifier": ["Saturn", "Jupiter"]
-            }
-          }
+          "RESPONSE": { "list": { "identifier": ["Saturn", "Jupiter"] } }
         }
       },
       "expect": {
         "item": {
           "variables": {
-            "RESPONSE": {
-              "list": {
-                "identifier": ["Saturn", "Jupiter"]
-              }
-            }
+            "RESPONSE": { "list": { "identifier": ["Saturn", "Jupiter"] } }
           }
         }
       }
     },
     {
       "at": "2026-01-05T09:00:30Z",
-      "input": {
-        "type": "submit"
-      },
+      "input": { "type": "submit" },
       "expect": {
         "item": {
           "state": "closed",
-          "variables": {
-            "SCORE": {
-              "base": {
-                "float": 1
-              }
-            }
-          }
+          "variables": { "SCORE": { "base": { "float": 1 } } }
         }
       }
     }

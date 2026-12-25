@@ -168,7 +168,8 @@ pub(super) mod tests {
     #[test]
     fn a_branch_rule_may_target_a_later_section_of_its_test_part() {
         let sections = format!(
-            "    <qti-assessment-section identifier=\"S1\" title=\"s\" visible=\"true\">\n      <qti-assessment-item-ref identifier=\"I1\" href=\"a.xml\">{}</qti-assessment-item-ref>\n    </qti-assessment-section>\n    <qti-assessment-section identifier=\"S2\" title=\"s\" visible=\"true\"/>\n    <qti-assessment-section identifier=\"S3\" title=\"s\" visible=\"true\"/>",
+            "    <qti-assessment-section identifier=\"S1\" title=\"s\" visible=\"true\">{}\n      <qti-assessment-item-ref identifier=\"I1\" href=\"a.xml\">{}</qti-assessment-item-ref>\n    </qti-assessment-section>\n    <qti-assessment-section identifier=\"S2\" title=\"s\" visible=\"true\"/>\n    <qti-assessment-section identifier=\"S3\" title=\"s\" visible=\"true\"/>",
+            branch_rule("S2"),
             branch_rule("S3"),
         );
         assert!(AssessmentTest::read(&test_document("", &sections, "")).is_ok());
@@ -203,6 +204,37 @@ pub(super) mod tests {
             diagnostics(AssessmentTest::read, &test_document("", &sections, "")),
             [
                 "5:60: qti-branch-rule targets NOWHERE, which names no test part, section, or item reference of the test"
+            ]
+        );
+    }
+
+    #[test]
+    fn a_branch_rule_does_not_target_inside_the_section_document_before() {
+        let document = |section: &str, members: &str| {
+            let name = format!("{section}.xml");
+            (name, section_document(section, members))
+        };
+        let rule = branch_rule("q1");
+        let documents = [
+            document(
+                "moons",
+                "<qti-assessment-item-ref identifier=\"q1\" href=\"phobos.xml\"/>",
+            ),
+            document(
+                "rings",
+                &format!(
+                    "<qti-assessment-item-ref identifier=\"q2\" href=\"saturn.xml\">{rule}</qti-assessment-item-ref>"
+                ),
+            ),
+        ];
+        let sections = "    <qti-assessment-section-ref identifier=\"R1\" href=\"moons.xml\"/>\n    <qti-assessment-section-ref identifier=\"R2\" href=\"rings.xml\"/>";
+        assert_eq!(
+            with_sections(&test_document("", sections, ""), &documents),
+            [
+                "5:5: in the section document rings.xml that qti-assessment-section-ref R2 \
+                 includes, at 1:180: qti-branch-rule targets q1, which is inside a section \
+                 document a qti-assessment-section-ref includes; a branch rule may target the \
+                 reference but nothing inside the section it includes"
             ]
         );
     }

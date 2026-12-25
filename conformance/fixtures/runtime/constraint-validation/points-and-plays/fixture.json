@@ -1,0 +1,124 @@
+{
+  "title": "Under validate-responses an attempt stays open while media has been played fewer times than its min-plays, or a select point or a position object interaction holds fewer points than its min-choices, and ends once each has enough",
+  "features": ["Q-14", "Q-17", "Q-18", "T-5"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.19.7 \"validate-responses\" Characteristic Description",
+      "quote": "When validate-responses is turned on (true) then the candidates are not allowed to submit the item until they have provided valid responses for all interactions."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.92.2 \"min-plays\" Characteristic Description",
+      "quote": "Failure to play the media object the minimum number of times constitutes an invalid response."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.128.1 \"min-choices\" Characteristic Description",
+      "quote": "The minimum number of points that the candidate is required to select to form a valid response."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.107.2 \"min-choices\" Characteristic Description",
+      "quote": "The minimum number of positions that the image must be placed to form a valid response to the interaction."
+    }
+  ],
+  "interpretations": ["INT-017"],
+  "subject": { "test": "test.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": { "type": "play", "interaction": "ANNOUNCEMENT" }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "CRATERS": {
+            "list": {
+              "point": [
+                [40, 60],
+                [120, 150]
+              ]
+            }
+          },
+          "LANDERS": {
+            "list": {
+              "point": [
+                [30, 30],
+                [150, 80]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": { "type": "submit" },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": { "type": "play", "interaction": "ANNOUNCEMENT" }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "respond",
+        "responses": { "CRATERS": { "list": { "point": [[40, 60]] } } }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:35Z",
+      "input": { "type": "submit" },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:40Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "CRATERS": {
+            "list": {
+              "point": [
+                [40, 60],
+                [120, 150]
+              ]
+            }
+          },
+          "LANDERS": { "list": { "point": [[30, 30]] } }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:45Z",
+      "input": { "type": "submit" },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:50Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "LANDERS": {
+            "list": {
+              "point": [
+                [30, 30],
+                [150, 80]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:55Z",
+      "input": { "type": "submit" },
+      "expect": { "test": { "items": { "I1": { "state": "closed" } } } }
+    }
+  ]
+}

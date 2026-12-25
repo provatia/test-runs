@@ -236,7 +236,7 @@ Reading a draft alone also gives `unfit_breaks`, since the [breaks](../kernel-ap
 { "entries": 1, "finishes_at": "2047-01-11T11:15:00Z" }
 ```
 
-A delivery the kernel refuses leaves the examination a draft, and the refusal holds the kernel's reasons: with `content_not_deliverable`, `errors` names each use of `qti-custom-interaction` or `qti-custom-operator` with its item's file and place. A test whose sections a CAT engine selects is published with a body that holds the credentials of each engine, `cat_engine_credentials`, as the kernel takes them ([Adaptive sections](../kernel-api/deliveries.md#adaptive-sections)); they are passed to the kernel and kept nowhere else, and a publication without those of an engine is refused with `invalid_request`, naming the engine:
+A delivery the kernel refuses leaves the examination a draft, and the refusal holds the kernel's reasons: with `content_not_deliverable`, `errors` names each element whose behaviour a vendor defines, with its file and place ([`vendor_extensions`](item-bank.md#reading-a-content-version)). A test whose sections a CAT engine selects is published with a body that holds the credentials of each engine, `cat_engine_credentials`, as the kernel takes them ([Adaptive sections](../kernel-api/deliveries.md#adaptive-sections)); they are passed to the kernel and kept nowhere else, and a publication without those of an engine is refused with `invalid_request`, naming the engine:
 
 ```json
 {

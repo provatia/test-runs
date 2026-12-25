@@ -142,25 +142,26 @@ class ProvatiaExtendedTextInteraction extends TextInteraction {
   #announcement = "";
   /** The timer of the announcement that waits for the typing to pause. */
   #announcing: ReturnType<typeof setTimeout> | undefined;
-  /** The editing of an answer kept in its box, once it has loaded. */
+  /**
+   * The editing of an answer kept in its box, once it has loaded: a box
+   * without it takes no typing, so that no text enters it from outside.
+   */
   #editing: WrittenAnswerEditing | undefined;
-  #editingLoad: Promise<void> | undefined;
+  readonly #loadEditing: () => Promise<void>;
+
+  constructor() {
+    super();
+    this.#loadEditing = async () => {
+      const { WrittenAnswerEditing } =
+        await import("./written-answer-editing.js");
+      this.#editing = await WrittenAnswerEditing.of(this);
+      this.requestUpdate();
+    };
+  }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     clearTimeout(this.#announcing);
-  }
-  /**
-   * Completes once the editing of an answer kept in its box has loaded and
-   * the controls are shown, so that the item is complete with them.
-   */
-  protected override async getUpdateComplete(): Promise<boolean> {
-    const isComplete = await super.getUpdateComplete();
-    if (this.#editingLoad === undefined || this.#editing !== undefined) {
-      return isComplete;
-    }
-    await this.#editingLoad;
-    return super.getUpdateComplete();
   }
 
   /** Renders the prompt as a child of the component, which a slot shows. */
@@ -168,19 +169,7 @@ class ProvatiaExtendedTextInteraction extends TextInteraction {
     super.willUpdate(changed);
     this.#wasOpen ||= !this.readOnly;
     if (this.#keepsText && this.#wasOpen) {
-      this.#editingLoad ??= import("./written-answer-editing.js")
-        .then(({ WrittenAnswerEditing }) => WrittenAnswerEditing.of(this))
-        .then(
-          (editing) => {
-            this.#editing = editing;
-            this.requestUpdate();
-          },
-          // A box whose editing does not load takes no typing, so that no
-          // text enters it from outside; the next update asks again.
-          () => {
-            this.#editingLoad = undefined;
-          },
-        );
+      this.context.waitFor(this.#loadEditing);
     }
     if (changed.has("interaction") || changed.has("context")) {
       this.replaceChildren(...this.promptContent());

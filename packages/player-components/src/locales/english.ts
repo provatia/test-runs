@@ -107,6 +107,7 @@ export const ENGLISH_STRINGS = {
       "Paused. Your answers are kept, and you can go on here as soon as the pause is over.",
   },
   item: {
+    timeCounts: "The time you spend on this question counts towards its score.",
     unloaded:
       "Part of this question cannot be shown. Check your network, and try again. If it stays so, go on, and tell whoever gave you the test.",
     retry: "Try again",

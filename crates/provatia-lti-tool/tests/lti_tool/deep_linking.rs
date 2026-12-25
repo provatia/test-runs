@@ -38,15 +38,22 @@ async fn kernel() -> (LocalServer, Requests) {
 
 /// A stand-in kernel as [`kernel`] gives, whose test declares `outcomes`.
 async fn kernel_declaring(outcomes: Value) -> (LocalServer, Requests) {
-    let test = json!({
-        "id": TEST,
+    let test = listed_test(TEST, "Placement test", &[]);
+    kernel_listing(json!([test]), outcomes).await
+}
+
+/// The test `id` with `title` in a list of the kernel, of which `scorers`
+/// score an outcome.
+fn listed_test(id: &str, title: &str, scorers: &[&str]) -> Value {
+    json!({
+        "id": id,
         "kind": "test",
         "qti_identifier": "placement",
-        "title": "Placement test",
+        "title": title,
         "version": 1,
+        "external_scored": scorers,
         "created_at": "2026-12-05T09:00:00.481207Z",
-    });
-    kernel_listing(json!([test]), outcomes).await
+    })
 }
 
 /// A stand-in kernel as [`kernel_declaring`] gives, which lists `tests`.
@@ -86,23 +93,6 @@ async fn kernel_listing(tests: Value, outcomes: Value) -> (LocalServer, Requests
             get(move || future::ready(Json(delivery))),
         )
         .route("/v1/content", get(move || future::ready(Json(tests))))
-        .route(
-            "/v1/content/{test}",
-            get(|| {
-                future::ready(Json(json!({
-                    "id": TEST,
-                    "qti_identifier": "placement",
-                    "title": "Placement test",
-                    "version": 1,
-                    "root": ROOT,
-                    "path": "test.xml",
-                    "items": [],
-                    "sections": [],
-                    "stimuli": [],
-                    "created_at": "2026-12-05T09:05:37.052418Z",
-                })))
-            }),
-        )
         .route(
             "/v1/content/{test}/versions/{version}/description",
             get(move || {
@@ -282,17 +272,8 @@ async fn the_picker_leads_to_the_next_page_of_the_tests_a_title_finds() {
             None => ("first", Some("cur_second")),
             Some(_) => ("second", None),
         };
-        Json(json!({
-            "data": [{
-                "id": TEST,
-                "kind": "test",
-                "qti_identifier": "placement",
-                "title": format!("{title}, {page} page"),
-                "version": 1,
-                "created_at": "2026-12-05T09:00:00.481207Z",
-            }],
-            "next_cursor": next,
-        }))
+        let test = listed_test(TEST, &format!("{title}, {page} page"), &[]);
+        Json(json!({ "data": [test], "next_cursor": next }))
     };
     let deliveries = || future::ready(Json(json!({ "data": [] })));
     let kernel = LocalServer::start(future::ready(
@@ -338,10 +319,69 @@ async fn an_existing_delivery_with_an_adaptive_section_is_linked_without_creatin
     assert!(!created_a_delivery(&requests));
 }
 
+/// lti/deep-linking#Test with an essay
+#[tokio::test]
+async fn a_test_that_a_person_must_mark_stands_in_the_picker_without_a_choice() {
+    let essay = "tst_01m92px12zeeaarq4hdhqvqpd5";
+    let tests = json!([
+        listed_test(essay, "Essay", &["externalMachine", "human"]),
+        listed_test(TEST, "Placement test", &["externalMachine"]),
+    ]);
+    let (kernel, _) = kernel_listing(tests, json!([])).await;
+    let tool = tool(&kernel).await;
+    for (locale, reason) in [
+        ("en", "nobody can mark them here.</p>"),
+        ("id", "tidak ada yang bisa menilainya.</p>"),
+    ] {
+        let deep_linking = DeepLinking::open_in(&tool.platform, Some(locale)).await;
+        let picker = &deep_linking.picker.body;
+        let (_, tests) = picker.split_once(essay).expect("the essay is listed");
+        let (row, tests) = tests.split_once(reason).expect("the reason stands by it");
+        for shown in [
+            &format!("\" disabled aria-describedby=\"why-{essay}\">"),
+            "<span lang=\"\">Essay</span>",
+            &format!("<p class=\"provatia-field-description\" id=\"why-{essay}\">"),
+        ] {
+            assert!(row.contains(shown), "{shown}: {row}");
+        }
+        let usable = format!("value=\"{TEST}\" required>");
+        assert!(tests.contains(&usable), "{usable}: {tests}");
+    }
+}
+
+/// A test that the picker, opened before, still let the instructor choose.
+#[tokio::test]
+async fn a_chosen_test_that_a_person_must_mark_is_explained_and_creates_nothing() {
+    let test = listed_test(TEST, "Placement test", &["human"]);
+    let kernel = kernel_listing(json!([test]), json!([])).await;
+    assert_refuses_test(kernel, "learners would get no score").await;
+}
+
 /// lti/deep-linking#Test with adaptive sections
 #[tokio::test]
 async fn a_test_with_adaptive_sections_is_explained_and_creates_nothing() {
-    let (kernel, requests) = kernel().await;
+    assert_refuses_test(kernel().await, "through the API").await;
+}
+
+#[tokio::test]
+async fn a_test_the_tenant_no_longer_holds_is_refused_as_not_found() {
+    let kernel = kernel_listing(json!([]), json!([])).await;
+    let (status, _) = refusal_of_test(kernel).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+/// Asserts that a tool on the stand-in `kernel` refuses the choice of
+/// [`TEST`] with 422 and a page that says `reason`.
+async fn assert_refuses_test(kernel: (LocalServer, Requests), reason: &str) {
+    let (status, page) = refusal_of_test(kernel).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{page}");
+    assert!(page.contains(reason), "{reason}: {page}");
+}
+
+/// The status and the page with which a tool on the stand-in `kernel` refuses
+/// the choice of [`TEST`], which leads back to the picker, and before which
+/// it created nothing.
+async fn refusal_of_test((kernel, requests): (LocalServer, Requests)) -> (StatusCode, String) {
     let tool = tool(&kernel).await;
     let deep_linking = DeepLinking::open(&tool.platform).await;
     let answer = deep_linking
@@ -351,14 +391,16 @@ async fn a_test_with_adaptive_sections_is_explained_and_creates_nothing() {
             ("attempt_limit", "1"),
         ])
         .await;
-    assert_eq!(answer.status, StatusCode::UNPROCESSABLE_ENTITY);
     let way_back = format!("href=\"{}\">Choose again</a>", deep_linking.picker.url);
-    for said in ["through the API", &way_back] {
-        assert!(answer.body.contains(said), "{said}: {}", answer.body);
-    }
+    assert!(
+        answer.body.contains(&way_back),
+        "{way_back}: {}",
+        answer.body
+    );
     assert!(!created_a_delivery(&requests));
     assert_eq!(tool.platform.created_links(), []);
     assert_eq!(deep_links(&tool).await, 0);
+    (answer.status, answer.body)
 }
 
 /// lti/deep-linking#Learning platform accepting no resource link

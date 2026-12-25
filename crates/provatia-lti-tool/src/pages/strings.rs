@@ -64,6 +64,28 @@ impl Locale {
     }
 }
 
+impl Locale {
+    /// How many attempts a learner has completed.
+    pub(super) fn taken(self, count: u32) -> String {
+        match (self, count) {
+            (Self::English, 1) => "You have completed this once.".to_owned(),
+            (Self::English, _) => format!("You have completed this {count} times."),
+            (Self::Indonesian, 1) => "Anda sudah mengerjakan ini sekali.".to_owned(),
+            (Self::Indonesian, _) => format!("Anda sudah mengerjakan ini {count} kali."),
+        }
+    }
+
+    /// How many more attempts, at least one, a learner may complete.
+    pub(super) fn left(self, count: u32) -> String {
+        match (self, count) {
+            (Self::English, 1) => "You may take it once more.".to_owned(),
+            (Self::English, _) => format!("You may take it {count} more times."),
+            (Self::Indonesian, 1) => "Anda masih boleh mengerjakannya sekali lagi.".to_owned(),
+            (Self::Indonesian, _) => format!("Anda masih boleh mengerjakannya {count} kali lagi."),
+        }
+    }
+}
+
 /// Defines [`Text`] with what each of its variants says in each language.
 macro_rules! texts {
     ($($name:ident: $english:literal, $indonesian:literal;)*) => {
@@ -90,11 +112,19 @@ macro_rules! texts {
 
 texts! {
     // Titles and headings.
-    LaunchRefused: "Launch refused", "Peluncuran ditolak";
-    LaunchCannotContinue: "The launch cannot continue", "Peluncuran tidak dapat dilanjutkan";
-    ChoiceRefused: "Choice refused", "Pilihan ditolak";
+    NotOpened: "The assessment cannot be opened", "Asesmen tidak dapat dibuka";
     AssessmentCannotBeLinked: "The assessment cannot be linked", "Asesmen tidak dapat ditautkan";
     Assessment: "Assessment", "Asesmen";
+    NoneLeft: "No attempt is left.", "Kesempatan Anda sudah habis.";
+    Closed: "The assessment is closed.", "Asesmen ini sudah ditutup.";
+    ScoreReplaced:
+        "If you take it again, the new score replaces the one in the gradebook, even if it is lower.",
+        "Jika Anda mengerjakan lagi, skor yang baru menggantikan skor di buku nilai, walaupun lebih rendah.";
+    ScoreAwaited:
+        "Your answers are still being marked. If you take it again, only the new score goes to the gradebook.",
+        "Jawaban Anda masih dinilai. Jika Anda mengerjakan lagi, hanya skor yang baru yang masuk ke buku nilai.";
+    SeeAnswers: "See your answers", "Lihat jawaban Anda";
+    TakeAgain: "Take it again", "Kerjakan lagi";
     SessionEnded: "This session has ended", "Sesi ini sudah berakhir";
     Launching: "Launching", "Meluncurkan";
     Returning: "Returning to the learning platform", "Kembali ke platform pembelajaran";
@@ -135,12 +165,18 @@ texts! {
     AnonymousLaunch:
         "An anonymous launch cannot take the assessment. Sign in to the learning platform, and open the link again.",
         "Peluncuran tanpa identitas tidak dapat mengerjakan asesmen. Masuk ke platform pembelajaran, lalu buka lagi tautannya.";
+    AssessmentClosed:
+        "The assessment is closed, so it can no longer be taken. Ask your teacher if you still have to take it.",
+        "Asesmen ini sudah ditutup, jadi tidak dapat dikerjakan lagi. Tanyakan kepada pengajar jika Anda masih harus mengerjakannya.";
     AssessmentNotStarted:
         "The assessment cannot be started now. Launch again in a moment.",
         "Asesmen tidak dapat dimulai sekarang. Luncurkan lagi sebentar lagi.";
     AssessmentNotRead:
         "The assessment cannot be read now. Launch again in a moment.",
         "Asesmen tidak dapat dibaca sekarang. Luncurkan lagi sebentar lagi.";
+    NoLongerAllowed:
+        "This tool may no longer open the school's assessments. Tell your school's administrator.",
+        "Alat ini tidak lagi diizinkan membuka asesmen sekolah ini. Beri tahu administrator sekolah Anda.";
     LearnerLinks:
         "A learner cannot link an assessment. Ask your teacher to link it.",
         "Pelajar tidak dapat menautkan asesmen. Minta pengajar menautkannya.";
@@ -176,6 +212,9 @@ texts! {
         "No test matches. Find another part of the title, or empty the field to see every test.",
         "Tidak ada tes yang cocok. Cari bagian lain dari judulnya, atau kosongkan kolomnya untuk melihat semua tes.";
     MoreTests: "More tests", "Tes lainnya";
+    NeedsMarker:
+        "It has questions that a person must mark, and nobody can mark them here.",
+        "Ada soal yang harus dinilai orang, dan di sini tidak ada yang bisa menilainya.";
     CreateAndLink: "Create the assessment and link it", "Buat asesmen dan tautkan";
     Cancel: "Cancel", "Batal";
     Return: "Return to the learning platform", "Kembali ke platform pembelajaran";
@@ -205,6 +244,9 @@ texts! {
     AdaptiveTest:
         "This test has adaptive sections, so an assessment from it cannot be created here. Ask your administrator to create it through the API, and then choose it here among the open assessments.",
         "Tes ini memiliki subbagian adaptif, jadi asesmennya tidak dapat dibuat di sini. Minta administrator membuatnya melalui API, lalu pilih di sini di antara asesmen yang masih dibuka.";
+    TestNeedsMarker:
+        "This test has questions that a person must mark, and nobody can mark them here, so learners would get no score. Choose another test.",
+        "Tes ini punya soal yang harus dinilai orang, dan di sini tidak ada yang bisa menilainya, jadi pelajar tidak akan mendapat skor. Pilih tes lain.";
     NotFound:
         "There is no such assessment or test. Choose another.",
         "Asesmen atau tes itu tidak ada. Pilih yang lain.";

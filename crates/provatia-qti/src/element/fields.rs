@@ -161,11 +161,8 @@ pub(crate) fn at_least_one<T: Child>(
     reporter: &mut Reporter,
     children: &mut Children<'_>,
 ) -> Read<Vec<T>> {
-    let read: Vec<T> = ChildField::read_from(reporter, children)?;
-    if read.is_empty() {
-        return children.reject_parent(reporter, &format!("needs at least one {}", T::NAMES));
-    }
-    Ok(read)
+    let read = ChildField::read_from(reporter, children)?;
+    children.non_empty(reporter, read, T::NAMES)
 }
 
 /// A field that holds the children of one name, which the statement gives:

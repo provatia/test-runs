@@ -29,6 +29,24 @@ The player SHALL render the QTI HTML subset, MathML, and composite items, honour
 - **WHEN** an item holds a choice interaction and a text entry interaction, and the candidate answers both
 - **THEN** both interactions are shown in the item and the responses sent hold the answer to each
 
+### Requirement: Time that counts for the score
+Where the item's `time-dependent` attribute says that the time spent on the item is taken into account for its score, which a delivery engine "should provide a clue to the student" of (QTI 3 Best Practices and Implementation Guide, section 4.3), the item renderer SHALL say so in one sentence above the question, before anything else of it is read, for as long as the item takes an answer.
+
+#### Scenario: Question whose time counts
+- **WHEN** an item whose `time-dependent` attribute is true is shown, answered, and closed
+- **THEN** a sentence above the question says that the time spent on it counts towards its score, which a screen reader reads once, before the question; it goes as the item closes, and an item whose attribute is false never shows it
+
+### Requirement: Closed item
+Once the kernel states an item closed, as after the last attempt it allows or as its time ends, the player SHALL show the item with the answers the kernel holds, and SHALL take no other: its options, fields, and controls keep the focus and refuse input, and nothing more of it is sent.
+
+#### Scenario: Return to a closed question
+- **WHEN** a candidate returns to a question of a part with individual submission whose only attempt they submitted with the choice `A`, and activates the choice `B`
+- **THEN** the question shows `A` chosen, and the player sends no response
+
+#### Scenario: Option not confirmed as the question closes
+- **WHEN** a question whose answer is final once chosen (`specs/player/shell` "Answer final once chosen") closes while an option the candidate chose waits for its confirmation
+- **THEN** the question shows no option chosen, as none is recorded, and offers no confirmation
+
 ### Requirement: Item kept while its asset URLs are renewed
 When the host gives the item on screen again and nothing but its asset URLs' grants differ, the player SHALL keep the item as shown, with the focus and what the candidate is doing in it, and SHALL use the new URLs for what is still to be loaded. An item that holds a portable custom interaction that runs in a frame, which loads files by the grant it was made with, is rendered again.
 
@@ -41,26 +59,34 @@ When the host gives the item on screen again and nothing but its asset URLs' gra
 - **THEN** the recording goes on
 
 ### Requirement: Shared stimuli
-The player SHALL show a shared stimulus alongside each item that references it, and SHALL keep it in place, as it plays, while the candidate moves between items that reference it. Once the candidate moves to an item that does not reference it, the stimulus SHALL leave, and its media stop.
+The player SHALL show a shared stimulus alongside each item that references it, and SHALL keep it, as it plays, while the candidate moves between items that reference it, also where one of them references another stimulus before it. Once the candidate moves to an item that does not reference it, the stimulus SHALL leave, and its media stop; when they return to one that does, it SHALL be as they left it, and a recording that plays once SHALL go on from where it stopped.
 
 #### Scenario: Shared stimulus
 - **WHEN** the consecutive items `item-1` and `item-2` reference the stimulus `passage-1`
 - **THEN** `passage-1` is shown alongside each of them
 
 #### Scenario: Recording that plays on
-- **WHEN** the items `item-1` to `item-3` reference the stimulus `listening-1`, whose recording is playing at 0:40 as the candidate moves from `item-1` to `item-3`
+- **WHEN** the items `item-1` to `item-3` reference the stimulus `listening-1`, `item-2` after a map, and its recording is playing at 0:40 as the candidate moves from `item-1` to `item-3`
 - **THEN** the recording plays on from 0:40 without a break, and the focus is on the question of `item-3`
 
 #### Scenario: Stimulus left
 - **WHEN** the candidate moves from `item-3` to `item-4`, which references no stimulus, while the recording of `listening-1` plays
 - **THEN** the recording stops, and `listening-1` is no longer shown
 
+#### Scenario: Return to a recording that plays once
+- **WHEN** the candidate returns from `item-4`, which references `listening-2`, to `item-3`, after 40 seconds of the recording of `listening-1`, which has `autoplay` and no `controls`, and again once it has ended
+- **THEN** the recording goes on from 0:40 at the first return, and does not play at the second
+
 ### Requirement: Rubric blocks
-The player SHALL show with an item the rubric blocks the kernel returns for the item's position.
+The player SHALL show with an item the rubric blocks the kernel returns for the item's position, and SHALL keep one that the next item shows too, as "Shared stimuli" states.
 
 #### Scenario: Rubric block
 - **WHEN** the kernel returns a rubric block reading "Use a pencil" for the current item's section
 - **THEN** the player shows "Use a pencil" with the item
+
+#### Scenario: Directions that are heard
+- **WHEN** a rubric block of a section holds a recording of its directions with `autoplay` and without `controls`, and the candidate moves to the section's next item as it plays
+- **THEN** the recording plays on, and does not start again
 
 ### Requirement: Variable content
 The player SHALL render printed variables with the values the kernel returns, and SHALL show template blocks and inlines as the kernel's presented content includes them.
@@ -93,22 +119,37 @@ The player SHALL present the modal, inline, and block feedback of an item and th
 - **THEN** the player shows "Part 1 complete"
 
 ### Requirement: Media
-The player SHALL render an audio or a video of content as its attributes ask (INT-105), with the browser's controls only where it has `controls` and starting by itself where it has `autoplay`, and SHALL offer the caption tracks content declares for a video. An `object` of an audio or a video type is shown with the browser's controls.
+The player SHALL render an audio or a video of content as its attributes ask (INT-105), with the browser's controls where it has `controls`, starting by itself where it has `autoplay`, and with the browser's controls where it has neither, as an `object` of an audio or a video type is, since nothing else would start it; and SHALL offer the caption tracks content declares for a video, each by its `label`, or else by its language.
 
 #### Scenario: Video with captions
 - **WHEN** an item holds a video with `controls` and an English caption track
 - **THEN** the player shows the video with controls and offers English captions
 
+#### Scenario: Two caption tracks in one language
+- **WHEN** the video of a media interaction has two English caption tracks, of which one has the label "English, simplified"
+- **THEN** the player offers "English" and "English, simplified"
+
 #### Scenario: Recording with controls
 - **WHEN** a shared stimulus holds an audio with `controls` beside one with `autoplay` and without `controls`
 - **THEN** the player shows the browser's controls of the first, which play it as often as the candidate asks
 
+#### Scenario: Recording that names no way to start it
+- **WHEN** an item holds an audio with neither `controls` nor `autoplay`
+- **THEN** the player shows it with the browser's controls
+
 ### Requirement: Recording that plays once
-Media of content with `autoplay` and without `controls` SHALL play once, with no control that plays it again. Where it does not start, as where the browser refuses it or it does not load, the player SHALL offer a control that starts it, which the keyboard reaches and assistive technology names, until its play begins.
+Media of content with `autoplay` and without `controls` SHALL play once, also where it has `loop`, with no control that plays it again: once for all the questions that show its stimulus or rubric block, and once each time the question is shown whose own it is.
 
 #### Scenario: Recording that plays once
 - **WHEN** a shared stimulus holds an audio with `autoplay` and without `controls`, and its play has ended
 - **THEN** the player shows no control that plays it, and the control of its volume
+
+#### Scenario: Return to a question with a recording of its own
+- **WHEN** a candidate returns to a question whose body holds an audio with `autoplay` and without `controls`, which they heard to its end
+- **THEN** the audio plays once more
+
+### Requirement: Recording that stands still
+Wherever media that plays once stands still before its end, as where the browser refuses to start it, it does not load, or the device takes the sound for a call, the player SHALL offer a control that plays it on, which the keyboard reaches and assistive technology names, until it plays.
 
 #### Scenario: Recording that starts by itself, refused
 - **WHEN** the browser refuses to start an audio of a shared stimulus with `autoplay` and without `controls`
@@ -116,7 +157,19 @@ Media of content with `autoplay` and without `controls` SHALL play once, with no
 
 #### Scenario: Recording that starts by itself, not loaded
 - **WHEN** an audio of a shared stimulus with `autoplay` and without `controls` does not load, and the candidate presses "Play" once it can
-- **THEN** the audio loads and plays
+- **THEN** the audio loads and plays, and the focus goes to the control of its volume
+
+#### Scenario: Recording played on by the keyboard on a phone
+- **WHEN** a candidate presses "Play" by the keyboard on an iPhone, whose browser lets no page set the volume, and then Tab
+- **THEN** the focus goes to the first control after the audio
+
+#### Scenario: Recording whose connection is lost
+- **WHEN** the connection is lost while an audio with `autoplay` and without `controls` plays at 1:00, its asset URL is renewed, and the candidate presses "Play"
+- **THEN** the audio plays on from 1:00, loaded from its new URL
+
+#### Scenario: Recording that the device stops
+- **WHEN** a call pauses an audio with `autoplay` and without `controls` at 0:40
+- **THEN** the player offers a control named "Play", which plays the audio on from 0:40
 
 ### Requirement: Media autostart
 The player SHALL start a media interaction's media on its own, as `autostart` asks, only where the interaction offers the candidate a control that pauses it; otherwise the media SHALL wait for the candidate to play it, as WCAG 2.2 success criteria 1.4.2 and 2.2.2 ask of audio and of moving information that start automatically.
@@ -426,11 +479,27 @@ Once the connection was lost and is back, the player SHALL ask again for the ima
 - **THEN** the player asks for the image again, and for no other
 
 ### Requirement: Question that does not load
-Where the code of an interaction, or another part of an item, does not load, the player SHALL say so in the question's place, with a control that asks for it again, and SHALL ask for it again itself once the connection is back, unless the candidate is at work in the item.
+Where the code of an interaction, or another part of an item, does not load, the player SHALL say so in the question's place, with a control that asks for it again, and SHALL ask for it again itself once the connection is back. What comes then SHALL take its place in the item, and SHALL leave the rest as it is: what the candidate has typed, what has the focus, and a recording that plays.
 
 #### Scenario: Question whose code does not load
 - **WHEN** the code of an item's interaction does not load, and the candidate tries again once it can
 - **THEN** the player says that part of the question did not load, and then shows the interaction, with the focus on the question
+
+#### Scenario: Part that comes while the candidate is at work
+- **WHEN** a recording of a shared stimulus plays, the control of its volume has not loaded, and the connection returns while the candidate types an answer
+- **THEN** the control appears beside the recording, which plays on, and the candidate types on
+
+#### Scenario: Part of an interaction's own content that does not load
+- **WHEN** the control that starts a recording in the prompt of a choice interaction does not load, twice, and does the third time the candidate asks for it
+- **THEN** the player says each time that part of the question did not load, and then shows the control
+
+#### Scenario: Catalog card that does not load
+- **WHEN** a formula in a catalog card that a candidate is shown, or the code that shows cards, does not load, and the candidate tries again once it can
+- **THEN** the player says that part of the question did not load, and then shows the card with its formula
+
+#### Scenario: Catalog card of a stimulus after a question that did not load
+- **WHEN** the code of an interaction does not load in the first question that shows a stimulus with a catalog card, and the candidate goes on to the next question that shows it
+- **THEN** the card is shown with the next question
 
 #### Scenario: Connection lost while a question's code loads
 - **WHEN** the connection drops after a part of the code of an item's interaction has arrived, and the candidate tries again once it is back
@@ -559,7 +628,7 @@ A counter SHALL be its field's description for assistive technology, announced 1
 - **THEN** no count is shown or announced while it is hidden, and the count of what was typed is shown once it is shown again
 
 ### Requirement: Volume of media
-Where the browser lets a page set the volume, the player SHALL offer with the controls of each audio and video it shows a control that sets its volume from 0 to 100% in steps of 10%, which the arrow keys move and which is named with its value for assistive technology. It SHALL play the media that follow in the attempt at the volume the candidate last set.
+Where the browser lets a page set the volume, the player SHALL offer with the controls of each audio and video it shows a control that sets its volume from 0 to 100% in steps of 10%, which the arrow keys move and which is named with its value for assistive technology; it SHALL show 0% while the media is muted, and setting it SHALL have the media heard. The player SHALL play the media that follow in the attempt at the volume the candidate last set.
 
 #### Scenario: Volume set by the keyboard
 - **WHEN** a candidate moves the volume control of a recording from 100% down by 5 presses of the down arrow key
@@ -568,6 +637,10 @@ Where the browser lets a page set the volume, the player SHALL offer with the co
 #### Scenario: Volume of the next recording
 - **WHEN** a candidate has set the volume to 50% at one item, and moves to an item that holds another recording
 - **THEN** the other recording plays at 50%
+
+#### Scenario: Recording that its content mutes
+- **WHEN** a recording whose `muted` is true starts, and the candidate moves its volume control up by 3 presses of the up arrow key
+- **THEN** the control shows 0% before, and the recording is heard at 30% after
 
 #### Scenario: Recording on a phone that sets the volume by its buttons alone
 - **WHEN** a candidate opens an item with a recording on an iPhone, whose browser lets no page set the volume of a sound

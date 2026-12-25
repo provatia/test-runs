@@ -25,7 +25,7 @@ Where the owner shows the tasks of its testing programme, the format sheet SHALL
 - **THEN** the reference simulation is not written, and the check fails, naming the section
 
 ### Requirement: Maxima follow from the questions
-The maximum that a format sheet states of a section SHALL be the most its questions can give, and that of a score or a total of sections that every candidate is given SHALL be the most that these give by its rule. The check SHALL fail where a maximum is another, naming it with both numbers.
+The maximum that a format sheet states of a section SHALL be the most its questions can give, that of a score the most it can give a candidate who chose all its parts, and that of a total the most its rule can give, unless it is of parts that candidates choose. The check SHALL fail where a maximum is another, naming it with both numbers.
 
 #### Scenario: Number of questions copied wrongly
 - **WHEN** the format sheet of SKD CPNS states 34 questions of TIU, 5 points for a right answer, and a maximum of 175
@@ -34,6 +34,10 @@ The maximum that a format sheet states of a section SHALL be the most its questi
 #### Scenario: Total that its sections do not reach
 - **WHEN** the format sheet of SKD CPNS states maxima of 150, 175, and 225 for its three sections, and one of 560 for their total
 - **THEN** the check fails, naming the maximum of the total and the 550 that the sections give
+
+#### Scenario: Score of a test that routes its candidates
+- **WHEN** the format sheet of TOEFL iBT states 20 points for the first module of Reading, 15 for each of the two that follow it, and a maximum of 50 for Reading
+- **THEN** the check fails, naming the maximum of Reading and the 35 that the first module and the upper second module give
 
 ### Requirement: Placeholder values
 A value that a reference simulation needs and that the owner keeps to itself, such as a table of scaled scores or a routing cut, SHALL be marked in its format sheet as a placeholder, with the reason and no citation, and the coverage matrix SHALL list each placeholder under its testing programme. A fact found only outside the owner's documents SHALL be recorded in `programmes/README.md` as unconfirmed, and SHALL be no value of a sheet and make no demand.

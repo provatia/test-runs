@@ -47,6 +47,33 @@ impl RequestCredential {
             .filter_map(|scope| scope.name())
             .collect()
     }
+
+    /// The names of the credential's scopes that `used` lacks, in their
+    /// order; one that this client does not know is said to be so.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use provatia_kernel_client::{RequestCredential, Scope};
+    ///
+    /// let credential: RequestCredential = serde_json::from_str(
+    ///     r#"{"id": "crd_01m92pkxv0e2gsdxbq5m1vj0hw", "tenant": "ten_01m92pkxq2ebc9va3d6mefk9v4",
+    ///         "scopes": ["content:read", "content:write", "rooms:read"], "expires_at": null}"#,
+    /// )?;
+    /// assert_eq!(
+    ///     credential.beyond(&[Scope::ContentRead, Scope::EventsRead]),
+    ///     ["content:write", "one this release does not know"]
+    /// );
+    /// # Ok::<(), serde_json::Error>(())
+    /// ```
+    #[must_use]
+    pub fn beyond(&self, used: &[Scope]) -> Vec<&'static str> {
+        self.scopes
+            .iter()
+            .filter(|scope| !used.contains(scope))
+            .map(|scope| scope.name().unwrap_or("one this release does not know"))
+            .collect()
+    }
 }
 
 /// One permission an API credential carries.

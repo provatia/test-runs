@@ -123,10 +123,7 @@ impl Resource {
         })
         .map(|variant| Variant::read(variant, problems))
         .collect();
-        let admitted = no_other_child(element, children, problems);
-        if files.is_empty() || !admitted {
-            return None;
-        }
+        no_other_child(element, children, problems);
         Some(Self {
             identifier: ResourceIdentifier(identifier?),
             resource_type: resource_type?,

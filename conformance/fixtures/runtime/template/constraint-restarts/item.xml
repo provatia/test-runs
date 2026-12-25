@@ -1,71 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
-    identifier="template-constraint-restarts" title="Pairs of different numbers" adaptive="false" time-dependent="false">
-  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="integer"/>
-  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
-  <qti-template-declaration identifier="A" cardinality="single" base-type="integer"/>
-  <qti-template-declaration identifier="B" cardinality="single" base-type="integer"/>
-  <qti-template-declaration identifier="C" cardinality="single" base-type="integer"/>
-  <qti-template-declaration identifier="D" cardinality="single" base-type="integer"/>
-  <qti-template-declaration identifier="E" cardinality="single" base-type="integer"/>
-  <qti-template-declaration identifier="F" cardinality="single" base-type="integer"/>
+    identifier="template-constraint-restarts" title="Constraint" adaptive="false" time-dependent="false">
+  <qti-template-declaration identifier="DRAWN" cardinality="single" base-type="integer"/>
+  <qti-template-declaration identifier="RUNS" cardinality="single" base-type="integer">
+    <qti-default-value><qti-value>0</qti-value></qti-default-value>
+  </qti-template-declaration>
   <qti-template-processing>
-    <qti-set-template-value identifier="A">
-      <qti-random-integer min="1" max="2"/>
+    <qti-set-template-value identifier="RUNS">
+      <qti-sum><qti-variable identifier="RUNS"/><qti-base-value base-type="integer">1</qti-base-value></qti-sum>
     </qti-set-template-value>
-    <qti-set-template-value identifier="B">
-      <qti-random-integer min="1" max="2"/>
-    </qti-set-template-value>
-    <qti-set-template-value identifier="C">
-      <qti-random-integer min="1" max="2"/>
-    </qti-set-template-value>
-    <qti-set-template-value identifier="D">
-      <qti-random-integer min="1" max="2"/>
-    </qti-set-template-value>
-    <qti-set-template-value identifier="E">
-      <qti-random-integer min="1" max="2"/>
-    </qti-set-template-value>
-    <qti-set-template-value identifier="F">
-      <qti-random-integer min="1" max="2"/>
-    </qti-set-template-value>
+    <qti-set-template-value identifier="DRAWN"><qti-random-integer min="1" max="8"/></qti-set-template-value>
     <qti-template-constraint>
-      <qti-and>
-        <qti-not>
-          <qti-match>
-            <qti-variable identifier="A"/>
-            <qti-variable identifier="B"/>
-          </qti-match>
-        </qti-not>
-        <qti-not>
-          <qti-match>
-            <qti-variable identifier="C"/>
-            <qti-variable identifier="D"/>
-          </qti-match>
-        </qti-not>
-        <qti-not>
-          <qti-match>
-            <qti-variable identifier="E"/>
-            <qti-variable identifier="F"/>
-          </qti-match>
-        </qti-not>
-      </qti-and>
+      <qti-match><qti-variable identifier="DRAWN"/><qti-base-value base-type="integer">5</qti-base-value></qti-match>
     </qti-template-constraint>
-    <qti-set-correct-response identifier="RESPONSE">
-      <qti-sum>
-        <qti-variable identifier="A"/>
-        <qti-variable identifier="B"/>
-        <qti-variable identifier="C"/>
-        <qti-variable identifier="D"/>
-        <qti-variable identifier="E"/>
-        <qti-variable identifier="F"/>
-      </qti-sum>
-    </qti-set-correct-response>
   </qti-template-processing>
-  <qti-item-body>
-    <p>What is <qti-printed-variable identifier="A"/> + <qti-printed-variable identifier="B"/> + <qti-printed-variable identifier="C"/>
-      + <qti-printed-variable identifier="D"/> + <qti-printed-variable identifier="E"/> + <qti-printed-variable identifier="F"/>?
-      <qti-text-entry-interaction response-identifier="RESPONSE" expected-length="1"/></p>
-  </qti-item-body>
-  <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/>
 </qti-assessment-item>

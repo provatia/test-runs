@@ -228,15 +228,12 @@ impl ItemSessionState {
     /// begun, as a presented or submitted item's has.
     pub(super) fn of_begun(state: RuntimeItemState) -> Result<Self, ApiError> {
         match state {
-            RuntimeItemState::Interacting => Ok(Self::Interacting),
+            // That of an item the candidate has left in a nonlinear part is
+            // suspended, and still takes what another tab sends.
+            RuntimeItemState::Interacting | RuntimeItemState::Suspended => Ok(Self::Interacting),
             RuntimeItemState::Closed => Ok(Self::Closed),
             RuntimeItemState::Initial => Err(ApiError::internal(
                 "a presented item's session has not begun",
-                [],
-            )),
-            // A test session suspends no item session.
-            RuntimeItemState::Suspended => Err(ApiError::internal(
-                "a presented item's session is suspended",
                 [],
             )),
         }

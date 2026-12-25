@@ -20,7 +20,7 @@ use crate::api::problem::{ApiError, Code, Invalid};
 use crate::content::assets::Passing;
 use crate::content::documents::score_by;
 use crate::content::item_summary::ItemSummary;
-use crate::content::{parts, test_content, topics};
+use crate::content::{parts, test_content, topics, versions};
 use crate::id::ContentKind;
 
 /// The resource types the kernel imports: documents, the parts of items,
@@ -115,6 +115,8 @@ pub(super) struct PackagedDocument {
     pub(super) title: String,
     /// What a list says of it, when it is an item.
     pub(super) item: Option<ItemSummary>,
+    /// Who, other than processing, scores an outcome it declares.
+    pub(super) scorers: Vec<&'static str>,
     /// The topic its resource states, when it is an item.
     pub(super) topic: Option<String>,
 }
@@ -191,6 +193,7 @@ fn package_documents(package: &Package) -> Result<Vec<PackagedDocument>, ApiErro
             qti_identifier: packaged.identifier.clone(),
             title: packaged.title.clone(),
             item: None,
+            scorers: Vec::new(),
             topic: None,
         });
     }
@@ -236,6 +239,7 @@ fn package_documents(package: &Package) -> Result<Vec<PackagedDocument>, ApiErro
             })
             .collect();
         let item = ItemSummary::of(&scored);
+        let scorers = versions::scorers(&scored.outcome_declarations);
         image_problems.extend(test_content::image_problem(path.as_str(), scored, &images));
         documents.push(PackagedDocument {
             kind: ContentKind::Item,
@@ -243,6 +247,7 @@ fn package_documents(package: &Package) -> Result<Vec<PackagedDocument>, ApiErro
             qti_identifier: packaged.identifier.clone(),
             title: packaged.title.clone(),
             item: Some(item),
+            scorers,
             topic: topics.get(path).cloned(),
         });
     }
@@ -254,6 +259,7 @@ fn package_documents(package: &Package) -> Result<Vec<PackagedDocument>, ApiErro
             qti_identifier: section.identifier.clone(),
             title: section.title.clone(),
             item: None,
+            scorers: Vec::new(),
             topic: None,
         });
     }
@@ -265,6 +271,7 @@ fn package_documents(package: &Package) -> Result<Vec<PackagedDocument>, ApiErro
             qti_identifier: test.identifier.clone(),
             title: test.title.clone(),
             item: None,
+            scorers: versions::scorers(&test.outcome_declarations),
             topic: None,
         });
     }

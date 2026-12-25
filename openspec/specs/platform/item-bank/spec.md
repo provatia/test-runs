@@ -35,6 +35,10 @@ When the kernel refuses a package, the assessment platform SHALL import nothing 
 - **WHEN** an author imports a package whose item `q2` binds an interaction to the undeclared response `RESPONSE_2`
 - **THEN** the assessment platform refuses with 422, names the file of `q2` with the line and column of the interaction, and the item bank is unchanged
 
+#### Scenario: Items whose score is never set
+- **WHEN** an author imports a package whose three items each set `SCORE`, a single float, to a single integer
+- **THEN** the assessment platform refuses with 422, names each of the three rules with its file, line, and column, says that `qti-integer-to-float` makes a float of the integer, and the item bank is unchanged
+
 ### Requirement: Listing content
 The assessment platform SHALL list to a request with `content:read` the content objects of the item bank with their kind, QTI identifier, title, and versions, filterable by kind, by title, and by up to 100 identifiers, and SHALL return one of them, so shown, by its identifier.
 
@@ -88,15 +92,11 @@ A request with `content:write` SHALL state, change, and remove the topic of an i
 - **THEN** the 3 choice items are returned
 
 ### Requirement: Reading content
-The assessment platform SHALL return to a request with `content:read`, for a content version, its document as stored and its description: its title, the kinds of question it asks, its outcome declarations with their ranges, the outcomes scored externally, the vendor-defined extensions it contains, and the rules that give their variable no value (`specs/kernel/content-repository` "Content description"). The staff interface SHALL show each such rule with its line and column.
+The assessment platform SHALL return to a request with `content:read`, for a content version, its document as stored and its description: its title, the kinds of question it asks, its outcome declarations with their ranges, the outcomes scored externally, and the vendor-defined extensions it contains (`specs/kernel/content-repository` "Content description").
 
 #### Scenario: Essay item
 - **WHEN** an author reads the description of an item whose outcome `SCORE` is scored by a human with a maximum of 5
 - **THEN** the description lists `SCORE` as externally scored with the maximum 5
-
-#### Scenario: Item whose score is never set
-- **WHEN** an author opens an item whose response processing sets `SCORE`, a single float, to a single integer
-- **THEN** the screen says at which line and column the rule is, that `SCORE` is declared `single float`, and that the rule gives `single integer`
 
 #### Scenario: Item with a portable custom interaction
 - **WHEN** an author reads the description of an item that holds a portable custom interaction

@@ -1,11 +1,7 @@
 {
-  "title": "A drawing interaction on a PNG canvas rejects a JPEG file and holds a PNG file, the format of its canvas",
+  "title": "A drawing interaction takes a file in the format of its canvas, and a PNG file whatever the canvas is, since every browser writes one",
   "features": ["Q-3"],
   "sources": [
-    {
-      "document": "QTI 3 Conformance Certification Guide",
-      "section": "A.4 QTI 3.0 Interactions, Q-3 Drawing Interaction"
-    },
     {
       "document": "QTI 3.0.1 information model",
       "section": "2.4.4.3 Drawing Interaction",
@@ -18,36 +14,20 @@
     }
   ],
   "interpretations": ["INT-035"],
-  "subject": {
-    "item": "item.xml"
-  },
-  "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1
-  },
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
   "steps": [
     {
       "at": "2026-01-05T09:00:05Z",
-      "input": {
-        "type": "begin"
-      },
-      "expect": {
-        "item": {
-          "state": "interacting",
-          "variables": {
-            "RESPONSE": {
-              "base": null
-            }
-          }
-        }
-      }
+      "input": { "type": "begin" },
+      "expect": { "item": { "variables": { "ON_PNG": { "base": null } } } }
     },
     {
-      "at": "2026-01-05T09:03:00Z",
+      "at": "2026-01-05T09:00:10Z",
       "input": {
         "type": "respond",
         "responses": {
-          "RESPONSE": {
+          "ON_PNG": {
             "base": {
               "file": {
                 "data": "/9j/4AAQSkZJRgABAQ==",
@@ -58,23 +38,41 @@
           }
         }
       },
-      "expect": {
-        "rejected": true,
-        "item": {
-          "variables": {
-            "RESPONSE": {
-              "base": null
-            }
-          }
-        }
-      }
+      "expect": { "rejected": true }
     },
     {
-      "at": "2026-01-05T09:03:30Z",
+      "at": "2026-01-05T09:00:15Z",
       "input": {
         "type": "respond",
         "responses": {
-          "RESPONSE": {
+          "ON_SVG": {
+            "base": {
+              "file": {
+                "data": "/9j/4AAQSkZJRgABAQ==",
+                "mime": "image/jpeg",
+                "name": "triangle.jpg"
+              }
+            }
+          }
+        }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "ON_PNG": {
+            "base": {
+              "file": {
+                "data": "iVBORw0KGgo=",
+                "mime": "image/png",
+                "name": "triangle.png"
+              }
+            }
+          },
+          "ON_SVG": {
             "base": {
               "file": {
                 "data": "iVBORw0KGgo=",
@@ -88,12 +86,14 @@
       "expect": {
         "item": {
           "variables": {
-            "RESPONSE": {
+            "ON_PNG": {
               "base": {
-                "file": {
-                  "mime": "image/png",
-                  "name": "triangle.png"
-                }
+                "file": { "mime": "image/png", "name": "triangle.png" }
+              }
+            },
+            "ON_SVG": {
+              "base": {
+                "file": { "mime": "image/png", "name": "triangle.png" }
               }
             }
           }
@@ -101,20 +101,27 @@
       }
     },
     {
-      "at": "2026-01-05T09:03:40Z",
+      "at": "2026-01-05T09:00:25Z",
       "input": {
-        "type": "submit"
+        "type": "respond",
+        "responses": {
+          "ON_SVG": {
+            "base": {
+              "file": {
+                "data": "PHN2Zy8+",
+                "mime": "image/svg+xml",
+                "name": "triangle.svg"
+              }
+            }
+          }
+        }
       },
       "expect": {
         "item": {
-          "state": "closed",
           "variables": {
-            "RESPONSE": {
+            "ON_SVG": {
               "base": {
-                "file": {
-                  "mime": "image/png",
-                  "name": "triangle.png"
-                }
+                "file": { "mime": "image/svg+xml", "name": "triangle.svg" }
               }
             }
           }

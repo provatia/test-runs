@@ -146,6 +146,39 @@ The library SHALL reject feedback whose `outcome-identifier`, and template conte
 - **WHEN** the `outcome-identifier` of a `qti-feedback-block` names an outcome variable of base type float
 - **THEN** the library rejects the item with a located diagnostic at the `qti-feedback-block`
 
+### Requirement: Type of the value a rule sets
+The library SHALL reject a rule of processing whose expression gives only values of another cardinality or base type than the variable it sets (QTI 3.0.1 information model, section 5.130.2: "must have an effective base-type and cardinality that matches"), and SHALL name the variable, both types, and what to write. It SHALL admit a rule whose type the document does not tell, as of a custom operator, a field of a record, or a variable of an item the test is read without.
+
+#### Scenario: Integer set to a float
+- **WHEN** response processing sets `SCORE`, a single float, to a `qti-base-value` of base type integer
+- **THEN** the library rejects the item with a located diagnostic at the rule, which names `SCORE`, `single float`, `single integer`, and `qti-integer-to-float`
+
+#### Scenario: Number of a custom operator
+- **WHEN** response processing sets `SCORE` to the `qti-sum` of an integer and a `qti-custom-operator`
+- **THEN** the library reads the item
+
+#### Scenario: Item's variable of another type
+- **WHEN** a test is read with the variables of its item `I`, and outcome processing sets an integer to `I.SCORE`, a float
+- **THEN** the library rejects the test with a located diagnostic at the rule
+
+### Requirement: Types of the values an expression compares
+The library SHALL reject a `qti-match`, `qti-contains`, `qti-member`, or `qti-delete` that never compares a value of its first operand with one of its second, since the two are not of the base types and cardinalities it takes (QTI 3.0.1 information model, section 2.11.3), and SHALL name both types and the types it takes. It SHALL admit one whose types the document does not tell, as it does a rule.
+
+#### Scenario: Several answers matched with one
+- **WHEN** response processing compares `RESPONSE`, a multiple identifier, with a `qti-base-value` of base type identifier by `qti-match`
+- **THEN** the library rejects the item with a located diagnostic at the `qti-match`, which names `multiple identifier` and `single identifier`
+
+#### Scenario: Comparison with a field of a record
+- **WHEN** response processing compares a field of a record with a string by `qti-match`
+- **THEN** the library reads the item
+
+### Requirement: Variables named by a shared stimulus
+The library SHALL reject a shared stimulus whose content names a variable (interpretation INT-131): a stimulus declares none, and its content is "supplied in the same context for each of the Assessment Items that make use of it" (QTI 3.0.1 information model, section 4.3).
+
+#### Scenario: Feedback in a shared stimulus
+- **WHEN** a shared stimulus holds a `qti-feedback-inline`, a `qti-template-inline`, or a `qti-printed-variable`
+- **THEN** the library rejects the stimulus with a located diagnostic at that element
+
 ### Requirement: Values a declaration holds
 The library SHALL reject a default value or a correct response of several values for a variable of single cardinality, and a value of either whose `base-type` differs from its variable's or that names no field of a record or one another value names: the QTI 3.0.1 information model, Tables 7.46.1 and 7.46.2, gives a value's `base-type` and `field-identifier` to "a value that forms part of a record".
 
@@ -186,10 +219,14 @@ The library SHALL reject the `match_correct` template when neither the declarati
 - **THEN** the library rejects the item with a located diagnostic at the `qti-response-processing`
 
 ### Requirement: Outcomes the information model types
-The library SHALL reject an item's outcome `SCORE` or `MAXSCORE` that is not a single float, or an item's or a test's `PASSED` that is not a single boolean (QTI 3.0.1 information model, section 2.2.2.3: "SCORE MUST be a float", "MAXSCORE MUST be a float", "PASSED MUST be a boolean"), and a test's declaration of `duration`, which section 2.8.5 makes a built-in variable of the test.
+The library SHALL reject an item's outcome `SCORE` or `MAXSCORE` that is not a single float, an item's or a test's `PASSED` that is not a single boolean (QTI 3.0.1 information model, section 2.2.2.3: "SCORE MUST be a float", "MAXSCORE MUST be a float", "PASSED MUST be a boolean"), and a declaration of a built-in variable, which "must not be declared" (section 2.2.2): `numAttempts`, `duration`, and `completionStatus` in an item, and `duration` in a test (section 2.8.5).
 
 #### Scenario: Outcome whose name fixes its type
 - **WHEN** an item declares the outcome `SCORE` of base type `integer`
+- **THEN** the library rejects the item with a located diagnostic at the declaration
+
+#### Scenario: Item outcome named completionStatus
+- **WHEN** an item declares an outcome variable `completionStatus`
 - **THEN** the library rejects the item with a located diagnostic at the declaration
 
 #### Scenario: Test outcome named duration

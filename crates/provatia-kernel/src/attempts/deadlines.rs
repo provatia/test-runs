@@ -1,8 +1,8 @@
-//! The deadline queue: each attempt whose maximum time runs, or whose
-//! candidate is on a break with a limit, has a row, due when either next
-//! elapses, which a [`Worker`](crate::queue::Worker) of any instance claims
-//! once it has passed and processes in a transaction of the attempt's
-//! tenant, ending the elapsed timed unit or break or completing the attempt
+//! The deadline queue: each attempt that time alone changes next has a row,
+//! due when it does: when a maximum time elapses, a scheduled test part
+//! opens or closes, a break reaches its limit, or the delivery has ended. A
+//! [`Worker`](crate::queue::Worker) of any instance claims the row once it
+//! is due and applies the change in a transaction of the attempt's tenant,
 //! even when the candidate is idle. The row is the only record of the
 //! attempt's next deadline.
 
@@ -11,7 +11,6 @@ use std::sync::Arc;
 use provatia_service::log;
 use serde_json::json;
 use time::OffsetDateTime;
-use uuid::Uuid;
 
 use super::session::{AttemptSession, Restore};
 use crate::content::cache::ContentCache;
@@ -93,13 +92,13 @@ impl Queue for Deadlines {
                  SET due_at = $3, claimed_until = NULL, processing_failures = 0
                  WHERE attempt_id = $1 AND claimed_until = $2",
             )
-            .bind(attempt.uuid())
+            .bind(attempt)
             .bind(lease.held())
             .bind(deadline),
             None => sqlx::query(
                 "DELETE FROM attempt_deadlines WHERE attempt_id = $1 AND claimed_until = $2",
             )
-            .bind(attempt.uuid())
+            .bind(attempt)
             .bind(lease.held()),
         };
         left.execute(&mut *transaction).await?;
@@ -124,8 +123,8 @@ pub(super) async fn update(
                  ON CONFLICT (tenant_id, attempt_id)
                  DO UPDATE SET due_at = excluded.due_at, claimed_until = NULL, processing_failures = 0",
             )
-            .bind(tenant.uuid())
-            .bind(attempt.uuid())
+            .bind(tenant)
+            .bind(attempt)
             .bind(due_at)
             .execute(&mut **transaction)
             .await?;
@@ -140,9 +139,8 @@ pub(super) async fn delete(
     transaction: &mut Transaction,
     attempts: &[AttemptId],
 ) -> Result<(), sqlx::Error> {
-    let attempts: Vec<Uuid> = attempts.iter().map(|attempt| attempt.uuid()).collect();
     sqlx::query("DELETE FROM attempt_deadlines WHERE attempt_id = ANY ($1)")
-        .bind(&attempts)
+        .bind(attempts)
         .execute(&mut **transaction)
         .await?;
     Ok(())
