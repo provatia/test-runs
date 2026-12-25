@@ -1,0 +1,236 @@
+//! Observing an examination whose attempts are open in the kernel.
+
+use std::time::{Duration, Instant};
+
+use provatia_kernel_client::AttemptId;
+use provatia_platform::id::EntryId;
+use reqwest::{Method, StatusCode};
+use serde_json::{Value, json};
+
+use crate::support::{Published, read, sectioned, taken_attempt, timed_package};
+
+/// Answers the choice of the item `I1` of `attempt` as its candidate, who
+/// holds `token`.
+async fn answer_first_item(token: &str, attempt: &str) {
+    let view = provatia_kernel_testing::move_to_item(token, attempt, "I1").await;
+    provatia_kernel_testing::send_as_candidate(
+        token,
+        Method::POST,
+        &["v1", "attempts", attempt, "items", "I1", "responses"],
+        Some(json!({
+            "save": "save-1",
+            "revision": view["revision"],
+            "responses": { "RESPONSE": { "base": { "identifier": "A" } } },
+        })),
+    )
+    .await;
+}
+
+/// platform/invigilation#Examination in progress
+#[tokio::test]
+async fn each_admitted_entry_is_observed_with_its_attempt_and_no_content() {
+    let published = Published::of_package(&timed_package(1..=2, 3_000), 30).await;
+    let admitted = &published.codes[..28];
+    let waiting = published.codes[28].0;
+    let mut first = None;
+    for (entry, _) in admitted {
+        let token = published.started(*entry).await;
+        first.get_or_insert(token);
+    }
+    published.enter(waiting).await;
+    let (token, attempt) = taken_attempt(&published, &first.expect("an entry")).await;
+    answer_first_item(&token, &attempt).await;
+
+    let observed = published.observe().await;
+
+    let entries = observed["data"].as_array().expect("the entries");
+    assert_eq!(entries.len(), 30);
+    let in_state = |state: &str| -> Vec<&Value> {
+        entries
+            .iter()
+            .filter(|entry| entry["state"] == state)
+            .collect()
+    };
+    assert_eq!(in_state("waiting").len(), 1);
+    assert_eq!(in_state("absent").len(), 1);
+    assert_eq!(in_state("admitted").len(), 28);
+    for entry in in_state("admitted") {
+        let observed = &entry["attempt"];
+        assert_eq!(observed["state"], "in_progress", "{entry}");
+        let responded = u64::from(observed["id"] == attempt);
+        assert_eq!(observed["items_responded"], responded, "{entry}");
+        assert_eq!(observed["items_presented"], responded, "{entry}");
+        assert_eq!(observed["remaining_times"][0]["identifier"], "timed");
+        let left = observed["remaining_times"][0]["seconds"].as_f64();
+        assert!(left.is_some_and(|left| left <= 3_000.0), "{entry}");
+    }
+    for entry in in_state("waiting").into_iter().chain(in_state("absent")) {
+        assert_eq!(entry.get("attempt"), None, "{entry}");
+    }
+    let text = observed.to_string();
+    for content in ["Question", "Test timed", "Yes", "title"] {
+        assert!(!text.contains(content), "{content} in {text}");
+    }
+}
+
+/// platform/invigilation#Those who stand one way
+#[tokio::test]
+async fn an_observation_of_those_suspended_lists_them_alone_and_counts_each_standing() {
+    let published = Published::of_package(&timed_package(1..=2, 3_000), 30).await;
+    let (started, waiting) = published.codes.split_at(29);
+    for (entry, _) in started {
+        published.started(*entry).await;
+    }
+    published.enter(waiting[0].0).await;
+    let suspended = started[0].0;
+    let answer = published
+        .act(&format!("entries/{suspended}/suspension"))
+        .await;
+    assert_eq!(answer.status(), StatusCode::OK);
+    let path = format!("/v1/examinations/{}/observation", published.examination);
+
+    let observed = read(
+        &published.instance,
+        &published.session,
+        &format!("{path}?standing=suspended"),
+    )
+    .await;
+    let counts = read(
+        &published.instance,
+        &published.session,
+        &format!("{path}/counts"),
+    )
+    .await;
+
+    let observed = observed["data"].as_array().expect("the entries");
+    assert_eq!(observed.len(), 1, "{observed:?}");
+    assert_eq!(observed[0]["id"], suspended.to_string());
+    assert_eq!(observed[0]["attempt"]["state"], "suspended");
+    assert_eq!(
+        counts,
+        json!({
+            "waiting": 1, "suspended": 1, "on_break": 0, "writing": 28, "not_started": 0, "absent": 0,
+            "completed": 0, "withdrawn": 0,
+            "longest_remaining_seconds": counts["longest_remaining_seconds"],
+            "timed_units": ["timed"],
+        })
+    );
+    let longest = counts["longest_remaining_seconds"].as_f64();
+    assert!(
+        longest.is_some_and(|longest| longest > 2_900.0 && longest <= 3_000.0),
+        "{counts}"
+    );
+}
+
+/// An invigilator who intervenes sees what it did at once, though the
+/// attempts shown are those of the last reading for 2 seconds.
+#[tokio::test]
+async fn an_observation_shows_an_admission_and_an_intervention_at_once() {
+    let published = Published::with_entries(2).await;
+    let [first, second] = [published.codes[0].0, published.codes[1].0];
+    let mut tokens = Vec::new();
+    for entry in [first, second] {
+        tokens.push(published.enter(entry).await);
+    }
+    let states = async || -> Vec<Value> {
+        let observed = published.observe().await;
+        let entries = observed["data"].as_array().expect("the entries");
+        entries
+            .iter()
+            .map(|entry| entry["attempt"]["state"].clone())
+            .collect()
+    };
+
+    assert_eq!(published.admit(first).await.status(), StatusCode::OK);
+    assert_eq!(published.start(&tokens[0]).await.status(), StatusCode::OK);
+    assert_eq!(states().await, [json!("in_progress"), Value::Null]);
+    assert_eq!(published.admit(second).await.status(), StatusCode::OK);
+    assert_eq!(published.start(&tokens[1]).await.status(), StatusCode::OK);
+    assert_eq!(states().await, ["in_progress", "in_progress"]);
+    let suspended = published.act(&format!("entries/{first}/suspension")).await;
+    assert_eq!(suspended.status(), StatusCode::OK);
+    assert_eq!(states().await, ["suspended", "in_progress"]);
+}
+
+/// platform/invigilation#Attempt suspended in the kernel
+#[tokio::test]
+async fn an_observation_shows_what_the_kernel_held_2_seconds_before_at_most() {
+    let published = Published::with_entries(1).await;
+    let entry = published.entry();
+    published.started(entry).await;
+    let observed = published.observe().await;
+    let attempt = observed["data"][0]["attempt"]["id"]
+        .as_str()
+        .expect("an open attempt");
+    published
+        .kernel
+        .suspend_attempt(&AttemptId::from(attempt.to_owned()), None, "suspend-1")
+        .await
+        .expect("the attempt is suspended");
+    let suspended = Instant::now();
+    loop {
+        let asked = suspended.elapsed();
+        let observed = published.observe().await;
+        if observed["data"][0]["attempt"]["state"] == "suspended" {
+            break;
+        }
+        assert!(asked < Duration::from_secs(2), "{observed}");
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+}
+
+/// The screen of one entry asks for it alone.
+#[tokio::test]
+async fn an_entry_is_observed_alone_as_its_examination_lists_it() {
+    let published = Published::of_package(&timed_package(1..=2, 3_000), 2).await;
+    let [admitted, absent] = [published.codes[0].0, published.codes[1].0];
+    published.started(admitted).await;
+    let alone = async |entry: EntryId| {
+        let path = format!(
+            "/v1/examinations/{}/entries/{entry}/observation",
+            published.examination
+        );
+        read(&published.instance, &published.session, &path).await
+    };
+
+    let observed = published.observe().await;
+
+    for (index, entry) in [admitted, absent].into_iter().enumerate() {
+        let mut observed = observed["data"][index].clone();
+        let mut alone = alone(entry).await;
+        // The time left has run since.
+        for seen in [&mut observed, &mut alone] {
+            if let Some(attempt) = seen["attempt"].as_object_mut() {
+                let left = attempt.remove("remaining_times").expect("the times");
+                assert_eq!(left[0]["identifier"], "timed");
+            }
+        }
+        assert_eq!(alone, observed);
+    }
+}
+
+/// platform/invigilation#Attempt in a timed section
+#[tokio::test]
+async fn an_attempt_is_observed_with_the_time_left_in_the_test_and_in_its_section() {
+    let files = sectioned(&timed_package(1..=2, 2_400), 600);
+    let published = Published::of_package(&files, 1).await;
+    let entry_token = published.started(published.entry()).await;
+    let (token, attempt) = taken_attempt(&published, &entry_token).await;
+    provatia_kernel_testing::move_to_item(&token, &attempt, "I1").await;
+
+    let observed = published.observe().await;
+
+    let times = observed["data"][0]["attempt"]["remaining_times"]
+        .as_array()
+        .expect("the times");
+    let left = |unit: &str| {
+        times
+            .iter()
+            .find(|time| time["identifier"] == unit)
+            .and_then(|time| time["seconds"].as_f64())
+            .expect("the unit's time")
+    };
+    assert_eq!(times.len(), 2, "{times:?}");
+    assert!((2_340.0..=2_400.0).contains(&left("timed")), "{times:?}");
+    assert!((540.0..=600.0).contains(&left("S1")), "{times:?}");
+}

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="rendering-differing-sections" title="Moons of Mars" adaptive="false" time-dependent="false">
+  <qti-item-body>
+    <p class="qti-text-indent-4">Phobos orbits Mars three times a day.</p>
+    <div class="qti-writing-mode-vertical-rl">
+      <p class="qti-writing-mode-vertical-tb">Deimos takes thirty hours.</p>
+    </div>
+    <p class="qti-float-clear-left">Both moons are small and dark.</p>
+    <p class="qti-bordered">Their names mean fear and dread.</p>
+  </qti-item-body>
+</qti-assessment-item>

@@ -1,0 +1,983 @@
+//! The results of an examination, of a candidate record, and of one
+//! attempt, read with `results:read`, and those a candidate reads once they
+//! are released.
+
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+
+use axum::Json;
+use axum::extract::rejection::{PathRejection, QueryRejection};
+use axum::extract::{Path, Query, State};
+use axum::response::IntoResponse;
+use futures_util::{StreamExt, TryStreamExt, stream};
+use provatia_api::{InvalidField, Page, PageQuery, from_path, parameter};
+use provatia_kernel_client::{
+    Client, ContentDescription, DeliveryId, ProblemCode, QtiIdentifier, QtiValue, RecordedItem,
+    RequestError,
+};
+use provatia_service::transactions::Transaction;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use sqlx::PgConnection;
+use time::OffsetDateTime;
+use utoipa::ToSchema;
+
+use super::outcomes::EngineOutcome;
+use super::ranks::{self, Placed};
+use super::rescorings::NotRescored;
+use super::{Results, Revision, Standing};
+use crate::access::Scope;
+use crate::api::authenticated::Authenticated;
+use crate::api::change::{authorize, authorized};
+use crate::api::filter_text;
+use crate::api::kernel::{self, ShownStimulus};
+use crate::api::path_id::{PathId, PathIds};
+use crate::api::problem::{
+    ApiError, Code, KernelProblems, Problem, ResultsReadProblems, StaffUnauthenticatedProblem,
+};
+use crate::candidates::{self, CandidateQuery, CandidateRecord};
+use crate::content::readings;
+use crate::examinations::entries::{self, AdmittedAttempt, Entry, EntryQuery, EntryState};
+use crate::examinations::offered_test::{described, numbering_of};
+use crate::examinations::withdrawals::{self, Withdrawal};
+use crate::examinations::{self, Examination, ExaminationQuery};
+use crate::id::{
+    AttemptId, CandidateRecordId, EntryId, ExaminationId, FileId, ItemId, OrganizationId,
+    ResponseToMarkId,
+};
+use crate::kernel::REQUESTS_AT_ONCE;
+use crate::marking;
+use crate::marking::marks::endpoints::MarksOfResponse;
+use crate::records::Actor;
+use crate::score_reports::{self, endpoints::ListedReport};
+use crate::state::ApiState;
+use crate::text::deserialize_composed;
+
+/// An outcome of a test or an item, with its declared maximum.
+#[derive(Debug, Serialize, ToSchema)]
+pub(crate) struct TestOutcome {
+    /// The outcome's identifier, such as `SCORE`.
+    pub(crate) identifier: String,
+    /// Its value, in the JSON binding of QTI values.
+    #[schema(value_type = provatia_api::QtiValue)]
+    pub(crate) value: Value,
+    /// The greatest value its declaration says it normally takes, if it does.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    pub(crate) maximum: Option<f64>,
+}
+
+/// An attempt of an entry, with its result as it stands.
+#[derive(Debug, Serialize, ToSchema)]
+pub(crate) struct ResultOfAttempt {
+    /// The attempt, whose result, once it is completed, names each item.
+    #[schema(value_type = AttemptId)]
+    pub(crate) attempt: provatia_kernel_client::AttemptId,
+    /// The attempt's number, from 1, in the order the candidate started
+    /// them.
+    #[schema(minimum = 1)]
+    pub(crate) number: usize,
+    /// When it started.
+    #[serde(with = "time::serde::rfc3339")]
+    pub(crate) started_at: OffsetDateTime,
+    /// When it completed, once it has.
+    #[serde(
+        with = "time::serde::rfc3339::option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schema(required = false, nullable = false)]
+    pub(crate) completed_at: Option<OffsetDateTime>,
+    /// Where its result stands.
+    pub(crate) status: Standing,
+    /// The test's outcomes, once it is completed.
+    pub(crate) outcomes: Vec<TestOutcome>,
+    /// The QTI identifier of each adaptive section that ended with the items
+    /// presented so far, since its CAT engine failed for the whole retry
+    /// period, in the order cut.
+    pub(crate) sections_cut_short: Vec<String>,
+    /// Whether a request terminated it, which is the measure for misconduct:
+    /// it has no score report, and an entry whose last completed attempt it
+    /// is has no rank. An attempt a close or a move completed is not.
+    pub(crate) terminated: bool,
+    /// Whether an item of its result kept its score in a rescoring that could
+    /// not score it again, which the result names.
+    pub(crate) not_rescored: bool,
+}
+
+/// The results of an entry.
+#[derive(Debug, Serialize, ToSchema)]
+pub(crate) struct ResultsOfEntry {
+    /// The entry.
+    pub(crate) entry: EntryId,
+    /// The candidate's name.
+    pub(crate) name: String,
+    /// The candidate's reference.
+    pub(crate) reference: String,
+    /// The entry's number, drawn at random when its examination is
+    /// published, by which a page that names no candidate shows it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false, minimum = 1, maximum = 999_999)]
+    pub(crate) entry_number: Option<i32>,
+    /// When its results were released, if they were.
+    #[serde(
+        with = "time::serde::rfc3339::option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schema(required = false, nullable = false)]
+    pub(crate) released_at: Option<OffsetDateTime>,
+    /// Whether the entry is withdrawn: its candidate reads no result, and it
+    /// has neither a rank nor an issued score report.
+    pub(crate) withdrawn: bool,
+    /// Each attempt it made.
+    pub(crate) attempts: Vec<ResultOfAttempt>,
+    /// Its rank, in an examination that states one, once its last
+    /// completed attempt has a final result, unless a request terminated it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    pub(crate) rank: Option<Placed>,
+    /// Its score reports, issued and withdrawn, in the order they were
+    /// issued.
+    pub(crate) reports: Vec<ListedReport>,
+}
+
+impl ResultsOfEntry {
+    /// The results of `entry`, which enters `record`, in the attempts
+    /// `admitted` it was admitted to, each taken from `read`, in an
+    /// examination whose test `described` describes.
+    fn new(
+        entry: &Entry,
+        record: &CandidateRecord,
+        admitted: Vec<AdmittedAttempt>,
+        read: &mut Results,
+        described: &ContentDescription,
+    ) -> Self {
+        let attempts = super::numbered(admitted, read);
+        Self {
+            entry: entry.id,
+            name: record.name.clone(),
+            reference: record.reference.clone(),
+            entry_number: entry.number,
+            released_at: entry.released_at,
+            withdrawn: entry.state == EntryState::Withdrawn,
+            rank: None,
+            reports: Vec::new(),
+            attempts: attempts
+                .into_iter()
+                .map(|attempt| {
+                    let result = attempt.result.as_ref();
+                    ResultOfAttempt {
+                        number: attempt.number,
+                        started_at: attempt.attempt.started_at,
+                        completed_at: result.map(|result| result.completed_at),
+                        status: result.map_or(Standing::InProgress, |result| result.standing),
+                        outcomes: result
+                            .map_or_default(|result| outcomes(&result.outcomes, described)),
+                        sections_cut_short: result
+                            .map_or_default(|result| identifiers(&result.sections_cut_short)),
+                        terminated: attempt.attempt.terminated,
+                        not_rescored: attempt.attempt.not_rescored,
+                        attempt: attempt.attempt.id,
+                    }
+                })
+                .collect(),
+        }
+    }
+}
+
+/// The results of an entry, with its examination.
+#[derive(Debug, Serialize, ToSchema)]
+pub(crate) struct ResultsInExamination {
+    /// The examination.
+    examination: ExaminationId,
+    /// Its title.
+    examination_title: String,
+    /// The entry's results.
+    #[serde(flatten)]
+    results: ResultsOfEntry,
+}
+
+/// The outcomes `values` of a test or an item, each with its maximum as
+/// `described` declares it.
+pub(super) fn outcomes(
+    values: &BTreeMap<QtiIdentifier, QtiValue>,
+    described: &ContentDescription,
+) -> Vec<TestOutcome> {
+    let maxima: HashMap<&str, Option<f64>> = described
+        .outcomes
+        .iter()
+        .map(|outcome| (outcome.identifier.as_str(), outcome.maximum))
+        .collect();
+    values
+        .iter()
+        .map(|(identifier, value)| TestOutcome {
+            identifier: identifier.as_str().to_owned(),
+            value: value.0.clone(),
+            maximum: maxima.get(identifier.as_str()).copied().flatten(),
+        })
+        .collect()
+}
+
+/// The examination `examination`, with its delivery, as `actor` with
+/// `scope` reads it, and the snapshot it was read in ([`authorized`]), in
+/// which the reading goes on.
+pub(crate) async fn published_or_closed(
+    state: &ApiState,
+    organization: OrganizationId,
+    actor: Actor,
+    (examination, scope): (ExaminationId, Scope),
+) -> Result<(Transaction, Examination, DeliveryId), ApiError> {
+    let (mut transaction, _) = authorized(state.pool(), organization, actor, scope).await?;
+    let found = examinations::load(&mut transaction, examination)
+        .await?
+        .ok_or_else(|| ApiError::not_found(format!("no examination is {examination}")))?;
+    let delivery = found.delivery.clone().ok_or_else(|| {
+        ApiError::new(
+            Code::ExaminationNotPublished,
+            format!("the examination {examination} is not published"),
+        )
+    })?;
+    Ok((transaction, found, delivery))
+}
+
+/// The results a list of an examination's is limited to.
+#[derive(Debug, Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+pub(crate) struct ResultsFilter {
+    /// Only those of the entries whose candidate's name or reference starts
+    /// with this text, compared without regard to case.
+    #[serde(default, deserialize_with = "deserialize_composed")]
+    #[param(nullable = false)]
+    starts_with: Option<String>,
+    /// With `true`, only those of the entries with a result, not cancelled,
+    /// an item of which kept its score in a rescoring that could not score it
+    /// again. With `false`, only the others.
+    #[param(value_type = Option<bool>, nullable = false)]
+    not_rescored: Option<String>,
+}
+
+impl ResultsFilter {
+    /// What `not_rescored` asks for, or each parameter that is invalid.
+    fn check(&self) -> Result<Option<bool>, Vec<InvalidField>> {
+        let starts_with = filter_text("starts_with", self.starts_with.as_deref());
+        let not_rescored = self
+            .not_rescored
+            .as_deref()
+            .map(|asked| parameter::boolean("not_rescored", asked))
+            .transpose();
+        match (starts_with, not_rescored) {
+            (Ok(()), Ok(not_rescored)) => Ok(not_rescored),
+            (starts_with, not_rescored) => Err([starts_with.err(), not_rescored.err()]
+                .into_iter()
+                .flatten()
+                .collect()),
+        }
+    }
+}
+
+#[utoipa::path(
+    get,
+    path = "/examinations/{examination}/results",
+    operation_id = "list_results",
+    tag = "results",
+    summary = "List the results of an examination",
+    description = "Each entry that has made an attempt, a page at a time, with each attempt: its number, its times, \
+                   its status, and the test's outcomes with their declared maxima, as the kernel holds them now; \
+                   whether and when the entry's results were released; whether it is withdrawn; its score reports; \
+                   and, in an examination that ranks, the entry's rank, the number ranked, and its place as to the \
+                   cut once its last completed attempt has a final result, unless a request terminated it. The ranks \
+                   hold a change within 30 seconds.",
+    params(("examination" = ExaminationId, Path, description = "The examination"), ResultsFilter, PageQuery),
+    responses(
+        (status = 200, description = "A page of results", body = Page<ResultsOfEntry>),
+        (status = 400, description = "The path or the query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
+        ResultsReadProblems,
+        (status = 404, description = "No examination of the organisation has the identifier, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The examination is a draft: `examination_not_published`", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "`starts_with` holds a control character, or `not_rescored`, the limit, or the cursor is invalid: `invalid_request`", body = Problem, content_type = "application/problem+json"),
+        KernelProblems,
+    ),
+    security(("staff_session" = ["results:read"]), ("platform_credential" = ["results:read"])),
+)]
+pub(crate) async fn list(
+    State(state): State<ApiState>,
+    authenticated: Authenticated,
+    PathId(examination): PathId<ExaminationId>,
+    filter: Result<Query<ResultsFilter>, QueryRejection>,
+    page: Result<Query<PageQuery>, QueryRejection>,
+) -> Result<Json<Page<ResultsOfEntry>>, ApiError> {
+    let Query(filter) = filter?;
+    let (page, not_rescored) = page?.0.validate_with(filter.check())?;
+    let organization = authenticated.organization();
+    let actor = authenticated.actor();
+    let _turn = super::turn(&state, organization).await?;
+    let (mut transaction, found, _) = published_or_closed(
+        &state,
+        organization,
+        actor,
+        (examination, Scope::ResultsRead),
+    )
+    .await?;
+    let rows = entries::list(
+        &mut transaction,
+        &EntryQuery {
+            admitted_once: true,
+            not_rescored,
+            starting: filter.starts_with.as_deref(),
+            page: Some(page),
+            ..EntryQuery::of(examination)
+        },
+    )
+    .await?;
+    let page = page.page(rows, |entry| entry.id.uuid().as_u128());
+    let entered = with_attempts(&mut transaction, page.data).await?;
+    let admitted: Vec<&AdmittedAttempt> = entered
+        .iter()
+        .flat_map(|entered| &entered.admitted)
+        .collect();
+    let marked = marked(&mut transaction, &[&found], &admitted).await?;
+    let shown: Vec<EntryId> = entered.iter().map(|entered| entered.entry.id).collect();
+    let ranked = entered.iter().map(AdmittedEntry::attempts);
+    let ranks = ranks::list(&mut transaction, ranked).await?;
+    let mut reports = score_reports::endpoints::list(&mut transaction, &shown).await?;
+    let client = kernel::client_in(&state, &mut transaction, organization).await?;
+    transaction.commit().await?;
+    let (description, mut results) = tokio::try_join!(
+        described(&state, &client, organization, &found),
+        super::read(&client, &found, admitted.into_iter()),
+    )
+    .map_err(|error| kernel::failure(&error))?;
+    super::restate(&mut results, &found, &marked);
+    let mut data = results_of_each(entered, results, &description);
+    for entry in &mut data {
+        entry.rank = ranks.get(&entry.entry).cloned();
+        entry.reports = reports.remove(&entry.entry).unwrap_or_default();
+    }
+    Ok(Json(Page {
+        data,
+        next_cursor: page.next_cursor,
+    }))
+}
+
+/// Those of `admitted` with a response to mark that is not settled, of the
+/// organisation `transaction` acts for, which a result of one of
+/// `examinations` awaits besides its cohort scores; none is read when no
+/// examination states cohort scores.
+pub(crate) async fn marked(
+    transaction: &mut PgConnection,
+    examinations: &[&Examination],
+    admitted: &[&AdmittedAttempt],
+) -> Result<BTreeSet<provatia_kernel_client::AttemptId>, sqlx::Error> {
+    if examinations
+        .iter()
+        .all(|examination| examination.cohort_scores.is_empty())
+    {
+        return Ok(BTreeSet::new());
+    }
+    let attempts: Vec<&provatia_kernel_client::AttemptId> =
+        admitted.iter().map(|attempt| &attempt.id).collect();
+    marking::list_unsettled_attempts(transaction, &attempts).await
+}
+
+/// An entry that has made an attempt, with what its results are read by.
+pub(crate) struct AdmittedEntry {
+    /// The entry.
+    pub(crate) entry: Entry,
+    /// The candidate record it enters.
+    pub(crate) record: CandidateRecord,
+    /// The attempts it was admitted to.
+    pub(crate) admitted: Vec<AdmittedAttempt>,
+}
+
+impl AdmittedEntry {
+    /// The entry with its attempts.
+    pub(crate) fn attempts(&self) -> (EntryId, &[AdmittedAttempt]) {
+        (self.entry.id, &self.admitted)
+    }
+}
+
+/// Each of `entries`, in order, with its candidate record and its attempts,
+/// of the organisation `transaction` acts for.
+pub(crate) async fn with_attempts(
+    transaction: &mut PgConnection,
+    entries: Vec<Entry>,
+) -> Result<Vec<AdmittedEntry>, sqlx::Error> {
+    let ids: Vec<EntryId> = entries.iter().map(|entry| entry.id).collect();
+    let mut admitted = entries::list_attempts_of_each(transaction, &ids).await?;
+    let named: Vec<_> = entries.iter().map(|entry| entry.candidate_record).collect();
+    let mut records: HashMap<CandidateRecordId, CandidateRecord> =
+        candidates::list(transaction, &CandidateQuery::of(&named))
+            .await?
+            .into_iter()
+            .map(|record| (record.id, record))
+            .collect();
+    Ok(entries
+        .into_iter()
+        .filter_map(|entry| {
+            Some(AdmittedEntry {
+                record: records.remove(&entry.candidate_record)?,
+                admitted: admitted.remove(&entry.id)?,
+                entry,
+            })
+        })
+        .collect())
+}
+
+/// The results of each of `entries`, in order, each taken from `read`, in the
+/// examination whose test `described` describes.
+pub(crate) fn results_of_each(
+    entries: Vec<AdmittedEntry>,
+    mut read: Results,
+    described: &ContentDescription,
+) -> Vec<ResultsOfEntry> {
+    entries
+        .into_iter()
+        .map(|entered| {
+            let AdmittedEntry {
+                entry,
+                record,
+                admitted,
+            } = entered;
+            ResultsOfEntry::new(&entry, &record, admitted, &mut read, described)
+        })
+        .collect()
+}
+
+#[utoipa::path(
+    get,
+    path = "/candidate-records/{record}/results",
+    operation_id = "list_candidate_record_results",
+    tag = "results",
+    summary = "List the results of a candidate record",
+    description = "The candidate record's entry in each examination in which it made an attempt, a page at a time, \
+                   with its examination and each attempt as the results of an examination list them.",
+    params(("record" = CandidateRecordId, Path, description = "The candidate record"), PageQuery),
+    responses(
+        (status = 200, description = "A page of results", body = Page<ResultsInExamination>),
+        (status = 400, description = "The path or the query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
+        ResultsReadProblems,
+        (status = 404, description = "No candidate record of the organisation has the identifier, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "The limit or the cursor is invalid: `invalid_request`", body = Problem, content_type = "application/problem+json"),
+        KernelProblems,
+    ),
+    security(("staff_session" = ["results:read"]), ("platform_credential" = ["results:read"])),
+)]
+pub(crate) async fn list_of_candidate_record(
+    State(state): State<ApiState>,
+    authenticated: Authenticated,
+    PathId(record): PathId<CandidateRecordId>,
+    page: Result<Query<PageQuery>, QueryRejection>,
+) -> Result<Json<Page<ResultsInExamination>>, ApiError> {
+    let page = page?.0.validate()?;
+    let organization = authenticated.organization();
+    let _turn = super::turn(&state, organization).await?;
+    let (mut transaction, _) = authorized(
+        state.pool(),
+        organization,
+        authenticated.actor(),
+        Scope::ResultsRead,
+    )
+    .await?;
+    let record = candidates::load(&mut transaction, record)
+        .await?
+        .ok_or_else(|| ApiError::not_found(format!("no candidate record is {record}")))?;
+    let rows = entries::list(
+        &mut transaction,
+        &EntryQuery {
+            admitted_once: true,
+            page: Some(page),
+            ..EntryQuery::of_record(&record.id)
+        },
+    )
+    .await?;
+    let page = page.page(rows, |entry| entry.id.uuid().as_u128());
+    let ids: Vec<EntryId> = page.data.iter().map(|entry| entry.id).collect();
+    let mut admitted = entries::list_attempts_of_each(&mut transaction, &ids).await?;
+    let ranked = admitted
+        .iter()
+        .map(|(entry, attempts)| (*entry, attempts.as_slice()));
+    let mut ranks = ranks::list(&mut transaction, ranked).await?;
+    let mut reports = score_reports::endpoints::list(&mut transaction, &ids).await?;
+    let entered: Vec<_> = page.data.iter().map(|entry| entry.examination).collect();
+    let examinations = examinations::list(
+        &mut transaction,
+        &ExaminationQuery {
+            examinations: Some(&entered),
+            ..ExaminationQuery::default()
+        },
+    )
+    .await?;
+    let marked = marked(
+        &mut transaction,
+        &examinations.iter().collect::<Vec<_>>(),
+        &admitted.values().flatten().collect::<Vec<_>>(),
+    )
+    .await?;
+    let client = kernel::client_in(&state, &mut transaction, organization).await?;
+    transaction.commit().await?;
+    let mut examinations: HashMap<ExaminationId, Examination> = examinations
+        .into_iter()
+        .map(|examination| (examination.id, examination))
+        .collect();
+    let entered = page.data.into_iter().filter_map(|entry| {
+        let examination = examinations.remove(&entry.examination)?;
+        let admitted = admitted.remove(&entry.id)?;
+        Some((entry, examination, admitted))
+    });
+    let described: Vec<_> = stream::iter(entered)
+        .map(async |(entry, examination, admitted)| {
+            let (description, results) = tokio::try_join!(
+                described(&state, &client, organization, &examination),
+                super::read(&client, &examination, admitted.iter()),
+            )?;
+            Ok::<_, RequestError>((entry, examination, admitted, description, results))
+        })
+        .buffered(REQUESTS_AT_ONCE)
+        .try_collect()
+        .await
+        .map_err(|error| kernel::failure(&error))?;
+    let data = described
+        .into_iter()
+        .map(|(entry, examination, admitted, description, mut results)| {
+            super::restate(&mut results, &examination, &marked);
+            let mut results =
+                ResultsOfEntry::new(&entry, &record, admitted, &mut results, &description);
+            results.rank = ranks.remove(&entry.id);
+            results.reports = reports.remove(&entry.id).unwrap_or_default();
+            ResultsInExamination {
+                examination: examination.id,
+                examination_title: examination.title,
+                results,
+            }
+        })
+        .collect();
+    Ok(Json(Page {
+        data,
+        next_cursor: page.next_cursor,
+    }))
+}
+
+/// An item of a result.
+#[derive(Debug, Serialize, ToSchema)]
+pub(crate) struct ItemOfResult {
+    /// The item's key, as the examination's test names it.
+    key: String,
+    /// The item's number in the examination's test, unless each attempt may
+    /// be given its items in an order of its own.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false, minimum = 1)]
+    number: Option<u32>,
+    /// The item.
+    #[schema(value_type = ItemId)]
+    item: provatia_kernel_client::ItemId,
+    /// The version of the item that scored it.
+    #[schema(minimum = 1)]
+    version: u32,
+    /// The last rescoring of the item, where it left the score as it was.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    not_rescored: Option<NotRescored>,
+    /// The item's outcomes, by identifier, each in the JSON binding of QTI
+    /// values.
+    #[schema(value_type = BTreeMap<String, provatia_api::QtiValue>)]
+    outcomes: BTreeMap<String, Value>,
+    /// The response to mark it is, for an item whose outcomes markers give,
+    /// by which its marks are read and its scores corrected.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    response: Option<ResponseToMarkId>,
+    /// What markers gave the response to mark, with `marks:read`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    marks: Option<MarksOfResponse>,
+    /// The time the candidate spent on it, in seconds.
+    #[schema(minimum = 0)]
+    duration: f64,
+    /// The candidate's responses, by response identifier, each in the JSON
+    /// binding of QTI values, with `content:read`; a file is named by its
+    /// `id`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = BTreeMap<String, provatia_api::QtiValue>, required = false)]
+    responses: Option<BTreeMap<String, Value>>,
+    /// The comment the candidate saved on the item, if any, with
+    /// `content:read`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    comment: Option<String>,
+}
+
+impl ItemOfResult {
+    /// The item `recorded`, of the number `number`, whose response to mark is
+    /// `response`, when markers give its outcomes, with what they gave,
+    /// `marks`, and with what the candidate wrote when `with_content` holds.
+    fn new(
+        recorded: RecordedItem,
+        number: Option<u32>,
+        response: Option<ResponseToMarkId>,
+        marks: Option<MarksOfResponse>,
+        with_content: bool,
+    ) -> Self {
+        Self {
+            response,
+            marks,
+            key: recorded.key,
+            number,
+            item: recorded.item,
+            version: recorded.scored_version,
+            not_rescored: recorded.left_out.map(NotRescored::from),
+            outcomes: by_identifier(recorded.outcomes),
+            duration: recorded.duration,
+            responses: with_content.then(|| by_identifier(recorded.responses)),
+            comment: recorded.comment.filter(|_| with_content),
+        }
+    }
+}
+
+/// `sections` as the API writes them.
+fn identifiers(sections: &[QtiIdentifier]) -> Vec<String> {
+    sections
+        .iter()
+        .map(|section| section.as_str().to_owned())
+        .collect()
+}
+
+/// `values` as the API writes them.
+fn by_identifier(values: BTreeMap<QtiIdentifier, QtiValue>) -> BTreeMap<String, Value> {
+    values
+        .into_iter()
+        .map(|(identifier, value)| (identifier.as_str().to_owned(), value.0))
+        .collect()
+}
+
+/// The result of an attempt.
+#[derive(Debug, Serialize, ToSchema)]
+pub(crate) struct ResultOfOneAttempt {
+    /// The attempt.
+    attempt: AttemptId,
+    /// The examination.
+    examination: ExaminationId,
+    /// Its title.
+    examination_title: String,
+    /// The entry that made the attempt.
+    entry: EntryId,
+    /// The candidate's name.
+    name: String,
+    /// The candidate's reference.
+    reference: String,
+    /// When the attempt completed.
+    #[serde(with = "time::serde::rfc3339")]
+    completed_at: OffsetDateTime,
+    /// When the entry's results were released, if they were.
+    #[serde(
+        with = "time::serde::rfc3339::option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schema(required = false, nullable = false)]
+    released_at: Option<OffsetDateTime>,
+    /// Who released them, if they were: the identifier of a staff member or
+    /// of a platform credential.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    released_by: Option<String>,
+    /// Whether the entry is withdrawn, by a request or by a move to another
+    /// examination: its candidate reads no result.
+    withdrawn: bool,
+    /// Each withdrawal and reinstatement of the entry that a request asked
+    /// for, the earliest first.
+    withdrawals: Vec<Withdrawal>,
+    /// Where the result stands.
+    status: Standing,
+    /// The test's outcomes.
+    outcomes: Vec<TestOutcome>,
+    /// Each outcome of the test that its CAT engine sets, awaited or not,
+    /// which `PUT /v1/attempts/{attempt}/result/outcomes/{outcome}` gives.
+    engine_outcomes: Vec<EngineOutcome>,
+    /// The QTI identifier of each adaptive section that ended with the items
+    /// presented so far, since its CAT engine failed for the whole retry
+    /// period, in the order cut.
+    sections_cut_short: Vec<String>,
+    /// Each revision of the result, the current one last.
+    revisions: Vec<Revision>,
+    /// Each item the attempt presented, in the test's order.
+    items: Vec<ItemOfResult>,
+}
+
+#[utoipa::path(
+    get,
+    path = "/attempts/{attempt}/result",
+    operation_id = "get_result",
+    tag = "results",
+    summary = "Retrieve the result of an attempt",
+    description = "The result of a completed attempt, as the kernel holds it now: its status, the test's outcomes, \
+                   when the entry's results were released and by whom, whether the entry is withdrawn, with each \
+                   withdrawal and reinstatement, its revisions, and each item with its outcomes and the time spent on \
+                   it. A request that also has `content:read` is given each item's responses and the candidate's \
+                   comment, and one that also has `marks:read` what markers gave each response they marked.",
+    params(("attempt" = AttemptId, Path, description = "The attempt, completed")),
+    responses(
+        (status = 200, description = "The result", body = ResultOfOneAttempt),
+        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
+        ResultsReadProblems,
+        (status = 404, description = "No attempt of an examination of the organisation has the identifier, it names another type, or the attempt is not completed: `not_found`", body = Problem, content_type = "application/problem+json"),
+        KernelProblems,
+    ),
+    security(("staff_session" = ["results:read"]), ("platform_credential" = ["results:read"])),
+)]
+pub(crate) async fn get(
+    State(state): State<ApiState>,
+    authenticated: Authenticated,
+    PathId(id): PathId<AttemptId>,
+) -> Result<Json<ResultOfOneAttempt>, ApiError> {
+    let attempt = provatia_kernel_client::AttemptId::from(id.to_string());
+    let organization = authenticated.organization();
+    let unknown = || ApiError::not_found(format!("no completed attempt is {id}"));
+    let (mut transaction, held) = authorized(
+        state.pool(),
+        organization,
+        authenticated.actor(),
+        Scope::ResultsRead,
+    )
+    .await?;
+    let (entry, examination, cancelled) = held_attempt(&mut transaction, &attempt)
+        .await?
+        .ok_or_else(unknown)?;
+    let record = candidates::load(&mut transaction, entry.candidate_record)
+        .await?
+        .ok_or_else(unknown)?;
+    let releaser = entries::load_releaser(&mut transaction, entry.id).await?;
+    let withdrawals = withdrawals::list(&mut transaction, examination.id, Some(entry.id)).await?;
+    let marked = marking::list_by_attempt(&mut transaction, &attempt).await?;
+    let awaiting_marks: BTreeSet<provatia_kernel_client::AttemptId> = marked
+        .iter()
+        .filter(|response| response.state != marking::ResponseState::Settled)
+        .map(|response| response.attempt.clone())
+        .collect();
+    let mut marks = if held.contains(&Scope::MarksRead) {
+        MarksOfResponse::load_of_each(&mut transaction, &marked).await?
+    } else {
+        HashMap::new()
+    };
+    let client = kernel::client_in(&state, &mut transaction, organization).await?;
+    transaction.commit().await?;
+    let result = completed(client.get_result(&attempt).await)?.ok_or_else(unknown)?;
+    let (description, revisions) = tokio::try_join!(
+        described(&state, &client, organization, &examination),
+        super::revisions_of(&client, &attempt, &result),
+    )
+    .map_err(|error| kernel::failure(&error))?;
+    let numbering = numbering_of(&state, &client, organization, &examination).await?;
+    let with_content = held.contains(&Scope::ContentRead);
+    let status = if cancelled {
+        Standing::Cancelled
+    } else {
+        Standing::of(&result, &examination.cohort_scores).with_cohort_scores(
+            &examination,
+            &attempt,
+            &awaiting_marks,
+        )
+    };
+    let responses: HashMap<String, ResponseToMarkId> = marked
+        .into_iter()
+        .map(|response| (response.key, response.id))
+        .collect();
+    Ok(Json(ResultOfOneAttempt {
+        attempt: id,
+        examination: examination.id,
+        examination_title: examination.title,
+        entry: entry.id,
+        name: record.name,
+        reference: record.reference,
+        completed_at: result.created_at,
+        released_at: entry.released_at,
+        released_by: releaser.map(|releaser| releaser.to_string()),
+        withdrawn: entry.state == EntryState::Withdrawn,
+        withdrawals,
+        status,
+        outcomes: outcomes(&result.test_outcomes, &description),
+        engine_outcomes: EngineOutcome::list(&result, &description, &examination.cohort_scores),
+        sections_cut_short: identifiers(&result.sections_cut_short),
+        revisions,
+        items: result
+            .items
+            .into_iter()
+            .map(|item| {
+                let response = responses.get(&item.key).copied();
+                let given = response.and_then(|response| marks.remove(&response));
+                let number = numbering.get(&item.key);
+                ItemOfResult::new(item, number, response, given, with_content)
+            })
+            .collect(),
+    }))
+}
+
+/// An item of a result as the candidate answered it.
+#[derive(Debug, Serialize, ToSchema)]
+pub(crate) struct AnsweredItem {
+    /// The item's title.
+    title: String,
+    /// The kernel's base URL, against which the item's asset URLs, such as
+    /// `/v1/assets/<grant>/…`, resolve.
+    kernel_url: String,
+    /// The item, as QTI XML in the `scorer` view, with its scoring rubric.
+    markup: String,
+    /// The shared stimuli the item presents.
+    stimuli: Vec<ShownStimulus>,
+    /// The candidate's responses, by response identifier, each in the JSON
+    /// binding of QTI values; a file is named by its `id`.
+    #[schema(value_type = BTreeMap<String, provatia_api::QtiValue>)]
+    responses: BTreeMap<String, Value>,
+    /// The item's outcomes, each with the greatest value the version that
+    /// scored it declares it normally takes, if it does.
+    outcomes: Vec<TestOutcome>,
+}
+
+#[utoipa::path(
+    get,
+    path = "/attempts/{attempt}/result/items/{item_key}",
+    operation_id = "get_result_item",
+    tag = "results",
+    summary = "Retrieve an item of a result as it was answered",
+    description = "An item a completed attempt presented, as the candidate was asked it and answered it, with its \
+                   scoring rubric, and its outcomes with their declared maxima. The operation needs `content:read` \
+                   besides `results:read`, and the audit trail holds who read the question, as `content.read`.",
+    params(
+        ("attempt" = AttemptId, Path, description = "The attempt, completed"),
+        ("item_key" = String, Path, description = "The item's key, as the attempt's result names it"),
+    ),
+    responses(
+        (status = 200, description = "The item", body = AnsweredItem),
+        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
+        StaffUnauthenticatedProblem,
+        (status = 403, description = "The staff session or the platform credential lacks `results:read` or `content:read`: `missing_scope`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No completed attempt of an examination of the organisation has the identifier, its result names no such item, or the identifier names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
+        KernelProblems,
+    ),
+    security(("staff_session" = ["results:read", "content:read"]), ("platform_credential" = ["results:read", "content:read"])),
+)]
+pub(crate) async fn get_item(
+    State(state): State<ApiState>,
+    authenticated: Authenticated,
+    path: Result<Path<(String, String)>, PathRejection>,
+) -> Result<Json<AnsweredItem>, ApiError> {
+    let Path((attempt, key)) = path?;
+    let attempt: AttemptId = from_path(&attempt)?;
+    let unknown =
+        || ApiError::not_found(format!("no item of a completed attempt {attempt} is {key}"));
+    let organization = authenticated.organization();
+    let attempt = provatia_kernel_client::AttemptId::from(attempt.to_string());
+    let client = with_content(&state, &authenticated, &attempt, unknown).await?;
+    let recorded = completed(client.get_result_scores(&attempt).await)?
+        .and_then(|result| result.items.into_iter().find(|item| item.key == key))
+        .ok_or_else(unknown)?;
+    let version = (&recorded.item, recorded.scored_version);
+    let (item, described) = tokio::try_join!(
+        client.get_result_item(&attempt, &key),
+        state.descriptions.of_item(&client, organization, version),
+    )
+    .map_err(|error| kernel::failure(&error))?;
+    let shown = (&recorded.item, recorded.delivered_version);
+    readings::record(&state, &authenticated, Scope::ContentRead, shown).await?;
+    Ok(Json(AnsweredItem {
+        title: described.title.clone(),
+        kernel_url: state.kernel.url().as_url().to_string(),
+        markup: item.markup,
+        stimuli: item.stimuli.into_iter().map(ShownStimulus::from).collect(),
+        responses: by_identifier(item.responses),
+        outcomes: outcomes(&recorded.outcomes, &described),
+    }))
+}
+
+#[utoipa::path(
+    get,
+    path = "/attempts/{attempt}/files/{file}",
+    operation_id = "get_result_file",
+    tag = "results",
+    summary = "Download a file of a result",
+    description = "A file the candidate uploaded as a response of the completed attempt, in the media type the upload \
+                   declared, as a download. The operation needs `content:read` besides `results:read`.",
+    params(
+        ("attempt" = AttemptId, Path, description = "The attempt, completed"),
+        ("file" = FileId, Path, description = "The file, as a response of the attempt's result names it"),
+    ),
+    responses(
+        (status = 200, description = "The file, as a download", content(("*/*")), headers(
+            ("Content-Disposition" = String, description = "`attachment`"),
+        )),
+        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
+        StaffUnauthenticatedProblem,
+        (status = 403, description = "The staff session or the platform credential lacks `results:read` or `content:read`: `missing_scope`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No response of a completed attempt of the identifier, of an examination of the organisation, is the file, or a path member names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
+        KernelProblems,
+    ),
+    security(("staff_session" = ["results:read", "content:read"]), ("platform_credential" = ["results:read", "content:read"])),
+)]
+pub(crate) async fn get_file(
+    State(state): State<ApiState>,
+    authenticated: Authenticated,
+    PathIds(attempt, file): PathIds<AttemptId, FileId>,
+) -> Result<impl IntoResponse, ApiError> {
+    let unknown = || ApiError::not_found(format!("no file of the attempt {attempt} is {file}"));
+    let attempt = provatia_kernel_client::AttemptId::from(attempt.to_string());
+    let file = provatia_kernel_client::FileId::from(file.to_string());
+    let client = with_content(&state, &authenticated, &attempt, unknown).await?;
+    let result = completed(client.get_result(&attempt).await)?.ok_or_else(unknown)?;
+    if !result
+        .items
+        .iter()
+        .flat_map(|item| item.responses.values())
+        .flat_map(QtiValue::files)
+        .any(|held| held == file)
+    {
+        return Err(unknown());
+    }
+    kernel::download(&client, &file).await
+}
+
+/// A client of the kernel for a request of `authenticated` that reads what
+/// the candidate of `attempt` wrote: refused unless it holds `results:read`
+/// and `content:read`, and answered with `unknown` unless an entry of its
+/// organisation made `attempt`.
+async fn with_content(
+    state: &ApiState,
+    authenticated: &Authenticated,
+    attempt: &provatia_kernel_client::AttemptId,
+    unknown: impl FnOnce() -> ApiError,
+) -> Result<Client, ApiError> {
+    let (organization, actor) = (authenticated.organization(), authenticated.actor());
+    authorize(state.pool(), organization, actor, Scope::ResultsRead).await?;
+    let (mut transaction, _) =
+        authorized(state.pool(), organization, actor, Scope::ContentRead).await?;
+    entries::load_by_attempt(&mut transaction, attempt)
+        .await?
+        .ok_or_else(unknown)?;
+    let client = kernel::client_in(state, &mut transaction, organization).await?;
+    transaction.commit().await?;
+    Ok(client)
+}
+
+/// The entry that made `attempt`, of the organisation `transaction` acts for,
+/// its examination, and whether the attempt's result is cancelled; `None` for
+/// an attempt of no entry.
+pub(super) async fn held_attempt(
+    transaction: &mut PgConnection,
+    attempt: &provatia_kernel_client::AttemptId,
+) -> Result<Option<(Entry, Examination, bool)>, sqlx::Error> {
+    let Some(entry) = entries::load_by_attempt(transaction, attempt).await? else {
+        return Ok(None);
+    };
+    let Some(examination) = examinations::load(transaction, entry.examination).await? else {
+        return Ok(None);
+    };
+    let admitted = entries::list_attempts_of_each(transaction, &[entry.id]).await?;
+    let cancelled = (admitted.values().flatten())
+        .any(|admitted| admitted.id == *attempt && admitted.cancelled());
+    Ok(Some((entry, examination, cancelled)))
+}
+
+/// The result `read` of an attempt, or `None` when the kernel holds none, as
+/// of one that is not completed.
+pub(super) fn completed<Read>(read: Result<Read, RequestError>) -> Result<Option<Read>, ApiError> {
+    match read {
+        Ok(result) => Ok(Some(result)),
+        Err(error) if error.is_refused_with(&ProblemCode::NotFound) => Ok(None),
+        Err(error) => Err(kernel::failure(&error)),
+    }
+}

@@ -1,0 +1,37 @@
+{
+  "title": "Inverted display polarity with the foreground #FFFF00 and the background #000080 shows item text in #FFFF00 on #000080",
+  "features": ["A-20"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.5 QTI 3.0 Accessibility, A-20 invert-display-polarity",
+      "quote": "The values (the dark and light aspect) of the default presentation colors are inverted in the user interface. White is black, black is white. The purpose of inverting the values is to display text as light text over a dark background."
+    },
+    {
+      "document": "AccessForAll PNP 3.0 information model",
+      "section": "5.11.1 \"foreground\" Characteristic Description",
+      "quote": "The new preference setting for the foreground color on displays."
+    },
+    {
+      "document": "AccessForAll PNP 3.0 information model",
+      "section": "5.11.2 \"background\" Characteristic Description",
+      "quote": "The new preference setting for the background color on displays."
+    }
+  ],
+  "scenarios": ["player/accessibility#Inverted polarity with colours"],
+  "subject": {
+    "item": "item.xml",
+    "pnp": "pnp.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "text": "Jupiter is the largest planet.",
+        "style": {
+          "color": "rgb(255, 255, 0)"
+        },
+        "background": "rgb(0, 0, 128)"
+      }
+    ]
+  }
+}

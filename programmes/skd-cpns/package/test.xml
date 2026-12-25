@@ -1,0 +1,170 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="skd-cpns" title="SKD CPNS">
+  <qti-outcome-declaration identifier="SCORE" view="candidate" interpretation="Total" cardinality="single" base-type="float" normal-maximum="550"/>
+  <qti-outcome-declaration identifier="TWK" view="candidate" interpretation="Tes Wawasan Kebangsaan" cardinality="single" base-type="float" normal-maximum="150"/>
+  <qti-outcome-declaration identifier="TIU" view="candidate" interpretation="Tes Intelegensia Umum" cardinality="single" base-type="float" normal-maximum="175"/>
+  <qti-outcome-declaration identifier="TKP" view="candidate" interpretation="Tes Karakteristik Pribadi" cardinality="single" base-type="float" normal-maximum="225"/>
+  <qti-outcome-declaration identifier="PASS" cardinality="single" base-type="boolean"/>
+  <qti-test-part identifier="SKD" title="Seleksi Kompetensi Dasar" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="6000"/>
+    <qti-assessment-section identifier="TWK" title="Tes Wawasan Kebangsaan" visible="true">
+      <qti-assessment-item-ref identifier="TWK-01" href="items/TWK-01.xml"/>
+      <qti-assessment-item-ref identifier="TWK-02" href="items/TWK-02.xml"/>
+      <qti-assessment-item-ref identifier="TWK-03" href="items/TWK-03.xml"/>
+      <qti-assessment-item-ref identifier="TWK-04" href="items/TWK-04.xml"/>
+      <qti-assessment-item-ref identifier="TWK-05" href="items/TWK-05.xml"/>
+      <qti-assessment-item-ref identifier="TWK-06" href="items/TWK-06.xml"/>
+      <qti-assessment-item-ref identifier="TWK-07" href="items/TWK-07.xml"/>
+      <qti-assessment-item-ref identifier="TWK-08" href="items/TWK-08.xml"/>
+      <qti-assessment-item-ref identifier="TWK-09" href="items/TWK-09.xml"/>
+      <qti-assessment-item-ref identifier="TWK-10" href="items/TWK-10.xml"/>
+      <qti-assessment-item-ref identifier="TWK-11" href="items/TWK-11.xml"/>
+      <qti-assessment-item-ref identifier="TWK-12" href="items/TWK-12.xml"/>
+      <qti-assessment-item-ref identifier="TWK-13" href="items/TWK-13.xml"/>
+      <qti-assessment-item-ref identifier="TWK-14" href="items/TWK-14.xml"/>
+      <qti-assessment-item-ref identifier="TWK-15" href="items/TWK-15.xml"/>
+      <qti-assessment-item-ref identifier="TWK-16" href="items/TWK-16.xml"/>
+      <qti-assessment-item-ref identifier="TWK-17" href="items/TWK-17.xml"/>
+      <qti-assessment-item-ref identifier="TWK-18" href="items/TWK-18.xml"/>
+      <qti-assessment-item-ref identifier="TWK-19" href="items/TWK-19.xml"/>
+      <qti-assessment-item-ref identifier="TWK-20" href="items/TWK-20.xml"/>
+      <qti-assessment-item-ref identifier="TWK-21" href="items/TWK-21.xml"/>
+      <qti-assessment-item-ref identifier="TWK-22" href="items/TWK-22.xml"/>
+      <qti-assessment-item-ref identifier="TWK-23" href="items/TWK-23.xml"/>
+      <qti-assessment-item-ref identifier="TWK-24" href="items/TWK-24.xml"/>
+      <qti-assessment-item-ref identifier="TWK-25" href="items/TWK-25.xml"/>
+      <qti-assessment-item-ref identifier="TWK-26" href="items/TWK-26.xml"/>
+      <qti-assessment-item-ref identifier="TWK-27" href="items/TWK-27.xml"/>
+      <qti-assessment-item-ref identifier="TWK-28" href="items/TWK-28.xml"/>
+      <qti-assessment-item-ref identifier="TWK-29" href="items/TWK-29.xml"/>
+      <qti-assessment-item-ref identifier="TWK-30" href="items/TWK-30.xml"/>
+    </qti-assessment-section>
+    <qti-assessment-section identifier="TIU" title="Tes Intelegensia Umum" visible="true">
+      <qti-assessment-item-ref identifier="TIU-01" href="items/TIU-01.xml"/>
+      <qti-assessment-item-ref identifier="TIU-02" href="items/TIU-02.xml"/>
+      <qti-assessment-item-ref identifier="TIU-03" href="items/TIU-03.xml"/>
+      <qti-assessment-item-ref identifier="TIU-04" href="items/TIU-04.xml"/>
+      <qti-assessment-item-ref identifier="TIU-05" href="items/TIU-05.xml"/>
+      <qti-assessment-item-ref identifier="TIU-06" href="items/TIU-06.xml"/>
+      <qti-assessment-item-ref identifier="TIU-07" href="items/TIU-07.xml"/>
+      <qti-assessment-item-ref identifier="TIU-08" href="items/TIU-08.xml"/>
+      <qti-assessment-item-ref identifier="TIU-09" href="items/TIU-09.xml"/>
+      <qti-assessment-item-ref identifier="TIU-10" href="items/TIU-10.xml"/>
+      <qti-assessment-item-ref identifier="TIU-11" href="items/TIU-11.xml"/>
+      <qti-assessment-item-ref identifier="TIU-12" href="items/TIU-12.xml"/>
+      <qti-assessment-item-ref identifier="TIU-13" href="items/TIU-13.xml"/>
+      <qti-assessment-item-ref identifier="TIU-14" href="items/TIU-14.xml"/>
+      <qti-assessment-item-ref identifier="TIU-15" href="items/TIU-15.xml"/>
+      <qti-assessment-item-ref identifier="TIU-16" href="items/TIU-16.xml"/>
+      <qti-assessment-item-ref identifier="TIU-17" href="items/TIU-17.xml"/>
+      <qti-assessment-item-ref identifier="TIU-18" href="items/TIU-18.xml"/>
+      <qti-assessment-item-ref identifier="TIU-19" href="items/TIU-19.xml"/>
+      <qti-assessment-item-ref identifier="TIU-20" href="items/TIU-20.xml"/>
+      <qti-assessment-item-ref identifier="TIU-21" href="items/TIU-21.xml"/>
+      <qti-assessment-item-ref identifier="TIU-22" href="items/TIU-22.xml"/>
+      <qti-assessment-item-ref identifier="TIU-23" href="items/TIU-23.xml"/>
+      <qti-assessment-item-ref identifier="TIU-24" href="items/TIU-24.xml"/>
+      <qti-assessment-item-ref identifier="TIU-25" href="items/TIU-25.xml"/>
+      <qti-assessment-item-ref identifier="TIU-26" href="items/TIU-26.xml"/>
+      <qti-assessment-item-ref identifier="TIU-27" href="items/TIU-27.xml"/>
+      <qti-assessment-item-ref identifier="TIU-28" href="items/TIU-28.xml"/>
+      <qti-assessment-item-ref identifier="TIU-29" href="items/TIU-29.xml"/>
+      <qti-assessment-item-ref identifier="TIU-30" href="items/TIU-30.xml"/>
+      <qti-assessment-item-ref identifier="TIU-31" href="items/TIU-31.xml"/>
+      <qti-assessment-item-ref identifier="TIU-32" href="items/TIU-32.xml"/>
+      <qti-assessment-item-ref identifier="TIU-33" href="items/TIU-33.xml"/>
+      <qti-assessment-item-ref identifier="TIU-34" href="items/TIU-34.xml"/>
+      <qti-assessment-item-ref identifier="TIU-35" href="items/TIU-35.xml"/>
+    </qti-assessment-section>
+    <qti-assessment-section identifier="TKP" title="Tes Karakteristik Pribadi" visible="true">
+      <qti-assessment-item-ref identifier="TKP-01" href="items/TKP-01.xml"/>
+      <qti-assessment-item-ref identifier="TKP-02" href="items/TKP-02.xml"/>
+      <qti-assessment-item-ref identifier="TKP-03" href="items/TKP-03.xml"/>
+      <qti-assessment-item-ref identifier="TKP-04" href="items/TKP-04.xml"/>
+      <qti-assessment-item-ref identifier="TKP-05" href="items/TKP-05.xml"/>
+      <qti-assessment-item-ref identifier="TKP-06" href="items/TKP-06.xml"/>
+      <qti-assessment-item-ref identifier="TKP-07" href="items/TKP-07.xml"/>
+      <qti-assessment-item-ref identifier="TKP-08" href="items/TKP-08.xml"/>
+      <qti-assessment-item-ref identifier="TKP-09" href="items/TKP-09.xml"/>
+      <qti-assessment-item-ref identifier="TKP-10" href="items/TKP-10.xml"/>
+      <qti-assessment-item-ref identifier="TKP-11" href="items/TKP-11.xml"/>
+      <qti-assessment-item-ref identifier="TKP-12" href="items/TKP-12.xml"/>
+      <qti-assessment-item-ref identifier="TKP-13" href="items/TKP-13.xml"/>
+      <qti-assessment-item-ref identifier="TKP-14" href="items/TKP-14.xml"/>
+      <qti-assessment-item-ref identifier="TKP-15" href="items/TKP-15.xml"/>
+      <qti-assessment-item-ref identifier="TKP-16" href="items/TKP-16.xml"/>
+      <qti-assessment-item-ref identifier="TKP-17" href="items/TKP-17.xml"/>
+      <qti-assessment-item-ref identifier="TKP-18" href="items/TKP-18.xml"/>
+      <qti-assessment-item-ref identifier="TKP-19" href="items/TKP-19.xml"/>
+      <qti-assessment-item-ref identifier="TKP-20" href="items/TKP-20.xml"/>
+      <qti-assessment-item-ref identifier="TKP-21" href="items/TKP-21.xml"/>
+      <qti-assessment-item-ref identifier="TKP-22" href="items/TKP-22.xml"/>
+      <qti-assessment-item-ref identifier="TKP-23" href="items/TKP-23.xml"/>
+      <qti-assessment-item-ref identifier="TKP-24" href="items/TKP-24.xml"/>
+      <qti-assessment-item-ref identifier="TKP-25" href="items/TKP-25.xml"/>
+      <qti-assessment-item-ref identifier="TKP-26" href="items/TKP-26.xml"/>
+      <qti-assessment-item-ref identifier="TKP-27" href="items/TKP-27.xml"/>
+      <qti-assessment-item-ref identifier="TKP-28" href="items/TKP-28.xml"/>
+      <qti-assessment-item-ref identifier="TKP-29" href="items/TKP-29.xml"/>
+      <qti-assessment-item-ref identifier="TKP-30" href="items/TKP-30.xml"/>
+      <qti-assessment-item-ref identifier="TKP-31" href="items/TKP-31.xml"/>
+      <qti-assessment-item-ref identifier="TKP-32" href="items/TKP-32.xml"/>
+      <qti-assessment-item-ref identifier="TKP-33" href="items/TKP-33.xml"/>
+      <qti-assessment-item-ref identifier="TKP-34" href="items/TKP-34.xml"/>
+      <qti-assessment-item-ref identifier="TKP-35" href="items/TKP-35.xml"/>
+      <qti-assessment-item-ref identifier="TKP-36" href="items/TKP-36.xml"/>
+      <qti-assessment-item-ref identifier="TKP-37" href="items/TKP-37.xml"/>
+      <qti-assessment-item-ref identifier="TKP-38" href="items/TKP-38.xml"/>
+      <qti-assessment-item-ref identifier="TKP-39" href="items/TKP-39.xml"/>
+      <qti-assessment-item-ref identifier="TKP-40" href="items/TKP-40.xml"/>
+      <qti-assessment-item-ref identifier="TKP-41" href="items/TKP-41.xml"/>
+      <qti-assessment-item-ref identifier="TKP-42" href="items/TKP-42.xml"/>
+      <qti-assessment-item-ref identifier="TKP-43" href="items/TKP-43.xml"/>
+      <qti-assessment-item-ref identifier="TKP-44" href="items/TKP-44.xml"/>
+      <qti-assessment-item-ref identifier="TKP-45" href="items/TKP-45.xml"/>
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-outcome-processing>
+    <qti-set-outcome-value identifier="TWK">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="TWK"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="TIU">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="TIU"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="TKP">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="TKP"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="SCORE">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="TWK"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="TIU"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="TKP"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="PASS">
+      <qti-and>
+        <qti-gte>
+          <qti-variable identifier="TWK"/>
+          <qti-base-value base-type="float">65</qti-base-value>
+        </qti-gte>
+        <qti-gte>
+          <qti-variable identifier="TIU"/>
+          <qti-base-value base-type="float">80</qti-base-value>
+        </qti-gte>
+        <qti-gte>
+          <qti-variable identifier="TKP"/>
+          <qti-base-value base-type="float">166</qti-base-value>
+        </qti-gte>
+      </qti-and>
+    </qti-set-outcome-value>
+  </qti-outcome-processing>
+</qti-assessment-test>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="slider-float-without-step" title="Confidence" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="float"/>
+  <qti-item-body>
+    <qti-slider-interaction response-identifier="RESPONSE" lower-bound="0" upper-bound="1">
+      <qti-prompt>How sure are you of your last answer, from 0 to 1?</qti-prompt>
+    </qti-slider-interaction>
+  </qti-item-body>
+</qti-assessment-item>

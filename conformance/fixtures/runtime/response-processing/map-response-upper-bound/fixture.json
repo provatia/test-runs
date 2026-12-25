@@ -1,0 +1,66 @@
+{
+  "title": "map_response lowers the sum of a container's mapped values to the mapping's upper bound: 1 for {A, B}, whose values sum to 1.5",
+  "features": ["I-9b"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.5.1 Response Processing Templates",
+      "quote": "MAP RESPONSE - the map response processing template uses the map response operator to map the value of a response variable RESPONSE onto a value for the outcome SCORE."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.88.2 \"upper-bound\" Characteristic Description",
+      "quote": "The upper bound for the result of mapping a container."
+    },
+    {
+      "document": "QTI 3 standard response processing templates",
+      "section": "map_response.xml"
+    }
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "identifier": ["A", "B"]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "item": {
+          "state": "closed",
+          "variables": {
+            "SCORE": {
+              "base": {
+                "float": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "title": "With allow-skipping false on the test part, a candidate may leave an item that declares no response variable",
+  "features": ["T-5"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.1 QTI Tests, T-5 Item Session Control (ISC) in Test Part"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.19.6 \"allow-skipping\" Characteristic Description",
+      "quote": "By definition, an item with no response variables cannot be skipped."
+    }
+  ],
+  "scenarios": ["qti/test-processing#Item without response variables"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "i2"
+          },
+          "items": {
+            "i1": {
+              "state": "closed"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

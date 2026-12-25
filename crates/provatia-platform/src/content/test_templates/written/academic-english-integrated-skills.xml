@@ -1,0 +1,332 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="academic-english-integrated-skills" title="Academic English: integrated skills">
+  <qti-outcome-declaration identifier="SCORE" view="candidate" interpretation="Overall, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-maximum="90"/>
+  <qti-outcome-declaration identifier="LISTENING_SCALED" view="candidate" interpretation="Listening, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-minimum="10" normal-maximum="90">
+    <qti-interpolation-table>
+      <qti-interpolation-table-entry source-value="264" target-value="90"/>
+      <qti-interpolation-table-entry source-value="248" target-value="85"/>
+      <qti-interpolation-table-entry source-value="231" target-value="80"/>
+      <qti-interpolation-table-entry source-value="215" target-value="75"/>
+      <qti-interpolation-table-entry source-value="198" target-value="70"/>
+      <qti-interpolation-table-entry source-value="182" target-value="65"/>
+      <qti-interpolation-table-entry source-value="165" target-value="60"/>
+      <qti-interpolation-table-entry source-value="149" target-value="55"/>
+      <qti-interpolation-table-entry source-value="132" target-value="50"/>
+      <qti-interpolation-table-entry source-value="116" target-value="45"/>
+      <qti-interpolation-table-entry source-value="99" target-value="40"/>
+      <qti-interpolation-table-entry source-value="83" target-value="35"/>
+      <qti-interpolation-table-entry source-value="66" target-value="30"/>
+      <qti-interpolation-table-entry source-value="50" target-value="25"/>
+      <qti-interpolation-table-entry source-value="33" target-value="20"/>
+      <qti-interpolation-table-entry source-value="17" target-value="15"/>
+      <qti-interpolation-table-entry source-value="0" target-value="10"/>
+    </qti-interpolation-table>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="READING_SCALED" view="candidate" interpretation="Reading, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-minimum="10" normal-maximum="90">
+    <qti-interpolation-table>
+      <qti-interpolation-table-entry source-value="89" target-value="90"/>
+      <qti-interpolation-table-entry source-value="84" target-value="85"/>
+      <qti-interpolation-table-entry source-value="78" target-value="80"/>
+      <qti-interpolation-table-entry source-value="73" target-value="75"/>
+      <qti-interpolation-table-entry source-value="67" target-value="70"/>
+      <qti-interpolation-table-entry source-value="62" target-value="65"/>
+      <qti-interpolation-table-entry source-value="56" target-value="60"/>
+      <qti-interpolation-table-entry source-value="51" target-value="55"/>
+      <qti-interpolation-table-entry source-value="45" target-value="50"/>
+      <qti-interpolation-table-entry source-value="39" target-value="45"/>
+      <qti-interpolation-table-entry source-value="34" target-value="40"/>
+      <qti-interpolation-table-entry source-value="28" target-value="35"/>
+      <qti-interpolation-table-entry source-value="23" target-value="30"/>
+      <qti-interpolation-table-entry source-value="17" target-value="25"/>
+      <qti-interpolation-table-entry source-value="12" target-value="20"/>
+      <qti-interpolation-table-entry source-value="6" target-value="15"/>
+      <qti-interpolation-table-entry source-value="0" target-value="10"/>
+    </qti-interpolation-table>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="SPEAKING_SCALED" view="candidate" interpretation="Speaking, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-minimum="10" normal-maximum="90">
+    <qti-interpolation-table>
+      <qti-interpolation-table-entry source-value="396" target-value="90"/>
+      <qti-interpolation-table-entry source-value="372" target-value="85"/>
+      <qti-interpolation-table-entry source-value="347" target-value="80"/>
+      <qti-interpolation-table-entry source-value="322" target-value="75"/>
+      <qti-interpolation-table-entry source-value="297" target-value="70"/>
+      <qti-interpolation-table-entry source-value="273" target-value="65"/>
+      <qti-interpolation-table-entry source-value="248" target-value="60"/>
+      <qti-interpolation-table-entry source-value="223" target-value="55"/>
+      <qti-interpolation-table-entry source-value="198" target-value="50"/>
+      <qti-interpolation-table-entry source-value="174" target-value="45"/>
+      <qti-interpolation-table-entry source-value="149" target-value="40"/>
+      <qti-interpolation-table-entry source-value="124" target-value="35"/>
+      <qti-interpolation-table-entry source-value="99" target-value="30"/>
+      <qti-interpolation-table-entry source-value="75" target-value="25"/>
+      <qti-interpolation-table-entry source-value="50" target-value="20"/>
+      <qti-interpolation-table-entry source-value="25" target-value="15"/>
+      <qti-interpolation-table-entry source-value="0" target-value="10"/>
+    </qti-interpolation-table>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="WRITING_SCALED" view="candidate" interpretation="Writing, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-minimum="10" normal-maximum="90">
+    <qti-interpolation-table>
+      <qti-interpolation-table-entry source-value="80" target-value="90"/>
+      <qti-interpolation-table-entry source-value="75" target-value="85"/>
+      <qti-interpolation-table-entry source-value="70" target-value="80"/>
+      <qti-interpolation-table-entry source-value="65" target-value="75"/>
+      <qti-interpolation-table-entry source-value="60" target-value="70"/>
+      <qti-interpolation-table-entry source-value="55" target-value="65"/>
+      <qti-interpolation-table-entry source-value="50" target-value="60"/>
+      <qti-interpolation-table-entry source-value="45" target-value="55"/>
+      <qti-interpolation-table-entry source-value="40" target-value="50"/>
+      <qti-interpolation-table-entry source-value="35" target-value="45"/>
+      <qti-interpolation-table-entry source-value="30" target-value="40"/>
+      <qti-interpolation-table-entry source-value="25" target-value="35"/>
+      <qti-interpolation-table-entry source-value="20" target-value="30"/>
+      <qti-interpolation-table-entry source-value="15" target-value="25"/>
+      <qti-interpolation-table-entry source-value="10" target-value="20"/>
+      <qti-interpolation-table-entry source-value="5" target-value="15"/>
+      <qti-interpolation-table-entry source-value="0" target-value="10"/>
+    </qti-interpolation-table>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="READ_ALOUD" cardinality="single" base-type="float" normal-maximum="90"/>
+  <qti-outcome-declaration identifier="REPEAT_SENTENCE" cardinality="single" base-type="float" normal-maximum="130"/>
+  <qti-outcome-declaration identifier="DESCRIBE_IMAGE" cardinality="single" base-type="float" normal-maximum="80"/>
+  <qti-outcome-declaration identifier="RETELL_LECTURE" cardinality="single" base-type="float" normal-maximum="32"/>
+  <qti-outcome-declaration identifier="GROUP_DISCUSSION" cardinality="single" base-type="float" normal-maximum="32"/>
+  <qti-outcome-declaration identifier="SITUATION" cardinality="single" base-type="float" normal-maximum="32"/>
+  <qti-outcome-declaration identifier="SUMMARIZE_TEXT" cardinality="single" base-type="float" normal-maximum="18"/>
+  <qti-outcome-declaration identifier="ESSAY" cardinality="single" base-type="float" normal-maximum="26"/>
+  <qti-outcome-declaration identifier="SUMMARIZE_SPOKEN" cardinality="single" base-type="float" normal-maximum="12"/>
+  <qti-outcome-declaration identifier="OVERALL" cardinality="single" base-type="float" normal-maximum="569"/>
+  <qti-outcome-declaration identifier="LISTENING" cardinality="single" base-type="float" normal-maximum="264"/>
+  <qti-outcome-declaration identifier="READING" cardinality="single" base-type="float" normal-maximum="89"/>
+  <qti-outcome-declaration identifier="SPEAKING" cardinality="single" base-type="float" normal-maximum="396"/>
+  <qti-outcome-declaration identifier="WRITING" cardinality="single" base-type="float" normal-maximum="80"/>
+  <qti-outcome-declaration identifier="OVERALL_SCALED" cardinality="single" base-type="float" normal-minimum="10" normal-maximum="90">
+    <qti-interpolation-table>
+      <qti-interpolation-table-entry source-value="569" target-value="90"/>
+      <qti-interpolation-table-entry source-value="534" target-value="85"/>
+      <qti-interpolation-table-entry source-value="498" target-value="80"/>
+      <qti-interpolation-table-entry source-value="463" target-value="75"/>
+      <qti-interpolation-table-entry source-value="427" target-value="70"/>
+      <qti-interpolation-table-entry source-value="392" target-value="65"/>
+      <qti-interpolation-table-entry source-value="356" target-value="60"/>
+      <qti-interpolation-table-entry source-value="321" target-value="55"/>
+      <qti-interpolation-table-entry source-value="285" target-value="50"/>
+      <qti-interpolation-table-entry source-value="249" target-value="45"/>
+      <qti-interpolation-table-entry source-value="214" target-value="40"/>
+      <qti-interpolation-table-entry source-value="178" target-value="35"/>
+      <qti-interpolation-table-entry source-value="143" target-value="30"/>
+      <qti-interpolation-table-entry source-value="107" target-value="25"/>
+      <qti-interpolation-table-entry source-value="72" target-value="20"/>
+      <qti-interpolation-table-entry source-value="36" target-value="15"/>
+      <qti-interpolation-table-entry source-value="0" target-value="10"/>
+    </qti-interpolation-table>
+  </qti-outcome-declaration>
+  <qti-test-part identifier="speaking-and-writing" title="Speaking and Writing" navigation-mode="linear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="5040"/>
+    <qti-assessment-section identifier="READ_ALOUD" title="Read Aloud" visible="true">
+    </qti-assessment-section>
+    <qti-assessment-section identifier="REPEAT_SENTENCE" title="Repeat Sentence" visible="true">
+    </qti-assessment-section>
+    <qti-assessment-section identifier="DESCRIBE_IMAGE" title="Describe Image" visible="true">
+    </qti-assessment-section>
+    <qti-assessment-section identifier="RETELL_LECTURE" title="Retell Lecture" visible="true">
+    </qti-assessment-section>
+    <qti-assessment-section identifier="SHORT_QUESTION" title="Answer Short Question" visible="true">
+    </qti-assessment-section>
+    <qti-assessment-section identifier="GROUP_DISCUSSION" title="Summarize Group Discussion" visible="true">
+    </qti-assessment-section>
+    <qti-assessment-section identifier="SITUATION" title="Respond to a Situation" visible="true">
+    </qti-assessment-section>
+    <qti-assessment-section identifier="SUMMARIZE_TEXT" title="Summarize Written Text" visible="true">
+      <qti-assessment-item-ref identifier="SUMMARIZE_TEXT-01" href="items/SUMMARIZE_TEXT-01.xml">
+        <qti-time-limits max-time="600"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="SUMMARIZE_TEXT-02" href="items/SUMMARIZE_TEXT-02.xml">
+        <qti-time-limits max-time="600"/>
+      </qti-assessment-item-ref>
+    </qti-assessment-section>
+    <qti-assessment-section identifier="ESSAY" title="Write Essay" visible="true">
+      <qti-assessment-item-ref identifier="ESSAY-01" href="items/ESSAY-01.xml">
+        <qti-time-limits max-time="1200"/>
+      </qti-assessment-item-ref>
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-test-part identifier="reading" title="Reading" navigation-mode="linear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="1380"/>
+    <qti-assessment-section identifier="DROPDOWN" title="Fill in the Blanks (Dropdown)" visible="true">
+    </qti-assessment-section>
+    <qti-assessment-section identifier="READING_SEVERAL" title="Multiple Choice, Multiple Answers" visible="true">
+    </qti-assessment-section>
+    <qti-assessment-section identifier="REORDER" title="Reorder Paragraph" visible="true">
+    </qti-assessment-section>
+    <qti-assessment-section identifier="WORD_BANK" title="Fill in the Blanks (Drag and Drop)" visible="true">
+    </qti-assessment-section>
+    <qti-assessment-section identifier="READING_ONE" title="Multiple Choice, Single Answer" visible="true">
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-test-part identifier="listening" title="Listening" navigation-mode="linear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="1860"/>
+    <qti-assessment-section identifier="SUMMARIZE_SPOKEN" title="Summarize Spoken Text" visible="true">
+      <qti-assessment-item-ref identifier="SUMMARIZE_SPOKEN-01" href="items/SUMMARIZE_SPOKEN-01.xml">
+        <qti-time-limits max-time="600"/>
+      </qti-assessment-item-ref>
+    </qti-assessment-section>
+    <qti-assessment-section identifier="LISTENING_SEVERAL" title="Multiple Choice, Multiple Answers" visible="true">
+    </qti-assessment-section>
+    <qti-assessment-section identifier="TYPED_BLANKS" title="Fill in the Blanks (Type In)" visible="true">
+    </qti-assessment-section>
+    <qti-assessment-section identifier="CORRECT_SUMMARY" title="Highlight Correct Summary" visible="true">
+    </qti-assessment-section>
+    <qti-assessment-section identifier="LISTENING_ONE" title="Multiple Choice, Single Answer" visible="true">
+    </qti-assessment-section>
+    <qti-assessment-section identifier="MISSING_WORD" title="Select Missing Word" visible="true">
+    </qti-assessment-section>
+    <qti-assessment-section identifier="WRONG_WORDS" title="Highlight Incorrect Words" visible="true">
+    </qti-assessment-section>
+    <qti-assessment-section identifier="DICTATION" title="Write from Dictation" visible="true">
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-outcome-processing>
+    <qti-set-outcome-value identifier="READ_ALOUD">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="READ_ALOUD"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="REPEAT_SENTENCE">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="REPEAT_SENTENCE"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="DESCRIBE_IMAGE">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="DESCRIBE_IMAGE"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="RETELL_LECTURE">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="RETELL_LECTURE"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="GROUP_DISCUSSION">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="GROUP_DISCUSSION"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="SITUATION">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="SITUATION"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="SUMMARIZE_TEXT">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="SUMMARIZE_TEXT"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="ESSAY">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="ESSAY"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="SUMMARIZE_SPOKEN">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="SUMMARIZE_SPOKEN"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="OVERALL">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="READ_ALOUD"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="REPEAT_SENTENCE"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="DESCRIBE_IMAGE"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="RETELL_LECTURE"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="SHORT_QUESTION"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="GROUP_DISCUSSION"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="SITUATION"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="SUMMARIZE_TEXT"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="ESSAY"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="DROPDOWN"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="READING_SEVERAL"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="REORDER"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="WORD_BANK"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="READING_ONE"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="SUMMARIZE_SPOKEN"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="LISTENING_SEVERAL"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="TYPED_BLANKS"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="CORRECT_SUMMARY"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="LISTENING_ONE"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="MISSING_WORD"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="WRONG_WORDS"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="DICTATION"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="LISTENING">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="REPEAT_SENTENCE"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="RETELL_LECTURE"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="SHORT_QUESTION"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="GROUP_DISCUSSION"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="SUMMARIZE_SPOKEN"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="LISTENING_SEVERAL"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="TYPED_BLANKS"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="CORRECT_SUMMARY"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="LISTENING_ONE"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="MISSING_WORD"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="WRONG_WORDS"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="DICTATION"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="READING">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="SUMMARIZE_TEXT"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="DROPDOWN"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="READING_SEVERAL"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="REORDER"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="WORD_BANK"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="READING_ONE"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="CORRECT_SUMMARY"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="WRONG_WORDS"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="SPEAKING">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="READ_ALOUD"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="REPEAT_SENTENCE"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="DESCRIBE_IMAGE"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="RETELL_LECTURE"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="GROUP_DISCUSSION"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="SITUATION"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="WRITING">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="SUMMARIZE_TEXT"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="ESSAY"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="SUMMARIZE_SPOKEN"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="DICTATION"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-lookup-outcome-value identifier="OVERALL_SCALED">
+      <qti-variable identifier="OVERALL"/>
+    </qti-lookup-outcome-value>
+    <qti-lookup-outcome-value identifier="LISTENING_SCALED">
+      <qti-variable identifier="LISTENING"/>
+    </qti-lookup-outcome-value>
+    <qti-lookup-outcome-value identifier="READING_SCALED">
+      <qti-variable identifier="READING"/>
+    </qti-lookup-outcome-value>
+    <qti-lookup-outcome-value identifier="SPEAKING_SCALED">
+      <qti-variable identifier="SPEAKING"/>
+    </qti-lookup-outcome-value>
+    <qti-lookup-outcome-value identifier="WRITING_SCALED">
+      <qti-variable identifier="WRITING"/>
+    </qti-lookup-outcome-value>
+    <qti-set-outcome-value identifier="SCORE">
+      <qti-sum>
+        <qti-variable identifier="OVERALL_SCALED"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+  </qti-outcome-processing>
+</qti-assessment-test>

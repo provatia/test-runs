@@ -1,0 +1,274 @@
+//! The result of one attempt: its outcomes, its revisions, and, with the
+//! scope that reads content, the candidate's responses, files, and
+//! comments.
+
+use provatia_kernel_client::{AttemptId, OutcomeScore, QtiValue, SupplyScores};
+use provatia_platform::access::Role;
+use reqwest::header::CONTENT_DISPOSITION;
+use reqwest::{Method, StatusCode};
+use serde_json::{Value, json};
+
+use crate::finding_content::passage_package;
+use crate::instance::SendChecked;
+use crate::support::{
+    Published, drawing_bytes, end, open_window, read, taken_attempt, the_attempt, written_and_drawn,
+};
+
+/// Supplies `score` for the item `key` of `attempt` to the kernel, as a
+/// settled mark and a correction do.
+async fn score(published: &Published, attempt: &AttemptId, key: &str, score: f64) {
+    published
+        .kernel
+        .supply_external_scores(
+            attempt,
+            &SupplyScores {
+                scorer: "stf_01m9tjr2q8e4yv5s0w7n3xkc6b",
+                scores: &[OutcomeScore {
+                    key: Some(key),
+                    outcome: "SCORE",
+                    value: &QtiValue(json!({ "base": { "float": score } })),
+                }],
+            },
+            &format!("{key}-{score}"),
+        )
+        .await
+        .expect("the kernel takes the score");
+}
+
+/// The item `key` of `result`.
+fn item<'r>(result: &'r Value, key: &str) -> &'r Value {
+    result["items"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|item| item["key"] == key)
+        .unwrap_or_else(|| panic!("the result holds {key}"))
+}
+
+/// platform/results#Revisions after a correction
+/// platform/results#Comment and file of a candidate
+/// platform/results#Administrator reading a result
+#[tokio::test]
+async fn an_administrator_reads_the_revisions_the_responses_the_file_and_the_comment() {
+    let published = written_and_drawn().await;
+    let attempt = the_attempt(&published).await;
+    score(&published, &attempt, "ESSAY", 4.0).await;
+    score(&published, &attempt, "DRAWING", 5.0).await;
+    score(&published, &attempt, "ESSAY", 3.0).await;
+    let administrator = published
+        .staff_session("dewi@example.org", &[Role::Administrator])
+        .await;
+
+    let result = read(
+        &published.instance,
+        &administrator,
+        &format!("/v1/attempts/{attempt}/result"),
+    )
+    .await;
+
+    assert_eq!(result["examination"], published.examination);
+    assert_eq!(result["entry"], published.entry().to_string());
+    assert_eq!(result["reference"], "2027-0001");
+    assert_eq!(result["status"], "final");
+    assert!(result.get("released_at").is_none(), "{result}");
+    assert_eq!(
+        result["outcomes"],
+        json!([{ "identifier": "SCORE", "value": { "base": { "float": 8.0 } }, "maximum": 12.0 }])
+    );
+    let revisions: Vec<(&Value, &Value)> = result["revisions"]
+        .as_array()
+        .expect("the revisions")
+        .iter()
+        .map(|revision| (&revision["number"], &revision["reason"]))
+        .collect();
+    assert_eq!(
+        revisions,
+        [
+            (&json!(1), &json!("completion")),
+            (&json!(2), &json!("external_score")),
+            (&json!(3), &json!("external_score")),
+            (&json!(4), &json!("external_score_corrected")),
+        ]
+    );
+    assert_eq!(result["revisions"][0]["revised_at"], result["completed_at"]);
+    let essay = item(&result, "ESSAY");
+    assert_eq!(essay["number"], 3);
+    assert_eq!(
+        essay["outcomes"]["SCORE"],
+        json!({ "base": { "float": 3.0 } })
+    );
+    assert!(essay["duration"].is_number(), "{essay}");
+    assert_eq!(
+        essay["responses"]["RESPONSE"],
+        json!({ "base": { "string": "Iron oxide in its dust" } })
+    );
+    assert_eq!(essay["comment"], "Check the dust");
+    let drawing = item(&result, "DRAWING");
+    assert!(drawing.get("comment").is_none(), "{drawing}");
+    let file = &drawing["responses"]["RESPONSE"]["base"]["file"];
+    assert_eq!(file["name"], "orbits.png");
+
+    let download = published
+        .instance
+        .with_session(
+            Method::GET,
+            &format!(
+                "/v1/attempts/{attempt}/files/{}",
+                file["id"].as_str().expect("an identifier")
+            ),
+            &administrator,
+        )
+        .send_checked()
+        .await;
+
+    assert_eq!(download.status(), StatusCode::OK);
+    assert_eq!(download.content_type(), "image/png");
+    assert_eq!(download.headers()[CONTENT_DISPOSITION], "attachment");
+    assert_eq!(download.body(), drawing_bytes());
+}
+
+/// platform/results#Platform credential without the content
+/// platform/results#Result without the content scope
+#[tokio::test]
+async fn a_credential_without_the_content_scope_reads_no_response_file_or_comment() {
+    let published = written_and_drawn().await;
+    let attempt = the_attempt(&published).await;
+    let administrator = published
+        .staff_session("dewi@example.org", &[Role::Administrator])
+        .await;
+    let issued = published
+        .instance
+        .platform_credential(&administrator, &["results:read"])
+        .await;
+    let secret = issued["secret"].as_str().expect("a secret");
+    let path = format!("/v1/attempts/{attempt}/result");
+    let whole = read(&published.instance, &administrator, &path).await;
+
+    let answer = published
+        .instance
+        .request(Method::GET, &path)
+        .bearer_auth(secret)
+        .send_checked()
+        .await;
+
+    assert_eq!(answer.status(), StatusCode::OK);
+    let mut without = whole.clone();
+    for item in without["items"].as_array_mut().expect("the items") {
+        let item = item.as_object_mut().expect("an item");
+        item.remove("responses");
+        item.remove("comment");
+        item.remove("marks");
+    }
+    assert_eq!(answer.json::<Value>(), without);
+    assert_eq!(without["status"], "awaiting_marking");
+    assert_eq!(
+        item(&without, "MOONS")["outcomes"]["SCORE"]["base"]["float"],
+        0.0
+    );
+}
+
+#[tokio::test]
+async fn an_attempt_in_progress_has_no_result() {
+    let published = Published::with_entries(1).await;
+    let entry_token = published.enter(published.entry()).await;
+    assert_eq!(
+        published.admit(published.entry()).await.status(),
+        StatusCode::OK
+    );
+    let (_, attempt) = taken_attempt(&published, &entry_token).await;
+    let attempt = attempt.as_str();
+    let administrator = published
+        .staff_session("dewi@example.org", &[Role::Administrator])
+        .await;
+
+    let refused = published
+        .instance
+        .with_session(
+            Method::GET,
+            &format!("/v1/attempts/{attempt}/result"),
+            &administrator,
+        )
+        .send_checked()
+        .await;
+
+    assert_eq!(refused.status(), StatusCode::NOT_FOUND);
+    assert_eq!(refused.json::<Value>()["code"], "not_found");
+}
+
+/// platform/results#Question as it was asked
+#[tokio::test]
+async fn an_item_of_a_result_is_read_with_the_passage_it_was_asked_about() {
+    let content = (&passage_package()[..], 1);
+    let published = Published::by_administrator(content, &open_window()).await;
+    let entry_token = published.started(published.entry()).await;
+    let (token, attempt) = taken_attempt(&published, &entry_token).await;
+    provatia_kernel_testing::move_to_item(&token, &attempt, "I1").await;
+    end(&token, &attempt).await;
+    published.completed(1).await;
+
+    let path = format!("/v1/attempts/{attempt}/result/items/I1");
+    let item = read(&published.instance, &published.session, &path).await;
+
+    let stimuli = item["stimuli"].as_array().expect("the passages");
+    assert_eq!(stimuli.len(), 1, "{item}");
+    assert_eq!(stimuli[0]["identifier"], "passage");
+    let markup = stimuli[0]["markup"].as_str().expect("the passage");
+    assert!(
+        markup.contains("Mars orbits the Sun in 687 days."),
+        "{markup}"
+    );
+}
+
+/// platform/results#Question as it was asked
+#[tokio::test]
+async fn an_item_of_a_result_is_read_as_it_was_asked_and_answered_with_its_greatest_score() {
+    let published = written_and_drawn().await;
+    let attempt = the_attempt(&published).await;
+    score(&published, &attempt, "ESSAY", 4.0).await;
+    let administrator = published
+        .staff_session("dewi@example.org", &[Role::Administrator])
+        .await;
+    let path = |key: &str| format!("/v1/attempts/{attempt}/result/items/{key}");
+
+    let essay = read(&published.instance, &administrator, &path("ESSAY")).await;
+
+    assert_eq!(essay["title"], "Red planet, essay");
+    let markup = essay["markup"].as_str().expect("the item");
+    assert!(markup.contains("Why is Mars red?"), "{markup}");
+    assert!(markup.contains("Give 5 for iron oxide"), "{markup}");
+    assert_eq!(
+        essay["responses"]["RESPONSE"],
+        json!({ "base": { "string": "Iron oxide in its dust" } })
+    );
+    let scored = essay["outcomes"]
+        .as_array()
+        .expect("the outcomes")
+        .iter()
+        .find(|outcome| outcome["identifier"] == "SCORE");
+    assert_eq!(
+        scored,
+        Some(
+            &json!({ "identifier": "SCORE", "value": { "base": { "float": 4.0 } }, "maximum": 5.0 })
+        )
+    );
+
+    let issued = published
+        .instance
+        .platform_credential(&administrator, &["results:read"])
+        .await;
+    let without_content = published
+        .instance
+        .request(Method::GET, &path("ESSAY"))
+        .bearer_auth(issued["secret"].as_str().expect("a secret"))
+        .send_checked()
+        .await;
+    assert_eq!(without_content.status(), StatusCode::FORBIDDEN);
+    assert_eq!(without_content.json::<Value>()["code"], "missing_scope");
+    let unknown = published
+        .instance
+        .with_session(Method::GET, &path("RINGS"), &administrator)
+        .send_checked()
+        .await;
+    assert_eq!(unknown.status(), StatusCode::NOT_FOUND);
+    assert_eq!(unknown.json::<Value>()["code"], "not_found");
+}

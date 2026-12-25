@@ -1,0 +1,26 @@
+{
+  "title": "A candidate whose attempt has the seed 2 meets BIDANG-098 first, as the questions of SKB are given in an order of each attempt's own",
+  "subject": {
+    "test": "../package/test.xml"
+  },
+  "session": {
+    "at": "2027-01-11T08:00:00+07:00",
+    "seed": 2
+  },
+  "steps": [
+    {
+      "at": "2027-01-11T08:00:05+07:00",
+      "input": {
+        "type": "begin"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "SKB",
+            "item": "BIDANG-098"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "title": "A portable custom interaction is given its markup, with the content of a template in it, and the values of the template and context variables it binds, which its response reports",
+  "features": ["Q-16"],
+  "sources": [
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "3.7.12 Portable Custom Interactions (PCIs)",
+      "quote": "One difference with qti-rubric-block is that the qti-interaction-markup element MAY contain a templateelement which in turn may contain any HTML5 markup."
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "3.7.12.7.1 PCI API - PCI Module Factory",
+      "quote": "An object containing all of the template variables referenced (via qti-template-variable elements) in the qti-portable-custom-interaction and their current values."
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "3.7.12.7.1 PCI API - PCI Module Factory",
+      "quote": "An object containing all of the context variables referenced (via qti-context-variable elements) in the qti-portable-custom-interaction and their current values."
+    }
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "expect": {
+    "responses": {
+      "RESPONSE": {
+        "base": {
+          "string": "Phobos orbits Mars at 6000 km above its surface."
+        }
+      }
+    }
+  }
+}

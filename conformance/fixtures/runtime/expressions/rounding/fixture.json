@@ -1,0 +1,137 @@
+{
+  "title": "Numbers round and truncate to integers, round to significant figures and to decimal places, and compare once rounded either way",
+  "features": ["I-9a"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-9a Response Processing: Full"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.37 Round Expression",
+      "quote": "The result is the integer n for all input values in the range [n-0.5,n+0.5). In other words, 6.8 and 6.5 both round up to 7, 6.49 rounds down to 6 and -6.5 rounds up to -6."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.38 Truncate Expression",
+      "quote": "The result is a value of base-type integer formed by truncating the value of the sub-expression towards zero. For example, the value 6.8 becomes 6 and the value -6.8 becomes -6."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.43 RoundTo Expression",
+      "quote": "When rounding to n significant figures, the deciding digit is the (n+1)th digit counting from the first non-zero digit from the left in the number. If the deciding digit is 5 or greater, the nth digit is increased by 1 and all digits to its right are discarded"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.119.1 \"rounding-mode\" Characteristic Description",
+      "quote": "Numbers are rounded to a given number of significantFigures or decimalPlaces."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.119.2 \"figures\" Characteristic Description",
+      "quote": "The number of figures to round to."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.4 Equal Rounded Expression",
+      "quote": "The result is a single boolean with a value of true if the two expressions are numerically equal after rounding and false if they are not."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.47.1 \"rounding-mode\" Characteristic Description",
+      "quote": "Enumerated value set of: { decimalPlaces | significantFigures } Default = \"significantFigures\"."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.47.2 \"figures\" Characteristic Description",
+      "quote": "For example, if significantFigures mode is used with figures=3, and the values are 3.175 and 3.183, the result is 'true', but for 3.175 and 3.1749, the result is 'false'; if decimalPlaces mode is used with figures=2, 1.68572 and 1.69 the result is 'true', but for 1.68572 and 1.68432, the result is 'false'."
+    }
+  ],
+  "interpretations": ["INT-051"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "float": 3.175
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:35Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "item": {
+          "state": "closed",
+          "variables": {
+            "ROUNDED": {
+              "base": {
+                "integer": 7
+              }
+            },
+            "ROUNDED_NEGATIVE": {
+              "base": {
+                "integer": -6
+              }
+            },
+            "TRUNCATED": {
+              "base": {
+                "integer": -6
+              }
+            },
+            "SIGNIFICANT": {
+              "base": {
+                "float": 3.18
+              }
+            },
+            "DECIMAL": {
+              "base": {
+                "float": 1.69
+              }
+            },
+            "EQUAL_SIGNIFICANT": {
+              "base": {
+                "boolean": true
+              }
+            },
+            "UNEQUAL_SIGNIFICANT": {
+              "base": {
+                "boolean": false
+              }
+            },
+            "EQUAL_DECIMAL": {
+              "base": {
+                "boolean": true
+              }
+            },
+            "UNEQUAL_DECIMAL": {
+              "base": {
+                "boolean": false
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

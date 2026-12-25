@@ -1,0 +1,816 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqtiv3p0_imscpv1p2_v1p0.xsd"
+    identifier="utbk-snbt-package">
+  <metadata>
+    <schema>QTI Package</schema>
+    <schemaversion>3.0.0</schemaversion>
+  </metadata>
+  <organizations/>
+  <resources>
+    <resource identifier="test" type="imsqti_test_xmlv3p0" href="test.xml">
+      <file href="test.xml"/>
+      <dependency identifierref="LATIHAN-01"/>
+      <dependency identifierref="LATIHAN-02"/>
+      <dependency identifierref="LATIHAN-03"/>
+      <dependency identifierref="PU-INDUKTIF-01"/>
+      <dependency identifierref="PU-INDUKTIF-02"/>
+      <dependency identifierref="PU-INDUKTIF-03"/>
+      <dependency identifierref="PU-INDUKTIF-04"/>
+      <dependency identifierref="PU-INDUKTIF-05"/>
+      <dependency identifierref="PU-INDUKTIF-06"/>
+      <dependency identifierref="PU-INDUKTIF-07"/>
+      <dependency identifierref="PU-INDUKTIF-08"/>
+      <dependency identifierref="PU-INDUKTIF-09"/>
+      <dependency identifierref="PU-INDUKTIF-10"/>
+      <dependency identifierref="PU-DEDUKTIF-01"/>
+      <dependency identifierref="PU-DEDUKTIF-02"/>
+      <dependency identifierref="PU-DEDUKTIF-03"/>
+      <dependency identifierref="PU-DEDUKTIF-04"/>
+      <dependency identifierref="PU-DEDUKTIF-05"/>
+      <dependency identifierref="PU-DEDUKTIF-06"/>
+      <dependency identifierref="PU-DEDUKTIF-07"/>
+      <dependency identifierref="PU-DEDUKTIF-08"/>
+      <dependency identifierref="PU-DEDUKTIF-09"/>
+      <dependency identifierref="PU-DEDUKTIF-10"/>
+      <dependency identifierref="PU-KUANTITATIF-01"/>
+      <dependency identifierref="PU-KUANTITATIF-02"/>
+      <dependency identifierref="PU-KUANTITATIF-03"/>
+      <dependency identifierref="PU-KUANTITATIF-04"/>
+      <dependency identifierref="PU-KUANTITATIF-05"/>
+      <dependency identifierref="PU-KUANTITATIF-06"/>
+      <dependency identifierref="PU-KUANTITATIF-07"/>
+      <dependency identifierref="PU-KUANTITATIF-08"/>
+      <dependency identifierref="PU-KUANTITATIF-09"/>
+      <dependency identifierref="PU-KUANTITATIF-10"/>
+      <dependency identifierref="PPU-01"/>
+      <dependency identifierref="PPU-02"/>
+      <dependency identifierref="PPU-03"/>
+      <dependency identifierref="PPU-04"/>
+      <dependency identifierref="PPU-05"/>
+      <dependency identifierref="PPU-06"/>
+      <dependency identifierref="PPU-07"/>
+      <dependency identifierref="PPU-08"/>
+      <dependency identifierref="PPU-09"/>
+      <dependency identifierref="PPU-10"/>
+      <dependency identifierref="PPU-11"/>
+      <dependency identifierref="PPU-12"/>
+      <dependency identifierref="PPU-13"/>
+      <dependency identifierref="PPU-14"/>
+      <dependency identifierref="PPU-15"/>
+      <dependency identifierref="PPU-16"/>
+      <dependency identifierref="PPU-17"/>
+      <dependency identifierref="PPU-18"/>
+      <dependency identifierref="PPU-19"/>
+      <dependency identifierref="PPU-20"/>
+      <dependency identifierref="PBM-01"/>
+      <dependency identifierref="PBM-02"/>
+      <dependency identifierref="PBM-03"/>
+      <dependency identifierref="PBM-04"/>
+      <dependency identifierref="PBM-05"/>
+      <dependency identifierref="PBM-06"/>
+      <dependency identifierref="PBM-07"/>
+      <dependency identifierref="PBM-08"/>
+      <dependency identifierref="PBM-09"/>
+      <dependency identifierref="PBM-10"/>
+      <dependency identifierref="PBM-11"/>
+      <dependency identifierref="PBM-12"/>
+      <dependency identifierref="PBM-13"/>
+      <dependency identifierref="PBM-14"/>
+      <dependency identifierref="PBM-15"/>
+      <dependency identifierref="PBM-16"/>
+      <dependency identifierref="PBM-17"/>
+      <dependency identifierref="PBM-18"/>
+      <dependency identifierref="PBM-19"/>
+      <dependency identifierref="PBM-20"/>
+      <dependency identifierref="PK-01"/>
+      <dependency identifierref="PK-02"/>
+      <dependency identifierref="PK-03"/>
+      <dependency identifierref="PK-04"/>
+      <dependency identifierref="PK-05"/>
+      <dependency identifierref="PK-06"/>
+      <dependency identifierref="PK-07"/>
+      <dependency identifierref="PK-08"/>
+      <dependency identifierref="PK-09"/>
+      <dependency identifierref="PK-10"/>
+      <dependency identifierref="PK-11"/>
+      <dependency identifierref="PK-12"/>
+      <dependency identifierref="PK-13"/>
+      <dependency identifierref="PK-14"/>
+      <dependency identifierref="PK-15"/>
+      <dependency identifierref="PK-16"/>
+      <dependency identifierref="PK-17"/>
+      <dependency identifierref="PK-18"/>
+      <dependency identifierref="PK-19"/>
+      <dependency identifierref="PK-20"/>
+      <dependency identifierref="LIP-01"/>
+      <dependency identifierref="LIP-02"/>
+      <dependency identifierref="LIP-03"/>
+      <dependency identifierref="LIP-04"/>
+      <dependency identifierref="LIP-05"/>
+      <dependency identifierref="LIP-06"/>
+      <dependency identifierref="LIP-07"/>
+      <dependency identifierref="LIP-08"/>
+      <dependency identifierref="LIP-09"/>
+      <dependency identifierref="LIP-10"/>
+      <dependency identifierref="LIP-11"/>
+      <dependency identifierref="LIP-12"/>
+      <dependency identifierref="LIP-13"/>
+      <dependency identifierref="LIP-14"/>
+      <dependency identifierref="LIP-15"/>
+      <dependency identifierref="LIP-16"/>
+      <dependency identifierref="LIP-17"/>
+      <dependency identifierref="LIP-18"/>
+      <dependency identifierref="LIP-19"/>
+      <dependency identifierref="LIP-20"/>
+      <dependency identifierref="LIP-21"/>
+      <dependency identifierref="LIP-22"/>
+      <dependency identifierref="LIP-23"/>
+      <dependency identifierref="LIP-24"/>
+      <dependency identifierref="LIP-25"/>
+      <dependency identifierref="LIP-26"/>
+      <dependency identifierref="LIP-27"/>
+      <dependency identifierref="LIP-28"/>
+      <dependency identifierref="LIP-29"/>
+      <dependency identifierref="LIP-30"/>
+      <dependency identifierref="LBING-01"/>
+      <dependency identifierref="LBING-02"/>
+      <dependency identifierref="LBING-03"/>
+      <dependency identifierref="LBING-04"/>
+      <dependency identifierref="LBING-05"/>
+      <dependency identifierref="LBING-06"/>
+      <dependency identifierref="LBING-07"/>
+      <dependency identifierref="LBING-08"/>
+      <dependency identifierref="LBING-09"/>
+      <dependency identifierref="LBING-10"/>
+      <dependency identifierref="LBING-11"/>
+      <dependency identifierref="LBING-12"/>
+      <dependency identifierref="LBING-13"/>
+      <dependency identifierref="LBING-14"/>
+      <dependency identifierref="LBING-15"/>
+      <dependency identifierref="LBING-16"/>
+      <dependency identifierref="LBING-17"/>
+      <dependency identifierref="LBING-18"/>
+      <dependency identifierref="LBING-19"/>
+      <dependency identifierref="LBING-20"/>
+      <dependency identifierref="PM-01"/>
+      <dependency identifierref="PM-02"/>
+      <dependency identifierref="PM-03"/>
+      <dependency identifierref="PM-04"/>
+      <dependency identifierref="PM-05"/>
+      <dependency identifierref="PM-06"/>
+      <dependency identifierref="PM-07"/>
+      <dependency identifierref="PM-08"/>
+      <dependency identifierref="PM-09"/>
+      <dependency identifierref="PM-10"/>
+      <dependency identifierref="PM-11"/>
+      <dependency identifierref="PM-12"/>
+      <dependency identifierref="PM-13"/>
+      <dependency identifierref="PM-14"/>
+      <dependency identifierref="PM-15"/>
+      <dependency identifierref="PM-16"/>
+      <dependency identifierref="PM-17"/>
+      <dependency identifierref="PM-18"/>
+      <dependency identifierref="PM-19"/>
+      <dependency identifierref="PM-20"/>
+    </resource>
+    <resource identifier="LATIHAN-01" type="imsqti_item_xmlv3p0" href="items/LATIHAN-01.xml">
+      <file href="items/LATIHAN-01.xml"/>
+    </resource>
+    <resource identifier="LATIHAN-02" type="imsqti_item_xmlv3p0" href="items/LATIHAN-02.xml">
+      <file href="items/LATIHAN-02.xml"/>
+    </resource>
+    <resource identifier="LATIHAN-03" type="imsqti_item_xmlv3p0" href="items/LATIHAN-03.xml">
+      <file href="items/LATIHAN-03.xml"/>
+    </resource>
+    <resource identifier="PU-INDUKTIF-01" type="imsqti_item_xmlv3p0" href="items/PU-INDUKTIF-01.xml">
+      <file href="items/PU-INDUKTIF-01.xml"/>
+    </resource>
+    <resource identifier="PU-INDUKTIF-02" type="imsqti_item_xmlv3p0" href="items/PU-INDUKTIF-02.xml">
+      <file href="items/PU-INDUKTIF-02.xml"/>
+    </resource>
+    <resource identifier="PU-INDUKTIF-03" type="imsqti_item_xmlv3p0" href="items/PU-INDUKTIF-03.xml">
+      <file href="items/PU-INDUKTIF-03.xml"/>
+    </resource>
+    <resource identifier="PU-INDUKTIF-04" type="imsqti_item_xmlv3p0" href="items/PU-INDUKTIF-04.xml">
+      <file href="items/PU-INDUKTIF-04.xml"/>
+    </resource>
+    <resource identifier="PU-INDUKTIF-05" type="imsqti_item_xmlv3p0" href="items/PU-INDUKTIF-05.xml">
+      <file href="items/PU-INDUKTIF-05.xml"/>
+    </resource>
+    <resource identifier="PU-INDUKTIF-06" type="imsqti_item_xmlv3p0" href="items/PU-INDUKTIF-06.xml">
+      <file href="items/PU-INDUKTIF-06.xml"/>
+    </resource>
+    <resource identifier="PU-INDUKTIF-07" type="imsqti_item_xmlv3p0" href="items/PU-INDUKTIF-07.xml">
+      <file href="items/PU-INDUKTIF-07.xml"/>
+    </resource>
+    <resource identifier="PU-INDUKTIF-08" type="imsqti_item_xmlv3p0" href="items/PU-INDUKTIF-08.xml">
+      <file href="items/PU-INDUKTIF-08.xml"/>
+    </resource>
+    <resource identifier="PU-INDUKTIF-09" type="imsqti_item_xmlv3p0" href="items/PU-INDUKTIF-09.xml">
+      <file href="items/PU-INDUKTIF-09.xml"/>
+    </resource>
+    <resource identifier="PU-INDUKTIF-10" type="imsqti_item_xmlv3p0" href="items/PU-INDUKTIF-10.xml">
+      <file href="items/PU-INDUKTIF-10.xml"/>
+    </resource>
+    <resource identifier="PU-DEDUKTIF-01" type="imsqti_item_xmlv3p0" href="items/PU-DEDUKTIF-01.xml">
+      <file href="items/PU-DEDUKTIF-01.xml"/>
+    </resource>
+    <resource identifier="PU-DEDUKTIF-02" type="imsqti_item_xmlv3p0" href="items/PU-DEDUKTIF-02.xml">
+      <file href="items/PU-DEDUKTIF-02.xml"/>
+    </resource>
+    <resource identifier="PU-DEDUKTIF-03" type="imsqti_item_xmlv3p0" href="items/PU-DEDUKTIF-03.xml">
+      <file href="items/PU-DEDUKTIF-03.xml"/>
+    </resource>
+    <resource identifier="PU-DEDUKTIF-04" type="imsqti_item_xmlv3p0" href="items/PU-DEDUKTIF-04.xml">
+      <file href="items/PU-DEDUKTIF-04.xml"/>
+    </resource>
+    <resource identifier="PU-DEDUKTIF-05" type="imsqti_item_xmlv3p0" href="items/PU-DEDUKTIF-05.xml">
+      <file href="items/PU-DEDUKTIF-05.xml"/>
+    </resource>
+    <resource identifier="PU-DEDUKTIF-06" type="imsqti_item_xmlv3p0" href="items/PU-DEDUKTIF-06.xml">
+      <file href="items/PU-DEDUKTIF-06.xml"/>
+    </resource>
+    <resource identifier="PU-DEDUKTIF-07" type="imsqti_item_xmlv3p0" href="items/PU-DEDUKTIF-07.xml">
+      <file href="items/PU-DEDUKTIF-07.xml"/>
+    </resource>
+    <resource identifier="PU-DEDUKTIF-08" type="imsqti_item_xmlv3p0" href="items/PU-DEDUKTIF-08.xml">
+      <file href="items/PU-DEDUKTIF-08.xml"/>
+    </resource>
+    <resource identifier="PU-DEDUKTIF-09" type="imsqti_item_xmlv3p0" href="items/PU-DEDUKTIF-09.xml">
+      <file href="items/PU-DEDUKTIF-09.xml"/>
+    </resource>
+    <resource identifier="PU-DEDUKTIF-10" type="imsqti_item_xmlv3p0" href="items/PU-DEDUKTIF-10.xml">
+      <file href="items/PU-DEDUKTIF-10.xml"/>
+    </resource>
+    <resource identifier="PU-KUANTITATIF-01" type="imsqti_item_xmlv3p0" href="items/PU-KUANTITATIF-01.xml">
+      <file href="items/PU-KUANTITATIF-01.xml"/>
+    </resource>
+    <resource identifier="PU-KUANTITATIF-02" type="imsqti_item_xmlv3p0" href="items/PU-KUANTITATIF-02.xml">
+      <file href="items/PU-KUANTITATIF-02.xml"/>
+    </resource>
+    <resource identifier="PU-KUANTITATIF-03" type="imsqti_item_xmlv3p0" href="items/PU-KUANTITATIF-03.xml">
+      <file href="items/PU-KUANTITATIF-03.xml"/>
+    </resource>
+    <resource identifier="PU-KUANTITATIF-04" type="imsqti_item_xmlv3p0" href="items/PU-KUANTITATIF-04.xml">
+      <file href="items/PU-KUANTITATIF-04.xml"/>
+    </resource>
+    <resource identifier="PU-KUANTITATIF-05" type="imsqti_item_xmlv3p0" href="items/PU-KUANTITATIF-05.xml">
+      <file href="items/PU-KUANTITATIF-05.xml"/>
+    </resource>
+    <resource identifier="PU-KUANTITATIF-06" type="imsqti_item_xmlv3p0" href="items/PU-KUANTITATIF-06.xml">
+      <file href="items/PU-KUANTITATIF-06.xml"/>
+    </resource>
+    <resource identifier="PU-KUANTITATIF-07" type="imsqti_item_xmlv3p0" href="items/PU-KUANTITATIF-07.xml">
+      <file href="items/PU-KUANTITATIF-07.xml"/>
+    </resource>
+    <resource identifier="PU-KUANTITATIF-08" type="imsqti_item_xmlv3p0" href="items/PU-KUANTITATIF-08.xml">
+      <file href="items/PU-KUANTITATIF-08.xml"/>
+    </resource>
+    <resource identifier="PU-KUANTITATIF-09" type="imsqti_item_xmlv3p0" href="items/PU-KUANTITATIF-09.xml">
+      <file href="items/PU-KUANTITATIF-09.xml"/>
+    </resource>
+    <resource identifier="PU-KUANTITATIF-10" type="imsqti_item_xmlv3p0" href="items/PU-KUANTITATIF-10.xml">
+      <file href="items/PU-KUANTITATIF-10.xml"/>
+    </resource>
+    <resource identifier="PPU-01" type="imsqti_item_xmlv3p0" href="items/PPU-01.xml">
+      <file href="items/PPU-01.xml"/>
+    </resource>
+    <resource identifier="PPU-02" type="imsqti_item_xmlv3p0" href="items/PPU-02.xml">
+      <file href="items/PPU-02.xml"/>
+    </resource>
+    <resource identifier="PPU-03" type="imsqti_item_xmlv3p0" href="items/PPU-03.xml">
+      <file href="items/PPU-03.xml"/>
+    </resource>
+    <resource identifier="PPU-04" type="imsqti_item_xmlv3p0" href="items/PPU-04.xml">
+      <file href="items/PPU-04.xml"/>
+    </resource>
+    <resource identifier="PPU-05" type="imsqti_item_xmlv3p0" href="items/PPU-05.xml">
+      <file href="items/PPU-05.xml"/>
+    </resource>
+    <resource identifier="PPU-06" type="imsqti_item_xmlv3p0" href="items/PPU-06.xml">
+      <file href="items/PPU-06.xml"/>
+      <dependency identifierref="PPU-06-passage"/>
+    </resource>
+    <resource identifier="PPU-07" type="imsqti_item_xmlv3p0" href="items/PPU-07.xml">
+      <file href="items/PPU-07.xml"/>
+      <dependency identifierref="PPU-07-passage"/>
+    </resource>
+    <resource identifier="PPU-08" type="imsqti_item_xmlv3p0" href="items/PPU-08.xml">
+      <file href="items/PPU-08.xml"/>
+      <dependency identifierref="PPU-08-passage"/>
+    </resource>
+    <resource identifier="PPU-09" type="imsqti_item_xmlv3p0" href="items/PPU-09.xml">
+      <file href="items/PPU-09.xml"/>
+      <dependency identifierref="PPU-09-passage"/>
+    </resource>
+    <resource identifier="PPU-10" type="imsqti_item_xmlv3p0" href="items/PPU-10.xml">
+      <file href="items/PPU-10.xml"/>
+      <dependency identifierref="PPU-10-passage"/>
+    </resource>
+    <resource identifier="PPU-11" type="imsqti_item_xmlv3p0" href="items/PPU-11.xml">
+      <file href="items/PPU-11.xml"/>
+      <dependency identifierref="PPU-11-passage"/>
+    </resource>
+    <resource identifier="PPU-12" type="imsqti_item_xmlv3p0" href="items/PPU-12.xml">
+      <file href="items/PPU-12.xml"/>
+      <dependency identifierref="PPU-11-passage"/>
+    </resource>
+    <resource identifier="PPU-13" type="imsqti_item_xmlv3p0" href="items/PPU-13.xml">
+      <file href="items/PPU-13.xml"/>
+      <dependency identifierref="PPU-11-passage"/>
+    </resource>
+    <resource identifier="PPU-14" type="imsqti_item_xmlv3p0" href="items/PPU-14.xml">
+      <file href="items/PPU-14.xml"/>
+      <dependency identifierref="PPU-11-passage"/>
+    </resource>
+    <resource identifier="PPU-15" type="imsqti_item_xmlv3p0" href="items/PPU-15.xml">
+      <file href="items/PPU-15.xml"/>
+      <dependency identifierref="PPU-11-passage"/>
+    </resource>
+    <resource identifier="PPU-16" type="imsqti_item_xmlv3p0" href="items/PPU-16.xml">
+      <file href="items/PPU-16.xml"/>
+      <dependency identifierref="PPU-16-passage"/>
+    </resource>
+    <resource identifier="PPU-17" type="imsqti_item_xmlv3p0" href="items/PPU-17.xml">
+      <file href="items/PPU-17.xml"/>
+      <dependency identifierref="PPU-16-passage"/>
+    </resource>
+    <resource identifier="PPU-18" type="imsqti_item_xmlv3p0" href="items/PPU-18.xml">
+      <file href="items/PPU-18.xml"/>
+      <dependency identifierref="PPU-16-passage"/>
+    </resource>
+    <resource identifier="PPU-19" type="imsqti_item_xmlv3p0" href="items/PPU-19.xml">
+      <file href="items/PPU-19.xml"/>
+      <dependency identifierref="PPU-16-passage"/>
+    </resource>
+    <resource identifier="PPU-20" type="imsqti_item_xmlv3p0" href="items/PPU-20.xml">
+      <file href="items/PPU-20.xml"/>
+      <dependency identifierref="PPU-16-passage"/>
+    </resource>
+    <resource identifier="PBM-01" type="imsqti_item_xmlv3p0" href="items/PBM-01.xml">
+      <file href="items/PBM-01.xml"/>
+      <dependency identifierref="PBM-01-passage"/>
+    </resource>
+    <resource identifier="PBM-02" type="imsqti_item_xmlv3p0" href="items/PBM-02.xml">
+      <file href="items/PBM-02.xml"/>
+      <dependency identifierref="PBM-01-passage"/>
+    </resource>
+    <resource identifier="PBM-03" type="imsqti_item_xmlv3p0" href="items/PBM-03.xml">
+      <file href="items/PBM-03.xml"/>
+      <dependency identifierref="PBM-01-passage"/>
+    </resource>
+    <resource identifier="PBM-04" type="imsqti_item_xmlv3p0" href="items/PBM-04.xml">
+      <file href="items/PBM-04.xml"/>
+      <dependency identifierref="PBM-01-passage"/>
+    </resource>
+    <resource identifier="PBM-05" type="imsqti_item_xmlv3p0" href="items/PBM-05.xml">
+      <file href="items/PBM-05.xml"/>
+      <dependency identifierref="PBM-01-passage"/>
+    </resource>
+    <resource identifier="PBM-06" type="imsqti_item_xmlv3p0" href="items/PBM-06.xml">
+      <file href="items/PBM-06.xml"/>
+      <dependency identifierref="PBM-06-passage"/>
+    </resource>
+    <resource identifier="PBM-07" type="imsqti_item_xmlv3p0" href="items/PBM-07.xml">
+      <file href="items/PBM-07.xml"/>
+      <dependency identifierref="PBM-06-passage"/>
+    </resource>
+    <resource identifier="PBM-08" type="imsqti_item_xmlv3p0" href="items/PBM-08.xml">
+      <file href="items/PBM-08.xml"/>
+      <dependency identifierref="PBM-06-passage"/>
+    </resource>
+    <resource identifier="PBM-09" type="imsqti_item_xmlv3p0" href="items/PBM-09.xml">
+      <file href="items/PBM-09.xml"/>
+      <dependency identifierref="PBM-06-passage"/>
+    </resource>
+    <resource identifier="PBM-10" type="imsqti_item_xmlv3p0" href="items/PBM-10.xml">
+      <file href="items/PBM-10.xml"/>
+      <dependency identifierref="PBM-06-passage"/>
+    </resource>
+    <resource identifier="PBM-11" type="imsqti_item_xmlv3p0" href="items/PBM-11.xml">
+      <file href="items/PBM-11.xml"/>
+      <dependency identifierref="PBM-11-passage"/>
+    </resource>
+    <resource identifier="PBM-12" type="imsqti_item_xmlv3p0" href="items/PBM-12.xml">
+      <file href="items/PBM-12.xml"/>
+      <dependency identifierref="PBM-11-passage"/>
+    </resource>
+    <resource identifier="PBM-13" type="imsqti_item_xmlv3p0" href="items/PBM-13.xml">
+      <file href="items/PBM-13.xml"/>
+      <dependency identifierref="PBM-11-passage"/>
+    </resource>
+    <resource identifier="PBM-14" type="imsqti_item_xmlv3p0" href="items/PBM-14.xml">
+      <file href="items/PBM-14.xml"/>
+      <dependency identifierref="PBM-11-passage"/>
+    </resource>
+    <resource identifier="PBM-15" type="imsqti_item_xmlv3p0" href="items/PBM-15.xml">
+      <file href="items/PBM-15.xml"/>
+      <dependency identifierref="PBM-11-passage"/>
+    </resource>
+    <resource identifier="PBM-16" type="imsqti_item_xmlv3p0" href="items/PBM-16.xml">
+      <file href="items/PBM-16.xml"/>
+      <dependency identifierref="PBM-16-passage"/>
+    </resource>
+    <resource identifier="PBM-17" type="imsqti_item_xmlv3p0" href="items/PBM-17.xml">
+      <file href="items/PBM-17.xml"/>
+      <dependency identifierref="PBM-16-passage"/>
+    </resource>
+    <resource identifier="PBM-18" type="imsqti_item_xmlv3p0" href="items/PBM-18.xml">
+      <file href="items/PBM-18.xml"/>
+      <dependency identifierref="PBM-16-passage"/>
+    </resource>
+    <resource identifier="PBM-19" type="imsqti_item_xmlv3p0" href="items/PBM-19.xml">
+      <file href="items/PBM-19.xml"/>
+      <dependency identifierref="PBM-16-passage"/>
+    </resource>
+    <resource identifier="PBM-20" type="imsqti_item_xmlv3p0" href="items/PBM-20.xml">
+      <file href="items/PBM-20.xml"/>
+      <dependency identifierref="PBM-16-passage"/>
+    </resource>
+    <resource identifier="PK-01" type="imsqti_item_xmlv3p0" href="items/PK-01.xml">
+      <file href="items/PK-01.xml"/>
+    </resource>
+    <resource identifier="PK-02" type="imsqti_item_xmlv3p0" href="items/PK-02.xml">
+      <file href="items/PK-02.xml"/>
+    </resource>
+    <resource identifier="PK-03" type="imsqti_item_xmlv3p0" href="items/PK-03.xml">
+      <file href="items/PK-03.xml"/>
+    </resource>
+    <resource identifier="PK-04" type="imsqti_item_xmlv3p0" href="items/PK-04.xml">
+      <file href="items/PK-04.xml"/>
+    </resource>
+    <resource identifier="PK-05" type="imsqti_item_xmlv3p0" href="items/PK-05.xml">
+      <file href="items/PK-05.xml"/>
+    </resource>
+    <resource identifier="PK-06" type="imsqti_item_xmlv3p0" href="items/PK-06.xml">
+      <file href="items/PK-06.xml"/>
+    </resource>
+    <resource identifier="PK-07" type="imsqti_item_xmlv3p0" href="items/PK-07.xml">
+      <file href="items/PK-07.xml"/>
+    </resource>
+    <resource identifier="PK-08" type="imsqti_item_xmlv3p0" href="items/PK-08.xml">
+      <file href="items/PK-08.xml"/>
+    </resource>
+    <resource identifier="PK-09" type="imsqti_item_xmlv3p0" href="items/PK-09.xml">
+      <file href="items/PK-09.xml"/>
+    </resource>
+    <resource identifier="PK-10" type="imsqti_item_xmlv3p0" href="items/PK-10.xml">
+      <file href="items/PK-10.xml"/>
+    </resource>
+    <resource identifier="PK-11" type="imsqti_item_xmlv3p0" href="items/PK-11.xml">
+      <file href="items/PK-11.xml"/>
+    </resource>
+    <resource identifier="PK-12" type="imsqti_item_xmlv3p0" href="items/PK-12.xml">
+      <file href="items/PK-12.xml"/>
+    </resource>
+    <resource identifier="PK-13" type="imsqti_item_xmlv3p0" href="items/PK-13.xml">
+      <file href="items/PK-13.xml"/>
+    </resource>
+    <resource identifier="PK-14" type="imsqti_item_xmlv3p0" href="items/PK-14.xml">
+      <file href="items/PK-14.xml"/>
+    </resource>
+    <resource identifier="PK-15" type="imsqti_item_xmlv3p0" href="items/PK-15.xml">
+      <file href="items/PK-15.xml"/>
+    </resource>
+    <resource identifier="PK-16" type="imsqti_item_xmlv3p0" href="items/PK-16.xml">
+      <file href="items/PK-16.xml"/>
+    </resource>
+    <resource identifier="PK-17" type="imsqti_item_xmlv3p0" href="items/PK-17.xml">
+      <file href="items/PK-17.xml"/>
+    </resource>
+    <resource identifier="PK-18" type="imsqti_item_xmlv3p0" href="items/PK-18.xml">
+      <file href="items/PK-18.xml"/>
+    </resource>
+    <resource identifier="PK-19" type="imsqti_item_xmlv3p0" href="items/PK-19.xml">
+      <file href="items/PK-19.xml"/>
+    </resource>
+    <resource identifier="PK-20" type="imsqti_item_xmlv3p0" href="items/PK-20.xml">
+      <file href="items/PK-20.xml"/>
+    </resource>
+    <resource identifier="LIP-01" type="imsqti_item_xmlv3p0" href="items/LIP-01.xml">
+      <file href="items/LIP-01.xml"/>
+      <dependency identifierref="LIP-01-passage"/>
+    </resource>
+    <resource identifier="LIP-02" type="imsqti_item_xmlv3p0" href="items/LIP-02.xml">
+      <file href="items/LIP-02.xml"/>
+      <dependency identifierref="LIP-01-passage"/>
+    </resource>
+    <resource identifier="LIP-03" type="imsqti_item_xmlv3p0" href="items/LIP-03.xml">
+      <file href="items/LIP-03.xml"/>
+      <dependency identifierref="LIP-01-passage"/>
+    </resource>
+    <resource identifier="LIP-04" type="imsqti_item_xmlv3p0" href="items/LIP-04.xml">
+      <file href="items/LIP-04.xml"/>
+      <dependency identifierref="LIP-01-passage"/>
+    </resource>
+    <resource identifier="LIP-05" type="imsqti_item_xmlv3p0" href="items/LIP-05.xml">
+      <file href="items/LIP-05.xml"/>
+      <dependency identifierref="LIP-01-passage"/>
+    </resource>
+    <resource identifier="LIP-06" type="imsqti_item_xmlv3p0" href="items/LIP-06.xml">
+      <file href="items/LIP-06.xml"/>
+      <dependency identifierref="LIP-06-passage"/>
+    </resource>
+    <resource identifier="LIP-07" type="imsqti_item_xmlv3p0" href="items/LIP-07.xml">
+      <file href="items/LIP-07.xml"/>
+      <dependency identifierref="LIP-06-passage"/>
+    </resource>
+    <resource identifier="LIP-08" type="imsqti_item_xmlv3p0" href="items/LIP-08.xml">
+      <file href="items/LIP-08.xml"/>
+      <dependency identifierref="LIP-06-passage"/>
+    </resource>
+    <resource identifier="LIP-09" type="imsqti_item_xmlv3p0" href="items/LIP-09.xml">
+      <file href="items/LIP-09.xml"/>
+      <dependency identifierref="LIP-06-passage"/>
+    </resource>
+    <resource identifier="LIP-10" type="imsqti_item_xmlv3p0" href="items/LIP-10.xml">
+      <file href="items/LIP-10.xml"/>
+      <dependency identifierref="LIP-06-passage"/>
+    </resource>
+    <resource identifier="LIP-11" type="imsqti_item_xmlv3p0" href="items/LIP-11.xml">
+      <file href="items/LIP-11.xml"/>
+      <dependency identifierref="LIP-11-passage"/>
+    </resource>
+    <resource identifier="LIP-12" type="imsqti_item_xmlv3p0" href="items/LIP-12.xml">
+      <file href="items/LIP-12.xml"/>
+      <dependency identifierref="LIP-11-passage"/>
+    </resource>
+    <resource identifier="LIP-13" type="imsqti_item_xmlv3p0" href="items/LIP-13.xml">
+      <file href="items/LIP-13.xml"/>
+      <dependency identifierref="LIP-11-passage"/>
+    </resource>
+    <resource identifier="LIP-14" type="imsqti_item_xmlv3p0" href="items/LIP-14.xml">
+      <file href="items/LIP-14.xml"/>
+      <dependency identifierref="LIP-11-passage"/>
+    </resource>
+    <resource identifier="LIP-15" type="imsqti_item_xmlv3p0" href="items/LIP-15.xml">
+      <file href="items/LIP-15.xml"/>
+      <dependency identifierref="LIP-11-passage"/>
+    </resource>
+    <resource identifier="LIP-16" type="imsqti_item_xmlv3p0" href="items/LIP-16.xml">
+      <file href="items/LIP-16.xml"/>
+      <dependency identifierref="LIP-16-passage"/>
+    </resource>
+    <resource identifier="LIP-17" type="imsqti_item_xmlv3p0" href="items/LIP-17.xml">
+      <file href="items/LIP-17.xml"/>
+      <dependency identifierref="LIP-16-passage"/>
+    </resource>
+    <resource identifier="LIP-18" type="imsqti_item_xmlv3p0" href="items/LIP-18.xml">
+      <file href="items/LIP-18.xml"/>
+      <dependency identifierref="LIP-16-passage"/>
+    </resource>
+    <resource identifier="LIP-19" type="imsqti_item_xmlv3p0" href="items/LIP-19.xml">
+      <file href="items/LIP-19.xml"/>
+      <dependency identifierref="LIP-16-passage"/>
+    </resource>
+    <resource identifier="LIP-20" type="imsqti_item_xmlv3p0" href="items/LIP-20.xml">
+      <file href="items/LIP-20.xml"/>
+      <dependency identifierref="LIP-16-passage"/>
+    </resource>
+    <resource identifier="LIP-21" type="imsqti_item_xmlv3p0" href="items/LIP-21.xml">
+      <file href="items/LIP-21.xml"/>
+      <dependency identifierref="LIP-21-passage"/>
+    </resource>
+    <resource identifier="LIP-22" type="imsqti_item_xmlv3p0" href="items/LIP-22.xml">
+      <file href="items/LIP-22.xml"/>
+      <dependency identifierref="LIP-21-passage"/>
+    </resource>
+    <resource identifier="LIP-23" type="imsqti_item_xmlv3p0" href="items/LIP-23.xml">
+      <file href="items/LIP-23.xml"/>
+      <dependency identifierref="LIP-21-passage"/>
+    </resource>
+    <resource identifier="LIP-24" type="imsqti_item_xmlv3p0" href="items/LIP-24.xml">
+      <file href="items/LIP-24.xml"/>
+      <dependency identifierref="LIP-21-passage"/>
+    </resource>
+    <resource identifier="LIP-25" type="imsqti_item_xmlv3p0" href="items/LIP-25.xml">
+      <file href="items/LIP-25.xml"/>
+      <dependency identifierref="LIP-21-passage"/>
+    </resource>
+    <resource identifier="LIP-26" type="imsqti_item_xmlv3p0" href="items/LIP-26.xml">
+      <file href="items/LIP-26.xml"/>
+      <dependency identifierref="LIP-26-passage"/>
+    </resource>
+    <resource identifier="LIP-27" type="imsqti_item_xmlv3p0" href="items/LIP-27.xml">
+      <file href="items/LIP-27.xml"/>
+      <dependency identifierref="LIP-26-passage"/>
+    </resource>
+    <resource identifier="LIP-28" type="imsqti_item_xmlv3p0" href="items/LIP-28.xml">
+      <file href="items/LIP-28.xml"/>
+      <dependency identifierref="LIP-26-passage"/>
+    </resource>
+    <resource identifier="LIP-29" type="imsqti_item_xmlv3p0" href="items/LIP-29.xml">
+      <file href="items/LIP-29.xml"/>
+      <dependency identifierref="LIP-26-passage"/>
+    </resource>
+    <resource identifier="LIP-30" type="imsqti_item_xmlv3p0" href="items/LIP-30.xml">
+      <file href="items/LIP-30.xml"/>
+      <dependency identifierref="LIP-26-passage"/>
+    </resource>
+    <resource identifier="LBING-01" type="imsqti_item_xmlv3p0" href="items/LBING-01.xml">
+      <file href="items/LBING-01.xml"/>
+      <dependency identifierref="LBING-01-passage"/>
+    </resource>
+    <resource identifier="LBING-02" type="imsqti_item_xmlv3p0" href="items/LBING-02.xml">
+      <file href="items/LBING-02.xml"/>
+      <dependency identifierref="LBING-01-passage"/>
+    </resource>
+    <resource identifier="LBING-03" type="imsqti_item_xmlv3p0" href="items/LBING-03.xml">
+      <file href="items/LBING-03.xml"/>
+      <dependency identifierref="LBING-01-passage"/>
+    </resource>
+    <resource identifier="LBING-04" type="imsqti_item_xmlv3p0" href="items/LBING-04.xml">
+      <file href="items/LBING-04.xml"/>
+      <dependency identifierref="LBING-01-passage"/>
+    </resource>
+    <resource identifier="LBING-05" type="imsqti_item_xmlv3p0" href="items/LBING-05.xml">
+      <file href="items/LBING-05.xml"/>
+      <dependency identifierref="LBING-01-passage"/>
+    </resource>
+    <resource identifier="LBING-06" type="imsqti_item_xmlv3p0" href="items/LBING-06.xml">
+      <file href="items/LBING-06.xml"/>
+      <dependency identifierref="LBING-06-passage"/>
+    </resource>
+    <resource identifier="LBING-07" type="imsqti_item_xmlv3p0" href="items/LBING-07.xml">
+      <file href="items/LBING-07.xml"/>
+      <dependency identifierref="LBING-06-passage"/>
+    </resource>
+    <resource identifier="LBING-08" type="imsqti_item_xmlv3p0" href="items/LBING-08.xml">
+      <file href="items/LBING-08.xml"/>
+      <dependency identifierref="LBING-06-passage"/>
+    </resource>
+    <resource identifier="LBING-09" type="imsqti_item_xmlv3p0" href="items/LBING-09.xml">
+      <file href="items/LBING-09.xml"/>
+      <dependency identifierref="LBING-06-passage"/>
+    </resource>
+    <resource identifier="LBING-10" type="imsqti_item_xmlv3p0" href="items/LBING-10.xml">
+      <file href="items/LBING-10.xml"/>
+      <dependency identifierref="LBING-06-passage"/>
+    </resource>
+    <resource identifier="LBING-11" type="imsqti_item_xmlv3p0" href="items/LBING-11.xml">
+      <file href="items/LBING-11.xml"/>
+      <dependency identifierref="LBING-11-passage"/>
+    </resource>
+    <resource identifier="LBING-12" type="imsqti_item_xmlv3p0" href="items/LBING-12.xml">
+      <file href="items/LBING-12.xml"/>
+      <dependency identifierref="LBING-11-passage"/>
+    </resource>
+    <resource identifier="LBING-13" type="imsqti_item_xmlv3p0" href="items/LBING-13.xml">
+      <file href="items/LBING-13.xml"/>
+      <dependency identifierref="LBING-11-passage"/>
+    </resource>
+    <resource identifier="LBING-14" type="imsqti_item_xmlv3p0" href="items/LBING-14.xml">
+      <file href="items/LBING-14.xml"/>
+      <dependency identifierref="LBING-11-passage"/>
+    </resource>
+    <resource identifier="LBING-15" type="imsqti_item_xmlv3p0" href="items/LBING-15.xml">
+      <file href="items/LBING-15.xml"/>
+      <dependency identifierref="LBING-11-passage"/>
+    </resource>
+    <resource identifier="LBING-16" type="imsqti_item_xmlv3p0" href="items/LBING-16.xml">
+      <file href="items/LBING-16.xml"/>
+      <dependency identifierref="LBING-16-passage"/>
+    </resource>
+    <resource identifier="LBING-17" type="imsqti_item_xmlv3p0" href="items/LBING-17.xml">
+      <file href="items/LBING-17.xml"/>
+      <dependency identifierref="LBING-16-passage"/>
+    </resource>
+    <resource identifier="LBING-18" type="imsqti_item_xmlv3p0" href="items/LBING-18.xml">
+      <file href="items/LBING-18.xml"/>
+      <dependency identifierref="LBING-16-passage"/>
+    </resource>
+    <resource identifier="LBING-19" type="imsqti_item_xmlv3p0" href="items/LBING-19.xml">
+      <file href="items/LBING-19.xml"/>
+      <dependency identifierref="LBING-16-passage"/>
+    </resource>
+    <resource identifier="LBING-20" type="imsqti_item_xmlv3p0" href="items/LBING-20.xml">
+      <file href="items/LBING-20.xml"/>
+      <dependency identifierref="LBING-16-passage"/>
+    </resource>
+    <resource identifier="PM-01" type="imsqti_item_xmlv3p0" href="items/PM-01.xml">
+      <file href="items/PM-01.xml"/>
+    </resource>
+    <resource identifier="PM-02" type="imsqti_item_xmlv3p0" href="items/PM-02.xml">
+      <file href="items/PM-02.xml"/>
+    </resource>
+    <resource identifier="PM-03" type="imsqti_item_xmlv3p0" href="items/PM-03.xml">
+      <file href="items/PM-03.xml"/>
+    </resource>
+    <resource identifier="PM-04" type="imsqti_item_xmlv3p0" href="items/PM-04.xml">
+      <file href="items/PM-04.xml"/>
+    </resource>
+    <resource identifier="PM-05" type="imsqti_item_xmlv3p0" href="items/PM-05.xml">
+      <file href="items/PM-05.xml"/>
+    </resource>
+    <resource identifier="PM-06" type="imsqti_item_xmlv3p0" href="items/PM-06.xml">
+      <file href="items/PM-06.xml"/>
+    </resource>
+    <resource identifier="PM-07" type="imsqti_item_xmlv3p0" href="items/PM-07.xml">
+      <file href="items/PM-07.xml"/>
+    </resource>
+    <resource identifier="PM-08" type="imsqti_item_xmlv3p0" href="items/PM-08.xml">
+      <file href="items/PM-08.xml"/>
+    </resource>
+    <resource identifier="PM-09" type="imsqti_item_xmlv3p0" href="items/PM-09.xml">
+      <file href="items/PM-09.xml"/>
+    </resource>
+    <resource identifier="PM-10" type="imsqti_item_xmlv3p0" href="items/PM-10.xml">
+      <file href="items/PM-10.xml"/>
+    </resource>
+    <resource identifier="PM-11" type="imsqti_item_xmlv3p0" href="items/PM-11.xml">
+      <file href="items/PM-11.xml"/>
+    </resource>
+    <resource identifier="PM-12" type="imsqti_item_xmlv3p0" href="items/PM-12.xml">
+      <file href="items/PM-12.xml"/>
+    </resource>
+    <resource identifier="PM-13" type="imsqti_item_xmlv3p0" href="items/PM-13.xml">
+      <file href="items/PM-13.xml"/>
+    </resource>
+    <resource identifier="PM-14" type="imsqti_item_xmlv3p0" href="items/PM-14.xml">
+      <file href="items/PM-14.xml"/>
+    </resource>
+    <resource identifier="PM-15" type="imsqti_item_xmlv3p0" href="items/PM-15.xml">
+      <file href="items/PM-15.xml"/>
+    </resource>
+    <resource identifier="PM-16" type="imsqti_item_xmlv3p0" href="items/PM-16.xml">
+      <file href="items/PM-16.xml"/>
+    </resource>
+    <resource identifier="PM-17" type="imsqti_item_xmlv3p0" href="items/PM-17.xml">
+      <file href="items/PM-17.xml"/>
+    </resource>
+    <resource identifier="PM-18" type="imsqti_item_xmlv3p0" href="items/PM-18.xml">
+      <file href="items/PM-18.xml"/>
+    </resource>
+    <resource identifier="PM-19" type="imsqti_item_xmlv3p0" href="items/PM-19.xml">
+      <file href="items/PM-19.xml"/>
+    </resource>
+    <resource identifier="PM-20" type="imsqti_item_xmlv3p0" href="items/PM-20.xml">
+      <file href="items/PM-20.xml"/>
+    </resource>
+    <resource identifier="PPU-06-passage" type="imsqti_stimulus_xmlv3p0" href="stimuli/PPU-06-passage.xml">
+      <file href="stimuli/PPU-06-passage.xml"/>
+    </resource>
+    <resource identifier="PPU-07-passage" type="imsqti_stimulus_xmlv3p0" href="stimuli/PPU-07-passage.xml">
+      <file href="stimuli/PPU-07-passage.xml"/>
+    </resource>
+    <resource identifier="PPU-08-passage" type="imsqti_stimulus_xmlv3p0" href="stimuli/PPU-08-passage.xml">
+      <file href="stimuli/PPU-08-passage.xml"/>
+    </resource>
+    <resource identifier="PPU-09-passage" type="imsqti_stimulus_xmlv3p0" href="stimuli/PPU-09-passage.xml">
+      <file href="stimuli/PPU-09-passage.xml"/>
+    </resource>
+    <resource identifier="PPU-10-passage" type="imsqti_stimulus_xmlv3p0" href="stimuli/PPU-10-passage.xml">
+      <file href="stimuli/PPU-10-passage.xml"/>
+    </resource>
+    <resource identifier="PPU-11-passage" type="imsqti_stimulus_xmlv3p0" href="stimuli/PPU-11-passage.xml">
+      <file href="stimuli/PPU-11-passage.xml"/>
+    </resource>
+    <resource identifier="PPU-16-passage" type="imsqti_stimulus_xmlv3p0" href="stimuli/PPU-16-passage.xml">
+      <file href="stimuli/PPU-16-passage.xml"/>
+    </resource>
+    <resource identifier="PBM-01-passage" type="imsqti_stimulus_xmlv3p0" href="stimuli/PBM-01-passage.xml">
+      <file href="stimuli/PBM-01-passage.xml"/>
+    </resource>
+    <resource identifier="PBM-06-passage" type="imsqti_stimulus_xmlv3p0" href="stimuli/PBM-06-passage.xml">
+      <file href="stimuli/PBM-06-passage.xml"/>
+    </resource>
+    <resource identifier="PBM-11-passage" type="imsqti_stimulus_xmlv3p0" href="stimuli/PBM-11-passage.xml">
+      <file href="stimuli/PBM-11-passage.xml"/>
+    </resource>
+    <resource identifier="PBM-16-passage" type="imsqti_stimulus_xmlv3p0" href="stimuli/PBM-16-passage.xml">
+      <file href="stimuli/PBM-16-passage.xml"/>
+    </resource>
+    <resource identifier="LIP-01-passage" type="imsqti_stimulus_xmlv3p0" href="stimuli/LIP-01-passage.xml">
+      <file href="stimuli/LIP-01-passage.xml"/>
+    </resource>
+    <resource identifier="LIP-06-passage" type="imsqti_stimulus_xmlv3p0" href="stimuli/LIP-06-passage.xml">
+      <file href="stimuli/LIP-06-passage.xml"/>
+    </resource>
+    <resource identifier="LIP-11-passage" type="imsqti_stimulus_xmlv3p0" href="stimuli/LIP-11-passage.xml">
+      <file href="stimuli/LIP-11-passage.xml"/>
+    </resource>
+    <resource identifier="LIP-16-passage" type="imsqti_stimulus_xmlv3p0" href="stimuli/LIP-16-passage.xml">
+      <file href="stimuli/LIP-16-passage.xml"/>
+    </resource>
+    <resource identifier="LIP-21-passage" type="imsqti_stimulus_xmlv3p0" href="stimuli/LIP-21-passage.xml">
+      <file href="stimuli/LIP-21-passage.xml"/>
+    </resource>
+    <resource identifier="LIP-26-passage" type="imsqti_stimulus_xmlv3p0" href="stimuli/LIP-26-passage.xml">
+      <file href="stimuli/LIP-26-passage.xml"/>
+    </resource>
+    <resource identifier="LBING-01-passage" type="imsqti_stimulus_xmlv3p0" href="stimuli/LBING-01-passage.xml">
+      <file href="stimuli/LBING-01-passage.xml"/>
+    </resource>
+    <resource identifier="LBING-06-passage" type="imsqti_stimulus_xmlv3p0" href="stimuli/LBING-06-passage.xml">
+      <file href="stimuli/LBING-06-passage.xml"/>
+    </resource>
+    <resource identifier="LBING-11-passage" type="imsqti_stimulus_xmlv3p0" href="stimuli/LBING-11-passage.xml">
+      <file href="stimuli/LBING-11-passage.xml"/>
+    </resource>
+    <resource identifier="LBING-16-passage" type="imsqti_stimulus_xmlv3p0" href="stimuli/LBING-16-passage.xml">
+      <file href="stimuli/LBING-16-passage.xml"/>
+    </resource>
+  </resources>
+</manifest>

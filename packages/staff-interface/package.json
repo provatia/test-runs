@@ -1,0 +1,69 @@
+{
+  "name": "@provatia/staff-interface",
+  "version": "0.0.0",
+  "description": "The staff interface of the Provatia assessment platform.",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "sideEffects": [
+    "*.css",
+    "src/main.tsx"
+  ],
+  "exports": {
+    "./strings": "./src/locales/english.ts",
+    "./strings/access-needs": "./src/locales/access-needs/english.ts",
+    "./strings/candidates": "./src/locales/candidates/english.ts",
+    "./strings/examinations": "./src/locales/examinations/english.ts",
+    "./strings/item-bank": "./src/locales/item-bank/english.ts",
+    "./strings/new-test": "./src/locales/new-test/english.ts",
+    "./strings/question": "./src/locales/question/english.ts",
+    "./strings/settings": "./src/locales/settings/english.ts",
+    "./strings/text-editor": "./src/locales/text-editor/english.ts"
+  },
+  "scripts": {
+    "build": "vite build && node ../../scripts/bundles/compress.ts dist",
+    "build-gallery": "storybook build --output-dir storybook-static --quiet",
+    "check-types": "tsc",
+    "serve": "vite",
+    "serve-gallery": "storybook dev --port 6007",
+    "test": "vitest run",
+    "test-gallery": "playwright test --config test/gallery && playwright test --config test/pictures",
+    "test-kernel": "playwright test --project=chromium",
+    "test-screen-reader": "playwright test --project=screen-reader"
+  },
+  "dependencies": {
+    "@provatia/kernel-client": "workspace:*",
+    "@provatia/platform-client": "workspace:*",
+    "@provatia/player": "workspace:*",
+    "@provatia/player-components": "workspace:*",
+    "@provatia/tokens": "workspace:*",
+    "lean-qr": "2.7.4",
+    "mathlive": "0.111.4",
+    "prosemirror-commands": "1.7.2",
+    "prosemirror-history": "1.5.3",
+    "prosemirror-keymap": "1.2.3",
+    "prosemirror-model": "1.25.13",
+    "prosemirror-schema-list": "1.6.1",
+    "prosemirror-state": "1.4.4",
+    "prosemirror-tables": "1.8.5",
+    "prosemirror-view": "1.44.4",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "temml": "0.14.1"
+  },
+  "devDependencies": {
+    "@guidepup/guidepup": "catalog:",
+    "@guidepup/playwright": "catalog:",
+    "@playwright/test": "catalog:",
+    "@provatia/browser-testing": "workspace:*",
+    "@provatia/kernel-testing": "workspace:*",
+    "@provatia/platform-testing": "workspace:*",
+    "@storybook/addon-docs": "catalog:",
+    "@storybook/react-vite": "11.0.2",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "axe-core": "catalog:",
+    "storybook": "catalog:",
+    "vite": "catalog:"
+  }
+}

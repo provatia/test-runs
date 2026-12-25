@@ -1,0 +1,103 @@
+{
+  "title": "In the review state a choice, a text entry, an inline choice, a hottext, and an order interaction keep the responses given, whatever the candidate tries",
+  "features": ["Q-2", "Q-11", "Q-12", "Q-15", "Q-20"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.19.3 \"allow-review\" Characteristic Description",
+      "quote": "If set to 'true' the item session is allowed to enter the review state during which the candidate can review the qti-item-body along with the responses they gave, but cannot update or resubmit them."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.2.1 The Item Session Lifecycle",
+      "quote": "Once in the closed state the values of the response variables are fixed."
+    }
+  ],
+  "subject": {
+    "item": "item.xml",
+    "review": true,
+    "responses": {
+      "PLANET": {
+        "base": {
+          "identifier": "Venus"
+        }
+      },
+      "COLOUR": {
+        "base": {
+          "string": "red"
+        }
+      },
+      "MOONS": {
+        "base": {
+          "identifier": "One"
+        }
+      },
+      "WORD": {
+        "base": {
+          "identifier": "Sun"
+        }
+      },
+      "DISTANCE": {
+        "list": {
+          "identifier": ["B", "A"]
+        }
+      }
+    }
+  },
+  "actions": [
+    {
+      "type": "select",
+      "interaction": "PLANET",
+      "choice": "Mars"
+    },
+    {
+      "type": "type",
+      "interaction": "COLOUR",
+      "text": "brown"
+    },
+    {
+      "type": "select",
+      "interaction": "MOONS",
+      "choice": "Two"
+    },
+    {
+      "type": "select",
+      "interaction": "WORD",
+      "choice": "Orbit"
+    },
+    {
+      "type": "order",
+      "interaction": "DISTANCE",
+      "choices": ["A", "B"]
+    }
+  ],
+  "expect": {
+    "responses": {
+      "PLANET": {
+        "base": {
+          "identifier": "Venus"
+        }
+      },
+      "COLOUR": {
+        "base": {
+          "string": "red"
+        }
+      },
+      "MOONS": {
+        "base": {
+          "identifier": "One"
+        }
+      },
+      "WORD": {
+        "base": {
+          "identifier": "Sun"
+        }
+      },
+      "DISTANCE": {
+        "list": {
+          "identifier": ["B", "A"]
+        }
+      }
+    }
+  }
+}

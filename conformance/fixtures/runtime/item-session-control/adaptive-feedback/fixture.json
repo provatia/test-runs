@@ -1,0 +1,63 @@
+{
+  "title": "An adaptive item whose show-feedback has its default and whose allow-review is true is shown with its feedback once response processing completes it",
+  "features": ["I-0"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.19.3 \"allow-review\" Characteristic Description",
+      "quote": "To avoid requiring delivery engines to cache the values of the outcome variables the setting of show-feedback should be ignored for adaptive items when allow-review is 'true'."
+    }
+  ],
+  "scenarios": ["qti/test-processing#Feedback of an adaptive item"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "Mars"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "I1": {
+              "state": "closed",
+              "feedback": [
+                {
+                  "element": "qti-modal-feedback",
+                  "outcome": "FEEDBACK",
+                  "identifier": "correct",
+                  "showHide": "show"
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  ]
+}

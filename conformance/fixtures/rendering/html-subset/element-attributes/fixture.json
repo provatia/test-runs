@@ -1,0 +1,183 @@
+{
+  "title": "The elements of the HTML subset other than a link carry to the browser the attributes their types declare beyond the global ones, a boolean attribute present only when true, and the media they name are shown and played",
+  "features": ["I-8"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-8 HTML5 (QTI Subset)",
+      "quote": "Support for all the HTML 5 elements as detailed within the QTI 3.0 Schema."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.3.2 XHTML Elements",
+      "quote": "By default, elements and attributes have the same interpretation and restrictions as the corresponding elements and attributes in [XHTML, 10]."
+    },
+    {
+      "document": "QTI 3.0.1 XSD",
+      "section": "The documentation of the attributes loop and default",
+      "quote": "This enumeration is used to bridge between the HTML definition of how the Boolean data-type is to be interpreted and the avoiding the use of empty or null attribute values in XML."
+    }
+  ],
+  "interpretations": ["INT-063"],
+  "scenarios": ["player/rendering#Video with captions"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "id": "reversed",
+        "direction": "rtl",
+        "attributes": {
+          "title": "Mars, written backwards"
+        }
+      },
+      {
+        "id": "saying",
+        "attributes": {
+          "cite": "pale-blue-dot.html"
+        }
+      },
+      {
+        "id": "quote",
+        "attributes": {
+          "cite": "moon-landing.html"
+        }
+      },
+      {
+        "id": "phases",
+        "attributes": {
+          "open": ""
+        }
+      },
+      {
+        "text": "The Moon has eight phases."
+      },
+      {
+        "id": "tides",
+        "attributes": {
+          "open": null
+        }
+      },
+      {
+        "id": "moon",
+        "style": {
+          "width": "40px",
+          "height": "40px"
+        },
+        "attributes": {
+          "width": "40",
+          "height": "40",
+          "longdesc": "moon-description.html"
+        }
+      },
+      {
+        "role": "img",
+        "name": "The Moon in a photograph"
+      },
+      {
+        "id": "photograph",
+        "source": "moon.png",
+        "attributes": {
+          "width": "40",
+          "height": "40"
+        }
+      },
+      {
+        "id": "moon-picture",
+        "source": "moon.svg",
+        "style": {
+          "width": "10px"
+        }
+      },
+      {
+        "id": "moons",
+        "attributes": {
+          "summary": "The number of moons of two planets"
+        }
+      },
+      {
+        "id": "names",
+        "attributes": {
+          "span": "1"
+        }
+      },
+      {
+        "id": "counts",
+        "attributes": {
+          "span": "2"
+        }
+      },
+      {
+        "id": "planet-header",
+        "style": {
+          "vertical-align": "top"
+        },
+        "attributes": {
+          "scope": "col",
+          "abbr": "Body",
+          "axis": "bodies",
+          "align": "left",
+          "valign": "top",
+          "colspan": "1",
+          "rowspan": "1",
+          "headers": "moons-header"
+        }
+      },
+      {
+        "id": "earth-cell",
+        "style": {
+          "vertical-align": "bottom"
+        },
+        "attributes": {
+          "headers": "planet-header",
+          "abbr": "Earth",
+          "axis": "planets",
+          "align": "center",
+          "valign": "bottom",
+          "colspan": "1",
+          "rowspan": "2",
+          "scope": "row"
+        }
+      },
+      {
+        "id": "tone",
+        "source": "tone.wav",
+        "attributes": {
+          "autoplay": null,
+          "loop": "",
+          "muted": "",
+          "preload": "auto",
+          "crossorigin": "anonymous",
+          "controls": ""
+        }
+      },
+      {
+        "id": "chime",
+        "source": "tone.wav"
+      },
+      {
+        "id": "orbit",
+        "source": "tone.wav",
+        "attributes": {
+          "width": "160",
+          "height": "90",
+          "poster": "moon.svg",
+          "autoplay": "",
+          "muted": "",
+          "loop": null,
+          "preload": "metadata",
+          "crossorigin": "anonymous",
+          "controls": ""
+        }
+      },
+      {
+        "id": "captioned",
+        "showing": "en",
+        "attributes": {
+          "preload": "none"
+        }
+      }
+    ]
+  }
+}

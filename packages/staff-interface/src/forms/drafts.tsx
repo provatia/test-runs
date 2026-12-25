@@ -1,0 +1,272 @@
+/** The state of a form as a draft: kept, saved, and taken up again. */
+import {
+  type Dispatch,
+  Fragment,
+  type ReactNode,
+  type SetStateAction,
+  useCallback,
+  useEffect,
+  useState,
+} from "react";
+
+import type { Operation } from "../api/operation.ts";
+import type { Refusal } from "../api/refusal.tsx";
+import { Button, focusHeading, Notice } from "../components/index.ts";
+import { useStrings } from "../locales/localization.tsx";
+import { type Request, useDrafts } from "./draft-store.tsx";
+
+/**
+ * A state of a screen that is kept under `key` while it is another than the
+ * `initial` the screen started with: the one kept when the screen was left,
+ * or `initial`, what changes it, and what discards it.
+ */
+export function useDraft<Value>(
+  key: string,
+  initial: Value,
+): readonly [Value, Dispatch<SetStateAction<Value>>, () => void] {
+  const drafts = useDrafts();
+  const [first] = useState(initial);
+  const [draft, setDraft] = useState(
+    () => (drafts.read(key) as Value | undefined) ?? first,
+  );
+  const discard = useCallback(() => {
+    drafts.discard(key);
+  }, [drafts, key]);
+  useEffect(() => {
+    if (draft === first) {
+      discard();
+    } else {
+      drafts.keep(key, draft);
+    }
+  }, [drafts, key, draft, first, discard]);
+  return [draft, setDraft, discard];
+}
+
+/** A draft whose fields take no entry while it is sent. */
+interface SentDraft<Value> {
+  readonly draft: Value;
+  readonly setDraft: Dispatch<SetStateAction<Value>>;
+  /**
+   * Whether it is being saved, also by a screen that was left since. Its
+   * fields are `inert` meanwhile, since what was entered would not be saved.
+   */
+  readonly isSaving: boolean;
+  /**
+   * Saves it with `send`, unless that is under way, and discards it once that
+   * resolves with whether it was saved, which never rejects.
+   */
+  readonly save: (send: () => Promise<boolean>) => void;
+}
+
+/** A draft kept under `key`, as {@link useDraft} keeps it, until it is saved. */
+export function useSentDraft<Value>(
+  key: string,
+  initial: Value,
+): SentDraft<Value> {
+  const drafts = useDrafts();
+  const { savings } = drafts;
+  const [draft, setDraft, discard] = useDraft(key, initial);
+  const [isSaving, setIsSaving] = useState(() => savings.has(key));
+  useEffect(() => {
+    void savings.get(key)?.then(() => {
+      // The screen that was left may have made it a change.
+      setDraft((held) => (drafts.read(key) as Value | undefined) ?? held);
+      setIsSaving(false);
+    });
+  }, [drafts, savings, key, setDraft]);
+  const save: SentDraft<Value>["save"] = (send) => {
+    if (savings.has(key)) {
+      return;
+    }
+    setIsSaving(true);
+    savings.set(
+      key,
+      send().then((isSaved) => {
+        if (isSaved) {
+          discard();
+        }
+        savings.delete(key);
+        setIsSaving(false);
+      }),
+    );
+  };
+  return { draft, setDraft, isSaving, save };
+}
+
+/** How a draft is saved. */
+interface Saving<Value, Stored> {
+  /**
+   * What the draft `draft`, which is whole, is saved with: a `POST`, or, with
+   * `isPatch`, a `PATCH` of what it changes, on the resource as it then is.
+   */
+  readonly requestOf: (
+    draft: Value,
+  ) => Request & { readonly isPatch?: boolean };
+  /**
+   * `draft` as a change of `stored`, which an earlier saving of it made, or
+   * `undefined` where that takes no change: the draft then stays as it is.
+   */
+  readonly changeOf: (draft: Value, stored: Stored) => Value | undefined;
+}
+
+/** Shows what was stored of a draft. */
+type OnSaved<Value, Stored> = (
+  stored: Stored,
+  draft: Value,
+  isEarlier: boolean,
+) => Promise<void> | void;
+
+/** A draft that is saved whole, by {@link useSavedDraft}. */
+interface SavedDraft<Value, Stored> extends Omit<SentDraft<Value>, "save"> {
+  /**
+   * Saves it, unless that is under way, and discards it once `onSaved` has
+   * shown what the API stored of the draft given with it, which never
+   * rejects. The operation shows a refusal. `isEarlier` says that what was
+   * stored is of an earlier saving, without what was entered since.
+   */
+  readonly save: (onSaved: OnSaved<Value, Stored>) => void;
+}
+
+/**
+ * Whether `refusal` says that nothing was carried out of a request, or of the
+ * one it repeats: a repeat may be refused before the first is looked for, as
+ * for a staff session that has ended.
+ */
+function isOfNothing({ status }: Refusal, isRepeat: boolean): boolean {
+  return isRepeat
+    ? [404, 409, 422].includes(status)
+    : status >= 400 && status < 500;
+}
+
+/**
+ * A draft kept under `key`, as {@link useDraft} keeps it, until `operation`
+ * has saved it as `saving` says. A saving that was not answered is sent
+ * again before anything else is, so that what it may have stored is changed
+ * and not stored twice.
+ */
+export function useSavedDraft<Value, Stored>(
+  key: string,
+  initial: Value,
+  operation: Operation,
+  { requestOf, changeOf }: Saving<Value, Stored>,
+): SavedDraft<Value, Stored> {
+  const drafts = useDrafts();
+  const { draft, setDraft, isSaving, save } = useSentDraft(key, initial);
+
+  /** The answer to `request`, which saves `whole`, if it was carried out. */
+  const send = async (whole: Value, request: Request) => {
+    const before = drafts.sent(key);
+    const isRepeat =
+      JSON.stringify([before?.path, before?.body]) ===
+      JSON.stringify([request.path, request.body]);
+    const sent = {
+      ...request,
+      key: isRepeat && before ? before.key : crypto.randomUUID(),
+    };
+    drafts.keepSent(key, whole, sent);
+    const answer = await operation.answerTo<Stored>("POST", sent.path, {
+      body: sent.body,
+      key: sent.key,
+    });
+    if (answer?.ok === false && isOfNothing(answer, isRepeat)) {
+      drafts.keepSent(key, whole, undefined);
+    }
+    return answer;
+  };
+  /**
+   * The answer to a `PATCH` of `path` with `body`. The resource is read for
+   * its tag each time, so that one whose answer was lost is made again, and is
+   * not refused for the change it made itself.
+   */
+  const patch = async ({ path, body }: Request) => {
+    const read = await operation.answerTo<unknown>("GET", path);
+    return read?.ok === true
+      ? operation.answerTo<Stored>("PATCH", path, {
+          body,
+          mediaType: "application/merge-patch+json",
+          changes: { tag: read.tag, renew: () => Promise.resolve() },
+        })
+      : undefined;
+  };
+  const carryOut = async (
+    onSaved: OnSaved<Value, Stored>,
+  ): Promise<boolean> => {
+    let whole = draft;
+    const unknown = drafts.sent(key);
+    if (
+      unknown !== undefined &&
+      JSON.stringify(unknown.body) !== JSON.stringify(requestOf(whole).body)
+    ) {
+      const answer = await send(whole, unknown);
+      if (answer?.ok === true) {
+        const changed = changeOf(whole, answer.value);
+        drafts.keepSent(key, changed ?? whole, undefined);
+        if (changed === undefined) {
+          await onSaved(answer.value, whole, true);
+          return false;
+        }
+        whole = changed;
+        setDraft(whole);
+      } else if (drafts.sent(key) !== undefined) {
+        return false;
+      }
+    }
+    const { isPatch = false, ...request } = requestOf(whole);
+    const answer = await (isPatch ? patch(request) : send(whole, request));
+    if (answer?.ok !== true) {
+      return false;
+    }
+    await onSaved(answer.value, whole, false);
+    return true;
+  };
+  return {
+    draft,
+    setDraft,
+    isSaving,
+    save: (onSaved) => {
+      save(() => carryOut(onSaved));
+    },
+  };
+}
+
+/**
+ * The form `children`, which shows the draft kept under `draftKey`: where it
+ * does, it says so, since that is not seen at a glance, with the button that
+ * throws the draft away and shows the form as it starts.
+ */
+export function Restorable({
+  draftKey,
+  children,
+}: {
+  readonly draftKey: string;
+  readonly children: ReactNode;
+}): ReactNode {
+  const strings = useStrings();
+  const drafts = useDrafts();
+  const [starts, setStarts] = useState(0);
+  const [isRestored, setIsRestored] = useState(
+    () => drafts.read(draftKey) !== undefined,
+  );
+  return (
+    <>
+      {!isRestored ? null : (
+        <>
+          <Notice>{strings.restored}</Notice>
+          <div>
+            <Button
+              onPress={() => {
+                drafts.discard(draftKey);
+                setIsRestored(false);
+                setStarts(starts + 1);
+                focusHeading();
+              }}
+            >
+              {strings.startOver}
+            </Button>
+          </div>
+        </>
+      )}
+      <Fragment key={starts}>{children}</Fragment>
+    </>
+  );
+}

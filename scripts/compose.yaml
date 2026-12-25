@@ -1,0 +1,24 @@
+# The checks that run from an image, by the same command here and in CI.
+# Dependabot proposes the new version of an image that a Compose file names,
+# and of none that a workflow does.
+services:
+  # docker compose --file scripts/compose.yaml run --rm gitleaks
+  gitleaks:
+    image: ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+    volumes: [..:/repository:ro]
+    network_mode: none
+    entrypoint: [bash, -o, pipefail, -c]
+    # What leads to this commit, since one of another branch is for the run of
+    # that branch. Of no commits, which is what it reads where git refuses the
+    # repository, gitleaks finds nothing wrong: awk fails unless one was read.
+    command:
+      - gitleaks git --log-opts="--full-history HEAD" --redact --verbose --no-banner --no-color /repository 2>&1 |
+        awk '{ print } / [1-9][0-9]* commits scanned/ { read = 1 } END { exit !read }'
+
+  # git ls-files -z '*.sh' | xargs -0 docker compose --file scripts/compose.yaml run --rm --no-TTY shellcheck
+  shellcheck:
+    image: koalaman/shellcheck-alpine:v0.12.0@sha256:6c27438a73fe4eefccc8ec6043f212f3fa13c29d7588abc24338ecd11c4245dd
+    volumes: [..:/repository:ro]
+    network_mode: none
+    working_dir: /repository
+    entrypoint: [shellcheck]

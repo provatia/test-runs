@@ -1,0 +1,15 @@
+/* The page is as high as the screen, for what stands in its middle. */
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--provatia-semantic-color-surface-default);
+}
+
+/* A score report prints on one A4 sheet. */
+@page {
+  size: A4;
+}

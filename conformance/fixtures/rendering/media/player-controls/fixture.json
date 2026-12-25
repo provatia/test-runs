@@ -1,0 +1,58 @@
+{
+  "title": "A media interaction offers the controls its data-qti-media-player-controls names, a control that plays and one that returns the media to its start, and not the second where it names the first alone; media that does not start on its own waits for the candidate",
+  "features": ["I-19", "Q-14"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-19 QTI Shared Interaction Vocabulary Subset"
+    },
+    {
+      "document": "QTI 3 shared vocabulary and CSS classes",
+      "section": "1.2.11.1 Data-attribute = data-qti-media-player-controls",
+      "quote": "The data-qti-media-player-controls attribute can be used to indicate which specific controls you wish to display to the candidate."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.92.1 \"autostart\" Characteristic Description",
+      "quote": "if the media object should be started under the control of the candidate (false)."
+    }
+  ],
+  "interpretations": ["INT-064"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "control": "play",
+        "within": {
+          "interaction": "RESPONSE"
+        }
+      },
+      {
+        "control": "rewind",
+        "within": {
+          "interaction": "RESPONSE"
+        }
+      },
+      {
+        "control": "play",
+        "within": {
+          "interaction": "PLAY_ALONE"
+        }
+      }
+    ],
+    "hidden": [
+      {
+        "control": "rewind",
+        "within": {
+          "interaction": "PLAY_ALONE"
+        }
+      },
+      {
+        "media": "audio",
+        "playing": true
+      }
+    ]
+  }
+}

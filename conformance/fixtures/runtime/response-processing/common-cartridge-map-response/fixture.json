@@ -1,0 +1,66 @@
+{
+  "title": "CC2_map_response, a standard template of Common Cartridge, maps the response and says in FEEDBACK whether it reached MAXSCORE",
+  "features": ["I-9b"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.5.1 Response Processing Templates",
+      "quote": "Full template URL (Common Cartridge): https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/CC2_map_response.xml"
+    },
+    {
+      "document": "QTI 3 standard response processing templates",
+      "section": "CC2_map_response.xml"
+    }
+  ],
+  "interpretations": ["INT-001"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "string": "Mars"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "item": {
+          "variables": {
+            "SCORE": {
+              "base": {
+                "float": 100
+              }
+            },
+            "FEEDBACK": {
+              "base": {
+                "identifier": "correct"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,119 @@
+{
+  "title": "Template processing draws two operands from the seed and sets the correct response to their sum, which the solution state of that session shows",
+  "features": ["I-3", "I-5"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-3 Template Declaration"
+    },
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-5 Template Processing"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.7 Item Templates",
+      "quote": "A qti-assessment-item is therefore an item template if it contains one or more template declarations and a set of template processing rules for assigning them values."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.34 RandomInteger Class Description",
+      "quote": "Selects a random integer from the specified range [min,max] satisfying min + step * n for some integer n."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.2.1 The Item Session Lifecycle",
+      "quote": "In this state, the candidate's responses are temporarily replaced by the correct values supplied in the corresponding response declarations (or NULL if none was declared)."
+    }
+  ],
+  "scenarios": [
+    "qti/item-processing#Randomised operands",
+    "qti/item-processing#Solution of a templated item"
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "expect": {
+      "item": {
+        "state": "initial",
+        "variables": {
+          "A": {
+            "$range": [1, 9]
+          },
+          "B": {
+            "$range": [1, 9]
+          },
+          "SUM": {
+            "$range": [2, 18],
+            "$capture": "sum"
+          },
+          "RESPONSE": {
+            "base": null
+          }
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      },
+      "expect": {
+        "item": {
+          "state": "interacting"
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "$captured": "sum"
+          }
+        }
+      },
+      "expect": {
+        "item": {
+          "variables": {
+            "RESPONSE": {
+              "$captured": "sum"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:40Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "item": {
+          "state": "closed",
+          "variables": {
+            "SCORE": {
+              "base": {
+                "float": 1
+              }
+            },
+            "SUM": {
+              "$captured": "sum"
+            }
+          },
+          "solution": {
+            "RESPONSE": {
+              "$captured": "sum"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

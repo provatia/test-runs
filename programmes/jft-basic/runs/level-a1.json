@@ -1,0 +1,830 @@
+{
+  "title": "24 right answers over the four sections give 145, the least score of A1, a wrong one nothing, and the total is the scaled score, with a question of Script opened again and its answer changed",
+  "subject": {
+    "test": "../package/test.xml"
+  },
+  "session": {
+    "at": "2026-12-14T09:00:00+07:00",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-12-14T09:00:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-14T09:00:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:00:15+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "SCRIPT-02"
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:00:20+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-14T09:00:25+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:00:30+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "SCRIPT-03"
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:00:35+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-14T09:00:40+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "C"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:00:45+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "SCRIPT-04"
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:00:50+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-14T09:00:55+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:01:00+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "SCRIPT-05"
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:01:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-14T09:01:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:01:15+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "SCRIPT-06"
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:01:20+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-14T09:01:25+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "C"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:01:30+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "SCRIPT-07"
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:01:35+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-14T09:01:40+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:01:45+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "SCRIPT-08"
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:01:50+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-14T09:01:55+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:02:00+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "SCRIPT-09"
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:02:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-14T09:02:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "C"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:02:15+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "SCRIPT-10"
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:02:20+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-14T09:02:25+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:02:30+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "SCRIPT-11"
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:02:35+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-14T09:02:40+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:02:45+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "SCRIPT-12"
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:02:50+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-14T09:02:55+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "C"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:02:56+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "SCRIPT-01"
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:02:57+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:02:58+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:03:00+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-12-14T09:03:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-14T09:03:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:03:15+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "CONVERSATION-02"
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:03:20+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-14T09:03:25+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:03:30+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "CONVERSATION-03"
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:03:35+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-14T09:03:40+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "C"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:03:45+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "CONVERSATION-04"
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:03:50+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-14T09:03:55+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:04:00+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "CONVERSATION-05"
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:04:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-14T09:04:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:04:15+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "CONVERSATION-06"
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:04:20+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-14T09:04:25+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:04:30+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-12-14T09:04:35+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-14T09:04:40+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:04:45+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2026-12-14T09:04:50+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-14T09:04:55+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:05:00+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2026-12-14T09:05:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-14T09:05:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "C"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:05:15+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2026-12-14T09:05:20+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-14T09:05:25+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:05:30+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2026-12-14T09:05:35+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-14T09:05:40+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "C"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:05:45+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-12-14T09:05:50+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-14T09:05:55+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:06:00+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "READING-02"
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:06:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-14T09:06:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:06:15+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "READING-03"
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:06:20+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-14T09:06:25+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "C"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:06:30+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "READING-04"
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:06:35+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-14T09:06:40+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T09:06:45+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "JFT_SCALED": {
+              "base": {
+                "float": 145
+              }
+            },
+            "SCORE": {
+              "base": {
+                "float": 145
+              }
+            },
+            "JFT_SCALED_LEVEL": {
+              "base": {
+                "string": "A1"
+              }
+            },
+            "SCRIPT": {
+              "base": {
+                "float": 12
+              }
+            },
+            "CONVERSATION": {
+              "base": {
+                "float": 5
+              }
+            },
+            "LISTENING": {
+              "base": {
+                "float": 4
+              }
+            },
+            "READING": {
+              "base": {
+                "float": 3
+              }
+            },
+            "JFT": {
+              "base": {
+                "float": 24
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

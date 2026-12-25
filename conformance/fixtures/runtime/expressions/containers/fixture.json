@@ -1,0 +1,190 @@
+{
+  "title": "Multiple and ordered containers are built, measured, searched, indexed, and repeated, qti-delete removes a value from them, and qti-field-value reads a field of a record whose default value names its fields",
+  "features": ["I-9a"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-9a Response Processing: Full"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.8 Multiple Expression",
+      "quote": "The result is a container with multiple cardinality containing the values of the sub-expressions, sub-expressions with multiple cardinality have their individual values added to the result: containers cannot contain other containers. For example, when applied to A, B and {C,D} the multiple operator results in {A,B,C,D}. All sub-expressions with NULL values are ignored. If no sub-expressions are given (or all are NULL) then the result is NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.9 Ordered Expression",
+      "quote": "For example, when applied to A, B, {C,D} the ordered operator results in {A,B,C,D}."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.32 ContainerSize Expression",
+      "quote": "The result is an integer giving the number of values in the sub-expression, in other words, the size of the container. If the sub-expression is NULL the result is 0."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.17 Contains Expression",
+      "quote": "For unordered containers the values are compared without regard for ordering, for example, [A,B,C] contains [C,A]. Note that [A,B,C] does not contain [B,B] but that [A,B,B,C] does. For ordered containers the second sub-expression must be a strict sub-sequence within the first. In other words, [A,B,C] does not contain [C,A] but it does contain [B,C]."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.18 Delete Expression",
+      "quote": "The result is a new container derived from the second sub-expression with all instances of the first sub-expression removed. For example, when applied to A and {B,A,C,A} the result is the container {B,C}."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.6 Index Expression",
+      "quote": "The result is the nth value of the container. The result has the same base-type as the sub-expression but single cardinality. The first value of a container has index 1, the second 2 and so on. n must be a positive integer. If n exceeds the number of values in the container (or the sub-expression is NULL) then the result of the index operator is NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.72.1 \"n\" Characteristic Description",
+      "quote": "Identification of the index ordinal value required."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.42 Repeat Expression",
+      "quote": "The result is an ordered container having the same base-type as its sub-expressions. The container is filled sequentially by evaluating each sub-expression in turn and adding the resulting single values to the container, iterating this process qti-number-repeats times in total."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.113.1 \"number-repeats\" Characteristic Description",
+      "quote": "Defines the number of iterations applied to the processing of the contents."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.46.1 \"field-identifier\" Characteristic Description",
+      "quote": "This characterisic is only used for specifying the field identifier for a value that forms part of a record."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.46.2 \"base-type\" Characteristic Description",
+      "quote": "This characteristic is only used for specifying the base-type of a value that forms part of a record."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.5 Field Value Expression",
+      "quote": "The result is the value of the field with the specified field-identifier."
+    }
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "identifier": ["Red", "Blue"]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:35Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "item": {
+          "state": "closed",
+          "variables": {
+            "COLLECTED": {
+              "list": {
+                "identifier": ["A", "B", "C", "D"]
+              }
+            },
+            "SEQUENCE": {
+              "list": {
+                "identifier": ["A", "B", "C", "D"]
+              }
+            },
+            "SELECTED": {
+              "base": {
+                "integer": 2
+              }
+            },
+            "NONE_SELECTED": {
+              "base": {
+                "integer": 0
+              }
+            },
+            "CONTAINS_ANY_ORDER": {
+              "base": {
+                "boolean": true
+              }
+            },
+            "CONTAINS_REPEATED": {
+              "base": {
+                "boolean": false
+              }
+            },
+            "CONTAINS_RUN": {
+              "base": {
+                "boolean": true
+              }
+            },
+            "CONTAINS_REVERSED": {
+              "base": {
+                "boolean": false
+              }
+            },
+            "REMAINING": {
+              "list": {
+                "identifier": ["B", "C"]
+              }
+            },
+            "SECOND": {
+              "base": {
+                "identifier": "A"
+              }
+            },
+            "FOURTH": {
+              "base": null
+            },
+            "REPEATED": {
+              "list": {
+                "identifier": ["A", "B", "A", "B"]
+              }
+            },
+            "PALETTE": {
+              "record": [
+                {
+                  "name": "count",
+                  "base": {
+                    "integer": 3
+                  }
+                },
+                {
+                  "name": "name",
+                  "base": {
+                    "string": "primary"
+                  }
+                }
+              ]
+            },
+            "PALETTE_COUNT": {
+              "base": {
+                "integer": 3
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

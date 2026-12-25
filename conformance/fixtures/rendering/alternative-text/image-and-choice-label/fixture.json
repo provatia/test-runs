@@ -1,0 +1,44 @@
+{
+  "title": "The alternative text of an image and the aria-label of a choice name them in the accessibility tree",
+  "features": ["A-1", "A-2a", "I-8", "Q-2"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.5 QTI 3.0 Accessibility, A-1 Alternate text for graphics",
+      "quote": "Text for <img> is provided in the alt attribute."
+    },
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.5 QTI 3.0 Accessibility, A-2a ARIA Subset",
+      "quote": "Support for the following ARIA features for all content that could be delivered to candidates, proctors, scorers, and tutors:aria-describedby, aria-hidden, aria-label, aria-labelledby, aria-live, role"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.13.3 Support for WAI-ARIA",
+      "quote": "In QTI the ARIA characteristics are used on the following classes"
+    }
+  ],
+  "scenarios": [
+    "player/accessibility#Alternative text and labels from content",
+    "player/accessibility#Attempt without a PNP document"
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "role": "img",
+        "name": "Mars"
+      },
+      {
+        "control": "choice",
+        "within": {
+          "interaction": "RESPONSE",
+          "choice": "Mars"
+        },
+        "name": "Red planet"
+      }
+    ]
+  }
+}

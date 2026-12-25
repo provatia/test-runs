@@ -1,0 +1,117 @@
+{
+  "title": "qti-and and qti-or are decided by one operand whatever the others are, NULL included, and are NULL when only a NULL leaves them open; qti-not negates, and qti-gt and qti-gte tell an equal number apart",
+  "features": ["I-9a"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.10 And Expression",
+      "quote": "The result is a single boolean which is true if all sub-expressions are true and false if any of them are false. If one or more sub-expressions are NULL and all others are true then the operator also results in NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.15 Or Expression",
+      "quote": "The result is a single boolean which is true if any of the sub-expressions are true and false if all of them are false. If one or more sub-expressions are NULL and all the others are false then the operator also results in NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.35 Not Expression",
+      "quote": "The result is a single boolean with a value obtained by the logical negation of the sub-expression's value."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.22 GT Expression",
+      "quote": "The result is a single boolean with a value of true if the first expression is numerically greater than the second and false if it is less than or equal to the second."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.23 GTE Expression",
+      "quote": "The result is a single boolean with a value of true if the first expression is numerically greater than or equal to the second and false if it is less than the second."
+    }
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "item": {
+          "state": "closed",
+          "variables": {
+            "ALL_TRUE": {
+              "base": {
+                "boolean": true
+              }
+            },
+            "ONE_FALSE": {
+              "base": {
+                "boolean": false
+              }
+            },
+            "FALSE_AND_NULL": {
+              "base": {
+                "boolean": false
+              }
+            },
+            "TRUE_AND_NULL": {
+              "base": null
+            },
+            "NONE_TRUE": {
+              "base": {
+                "boolean": false
+              }
+            },
+            "TRUE_OR_NULL": {
+              "base": {
+                "boolean": true
+              }
+            },
+            "NOT_TRUE": {
+              "base": {
+                "boolean": false
+              }
+            },
+            "NOT_FALSE": {
+              "base": {
+                "boolean": true
+              }
+            },
+            "GREATER": {
+              "base": {
+                "boolean": true
+              }
+            },
+            "GREATER_THAN_EQUAL": {
+              "base": {
+                "boolean": false
+              }
+            },
+            "GREATER_OR_EQUAL": {
+              "base": {
+                "boolean": true
+              }
+            },
+            "SMALLER": {
+              "base": {
+                "boolean": false
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

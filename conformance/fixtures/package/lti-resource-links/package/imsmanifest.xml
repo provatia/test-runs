@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqtiv3p0_imscpv1p2_v1p0.xsd"
+    identifier="galilean-moons-package">
+  <metadata>
+    <schema>QTI Package</schema>
+    <schemaversion>3.0.0</schemaversion>
+  </metadata>
+  <organizations/>
+  <resources>
+    <resource identifier="galilean-moons" type="imsqti_test_xmlv3p0" href="test.xml">
+      <file href="test.xml"/>
+      <dependency identifierref="io"/>
+      <dependency identifierref="europa"/>
+    </resource>
+    <resource identifier="io" type="imsqti_item_xmlv3p0" href="items/io.xml">
+      <file href="items/io.xml"/>
+    </resource>
+    <resource identifier="europa" type="imsbasiclti_xmlv1p3" href="links/europa.lti">
+      <file href="links/europa.lti"/>
+    </resource>
+  </resources>
+</manifest>

@@ -1,0 +1,153 @@
+{
+  "title": "In an individual test part an item is scored when it is submitted, and outcome processing runs after each submission",
+  "features": ["T-4", "T-9", "S-7"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.1 QTI Tests, T-4 Test Part"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.8.2 Navigation and Submission",
+      "quote": "A qti-test-part in individual mode requires the candidate to submit their responses on an item-by-item basis."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.9 Outcome Processing",
+      "quote": "Outcome processing takes place each time the candidate submits the responses for an item (when in individual submission mode) or a group of items (when in simultaneous submission mode)."
+    }
+  ],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "variables": {
+            "SCORE": {
+              "base": {
+                "float": 1
+              }
+            }
+          },
+          "items": {
+            "I1": {
+              "state": "closed",
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 1
+                  }
+                }
+              }
+            },
+            "I2": {
+              "state": "initial"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:40Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:45Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:00Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:10Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "variables": {
+            "SCORE": {
+              "base": {
+                "float": 2
+              }
+            }
+          },
+          "items": {
+            "I2": {
+              "state": "closed",
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:20Z",
+      "input": {
+        "type": "endTest"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "SCORE": {
+              "base": {
+                "float": 2
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

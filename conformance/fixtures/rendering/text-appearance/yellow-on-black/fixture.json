@@ -1,0 +1,50 @@
+{
+  "title": "Text appearance with the font size 18, the font colour #FFFF00, and the background colour #000000 shows item text at 1.5 times its default size, in yellow on black",
+  "features": ["A-42a", "A-42b"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.5 QTI 3.0 Accessibility, A-42a Text-appearance, text and background color",
+      "quote": "For candidates with text-appearance in their PNP, the delivery system allows the user to at least change the text color and the color of the text background."
+    },
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.5 QTI 3.0 Accessibility, A-42b Text-appearance, other",
+      "quote": "For candidates with text-appearance with any of the optional user preferences in their PNP, the delivery system presents the text content using the preferences supplied in the PNP."
+    },
+    {
+      "document": "AccessForAll PNP 3.0 information model",
+      "section": "5.18.3 \"font-size\" Attribute Description",
+      "quote": "Size of a font. This value is in points."
+    },
+    {
+      "document": "AccessForAll PNP 3.0 information model",
+      "section": "5.18.1 \"background-color\" Attribute Description",
+      "quote": "Background color in an interface that is displaying text."
+    },
+    {
+      "document": "AccessForAll PNP 3.0 information model",
+      "section": "5.18.2 \"font-color\" Attribute Description",
+      "quote": "Font color in an interface that is displaying text."
+    }
+  ],
+  "interpretations": ["INT-103"],
+  "scenarios": ["player/accessibility#Larger yellow text on black"],
+  "subject": {
+    "item": "item.xml",
+    "pnp": "pnp.xml"
+  },
+  "viewportWidth": 1280,
+  "expect": {
+    "shown": [
+      {
+        "text": "Saturn has the widest rings of any planet.",
+        "magnified": 1.5,
+        "style": {
+          "color": "rgb(255, 255, 0)"
+        },
+        "background": "rgb(0, 0, 0)"
+      }
+    ]
+  }
+}

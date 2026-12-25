@@ -1,0 +1,33 @@
+{
+  "title": "An active additional-directions support presents the content of the additional-directions card of the catalog an element refers to, at that element",
+  "features": ["I-14", "A-5"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.5 QTI 3.0 Accessibility, A-5 additional-directions",
+      "quote": "When item content contains additional-directions within a catalog, that content is presented to candidates who have the support listed in their PNP."
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "3.7.10 PNP Activated Content and the Use of Catalogs for Resource Storage",
+      "quote": "Catalog content in a QTI 3 Item is considered \"dormant\" because it is only presented to candidates if their PNP information or their program's business rules indicate that the delivery system should provide them with the support-specific content within the catalog."
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "3.7.10.2 How to Reference Catalog Content",
+      "quote": "A reference is made to the catalog using the attribute \"data-catalog-idref\" from within an element in the qti-item-body - or on the qti-item-body element itself - where the value of the attribute is the id of the catalog you are referencing."
+    }
+  ],
+  "scenarios": ["player/accessibility#Every predefined card support"],
+  "subject": {
+    "item": "item.xml",
+    "pnp": "pnp.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "text": "Answer with the name of one moon."
+      }
+    ]
+  }
+}

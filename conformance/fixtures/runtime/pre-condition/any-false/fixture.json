@@ -1,0 +1,41 @@
+{
+  "title": "Of several pre-conditions one false one skips the item wherever it stands, and one that is NULL skips nothing",
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.6.8 \"qti-pre-condition\" Attribute Description",
+      "quote": "An optional set of conditions evaluated during the test, that determine if the item or section is to be skipped"
+    }
+  ],
+  "interpretations": ["INT-117"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:08Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "I4"
+          }
+        }
+      }
+    }
+  ]
+}

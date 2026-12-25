@@ -1,0 +1,43 @@
+{
+  "title": "An item whose portable custom interaction declares its modules resolves each through the module resolution files it names, and a module it gives locations of its own through those, its primary location absent where the package lacks the file",
+  "features": ["Q-16"],
+  "sources": [
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "3.7.12.4 Associating a PCI module to the interaction",
+      "quote": "To associate a PCI module with a qti-portable-custom-interaction (PCI), either the \"module\" attribute or a qti-interaction-modules element MUST be present."
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "3.7.12.4 Associating a PCI module to the interaction",
+      "quote": "The item author MAY further customize the module loading for an interaction by specifying the primary and fallback locations to use for an individual module by adding one or more qti-interaction-module child elements to the qti-interaction-modules element. This MUST be supported by the delivery engine."
+    },
+    {
+      "document": "QTI 3.0.1 XSD",
+      "section": "InteractionModulesDType",
+      "quote": "<xs:attribute name=\"secondary-configuration\" use=\"optional\" default=\"modules/fallback_module_resolution.js\" type=\"xs:anyURI\" />"
+    }
+  ],
+  "interpretations": ["INT-026", "INT-073", "INT-077"],
+  "expect": {
+    "schema": "QTI Package",
+    "documents": [
+      {
+        "resource": "charon",
+        "kind": "item",
+        "path": "charon.xml",
+        "identifier": "charon",
+        "modules": {
+          "orbit": {
+            "primary": { "file": "modules/orbit.js", "waitSeconds": 10 },
+            "fallback": { "file": "modules/orbit.js", "waitSeconds": 7 }
+          },
+          "scale": {
+            "primary": null,
+            "fallback": { "file": "modules/scale.js", "waitSeconds": 7 }
+          }
+        }
+      }
+    ]
+  }
+}

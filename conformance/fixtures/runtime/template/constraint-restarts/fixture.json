@@ -1,0 +1,107 @@
+{
+  "title": "Template processing draws again until a template constraint requiring the two values of each of three drawn pairs to differ holds",
+  "features": ["I-3", "I-5"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-3 Template Declaration"
+    },
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-5 Template Processing"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.7 Item Templates",
+      "quote": "A qti-assessment-item is therefore an item template if it contains one or more template declarations and a set of template processing rules for assigning them values."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.150 TemplateConstraint Class Description",
+      "quote": "If the expression is 'false' (including if the expression is NULL), the template variables are set to their default values and qti-template-processing is restarted; this happens repeatedly until the expression is 'true' or the maximum number of iterations is reached."
+    }
+  ],
+  "scenarios": ["qti/item-processing#Failing template constraint"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 4,
+    "expect": {
+      "item": {
+        "state": "initial",
+        "variables": {
+          "A": {
+            "$range": [1, 2]
+          },
+          "B": {
+            "$range": [1, 2]
+          }
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      },
+      "expect": {
+        "item": {
+          "state": "interacting"
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "integer": 9
+            }
+          }
+        }
+      },
+      "expect": {
+        "item": {
+          "variables": {
+            "RESPONSE": {
+              "base": {
+                "integer": 9
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:40Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "item": {
+          "state": "closed",
+          "variables": {
+            "SCORE": {
+              "base": {
+                "float": 1
+              }
+            }
+          },
+          "solution": {
+            "RESPONSE": {
+              "base": {
+                "integer": 9
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

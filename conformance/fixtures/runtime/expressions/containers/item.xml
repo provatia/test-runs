@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="expressions-containers" title="Primary colours" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="identifier"/>
+  <qti-outcome-declaration identifier="COLLECTED" cardinality="multiple" base-type="identifier"/>
+  <qti-outcome-declaration identifier="SEQUENCE" cardinality="ordered" base-type="identifier"/>
+  <qti-outcome-declaration identifier="SELECTED" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="NONE_SELECTED" cardinality="single" base-type="integer">
+    <qti-default-value>
+      <qti-value>-1</qti-value>
+    </qti-default-value>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="CONTAINS_ANY_ORDER" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="CONTAINS_REPEATED" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="CONTAINS_RUN" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="CONTAINS_REVERSED" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="REMAINING" cardinality="ordered" base-type="identifier"/>
+  <qti-outcome-declaration identifier="SECOND" cardinality="single" base-type="identifier"/>
+  <qti-outcome-declaration identifier="FOURTH" cardinality="single" base-type="identifier">
+    <qti-default-value>
+      <qti-value>Unknown</qti-value>
+    </qti-default-value>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="REPEATED" cardinality="ordered" base-type="identifier"/>
+  <qti-outcome-declaration identifier="PALETTE" cardinality="record">
+    <qti-default-value>
+      <qti-value field-identifier="count" base-type="integer">3</qti-value>
+      <qti-value field-identifier="name" base-type="string">primary</qti-value>
+    </qti-default-value>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="PALETTE_COUNT" cardinality="single" base-type="integer"/>
+  <qti-item-body>
+    <qti-choice-interaction response-identifier="RESPONSE" max-choices="0">
+      <qti-prompt>Which of these are primary colours of light?</qti-prompt>
+      <qti-simple-choice identifier="Red">Red</qti-simple-choice>
+      <qti-simple-choice identifier="Yellow">Yellow</qti-simple-choice>
+      <qti-simple-choice identifier="Green">Green</qti-simple-choice>
+      <qti-simple-choice identifier="Blue">Blue</qti-simple-choice>
+    </qti-choice-interaction>
+  </qti-item-body>
+  <qti-response-processing>
+    <qti-set-outcome-value identifier="COLLECTED">
+      <qti-multiple>
+        <qti-base-value base-type="identifier">A</qti-base-value>
+        <qti-null/>
+        <qti-base-value base-type="identifier">B</qti-base-value>
+        <qti-multiple>
+          <qti-base-value base-type="identifier">C</qti-base-value>
+          <qti-base-value base-type="identifier">D</qti-base-value>
+        </qti-multiple>
+      </qti-multiple>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="SEQUENCE">
+      <qti-ordered>
+        <qti-base-value base-type="identifier">A</qti-base-value>
+        <qti-base-value base-type="identifier">B</qti-base-value>
+        <qti-ordered>
+          <qti-base-value base-type="identifier">C</qti-base-value>
+          <qti-base-value base-type="identifier">D</qti-base-value>
+        </qti-ordered>
+      </qti-ordered>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="SELECTED">
+      <qti-container-size>
+        <qti-variable identifier="RESPONSE"/>
+      </qti-container-size>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="NONE_SELECTED">
+      <qti-container-size>
+        <qti-multiple/>
+      </qti-container-size>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="CONTAINS_ANY_ORDER">
+      <qti-contains>
+        <qti-multiple>
+          <qti-base-value base-type="identifier">A</qti-base-value>
+          <qti-base-value base-type="identifier">B</qti-base-value>
+          <qti-base-value base-type="identifier">C</qti-base-value>
+        </qti-multiple>
+        <qti-multiple>
+          <qti-base-value base-type="identifier">C</qti-base-value>
+          <qti-base-value base-type="identifier">A</qti-base-value>
+        </qti-multiple>
+      </qti-contains>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="CONTAINS_REPEATED">
+      <qti-contains>
+        <qti-multiple>
+          <qti-base-value base-type="identifier">A</qti-base-value>
+          <qti-base-value base-type="identifier">B</qti-base-value>
+          <qti-base-value base-type="identifier">C</qti-base-value>
+        </qti-multiple>
+        <qti-multiple>
+          <qti-base-value base-type="identifier">B</qti-base-value>
+          <qti-base-value base-type="identifier">B</qti-base-value>
+        </qti-multiple>
+      </qti-contains>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="CONTAINS_RUN">
+      <qti-contains>
+        <qti-ordered>
+          <qti-base-value base-type="identifier">A</qti-base-value>
+          <qti-base-value base-type="identifier">B</qti-base-value>
+          <qti-base-value base-type="identifier">C</qti-base-value>
+        </qti-ordered>
+        <qti-ordered>
+          <qti-base-value base-type="identifier">B</qti-base-value>
+          <qti-base-value base-type="identifier">C</qti-base-value>
+        </qti-ordered>
+      </qti-contains>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="CONTAINS_REVERSED">
+      <qti-contains>
+        <qti-ordered>
+          <qti-base-value base-type="identifier">A</qti-base-value>
+          <qti-base-value base-type="identifier">B</qti-base-value>
+          <qti-base-value base-type="identifier">C</qti-base-value>
+        </qti-ordered>
+        <qti-ordered>
+          <qti-base-value base-type="identifier">C</qti-base-value>
+          <qti-base-value base-type="identifier">A</qti-base-value>
+        </qti-ordered>
+      </qti-contains>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="REMAINING">
+      <qti-delete>
+        <qti-base-value base-type="identifier">A</qti-base-value>
+        <qti-ordered>
+          <qti-base-value base-type="identifier">B</qti-base-value>
+          <qti-base-value base-type="identifier">A</qti-base-value>
+          <qti-base-value base-type="identifier">C</qti-base-value>
+          <qti-base-value base-type="identifier">A</qti-base-value>
+        </qti-ordered>
+      </qti-delete>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="SECOND">
+      <qti-index n="2">
+        <qti-ordered>
+          <qti-base-value base-type="identifier">B</qti-base-value>
+          <qti-base-value base-type="identifier">A</qti-base-value>
+          <qti-base-value base-type="identifier">C</qti-base-value>
+        </qti-ordered>
+      </qti-index>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="FOURTH">
+      <qti-index n="4">
+        <qti-ordered>
+          <qti-base-value base-type="identifier">B</qti-base-value>
+          <qti-base-value base-type="identifier">A</qti-base-value>
+          <qti-base-value base-type="identifier">C</qti-base-value>
+        </qti-ordered>
+      </qti-index>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="REPEATED">
+      <qti-repeat number-repeats="2">
+        <qti-base-value base-type="identifier">A</qti-base-value>
+        <qti-base-value base-type="identifier">B</qti-base-value>
+      </qti-repeat>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="PALETTE_COUNT">
+      <qti-field-value field-identifier="count">
+        <qti-variable identifier="PALETTE"/>
+      </qti-field-value>
+    </qti-set-outcome-value>
+  </qti-response-processing>
+</qti-assessment-item>

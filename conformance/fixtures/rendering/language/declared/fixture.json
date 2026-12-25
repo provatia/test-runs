@@ -1,0 +1,41 @@
+{
+  "title": "Text takes the language its item declares, a paragraph that declares another is marked as in that language, and one that declares the empty string as in none that is known",
+  "features": ["I-8", "I-0"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "4.1.4 \"language\" Characteristic Description",
+      "quote": "The default language for the Item. Natural language identifiers as defined by [BCP 47]."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.16.4 \"language\" Characteristic Description",
+      "quote": "This characteristic specifies the primary language for the element's contents and for any of the element's characteristics that contain text."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.16.3 \"lang\" Characteristic Description",
+      "quote": "Setting the characteristic to the empty string indicates that the primary language is unknown."
+    }
+  ],
+  "scenarios": ["player/rendering#Declared language"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "text": "Mars is the fourth planet from the Sun.",
+        "language": "en"
+      },
+      {
+        "text": "Mars adalah planet keempat dari Matahari.",
+        "language": "id"
+      },
+      {
+        "text": "Mangala Al-Qahira Ma'adim",
+        "language": ""
+      }
+    ]
+  }
+}

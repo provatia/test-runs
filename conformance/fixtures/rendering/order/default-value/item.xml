@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="rendering-order-default-value" title="Distances from the Sun" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="RESPONSE" cardinality="ordered" base-type="identifier">
+    <qti-default-value>
+      <qti-value>C</qti-value>
+      <qti-value>A</qti-value>
+      <qti-value>B</qti-value>
+    </qti-default-value>
+  </qti-response-declaration>
+  <qti-item-body>
+    <qti-order-interaction response-identifier="RESPONSE">
+      <qti-prompt>Arrange the planets by their distance from the Sun, nearest first.</qti-prompt>
+      <qti-simple-choice identifier="A">Earth</qti-simple-choice>
+      <qti-simple-choice identifier="B">Mars</qti-simple-choice>
+      <qti-simple-choice identifier="C">Venus</qti-simple-choice>
+    </qti-order-interaction>
+  </qti-item-body>
+</qti-assessment-item>

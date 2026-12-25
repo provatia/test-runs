@@ -1,0 +1,138 @@
+{
+  "title": "The outcomes of an item that is not adaptive are reset before each response processing, and those of the test before each outcome processing, so a rule that adds 1 to its own outcome gives 1 after the second attempt as after the first",
+  "features": ["T-9", "I-9a"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.2.2.3 Outcomes Variable",
+      "quote": "For Non-adaptive Items, the values of the outcome variables are reset to their default values prior to each invocation of response processing."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.9 Outcome Processing",
+      "quote": "The values of the test's outcome variables are always reset to their defaults prior to carrying out the instructions described by the outcome rules."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.19.1 \"max-attempts\" Characteristic Description",
+      "quote": "A value of 0 indicates no limit."
+    }
+  ],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "variables": {
+            "RUNS": {
+              "base": {
+                "integer": 11
+              }
+            }
+          },
+          "items": {
+            "I1": {
+              "state": "interacting",
+              "variables": {
+                "RUNS": {
+                  "base": {
+                    "integer": 1
+                  }
+                },
+                "numAttempts": {
+                  "base": {
+                    "integer": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "variables": {
+            "RUNS": {
+              "base": {
+                "integer": 11
+              }
+            }
+          },
+          "items": {
+            "I1": {
+              "state": "interacting",
+              "variables": {
+                "RUNS": {
+                  "base": {
+                    "integer": 1
+                  }
+                },
+                "numAttempts": {
+                  "base": {
+                    "integer": 2
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "variables": {
+            "RUNS": {
+              "base": {
+                "integer": 11
+              }
+            }
+          },
+          "items": {
+            "I1": {
+              "state": "interacting",
+              "variables": {
+                "RUNS": {
+                  "base": {
+                    "integer": 1
+                  }
+                },
+                "numAttempts": {
+                  "base": {
+                    "integer": 3
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

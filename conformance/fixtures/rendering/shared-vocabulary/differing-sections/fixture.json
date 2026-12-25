@@ -1,0 +1,60 @@
+{
+  "title": "Where the sections of the shared vocabulary differ, the shared CSS classes take the indent of section 2, a horizontal writing mode for qti-writing-mode-vertical-tb, the clear their side names, and a border without padding",
+  "features": ["I-20"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-20 QTI Shared CSS Classes"
+    },
+    {
+      "document": "QTI 3 shared vocabulary and CSS classes",
+      "section": "2.9 Text Indent Styles"
+    },
+    {
+      "document": "QTI 3 shared vocabulary and CSS classes",
+      "section": "2.13 Writing Mode Classes"
+    },
+    {
+      "document": "QTI 3 shared vocabulary and CSS classes",
+      "section": "2.14 Float Classes"
+    },
+    {
+      "document": "QTI 3 shared vocabulary and CSS classes",
+      "section": "1.1.6.2 Class = qti-bordered & Class = qti-well"
+    }
+  ],
+  "interpretations": ["INT-062"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "text": "Phobos orbits Mars three times a day.",
+        "style": {
+          "text-indent": "16px"
+        }
+      },
+      {
+        "text": "Deimos takes thirty hours.",
+        "style": {
+          "writing-mode": "horizontal-tb"
+        }
+      },
+      {
+        "text": "Both moons are small and dark.",
+        "style": {
+          "clear": "left"
+        }
+      },
+      {
+        "text": "Their names mean fear and dread.",
+        "style": {
+          "padding-top": "0px",
+          "padding-left": "0px",
+          "border-top-style": "solid"
+        }
+      }
+    ]
+  }
+}

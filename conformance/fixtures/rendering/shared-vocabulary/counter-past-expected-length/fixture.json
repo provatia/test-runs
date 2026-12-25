@@ -1,0 +1,39 @@
+{
+  "title": "Past the expected-length of an extended text interaction of the class qti-counter-down, the response holds every character typed",
+  "features": ["I-19", "Q-5"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-19 QTI Shared Interaction Vocabulary Subset"
+    },
+    {
+      "document": "QTI 3 shared vocabulary and CSS classes",
+      "section": "1.2.3.2 Character Counter Behavior",
+      "quote": "Display a character counter, starting at the value of the expected-length attribute and counting down to 0."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.48.3 \"expected-length\" Characteristic Description",
+      "quote": "This is not a validity constraint."
+    }
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "actions": [
+    {
+      "type": "type",
+      "interaction": "RESPONSE",
+      "text": "Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. I"
+    }
+  ],
+  "expect": {
+    "responses": {
+      "RESPONSE": {
+        "base": {
+          "string": "Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. Iron. I"
+        }
+      }
+    }
+  }
+}

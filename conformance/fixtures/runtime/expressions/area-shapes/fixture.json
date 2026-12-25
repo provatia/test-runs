@@ -1,0 +1,111 @@
+{
+  "title": "An area mapping without a default value gives nothing for a point in no area, the default shape takes every point whatever the coordinates the XSD has it give, and qti-inside closes a polygon and tells the axes of an ellipse apart",
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.5.3 \"default-value\" Characteristic Description",
+      "quote": "The default value."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.75.2 \"coords\" Characteristic Description",
+      "quote": "When these coordinate values are not the same, user agents should infer an additional coordinate pair to close the polygon; (d) ellipse: center-x, center-y, h-radius, v-radius."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.75.2 \"coords\" Characteristic Description",
+      "quote": "(e) default: no coordinates should be given."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.5.4 \"qti-area-map-entry\" Attribute Description",
+      "quote": "When mapping points each area is tested in turn, with those listed first taking priority in the case where areas overlap and a point falls in the intersection"
+    }
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "MAPPED": {
+            "list": {
+              "point": [
+                [10, 10],
+                [150, 50]
+              ]
+            }
+          },
+          "ANYWHERE": {
+            "list": {
+              "point": [
+                [10, 10],
+                [150, 50]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "item": {
+          "variables": {
+            "MAPPED_SCORE": {
+              "base": {
+                "float": 1
+              }
+            },
+            "ANYWHERE_SCORE": {
+              "base": {
+                "float": 3
+              }
+            },
+            "IN_TRIANGLE": {
+              "base": {
+                "boolean": true
+              }
+            },
+            "LEFT_OF_TRIANGLE": {
+              "base": {
+                "boolean": false
+              }
+            },
+            "IN_ELLIPSE": {
+              "base": {
+                "boolean": true
+              }
+            },
+            "ABOVE_ELLIPSE": {
+              "base": {
+                "boolean": false
+              }
+            },
+            "IN_DEFAULT": {
+              "base": {
+                "boolean": true
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

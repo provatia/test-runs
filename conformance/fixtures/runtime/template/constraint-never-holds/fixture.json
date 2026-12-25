@@ -1,0 +1,130 @@
+{
+  "title": "A template constraint still false after the hundredth run leaves its variable at the declared default, and template processing continues with the rule after it",
+  "features": ["I-3", "I-5"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-3 Template Declaration"
+    },
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-5 Template Processing"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.7 Item Templates",
+      "quote": "A qti-assessment-item is therefore an item template if it contains one or more template declarations and a set of template processing rules for assigning them values."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.150 TemplateConstraint Class Description",
+      "quote": "In the event that the maximum number of iterations is reached, any default values provided for the variables during declaration are used."
+    },
+    {
+      "document": "QTI 3.0.1 XSD",
+      "section": "The documentation of qti-template-constraint"
+    }
+  ],
+  "scenarios": ["qti/item-processing#Constraint that never holds"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "expect": {
+      "item": {
+        "state": "initial",
+        "variables": {
+          "A": {
+            "base": {
+              "integer": 3
+            }
+          },
+          "B": {
+            "base": {
+              "integer": 6
+            }
+          }
+        },
+        "presented": {
+          "question": {
+            "text": "What is twice 3?"
+          }
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      },
+      "expect": {
+        "item": {
+          "state": "interacting"
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "integer": 6
+            }
+          }
+        }
+      },
+      "expect": {
+        "item": {
+          "variables": {
+            "RESPONSE": {
+              "base": {
+                "integer": 6
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:40Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "item": {
+          "state": "closed",
+          "variables": {
+            "SCORE": {
+              "base": {
+                "float": 1
+              }
+            },
+            "A": {
+              "base": {
+                "integer": 3
+              }
+            },
+            "B": {
+              "base": {
+                "integer": 6
+              }
+            }
+          },
+          "solution": {
+            "RESPONSE": {
+              "base": {
+                "integer": 6
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

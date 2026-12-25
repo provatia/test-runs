@@ -1,0 +1,33 @@
+{
+  "title": "An order interaction whose response starts as its default shows its choices in the order of the default in place of the order it declares",
+  "features": ["Q-15"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.4.1.2 Order Interaction",
+      "quote": "If a default value is specified for the response variable associated with an order interaction then its value should be used to override the order of the choices specified here."
+    }
+  ],
+  "subject": {
+    "item": "item.xml",
+    "responses": {
+      "RESPONSE": {
+        "list": {
+          "identifier": ["C", "A", "B"]
+        }
+      }
+    }
+  },
+  "expect": {
+    "shown": [
+      {
+        "text": "Earth",
+        "after": "Venus"
+      },
+      {
+        "text": "Mars",
+        "after": "Earth"
+      }
+    ]
+  }
+}

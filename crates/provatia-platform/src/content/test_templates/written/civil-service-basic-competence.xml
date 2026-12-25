@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="civil-service-basic-competence" title="Civil servants: basic competence">
+  <qti-outcome-declaration identifier="SCORE" view="candidate" interpretation="Total" cardinality="single" base-type="float" normal-maximum="550"/>
+  <qti-outcome-declaration identifier="TWK" view="candidate" interpretation="Tes Wawasan Kebangsaan" cardinality="single" base-type="float" normal-maximum="150"/>
+  <qti-outcome-declaration identifier="TIU" view="candidate" interpretation="Tes Intelegensia Umum" cardinality="single" base-type="float" normal-maximum="175"/>
+  <qti-outcome-declaration identifier="TKP" view="candidate" interpretation="Tes Karakteristik Pribadi" cardinality="single" base-type="float" normal-maximum="225"/>
+  <qti-outcome-declaration identifier="PASS" cardinality="single" base-type="boolean"/>
+  <qti-test-part identifier="SKD" title="Seleksi Kompetensi Dasar" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="6000"/>
+    <qti-assessment-section identifier="TWK" title="Tes Wawasan Kebangsaan" visible="true">
+    </qti-assessment-section>
+    <qti-assessment-section identifier="TIU" title="Tes Intelegensia Umum" visible="true">
+    </qti-assessment-section>
+    <qti-assessment-section identifier="TKP" title="Tes Karakteristik Pribadi" visible="true">
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-outcome-processing>
+    <qti-set-outcome-value identifier="TWK">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="TWK"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="TIU">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="TIU"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="TKP">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="TKP"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="SCORE">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="TWK"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="TIU"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="TKP"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="PASS">
+      <qti-and>
+        <qti-gte>
+          <qti-variable identifier="TWK"/>
+          <qti-base-value base-type="float">65</qti-base-value>
+        </qti-gte>
+        <qti-gte>
+          <qti-variable identifier="TIU"/>
+          <qti-base-value base-type="float">80</qti-base-value>
+        </qti-gte>
+        <qti-gte>
+          <qti-variable identifier="TKP"/>
+          <qti-base-value base-type="float">166</qti-base-value>
+        </qti-gte>
+      </qti-and>
+    </qti-set-outcome-value>
+  </qti-outcome-processing>
+</qti-assessment-test>

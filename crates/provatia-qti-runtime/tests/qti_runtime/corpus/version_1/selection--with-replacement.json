@@ -1,0 +1,289 @@
+{
+  "fixture": "selection/with-replacement",
+  "states": [
+    {
+      "saved": {
+        "items": {
+          "0": {
+            "instance": {
+              "state": {
+                "occurrence": 1,
+                "sections": [
+                  "S1"
+                ],
+                "seed": 16184226688143867045
+              },
+              "version": 1
+            },
+            "reference": "I1",
+            "session": {
+              "state": {
+                "completionStatus": "unknown",
+                "correctResponses": {
+                  "RESPONSE": {
+                    "single": {
+                      "integer": 20
+                    }
+                  }
+                },
+                "durationMilliseconds": 0,
+                "interactingSince": 1767603605000,
+                "maxAttempts": 1,
+                "numAttempts": 1,
+                "outcomes": {
+                  "SCORE": {
+                    "single": {
+                      "float": 0.0
+                    }
+                  }
+                },
+                "qtiContext": "null",
+                "randomState": 9138197433757513914,
+                "responses": {
+                  "RESPONSE": "null"
+                },
+                "seed": 16184226688143867045,
+                "state": "interacting",
+                "templates": {
+                  "N": {
+                    "single": {
+                      "integer": 10
+                    }
+                  }
+                },
+                "validateResponses": false
+              },
+              "version": 1
+            }
+          },
+          "1": {
+            "instance": {
+              "state": {
+                "occurrence": 2,
+                "sections": [
+                  "S1"
+                ],
+                "seed": 9648886400068060533
+              },
+              "version": 1
+            },
+            "reference": "I1",
+            "session": null
+          },
+          "2": {
+            "instance": {
+              "state": {
+                "occurrence": 3,
+                "sections": [
+                  "S1"
+                ],
+                "seed": 5266705631892356520
+              },
+              "version": 1
+            },
+            "reference": "I1",
+            "session": null
+          },
+          "3": {
+            "instance": {
+              "state": {
+                "occurrence": 4,
+                "sections": [
+                  "S1"
+                ],
+                "seed": 14646652180046636950
+              },
+              "version": 1
+            },
+            "reference": "I1",
+            "session": null
+          },
+          "4": {
+            "instance": {
+              "state": {
+                "occurrence": 5,
+                "sections": [
+                  "S1"
+                ],
+                "seed": 7455107161863376737
+              },
+              "version": 1
+            },
+            "reference": "I1",
+            "session": null
+          }
+        },
+        "test": {
+          "state": {
+            "clock": 1767603605000,
+            "durationMilliseconds": {
+              "P1": 5000,
+              "S1": 5000
+            },
+            "given": [
+              [
+                0,
+                5
+              ]
+            ],
+            "planLength": 5,
+            "position": 0,
+            "processed": false,
+            "random": 10451216379200822465,
+            "state": "interacting",
+            "suspended": false,
+            "testDurationMilliseconds": 5000,
+            "testGrantedMilliseconds": 0,
+            "testPart": "P1"
+          },
+          "version": 1
+        }
+      },
+      "steps": 1,
+      "versions": {}
+    },
+    {
+      "saved": {
+        "items": {
+          "0": {
+            "instance": {
+              "state": {
+                "occurrence": 1,
+                "sections": [
+                  "S1"
+                ],
+                "seed": 16184226688143867045
+              },
+              "version": 1
+            },
+            "reference": "I1",
+            "session": {
+              "state": {
+                "completionStatus": "unknown",
+                "correctResponses": {
+                  "RESPONSE": {
+                    "single": {
+                      "integer": 20
+                    }
+                  }
+                },
+                "durationMilliseconds": 5000,
+                "maxAttempts": 1,
+                "numAttempts": 1,
+                "outcomes": {
+                  "SCORE": {
+                    "single": {
+                      "float": 0.0
+                    }
+                  }
+                },
+                "qtiContext": "null",
+                "randomState": 9138197433757513914,
+                "responses": {
+                  "RESPONSE": "null"
+                },
+                "seed": 16184226688143867045,
+                "state": "closed",
+                "stoppedInteracting": 1767603610000,
+                "templates": {
+                  "N": {
+                    "single": {
+                      "integer": 10
+                    }
+                  }
+                },
+                "validateResponses": false
+              },
+              "version": 1
+            }
+          },
+          "1": {
+            "instance": {
+              "state": {
+                "occurrence": 2,
+                "sections": [
+                  "S1"
+                ],
+                "seed": 9648886400068060533
+              },
+              "version": 1
+            },
+            "reference": "I1",
+            "session": null
+          },
+          "2": {
+            "instance": {
+              "state": {
+                "occurrence": 3,
+                "sections": [
+                  "S1"
+                ],
+                "seed": 5266705631892356520
+              },
+              "version": 1
+            },
+            "reference": "I1",
+            "session": null
+          },
+          "3": {
+            "instance": {
+              "state": {
+                "occurrence": 4,
+                "sections": [
+                  "S1"
+                ],
+                "seed": 14646652180046636950
+              },
+              "version": 1
+            },
+            "reference": "I1",
+            "session": null
+          },
+          "4": {
+            "instance": {
+              "state": {
+                "occurrence": 5,
+                "sections": [
+                  "S1"
+                ],
+                "seed": 7455107161863376737
+              },
+              "version": 1
+            },
+            "reference": "I1",
+            "session": null
+          }
+        },
+        "test": {
+          "state": {
+            "durationMilliseconds": {
+              "P1": 20000,
+              "S1": 20000
+            },
+            "given": [
+              [
+                0,
+                5
+              ]
+            ],
+            "partsEnded": [
+              "P1"
+            ],
+            "planLength": 5,
+            "position": 3,
+            "processed": true,
+            "random": 10451216379200822465,
+            "state": "closed",
+            "suspended": false,
+            "testDurationMilliseconds": 20000,
+            "testGrantedMilliseconds": 0,
+            "testPart": "P1"
+          },
+          "version": 1
+        }
+      },
+      "steps": 3,
+      "versions": {}
+    }
+  ]
+}

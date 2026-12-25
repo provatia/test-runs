@@ -1,0 +1,121 @@
+import { expect, test } from "@playwright/test";
+
+import { enterCode, expectPage } from "../../steps/candidate.ts";
+import { chooseFor } from "../../steps/staff.ts";
+import {
+  answer,
+  endPart,
+  endPartOrTest,
+  expectPlace,
+  newPage,
+  publishExamination,
+  TIME_ZONE,
+} from "../../steps/simulation.ts";
+import { expectOptions } from "../steps/question-screen.ts";
+import { scoresReadRun } from "../steps/results.ts";
+import { Runs } from "../steps/runs.ts";
+
+test.use({ timezoneId: TIME_ZONE });
+
+/** What sets this run's names apart from those of another. */
+const MARK = crypto.randomUUID().slice(0, 8);
+
+const ANI = { name: "Ani Wulandari", reference: `${MARK}-1` };
+const BUDI = { name: "Budi Santoso", reference: `${MARK}-2` };
+
+test("a candidate of UKBI Adaptif of Paket 1 is led by the first testlets past the others, corrects a sentence in two steps, and reads the score and its predikat at the end, and one of Paket 3 meets the preparation of Berbicara, as the journey sheet says", async ({
+  browser,
+}) => {
+  const runs = new Runs("ukbi-adaptif");
+  const { administrator, id, codeOf } = await publishExamination(browser, {
+    programme: "ukbi-adaptif",
+    test: "UKBI Adaptif",
+    candidates: [ANI, BUDI],
+    mark: MARK,
+    atCompletion: true,
+    scoreReports: true,
+  });
+  await chooseFor(administrator, id, BUDI, [
+    "CHOSEN_PARTS",
+    ["menulis", "berbicara"],
+  ]);
+
+  // Ani, of Paket 1, answers the first question alone: the first testlet of
+  // Mendengarkan, of Merespons Kaidah, and of Membaca leads past the other
+  // three of its section, which are not counted, and 1 point is 251 on the
+  // table.
+  const ani = await newPage(browser);
+  await enterCode(ani, codeOf(ANI));
+  await ani.getByRole("button", { name: "Start" }).click();
+  await runs.run("four options and a recording", async () => {
+    await expectOptions(ani, "ABCD");
+    await expect(ani.locator("provatia-item audio")).toHaveCount(1);
+  });
+  await expectPlace(ani, 1, 10);
+  await answer(ani, "A");
+  await endPart(ani);
+  await expectPlace(ani, 11, 17);
+  await runs.run("correction in two steps", async () => {
+    await expect(ani.getByText(/^Bagian [A-Z]$/)).toHaveText([
+      "Bagian A",
+      "Bagian B",
+    ]);
+    await expect(ani.getByText(/^Perbaikan [A-Z]$/)).toHaveCount(4);
+  });
+  await endPart(ani);
+  await expectPlace(ani, 18, 27);
+  // Menulis and Berbicara follow for nobody whose entry does not name
+  // them, so the page before the end offers the end of the part.
+  await endPartOrTest(ani);
+  await expectPage(ani, "Done. All your answers are saved.");
+  await runs.run("score at end", async () => {
+    await expect(ani.locator(".score")).toHaveText(/^\s*251\s+of 800\s*$/);
+  });
+
+  // Budi, of Paket 3, goes through to Berbicara, whose first task counts
+  // down its 7 minutes of preparation before recording.
+  const budi = await newPage(browser);
+  await enterCode(budi, codeOf(BUDI));
+  await budi.getByRole("button", { name: "Start" }).click();
+  for (let part = 0; part < 4; part += 1) {
+    await endPart(budi);
+  }
+  // After the 27 questions of the three first testlets and the 2 of Menulis.
+  await expectPlace(budi, 30, 31);
+  await runs.run("preparation counted down", async () => {
+    await expect(
+      budi.locator('provatia-recording-interaction [data-phase="preparing"]'),
+    ).toContainText("420 seconds", { timeout: 30_000 });
+    await expect(
+      budi.locator('provatia-recording-interaction [role="timer"]'),
+    ).toContainText("Preparation left");
+  });
+
+  await scoresReadRun(
+    runs,
+    "all scores read",
+    { page: ani, code: codeOf(ANI) },
+    [
+      [
+        "Perkiraan skor simulasi (simulation estimate of the score)",
+        "251 of 800",
+      ],
+      [
+        "Perkiraan predikat simulasi (simulation estimate of the level)",
+        "VII Terbatas",
+      ],
+    ],
+  );
+  await runs.run("ability at completion", async () => {
+    // The ability from the three questions Ani was shown, the first of each
+    // part she met, each of the difficulty -2 and the first answered
+    // rightly: θ -1.1203, placed on 251 to 800.
+    await administrator.goto(`/examinations/${id}/results`);
+    await administrator.getByRole("link", { name: ANI.name }).click();
+    await expect(
+      administrator.getByRole("listitem").filter({ hasText: "UKBI_COHORT" }),
+    ).toHaveText("UKBI_COHORT 448.63");
+  });
+
+  runs.write();
+});

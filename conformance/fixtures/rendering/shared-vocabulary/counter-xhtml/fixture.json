@@ -1,0 +1,36 @@
+{
+  "title": "The counter of an extended text interaction of the format xhtml and the class qti-counter-up counts the text of the markup alone",
+  "features": ["I-19", "Q-5"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-19 QTI Shared Interaction Vocabulary Subset"
+    },
+    {
+      "document": "QTI 3 shared vocabulary and CSS classes",
+      "section": "1.2.3.2 Character Counter Behavior",
+      "quote": "In the case where the format of the interaction is \"xhtml\", the delivery system is expected to count only the text of the markup elements. Example: <span>Hello</span> has 5 characters."
+    }
+  ],
+  "scenarios": ["player/rendering#Markup not counted"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "actions": [
+    {
+      "type": "type",
+      "interaction": "RESPONSE",
+      "text": "Hello"
+    }
+  ],
+  "expect": {
+    "shown": [
+      {
+        "text": "5",
+        "within": {
+          "interaction": "RESPONSE"
+        }
+      }
+    ]
+  }
+}

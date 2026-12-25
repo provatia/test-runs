@@ -1,0 +1,77 @@
+{
+  "title": "Outcome processing reads the correct response, the default value, and the mapped response of an item by the identifier of its reference",
+  "features": ["T-9"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.1.4 Correct Expression",
+      "quote": "When used in outcomes processing item identifier prefixing (see qti-variable) may be used to obtain the correct response from an individual item."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.1.3 Default Expression",
+      "quote": "When used in outcomes processing item identifier prefixing (see qti-variable) may be used to obtain the default value from an individual item."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.1.2 Variable Expression",
+      "quote": "During outcomes processing, values taken from an individual item session can be looked up by prefixing the name of the item variable with the identifier assigned to the item in the qti-assessment-item-ref, separated by a period character."
+    }
+  ],
+  "scenarios": ["qti/test-processing#Correct and mapped response of an item"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:08Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "variables": {
+            "KEY": {
+              "base": {
+                "identifier": "B"
+              }
+            },
+            "START": {
+              "base": {
+                "identifier": "A"
+              }
+            },
+            "MAPPED": {
+              "base": {
+                "float": 2
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,2223 @@
+{
+  "programme": "PTE Academic",
+  "owners": [
+    {
+      "name": "Pearson",
+      "hosts": ["pearsonpte.com"]
+    }
+  ],
+  "documents": {
+    "SG": {
+      "title": "PTE Academic Score Guide, Test Taker, © 2026",
+      "address": "https://www.pearsonpte.com/content/dam/ELL/pte/pearsonpte/pdfs/pte-academic-pdfs/PTE-Academic-Test-Taker-Score-Guide.pdf",
+      "read": "2026-12-25"
+    },
+    "IG": {
+      "title": "PTE Academic Score Guide, Institution, July 2025",
+      "address": "https://www.pearsonpte.com/ctf-assets/yqwtwibiobs4/19aKOZDjxMpr7zABpqoWO5/5779a42c6ea4cd89f931a31259d2abb0/Score_Guide__Institution__-_PTE_Academic_-_July_2025__web_.pdf",
+      "read": "2026-12-25"
+    },
+    "HB": {
+      "title": "PTE Academic Test Taker Handbook, July 2025",
+      "address": "https://www.pearsonpte.com/content/dam/ELL/pte/pearsonpte/pdfs/test-taker-handbook-pte-academic.pdf",
+      "read": "2026-12-25"
+    },
+    "FS": {
+      "title": "PTE Academic test format: Speaking & Writing",
+      "address": "https://www.pearsonpte.com/pte-academic/test-format/speaking-writing/",
+      "read": "2026-12-25"
+    },
+    "FR": {
+      "title": "PTE Academic test format: Reading",
+      "address": "https://www.pearsonpte.com/pte-academic/test-format/reading/",
+      "read": "2026-12-25"
+    },
+    "FL": {
+      "title": "PTE Academic test format: Listening",
+      "address": "https://www.pearsonpte.com/pte-academic/test-format/listening/",
+      "read": "2026-12-25"
+    },
+    "ST": {
+      "title": "PTE Academic Test Tips, Speaking, version 6, January 2026",
+      "address": "https://www.pearsonpte.com/content/dam/ELL/pte/pearsonpte/pdfs/pte-academic-pdfs/pte-academic-speaking-test-tips.pdf",
+      "read": "2026-12-25"
+    },
+    "NQ": {
+      "title": "PTE Academic, Prepare for the two new question types, version 4, July 2025",
+      "address": "https://www.pearsonpte.com/content/dam/ELL/pte/pearsonpte/pdfs/pte-academic-pdfs/test-tips-new-speaking-questions.pdf",
+      "read": "2026-12-25"
+    },
+    "WT": {
+      "title": "PTE Academic Test Tips, Writing, version 4, July 2025",
+      "address": "https://www.pearsonpte.com/content/dam/ELL/pte/pearsonpte/pdfs/pte-academic-pdfs/pte-academic-writing-test-tips.pdf",
+      "read": "2026-12-25"
+    },
+    "RT": {
+      "title": "PTE Academic Test Tips, Reading, version 4, July 2025",
+      "address": "https://www.pearsonpte.com/content/dam/ELL/pte/pearsonpte/pdfs/pte-academic-pdfs/pte-academic-reading-test-tips.pdf",
+      "read": "2026-12-25"
+    },
+    "LT": {
+      "title": "PTE Academic Test Tips, Listening, version 4, July 2025",
+      "address": "https://www.pearsonpte.com/content/dam/ELL/pte/pearsonpte/pdfs/pte-academic-pdfs/pte-academic-listening-test-tips.pdf",
+      "read": "2026-12-25"
+    },
+    "UP": {
+      "title": "PTE Academic updates 2025",
+      "address": "https://www.pearsonpte.com/pte-updates-2025/",
+      "read": "2026-12-25"
+    },
+    "SC": {
+      "title": "PTE Academic scoring",
+      "address": "https://www.pearsonpte.com/pte-academic/scoring/",
+      "read": "2026-12-25"
+    },
+    "TD": {
+      "title": "What to expect on test day",
+      "address": "https://www.pearsonpte.com/on-test-day/",
+      "read": "2026-12-25"
+    }
+  },
+  "edition": {
+    "edition": "The PTE Academic taken after 7 August 2025, with Summarize Group Discussion and Respond to a Situation",
+    "cites": [
+      {
+        "document": "UP",
+        "at": "Updates to PTE Academic",
+        "quote": "apply to any test taken after 7 August 2025"
+      },
+      {
+        "document": "SG",
+        "at": "p. 6",
+        "quote": "You will complete between 65–75 questions in any given test and a range of 22 different question types."
+      }
+    ],
+    "demands": [],
+    "note": "SG calls the test \"a maximum of 2 hours 15 minutes long\" (p. 14), IG says 2 hours 18 minutes (p. 17), and HB \"approximately 2 hours\" (p. 12). The reference simulation has the 65 questions of the fewest of each kind, and the unscored Personal Introduction before them."
+  },
+  "total": {
+    "rule": "sum",
+    "of": ["OVERALL"],
+    "maximum": 90,
+    "cites": [
+      {
+        "document": "SG",
+        "at": "p. 6",
+        "quote": "Note: the overall score is not an average calculation of the communicative skills scores."
+      }
+    ],
+    "demands": [],
+    "note": "The total is the overall score on its scale."
+  },
+  "scores": [
+    {
+      "identifier": "OVERALL",
+      "title": "Overall",
+      "sections": [
+        "READ_ALOUD",
+        "REPEAT_SENTENCE",
+        "DESCRIBE_IMAGE",
+        "RETELL_LECTURE",
+        "SHORT_QUESTION",
+        "GROUP_DISCUSSION",
+        "SITUATION",
+        "SUMMARIZE_TEXT",
+        "ESSAY",
+        "DROPDOWN",
+        "READING_SEVERAL",
+        "REORDER",
+        "WORD_BANK",
+        "READING_ONE",
+        "SUMMARIZE_SPOKEN",
+        "LISTENING_SEVERAL",
+        "TYPED_BLANKS",
+        "CORRECT_SUMMARY",
+        "LISTENING_ONE",
+        "MISSING_WORD",
+        "WRONG_WORDS",
+        "DICTATION"
+      ],
+      "maximum": 569,
+      "cites": [
+        {
+          "document": "SG",
+          "at": "p. 6",
+          "quote": "The overall score is based on your performance across the entire test."
+        }
+      ],
+      "demands": [],
+      "scale": {
+        "minimum": 10,
+        "maximum": 90,
+        "cites": [
+          {
+            "document": "SG",
+            "at": "p. 6",
+            "quote": "The overall score ranges between 10–90 points."
+          }
+        ],
+        "demands": []
+      },
+      "conversion": {
+        "table": [
+          [569, 90],
+          [534, 85],
+          [498, 80],
+          [463, 75],
+          [427, 70],
+          [392, 65],
+          [356, 60],
+          [321, 55],
+          [285, 50],
+          [249, 45],
+          [214, 40],
+          [178, 35],
+          [143, 30],
+          [107, 25],
+          [72, 20],
+          [36, 15],
+          [0, 10]
+        ],
+        "placeholder": "Pearson publishes neither the weight of a question nor a conversion of points to the scale; the reference simulation counts every point alike and converts them linearly, none to 10 and all to 90, each to the step of 5 at or below it.",
+        "demands": ["scaled-score-from-a-table"]
+      }
+    },
+    {
+      "identifier": "LISTENING",
+      "title": "Listening",
+      "sections": [
+        "REPEAT_SENTENCE",
+        "RETELL_LECTURE",
+        "SHORT_QUESTION",
+        "GROUP_DISCUSSION",
+        "SUMMARIZE_SPOKEN",
+        "LISTENING_SEVERAL",
+        "TYPED_BLANKS",
+        "CORRECT_SUMMARY",
+        "LISTENING_ONE",
+        "MISSING_WORD",
+        "WRONG_WORDS",
+        "DICTATION"
+      ],
+      "maximum": 264,
+      "cites": [
+        {
+          "document": "SG",
+          "at": "p. 6",
+          "quote": "The scores on these questions contribute to the score of both communicative skills that are assessed at the same time."
+        },
+        {
+          "document": "SG",
+          "at": "pp. 16 to 28 and 41 to 44"
+        }
+      ],
+      "demands": ["part-score", "question-counts-for-two-skills"],
+      "note": "SG gives the skills of each kind of question, and does not say whether its traits count alike for both; here they do.",
+      "scale": {
+        "minimum": 10,
+        "maximum": 90,
+        "cites": [
+          {
+            "document": "SG",
+            "at": "p. 6",
+            "quote": "The communicative skills are Listening, Reading, Speaking, and Writing and their score range is 10–90 points."
+          }
+        ],
+        "demands": ["part-scores-shown-to-candidate"]
+      },
+      "conversion": {
+        "table": [
+          [264, 90],
+          [248, 85],
+          [231, 80],
+          [215, 75],
+          [198, 70],
+          [182, 65],
+          [165, 60],
+          [149, 55],
+          [132, 50],
+          [116, 45],
+          [99, 40],
+          [83, 35],
+          [66, 30],
+          [50, 25],
+          [33, 20],
+          [17, 15],
+          [0, 10]
+        ],
+        "placeholder": "Pearson publishes neither the weight of a question nor a conversion of points to the scale; the reference simulation counts every point alike and converts them linearly, none to 10 and all to 90, each to the step of 5 at or below it.",
+        "demands": ["scaled-score-from-a-table"]
+      }
+    },
+    {
+      "identifier": "READING",
+      "title": "Reading",
+      "sections": [
+        "SUMMARIZE_TEXT",
+        "DROPDOWN",
+        "READING_SEVERAL",
+        "REORDER",
+        "WORD_BANK",
+        "READING_ONE",
+        "CORRECT_SUMMARY",
+        "WRONG_WORDS"
+      ],
+      "maximum": 89,
+      "cites": [
+        {
+          "document": "SG",
+          "at": "p. 6",
+          "quote": "The scores on these questions contribute to the score of both communicative skills that are assessed at the same time."
+        },
+        {
+          "document": "SG",
+          "at": "pp. 32, 33, 40, and 44"
+        }
+      ],
+      "demands": ["part-score", "question-counts-for-two-skills"],
+      "scale": {
+        "minimum": 10,
+        "maximum": 90,
+        "cites": [
+          {
+            "document": "SG",
+            "at": "p. 6",
+            "quote": "The communicative skills are Listening, Reading, Speaking, and Writing and their score range is 10–90 points."
+          }
+        ],
+        "demands": ["part-scores-shown-to-candidate"]
+      },
+      "conversion": {
+        "table": [
+          [89, 90],
+          [84, 85],
+          [78, 80],
+          [73, 75],
+          [67, 70],
+          [62, 65],
+          [56, 60],
+          [51, 55],
+          [45, 50],
+          [39, 45],
+          [34, 40],
+          [28, 35],
+          [23, 30],
+          [17, 25],
+          [12, 20],
+          [6, 15],
+          [0, 10]
+        ],
+        "placeholder": "Pearson publishes neither the weight of a question nor a conversion of points to the scale; the reference simulation counts every point alike and converts them linearly, none to 10 and all to 90, each to the step of 5 at or below it.",
+        "demands": ["scaled-score-from-a-table"]
+      }
+    },
+    {
+      "identifier": "SPEAKING",
+      "title": "Speaking",
+      "sections": [
+        "READ_ALOUD",
+        "REPEAT_SENTENCE",
+        "DESCRIBE_IMAGE",
+        "RETELL_LECTURE",
+        "GROUP_DISCUSSION",
+        "SITUATION"
+      ],
+      "maximum": 396,
+      "cites": [
+        {
+          "document": "SG",
+          "at": "p. 6",
+          "quote": "The scores on these questions contribute to the score of both communicative skills that are assessed at the same time."
+        },
+        {
+          "document": "SG",
+          "at": "pp. 15 to 31"
+        }
+      ],
+      "demands": ["part-score", "question-counts-for-two-skills"],
+      "scale": {
+        "minimum": 10,
+        "maximum": 90,
+        "cites": [
+          {
+            "document": "SG",
+            "at": "p. 6",
+            "quote": "The communicative skills are Listening, Reading, Speaking, and Writing and their score range is 10–90 points."
+          }
+        ],
+        "demands": ["part-scores-shown-to-candidate"]
+      },
+      "conversion": {
+        "table": [
+          [396, 90],
+          [372, 85],
+          [347, 80],
+          [322, 75],
+          [297, 70],
+          [273, 65],
+          [248, 60],
+          [223, 55],
+          [198, 50],
+          [174, 45],
+          [149, 40],
+          [124, 35],
+          [99, 30],
+          [75, 25],
+          [50, 20],
+          [25, 15],
+          [0, 10]
+        ],
+        "placeholder": "Pearson publishes neither the weight of a question nor a conversion of points to the scale; the reference simulation counts every point alike and converts them linearly, none to 10 and all to 90, each to the step of 5 at or below it.",
+        "demands": ["scaled-score-from-a-table"]
+      }
+    },
+    {
+      "identifier": "WRITING",
+      "title": "Writing",
+      "sections": ["SUMMARIZE_TEXT", "ESSAY", "SUMMARIZE_SPOKEN", "DICTATION"],
+      "maximum": 80,
+      "cites": [
+        {
+          "document": "SG",
+          "at": "p. 6",
+          "quote": "The scores on these questions contribute to the score of both communicative skills that are assessed at the same time."
+        },
+        {
+          "document": "SG",
+          "at": "pp. 32 to 39 and 41 to 44"
+        }
+      ],
+      "demands": ["part-score", "question-counts-for-two-skills"],
+      "scale": {
+        "minimum": 10,
+        "maximum": 90,
+        "cites": [
+          {
+            "document": "SG",
+            "at": "p. 6",
+            "quote": "The communicative skills are Listening, Reading, Speaking, and Writing and their score range is 10–90 points."
+          }
+        ],
+        "demands": ["part-scores-shown-to-candidate"]
+      },
+      "conversion": {
+        "table": [
+          [80, 90],
+          [75, 85],
+          [70, 80],
+          [65, 75],
+          [60, 70],
+          [55, 65],
+          [50, 60],
+          [45, 55],
+          [40, 50],
+          [35, 45],
+          [30, 40],
+          [25, 35],
+          [20, 30],
+          [15, 25],
+          [10, 20],
+          [5, 15],
+          [0, 10]
+        ],
+        "placeholder": "Pearson publishes neither the weight of a question nor a conversion of points to the scale; the reference simulation counts every point alike and converts them linearly, none to 10 and all to 90, each to the step of 5 at or below it.",
+        "demands": ["scaled-score-from-a-table"]
+      }
+    }
+  ],
+  "reported": [
+    {
+      "score": "The overall score and the scores of the four communicative skills, 10 to 90",
+      "read": [
+        {
+          "outcome": "SCORE",
+          "label": "Overall, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "LISTENING_SCALED",
+          "label": "Listening, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "READING_SCALED",
+          "label": "Reading, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "SPEAKING_SCALED",
+          "label": "Speaking, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "WRITING_SCALED",
+          "label": "Writing, perkiraan simulasi (simulation estimate)"
+        }
+      ],
+      "cites": [
+        {
+          "document": "HB",
+          "at": "p. 16",
+          "quote": "Your Score Report includes your overall score and communicative skills."
+        },
+        {
+          "document": "UP",
+          "at": "Is the score report changing?",
+          "quote": "an overall score out of 90, and a skill score for Reading, Listening, Speaking and Writing"
+        }
+      ],
+      "demands": ["part-scores-shown-to-candidate"],
+      "note": "No score stands until every spoken and written answer that it counts has been marked."
+    },
+    {
+      "score": "The Skills Profile",
+      "leftOut": "Pearson publishes neither how it is computed nor its scale.",
+      "cites": [
+        {
+          "document": "SC",
+          "at": "Skills Profile",
+          "quote": "a detailed report of your performance across different language skills, with personal recommendations"
+        }
+      ],
+      "demands": []
+    }
+  ],
+  "unreported": [
+    {
+      "outcomes": ["OVERALL_SCALED"],
+      "reason": "The total gives the same score."
+    },
+    {
+      "outcomes": [
+        "READ_ALOUD",
+        "REPEAT_SENTENCE",
+        "DESCRIBE_IMAGE",
+        "RETELL_LECTURE",
+        "GROUP_DISCUSSION",
+        "SITUATION",
+        "SUMMARIZE_TEXT",
+        "ESSAY",
+        "SUMMARIZE_SPOKEN"
+      ],
+      "reason": "The score report gives the overall score and the communicative skills (HB p. 16), and none of a kind of question."
+    }
+  ],
+  "parts": [
+    {
+      "identifier": "introduction",
+      "title": "Personal Introduction",
+      "navigation": {
+        "mode": "linear",
+        "cites": [
+          {
+            "document": "HB",
+            "at": "p. 12",
+            "quote": "You cannot go back to previous questions to amend your answers."
+          }
+        ],
+        "demands": ["no-return-to-previous-question", "no-return-to-ended-part"]
+      },
+      "sections": [
+        {
+          "identifier": "INTRODUCTION",
+          "title": "Personal Introduction",
+          "questions": {
+            "count": 1,
+            "cites": [
+              {
+                "document": "FS",
+                "at": "Personal Introduction"
+              },
+              {
+                "document": "HB",
+                "at": "p. 10",
+                "quote": "A spoken personal introduction from you"
+              }
+            ],
+            "demands": [],
+            "note": "SG counts it neither among the kinds of question nor in the time of Part 1, so it is a part of its own before it."
+          },
+          "questionKinds": [
+            {
+              "interaction": "spokenAnswer",
+              "material": "introduction",
+              "preparationSeconds": 25,
+              "responseSeconds": 30,
+              "cites": [
+                {
+                  "document": "FS",
+                  "at": "Personal Introduction",
+                  "quote": "You will have 25 seconds to read the prompt and prepare your response, and then 30 seconds to record your response."
+                }
+              ],
+              "demands": [
+                "kinds-of-question",
+                "spoken-response-recorded",
+                "microphone-tone-and-silence"
+              ]
+            }
+          ],
+          "scoring": {
+            "counted": false,
+            "cites": [
+              {
+                "document": "FS",
+                "at": "Personal Introduction",
+                "quote": "This question does not contribute to your score."
+              }
+            ],
+            "demands": ["unscored-items"]
+          }
+        }
+      ]
+    },
+    {
+      "identifier": "speaking-and-writing",
+      "title": "Speaking and Writing",
+      "timeLimit": {
+        "seconds": 5040,
+        "cites": [
+          {
+            "document": "SG",
+            "at": "p. 15",
+            "quote": "Part 1 Speaking and Writing (approx. 76–84 minutes)"
+          },
+          {
+            "document": "FS",
+            "at": "Duration",
+            "quote": "76–84 minutes"
+          },
+          {
+            "document": "IG",
+            "at": "p. 17",
+            "quote": "maximum of 2 hours 18 minutes long"
+          }
+        ],
+        "demands": ["time-limit-of-a-part"],
+        "note": "The longest that Pearson states for the part. The longest of the three parts make 2 hours 33 minutes, and \"No test taker will get the maximum or minimum times indicated\" (SG p. 15): with the longest of this part, and the shortest of the others, the test takes the 2 hours 18 minutes of IG. A recording that runs when the time of the part is over is lost."
+      },
+      "navigation": {
+        "mode": "linear",
+        "cites": [
+          {
+            "document": "HB",
+            "at": "p. 12",
+            "quote": "You cannot go back to previous questions to amend your answers."
+          }
+        ],
+        "demands": ["no-return-to-previous-question", "no-return-to-ended-part"]
+      },
+      "sections": [
+        {
+          "identifier": "READ_ALOUD",
+          "title": "Read Aloud",
+          "questions": {
+            "count": 6,
+            "cites": [
+              {
+                "document": "SG",
+                "at": "p. 15"
+              }
+            ],
+            "demands": [],
+            "note": "Pearson sets 6 to 7; the reference simulation has the fewest."
+          },
+          "questionKinds": [
+            {
+              "interaction": "spokenAnswer",
+              "material": "textToRead",
+              "preparationSeconds": 40,
+              "responseSeconds": 40,
+              "cites": [
+                {
+                  "document": "FS",
+                  "at": "Read Aloud",
+                  "quote": "You have 30–40 seconds to read the text and prepare."
+                },
+                {
+                  "document": "ST",
+                  "at": "p. 4",
+                  "quote": "You will have 30-40 seconds to read the prompt aloud."
+                }
+              ],
+              "demands": [
+                "kinds-of-question",
+                "spoken-response-recorded",
+                "microphone-tone-and-silence"
+              ],
+              "note": "The seconds vary \"by item, depending on the length of text\" (FS); the reference simulation gives the most of each."
+            }
+          ],
+          "scoring": {
+            "traits": [
+              {
+                "outcome": "CONTENT",
+                "maximum": 5,
+                "decisive": true
+              },
+              {
+                "outcome": "PRONUNCIATION",
+                "maximum": 5
+              },
+              {
+                "outcome": "ORAL_FLUENCY",
+                "maximum": 5
+              }
+            ],
+            "placeholder": "Pearson gives Pronunciation and Oral Fluency 0 to 5 (SG pp. 15 and 16), and says of Content only that its maximum \"depends on the length of the question prompt\" (SG p. 15); the reference simulation gives it 5 too.",
+            "demands": [
+              "marker-scored-response",
+              "response-marked-by-a-program",
+              "traits-of-one-response",
+              "decisive-traits"
+            ]
+          },
+          "maximum": {
+            "points": 90,
+            "placeholder": "Pearson gives Pronunciation and Oral Fluency 0 to 5 (SG pp. 15 and 16), and says of Content only that its maximum \"depends on the length of the question prompt\" (SG p. 15); the reference simulation gives it 5 too.",
+            "demands": [],
+            "note": "6 questions of 5, 5, and 5 points."
+          }
+        },
+        {
+          "identifier": "REPEAT_SENTENCE",
+          "title": "Repeat Sentence",
+          "questions": {
+            "count": 10,
+            "cites": [
+              {
+                "document": "SG",
+                "at": "p. 16"
+              }
+            ],
+            "demands": [],
+            "note": "Pearson sets 10 to 12; the reference simulation has the fewest."
+          },
+          "questionKinds": [
+            {
+              "interaction": "spokenAnswer",
+              "recording": true,
+              "preparationSeconds": 0,
+              "responseSeconds": 15,
+              "cites": [
+                {
+                  "document": "FS",
+                  "at": "Repeat Sentence",
+                  "quote": "Speak into the microphone immediately (there is a short tone)."
+                },
+                {
+                  "document": "FS",
+                  "at": "Repeat Sentence, time to answer",
+                  "quote": "15 seconds"
+                }
+              ],
+              "demands": [
+                "kinds-of-question",
+                "spoken-response-recorded",
+                "microphone-tone-and-silence",
+                "recording-plays-once-by-itself"
+              ]
+            }
+          ],
+          "scoring": {
+            "traits": [
+              {
+                "outcome": "CONTENT",
+                "maximum": 3,
+                "decisive": true
+              },
+              {
+                "outcome": "PRONUNCIATION",
+                "maximum": 5
+              },
+              {
+                "outcome": "ORAL_FLUENCY",
+                "maximum": 5
+              }
+            ],
+            "cites": [
+              {
+                "document": "SG",
+                "at": "pp. 16 and 17"
+              },
+              {
+                "document": "SG",
+                "at": "p. 8",
+                "quote": "When the response is scored as 0 for Content or Form, no score points for the response will be given."
+              }
+            ],
+            "demands": [
+              "marker-scored-response",
+              "response-marked-by-a-program",
+              "traits-of-one-response",
+              "decisive-traits"
+            ]
+          },
+          "maximum": {
+            "points": 130,
+            "cites": [
+              {
+                "document": "SG",
+                "at": "pp. 16 and 17"
+              }
+            ],
+            "demands": [],
+            "note": "10 questions of 3, 5, and 5 points."
+          }
+        },
+        {
+          "identifier": "DESCRIBE_IMAGE",
+          "title": "Describe Image",
+          "questions": {
+            "count": 5,
+            "cites": [
+              {
+                "document": "SG",
+                "at": "p. 18"
+              }
+            ],
+            "demands": [],
+            "note": "Pearson sets 5 to 6; the reference simulation has the fewest."
+          },
+          "questionKinds": [
+            {
+              "interaction": "spokenAnswer",
+              "figure": true,
+              "preparationSeconds": 25,
+              "responseSeconds": 40,
+              "cites": [
+                {
+                  "document": "ST",
+                  "at": "p. 15",
+                  "quote": "You will have 25 seconds to study the image and 40 seconds to speak."
+                }
+              ],
+              "demands": [
+                "kinds-of-question",
+                "spoken-response-recorded",
+                "microphone-tone-and-silence"
+              ]
+            }
+          ],
+          "scoring": {
+            "traits": [
+              {
+                "outcome": "CONTENT",
+                "maximum": 6,
+                "decisive": true
+              },
+              {
+                "outcome": "PRONUNCIATION",
+                "maximum": 5
+              },
+              {
+                "outcome": "ORAL_FLUENCY",
+                "maximum": 5
+              }
+            ],
+            "cites": [
+              {
+                "document": "SG",
+                "at": "pp. 18 to 20"
+              },
+              {
+                "document": "SG",
+                "at": "p. 8",
+                "quote": "When the response is scored as 0 for Content or Form, no score points for the response will be given."
+              }
+            ],
+            "demands": [
+              "marker-scored-response",
+              "response-marked-by-a-program",
+              "traits-of-one-response",
+              "decisive-traits"
+            ]
+          },
+          "maximum": {
+            "points": 80,
+            "cites": [
+              {
+                "document": "SG",
+                "at": "pp. 18 to 20"
+              }
+            ],
+            "demands": [],
+            "note": "5 questions of 6, 5, and 5 points."
+          }
+        },
+        {
+          "identifier": "RETELL_LECTURE",
+          "title": "Retell Lecture",
+          "questions": {
+            "count": 2,
+            "cites": [
+              {
+                "document": "SG",
+                "at": "p. 21"
+              }
+            ],
+            "demands": [],
+            "note": "Pearson sets 2 to 3; the reference simulation has the fewest."
+          },
+          "questionKinds": [
+            {
+              "interaction": "spokenAnswer",
+              "recording": true,
+              "silentSeconds": 3,
+              "preparationSeconds": 10,
+              "responseSeconds": 40,
+              "cites": [
+                {
+                  "document": "FS",
+                  "at": "Retell Lecture",
+                  "quote": "You have 3 seconds before you listen to the recording"
+                },
+                {
+                  "document": "FS",
+                  "at": "Retell Lecture",
+                  "quote": "After the audio finishes, you have 10 seconds to prepare."
+                },
+                {
+                  "document": "ST",
+                  "at": "p. 25",
+                  "quote": "You will have 40 seconds to give the response."
+                }
+              ],
+              "demands": [
+                "kinds-of-question",
+                "spoken-response-recorded",
+                "microphone-tone-and-silence",
+                "recording-plays-once-by-itself",
+                "reading-time-before-recording"
+              ]
+            }
+          ],
+          "scoring": {
+            "traits": [
+              {
+                "outcome": "CONTENT",
+                "maximum": 6,
+                "decisive": true
+              },
+              {
+                "outcome": "PRONUNCIATION",
+                "maximum": 5
+              },
+              {
+                "outcome": "ORAL_FLUENCY",
+                "maximum": 5
+              }
+            ],
+            "cites": [
+              {
+                "document": "SG",
+                "at": "pp. 21 to 24"
+              },
+              {
+                "document": "SG",
+                "at": "p. 8",
+                "quote": "When the response is scored as 0 for Content or Form, no score points for the response will be given."
+              }
+            ],
+            "demands": [
+              "marker-scored-response",
+              "response-marked-by-a-program",
+              "traits-of-one-response",
+              "decisive-traits"
+            ]
+          },
+          "maximum": {
+            "points": 32,
+            "cites": [
+              {
+                "document": "SG",
+                "at": "pp. 21 to 24"
+              }
+            ],
+            "demands": [],
+            "note": "2 questions of 6, 5, and 5 points."
+          }
+        },
+        {
+          "identifier": "SHORT_QUESTION",
+          "title": "Answer Short Question",
+          "questions": {
+            "count": 5,
+            "cites": [
+              {
+                "document": "SG",
+                "at": "p. 24"
+              }
+            ],
+            "demands": [],
+            "note": "Pearson sets 5 to 6; the reference simulation has the fewest."
+          },
+          "questionKinds": [
+            {
+              "interaction": "spokenAnswer",
+              "recording": true,
+              "preparationSeconds": 0,
+              "responseSeconds": 10,
+              "cites": [
+                {
+                  "document": "FS",
+                  "at": "Answer Short Question",
+                  "quote": "After listening to a question, answer with a single word or a few words."
+                },
+                {
+                  "document": "FS",
+                  "at": "Answer Short Question",
+                  "quote": "If you wait for more than three seconds, the recording will stop"
+                }
+              ],
+              "demands": [
+                "kinds-of-question",
+                "spoken-response-recorded",
+                "microphone-tone-and-silence",
+                "recording-plays-once-by-itself"
+              ],
+              "note": "The recording ends after 10 seconds, the time to answer that FS states, and at no silence."
+            }
+          ],
+          "scoring": {
+            "traits": [
+              {
+                "outcome": "VOCABULARY",
+                "maximum": 1
+              }
+            ],
+            "cites": [
+              {
+                "document": "SG",
+                "at": "p. 24",
+                "quote": "1 Appropriate word choice in response"
+              }
+            ],
+            "demands": [
+              "marker-scored-response",
+              "response-marked-by-a-program"
+            ]
+          }
+        },
+        {
+          "identifier": "GROUP_DISCUSSION",
+          "title": "Summarize Group Discussion",
+          "questions": {
+            "count": 2,
+            "cites": [
+              {
+                "document": "SG",
+                "at": "p. 25"
+              }
+            ],
+            "demands": [],
+            "note": "Pearson sets 2 to 3; the reference simulation has the fewest."
+          },
+          "questionKinds": [
+            {
+              "interaction": "spokenAnswer",
+              "recording": true,
+              "preparationSeconds": 10,
+              "responseSeconds": 120,
+              "cites": [
+                {
+                  "document": "FS",
+                  "at": "Summarize Group Discussion",
+                  "quote": "Listen to a discussion between 3 people, then summarize the discussion in your own words."
+                },
+                {
+                  "document": "NQ",
+                  "at": "p. 3",
+                  "quote": "You will have 10 seconds to prepare and 2 minutes to give"
+                }
+              ],
+              "demands": [
+                "kinds-of-question",
+                "spoken-response-recorded",
+                "microphone-tone-and-silence",
+                "recording-plays-once-by-itself"
+              ]
+            }
+          ],
+          "scoring": {
+            "traits": [
+              {
+                "outcome": "CONTENT",
+                "maximum": 6,
+                "decisive": true
+              },
+              {
+                "outcome": "PRONUNCIATION",
+                "maximum": 5
+              },
+              {
+                "outcome": "ORAL_FLUENCY",
+                "maximum": 5
+              }
+            ],
+            "cites": [
+              {
+                "document": "SG",
+                "at": "pp. 25 to 28"
+              },
+              {
+                "document": "SG",
+                "at": "p. 8",
+                "quote": "When the response is scored as 0 for Content or Form, no score points for the response will be given."
+              }
+            ],
+            "demands": [
+              "marker-scored-response",
+              "response-marked-by-a-program",
+              "traits-of-one-response",
+              "decisive-traits"
+            ]
+          },
+          "maximum": {
+            "points": 32,
+            "cites": [
+              {
+                "document": "SG",
+                "at": "pp. 25 to 28"
+              }
+            ],
+            "demands": [],
+            "note": "2 questions of 6, 5, and 5 points."
+          }
+        },
+        {
+          "identifier": "SITUATION",
+          "title": "Respond to a Situation",
+          "questions": {
+            "count": 2,
+            "cites": [
+              {
+                "document": "SG",
+                "at": "p. 29"
+              }
+            ],
+            "demands": [],
+            "note": "Pearson sets 2 to 3; the reference simulation has the fewest."
+          },
+          "questionKinds": [
+            {
+              "interaction": "spokenAnswer",
+              "material": "situationToAnswer",
+              "recording": true,
+              "preparationSeconds": 10,
+              "responseSeconds": 40,
+              "cites": [
+                {
+                  "document": "FS",
+                  "at": "Respond to a Situation",
+                  "quote": "Listen to and read a description of a situation. Then answer a question about it with an extended response."
+                },
+                {
+                  "document": "FS",
+                  "at": "Respond to a Situation",
+                  "quote": "You will have 10 seconds to think about your response."
+                },
+                {
+                  "document": "UP",
+                  "at": "Respond to a Situation, time to answer",
+                  "quote": "40 seconds"
+                }
+              ],
+              "demands": [
+                "kinds-of-question",
+                "spoken-response-recorded",
+                "microphone-tone-and-silence",
+                "recording-plays-once-by-itself"
+              ]
+            }
+          ],
+          "scoring": {
+            "traits": [
+              {
+                "outcome": "CONTENT",
+                "maximum": 6,
+                "decisive": true
+              },
+              {
+                "outcome": "PRONUNCIATION",
+                "maximum": 5
+              },
+              {
+                "outcome": "ORAL_FLUENCY",
+                "maximum": 5
+              }
+            ],
+            "cites": [
+              {
+                "document": "SG",
+                "at": "pp. 29 to 31"
+              },
+              {
+                "document": "SG",
+                "at": "p. 8",
+                "quote": "When the response is scored as 0 for Content or Form, no score points for the response will be given."
+              }
+            ],
+            "demands": [
+              "marker-scored-response",
+              "response-marked-by-a-program",
+              "traits-of-one-response",
+              "decisive-traits"
+            ]
+          },
+          "maximum": {
+            "points": 32,
+            "cites": [
+              {
+                "document": "SG",
+                "at": "pp. 29 to 31"
+              }
+            ],
+            "demands": [],
+            "note": "2 questions of 6, 5, and 5 points."
+          }
+        },
+        {
+          "identifier": "SUMMARIZE_TEXT",
+          "title": "Summarize Written Text",
+          "questions": {
+            "count": 2,
+            "cites": [
+              {
+                "document": "SG",
+                "at": "p. 32"
+              }
+            ],
+            "demands": []
+          },
+          "questionTimeLimit": {
+            "seconds": 600,
+            "cites": [
+              {
+                "document": "FS",
+                "at": "Summarize Written Text, time to answer",
+                "quote": "10 minutes"
+              }
+            ],
+            "demands": ["time-limit-per-question"]
+          },
+          "questionKinds": [
+            {
+              "interaction": "extendedText",
+              "counter": "words",
+              "clipboard": "interaction",
+              "cites": [
+                {
+                  "document": "FS",
+                  "at": "Summarize Written Text",
+                  "quote": "After reading the text, write a one-sentence summary of the passage."
+                },
+                {
+                  "document": "WT",
+                  "at": "p. 4",
+                  "quote": "Your response must be between 5 and 75 words so check the word count using the ‘Total Word Count’ counter below the response box."
+                }
+              ],
+              "demands": [
+                "kinds-of-question",
+                "word-count-shown",
+                "writing-box-keeps-text-in"
+              ]
+            }
+          ],
+          "sharing": [
+            {
+              "questions": [1, 1],
+              "shares": "passage",
+              "length": 285,
+              "text": "en",
+              "cites": [
+                {
+                  "document": "FS",
+                  "at": "Prompt length",
+                  "quote": "Text up to 300 words"
+                }
+              ],
+              "demands": []
+            }
+          ],
+          "scoring": {
+            "traits": [
+              {
+                "outcome": "CONTENT",
+                "maximum": 4,
+                "decisive": true
+              },
+              {
+                "outcome": "FORM",
+                "maximum": 1,
+                "decisive": true
+              },
+              {
+                "outcome": "GRAMMAR",
+                "maximum": 2
+              },
+              {
+                "outcome": "VOCABULARY",
+                "maximum": 2
+              }
+            ],
+            "cites": [
+              {
+                "document": "SG",
+                "at": "pp. 32 and 33"
+              },
+              {
+                "document": "SG",
+                "at": "p. 8",
+                "quote": "When the response is scored as 0 for Content or Form, no score points for the response will be given."
+              }
+            ],
+            "demands": [
+              "marker-scored-response",
+              "response-marked-by-a-program",
+              "traits-of-one-response",
+              "decisive-traits"
+            ]
+          },
+          "maximum": {
+            "points": 18,
+            "cites": [
+              {
+                "document": "SG",
+                "at": "pp. 32 and 33"
+              }
+            ],
+            "demands": [],
+            "note": "2 questions of 4, 1, 2, and 2 points."
+          }
+        },
+        {
+          "identifier": "ESSAY",
+          "title": "Write Essay",
+          "questions": {
+            "count": 1,
+            "cites": [
+              {
+                "document": "SG",
+                "at": "p. 34"
+              }
+            ],
+            "demands": []
+          },
+          "questionTimeLimit": {
+            "seconds": 1200,
+            "cites": [
+              {
+                "document": "WT",
+                "at": "p. 15",
+                "quote": "You will have 20 minutes to plan, write and revise an essay about the topic below."
+              }
+            ],
+            "demands": ["time-limit-per-question"]
+          },
+          "questionKinds": [
+            {
+              "interaction": "extendedText",
+              "material": "question",
+              "counter": "words",
+              "clipboard": "interaction",
+              "cites": [
+                {
+                  "document": "FS",
+                  "at": "Write Essay",
+                  "quote": "Write a 200–300 word essay on a given topic."
+                },
+                {
+                  "document": "FS",
+                  "at": "Write Essay",
+                  "quote": "The word count at the bottom of the screen counts the number of words you write"
+                }
+              ],
+              "demands": [
+                "kinds-of-question",
+                "word-count-shown",
+                "writing-box-keeps-text-in"
+              ]
+            }
+          ],
+          "scoring": {
+            "traits": [
+              {
+                "outcome": "CONTENT",
+                "maximum": 6,
+                "decisive": true
+              },
+              {
+                "outcome": "FORM",
+                "maximum": 2,
+                "decisive": true
+              },
+              {
+                "outcome": "DEVELOPMENT",
+                "maximum": 6
+              },
+              {
+                "outcome": "GRAMMAR",
+                "maximum": 2
+              },
+              {
+                "outcome": "LINGUISTIC_RANGE",
+                "maximum": 6
+              },
+              {
+                "outcome": "VOCABULARY_RANGE",
+                "maximum": 2
+              },
+              {
+                "outcome": "SPELLING",
+                "maximum": 2
+              }
+            ],
+            "cites": [
+              {
+                "document": "SG",
+                "at": "pp. 34 to 39"
+              },
+              {
+                "document": "SG",
+                "at": "p. 8",
+                "quote": "When the response is scored as 0 for Content or Form, no score points for the response will be given."
+              }
+            ],
+            "demands": [
+              "marker-scored-response",
+              "response-marked-by-a-program",
+              "traits-of-one-response",
+              "decisive-traits"
+            ]
+          },
+          "maximum": {
+            "points": 26,
+            "cites": [
+              {
+                "document": "SG",
+                "at": "pp. 34 to 39"
+              }
+            ],
+            "demands": [],
+            "note": "1 question of 6, 2, 6, 2, 6, 2, and 2 points."
+          }
+        }
+      ]
+    },
+    {
+      "identifier": "reading",
+      "title": "Reading",
+      "timeLimit": {
+        "seconds": 1380,
+        "cites": [
+          {
+            "document": "SG",
+            "at": "p. 40",
+            "quote": "Part 2 Reading (approx. 23–30 minutes)"
+          },
+          {
+            "document": "FR",
+            "at": "Duration",
+            "quote": "23–30 minutes"
+          }
+        ],
+        "demands": ["time-limit-of-a-part", "remaining-time-shown"],
+        "note": "The shortest that Pearson states for the part, whose questions are the fewest it sets."
+      },
+      "navigation": {
+        "mode": "linear",
+        "cites": [
+          {
+            "document": "HB",
+            "at": "p. 12",
+            "quote": "You cannot go back to previous questions to amend your answers."
+          }
+        ],
+        "demands": ["no-return-to-previous-question", "no-return-to-ended-part"]
+      },
+      "sections": [
+        {
+          "identifier": "DROPDOWN",
+          "title": "Fill in the Blanks (Dropdown)",
+          "questions": {
+            "count": 5,
+            "cites": [
+              {
+                "document": "SG",
+                "at": "p. 40"
+              }
+            ],
+            "demands": [],
+            "note": "Pearson sets 5 to 6; the reference simulation has the fewest."
+          },
+          "questionKinds": [
+            {
+              "interaction": "dropDowns",
+              "choices": 4,
+              "answers": 5,
+              "cites": [
+                {
+                  "document": "FR",
+                  "at": "Fill in the Blanks (Dropdown)",
+                  "quote": "Choose the correct words from the drop-down menu to fill in the gaps."
+                },
+                {
+                  "document": "RT",
+                  "at": "p. 4"
+                }
+              ],
+              "demands": ["kinds-of-question"],
+              "note": "RT p. 4 pictures a list of 4 words. The number of blanks is not published; the reference simulation's text has 5."
+            }
+          ],
+          "scoring": {
+            "correct": 1,
+            "incorrect": 0,
+            "unanswered": 0,
+            "cites": [
+              {
+                "document": "SG",
+                "at": "p. 40",
+                "quote": "1 Each correctly completed blank"
+              }
+            ],
+            "demands": ["points-for-each-right-part"]
+          }
+        },
+        {
+          "identifier": "READING_SEVERAL",
+          "title": "Multiple Choice, Multiple Answers",
+          "questions": {
+            "count": 2,
+            "cites": [
+              {
+                "document": "SG",
+                "at": "p. 40"
+              }
+            ],
+            "demands": [],
+            "note": "Pearson sets 2 to 3; the reference simulation has the fewest."
+          },
+          "questionKinds": [
+            {
+              "interaction": "multipleChoice",
+              "choices": 5,
+              "answers": 2,
+              "cites": [
+                {
+                  "document": "RT",
+                  "at": "p. 7",
+                  "quote": "Remember that more than one option is correct in this type of multiple choice question."
+                },
+                {
+                  "document": "RT",
+                  "at": "p. 6"
+                }
+              ],
+              "demands": ["kinds-of-question"],
+              "note": "RT p. 6 pictures 5 options. How many are right is not published; 2 are here."
+            }
+          ],
+          "sharing": [
+            {
+              "questions": [1, 1],
+              "shares": "passage",
+              "length": 335,
+              "text": "en",
+              "cites": [
+                {
+                  "document": "FR",
+                  "at": "Prompt length",
+                  "quote": "Text up to 350 words"
+                }
+              ],
+              "demands": []
+            }
+          ],
+          "scoring": {
+            "correct": 1,
+            "incorrect": -1,
+            "unanswered": 0,
+            "cites": [
+              {
+                "document": "SG",
+                "at": "p. 40",
+                "quote": "- 1 Each incorrect response"
+              }
+            ],
+            "demands": ["points-for-each-right-part"]
+          }
+        },
+        {
+          "identifier": "REORDER",
+          "title": "Reorder Paragraph",
+          "questions": {
+            "count": 2,
+            "cites": [
+              {
+                "document": "SG",
+                "at": "p. 40"
+              }
+            ],
+            "demands": [],
+            "note": "Pearson sets 2 to 3; the reference simulation has the fewest."
+          },
+          "questionKinds": [
+            {
+              "interaction": "order",
+              "choices": 5,
+              "answers": 4,
+              "cites": [
+                {
+                  "document": "RT",
+                  "at": "p. 9",
+                  "quote": "The text boxes in the left panel have been placed in a random order."
+                },
+                {
+                  "document": "RT",
+                  "at": "p. 9"
+                }
+              ],
+              "demands": ["kinds-of-question"],
+              "note": "RT p. 9 pictures 5 text boxes, which hold 4 pairs of neighbours."
+            }
+          ],
+          "scoring": {
+            "correct": 1,
+            "incorrect": 0,
+            "unanswered": 0,
+            "cites": [
+              {
+                "document": "SG",
+                "at": "p. 40",
+                "quote": "1 Each pair of correct adjacent textboxes"
+              }
+            ],
+            "demands": ["points-for-each-right-part"]
+          }
+        },
+        {
+          "identifier": "WORD_BANK",
+          "title": "Fill in the Blanks (Drag and Drop)",
+          "questions": {
+            "count": 4,
+            "cites": [
+              {
+                "document": "SG",
+                "at": "p. 40"
+              }
+            ],
+            "demands": [],
+            "note": "Pearson sets 4 to 5; the reference simulation has the fewest."
+          },
+          "questionKinds": [
+            {
+              "interaction": "wordBank",
+              "choices": 8,
+              "answers": 5,
+              "cites": [
+                {
+                  "document": "FR",
+                  "at": "Fill in the Blanks (Drag and Drop)",
+                  "quote": "There are more words than gaps so you will not use all the words provided."
+                },
+                {
+                  "document": "RT",
+                  "at": "p. 12"
+                }
+              ],
+              "demands": ["kinds-of-question"],
+              "note": "RT p. 12 pictures 8 words. The number of blanks is not published; the reference simulation's text has 5."
+            }
+          ],
+          "scoring": {
+            "correct": 1,
+            "incorrect": 0,
+            "unanswered": 0,
+            "cites": [
+              {
+                "document": "SG",
+                "at": "p. 40",
+                "quote": "1 Each correctly completed blank"
+              }
+            ],
+            "demands": ["points-for-each-right-part"]
+          }
+        },
+        {
+          "identifier": "READING_ONE",
+          "title": "Multiple Choice, Single Answer",
+          "questions": {
+            "count": 2,
+            "cites": [
+              {
+                "document": "SG",
+                "at": "p. 40"
+              }
+            ],
+            "demands": [],
+            "note": "Pearson sets 2 to 3; the reference simulation has the fewest."
+          },
+          "questionKinds": [
+            {
+              "interaction": "choice",
+              "choices": 5,
+              "cites": [
+                {
+                  "document": "FR",
+                  "at": "Multiple Choice, Single Answer",
+                  "quote": "There are several possible response options but only one is correct."
+                },
+                {
+                  "document": "RT",
+                  "at": "p. 15"
+                }
+              ],
+              "demands": ["kinds-of-question"],
+              "note": "RT p. 15 pictures 5 options."
+            }
+          ],
+          "sharing": [
+            {
+              "questions": [1, 1],
+              "shares": "passage",
+              "length": 95,
+              "text": "en",
+              "cites": [
+                {
+                  "document": "FR",
+                  "at": "Prompt length",
+                  "quote": "Text up to 110 words"
+                }
+              ],
+              "demands": []
+            }
+          ],
+          "scoring": {
+            "correct": 1,
+            "incorrect": 0,
+            "unanswered": 0,
+            "cites": [
+              {
+                "document": "SG",
+                "at": "p. 7",
+                "quote": "If responses are correct, 1 score point will be given, but if they are incorrect, no points are awarded."
+              }
+            ],
+            "demands": []
+          }
+        }
+      ]
+    },
+    {
+      "identifier": "listening",
+      "title": "Listening",
+      "timeLimit": {
+        "seconds": 1860,
+        "cites": [
+          {
+            "document": "SG",
+            "at": "p. 41",
+            "quote": "Part 3 Listening (approx. 31-39 minutes)"
+          },
+          {
+            "document": "FL",
+            "at": "Duration",
+            "quote": "31–39 minutes"
+          }
+        ],
+        "demands": ["time-limit-of-a-part"],
+        "note": "The shortest that Pearson states for the part, whose questions are the fewest it sets."
+      },
+      "navigation": {
+        "mode": "linear",
+        "cites": [
+          {
+            "document": "HB",
+            "at": "p. 12",
+            "quote": "You cannot go back to previous questions to amend your answers."
+          }
+        ],
+        "demands": ["no-return-to-previous-question", "no-return-to-ended-part"]
+      },
+      "sections": [
+        {
+          "identifier": "SUMMARIZE_SPOKEN",
+          "title": "Summarize Spoken Text",
+          "questions": {
+            "count": 1,
+            "cites": [
+              {
+                "document": "SG",
+                "at": "p. 41"
+              }
+            ],
+            "demands": []
+          },
+          "questionTimeLimit": {
+            "seconds": 600,
+            "cites": [
+              {
+                "document": "FL",
+                "at": "Summarize Spoken Text",
+                "quote": "You have 10 minutes to listen and write your summary."
+              }
+            ],
+            "demands": ["time-limit-per-question"]
+          },
+          "questionKinds": [
+            {
+              "interaction": "extendedText",
+              "counter": "words",
+              "clipboard": "interaction",
+              "recording": true,
+              "cites": [
+                {
+                  "document": "FL",
+                  "at": "Summarize Spoken Text",
+                  "quote": "After listening to a recording, write a 50–70 word summary."
+                },
+                {
+                  "document": "FL",
+                  "at": "Summarize Spoken Text",
+                  "quote": "The Word Count at the bottom of the screen counts the number of words you write."
+                }
+              ],
+              "demands": [
+                "kinds-of-question",
+                "recording-plays-once-by-itself",
+                "word-count-shown",
+                "writing-box-keeps-text-in"
+              ]
+            }
+          ],
+          "scoring": {
+            "traits": [
+              {
+                "outcome": "CONTENT",
+                "maximum": 4,
+                "decisive": true
+              },
+              {
+                "outcome": "FORM",
+                "maximum": 2,
+                "decisive": true
+              },
+              {
+                "outcome": "GRAMMAR",
+                "maximum": 2
+              },
+              {
+                "outcome": "VOCABULARY",
+                "maximum": 2
+              },
+              {
+                "outcome": "SPELLING",
+                "maximum": 2
+              }
+            ],
+            "cites": [
+              {
+                "document": "SG",
+                "at": "pp. 41 to 43"
+              },
+              {
+                "document": "SG",
+                "at": "p. 8",
+                "quote": "When the response is scored as 0 for Content or Form, no score points for the response will be given."
+              }
+            ],
+            "demands": [
+              "marker-scored-response",
+              "response-marked-by-a-program",
+              "traits-of-one-response",
+              "decisive-traits"
+            ]
+          },
+          "maximum": {
+            "points": 12,
+            "cites": [
+              {
+                "document": "SG",
+                "at": "pp. 41 to 43"
+              }
+            ],
+            "demands": [],
+            "note": "1 question of 4, 2, 2, 2, and 2 points."
+          }
+        },
+        {
+          "identifier": "LISTENING_SEVERAL",
+          "title": "Multiple Choice, Multiple Answers",
+          "questions": {
+            "count": 2,
+            "cites": [
+              {
+                "document": "SG",
+                "at": "p. 44"
+              }
+            ],
+            "demands": [],
+            "note": "Pearson sets 2 to 3; the reference simulation has the fewest."
+          },
+          "questionKinds": [
+            {
+              "interaction": "multipleChoice",
+              "choices": 5,
+              "answers": 2,
+              "recording": true,
+              "silentSeconds": 7,
+              "cites": [
+                {
+                  "document": "LT",
+                  "at": "p. 11",
+                  "quote": "In the 7 seconds before the recording begins, read the question and get ready to take notes to help you answer."
+                },
+                {
+                  "document": "LT",
+                  "at": "p. 11"
+                }
+              ],
+              "demands": [
+                "kinds-of-question",
+                "recording-plays-once-by-itself",
+                "reading-time-before-recording"
+              ],
+              "note": "LT p. 11 pictures 5 options. How many are right is not published; 2 are here."
+            }
+          ],
+          "scoring": {
+            "correct": 1,
+            "incorrect": -1,
+            "unanswered": 0,
+            "cites": [
+              {
+                "document": "SG",
+                "at": "p. 44",
+                "quote": "- 1 Each incorrect response"
+              }
+            ],
+            "demands": ["points-for-each-right-part"]
+          }
+        },
+        {
+          "identifier": "TYPED_BLANKS",
+          "title": "Fill in the Blanks (Type In)",
+          "questions": {
+            "count": 2,
+            "cites": [
+              {
+                "document": "SG",
+                "at": "p. 44"
+              }
+            ],
+            "demands": [],
+            "note": "Pearson sets 2 to 3; the reference simulation has the fewest."
+          },
+          "questionKinds": [
+            {
+              "interaction": "typedWords",
+              "answers": 5,
+              "recording": true,
+              "silentSeconds": 7,
+              "cites": [
+                {
+                  "document": "LT",
+                  "at": "p. 14",
+                  "quote": "You will hear a recording. Type the missing words in each blank."
+                },
+                {
+                  "document": "LT",
+                  "at": "p. 14",
+                  "quote": "In the 7 seconds before the recording begins, you only have time to skim the text."
+                }
+              ],
+              "demands": [
+                "kinds-of-question",
+                "recording-plays-once-by-itself",
+                "reading-time-before-recording"
+              ],
+              "note": "LT pp. 14 and 15 picture texts of 4 to 6 blanks; the reference simulation's has 5."
+            }
+          ],
+          "scoring": {
+            "correct": 1,
+            "incorrect": 0,
+            "unanswered": 0,
+            "cites": [
+              {
+                "document": "SG",
+                "at": "p. 44",
+                "quote": "1 Each correct word spelled correctly"
+              }
+            ],
+            "demands": ["points-for-each-right-part"]
+          }
+        },
+        {
+          "identifier": "CORRECT_SUMMARY",
+          "title": "Highlight Correct Summary",
+          "questions": {
+            "count": 2,
+            "cites": [
+              {
+                "document": "SG",
+                "at": "p. 44"
+              }
+            ],
+            "demands": [],
+            "note": "Pearson sets 2 to 3; the reference simulation has the fewest."
+          },
+          "questionKinds": [
+            {
+              "interaction": "choice",
+              "choices": 4,
+              "recording": true,
+              "cites": [
+                {
+                  "document": "FL",
+                  "at": "Highlight Correct Summary",
+                  "quote": "After listening to a recording, select the paragraph that best summarizes the recording."
+                },
+                {
+                  "document": "LT",
+                  "at": "p. 17"
+                }
+              ],
+              "demands": [
+                "kinds-of-question",
+                "recording-plays-once-by-itself"
+              ],
+              "note": "LT p. 17 pictures 4 paragraphs."
+            }
+          ],
+          "scoring": {
+            "correct": 1,
+            "incorrect": 0,
+            "unanswered": 0,
+            "cites": [
+              {
+                "document": "SG",
+                "at": "p. 44"
+              }
+            ],
+            "demands": []
+          }
+        },
+        {
+          "identifier": "LISTENING_ONE",
+          "title": "Multiple Choice, Single Answer",
+          "questions": {
+            "count": 2,
+            "cites": [
+              {
+                "document": "SG",
+                "at": "p. 44"
+              }
+            ],
+            "demands": [],
+            "note": "Pearson sets 2 to 3; the reference simulation has the fewest."
+          },
+          "questionKinds": [
+            {
+              "interaction": "choice",
+              "choices": 4,
+              "recording": true,
+              "silentSeconds": 5,
+              "cites": [
+                {
+                  "document": "LT",
+                  "at": "p. 20",
+                  "quote": "In the 5 seconds before the recording begins, quickly read the question and answer options to make sure you understand the topic."
+                },
+                {
+                  "document": "LT",
+                  "at": "p. 20"
+                }
+              ],
+              "demands": [
+                "kinds-of-question",
+                "recording-plays-once-by-itself",
+                "reading-time-before-recording"
+              ],
+              "note": "LT p. 20 pictures 4 options."
+            }
+          ],
+          "scoring": {
+            "correct": 1,
+            "incorrect": 0,
+            "unanswered": 0,
+            "cites": [
+              {
+                "document": "SG",
+                "at": "p. 44"
+              }
+            ],
+            "demands": []
+          }
+        },
+        {
+          "identifier": "MISSING_WORD",
+          "title": "Select Missing Word",
+          "questions": {
+            "count": 1,
+            "cites": [
+              {
+                "document": "SG",
+                "at": "p. 44"
+              }
+            ],
+            "demands": [],
+            "note": "Pearson sets 1 to 2; the reference simulation has the fewest."
+          },
+          "questionKinds": [
+            {
+              "interaction": "choice",
+              "choices": 5,
+              "recording": true,
+              "cites": [
+                {
+                  "document": "FL",
+                  "at": "Select Missing Word",
+                  "quote": "there are three to five response options but only ONE option is correct"
+                },
+                {
+                  "document": "FL",
+                  "at": "Select Missing Word",
+                  "quote": "the last word or group of words in the recording has been replaced by a beep sound"
+                }
+              ],
+              "demands": [
+                "kinds-of-question",
+                "recording-plays-once-by-itself"
+              ],
+              "note": "LT p. 22 pictures 5 options."
+            }
+          ],
+          "scoring": {
+            "correct": 1,
+            "incorrect": 0,
+            "unanswered": 0,
+            "cites": [
+              {
+                "document": "SG",
+                "at": "p. 44"
+              }
+            ],
+            "demands": []
+          }
+        },
+        {
+          "identifier": "WRONG_WORDS",
+          "title": "Highlight Incorrect Words",
+          "questions": {
+            "count": 2,
+            "cites": [
+              {
+                "document": "SG",
+                "at": "p. 44"
+              }
+            ],
+            "demands": [],
+            "note": "Pearson sets 2 to 3; the reference simulation has the fewest."
+          },
+          "questionKinds": [
+            {
+              "interaction": "wrongWords",
+              "answers": 5,
+              "recording": true,
+              "silentSeconds": 10,
+              "cites": [
+                {
+                  "document": "FL",
+                  "at": "Highlight Incorrect Words",
+                  "quote": "While listening to the recording, identify the words in the transcript that differ from what is said."
+                },
+                {
+                  "document": "FL",
+                  "at": "Highlight Incorrect Words",
+                  "quote": "In the 10 seconds before the recording begins, you cannot read word-for-word, but you can skim the transcription."
+                },
+                {
+                  "document": "LT",
+                  "at": "p. 26",
+                  "quote": "Highlight 5-6 incorrect words only."
+                }
+              ],
+              "demands": [
+                "kinds-of-question",
+                "recording-plays-once-by-itself",
+                "reading-time-before-recording"
+              ]
+            }
+          ],
+          "scoring": {
+            "correct": 1,
+            "incorrect": -1,
+            "unanswered": 0,
+            "cites": [
+              {
+                "document": "SG",
+                "at": "p. 44",
+                "quote": "- 1 Each incorrect word"
+              }
+            ],
+            "demands": ["points-for-each-right-part"]
+          }
+        },
+        {
+          "identifier": "DICTATION",
+          "title": "Write from Dictation",
+          "questions": {
+            "count": 3,
+            "cites": [
+              {
+                "document": "SG",
+                "at": "p. 44"
+              }
+            ],
+            "demands": [],
+            "note": "Pearson sets 3 to 4; the reference simulation has the fewest."
+          },
+          "questionKinds": [
+            {
+              "interaction": "dictation",
+              "answers": 8,
+              "counter": "words",
+              "clipboard": "interaction",
+              "recording": true,
+              "cites": [
+                {
+                  "document": "LT",
+                  "at": "p. 27",
+                  "quote": "You will hear the sentence only once."
+                },
+                {
+                  "document": "LT",
+                  "at": "p. 28",
+                  "quote": "Aim for 8-11 words."
+                }
+              ],
+              "demands": [
+                "kinds-of-question",
+                "recording-plays-once-by-itself"
+              ],
+              "note": "The reference simulation's sentence has 8 words, each counted wherever it stands in the answer, since SG counts words and says nothing of their order."
+            }
+          ],
+          "scoring": {
+            "correct": 1,
+            "incorrect": 0,
+            "unanswered": 0,
+            "cites": [
+              {
+                "document": "SG",
+                "at": "p. 44",
+                "quote": "1 Each correct word spelled correctly"
+              }
+            ],
+            "demands": ["points-for-each-right-part"]
+          }
+        }
+      ]
+    }
+  ]
+}

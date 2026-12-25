@@ -1,0 +1,77 @@
+{
+  "title": "Ending a test before its minimum time of 2 minutes has passed is rejected, and ending it after is accepted",
+  "features": ["T-2"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.1 QTI Tests, T-2 Assessment Time Limits"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.40.1 \"min-time\" Characteristic Description",
+      "quote": "This is the minimum duration, in seconds, allocated to the test."
+    }
+  ],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "submit"
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:00Z",
+      "input": {
+        "type": "endTest"
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "state": "interacting",
+          "position": {
+            "testPart": "P1",
+            "item": "I1"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:02:10Z",
+      "input": {
+        "type": "endTest"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "position": null
+        }
+      }
+    }
+  ]
+}

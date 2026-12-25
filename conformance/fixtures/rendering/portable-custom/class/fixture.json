@@ -1,0 +1,40 @@
+{
+  "title": "The classes of a portable custom interaction are on an element around the one its module is given, where the module's code and styles select them",
+  "features": ["Q-16"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.4 QTI 3.0 Interactions, Q-16 Portable Custom Interaction (PCI)"
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "3.8.2.1 Interaction Authoring",
+      "quote": "\"hmh-tap-border-rounded\" can be applied to the interaction to add a rounded border to the entire interaction"
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "3.8.2.2 PCI Module Development",
+      "quote": "'.hmh-tap-border-rounded [data-uid=\"${uid}\"] .border {      ',"
+    }
+  ],
+  "interpretations": ["INT-074"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "actions": [
+    {
+      "type": "type",
+      "interaction": "RESPONSE",
+      "text": "10"
+    }
+  ],
+  "expect": {
+    "responses": {
+      "RESPONSE": {
+        "base": {
+          "integer": 2
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,29 @@
+/* Its parts share one line of any width that holds their labels and digits. */
+.provatia-date-time-parts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--provatia-semantic-space-gap-small);
+  max-width: var(--provatia-semantic-size-column);
+}
+
+.provatia-date-time-part > .provatia-field-control {
+  min-width: 0;
+  padding-inline: var(--provatia-semantic-space-gap-small);
+  field-sizing: content;
+  text-align: center;
+}
+
+.provatia-date-time-part {
+  display: flex;
+  flex: 2 1 0;
+  flex-direction: column;
+  gap: var(--provatia-semantic-space-gap-small);
+  min-width: min-content;
+  overflow-wrap: break-word;
+}
+
+/* The year has twice the digits of the others. */
+.provatia-date-time-part:nth-child(3) {
+  flex-grow: 3;
+}

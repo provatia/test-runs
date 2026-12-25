@@ -1,0 +1,167 @@
+{
+  "title": "Reading's first module closes 21 minutes after the test starts, its second 9 minutes after it starts, and Build a Sentence 6 minutes after Writing starts, each going on, and no question of an ended module opens again",
+  "subject": {
+    "test": "../package/test.xml"
+  },
+  "session": {
+    "at": "2027-04-10T09:00:00+07:00",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2027-04-10T09:00:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:20:59+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "READING1-11"
+        }
+      },
+      "expect": {
+        "test": {
+          "remaining": {
+            "reading-router": 1
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:21:01+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "READING1-12"
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "position": {
+            "testPart": "reading-lower",
+            "item": "READING2L-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:21:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:21:10+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "READING1-01"
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "position": {
+            "testPart": "reading-lower",
+            "item": "READING2L-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:29:59+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "READING2L-11"
+        }
+      },
+      "expect": {
+        "test": {
+          "remaining": {
+            "reading-lower": 1
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:30:01+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "READING2L-12"
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "position": {
+            "testPart": "listening-router",
+            "item": "LISTENING1-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:30:05+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2027-04-10T09:30:06+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "writing",
+            "item": "BUILD-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:30:10+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:36:05+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "remaining": {
+            "BUILD": 1
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:36:07+07:00",
+      "input": {
+        "type": "begin"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "writing",
+            "item": "EMAIL-01"
+          },
+          "remaining": {
+            "EMAIL": 419
+          }
+        }
+      }
+    }
+  ]
+}

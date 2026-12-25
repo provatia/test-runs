@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="adaptive-planets" title="Adaptive planets">
+  <qti-outcome-declaration identifier="THETA" cardinality="single" base-type="float" external-scored="externalMachine"/>
+  <qti-test-part identifier="P1" navigation-mode="linear" submission-mode="individual">
+    <qti-assessment-section identifier="S1" title="Planets" visible="true">
+      <qti-adaptive-selection>
+        <qti-adaptive-engine-ref identifier="engine" href="http://127.0.0.1:7310/"/>
+        <qti-adaptive-settings-ref identifier="settings" href="cat/S1.json"/>
+      </qti-adaptive-selection>
+      <qti-assessment-item-ref identifier="A1" href="items/nearest.xml"/>
+      <qti-assessment-item-ref identifier="A2" href="items/ringed.xml"/>
+      <qti-assessment-item-ref identifier="A3" href="items/largest.xml"/>
+    </qti-assessment-section>
+  </qti-test-part>
+</qti-assessment-test>

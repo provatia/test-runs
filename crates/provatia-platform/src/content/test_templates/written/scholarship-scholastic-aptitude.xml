@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="scholarship-scholastic-aptitude" title="Selection for a scholarship: verbal, quantitative, problem solving">
+  <qti-outcome-declaration identifier="VERBAL" view="candidate" interpretation="Penalaran Verbal, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-maximum="23"/>
+  <qti-outcome-declaration identifier="KUANTITATIF" view="candidate" interpretation="Penalaran Kuantitatif, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-maximum="25"/>
+  <qti-outcome-declaration identifier="MASALAH" view="candidate" interpretation="Pemecahan Masalah, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-maximum="12"/>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="60"/>
+  <qti-test-part identifier="verbal" title="Penalaran Verbal" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits min-time="60" max-time="1800"/>
+    <qti-assessment-section identifier="VERBAL" title="Penalaran Verbal" visible="true">
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-test-part identifier="petunjuk-kuantitatif" title="Petunjuk Penalaran Kuantitatif" navigation-mode="linear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits min-time="60"/>
+    <qti-assessment-section identifier="PETUNJUK_KUANTITATIF" title="Petunjuk Penalaran Kuantitatif" visible="true">
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-test-part identifier="kuantitatif" title="Penalaran Kuantitatif" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits min-time="60" max-time="2400"/>
+    <qti-assessment-section identifier="KUANTITATIF" title="Penalaran Kuantitatif" visible="true">
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-test-part identifier="petunjuk-masalah" title="Petunjuk Pemecahan Masalah" navigation-mode="linear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits min-time="60"/>
+    <qti-assessment-section identifier="PETUNJUK_MASALAH" title="Petunjuk Pemecahan Masalah" visible="true">
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-test-part identifier="masalah" title="Pemecahan Masalah" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits min-time="60" max-time="1200"/>
+    <qti-assessment-section identifier="MASALAH" title="Pemecahan Masalah" visible="true">
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-outcome-processing>
+    <qti-set-outcome-value identifier="VERBAL">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="VERBAL"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="KUANTITATIF">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="KUANTITATIF"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="MASALAH">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="MASALAH"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="SCORE">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="VERBAL"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="KUANTITATIF"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="MASALAH"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+  </qti-outcome-processing>
+</qti-assessment-test>

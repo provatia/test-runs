@@ -1,0 +1,28 @@
+{
+  "title": "A paragraph with the role heading and aria-level 3 is a heading of level 3 in the accessibility tree",
+  "features": ["A-2a", "A-2b", "I-8"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.5 QTI 3.0 Accessibility, A-2b ARIA Full",
+      "quote": "Support for all the ARIA 1.0, 1.1 and 1.2 features for all content that could be delivered to candidates, proctors, scorers, and tutors."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.13.3 Support for WAI-ARIA",
+      "quote": "In QTI the ARIA characteristics are used on the following classes"
+    }
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "role": "heading",
+        "name": "Orbits of the inner planets",
+        "level": 3
+      }
+    ]
+  }
+}

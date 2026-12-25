@@ -1,0 +1,426 @@
+{
+  "programme": "TBS LPDP",
+  "owners": [
+    {
+      "name": "Lembaga Pengelola Dana Pendidikan",
+      "hosts": ["lpdp.kemenkeu.go.id", "ebeasiswa-lpdp.kemenkeu.go.id"]
+    }
+  ],
+  "documents": {
+    "G26": {
+      "title": "Buku Panduan Seleksi Bakat Skolastik (SBS) Beasiswa LPDP Tahap 1 Tahun 2026",
+      "address": "https://ebeasiswa-lpdp.kemenkeu.go.id/Dokumen/ManajemenBerkas/08c7df4f-1ffb-4ec5-b40c-9cc6c172280f/2026042715592508c7df4f-1ffb-4ec5-b40c-9cc6c172280fb83e7d87eb0d48d2a4b255b73c705ba2_.pdf",
+      "read": "2026-12-25"
+    },
+    "KU": {
+      "title": "Kebijakan Umum",
+      "address": "https://lpdp.kemenkeu.go.id/beasiswa/kebijakan-umum/",
+      "read": "2026-12-25"
+    }
+  },
+  "edition": {
+    "edition": "The Tes Bakat Skolastik of Beasiswa LPDP Tahap 1 Tahun 2026, held from 4 to 7 May 2026",
+    "cites": [
+      {
+        "document": "G26",
+        "at": "p. 4",
+        "quote": "Ujian SBS diselenggarakan pada tanggal 4 – 7 Mei 2026"
+      },
+      {
+        "document": "KU",
+        "at": "table of the stages of Tahap 2",
+        "quote": "29 September – 4 Oktober 2026"
+      }
+    ],
+    "demands": [],
+    "note": "Tahap 2 was held from 29 September to 4 October 2026. Its guide stands in the account of each applicant, so whether it differs is not known."
+  },
+  "total": {
+    "rule": "sum",
+    "maximum": 60,
+    "placeholder": "The result that LPDP shows lists a score for each subtest and none for the whole test; the reference simulation sums the subtests' points into SCORE, which staff read.",
+    "demands": []
+  },
+  "reported": [
+    {
+      "score": "The score of each subtest",
+      "read": [
+        {
+          "outcome": "VERBAL",
+          "label": "Penalaran Verbal, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "KUANTITATIF",
+          "label": "Penalaran Kuantitatif, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "MASALAH",
+          "label": "Pemecahan Masalah, perkiraan simulasi (simulation estimate)"
+        }
+      ],
+      "cites": [
+        {
+          "document": "G26",
+          "at": "p. 21, item 3",
+          "quote": "Halaman ini menampilkan nilai hasil SBS."
+        },
+        {
+          "document": "G26",
+          "at": "p. 21, picture below item 3",
+          "quote": "Skor Subtes"
+        }
+      ],
+      "demands": [],
+      "note": "Open: the picture is of a result of 13 April 2022, with 15 for each of the three subtests, and of what greatest score it does not say."
+    },
+    {
+      "score": "Whether the candidate passes the selection",
+      "leftOut": "LPDP announces it days after the test, and publishes neither the least score nor the rule.",
+      "cites": [
+        {
+          "document": "KU",
+          "at": "table of the stages of Tahap 2",
+          "quote": "Pengumuman Hasil Seleksi Bakat Skolastik"
+        }
+      ],
+      "demands": []
+    }
+  ],
+  "unreported": [
+    {
+      "outcomes": ["SCORE"],
+      "reason": "The result gives no score for the whole test; staff read the sum of the points."
+    }
+  ],
+  "parts": [
+    {
+      "identifier": "verbal",
+      "title": "Penalaran Verbal",
+      "timeLimit": {
+        "seconds": 1800,
+        "cites": [
+          {
+            "document": "G26",
+            "at": "p. 2",
+            "quote": "Penalaran Verbal, terdiri dari 23 soal dan dikerjakan dalam waktu 30 menit"
+          }
+        ],
+        "demands": ["time-limit-of-a-part"]
+      },
+      "minimumTime": {
+        "seconds": 60,
+        "placeholder": "LPDP says that each subtest has a least time, and of none how long it is. In a picture of 2024 in its guide, p. 16, the instructions of its try-out give 5 minutes; the reference simulation takes one, so that a run of it stays short.",
+        "demands": ["minimum-time-of-a-part"]
+      },
+      "sections": [
+        {
+          "identifier": "VERBAL",
+          "title": "Penalaran Verbal",
+          "questions": {
+            "count": 23,
+            "cites": [
+              {
+                "document": "G26",
+                "at": "p. 2",
+                "quote": "Penalaran Verbal, terdiri dari 23 soal dan dikerjakan dalam waktu 30 menit"
+              }
+            ],
+            "demands": []
+          },
+          "questionKinds": [
+            {
+              "interaction": "choice",
+              "choices": 5,
+              "placeholder": "LPDP does not publish the number of options of a question. The question in the picture of its present screens, p. 17 of the guide, has five, and the instructions of its try-out, p. 16, say that its questions do not show the real ones.",
+              "demands": ["kinds-of-question"]
+            }
+          ],
+          "scoring": {
+            "correct": 1,
+            "incorrect": 0,
+            "unanswered": 0,
+            "placeholder": "LPDP publishes neither the points of an answer nor whether a wrong one costs any.",
+            "demands": []
+          },
+          "maximum": {
+            "points": 23,
+            "placeholder": "The 23 questions of the subtest at 1 point each, since LPDP does not publish the greatest score.",
+            "demands": ["part-score"]
+          }
+        }
+      ]
+    },
+    {
+      "identifier": "petunjuk-kuantitatif",
+      "title": "Petunjuk Penalaran Kuantitatif",
+      "minimumTime": {
+        "seconds": 60,
+        "cites": [
+          {
+            "document": "G26",
+            "at": "p. 20, item 5",
+            "quote": "Untuk memulai subtes berikutnya terdapat waktu tunggu untuk membaca petunjuk pengerjaan subtes tersebut."
+          },
+          {
+            "document": "G26",
+            "at": "p. 20, picture below item 5",
+            "quote": "Mulai [59]"
+          },
+          {
+            "document": "G26",
+            "at": "p. 16, picture",
+            "quote": "durasi waktu jeda antar tes selama 1 menit"
+          }
+        ],
+        "demands": ["instructions-before-the-next-part"],
+        "note": "The text gives no length. The picture on p. 20 counts down from a minute, and the instructions on p. 16 are of the try-out."
+      },
+      "navigation": {
+        "mode": "linear",
+        "cites": [
+          {
+            "document": "G26",
+            "at": "p. 20, item 5",
+            "quote": "Klik tombol mulai untuk memulai subtes selanjutnya."
+          }
+        ],
+        "demands": []
+      },
+      "sections": [
+        {
+          "identifier": "PETUNJUK_KUANTITATIF",
+          "title": "Petunjuk Penalaran Kuantitatif",
+          "questions": {
+            "count": 1,
+            "cites": [
+              {
+                "document": "G26",
+                "at": "p. 20, item 5",
+                "quote": "waktu tunggu untuk membaca petunjuk pengerjaan subtes tersebut"
+              }
+            ],
+            "demands": [],
+            "note": "One page of instructions, which asks nothing."
+          },
+          "questionKinds": [
+            {
+              "interaction": "instructions",
+              "cites": [
+                {
+                  "document": "G26",
+                  "at": "p. 20, item 5",
+                  "quote": "waktu tunggu untuk membaca petunjuk pengerjaan subtes tersebut"
+                }
+              ],
+              "demands": ["instructions-before-the-next-part"]
+            }
+          ],
+          "scoring": {
+            "counted": false,
+            "cites": [
+              {
+                "document": "G26",
+                "at": "p. 2",
+                "quote": "terdiri dari 3 subtes yaitu"
+              }
+            ],
+            "demands": []
+          }
+        }
+      ]
+    },
+    {
+      "identifier": "kuantitatif",
+      "title": "Penalaran Kuantitatif",
+      "timeLimit": {
+        "seconds": 2400,
+        "cites": [
+          {
+            "document": "G26",
+            "at": "p. 2",
+            "quote": "Penalaran Kuantitatif, terdiri dari 25 soal dan dikerjakan dalam 40 menit"
+          }
+        ],
+        "demands": ["time-limit-of-a-part"]
+      },
+      "minimumTime": {
+        "seconds": 60,
+        "placeholder": "LPDP says that each subtest has a least time, and of none how long it is. In a picture of 2024 in its guide, p. 16, the instructions of its try-out give 5 minutes; the reference simulation takes one, so that a run of it stays short.",
+        "demands": ["minimum-time-of-a-part"]
+      },
+      "sections": [
+        {
+          "identifier": "KUANTITATIF",
+          "title": "Penalaran Kuantitatif",
+          "questions": {
+            "count": 25,
+            "cites": [
+              {
+                "document": "G26",
+                "at": "p. 2",
+                "quote": "Penalaran Kuantitatif, terdiri dari 25 soal dan dikerjakan dalam 40 menit"
+              }
+            ],
+            "demands": []
+          },
+          "questionKinds": [
+            {
+              "interaction": "choice",
+              "choices": 5,
+              "placeholder": "LPDP does not publish the number of options of a question. The question in the picture of its present screens, p. 17 of the guide, has five, and the instructions of its try-out, p. 16, say that its questions do not show the real ones.",
+              "demands": ["kinds-of-question"]
+            }
+          ],
+          "scoring": {
+            "correct": 1,
+            "incorrect": 0,
+            "unanswered": 0,
+            "placeholder": "LPDP publishes neither the points of an answer nor whether a wrong one costs any.",
+            "demands": []
+          },
+          "maximum": {
+            "points": 25,
+            "placeholder": "The 25 questions of the subtest at 1 point each, since LPDP does not publish the greatest score.",
+            "demands": ["part-score"]
+          }
+        }
+      ]
+    },
+    {
+      "identifier": "petunjuk-masalah",
+      "title": "Petunjuk Pemecahan Masalah",
+      "minimumTime": {
+        "seconds": 60,
+        "cites": [
+          {
+            "document": "G26",
+            "at": "p. 20, item 5",
+            "quote": "Untuk memulai subtes berikutnya terdapat waktu tunggu untuk membaca petunjuk pengerjaan subtes tersebut."
+          },
+          {
+            "document": "G26",
+            "at": "p. 20, picture below item 5",
+            "quote": "Mulai [59]"
+          },
+          {
+            "document": "G26",
+            "at": "p. 16, picture",
+            "quote": "durasi waktu jeda antar tes selama 1 menit"
+          }
+        ],
+        "demands": ["instructions-before-the-next-part"],
+        "note": "The text gives no length. The picture on p. 20 counts down from a minute, and the instructions on p. 16 are of the try-out."
+      },
+      "navigation": {
+        "mode": "linear",
+        "cites": [
+          {
+            "document": "G26",
+            "at": "p. 20, item 5",
+            "quote": "Klik tombol mulai untuk memulai subtes selanjutnya."
+          }
+        ],
+        "demands": []
+      },
+      "sections": [
+        {
+          "identifier": "PETUNJUK_MASALAH",
+          "title": "Petunjuk Pemecahan Masalah",
+          "questions": {
+            "count": 1,
+            "cites": [
+              {
+                "document": "G26",
+                "at": "p. 20, item 5",
+                "quote": "waktu tunggu untuk membaca petunjuk pengerjaan subtes tersebut"
+              }
+            ],
+            "demands": [],
+            "note": "One page of instructions, which asks nothing."
+          },
+          "questionKinds": [
+            {
+              "interaction": "instructions",
+              "cites": [
+                {
+                  "document": "G26",
+                  "at": "p. 20, item 5",
+                  "quote": "waktu tunggu untuk membaca petunjuk pengerjaan subtes tersebut"
+                }
+              ],
+              "demands": ["instructions-before-the-next-part"]
+            }
+          ],
+          "scoring": {
+            "counted": false,
+            "cites": [
+              {
+                "document": "G26",
+                "at": "p. 2",
+                "quote": "terdiri dari 3 subtes yaitu"
+              }
+            ],
+            "demands": []
+          }
+        }
+      ]
+    },
+    {
+      "identifier": "masalah",
+      "title": "Pemecahan Masalah",
+      "timeLimit": {
+        "seconds": 1200,
+        "cites": [
+          {
+            "document": "G26",
+            "at": "p. 2",
+            "quote": "Pemecahan Masalah, terdiri dari 12 soal dan dikerjakan dalam 20 menit"
+          }
+        ],
+        "demands": ["time-limit-of-a-part"]
+      },
+      "minimumTime": {
+        "seconds": 60,
+        "placeholder": "LPDP says that each subtest has a least time, and of none how long it is. In a picture of 2024 in its guide, p. 16, the instructions of its try-out give 5 minutes; the reference simulation takes one, so that a run of it stays short.",
+        "demands": ["minimum-time-of-a-part"]
+      },
+      "sections": [
+        {
+          "identifier": "MASALAH",
+          "title": "Pemecahan Masalah",
+          "questions": {
+            "count": 12,
+            "cites": [
+              {
+                "document": "G26",
+                "at": "p. 2",
+                "quote": "Pemecahan Masalah, terdiri dari 12 soal dan dikerjakan dalam 20 menit"
+              }
+            ],
+            "demands": []
+          },
+          "questionKinds": [
+            {
+              "interaction": "choice",
+              "choices": 5,
+              "placeholder": "LPDP does not publish the number of options of a question. The question in the picture of its present screens, p. 17 of the guide, has five, and the instructions of its try-out, p. 16, say that its questions do not show the real ones.",
+              "demands": ["kinds-of-question"]
+            }
+          ],
+          "scoring": {
+            "correct": 1,
+            "incorrect": 0,
+            "unanswered": 0,
+            "placeholder": "LPDP publishes neither the points of an answer nor whether a wrong one costs any.",
+            "demands": []
+          },
+          "maximum": {
+            "points": 12,
+            "placeholder": "The 12 questions of the subtest at 1 point each, since LPDP does not publish the greatest score.",
+            "demands": ["part-score"]
+          }
+        }
+      ]
+    }
+  ]
+}

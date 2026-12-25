@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="expressions-pattern-match" title="Expressions" adaptive="false" time-dependent="false">
+  <qti-outcome-declaration identifier="WHOLE" cardinality="single" base-type="boolean">
+    <qti-default-value>
+      <qti-value>false</qti-value>
+    </qti-default-value>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="PART" cardinality="single" base-type="boolean">
+    <qti-default-value>
+      <qti-value>true</qti-value>
+    </qti-default-value>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="CASE" cardinality="single" base-type="boolean">
+    <qti-default-value>
+      <qti-value>true</qti-value>
+    </qti-default-value>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="SUBTRACTED" cardinality="single" base-type="boolean">
+    <qti-default-value>
+      <qti-value>true</qti-value>
+    </qti-default-value>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="OUTSIDE_SUBTRACTED" cardinality="single" base-type="boolean">
+    <qti-default-value>
+      <qti-value>false</qti-value>
+    </qti-default-value>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="CATEGORY" cardinality="single" base-type="boolean">
+    <qti-default-value>
+      <qti-value>false</qti-value>
+    </qti-default-value>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="CARET" cardinality="single" base-type="boolean">
+    <qti-default-value>
+      <qti-value>false</qti-value>
+    </qti-default-value>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="FROM_VARIABLE" cardinality="single" base-type="boolean">
+    <qti-default-value>
+      <qti-value>false</qti-value>
+    </qti-default-value>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="EITHER" cardinality="single" base-type="boolean">
+    <qti-default-value>
+      <qti-value>false</qti-value>
+    </qti-default-value>
+  </qti-outcome-declaration>
+  <qti-template-declaration identifier="MASK" cardinality="single" base-type="string">
+    <qti-default-value>
+      <qti-value>\d{2}</qti-value>
+    </qti-default-value>
+  </qti-template-declaration>
+  <qti-response-processing>
+    <qti-set-outcome-value identifier="WHOLE">
+      <qti-pattern-match pattern="M[a-z]+">
+        <qti-base-value base-type="string">Mars</qti-base-value>
+      </qti-pattern-match>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="PART">
+      <qti-pattern-match pattern="M[a-z]+">
+        <qti-base-value base-type="string">Mars Express</qti-base-value>
+      </qti-pattern-match>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="CASE">
+      <qti-pattern-match pattern="M[a-z]+">
+        <qti-base-value base-type="string">mars</qti-base-value>
+      </qti-pattern-match>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="SUBTRACTED">
+      <qti-pattern-match pattern="[a-z-[aeiou]]+">
+        <qti-base-value base-type="string">phobos</qti-base-value>
+      </qti-pattern-match>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="OUTSIDE_SUBTRACTED">
+      <qti-pattern-match pattern="[a-z-[aeiou]]+">
+        <qti-base-value base-type="string">rhythm</qti-base-value>
+      </qti-pattern-match>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="CATEGORY">
+      <qti-pattern-match pattern="\p{Lu}\p{Ll}*">
+        <qti-base-value base-type="string">Éris</qti-base-value>
+      </qti-pattern-match>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="CARET">
+      <qti-pattern-match pattern="^a$">
+        <qti-base-value base-type="string">^a$</qti-base-value>
+      </qti-pattern-match>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="FROM_VARIABLE">
+      <qti-pattern-match pattern="{MASK}">
+        <qti-base-value base-type="string">12</qti-base-value>
+      </qti-pattern-match>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="EITHER">
+      <qti-pattern-match pattern="a|ab">
+        <qti-base-value base-type="string">ab</qti-base-value>
+      </qti-pattern-match>
+    </qti-set-outcome-value>
+  </qti-response-processing>
+</qti-assessment-item>

@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="interactions-image-elements" title="Craters" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="HOTSPOT_PICTURE" cardinality="single" base-type="identifier"/>
+  <qti-response-declaration identifier="ORDER_PICTURE" cardinality="ordered" base-type="identifier"/>
+  <qti-response-declaration identifier="ASSOCIATE_PICTURE" cardinality="single" base-type="pair"/>
+  <qti-response-declaration identifier="GAPS_PICTURE" cardinality="multiple" base-type="directedPair"/>
+  <qti-response-declaration identifier="POINT_PICTURE" cardinality="single" base-type="point"/>
+  <qti-response-declaration identifier="POSITION_PICTURE" cardinality="single" base-type="point"/>
+  <qti-response-declaration identifier="DRAWING_PICTURE" cardinality="single" base-type="file"/>
+  <qti-response-declaration identifier="HOTSPOT_OBJECT" cardinality="single" base-type="identifier"/>
+  <qti-response-declaration identifier="ORDER_OBJECT" cardinality="ordered" base-type="identifier"/>
+  <qti-response-declaration identifier="ASSOCIATE_OBJECT" cardinality="single" base-type="pair"/>
+  <qti-response-declaration identifier="GAPS_OBJECT" cardinality="multiple" base-type="directedPair"/>
+  <qti-response-declaration identifier="POINT_OBJECT" cardinality="single" base-type="point"/>
+  <qti-response-declaration identifier="POSITION_OBJECT" cardinality="single" base-type="point"/>
+  <qti-response-declaration identifier="DRAWING_OBJECT" cardinality="single" base-type="file"/>
+  <qti-item-body>
+    <qti-hotspot-interaction response-identifier="HOTSPOT_PICTURE" max-choices="1">
+      <picture><source srcset="map.png" type="image/png"/><img src="map.png" alt="Hotspots" width="300" height="200"/></picture>
+      <qti-hotspot-choice identifier="H1" shape="circle" coords="75,100,40" hotspot-label="Left"/>
+      <qti-hotspot-choice identifier="H2" shape="circle" coords="225,100,40" hotspot-label="Right"/>
+    </qti-hotspot-interaction>
+    <qti-graphic-order-interaction response-identifier="ORDER_PICTURE">
+      <picture><source srcset="map.png" type="image/png"/><img src="map.png" alt="Order" width="300" height="200"/></picture>
+      <qti-hotspot-choice identifier="H1" shape="circle" coords="75,100,40" hotspot-label="Left"/>
+      <qti-hotspot-choice identifier="H2" shape="circle" coords="225,100,40" hotspot-label="Right"/>
+    </qti-graphic-order-interaction>
+    <qti-graphic-associate-interaction response-identifier="ASSOCIATE_PICTURE" max-associations="1">
+      <picture><source srcset="map.png" type="image/png"/><img src="map.png" alt="Pairs" width="300" height="200"/></picture>
+      <qti-associable-hotspot identifier="H1" shape="circle" coords="75,100,40" match-max="1" hotspot-label="Left"/>
+      <qti-associable-hotspot identifier="H2" shape="circle" coords="225,100,40" match-max="1" hotspot-label="Right"/>
+    </qti-graphic-associate-interaction>
+    <qti-graphic-gap-match-interaction response-identifier="GAPS_PICTURE" max-associations="1">
+      <picture><source srcset="map.png" type="image/png"/><img src="map.png" alt="Gaps" width="300" height="200"/></picture>
+      <qti-gap-text identifier="G" match-max="1">Crater</qti-gap-text>
+      <qti-associable-hotspot identifier="H1" shape="circle" coords="75,100,40" match-max="1" hotspot-label="Left"/>
+      <qti-associable-hotspot identifier="H2" shape="circle" coords="225,100,40" match-max="1" hotspot-label="Right"/>
+    </qti-graphic-gap-match-interaction>
+    <qti-select-point-interaction response-identifier="POINT_PICTURE" max-choices="1">
+      <picture><source srcset="map.png" type="image/png"/><img src="map.png" alt="Points" width="300" height="200"/></picture>
+    </qti-select-point-interaction>
+    <qti-position-object-stage>
+      <picture><source srcset="map.png" type="image/png"/><img src="map.png" alt="Stage" width="300" height="200"/></picture>
+      <qti-position-object-interaction response-identifier="POSITION_PICTURE" max-choices="1">
+        <img src="map.png" alt="A copy" width="30" height="20"/>
+      </qti-position-object-interaction>
+    </qti-position-object-stage>
+    <qti-drawing-interaction response-identifier="DRAWING_PICTURE">
+      <picture><source srcset="map.png" type="image/png"/><img src="map.png" alt="Canvas" width="300" height="200"/></picture>
+    </qti-drawing-interaction>
+    <qti-hotspot-interaction response-identifier="HOTSPOT_OBJECT" max-choices="1">
+      <object data="map.png" type="image/png" width="300" height="200">Hotspots</object>
+      <qti-hotspot-choice identifier="H1" shape="circle" coords="75,100,40" hotspot-label="Left"/>
+      <qti-hotspot-choice identifier="H2" shape="circle" coords="225,100,40" hotspot-label="Right"/>
+    </qti-hotspot-interaction>
+    <qti-graphic-order-interaction response-identifier="ORDER_OBJECT">
+      <object data="map.png" type="image/png" width="300" height="200">Order</object>
+      <qti-hotspot-choice identifier="H1" shape="circle" coords="75,100,40" hotspot-label="Left"/>
+      <qti-hotspot-choice identifier="H2" shape="circle" coords="225,100,40" hotspot-label="Right"/>
+    </qti-graphic-order-interaction>
+    <qti-graphic-associate-interaction response-identifier="ASSOCIATE_OBJECT" max-associations="1">
+      <object data="map.png" type="image/png" width="300" height="200">Pairs</object>
+      <qti-associable-hotspot identifier="H1" shape="circle" coords="75,100,40" match-max="1" hotspot-label="Left"/>
+      <qti-associable-hotspot identifier="H2" shape="circle" coords="225,100,40" match-max="1" hotspot-label="Right"/>
+    </qti-graphic-associate-interaction>
+    <qti-graphic-gap-match-interaction response-identifier="GAPS_OBJECT" max-associations="1">
+      <object data="map.png" type="image/png" width="300" height="200">Gaps</object>
+      <qti-gap-text identifier="G" match-max="1">Crater</qti-gap-text>
+      <qti-associable-hotspot identifier="H1" shape="circle" coords="75,100,40" match-max="1" hotspot-label="Left"/>
+      <qti-associable-hotspot identifier="H2" shape="circle" coords="225,100,40" match-max="1" hotspot-label="Right"/>
+    </qti-graphic-gap-match-interaction>
+    <qti-select-point-interaction response-identifier="POINT_OBJECT" max-choices="1">
+      <object data="map.png" type="image/png" width="300" height="200">Points</object>
+    </qti-select-point-interaction>
+    <qti-position-object-stage>
+      <object data="map.png" type="image/png" width="300" height="200">Stage</object>
+      <qti-position-object-interaction response-identifier="POSITION_OBJECT" max-choices="1">
+        <img src="map.png" alt="A copy" width="30" height="20"/>
+      </qti-position-object-interaction>
+    </qti-position-object-stage>
+    <qti-drawing-interaction response-identifier="DRAWING_OBJECT">
+      <object data="map.png" type="image/png" width="300" height="200">Canvas</object>
+    </qti-drawing-interaction>
+  </qti-item-body>
+</qti-assessment-item>

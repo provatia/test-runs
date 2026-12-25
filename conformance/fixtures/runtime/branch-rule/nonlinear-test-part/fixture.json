@@ -1,0 +1,50 @@
+{
+  "title": "A true branch rule on a test part navigated in nonlinear mode, evaluated when the part ends, moves the session to the test part it targets, and the part between is not presented",
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.8.3 Pre-conditions and Branching",
+      "quote": "Pre-conditions and branch rules are only applicable to parts of the test that are navigated in linear mode. In nonlinear mode they are ignored. The overarching test parts are effectively navigated in nonlinear mode and so can therefore have associated pre-conditions and branch rules."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.23 BranchRule Class Description",
+      "quote": "If the expression evaluates to 'true' the test jumps forward to the item, section or part referred to by the target identifier. In the case of an item or section, the target must refer to an item or section in the same test-part that has not yet been presented. For test-parts, the target must refer to another test-part."
+    }
+  ],
+  "scenarios": ["qti/test-processing#Branch rule on a nonlinear test part"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P3",
+            "item": "I3"
+          },
+          "items": {
+            "I2": {
+              "state": "initial"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,71 @@
+{
+  "title": "Template content inside a rubric block follows its template variable, and a feedback block inside a template block is shown where both its outcome and the template variable of the block show it",
+  "features": ["I-3", "I-11"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.122.2 \"show-hide\" Characteristic Description",
+      "quote": "The show-hide and identifier characteristics determine how the visibility of the template content is controlled in the same way as the similarly named show-hide and identifier characteristics of feedback content."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.124.2 \"show-hide\" Characteristic Description",
+      "quote": "The show-hide and identifier characteristics determine how the visibility of the template content is controlled in the same way as the similarly named show-hide and identifier characteristics of feedback content."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.148.2 \"show-hide\" Characteristic Description",
+      "quote": "The show-hide characteristic determines how the visibility of the content is controlled in the same way as in the feedbackBlock/templateBlock."
+    }
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "expect": {
+      "item": {
+        "presented": {
+          "rubric-metric": {
+            "text": "Answer in kilometres."
+          },
+          "rubric-imperial": null,
+          "rubric-sentence": {
+            "text": "Round to 100 km."
+          },
+          "done": null,
+          "to-do": {
+            "text": "How many times the width of the Earth is that?"
+          },
+          "hidden-with-its-block": null
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "item": {
+          "presented": {
+            "done": {
+              "text": "That is 30 times the width of the Earth."
+            },
+            "to-do": null,
+            "hidden-with-its-block": null
+          }
+        }
+      }
+    }
+  ]
+}

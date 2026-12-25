@@ -1,0 +1,64 @@
+{
+  "title": "The time a session waits for a stage of an adaptive section is excluded from the section's time",
+  "features": ["S-2"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.3 AdaptiveSelection Class Description",
+      "quote": "This information is required when a CAT engine is to be used to determine which items are to be supplied next."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.40.2 \"max-time\" Characteristic Description",
+      "quote": "This is the maximum duration, in seconds, allocated to the test."
+    }
+  ],
+  "interpretations": ["INT-006", "INT-024", "INT-036", "INT-043"],
+  "scenarios": ["qti/test-processing#Waiting for an adaptive stage"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "expect": {
+      "test": {
+        "state": "awaitingStage",
+        "remaining": {
+          "S1": 600
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:02:00Z",
+      "input": {
+        "type": "stage",
+        "section": "S1",
+        "items": ["q1"]
+      },
+      "expect": {
+        "test": {
+          "state": "initial",
+          "remaining": {
+            "S1": 600
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:03:00Z",
+      "input": {
+        "type": "begin"
+      },
+      "expect": {
+        "test": {
+          "remaining": {
+            "S1": 540
+          }
+        }
+      }
+    }
+  ]
+}

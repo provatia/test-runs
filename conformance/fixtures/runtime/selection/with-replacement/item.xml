@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="with-replacement-item" title="Double" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
+  <qti-template-declaration identifier="N" cardinality="single" base-type="integer"/>
+  <qti-template-processing>
+    <qti-set-template-value identifier="N">
+      <qti-random-integer min="1" max="20"/>
+    </qti-set-template-value>
+    <qti-set-correct-response identifier="RESPONSE">
+      <qti-product>
+        <qti-variable identifier="N"/>
+        <qti-base-value base-type="integer">2</qti-base-value>
+      </qti-product>
+    </qti-set-correct-response>
+  </qti-template-processing>
+  <qti-item-body>
+    <p>What is twice <qti-printed-variable identifier="N"/>?
+      <qti-text-entry-interaction response-identifier="RESPONSE" expected-length="2"/></p>
+  </qti-item-body>
+  <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/>
+</qti-assessment-item>

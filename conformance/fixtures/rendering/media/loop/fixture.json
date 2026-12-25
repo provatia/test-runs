@@ -1,0 +1,32 @@
+{
+  "title": "A media interaction with loop plays its media again on its own once a play the candidate started ends",
+  "features": ["Q-14"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.4 QTI 3.0 Interactions, Q-14 Media Interaction"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.92.4 \"loop\" Characteristic Description",
+      "quote": "In continuous play mode, once the media object has started to play it should play continuously (subject to max-plays)."
+    }
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "actions": [
+    {
+      "type": "play",
+      "interaction": "RESPONSE"
+    }
+  ],
+  "expect": {
+    "shown": [
+      {
+        "media": "audio",
+        "playing": true
+      }
+    ]
+  }
+}

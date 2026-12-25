@@ -1,0 +1,24 @@
+{
+  "title": "An active captions support shows the caption track of a video without an action of the candidate",
+  "features": ["A-13b", "A-13a"],
+  "sources": [
+    {
+      "document": "AccessForAll PNP 3.0 information model",
+      "section": "4.1.31 \"captions\" Attribute Description",
+      "quote": "This indicates a user's preference that captions be provided automatically when audio-visual material is displayed."
+    }
+  ],
+  "scenarios": ["player/accessibility#Captions on from the start"],
+  "subject": {
+    "item": "item.xml",
+    "pnp": "pnp.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "media": "video",
+        "showing": "en"
+      }
+    ]
+  }
+}

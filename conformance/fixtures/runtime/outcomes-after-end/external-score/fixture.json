@@ -1,0 +1,169 @@
+{
+  "title": "An external score supplied for an item of an ended session whose test SCORE sums the item scores is included in the test SCORE, and the items presented are unchanged",
+  "features": ["T-9", "T-1", "I-2"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.9 Outcome Processing",
+      "quote": "The values of the test's outcome variables are always reset to their defaults prior to carrying out the instructions described by the outcome rules."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "4.5.10 \"external-scored\" Characteristic Description",
+      "quote": "This identifies whether or not the value for this outcome is produced by human or by machine scoring."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.39 TestVariables Class Description",
+      "quote": "Only variables with single cardinality are considered, all NULL values are ignored."
+    }
+  ],
+  "scenarios": ["qti/test-processing#External score after the test"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "submit"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "I2"
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:05:00Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "string": "Evaporation, condensation, and precipitation."
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:05:10Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "I2": {
+              "state": "closed",
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 0
+                  }
+                }
+              },
+              "awaitingExternalScore": [
+                {
+                  "outcome": "SCORE",
+                  "kind": "human"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:05:20Z",
+      "input": {
+        "type": "endTest"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "SCORE": {
+              "base": {
+                "float": 1
+              }
+            }
+          },
+          "presented": ["I1", "I2"]
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T11:00:00Z",
+      "input": {
+        "type": "externalScore",
+        "item": "I2",
+        "outcome": "SCORE",
+        "value": {
+          "base": {
+            "float": 2
+          }
+        }
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "presented": ["I1", "I2"],
+          "variables": {
+            "SCORE": {
+              "base": {
+                "float": 3
+              }
+            }
+          },
+          "items": {
+            "I2": {
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 2
+                  }
+                }
+              },
+              "awaitingExternalScore": []
+            }
+          }
+        }
+      }
+    }
+  ]
+}

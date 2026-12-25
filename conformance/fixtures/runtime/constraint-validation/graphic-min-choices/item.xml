@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="constraint-validation-graphic-min-choices-item" title="Inner planets" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="ROCKY" cardinality="multiple" base-type="identifier"/>
+  <qti-response-declaration identifier="ORDER" cardinality="ordered" base-type="identifier"/>
+  <qti-response-declaration identifier="CRATERS" cardinality="multiple" base-type="point"/>
+  <qti-response-declaration identifier="LANDERS" cardinality="multiple" base-type="point"/>
+  <qti-item-body>
+    <qti-hotspot-interaction response-identifier="ROCKY" min-choices="2" max-choices="4">
+      <qti-prompt>Select at least two planets that have no rings.</qti-prompt>
+      <img src="inner-planets.png" width="300" height="200" alt="Mercury, Venus, Earth, and Mars in a row"/>
+      <qti-hotspot-choice identifier="Mercury" shape="circle" coords="60,100,10"/>
+      <qti-hotspot-choice identifier="Venus" shape="circle" coords="120,100,10"/>
+      <qti-hotspot-choice identifier="Earth" shape="circle" coords="180,100,10"/>
+      <qti-hotspot-choice identifier="Mars" shape="circle" coords="240,100,10"/>
+    </qti-hotspot-interaction>
+    <qti-graphic-order-interaction response-identifier="ORDER" min-choices="2" max-choices="4">
+      <qti-prompt>Order at least two of the planets by their distance from the Sun, nearest first.</qti-prompt>
+      <img src="inner-planets.png" width="300" height="200" alt="Mercury, Venus, Earth, and Mars in a row"/>
+      <qti-hotspot-choice identifier="Mercury" shape="circle" coords="60,100,10"/>
+      <qti-hotspot-choice identifier="Venus" shape="circle" coords="120,100,10"/>
+      <qti-hotspot-choice identifier="Earth" shape="circle" coords="180,100,10"/>
+      <qti-hotspot-choice identifier="Mars" shape="circle" coords="240,100,10"/>
+    </qti-graphic-order-interaction>
+    <qti-select-point-interaction response-identifier="CRATERS" min-choices="2" max-choices="3">
+      <qti-prompt>Mark at least two large craters on the Moon.</qti-prompt>
+      <img src="moon.png" width="200" height="200" alt="The near side of the Moon"/>
+    </qti-select-point-interaction>
+    <qti-position-object-stage>
+      <img src="mars.png" width="200" height="200" alt="A map of Mars"/>
+      <qti-position-object-interaction response-identifier="LANDERS" min-choices="2" max-choices="3">
+        <img src="lander.png" width="10" height="10" alt="A lander"/>
+      </qti-position-object-interaction>
+    </qti-position-object-stage>
+  </qti-item-body>
+</qti-assessment-item>

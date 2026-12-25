@@ -1,0 +1,93 @@
+{
+  "title": "The items of a section, of a section nested in it, and of a section it includes by reference belong to the session in document order",
+  "features": ["S-8", "S-9", "S-0"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.2 QTI Sections, S-8 Nested Sections"
+    },
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.2 QTI Sections, S-9 Section References"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.5 AssessmentSectionRef Class Description",
+      "quote": "That means that, at runtime, the document that contains the reference, with the refered-to section merged in, should behave exactly the same as a document that has all the same sections aggregated in one document."
+    }
+  ],
+  "scenarios": ["qti/test-processing#Nested and referenced sections"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "expect": {
+      "test": {
+        "presented": ["I1", "I2", "I3", "I4"],
+        "moves": {
+          "items": ["I1", "I2", "I3", "I4"]
+        },
+        "items": {
+          "I1": {
+            "state": "initial"
+          },
+          "I2": {
+            "state": "initial"
+          },
+          "I3": {
+            "state": "initial"
+          },
+          "I4": {
+            "state": "initial"
+          }
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "I3"
+        }
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "I3"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "endTest"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "items": {
+            "I1": {
+              "state": "closed"
+            },
+            "I2": {
+              "state": "closed"
+            },
+            "I3": {
+              "state": "closed"
+            },
+            "I4": {
+              "state": "closed"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

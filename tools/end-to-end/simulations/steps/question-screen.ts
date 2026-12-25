@@ -1,0 +1,188 @@
+/**
+ * The runs on the start page and the question screen that the journeys of
+ * several testing programmes share.
+ */
+import { expect, type Page } from "@playwright/test";
+import { checkAnswers } from "@provatia/browser-testing/end-test";
+
+import { endControl, option, place } from "../../steps/simulation.ts";
+import type { Runs } from "./runs.ts";
+
+/**
+ * The run "details before start": the start page shows each of `details` of
+ * its candidate, who then starts.
+ */
+export async function detailsRun(
+  runs: Runs,
+  page: Page,
+  details: readonly string[],
+): Promise<void> {
+  await runs.run("details before start", async () => {
+    const start = page.getByRole("button", { name: "Start" });
+    await expect(start).toBeVisible();
+    for (const detail of details) {
+      await expect(page.getByText(detail).first()).toBeVisible();
+    }
+    await start.click();
+  });
+}
+
+/**
+ * The run "device check": a candidate without a Start hears a sound, and
+ * themself through the browser's fake microphone, which the configuration
+ * grants, and may then start.
+ */
+export async function deviceCheckRun(runs: Runs, page: Page): Promise<void> {
+  await runs.run("device check", async () => {
+    const button = (name: string) =>
+      page.getByRole("button", { name, exact: true });
+    await expect(page.getByRole("button", { name: "Start" })).toHaveCount(0);
+    await button("Play the sound").click();
+    await expect(page.getByText("The sound has ended.")).toBeVisible();
+    await button("Yes, I heard it").click();
+    await button("Record").click();
+    // The 5 seconds recorded, then as long played back.
+    await expect(page.getByText("Your recording has ended.")).toBeVisible({
+      timeout: 15_000,
+    });
+    await button("Yes, I heard it").click();
+  });
+}
+
+/** The run "time left": the time is shown, and runs. */
+export async function timeLeftRun(runs: Runs, page: Page): Promise<void> {
+  await runs.run("time left", async () => {
+    const time = page.getByRole("button", { name: /^Time left: / });
+    const first = await time.getAttribute("aria-label");
+    await expect(time).not.toHaveAttribute("aria-label", first ?? "");
+  });
+}
+
+/** Expects the question shown to offer an option for each letter of `labels`, and no other. */
+export async function expectOptions(page: Page, labels: string): Promise<void> {
+  await expect(page.getByRole("radio")).toHaveCount(labels.length);
+  for (const label of labels) {
+    await expect(option(page, label)).toBeVisible();
+  }
+}
+
+/** Presses, for each statement of the question shown in turn, its column of `columns`. */
+export async function answerStatements(
+  page: Page,
+  columns: readonly string[],
+): Promise<void> {
+  for (const [index, column] of columns.entries()) {
+    const button = page
+      .getByRole("group", { name: `Pernyataan ${String(index + 1)}` })
+      .getByRole("button", { name: column });
+    await button.click();
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+  }
+}
+
+/**
+ * The run "recording plays once": the recording of the question shown, which
+ * starts by itself, offers no second play once it has ended.
+ */
+export async function playsOnceRun(runs: Runs, page: Page): Promise<void> {
+  await runs.run("recording plays once", async () => {
+    await expect(page.getByText(/Plays\s*1\s*\/\s*1/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Play" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+      { timeout: 20_000 },
+    );
+  });
+}
+
+/**
+ * The runs "answered count in view", "list marks answered", and "list shows
+ * chosen option", once question 1 alone is answered, with the option `label`.
+ */
+export async function answeredRuns(
+  runs: Runs,
+  page: Page,
+  label: string,
+): Promise<void> {
+  await runs.run("answered count in view", async () => {
+    await expect(
+      page.getByText(/\banswered\b/).filter({ visible: true }),
+    ).not.toHaveCount(0);
+  });
+  await place(page).click();
+  await runs.run("list marks answered", async () => {
+    await expect(
+      page.getByRole("button", { name: "Question 1, answered" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Question 2, not answered" }),
+    ).toBeVisible();
+  });
+  await runs.run("list shows chosen option", async () => {
+    await expect(
+      page.getByRole("button", {
+        name: new RegExp(`^Question 1, answered\\b.*\\b${label}\\b`),
+      }),
+    ).toBeVisible();
+  });
+  await page.keyboard.press("Escape");
+}
+
+/**
+ * The runs "confirmation before end" and "end waits for every answer", on
+ * the page before the end with `count` questions not answered, from which
+ * the candidate goes back to the questions.
+ */
+export async function beforeEndRuns(
+  runs: Runs,
+  page: Page,
+  count: number,
+): Promise<void> {
+  await checkAnswers(page);
+  await runs.run("confirmation before end", async () => {
+    await expect(
+      page.getByText(`${String(count)} questions not answered`),
+    ).toBeVisible();
+  });
+  await runs.run("end waits for every answer", async () => {
+    await expect(endControl(page)).toHaveCount(0);
+  });
+  await page.getByRole("button", { name: "Back to the questions" }).click();
+}
+
+/**
+ * The run "writing box keeps text in", on the box of the question shown,
+ * which holds "Mars has  two moons": text from the system's clipboard is
+ * refused, a copy leaves the clipboard as it was, and the box's own Paste
+ * and Undo work on what was copied in it.
+ */
+export async function writingBoxRun(runs: Runs, page: Page): Promise<void> {
+  await runs.run("writing box keeps text in", async () => {
+    const box = page.getByRole("textbox");
+    await page
+      .context()
+      .grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.evaluate(() => navigator.clipboard.writeText("Dear Sir"));
+    await box.press("ControlOrMeta+V");
+    await expect(
+      page.getByText("Only text of this answer can be pasted."),
+    ).toBeAttached();
+    await expect(box).toHaveValue("Mars has  two moons");
+    await box.evaluate((field: HTMLTextAreaElement) => {
+      field.setSelectionRange(10, 19);
+    });
+    await box.press("ControlOrMeta+C");
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+      "Dear Sir",
+    );
+    // On a page that scrolls, End scrolls it on macOS and leaves the selection.
+    await box.press("ArrowRight");
+    await page.getByRole("button", { name: "Paste" }).click();
+    await expect(box).toHaveValue("Mars has  two moonstwo moons");
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(box).toHaveValue("Mars has  two moons");
+    for (const name of ["Cut", "Copy", "Redo"]) {
+      await expect(page.getByRole("button", { name })).toBeVisible();
+    }
+  });
+}

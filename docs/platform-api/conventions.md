@@ -1,0 +1,302 @@
+# API conventions
+
+The rules every endpoint of the assessment platform follows, which `specs/platform/api-conventions` and `specs/platform/access` require. They are the kernel's ([API conventions](../kernel-api/conventions.md)) where this page names no difference.
+
+## Paths
+
+Every endpoint is under `/v1`. Outside it, the platform serves its [health checks](../platform.md#health) and the [pages](../platform.md#pages) of the staff interface and the candidate pages; a path under `/v1` of no endpoint answers 404 with the problem code `not_found`:
+
+```sh
+refused 404 not_found "$PROVATIA_PLATFORM_URL/v1/examination"
+```
+
+Paths follow the kernel's rules ([Paths](../kernel-api/conventions.md#paths)):
+
+| Rule | Example |
+|---|---|
+| An act is named by its noun | `POST /v1/staff-members/{staff_member}/deactivation` |
+| A resource is created at its collection | `POST /v1/entry/attempts` starts the entry's attempt |
+| A creation's `201` names in `Location` the path that reads what it created, where there is one | `Location: /v1/candidate-records/<record>` |
+| A path parameter is named for what it holds | `{item_key}`, an item's key within an attempt, in `/v1/attempts/{attempt}/result/items/{item_key}` |
+
+Some paths are the kernel's too, such as `/v1/content`, `/v1/tests/{test}`, and `/v1/attempts/{attempt}/result`. Each names the platform's resource, which holds what the organisation knows of the same thing and not what the kernel keeps: a result names its entry, its candidate's name and reference, and its release, and holds no candidate identifier, PNP document, or delivery of the kernel. A client reads the kernel's from the kernel.
+
+## Secrets
+
+A request names who makes it by a secret. Each is the organisation's identifier, `_`, and 32 random bytes in hexadecimal, a platform credential's after `ppk_`, so that a request names its organisation before any row is read, and the platform stores each only as its SHA-256 digest:
+
+| Secret | Carried as | Taken by | Ends |
+|---|---|---|---|
+| Staff session | The cookie `__Host-provatia-staff-session`, `Secure`, `HttpOnly`, `SameSite=Strict`, `Path=/`, with no `Domain` | The staff endpoints | 1 hour after its last request, 12 hours after the [sign-in](staff.md#sign-in), at [sign-out](staff.md#sign-out), and when its staff member [ends it](staff.md#ones-own-staff-sessions); a [confirmation](staff.md#confirming-who-one-is) and a change of the password give it another secret |
+| Platform credential | A bearer token | The staff endpoints but a staff member's [own](staff.md#ones-own-staff-member), with the scopes it was [issued](platform-credentials.md) | When it is revoked, and at its expiry, if it has one |
+| Sign-in link | A bearer token, the fragment of the link | The [sign-in link's endpoints](staff.md#sign-in-link) | 72 hours after an invitation, 24 after a reset, and once the enrolment is complete |
+| Device cookie | The cookie `__Host-provatia-device`, with the same attributes | The [sign-in](staff.md#sign-in) alone, which counts failures by it; it authorises no request | After 90 days, and at a reset |
+| Entry token | A bearer token | The [candidate endpoints](admission.md) | [12 hours after it is issued](admission.md#entry-tokens), or before |
+
+A request whose secret is missing, unknown, or ended is refused with 401 and `unauthenticated`. The header `WWW-Authenticate`, which RFC 9110, section 15.5.2, asks of every 401, names the secret the endpoint takes: `Bearer realm="platform_credential"`, `sign_in_link`, or `entry_token`, and `Cookie realm="staff_session"` where it takes a staff session alone, and at a [sign-in](staff.md#sign-in). No scheme is registered for a cookie, and a browser opens no dialog for one it does not know:
+
+```sh
+refused 401 unauthenticated "$PROVATIA_PLATFORM_URL/v1/me"
+refused 401 unauthenticated "$PROVATIA_PLATFORM_URL/v1/entry" --header "Authorization: Bearer $link"
+```
+
+## Requests from another origin
+
+A request with a staff session whose method is neither `GET` nor `HEAD` is refused with 403 and `cross_origin_request` unless its `Origin` header is the origin of the platform's public URL, `PROVATIA_PLATFORM_PUBLIC_URL`, so that a page of another site cannot act with a staff member's session:
+
+```sh
+refused 403 cross_origin_request "$PROVATIA_PLATFORM_URL/v1/candidate-records" \
+  --cookie "__Host-provatia-staff-session=$session" --header "Origin: https://elsewhere.example" \
+  --json '{"name": "Budi Santoso", "reference": "2027-0042"}'
+```
+
+The [candidate endpoints](admission.md) answer a page of any origin, since their requests carry an access code or an entry token and no cookie: each answer, a refusal included, carries `Access-Control-Allow-Origin: *`, and a preflight is answered with the methods `GET` and `POST` and the headers `Authorization`, `Content-Type`, and those of [Safe Exam Browser](admission.md#safe-exam-browser). The staff and sign-in endpoints carry no such header, so a browser keeps their answers from a page of another site:
+
+```sh
+curl "${curl_options[@]}" --dump-header - --output /dev/null "$PROVATIA_PLATFORM_URL/v1/entry" \
+  --header "Origin: https://exams.example" --json '{"access_code": "NOT-A-CODE"}' \
+  | grep --ignore-case --quiet '^access-control-allow-origin: \*'
+```
+
+Every answer carries `Content-Security-Policy: default-src 'none'; base-uri 'none'; frame-ancestors 'none'; sandbox`, `X-Content-Type-Options: nosniff`, and `Cache-Control: no-store`, so that a browser that opens its address, such as that of an item's document, runs no script in it, no page shows it in a frame, and a shared computer keeps no copy of it.
+
+Every answer and every page carries `Strict-Transport-Security: max-age=31536000; includeSubDomains`, so that a browser that has reached the platform once over HTTPS sends it nothing over HTTP for a year, where a person on the network would read what a staff member types. Each also carries `Referrer-Policy: same-origin`, so that a browser tells no other site the address a request comes from, which may hold the number of a score report.
+
+## Roles and scopes
+
+A staff member holds one or more roles, and each role gives scopes, each of which grants a set of operations:
+
+| Role | Scopes |
+|---|---|
+| Administrator | Every scope |
+| Author | `content:read`, `content:write` |
+| Invigilator | `candidates:read`, `candidates:write`, `examinations:read`, `examinations:write`, `admission:write`, `invigilation:read`, `invigilation:write` |
+| Coordinator | Those of the invigilator, and `coordination:write`, which [releases a start code](admission.md#start-codes) |
+| Marker | `marks:write` |
+| Results | `examinations:read`, `marks:read`, `results:read`, `results:release` |
+
+The OpenAPI description names the scope of each operation in its security requirements, under `staff_session` and `platform_credential`, such as `"security": [{ "staff_session": ["candidates:write"] }, { "platform_credential": ["candidates:write"] }]` for creating a candidate record, and again in the description of its 403 response. A staff operation that refuses every platform credential, as an administrator's, a staff member's own, and the signature of a [report](invigilation.md#report-of-an-examination) do, names `staff_session` alone. Some operations need more than one scope, or take either of two:
+
+| Operation | Needs | Security requirements |
+|---|---|---|
+| Reading an item a candidate answered, or a file of their response | `results:read` and `content:read` | Both scopes in each |
+| Deleting an examination | `records:delete` for a closed one, `examinations:write` for any other | Each scope as an alternative |
+| Listing or reading the [tests](item-bank.md#the-tests) | `examinations:write` or `content:read`; a refusal names `examinations:write` | Each scope as an alternative |
+| [Withdrawing or reinstating](examinations.md#withdrawal) an entry | `results:release` in a closed examination, `examinations:write` in any other | Each scope as an alternative |
+| Creating or changing an examination | `examinations:write`, and besides `results:release` to set `candidates_may_cancel` or `score_reports` to true, `score_board`, or `results_released` or `solutions_shown` to `at_completion`, the last two but for a [practice examination](results.md#practice-examinations), and `content:read` to state cohort scores or `linking_items` | `examinations:write`; the 403 response names the other two |
+
+A request whose staff session's roles, or whose platform credential's scopes, lack a scope it needs is refused with 403 and `missing_scope`, naming the scope in `detail`. Whatever their roles, a staff member reads and changes [their own staff member](staff.md#ones-own-staff-member); only an administrator's staff session administers [the staff members](staff.md#staff-members) and [the platform credentials](platform-credentials.md), whatever the scopes, and any other request is refused with 403 and `administrator_required`. In an examination with [rooms](examinations.md#rooms), an invigilator or a coordinator who is not an administrator acts on the entries their [assignments](staff.md#assignments) cover alone, and is refused others with 403 and `not_assigned`; they release and read its start code, read its quit password of Safe Exam Browser, and read and sign its report, only with an assignment that covers one of its entries.
+
+## Identifiers
+
+An identifier is a UUIDv7 written as a type prefix, `_`, and 26 characters of Crockford's base32 alphabet in lower case, as the kernel's are:
+
+| Prefix | Identifies |
+|---|---|
+| `org` | An organisation |
+| `stf`, `ses`, `pcr` | A staff member, a staff session, and a platform credential |
+| `cnd`, `grp` | A candidate record, and a group of them |
+| `exm` | An examination |
+| `ent`, `inc` | An entry, and an incident of one |
+| `rsp` | A response to mark |
+| `mrk` | A mark |
+| `cor` | A correction of a score |
+| `aud` | An audit record |
+| `prv` | A preview |
+| `itm`, `tst`, `sec`, `stm` | An item, a test, a section, such as a question set, and a stimulus, which a passage is, of the item bank, the kernel's identifiers of them |
+| `att`, `fil` | An attempt, and a file a candidate uploaded in one, the kernel's identifiers of them |
+
+An identifier in the path with another type's prefix is answered as not found, and one in a body member with `invalid_request`, naming the member. An identifier of another organisation's resource is answered exactly as one that names no resource:
+
+```sh
+refused 404 not_found "$PROVATIA_PLATFORM_URL/v1/examinations/$record" \
+  --cookie "__Host-provatia-staff-session=$session"
+```
+
+## Representation
+
+Bodies are JSON, `application/json`, but for the files the import of a [content package](item-bank.md#importing-a-package) and of [candidate records](candidates.md#importing-candidate-records) takes, and a change is a JSON merge patch, `application/merge-patch+json` (RFC 7396). A time is an RFC 3339 time in UTC, before the year 9999, such as `2027-01-11T08:00:00Z`, in a member named for what happens then, followed by `_at`, such as `closes_at`. A list is answered a page at a time, oldest first, as `data` and, when more follow, `next_cursor`, which the next request passes as `cursor`; `limit` takes from 1 to 100 entries a page, 100 when omitted:
+
+```sh
+first=$(staff "$PROVATIA_PLATFORM_URL/v1/candidate-records?limit=1")
+jq --exit-status '(.data | length) == 1 and (.next_cursor | type) == "string"' <<<"$first" >/dev/null
+staff "$PROVATIA_PLATFORM_URL/v1/candidate-records?limit=1&cursor=$(jq --raw-output '.next_cursor' <<<"$first")" \
+  | jq '.data | length'
+```
+
+```json
+1
+```
+
+A control character, one of Unicode's general category Cc, is refused with 422 and `invalid_request` in a name, a title, a reference, an email address, the path and the description of a picture, and a text that limits a list; a mark's comment may hold tabs and line breaks, and no other:
+
+```sh
+refused 422 invalid_request "$PROVATIA_PLATFORM_URL/v1/candidate-records?starts_with=2027%00" \
+  --cookie "__Host-provatia-staff-session=$session"
+```
+
+A candidate's name and reference, a group's name, a room, and a staff member's email address are held in Unicode Normalization Form C, in which `é` is one code point, and are answered so, whichever way they were sent. A `starts_with` or a `room` that limits a list is read in the same form (`specs/platform/api-conventions` "One spelling of names").
+
+## Changes
+
+A change is made on the resource as it was read, with `ETag` and `If-Match`, as one of the kernel's is ([Changes](../kernel-api/conventions.md#changes)): when a colleague saved first, the change is refused with 412 and `precondition_failed`, and one without `If-Match` with 428 and `precondition_required`. What the platform derives from other resources, such as an entry's `state` or an examination's number of `entries`, changes no tag:
+
+```sh
+change "$PROVATIA_PLATFORM_URL/v1/me" --data '{"locale": null}' > /dev/null
+read=$(tag_of "$PROVATIA_PLATFORM_URL/v1/me")
+change "$PROVATIA_PLATFORM_URL/v1/me" --data '{"locale": "id"}' | jq '{locale}'
+refused 412 precondition_failed "$PROVATIA_PLATFORM_URL/v1/me" --request PATCH \
+  --cookie "__Host-provatia-staff-session=$session" --header "Origin: $PROVATIA_PLATFORM_URL" \
+  --header "Content-Type: application/merge-patch+json" --header "If-Match: $read" --data '{"locale": "en"}'
+change "$PROVATIA_PLATFORM_URL/v1/me" --data '{"locale": null}' > /dev/null
+```
+
+```json
+{ "locale": "id" }
+```
+
+## Idempotency
+
+A request to a staff endpoint that creates a resource or acts on one may carry an `Idempotency-Key` header, as a request to the kernel may ([Idempotency](../kernel-api/conventions.md#idempotency)); the OpenAPI description names it among the parameters of each such operation. The keys of each organisation are kept apart, so one key may serve each. Repeated with the same key and the same request within 24 hours, the request creates nothing and acts on nothing, and is answered with the resource the first request created or acted on, as it now stands, without a secret that request disclosed:
+
+```sh
+first=$(staff "$PROVATIA_PLATFORM_URL/v1/candidate-records" --header "Idempotency-Key: register-0050" \
+  --json '{"name": "Wayan Putra", "reference": "2027-0050"}')
+again=$(staff "$PROVATIA_PLATFORM_URL/v1/candidate-records" --header "Idempotency-Key: register-0050" \
+  --json '{"name": "Wayan Putra", "reference": "2027-0050"}')
+jq --exit-status --argjson again "$again" '.id == $again.id' <<<"$first" >/dev/null
+```
+
+The same key with another request is refused with 422 and `idempotency_key_reused`:
+
+```sh
+refused 422 idempotency_key_reused "$PROVATIA_PLATFORM_URL/v1/candidate-records" \
+  --cookie "__Host-provatia-staff-session=$session" --header "Origin: $PROVATIA_PLATFORM_URL" \
+  --header "Idempotency-Key: register-0050" --json '{"name": "Wayan Putra", "reference": "2027-0051"}'
+```
+
+## Errors
+
+A refusal is a problem document, `application/problem+json` (RFC 9457), whose `code` names the problem and, for a request the platform refuses as invalid, whose `errors` names each `field`, a query parameter by its name or a member of the body by its JSON pointer, and what is wrong with it, or for a file each place in it, as the endpoint's page shows:
+
+```sh
+refused=$(curl "${curl_options[@]}" "$PROVATIA_PLATFORM_URL/v1/examinations" \
+  --cookie "__Host-provatia-staff-session=$session" --header "Origin: $PROVATIA_PLATFORM_URL" \
+  --json "{\"title\": \"Mars\", \"test\": \"$test\", \"test_version\": $test_version,
+    \"opens_at\": \"2027-01-11T10:00:00Z\", \"closes_at\": \"2027-01-11T08:00:00Z\", \"attempt_limit\": 1}")
+jq '{status, code, errors}' <<<"$refused"
+```
+
+```json
+{
+  "status": 422,
+  "code": "invalid_request",
+  "errors": [{ "field": "/closes_at", "detail": "must be later than opens_at" }]
+}
+```
+
+| Status | Code | Means |
+|---|---|---|
+| 400 | `malformed_request` | The body is not JSON of the request's form, or the path or query cannot be read |
+| 401 | `unauthenticated` | The request's secret is missing, unknown, or ended |
+| 401 | `sign_in_failed` | A [sign-in](staff.md#sign-in) is not accepted, whatever was wrong |
+| 403 | `missing_scope` | The staff session's roles, or the platform credential's scopes, lack the operation's scope, named in `detail` |
+| 403 | `reauthentication_failed` | A [change of one's password](staff.md#changing-ones-password), or a [confirmation](staff.md#confirming-who-one-is), whose password or code is wrong, whichever it is |
+| 403 | `confirmation_required` | The operation needs a [confirmation](staff.md#confirming-who-one-is) within the last 10 minutes; nothing is changed, and the request may be repeated after one |
+| 403 | `administrator_required` | The operation is an [administrator's](staff.md#staff-members), and the request is no staff session of a staff member who holds the administrator role |
+| 403 | `not_assigned` | An operation on an entry, or a read of what it holds, in an examination with [rooms](examinations.md#rooms), that no assignment of the staff member covers; a release or read of its start code, or a read or signature of its report, that no assignment covers an entry for; a change, publication, closing, or deletion of the examination, or a removal of its last room, by a staff member assigned to rooms alone; or a read or change of a candidate record each of whose entries is in such an examination and covered by none, or its entry, by its identifier or its group, in any examination |
+| 403 | `staff_member_required` | A signature of a [report](invigilation.md#report-of-an-examination) by a platform credential |
+| 403 | `cross_origin_request` | A staff request that changes something comes from [another origin](#requests-from-another-origin) |
+| 403 | `safe_exam_browser_required` | A candidate request of an examination taken in [Safe Exam Browser](admission.md#safe-exam-browser) carries not the hashes of its keys; for an access code, `configuration` gives where the browser reads the examination's configuration |
+| 403 | `organization_suspended` | Any operation that needs the kernel, while the operator [suspends the organisation](../platform.md#suspending-an-organisation); once they reinstate it, the request may be repeated |
+| 404 | `not_found` | No resource of the organisation, or no endpoint, has the path |
+| 405 | `method_not_allowed` | No endpoint at the path takes the method; `Allow` names those that one takes |
+| 409 | `password_not_set` | An enrolment before the sign-in link set a password |
+| 409 | `enrollment_not_started` | A confirmation before the enrolment |
+| 409 | `email_address_in_use` | Another staff member of the installation has the email address, compared without regard to case |
+| 409 | `last_administrator` | A change of [staff members](staff.md#staff-members) that would leave the organisation without an active administrator |
+| 409 | `staff_member_active` | A [removal of the name](staff.md#removing-a-name) of a staff member who is active |
+| 409 | `former_staff_member` | A change, a reset, or an activation of a staff member whose [name is removed](staff.md#removing-a-name) |
+| 409 | `reference_in_use` | A candidate record whose reference another record of the organisation has |
+| 409 | `group_name_in_use` | A group whose name another group of the organisation has |
+| 409 | `photos_off` | A [photo](candidates.md#photos) stored in an organisation that holds none |
+| 409 | `photo_not_shown` | A [photo](candidates.md#photos) asked for earlier than 24 hours before the opening of the entry's examination, or after its close |
+| 409 | `examination_closed` | A change to a closed examination, or of an end that has passed |
+| 409 | `examination_published` | A [change](examinations.md#changing-an-examination) a published examination does not take, or its deletion or that of one of its entries |
+| 409 | `admission_closed` | A publication after the examination's `closes_at`, or an admission of an entry with no open attempt or a start of an attempt after it or during a close |
+| 409 | `examination_changed` | A publication of a draft that was changed while the kernel was asked for its delivery, a first release while what the candidates read was changed, or a withdrawal or reinstatement of an entry while the examination was closed; repeated, it acts on the examination as changed |
+| 409 | `examination_not_published` | An operation of a published examination on a draft |
+| 409 | `examination_not_closed` | A release, a computation of cohort scores, or a read or a signature of the [report](invigilation.md#report-of-an-examination), before the close |
+| 409 | `result_not_final` | A release that names entries without a final result, each named in `errors`; the `reason` of each entry a release that names none leaves out; and a [computation of cohort scores](results.md#cohort-scores) asked for while attempts await a mark, which `attempts` names |
+| 409 | `cohort_scoring_in_progress` | A computation of cohort scores asked for while one of the examination is at work |
+| 409 | `no_cohort_scores` | A computation of cohort scores asked for an examination that states none |
+| 409 | `results_not_released` | A candidate's read of results not released to them, or review of an attempt before |
+| 409 | `attempt_not_reviewable` | A candidate's review of an attempt of an examination whose candidates read their score alone |
+| 409 | `result_chosen` | A candidate's [choice](results.md#cancelling-a-result) other than the one they made of a result, or a read of the result to choose after it |
+| 409 | `choice_closed` | A candidate's first choice of a result, or a read of the result to choose, after the close, or where no result awaits a choice |
+| 409 | `results_released` | A change of what candidates read after the first release |
+| 409 | `examination_not_open` | An access code entered before the examination opens, at the problem's `opens_at` |
+| 409 | `configuration_not_served` | A download of the configuration of [Safe Exam Browser](examinations.md#safe-exam-browser) of an examination not taken in it, or after the close; or, without `examinations:write`, of a draft, or more than 30 minutes before the opening |
+| 409 | `no_quit_password` | A read of the [quit password](examinations.md#quit-password) of an examination not taken in Safe Exam Browser, or of a published one whose password was sealed under a [lost key](../platform.md#losing-the-key) |
+| 409 | `attempt_limit_reached` | An access code of an entry that has made as many attempts as its examination allows |
+| 409 | `entry_not_waiting` | An admission or a refusal of an entry that is not waiting |
+| 409 | `entry_waiting` | A withdrawal of an entry that is waiting |
+| 409 | `attempt_open` | A withdrawal of an entry whose attempt is open, or such an entry left waiting by an admission of every waiting entry |
+| 409 | `attempt_started` | A change of an entry's additional seconds once an attempt of it has started or is starting, or of an examination's `part_schedule` once an attempt of it has started |
+| 409 | `no_open_attempt` | An intervention in an entry whose attempt is completed, or whose candidate never started one |
+| 409 | `attempt_suspended` | A suspension of an attempt that is suspended |
+| 409 | `attempt_not_suspended` | A resumption of an attempt that is in progress |
+| 409 | `no_time_limit` | Time granted to a unit the test does not have or does not limit |
+| 409 | `timed_unit_ended` | Time granted to a unit whose time is over for the attempt |
+| 409 | `entry_not_admitted` | A start of an attempt, or a candidate session token, for an entry that is not admitted |
+| 409 | `attempt_not_started` | A candidate session token for an admitted entry whose candidate has not started the attempt |
+| 409 | `examination_suspended` | A start of an attempt while every attempt of the examination is suspended |
+| 409 | `examination_settings_refused` | A start of an attempt the kernel refuses for the settings of the examination or of the entry |
+| 409 | `entry_moved` | The access code or the reinstatement of an entry [moved](examinations.md#moving-an-entry) to another examination, whose `examination_title` and `opens_at` the refusal of the code gives |
+| 409 | `entry_withdrawn` | The access code of an entry [withdrawn](examinations.md#withdrawal) |
+| 409 | `entry_exists` | A move into an examination in which the candidate record has an entry |
+| 409 | `start_code_closed` | A [release of a start code](admission.md#start-codes) of an examination that states none, is not published, or is outside the time of its release |
+| 409 | `start_code_not_released` | A read of a start code, or a start of an attempt that needs one, before a coordinator released it |
+| 409 | `no_response_to_mark` | No response of the item awaits the marker |
+| 409 | `response_not_reserved` | A mark of a response not reserved to the marker |
+| 409 | `response_not_settled` | A correction of a score of a response that awaits a mark |
+| 409 | `response_scored` | A mark whose value differs from the score the kernel holds |
+| 409 | `result_cancelled` | The [QTI document](results.md#results-as-qti-documents) of a result its candidate cancelled |
+| 409 | `qti_identifier_in_use` | An assembled test whose QTI identifier another test of the item bank has |
+| 409 | `test_not_assembled` | The assembly, or a revision, of a test that was imported or made from a template |
+| 409 | `test_assembled` | An [exchange of questions](item-bank.md#exchanging-questions) in a test that was assembled, which is revised instead |
+| 409 | `questions_not_exchangeable` | An exchange of questions in a test that uses a file of its package, which its next version would lack, or that is [too large](item-bank.md#exchanging-questions) |
+| 409 | `test_changed` | An exchange of questions in a version of a test that has a later one; read it again |
+| 409 | `not_a_question_set` | A read, or a change, of a section that was imported [as a question set](item-bank.md#question-sets) |
+| 409 | `question_not_editable` | A version of an item [read as a question](item-bank.md#questions) that holds what a question does not |
+| 409 | `content_in_use` | A deletion of content that an examination, a test version, or a delivery references, which `referenced_by` names |
+| 410 | `position_expired` | A read of the [event log](events.md#how-long-events-are-kept) after a position whose next events are deleted; `position` is the one to go on after |
+| 412 | `precondition_failed` | A [change](#changes) of a resource changed since its `ETag` was read; read it again |
+| 413 | `body_too_large` | A body over the [limit](../platform.md#limits) of its endpoint |
+| 415 | `unsupported_media_type` | A body of another media type than the endpoint takes |
+| 422 | `invalid_request` | A member, parameter, or identifier is not valid, as `errors` names |
+| 422 | `too_many_rows` | A file of candidate records of more than 10,000 rows |
+| 422 | `idempotency_key_reused` | An [idempotency key](#idempotency) of another request |
+| 422 | `password_too_common` | A password that is commonly used, or [made of names](../platform.md#passwords-and-two-step-verification) known of the staff member |
+| 422 | `invalid_content` | A content package or an assembled test the kernel refuses, with its reasons |
+| 422 | `content_not_deliverable` | A test version that uses a feature the kernel does not deliver, which `detail` names |
+| 422 | `cat_engine_refused` | A CAT engine or its token endpoint at an address the kernel does not call |
+| 422 | `item_pool_mismatch` | A CAT engine's item pool for an adaptive section that differs from the section's items, which `errors` names |
+| 422 | `too_many_entries` | An addition or a move of entries to a published examination that would then have more than 999,999, or the publication of one with more |
+| 422 | `unknown_access_code` | No entry the candidate may enter has the access code |
+| 422 | `start_code_wrong` | A start of an attempt with a start code of neither the current period nor the one before |
+| 428 | `precondition_required` | A [change](#changes) without `If-Match` |
+| 500 | `internal_error` | A failure of the platform, logged; the request may be repeated |
+| 502 | `cat_engine_failed` | The kernel reached no CAT engine or token endpoint, or one refused its call; the request may be repeated |
+| 503 | `temporarily_unavailable` | The platform cannot serve the request now; it may be repeated after the seconds that the header `Retry-After` gives, as every answer with 503 does |
+| 503 | `kernel_unavailable` | The kernel did not answer, failed, or stayed busy: a read, the start of an attempt, and a request with an idempotency key that it answers with 503 are sent to it again for up to 30 seconds first. The request may be repeated |
+
+A request the kernel refuses for a reason the staff member cannot correct, such as a credential the operator revoked, is answered with 500 and logged.
+
+## OpenAPI description
+
+`GET /v1/openapi.json` serves the OpenAPI 3.1 description without a secret, and [`openapi.json`](openapi.json) holds it as committed. `@provatia/platform-client` holds the TypeScript types generated from it:
+
+```sh
+api "$PROVATIA_PLATFORM_URL/v1/openapi.json" | jq --exit-status '.openapi | startswith("3.1")' >/dev/null
+```

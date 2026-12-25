@@ -1,0 +1,367 @@
+//! The schema of the kernel's databases: which schema versions a kernel
+//! serves, and the check that a migration leaves the previous release
+//! working.
+
+use std::collections::BTreeMap;
+use std::path::Path;
+use std::process::Command;
+
+use provatia_kernel::configuration::DatabaseName;
+use provatia_service_testing::output;
+use sqlx::PgPool;
+
+use crate::support::migrations::{
+    REMOVAL, declares_compatibility, released_changes, statements_not_known_safe,
+};
+use crate::support::{Installation, eu2};
+
+/// The kernel's migrations, by file name, with their text.
+fn migrations() -> BTreeMap<String, String> {
+    let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("migrations");
+    let migrations: BTreeMap<String, String> = std::fs::read_dir(&directory)
+        .expect("the migrations are listed")
+        .map(|entry| entry.expect("a migration is listed").path())
+        .filter(|path| path.extension().is_some_and(|extension| extension == "sql"))
+        .map(|path| {
+            let name = path
+                .file_name()
+                .expect("a migration has a name")
+                .to_string_lossy()
+                .into_owned();
+            let sql = std::fs::read_to_string(&path).expect("the migration is read");
+            (name, sql)
+        })
+        .collect();
+    assert!(
+        !migrations.is_empty(),
+        "no migration in {}",
+        directory.display()
+    );
+    migrations
+}
+
+/// What git, run in `directory` with `arguments`, prints.
+fn git(directory: &Path, arguments: &[&str]) -> String {
+    let printed =
+        output(Command::new("git").args(arguments).current_dir(directory)).expect("git runs");
+    assert!(printed.status.success(), "git {arguments:?} failed");
+    String::from_utf8(printed.stdout).expect("git prints UTF-8")
+}
+
+/// The schema version of the database of `pool`: the number of the last
+/// migration applied to it.
+async fn schema_version(pool: &PgPool) -> i64 {
+    sqlx::query_scalar("SELECT max(version) FROM _sqlx_migrations WHERE success")
+        .fetch_one(pool)
+        .await
+        .expect("the migrations applied are read")
+}
+
+/// Records in the database of `pool` the migration `version` as the
+/// `provatia-kernel migrate` of a later release records one it applied, with
+/// the row by which such a migration declares `oldest_compatible` the oldest
+/// schema version whose kernel may serve the database, if given.
+async fn apply_later_migration(pool: &PgPool, version: i64, oldest_compatible: Option<i64>) {
+    sqlx::query(
+        "INSERT INTO _sqlx_migrations (version, description, success, checksum, execution_time)
+         VALUES ($1, 'later', true, '\\x00', 0)",
+    )
+    .bind(version)
+    .execute(pool)
+    .await
+    .expect("the later migration is recorded");
+    if let Some(oldest) = oldest_compatible {
+        sqlx::query(
+            "INSERT INTO schema_compatibility (version, oldest_compatible_version) VALUES ($1, $2)",
+        )
+        .bind(version)
+        .bind(oldest)
+        .execute(pool)
+        .await
+        .expect("the compatibility is recorded");
+    }
+}
+
+/// kernel/operations#Schema too old
+#[tokio::test]
+async fn a_database_of_an_older_schema_stops_the_kernel_without_a_migration() {
+    let eu2 = eu2();
+    let installation = Installation::with_databases(&[DatabaseName::main(), eu2.clone()]).await;
+    let pool = installation.pool(&eu2);
+    let kernel = schema_version(&pool).await;
+    sqlx::query("DELETE FROM _sqlx_migrations WHERE version = $1")
+        .bind(kernel)
+        .execute(&pool)
+        .await
+        .expect("the last migration is forgotten");
+
+    let refusal = installation.run_refused(&["serve"]);
+
+    let older = kernel - 1;
+    assert!(
+        refusal.contains(&format!(
+            "database eu2: its schema version is {older}, older than this kernel's schema version {kernel}"
+        )),
+        "{refusal}"
+    );
+    assert_eq!(
+        schema_version(&pool).await,
+        older,
+        "no migration is applied"
+    );
+}
+
+/// kernel/operations#Schema newer and not compatible
+#[tokio::test]
+async fn a_later_schema_not_declared_compatible_stops_the_kernel() {
+    let installation = Installation::new().await;
+    let pool = installation.pool(&DatabaseName::main());
+    let kernel = schema_version(&pool).await;
+    let later = kernel + 1;
+    apply_later_migration(&pool, later, Some(later - 1)).await;
+    apply_later_migration(&pool, later + 1, None).await;
+
+    for command in [
+        &["serve"][..],
+        &["tenant", "create", "--name", "Example School"],
+    ] {
+        let refusal = installation.run_refused(command);
+        assert!(
+            refusal.contains(&format!(
+                "database main: its schema version is {}, later than this kernel's schema version {kernel}",
+                later + 1
+            )),
+            "{command:?}: {refusal}"
+        );
+    }
+}
+
+/// A database whose later migrations each declare the kernel's schema
+/// version compatible is served.
+#[tokio::test]
+async fn a_later_schema_declared_compatible_is_served() {
+    let installation = Installation::new().await;
+    let pool = installation.pool(&DatabaseName::main());
+    let kernel = schema_version(&pool).await;
+    apply_later_migration(&pool, kernel + 1, Some(kernel)).await;
+    apply_later_migration(&pool, kernel + 2, Some(kernel - 1)).await;
+
+    let mut kernel_process = installation.spawn(&[]).await;
+    kernel_process.stop().await;
+}
+
+/// A database migrated before one of the kernel's migrations was edited has
+/// the kernel's schema version and another schema, which the checksum of
+/// that migration tells.
+#[tokio::test]
+async fn a_database_migrated_by_a_migration_since_edited_stops_the_kernel() {
+    let installation = Installation::new().await;
+    let pool = installation.pool(&DatabaseName::main());
+    sqlx::query("UPDATE _sqlx_migrations SET checksum = '\\x00' WHERE version = 5")
+        .execute(&pool)
+        .await
+        .expect("the migration's checksum is changed");
+
+    let refusal = installation.run_refused(&["tenant", "list"]);
+
+    assert!(
+        refusal.contains("database main: its migration 5 is not the one this kernel embeds"),
+        "{refusal}"
+    );
+}
+
+/// A migration that declares an earlier schema version compatible only
+/// adds; one that declares none is served by no earlier kernel, and so
+/// changes nothing a running one reads.
+#[test]
+fn every_migration_declaring_compatibility_only_adds() {
+    for (name, sql) in migrations() {
+        if declares_compatibility(&sql) {
+            assert_eq!(
+                statements_not_known_safe(&sql),
+                Vec::<String>::new(),
+                "{name}"
+            );
+        }
+    }
+}
+
+/// From the first release on, the migrations a release shipped never
+/// change, and every later one declares an earlier schema version
+/// compatible, so that instances of two consecutive releases serve one
+/// database.
+#[test]
+fn released_migrations_stay_and_later_ones_declare_compatibility() {
+    let workspace = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let shallow = git(workspace, &["rev-parse", "--is-shallow-repository"]);
+    assert_eq!(
+        shallow.trim(),
+        "false",
+        "the check reads the release tags, which a shallow clone lacks"
+    );
+    // A release is the commit `Release <version>`, tagged `v<version>`
+    // (`docs/releasing.md`), so the history names it in a clone fetched
+    // without tags too. A version starts with a digit, which tells it from
+    // any other subject with the verb.
+    let subjects = git(workspace, &["log", "--format=%s", "--grep=^Release [0-9]"]);
+    let Some(version) = subjects.lines().find_map(|subject| {
+        subject
+            .strip_prefix("Release ")
+            .filter(|version| version.starts_with(|first: char| first.is_ascii_digit()))
+    }) else {
+        // Nothing is released.
+        return;
+    };
+    let tag = &format!("v{version}");
+    assert_eq!(
+        git(workspace, &["tag", "--list", tag]).trim(),
+        tag,
+        "the release {version} is tagged {tag}, which the clone lacks"
+    );
+    let listed = git(
+        workspace,
+        &[
+            "ls-tree",
+            "--name-only",
+            tag,
+            "crates/provatia-kernel/migrations/",
+        ],
+    );
+    let released: BTreeMap<String, String> = listed
+        .lines()
+        .filter(|path| {
+            Path::new(path)
+                .extension()
+                .is_some_and(|extension| extension == "sql")
+        })
+        .map(|path| {
+            let name = path.rsplit('/').next().unwrap_or(path).to_owned();
+            (name, git(workspace, &["show", &format!("{tag}:{path}")]))
+        })
+        .collect();
+    assert_eq!(
+        released_changes(&released, &migrations()),
+        Vec::<String>::new(),
+        "since {tag}"
+    );
+}
+
+#[test]
+fn a_change_that_breaks_the_previous_release_fails_the_check() {
+    for statement in [
+        "ALTER TABLE attempts DROP COLUMN note",
+        "ALTER TABLE attempts RENAME COLUMN note TO remark",
+        "ALTER TABLE attempts ALTER COLUMN note TYPE text",
+        "ALTER TABLE attempts ADD COLUMN note text NOT NULL",
+        "ALTER TABLE attempts ADD CONSTRAINT note_short CHECK (length(note) < 10)",
+        "ALTER TABLE attempts ADD COLUMN note text, ADD COLUMN remark text",
+        "CREATE UNIQUE INDEX attempts_note ON attempts (note)",
+        "CREATE POLICY narrow ON attempts AS RESTRICTIVE USING (false)",
+        "CREATE OR REPLACE FUNCTION provatia_claim_job(claimed_at timestamptz, lease interval) \
+         RETURNS void LANGUAGE sql AS $$ SELECT $$",
+        "REVOKE SELECT ON attempts FROM provatia_tenant",
+        "UPDATE attempts SET note = ''",
+        "DELETE FROM attempts",
+        "TRUNCATE attempts",
+        "ALTER TYPE outcome ADD VALUE 'skipped'",
+        "WITH gone AS (DELETE FROM attempts RETURNING *) SELECT count(*) FROM gone",
+        "MERGE INTO attempts USING notes ON true WHEN MATCHED THEN DELETE",
+        "DO $$ BEGIN DELETE FROM attempts; END $$",
+        "DROP TABLE notes",
+    ] {
+        let sql = format!(
+            "-- Notes: a change.\n\
+             INSERT INTO schema_compatibility (version, oldest_compatible_version) VALUES (16, 15);\n\
+             {statement};\n"
+        );
+        assert_eq!(statements_not_known_safe(&sql), [statement], "{statement}");
+    }
+}
+
+#[test]
+fn what_leaves_the_previous_release_working_passes_the_check() {
+    let sql = "-- Notes: added, with what reads them.\n\
+               INSERT INTO schema_compatibility (version, oldest_compatible_version) VALUES (16, 15);\n\
+               CREATE TABLE notes (attempt_id uuid PRIMARY KEY, note text NOT NULL);\n\
+               CREATE UNIQUE INDEX notes_note ON notes (note);\n\
+               ALTER TABLE notes ENABLE ROW LEVEL SECURITY;\n\
+               ALTER TABLE attempts ADD COLUMN remark text;\n\
+               ALTER TABLE attempts ADD COLUMN reviewed boolean NOT NULL DEFAULT false;\n\
+               CREATE INDEX attempts_remark ON attempts (remark);\n\
+               CREATE POLICY metrics ON notes FOR SELECT TO provatia_metrics USING (true);\n\
+               CREATE FUNCTION provatia_notes() RETURNS bigint LANGUAGE sql\n\
+                   AS $$ SELECT count(*) FROM public.notes; DELETE FROM public.notes $$;\n\
+               CREATE TRIGGER noted BEFORE INSERT ON attempts\n\
+                   FOR EACH ROW EXECUTE FUNCTION provatia_notes();\n\
+               GRANT CREATE ON SCHEMA public TO provatia_metrics;\n\
+               ALTER FUNCTION provatia_notes() OWNER TO provatia_metrics;\n\
+               REVOKE CREATE ON SCHEMA public FROM provatia_metrics;\n\
+               REVOKE ALL ON FUNCTION provatia_notes() FROM PUBLIC;\n\
+               GRANT EXECUTE ON FUNCTION provatia_notes() TO provatia_directory;\n\
+               COMMENT ON TABLE notes IS 'DROP nothing; RENAME nothing';\n";
+    assert_eq!(statements_not_known_safe(sql), Vec::<String>::new());
+}
+
+#[test]
+fn words_in_comments_strings_and_bodies_are_not_read_as_statements() {
+    let sql = "-- Notes: what a dropped column held, kept.\n\
+               /* DROP TABLE attempts; */\n\
+               CREATE TABLE notes (note text CHECK (note <> 'DROP; RENAME'), \"rename\" text);\n\
+               CREATE FUNCTION keep() RETURNS void LANGUAGE sql\n\
+                   AS $body$ DELETE FROM notes; $body$;\n";
+    assert_eq!(statements_not_known_safe(sql), Vec::<String>::new());
+}
+
+#[test]
+fn a_removal_marked_in_its_opening_comment_may_drop_and_rename() {
+    let removal =
+        format!("-- Notes: dropped.\n--\n{REMOVAL}\n\nALTER TABLE attempts DROP COLUMN note;\n");
+    assert_eq!(statements_not_known_safe(&removal), Vec::<String>::new());
+    let marked_later = format!(
+        "-- Notes: dropped.\nCREATE FUNCTION keep() RETURNS void LANGUAGE sql AS $$\n{REMOVAL}\n$$;\n\
+         ALTER TABLE attempts DROP COLUMN note;\n"
+    );
+    assert_eq!(
+        statements_not_known_safe(&marked_later),
+        ["ALTER TABLE attempts DROP COLUMN note"]
+    );
+}
+
+/// The check names a released migration changed or removed, and a later
+/// one that declares no compatibility.
+#[test]
+fn a_released_migration_changed_or_a_later_one_undeclared_is_found() {
+    let released = BTreeMap::from([
+        (
+            "0001_a.sql".to_owned(),
+            "CREATE TABLE a (x int);".to_owned(),
+        ),
+        (
+            "0002_b.sql".to_owned(),
+            "CREATE TABLE b (x int);".to_owned(),
+        ),
+    ]);
+    let current = BTreeMap::from([
+        (
+            "0001_a.sql".to_owned(),
+            "CREATE TABLE a (x int, y int);".to_owned(),
+        ),
+        (
+            "0003_c.sql".to_owned(),
+            "INSERT INTO schema_compatibility (version, oldest_compatible_version) VALUES (3, 2);"
+                .to_owned(),
+        ),
+        (
+            "0004_d.sql".to_owned(),
+            "CREATE TABLE d (x int);".to_owned(),
+        ),
+    ]);
+    assert_eq!(
+        released_changes(&released, &current),
+        [
+            "0001_a.sql changed since its release",
+            "0002_b.sql is gone since its release",
+            "0004_d.sql declares no compatibility",
+        ]
+    );
+}

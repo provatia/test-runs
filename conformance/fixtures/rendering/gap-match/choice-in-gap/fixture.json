@@ -1,0 +1,53 @@
+{
+  "title": "Placing two choices of a gap match interaction in its gaps records a directed pair of each choice and its gap, and shows each choice in its gap",
+  "features": ["Q-6"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.4 QTI 3.0 Interactions, Q-6 Gap Match Interaction"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.4.1.5 Gap Match Interaction",
+      "quote": "The choices represent the source of the pairing and gaps the targets. Each gap can have at most one choice associated with it."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.57 GapMatchInteraction Class Description",
+      "quote": "The candidate must be able to review the content with the gaps filled in context, as indicated by their choices."
+    }
+  ],
+  "scenarios": ["player/rendering#Gap match"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "actions": [
+    {
+      "type": "associate",
+      "interaction": "RESPONSE",
+      "pair": ["G1", "GAP2"]
+    },
+    {
+      "type": "associate",
+      "interaction": "RESPONSE",
+      "pair": ["G2", "GAP1"]
+    }
+  ],
+  "expect": {
+    "responses": {
+      "RESPONSE": {
+        "list": {
+          "directedPair": [
+            ["G1", "GAP2"],
+            ["G2", "GAP1"]
+          ]
+        }
+      }
+    },
+    "shown": [
+      {
+        "text": "Mars has two moons: the larger is Phobos, and the smaller is Deimos."
+      }
+    ]
+  }
+}

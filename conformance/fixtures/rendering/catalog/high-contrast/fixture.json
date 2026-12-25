@@ -1,0 +1,39 @@
+{
+  "title": "An active high-contrast support shows the image of the high-contrast card of the catalog an image refers to, at the image",
+  "features": ["I-14", "A-17"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.5 QTI 3.0 Accessibility, A-17 high-contrast",
+      "quote": "When item content contains high-contrast content within a catalog (usually as an alternative to an image), that content is presented to candidates who have the support listed in their PNP."
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "3.7.10 PNP Activated Content and the Use of Catalogs for Resource Storage",
+      "quote": "Catalog content in a QTI 3 Item is considered \"dormant\" because it is only presented to candidates if their PNP information or their program's business rules indicate that the delivery system should provide them with the support-specific content within the catalog."
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "3.7.10.2 How to Reference Catalog Content",
+      "quote": "A reference is made to the catalog using the attribute \"data-catalog-idref\" from within an element in the qti-item-body - or on the qti-item-body element itself - where the value of the attribute is the id of the catalog you are referencing."
+    },
+    {
+      "document": "AccessForAll PNP 3.0 information model",
+      "section": "4.1.36 \"high-contrast\" Attribute Description",
+      "quote": "This term indicates a user's preference that high-contrast alternatives (graphics, interface, or any other visually presented materials) be provided to the user if available."
+    }
+  ],
+  "scenarios": ["player/accessibility#Every predefined card support"],
+  "subject": {
+    "item": "item.xml",
+    "pnp": "pnp.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "role": "img",
+        "source": "bright-moon.png"
+      }
+    ]
+  }
+}

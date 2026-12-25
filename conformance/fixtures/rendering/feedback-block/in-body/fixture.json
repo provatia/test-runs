@@ -1,0 +1,29 @@
+{
+  "title": "A feedback block, in the item as presented after response processing, is shown as a block where the item body places it",
+  "features": ["Q-2"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.3.4 Variable Content",
+      "quote": "When using outcome variables the classes that support this method are: FeedbackBlock; FeedbackInline; RubricBlock; PrintedVariable."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.49 \"FeedbackBlock\" Class Description",
+      "quote": "This class is used to define the feedback content that can be presented to the learner."
+    }
+  ],
+  "scenarios": ["player/rendering#Block feedback"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "text": "Speed is distance divided by time",
+        "block": true,
+        "after": "A car travels 100 km in 2 hours."
+      }
+    ]
+  }
+}

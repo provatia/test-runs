@@ -1,0 +1,121 @@
+{
+  "title": "An item reference that declares no show-solution takes its test part's true, so its solution is available once closed, while one that declares false has none",
+  "features": ["T-5"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.1 QTI Tests, T-5 Item Session Control (ISC) in Test Part"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.19.4 \"show-solution\" Characteristic Description",
+      "quote": "This constraint controls whether or not the system may provide the candidate with a way of entering the solution state."
+    }
+  ],
+  "scenarios": ["qti/test-processing#Inherited setting"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "I1": {
+              "state": "closed",
+              "solutionAvailable": true,
+              "solution": {
+                "RESPONSE": {
+                  "base": {
+                    "identifier": "B"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "I2"
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": {
+        "type": "begin"
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "I2": {
+              "state": "interacting",
+              "solutionAvailable": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:35Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "I2": {
+              "state": "closed",
+              "solutionAvailable": false
+            }
+          }
+        }
+      }
+    }
+  ]
+}

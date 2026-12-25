@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-stimulus xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="PBM-01-passage" title="Pemahaman Bacaan dan Menulis" xml:lang="id">
+  <qti-stimulus-body>
+    <div>
+      <h3>Perpustakaan desa</h3>
+      <p>Perpustakaan desa buka setiap hari kerja mulai pukul delapan pagi. Gedungnya kecil, tetapi rak bukunya selalu tertata rapi. Banyak anak datang sepulang sekolah untuk membaca bersama. Seorang petugas mencatat buku yang dipinjam dan yang kembali. Warga boleh meminjam tiga buku selama dua minggu.</p>
+      <p>Buku yang rusak diperbaiki oleh para relawan setiap hari Sabtu. Tahun lalu, sebuah ruang baca baru dibangun di samping taman. Ruang itu diterangi cahaya matahari dari jendela yang lebar. Pada sore hari, seorang guru membacakan cerita di sana. Karena itu, jumlah pengunjung bertambah dari bulan ke bulan. Perpustakaan desa buka setiap hari kerja mulai pukul delapan pagi.</p>
+      <p>Gedungnya kecil, tetapi rak bukunya selalu tertata rapi. Banyak anak datang sepulang sekolah untuk membaca bersama. Seorang petugas mencatat buku yang dipinjam dan yang kembali. Warga boleh meminjam tiga buku selama dua minggu. Buku yang rusak diperbaiki oleh para relawan setiap hari Sabtu. Tahun lalu, sebuah ruang baca baru dibangun di samping taman.</p>
+      <p>Ruang itu diterangi cahaya matahari dari jendela yang lebar. Pada sore hari, seorang guru membacakan cerita di sana. Karena itu, jumlah pengunjung bertambah dari bulan ke bulan. Perpustakaan desa buka setiap hari kerja mulai pukul delapan pagi. Gedungnya kecil, tetapi rak bukunya selalu tertata rapi.</p>
+      <p>Banyak anak datang sepulang sekolah untuk membaca bersama. Seorang petugas mencatat buku yang dipinjam dan yang kembali. Warga boleh meminjam tiga buku selama dua minggu. Buku yang rusak diperbaiki oleh para relawan setiap hari Sabtu. Tahun lalu, sebuah ruang baca baru dibangun di samping taman. Ruang itu diterangi cahaya matahari dari jendela yang lebar.</p>
+      <p>Pada sore hari, seorang guru membacakan cerita di sana. Karena itu, jumlah pengunjung bertambah dari bulan ke bulan. Perpustakaan desa buka setiap hari kerja mulai pukul delapan pagi. Gedungnya kecil, tetapi rak bukunya selalu tertata rapi. Banyak anak datang sepulang sekolah untuk membaca bersama. Seorang petugas mencatat buku yang dipinjam dan yang kembali.</p>
+    </div>
+  </qti-stimulus-body>
+</qti-assessment-stimulus>

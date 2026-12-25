@@ -1,0 +1,144 @@
+{
+  "title": "A section that selects five times with replacement from its one templated item presents five instances of it, each with an item session of its own",
+  "features": ["S-3"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.2 QTI Sections, S-3 Selection"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.129.2 \"with-replacement\" Characteristic Description",
+      "quote": "By setting 'with-replacement' to 'true' each element becomes eligible for selection multiple times."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.2.1 The Item Session Lifecycle",
+      "quote": "Each occurrence or instance of the item is associated with its own item session."
+    }
+  ],
+  "scenarios": ["qti/test-processing#Selection with replacement"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "expect": {
+      "test": {
+        "presented": ["I1[1]", "I1[2]", "I1[3]", "I1[4]", "I1[5]"],
+        "position": {
+          "testPart": "P1",
+          "item": "I1[1]"
+        },
+        "items": {
+          "I1[1]": {
+            "state": "initial",
+            "variables": {
+              "N": {
+                "$range": [1, 20]
+              }
+            }
+          },
+          "I1[2]": {
+            "state": "initial",
+            "variables": {
+              "N": {
+                "$range": [1, 20]
+              }
+            }
+          },
+          "I1[3]": {
+            "state": "initial",
+            "variables": {
+              "N": {
+                "$range": [1, 20]
+              }
+            }
+          },
+          "I1[4]": {
+            "state": "initial",
+            "variables": {
+              "N": {
+                "$range": [1, 20]
+              }
+            }
+          },
+          "I1[5]": {
+            "state": "initial",
+            "variables": {
+              "N": {
+                "$range": [1, 20]
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "I1[1]": {
+              "state": "interacting"
+            },
+            "I1[2]": {
+              "state": "initial"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "I1[4]"
+        }
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "I1[4]"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "endTest"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "items": {
+            "I1[1]": {
+              "state": "closed"
+            },
+            "I1[2]": {
+              "state": "closed"
+            },
+            "I1[3]": {
+              "state": "closed"
+            },
+            "I1[4]": {
+              "state": "closed"
+            },
+            "I1[5]": {
+              "state": "closed"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

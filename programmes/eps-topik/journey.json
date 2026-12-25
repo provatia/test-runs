@@ -1,0 +1,130 @@
+{
+  "screens": [
+    {
+      "screen": "Before the test",
+      "statements": [
+        {
+          "statement": "The candidate checks their own details and confirms them.",
+          "cites": [
+            {
+              "document": "HKE",
+              "at": "screen 1",
+              "quote": "본인의 응시정보를 확인 하시고 이상이 없으면[확인] 버튼을 클릭하십시오"
+            }
+          ],
+          "demands": ["identity-confirmed-before-start"]
+        },
+        {
+          "statement": "The candidate prepares their identification and waits for the supervisor, who checks their identity and fingerprint before the test.",
+          "cites": [
+            {
+              "document": "HKE",
+              "at": "screen 4",
+              "quote": "Prepare your Identification and please wait for a minute."
+            },
+            {
+              "document": "KP1",
+              "at": "item 9",
+              "quote": "Pengawas ujian (proctor) bersama dengan tim pengawas dari HRD Korea akan melakukan verifikasi sidik jari dan pemeriksaan identitas"
+            }
+          ],
+          "demands": ["identity-check-before-start", "biometric-identity"]
+        },
+        {
+          "statement": "In Indonesia the candidate answers the test on a tablet.",
+          "cites": [
+            {
+              "document": "KP1",
+              "at": "item 5",
+              "quote": "peserta ujian akan mengerjakan dan menjawab soal ujian dengan menggunakan tablet"
+            }
+          ],
+          "demands": ["tablet-delivery"],
+          "note": "No document of the owners that was read shows the tablet's screens. Every statement below on how the test behaves comes from HKE, HRD Korea's demonstration on a computer, and the tablet may differ in the order of the questions, in who starts a recording, in whether an answer is final, in when the test can end, and in whether a score is shown. A manual of the tablet's application, from another country's bureau, is told of in programmes/README.md, under Unconfirmed, and nothing of this sheet or its simulation comes from it."
+        }
+      ]
+    },
+    {
+      "screen": "The test",
+      "statements": [
+        {
+          "statement": "Questions are in Korean, each with four options, some of them pictures.",
+          "cites": [
+            {
+              "document": "HKM",
+              "at": "Reading section and Listening section",
+              "quote": "4 Multiple choice"
+            }
+          ],
+          "demands": ["kinds-of-question", "non-latin-scripts-shown"]
+        },
+        {
+          "statement": "Once the candidate chooses an answer, it cannot be changed.",
+          "cites": [
+            {
+              "document": "HKE",
+              "at": "screen 2",
+              "quote": "Once you choose an answer, you can`t change the answer. Please mark the answer carefully."
+            }
+          ],
+          "demands": ["answer-locked-once-chosen"]
+        },
+        {
+          "statement": "Each recording of Listening plays twice by itself, no other question opens while it plays, and the next question follows by itself.",
+          "cites": [
+            {
+              "document": "HKE",
+              "at": "screen 2",
+              "quote": "Listening test will be played two times."
+            },
+            {
+              "document": "HKE",
+              "at": "screen 5, the script of Listening",
+              "quote": "time = eval(time) + 7000"
+            }
+          ],
+          "demands": [
+            "audio-repeats-then-moves-on",
+            "no-return-to-previous-question"
+          ]
+        },
+        {
+          "statement": "The answers are submitted only once every question is answered.",
+          "cites": [
+            {
+              "document": "HKE",
+              "at": "screen 5",
+              "quote": "Solved all the problems, the answers can be submitted."
+            }
+          ],
+          "demands": ["end-only-when-all-answered"]
+        }
+      ]
+    },
+    {
+      "screen": "Results",
+      "statements": [
+        {
+          "statement": "No score is shown at the end; the passers of a round are announced later, in the order of merit above the pass mark of each sector.",
+          "cites": [
+            {
+              "document": "HKE",
+              "at": "screen 6",
+              "quote": "Thank you for your efforts! - All test is done."
+            },
+            {
+              "document": "HKW",
+              "at": "Evaluation method and criteria to determine a successful candidate",
+              "quote": "Scores above the lowest score per industry, Successful candidate determined in the order of merit within selecting (anticipating) number of people."
+            }
+          ],
+          "demands": [
+            "results-released-later",
+            "rank-among-candidates",
+            "quota-cut-by-rank"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,124 @@
+{
+  "title": "Re-evaluating a closed session keeps the value supplied for an externally scored outcome and yields the other outcomes of the new version",
+  "features": ["I-2"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.2.1 The Item Session Lifecycle",
+      "quote": "Once in the closed state the values of the response variables are fixed."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "4.5.10 \"external-scored\" Characteristic Description",
+      "quote": "This identifies whether or not the value for this outcome is produced by human or by machine scoring."
+    }
+  ],
+  "interpretations": ["INT-044"],
+  "scenarios": ["qti/item-processing#Externally scored outcome"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:10:00Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "string": "Water evaporates, condenses into clouds, and falls as rain."
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:10:10Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "item": {
+          "state": "closed",
+          "variables": {
+            "MENTIONS": {
+              "base": {
+                "boolean": true
+              }
+            },
+            "SCORE": {
+              "base": {
+                "float": 0
+              }
+            }
+          },
+          "awaitingExternalScore": [
+            {
+              "outcome": "SCORE",
+              "kind": "human"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T11:00:00Z",
+      "input": {
+        "type": "externalScore",
+        "outcome": "SCORE",
+        "value": {
+          "base": {
+            "float": 4
+          }
+        }
+      },
+      "expect": {
+        "item": {
+          "variables": {
+            "SCORE": {
+              "base": {
+                "float": 4
+              }
+            }
+          },
+          "awaitingExternalScore": []
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T12:00:00Z",
+      "input": {
+        "type": "reevaluate",
+        "document": "item-snow.xml"
+      },
+      "expect": {
+        "item": {
+          "state": "closed",
+          "variables": {
+            "SCORE": {
+              "base": {
+                "float": 4
+              }
+            },
+            "MENTIONS": {
+              "base": {
+                "boolean": false
+              }
+            }
+          },
+          "awaitingExternalScore": []
+        }
+      }
+    }
+  ]
+}

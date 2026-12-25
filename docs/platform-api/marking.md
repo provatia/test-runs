@@ -1,0 +1,385 @@
+# Marking
+
+How a marker, a staff member or a platform credential with `marks:write`, finds what there is to mark, takes a response, and records a mark, which `specs/platform/marking` requires. An item whose outcomes await a score in the kernel's result becomes a response to mark once the platform learns that the attempt completed ([Admission](admission.md#completion)); its identifier, `rsp_…`, names nothing of the candidate, the entry, the attempt, or the result.
+
+```mermaid
+stateDiagram-v2
+  state "awaiting first mark" as first
+  state "awaiting second mark" as second
+  state "awaiting adjudication" as adjudication
+  [*] --> first: the kernel completes the attempt, an outcome awaiting a score
+  first --> settled: marked, with one marker
+  first --> second: marked, with two
+  second --> settled: marked, and the two resolved
+  second --> adjudication: marked, and the two too far apart
+  adjudication --> settled: marked by a third
+  settled --> settled: a score corrected
+```
+
+Ani Wulandari's essay in the examination of [Admission](admission.md), completed there, awaits a mark.
+
+## The marking settings
+
+An examination states `marking`, how each response of it is marked, when it is [created](examinations.md#creating-an-examination) and, while it is a draft, in a change:
+
+| Member | Value |
+|---|---|
+| `markers` | 1, as when the request omits `marking`, or 2 |
+| `tolerance` | With 2 markers alone, a number of 0 or more: the greatest difference of two marks that `resolution` resolves, compared to 8 decimals |
+| `resolution` | With 2 markers alone, the score two marks no further apart than the tolerance give: `higher`, `lower`, or `mean` |
+
+Two markers without a tolerance or a resolution, and one marker with either, are refused with 422, naming the member:
+
+```sh
+refused=$(curl "${curl_options[@]}" "$PROVATIA_PLATFORM_URL/v1/examinations" \
+  --cookie "__Host-provatia-staff-session=$session" --header "Origin: $PROVATIA_PLATFORM_URL" \
+  --json "{\"title\": \"Mars, two markers\", \"test\": \"$test\", \"test_version\": $test_version,
+    \"opens_at\": \"2027-01-11T08:00:00Z\", \"closes_at\": \"2027-01-11T10:00:00Z\", \"attempt_limit\": 1,
+    \"marking\": {\"markers\": 2, \"tolerance\": 1}}")
+jq '.errors' <<<"$refused"
+```
+
+```json
+[{ "field": "/marking/resolution", "detail": "is required with 2 markers" }]
+```
+
+## The examinations to mark
+
+`GET /v1/examinations-to-mark`, with `marks:write`, lists each examination that has a response awaiting a mark, oldest first and a page at a time, with its title and every response of it counted by where it stands, and nothing of its entries or its window:
+
+```sh
+staff "$PROVATIA_PLATFORM_URL/v1/examinations-to-mark" | jq '.data[] | {title, responses}'
+```
+
+```json
+{
+  "title": "Mars, second sitting",
+  "responses": { "awaiting_first_mark": 1, "awaiting_second_mark": 0, "awaiting_adjudication": 0, "settled": 0 }
+}
+```
+
+`GET /v1/examinations/{examination}/marking-progress` gives the examination's `title`, and those counts for each item of it that has responses to mark, by the item's key in the test, with which a marker takes its next response. `title` is the item's, and `number` that of its first question in the test, counted from 1 as its candidates read it, an item that [stands for several questions](item-bank.md#questions) counting as many; a test that selects or shuffles its items, leaves them to a CAT engine, may pass over one by a pre-condition or a branch rule, or includes sections from documents of their own gives its items no number:
+
+```sh
+staff "$PROVATIA_PLATFORM_URL/v1/examinations/$sitting/marking-progress" | jq '.items[] | {item, number, title, responses}'
+```
+
+```json
+{
+  "item": "ESSAY",
+  "number": 3,
+  "title": "Red planet, essay",
+  "responses": { "awaiting_first_mark": 1, "awaiting_second_mark": 0, "awaiting_adjudication": 0, "settled": 0 }
+}
+```
+
+## Taking a response
+
+`POST /v1/examinations/{examination}/items/{item_key}/next-response`, with `marks:write`, takes the next response of an item, chosen at random among those that await a mark, are reserved to no one or were taken more than 30 minutes before, and that the marker has not marked, and reserves it to the marker for 30 minutes. A response reserved to the marker already is given again first, so that a marker whose take failed after the reservation receives it, and is reserved for 30 minutes more once the earlier 30 are over; two markers taking at once receive two responses. The answer, with 201, holds the title of the examination, the `number` and the `title` of the item, the kernel's base URL, against which the item's asset URLs resolve, the item as the kernel's `scorer` view gives it, with its scoring rubric ([Results](../kernel-api/results.md)), the stimuli it presents, the candidate's responses, [who reads the comment](#who-reads-a-comment) of its mark, and each outcome to mark with its type and the range declared by the item version that scores it, which a [rescoring](results.md#rescoring-an-examination) replaces:
+
+```sh
+taken=$(staff --request POST "$PROVATIA_PLATFORM_URL/v1/examinations/$sitting/items/ESSAY/next-response")
+jq '{responses, outcomes, comment_shown}' <<<"$taken"
+```
+
+```json
+{
+  "responses": { "RESPONSE": { "base": { "string": "Iron oxide in its dust" } } },
+  "outcomes": [{ "identifier": "SCORE", "base_type": "float", "minimum": 0.0, "maximum": 5.0 }],
+  "comment_shown": false
+}
+```
+
+An outcome a marker records is a single `float` or `integer`; an item that declares another outcome externally scored is not marked through the assessment platform, and taking its response fails with 500, logged.
+
+A file the candidate uploaded is named in their response by its `id` and its media type, without the name the candidate gave it, which may be their own. `GET /v1/responses/{response}/files/{file}` downloads it for the marker the response is reserved to; a file of another response is answered as not found. A recorded spoken answer is such a file, of a media type under `audio/`, which the marking screen plays beside the outcomes to mark, with its length as the marker's browser reads it.
+
+`GET /v1/responses/{response}` gives the marker the same response again, as after a page is reloaded, and leaves `reservation_ends_at` as it is; a response reserved to another marker, or to none, is answered as not found. After the 30 minutes the response is the marker's until another takes it. `DELETE /v1/responses/{response}/reservation` returns it without a mark, recorded as `response.return`, so that another marker can take it at once, as when the marker knows the candidate's handwriting:
+
+```sh
+response=$(jq --raw-output '.id' <<<"$taken")
+staff "$PROVATIA_PLATFORM_URL/v1/responses/$response" | jq --exit-status --argjson taken "$taken" \
+  '.reservation_ends_at == $taken.reservation_ends_at' >/dev/null
+staff --request DELETE "$PROVATIA_PLATFORM_URL/v1/responses/$response/reservation"
+refused 404 not_found "$PROVATIA_PLATFORM_URL/v1/responses/$response" --cookie "__Host-provatia-staff-session=$session"
+taken=$(staff --request POST "$PROVATIA_PLATFORM_URL/v1/examinations/$sitting/items/ESSAY/next-response")
+```
+
+## Recording a mark
+
+`POST /v1/responses/{response}/marks` records a mark: `values`, a number for each outcome to mark, and an optional `comment` of 1 to 2,000 characters. A value that is missing, not of its outcome's type, outside its range, or of no outcome to mark is refused with 422, naming `/values/<outcome>`, and the response stays reserved:
+
+```sh
+refused 422 invalid_request "$PROVATIA_PLATFORM_URL/v1/responses/$response/marks" \
+  --cookie "__Host-provatia-staff-session=$session" --header "Origin: $PROVATIA_PLATFORM_URL" \
+  --json '{"values": {"SCORE": 6}}'
+```
+
+What the mark does to its response depends on the [marking settings](#the-marking-settings):
+
+| Markers | Mark | The response |
+|---|---|---|
+| 1 | The only one | Settled with the mark's values |
+| 2 | The first | Awaits a second mark, of another marker |
+| 2 | The second, when for each outcome the two values differ by no more than the tolerance, and the resolution gives a score | Settled with those scores: the common value, the higher, the lower, or the mean |
+| 2 | The second, when two values differ by more, or when their mean is not a whole number and the outcome's type is `integer` | Awaits adjudication |
+
+The kernel receives nothing until the response is settled, and then a score for each outcome ([Assessment platform](../platform.md#requests-to-the-kernel)). `settled` tells whether it is:
+
+```sh
+staff "$PROVATIA_PLATFORM_URL/v1/responses/$response/marks" \
+  --json '{"values": {"SCORE": 3}, "comment": "Names the oxide, not how it formed."}' | jq '{settled}'
+```
+
+```json
+{ "settled": true }
+```
+
+A mark sent again, with the same values and comment, is answered as it was recorded. A response not reserved to the marker is refused with 409 and `response_not_reserved`, and when no response of the item awaits the marker, taking one is answered with 409 and `no_response_to_mark`:
+
+```sh
+refused 409 response_not_reserved "$PROVATIA_PLATFORM_URL/v1/responses/$response/marks" \
+  --cookie "__Host-provatia-staff-session=$session" --header "Origin: $PROVATIA_PLATFORM_URL" \
+  --json '{"values": {"SCORE": 3}}'
+refused 409 no_response_to_mark "$PROVATIA_PLATFORM_URL/v1/examinations/$sitting/items/ESSAY/next-response" \
+  --request POST --cookie "__Host-provatia-staff-session=$session" --header "Origin: $PROVATIA_PLATFORM_URL"
+```
+
+## Adjudication
+
+Where two marks of a response give no score, a third marker decides. `POST /v1/examinations/{examination}/items/{item_key}/next-adjudication`, with `marks:write`, takes the next response of an item that awaits adjudication, as [taking a response](#taking-a-response) does one to mark, among those the marker gave neither mark of. It holds both marks besides, `marks`, each with its values and comment and without its marker, and the mark the marker then records settles the response with its own values.
+
+In an examination with 2 markers and a tolerance of 1, three clients with a [platform credential](platform-credentials.md) each, which a marker is as well as a staff member, mark Budi Santoso's essay. The first two give 2 and 5:
+
+```sh
+double=$(marking='{"markers": 2, "tolerance": 1, "resolution": "higher"}' held "Mars, two markers" "$budi")
+code=$(staff "$PROVATIA_PLATFORM_URL/v1/examinations/$double/access-codes" | jq --raw-output '.data[0].access_code')
+entry_token=$(api "$PROVATIA_PLATFORM_URL/v1/entry" --json "{\"access_code\": \"$code\"}" | jq --raw-output '.entry_token')
+entry=$(staff "$PROVATIA_PLATFORM_URL/v1/examinations/$double/entries" | jq --raw-output '.data[0].id')
+staff --request POST "$PROVATIA_PLATFORM_URL/v1/examinations/$double/entries/$entry/admission" >/dev/null
+sit "$entry_token"
+marker() {
+  staff "$PROVATIA_PLATFORM_URL/v1/platform-credentials" \
+    --json "{\"name\": \"$1\", \"scopes\": [\"marks:write\"]}" | jq --raw-output '.secret'
+}
+first=$(marker "First marker")
+second=$(marker "Second marker")
+third=$(marker "Third marker")
+items="$PROVATIA_PLATFORM_URL/v1/examinations/$double/items"
+double_marked=$(api --request POST "$items/ESSAY/next-response" --header "Authorization: Bearer $first" | jq --raw-output '.id')
+api "$PROVATIA_PLATFORM_URL/v1/responses/$double_marked/marks" --header "Authorization: Bearer $first" \
+  --json '{"values": {"SCORE": 2}, "comment": "Names rust alone."}' | jq '{settled}'
+api --request POST "$items/ESSAY/next-response" --header "Authorization: Bearer $second" >/dev/null
+api "$PROVATIA_PLATFORM_URL/v1/responses/$double_marked/marks" --header "Authorization: Bearer $second" \
+  --json '{"values": {"SCORE": 5}}' | jq '{settled}'
+```
+
+```json
+{ "settled": false }
+{ "settled": false }
+```
+
+The third is shown both and settles the response with 4, while neither of the first two is given it:
+
+```sh
+refused 409 no_response_to_mark "$items/ESSAY/next-adjudication" --request POST --header "Authorization: Bearer $first"
+api --request POST "$items/ESSAY/next-adjudication" --header "Authorization: Bearer $third" | jq '.marks'
+api "$PROVATIA_PLATFORM_URL/v1/responses/$double_marked/marks" --header "Authorization: Bearer $third" \
+  --json '{"values": {"SCORE": 4}}' | jq '{settled}'
+```
+
+```json
+[{ "values": { "SCORE": 2.0 }, "comment": "Names rust alone." }, { "values": { "SCORE": 5.0 } }]
+{ "settled": true }
+```
+
+## Who reads a comment
+
+Staff with `marks:read` read every comment. With their [released result](results.md#what-a-candidate-reads), a candidate reads one where the examination states [`marker_comments_shown`](examinations.md#creating-an-examination):
+
+| Response settled by | The candidate reads |
+|---|---|
+| One marker | Their comment |
+| Two markers | That of the second |
+| An adjudication | That of the adjudicator |
+| Any of them, and a score [corrected](#correcting-a-score) since | The same comment, and that the score was corrected after it |
+
+`comment_shown` of a taken response tells the marker before they write, and is the same for every mark of it, so that it does not say whether another marker came before. It holds what the examination stated when the marker took the response, and the mark keeps it: a comment written while it was `false` never comes with a result, and `marker_comments_shown`, which changes in any state, hides the others again when it is set to `false`.
+
+The candidate reads any other comment, and the reason of a [correction](#correcting-a-score), only if they ask for [what is held of them](data-export.md#one-candidate).
+
+## Reading the marks of a response
+
+`GET /v1/responses/{response}/marks`, with `marks:read`, returns a response's marks in the order they were given, an adjudication last, each with its `marker`, the identifier of a staff member or of a platform credential, its time, its values, and its comment, and the corrections of its scores. The [result of an attempt](results.md#the-result-of-an-attempt) names the response of each item markers score, and the kernel holds its identifier as the scorer identifier of each of its scores:
+
+```sh
+staff "$PROVATIA_PLATFORM_URL/v1/responses/$double_marked/marks" | jq '{state, marks: [.marks[] | {values, comment}], corrections}'
+```
+
+```json
+{
+  "state": "settled",
+  "marks": [
+    { "values": { "SCORE": 2.0 }, "comment": "Names rust alone." },
+    { "values": { "SCORE": 5.0 }, "comment": null },
+    { "values": { "SCORE": 4.0 }, "comment": null }
+  ],
+  "corrections": []
+}
+```
+
+## Correcting a score
+
+`POST /v1/responses/{response}/corrections`, with `results:write`, replaces the score of one `outcome` of a settled response with a `value`, of the outcome's type and within its range, and a `reason` of 1 to 2,000 characters, as when an appeal is upheld. The kernel's result gains a revision with the score, which a candidate whose results are released reads from then on, and the marks stay as they were recorded:
+
+```sh
+staff "$PROVATIA_PLATFORM_URL/v1/responses/$double_marked/corrections" \
+  --json '{"outcome": "SCORE", "value": 5, "reason": "Appeal 2027-014 upheld"}' | jq '{outcome, value, reason}'
+staff "$PROVATIA_PLATFORM_URL/v1/responses/$double_marked/marks" \
+  | jq --exit-status '(.marks | length) == 3 and .corrections[0].value == 5' >/dev/null
+```
+
+```json
+{ "outcome": "SCORE", "value": 5.0, "reason": "Appeal 2027-014 upheld" }
+```
+
+A value the outcome has already is refused with 422, naming `/value`, and a response that awaits a mark with 409 and `response_not_settled`. While the kernel has not answered for a correction of a response, another of it is answered with 503 and `kernel_unavailable`; the same one sent again is recorded once:
+
+```sh
+refused 422 invalid_request "$PROVATIA_PLATFORM_URL/v1/responses/$double_marked/corrections" \
+  --cookie "__Host-provatia-staff-session=$session" --header "Origin: $PROVATIA_PLATFORM_URL" \
+  --json '{"outcome": "SCORE", "value": 5, "reason": "Appeal 2027-014 upheld once more"}'
+```
+
+## Marking by a program
+
+A program of the organisation marks as a person does, with a [platform credential](platform-credentials.md) of the scope `marks:write` and no other, whether an item declares its outcomes `external-scored` as `human` or as `externalMachine`. Provatia holds no such program and sends it nothing: the program asks. What it is sent then leaves the installation, and the organisation answers for it ([Data protection](../data-protection.md#a-marking-program)).
+
+```mermaid
+sequenceDiagram
+  participant program as Program, with marks:write
+  participant platform as Assessment platform
+  loop until no examination has a response to mark
+    program->>platform: GET /v1/examinations-to-mark
+    program->>platform: GET /v1/examinations/{examination}/marking-progress
+    program->>platform: POST /v1/examinations/{examination}/items/{item_key}/next-response
+    platform-->>program: the response, reserved for 30 minutes
+    program->>platform: GET /v1/responses/{response}/files/{file}
+    Note over program: scores the recording
+    alt it has a mark
+      program->>platform: POST /v1/responses/{response}/marks
+    else it cannot tell
+      program->>platform: DELETE /v1/responses/{response}/reservation
+    end
+  end
+```
+
+Budi Santoso reads two texts aloud in the reference simulation of PTE Academic, whose spoken answers await a score for each of their traits:
+
+```sh
+(cd programmes/pte-academic/package && rm -f /tmp/provatia-spoken.zip && zip -q -r /tmp/provatia-spoken.zip .)
+spoken_test=$(staff "$PROVATIA_PLATFORM_URL/v1/packages" --header "Content-Type: application/zip" \
+  --data-binary @/tmp/provatia-spoken.zip | jq --raw-output '.content[] | select(.kind == "test") | .id')
+spoken=$(test=$spoken_test test_version=1 admitted_by=automatic held "Spoken English" "$budi")
+code=$(staff "$PROVATIA_PLATFORM_URL/v1/examinations/$spoken/access-codes" | jq --raw-output '.data[0].access_code')
+entry_token=$(api "$PROVATIA_PLATFORM_URL/v1/entry" --json "{\"access_code\": \"$code\"}" | jq --raw-output '.entry_token')
+access=$(api --request POST "$PROVATIA_PLATFORM_URL/v1/entry/attempts" --header "Authorization: Bearer $entry_token")
+attempt=$(jq --raw-output '(.kernel_url | rtrimstr("/")) + "/v1/attempts/" + .attempt' <<<"$access")
+candidate() {
+  api "$@" --header "Authorization: Bearer $(jq --raw-output '.candidate_session_token' <<<"$access")"
+}
+read_aloud() {
+  local revision
+  revision=$(candidate "$attempt/moves" --json "{\"save\": \"to-$3\", \"from\": \"$1\", \"move\": \"$2\"}" | jq '.revision')
+  candidate "$attempt/items/$3/files?response=RESPONSE&save=recording-$3&revision=$revision&name=answer.wav" \
+    --header "Content-Type: audio/wav" --data-binary @programmes/pte-academic/package/media/recording.wav >/dev/null
+}
+read_aloud INTRODUCTION-01 end_test_part READ_ALOUD-01
+read_aloud READ_ALOUD-01 next READ_ALOUD-02
+candidate --request POST "$attempt/end" >/dev/null
+api "$PROVATIA_PLATFORM_URL/v1/entry?seen=admitted&wait=55" --header "Authorization: Bearer $entry_token" \
+  | jq --exit-status '.state == "completed"' >/dev/null
+```
+
+The program finds the examination, and the items of it that have a response to mark:
+
+```sh
+secret=$(marker "Marking program")
+program() { api "$@" --header "Authorization: Bearer $secret"; }
+to_mark=$(program "$PROVATIA_PLATFORM_URL/v1/examinations-to-mark" \
+  | jq --raw-output '.data[] | select(.title == "Spoken English") | .id')
+program "$PROVATIA_PLATFORM_URL/v1/examinations/$to_mark/marking-progress" \
+  | jq --compact-output '[.items[] | select(.responses.awaiting_first_mark > 0) | .item]'
+```
+
+```json
+["READ_ALOUD-01", "READ_ALOUD-02"]
+```
+
+It takes a response of the first, and downloads the recording that the response names:
+
+```sh
+items="$PROVATIA_PLATFORM_URL/v1/examinations/$to_mark/items"
+taken=$(program --request POST "$items/READ_ALOUD-01/next-response")
+jq --compact-output '(.responses.RESPONSE.base.file | {mime}), (.outcomes[] | {identifier, minimum, maximum})' <<<"$taken"
+response=$(jq --raw-output '.id' <<<"$taken")
+file=$(jq --raw-output '.responses.RESPONSE.base.file.id' <<<"$taken")
+program "$PROVATIA_PLATFORM_URL/v1/responses/$response/files/$file" > /tmp/provatia-spoken.wav
+cmp /tmp/provatia-spoken.wav programmes/pte-academic/package/media/recording.wav
+```
+
+```json
+{ "mime": "audio/wav" }
+{ "identifier": "CONTENT", "minimum": 0.0, "maximum": 5.0 }
+{ "identifier": "PRONUNCIATION", "minimum": 0.0, "maximum": 5.0 }
+{ "identifier": "ORAL_FLUENCY", "minimum": 0.0, "maximum": 5.0 }
+```
+
+One mark holds a value for each outcome. The item's rubric for scorers says what else a mark must keep to, and whether an outcome of 0 leaves the others uncounted, as `CONTENT` does here: the test holds that rule itself, and the mark keeps every value:
+
+```sh
+program "$PROVATIA_PLATFORM_URL/v1/responses/$response/marks" \
+  --json '{"values": {"CONTENT": 4, "PRONUNCIATION": 3, "ORAL_FLUENCY": 5}}' | jq '{settled}'
+```
+
+```json
+{ "settled": true }
+```
+
+### A response that the program does not mark
+
+| The program | The response |
+|---|---|
+| Returns it, as one it cannot score | Goes to the next marker at once |
+| Stops answering | Goes to the next marker once the 30 minutes of its reservation are over |
+| Comes back after another marker took it | Its mark is refused with 409 and `response_not_reserved` |
+
+The next marker is whoever asks first, another program or a person on the marking screen. The program returns the second response, and a staff member marks it:
+
+```sh
+response=$(program --request POST "$items/READ_ALOUD-02/next-response" | jq --raw-output '.id')
+program --request DELETE "$PROVATIA_PLATFORM_URL/v1/responses/$response/reservation"
+staff --request POST "$items/READ_ALOUD-02/next-response" | jq --exit-status --arg response "$response" '.id == $response' >/dev/null
+refused 409 response_not_reserved "$PROVATIA_PLATFORM_URL/v1/responses/$response/marks" \
+  --header "Authorization: Bearer $secret" --json '{"values": {"CONTENT": 4, "PRONUNCIATION": 3, "ORAL_FLUENCY": 5}}'
+staff "$PROVATIA_PLATFORM_URL/v1/responses/$response/marks" \
+  --json '{"values": {"CONTENT": 3, "PRONUNCIATION": 3, "ORAL_FLUENCY": 2}}' | jq '{settled}'
+```
+
+```json
+{ "settled": true }
+```
+
+A result with a response that nobody has marked is not final:
+
+| `results_released` | Until the last mark |
+|---|---|
+| `by_staff` | [A release](results.md#release) leaves the entry out, with `result_not_final` |
+| `at_completion` | The candidate reads the result as `awaiting_marking` ([Release at completion](results.md#release-at-completion)) |
+
+This example then deletes its examination, with the two answers and their marks ([Deleting an examination](examinations.md#deleting-an-examination)):
+
+```sh
+staff --request POST "$PROVATIA_PLATFORM_URL/v1/examinations/$spoken/close" >/dev/null
+staff --request DELETE "$PROVATIA_PLATFORM_URL/v1/examinations/$spoken"
+```

@@ -1,0 +1,225 @@
+/** The access needs in a form: read, stated, and said in one line. */
+import type { AccessNeeds, CandidateRecord } from "@provatia/platform-client";
+import { expect, test, vi } from "vitest";
+import { userEvent } from "vitest/browser";
+
+import {
+  enteredNeeds,
+  saidNeeds,
+  statedNeeds,
+} from "../../../src/forms/access-needs/needs.ts";
+import { ENGLISH } from "../../../src/locales/access-needs/english.ts";
+import { INDONESIAN } from "../../../src/locales/access-needs/indonesian.ts";
+import { ENGLISH as WORDS } from "../../../src/locales/english.ts";
+import { CandidateRecordScreen } from "../../../src/screens/candidates/candidate-record.tsx";
+import { Toasts } from "../../../src/toast.tsx";
+import { answerRequests, buttonOf, press, showScreen } from "../../support.tsx";
+
+/** No access need. */
+const NONE: AccessNeeds = {
+  breaks: false,
+  interface_languages: [],
+  active: [],
+  offered: [],
+};
+
+/** Every kind of access need. */
+const ALL: AccessNeeds = {
+  more_time: { kind: "multiplier", multiplier: 1.3 },
+  breaks: true,
+  interface_languages: ["nl", "id"],
+  active: [
+    { support: "text-appearance", font_size: 24 },
+    { support: "sign-language", language: "inl" },
+  ],
+  offered: [
+    { support: "magnification", zoom: 1.5 },
+    { support: "keyword-translation", language: "ar" },
+  ],
+};
+
+/** The record of Budi with `needs`, in the PNP document `document`. */
+function record(
+  needs: AccessNeeds,
+  document: string | null,
+  other: CandidateRecord["other_needs"] = { stated: [], prohibited: [] },
+): object {
+  return {
+    id: "cnd_budi",
+    candidate: "budi",
+    reference: "2027-0042",
+    name: "Budi",
+    has_photo: false,
+    pnp_document: document,
+    access_needs: needs,
+    other_needs: other,
+    created_at: "2027-01-11T08:00:00Z",
+  };
+}
+
+/** Shows the record as a staff member who may change it sees it. */
+function showRecord(): HTMLElement {
+  return showScreen(
+    <Toasts>
+      <main>
+        <CandidateRecordScreen
+          id="cnd_budi"
+          scopes={["candidates:write"]}
+          arePhotosHeld={false}
+        />
+      </main>
+    </Toasts>,
+  ).host;
+}
+
+/** Opens the fields that wait under `label`. */
+async function open(host: HTMLElement, label: string): Promise<void> {
+  const summary = await vi.waitFor(() => {
+    const found = [...host.querySelectorAll("summary")].find(
+      ({ textContent }) => textContent === label,
+    );
+    if (found === undefined) {
+      throw new Error(`${label} is not shown`);
+    }
+    return found;
+  });
+  summary.click();
+}
+
+/** platform/staff-interface#Document from elsewhere in the form */
+test("needs entered nowhere are stated as they were read, whatever they are", () => {
+  for (const needs of [
+    NONE,
+    ALL,
+    { ...NONE, more_time: { kind: "multiplier", multiplier: 1.5 } },
+    { ...NONE, more_time: { kind: "multiplier", multiplier: 1.333 } },
+    { ...NONE, more_time: { kind: "minutes", minutes: 15 } },
+    { ...NONE, more_time: { kind: "unlimited" } },
+    { ...NONE, interface_languages: ["x-school"] },
+  ] satisfies AccessNeeds[]) {
+    expect(statedNeeds(enteredNeeds(needs))).toEqual(needs);
+  }
+});
+
+test("a share of time is entered with a point or a comma, and one that is no number is left to the API to refuse", () => {
+  const entered = { ...enteredNeeds(NONE), time: "share" as const };
+  expect(statedNeeds({ ...entered, percent: "12,5" })).toMatchObject({
+    more_time: { multiplier: 1.125 },
+  });
+  expect(statedNeeds({ ...entered, percent: "much" })).toMatchObject({
+    more_time: { multiplier: "much" },
+  });
+});
+
+/** platform/staff-interface#More time given with the keyboard */
+test("the needs are said in one line of plain words, in each language", () => {
+  const usual: AccessNeeds = {
+    ...NONE,
+    more_time: { kind: "multiplier", multiplier: 1.5 },
+    active: [{ support: "text-appearance", font_size: 18 }],
+  };
+  expect(saidNeeds(usual, ENGLISH, "en")).toBe(
+    "Half as much time again, larger text",
+  );
+  expect(saidNeeds(usual, INDONESIAN, "id")).toBe(
+    "Waktu tambah setengah, teks lebih besar",
+  );
+  expect(saidNeeds(ALL, ENGLISH, "en")).toBe(
+    "30% more time, breaks, larger text, sign language (Indonesian Sign Language), buttons and messages in Dutch, Indonesian, may turn on: everything larger, translations of words (Arabic)",
+  );
+  // A language of private use, which has no name.
+  expect(
+    saidNeeds({ ...NONE, interface_languages: ["x-school"] }, ENGLISH, "en"),
+  ).toBe("Buttons and messages in x-school");
+  expect(saidNeeds(NONE, ENGLISH, "en")).toBeUndefined();
+});
+
+/** platform/staff-interface#Need set by mistake */
+test("needs set by mistake are taken back where that is said, those of a record that had none too", async () => {
+  const document = "<access-for-all-pnp/>";
+  let held = record(NONE, null);
+  const sent: unknown[] = [];
+  answerRequests((_, body) => {
+    if (body !== undefined) {
+      sent.push(JSON.parse(body));
+      held =
+        sent.length === 1
+          ? record({ ...NONE, breaks: true }, document)
+          : record(NONE, null);
+    }
+    return held;
+  });
+  const host = showRecord();
+  await open(host, ENGLISH.change);
+  const breaks = [...host.querySelectorAll("label")].find(
+    ({ textContent }) => textContent === ENGLISH.breaks,
+  );
+  breaks?.click();
+  press(buttonOf(host, ENGLISH.save));
+  await expect.poll(() => host.textContent).toContain(ENGLISH.saved);
+  expect(sent).toEqual([{ access_needs: { ...NONE, breaks: true } }]);
+  expect(host.querySelector(".staff-said-needs")?.textContent).toBe("Breaks");
+  press(buttonOf(host, WORDS.undo));
+  await expect.poll(() => sent.length).toBe(2);
+  expect(sent[1]).toEqual({ pnp_document: null });
+  await expect.poll(() => host.textContent).toContain(ENGLISH.none);
+});
+
+/** platform/staff-interface#Document from elsewhere in the form */
+test("the page names what the document states that no field shows, and that it is kept", async () => {
+  answerRequests(() =>
+    record(
+      { ...NONE, more_time: { kind: "minutes", minutes: 15 } },
+      "<access-for-all-pnp/>",
+      { stated: ["text-appearance/font-color"], prohibited: ["captions"] },
+    ),
+  );
+  const host = showRecord();
+  await expect
+    .poll(() => host.textContent)
+    .toContain(
+      `${ENGLISH.alsoStated} text-appearance/font-color. ${ENGLISH.alsoProhibited} ${ENGLISH.supports.captions.label}. ${ENGLISH.kept}`,
+    );
+  await open(host, ENGLISH.change);
+  const minutes = host.querySelector<HTMLInputElement>("input[type=text]");
+  expect(minutes?.value).toBe("15");
+});
+
+test("a size that is no number is refused at its field, and stays as typed", async () => {
+  answerRequests((_, body) =>
+    body !== undefined
+      ? new Response(
+          JSON.stringify({
+            code: "invalid_request",
+            detail: "refused",
+            errors: [
+              {
+                field: "/access_needs/active/0/font_size",
+                detail: "must be a number above 0",
+              },
+            ],
+          }),
+          {
+            status: 422,
+            headers: { "content-type": "application/problem+json" },
+          },
+        )
+      : record(
+          { ...NONE, active: [{ support: "text-appearance", font_size: 18 }] },
+          "<access-for-all-pnp/>",
+        ),
+  );
+  const host = showRecord();
+  await open(host, ENGLISH.change);
+  const size = host.querySelector<HTMLInputElement>("input[type=text]");
+  if (size === null) {
+    throw new Error("no size is shown");
+  }
+  await userEvent.fill(size, "large");
+  press(buttonOf(host, ENGLISH.save));
+  await expect
+    .poll(() => host.querySelector(".provatia-field-error")?.textContent)
+    .toBe(ENGLISH.aboveZeroRule);
+  expect(size.value).toBe("large");
+  expect(document.activeElement).toBe(size);
+});

@@ -1,0 +1,172 @@
+{
+  "title": "With max-attempts 2 and show-feedback at its default, the feedback of the first attempt is shown between the attempts, and after the last the item is shown as it was at the start of an attempt: feedback withheld, content that feedback had hidden shown, and a printed outcome at its default",
+  "features": ["T-7", "I-10"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.19.1 \"max-attempts\" Characteristic Description",
+      "quote": "A value of max-attempts greater than 1, by definition, indicates that any applicable feedback must be shown. This applies to both Modal Feedback and Integrated Feedback where applicable. However, once the maximum number of allowed attempts have been used (or for adaptive items, completion-status has been set to completed) whether or not feedback is shown is controlled by the show-feedback constraint."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.19.2 \"show-feedback\" Characteristic Description",
+      "quote": "This constraint affects the visibility of feedback after the end of the last attempt. If it is 'false' then feedback is not shown."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.19.3 \"allow-review\" Characteristic Description",
+      "quote": "for non-adaptive items the absence of feedback is defined to be the version of the qti-item-body displayed to the candidate at the start of each attempt. In other words, with the visibility of any integrated feedback determined by the default values of the outcome variables"
+    }
+  ],
+  "interpretations": ["INT-029"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "I1": {
+              "presented": {
+                "answer": {
+                  "text": "Last answer: none"
+                },
+                "venus-note": null,
+                "instruction": {
+                  "text": "Think of the colour of the surface."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "Venus"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "I1": {
+              "state": "interacting",
+              "feedback": [
+                {
+                  "element": "qti-feedback-block",
+                  "outcome": "FEEDBACK",
+                  "identifier": "Venus",
+                  "showHide": "show"
+                },
+                {
+                  "element": "qti-modal-feedback",
+                  "outcome": "FEEDBACK",
+                  "identifier": "Venus",
+                  "showHide": "show"
+                }
+              ],
+              "presented": {
+                "answer": {
+                  "text": "Last answer: Venus"
+                },
+                "venus-note": {
+                  "text": "Venus is covered in pale yellow clouds."
+                },
+                "instruction": null,
+                "venus-message": {
+                  "text": "Not Venus."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "Venus"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "I1": {
+              "state": "closed",
+              "variables": {
+                "numAttempts": {
+                  "base": {
+                    "integer": 2
+                  }
+                },
+                "FEEDBACK": {
+                  "base": {
+                    "identifier": "Venus"
+                  }
+                }
+              },
+              "feedback": [
+                {
+                  "element": "qti-feedback-block",
+                  "outcome": "FEEDBACK",
+                  "identifier": "Venus",
+                  "showHide": "hide"
+                }
+              ],
+              "presented": {
+                "answer": {
+                  "text": "Last answer: none"
+                },
+                "venus-note": null,
+                "instruction": {
+                  "text": "Think of the colour of the surface."
+                },
+                "venus-message": null
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

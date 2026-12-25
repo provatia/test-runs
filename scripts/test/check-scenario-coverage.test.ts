@@ -1,0 +1,169 @@
+import { expect, test } from "vitest";
+
+import {
+  repeatedScenarios,
+  scenariosOf,
+  unknownDecisions,
+  unknownQuotations,
+  unknownReferences,
+  unnamed,
+} from "../check-scenario-coverage.ts";
+
+test("a requirement of the main specs that an active change modifies or removes has the change's scenarios alone", () => {
+  const main = [
+    "### Requirement: Admission",
+    "#### Scenario: Admitted to an attempt",
+    "### Requirement: Each alone",
+    "#### Scenario: Kernel fails",
+    "### Requirement: Refusal",
+    "#### Scenario: Refused",
+  ].join("\n");
+  const delta = [
+    "## ADDED Requirements",
+    "### Requirement: Start",
+    "#### Scenario: Started",
+    "## MODIFIED Requirements",
+    "### Requirement: Admission",
+    "#### Scenario: Admitted with no attempt",
+    "## REMOVED Requirements",
+    "### Requirement: Each alone",
+  ].join("\n");
+  expect(
+    [
+      ...scenariosOf(
+        [
+          { path: "openspec/specs/a/b/spec.md", text: main },
+          { path: "openspec/changes/c/specs/a/b/spec.md", text: delta },
+        ],
+        [],
+      ),
+    ].toSorted(),
+  ).toEqual(["a/b#Admitted with no attempt", "a/b#Refused", "a/b#Started"]);
+});
+
+/** The scenarios asked of a change whose tasks are `tasks`. */
+function askedOf(...tasks: string[]): string[] {
+  const text = [
+    "## ADDED Requirements",
+    "### Requirement: Start",
+    "#### Scenario: Started",
+    "#### Scenario: Started twice",
+    "### Requirement: End",
+    "#### Scenario: Ended",
+  ].join("\n");
+  return [
+    ...scenariosOf(
+      [{ path: "openspec/changes/c/specs/a/b/spec.md", text }],
+      [{ path: "openspec/changes/c/tasks.md", text: tasks.join("\n") }],
+    ),
+  ];
+}
+
+test("a scenario is asked for once a task that quotes it is ticked", () => {
+  const start = '1.1 Start; verify `a/b` "Start", and `pnpm check`';
+  const end = '1.2 End; verify `a/b` "End"';
+  expect(askedOf(`- [ ] ${start}`, `- [ ] ${end}`)).toEqual([]);
+  expect(askedOf(`- [x] ${start}`, `- [ ] ${end}`)).toEqual([
+    "a/b#Started",
+    "a/b#Started twice",
+  ]);
+  expect(askedOf(`- [x] ${start}`, `- [x] ${end}`)).toHaveLength(3);
+});
+
+test("a ticked task that quotes one scenario asks for that one alone", () => {
+  const whole = '- [ ] 1.2 Repeat; verify `a/b` "Start" and "End"';
+  expect(
+    askedOf('- [x] 1.1 Start; verify `a/b` "Start" "Started"', whole),
+  ).toEqual(["a/b#Started"]);
+  expect(askedOf('- [x] 1.1 Start; verify `a/b` "Started"', whole)).toEqual([
+    "a/b#Started",
+  ]);
+});
+
+test("a scenario that no task quotes is asked for", () => {
+  expect(askedOf('- [ ] 1.1 Start; verify `a/b` "Start"')).toEqual([
+    "a/b#Ended",
+  ]);
+});
+
+test("a scenario is named whole, at the end of a line or before a quote", () => {
+  const scenarios = new Set(["a/b#Late save"]);
+  expect(unnamed(scenarios, "/// a/b#Late save")).toEqual([]);
+  expect(unnamed(scenarios, '"a/b#Late save"')).toEqual([]);
+  expect(unnamed(scenarios, "/// a/b#Late save refused")).toHaveLength(1);
+});
+
+test("a reference that names no scenario or requirement of its spec is found", () => {
+  const specs = [{ path: "openspec/specs/a/b/spec.md", text: "" }];
+  const titles = new Set(["a/b#Late save", "a/b#Saving"]);
+  const references = (text: string) =>
+    unknownReferences(specs, titles, [{ path: "c.rs", text }]);
+  expect(references("/// a/b#Late save\n/// a/b#Saving")).toEqual([]);
+  expect(references("`a/b#Late save\\`")).toEqual([]);
+  expect(references("/// x/a/b#Late saves")).toEqual([]);
+  expect(references("// of\n// a/b#Saving.")).toEqual([]);
+  expect(references("\n/// a/b#Late saves")).toEqual([
+    {
+      place: "c.rs:2",
+      message: "a/b#Late saves names no scenario or requirement",
+    },
+  ]);
+});
+
+test("a quoted title that its spec lacks is found, wherever a line ends", () => {
+  const titles = new Set(["a/b#Late save", "a/b#Saving"]);
+  // Not written out, since the check reads this file too.
+  const spec = ["specs", "a", "b"].join("/");
+  const quotations = (text: string) =>
+    unknownQuotations(titles, [{ path: "c.rs", text }]);
+  expect(quotations(`// ${spec} "Late\n// save", and "Saving"`)).toEqual([]);
+  expect(quotations(`${spec} says "Late saves"`)).toEqual([]);
+  expect(quotations(`\n * ${spec}\n * "Saving" and "Late\n * saves"`)).toEqual([
+    {
+      place: "c.rs:2",
+      message: "a/b#Late saves names no scenario or requirement",
+    },
+  ]);
+});
+
+test("a design decision cited by a title no design has is found, also in a list", () => {
+  // Apart, so that the check does not read this test as a citation.
+  const cited = ["design", "decision"].join(" ");
+  const decisions = (text: string) =>
+    unknownDecisions(new Set(["Results leave as documents", "Layout"]), [
+      { path: "c.rs", text },
+    ]).map(({ message }) => message);
+  expect(
+    decisions(`/// (${cited} "Results leave\n/// as documents").`),
+  ).toEqual([]);
+  expect(
+    decisions(`-- [${cited}](a.md)\n-- "Results leave as documents"`),
+  ).toEqual([]);
+  expect(decisions(`${cited} "[Results leave as documents](a.md)"`)).toEqual(
+    [],
+  );
+  expect(decisions(`{ "reason": "(${cited} \\"Results\\")" }`)).toEqual([
+    '"Results" is the title of no decision',
+  ]);
+  expect(decisions(`(${cited}s "Layout" and "Names")`)).toEqual([
+    '"Names" is the title of no decision',
+  ]);
+});
+
+test("a scenario titled as an earlier one of its spec is found", () => {
+  const text = [
+    "### Requirement: Saving",
+    "#### Scenario: Saving",
+    "#### Scenario: Late save",
+    "### Requirement: Rank",
+    "#### Scenario: Late save",
+  ].join("\n");
+  expect(
+    repeatedScenarios([{ path: "openspec/specs/a/b/spec.md", text }]),
+  ).toEqual([
+    {
+      place: "openspec/specs/a/b/spec.md:5",
+      message: "another scenario of the spec is titled Late save",
+    },
+  ]);
+});

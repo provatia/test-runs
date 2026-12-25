@@ -1,0 +1,127 @@
+{
+  "title": "The first text of Menulis closes at its 15 minutes, refusing an answer a second later, while Menulis goes on to the second",
+  "subject": {
+    "test": "../package/test.xml"
+  },
+  "session": {
+    "at": "2026-12-14T08:00:00+07:00",
+    "seed": 1,
+    "context": {
+      "variables": {
+        "CHOSEN_PARTS": {
+          "list": {
+            "identifier": ["menulis"]
+          }
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-12-14T08:00:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-14T08:00:10+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-12-14T08:00:15+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-12-14T08:00:30+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "menulis",
+            "item": "MENULIS_1-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:00:35+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-14T08:00:40+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "string": "Teks pertama."
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:15:29+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "string": "Teks pertama, diperbaiki."
+            }
+          }
+        }
+      },
+      "expect": {
+        "test": {
+          "state": "interacting",
+          "position": {
+            "item": "MENULIS_1-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:15:31+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "string": "Terlambat."
+            }
+          }
+        }
+      },
+      "expect": {
+        "rejected": true
+      }
+    },
+    {
+      "at": "2026-12-14T08:15:36+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "MENULIS_2-01"
+        }
+      },
+      "expect": {
+        "test": {
+          "state": "interacting",
+          "position": {
+            "testPart": "menulis",
+            "item": "MENULIS_2-01"
+          }
+        }
+      }
+    }
+  ]
+}

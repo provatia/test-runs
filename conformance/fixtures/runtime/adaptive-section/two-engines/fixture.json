@@ -1,0 +1,120 @@
+{
+  "title": "An outcome one CAT engine has set keeps its value when the engine of a later adaptive section reports it too, and the engine that set it may change it",
+  "sources": [
+    {
+      "document": "CAT 1.0 implementation guide",
+      "section": "4.3.2 CAT Engine Result Reports",
+      "quote": "Likewise, outcome variables which have already been set by one CAT engine may not be overwritten by a different CAT engine for a later adaptive section in the same candidate session."
+    }
+  ],
+  "scenarios": ["qti/test-processing#Outcome of another engine"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "stage",
+        "section": "S1",
+        "items": ["q1"],
+        "outcomes": {
+          "THETA": {
+            "base": {
+              "float": 0.4
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "submit"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "stage",
+        "section": "S1",
+        "items": [],
+        "outcomes": {
+          "THETA": {
+            "base": {
+              "float": 0.6
+            }
+          }
+        }
+      },
+      "expect": {
+        "test": {
+          "state": "awaitingStage",
+          "variables": {
+            "THETA": {
+              "base": {
+                "float": 0.6
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:35Z",
+      "input": {
+        "type": "stage",
+        "section": "S2",
+        "items": ["q2"],
+        "outcomes": {
+          "THETA": {
+            "base": {
+              "float": -1
+            }
+          }
+        }
+      },
+      "expect": {
+        "test": {
+          "variables": {
+            "THETA": {
+              "base": {
+                "float": 0.6
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

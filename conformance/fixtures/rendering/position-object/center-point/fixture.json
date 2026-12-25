@@ -1,0 +1,45 @@
+{
+  "title": "Placing the object of a position object interaction whose center-point is 30 20 at 200 150 records 200 150 and draws the object with that point of it there",
+  "features": ["Q-17"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.4 QTI 3.0 Interactions, Q-17 Position Object Interaction"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.107.1 \"center-point\" Characteristic Description",
+      "quote": "The centre-point attribute defines the point on the image being positioned that is to be treated as the centre as an offset from the top-left corner of the image in horizontal, vertical order."
+    }
+  ],
+  "interpretations": ["INT-061"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "actions": [
+    {
+      "type": "point",
+      "interaction": "RESPONSE",
+      "point": [200, 150]
+    }
+  ],
+  "expect": {
+    "responses": {
+      "RESPONSE": {
+        "base": {
+          "point": [200, 150]
+        }
+      }
+    },
+    "shown": [
+      {
+        "role": "img",
+        "name": "A rover",
+        "within": {
+          "interaction": "RESPONSE"
+        },
+        "at": [170, 130]
+      }
+    ]
+  }
+}

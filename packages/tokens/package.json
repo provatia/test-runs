@@ -1,0 +1,53 @@
+{
+  "name": "@provatia/tokens",
+  "version": "0.0.0",
+  "description": "Design tokens of Provatia, in the Design Tokens Community Group format and as CSS custom properties, and the parts every interface wears.",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./tokens.css": {
+      "types": "./dist/tokens.css.d.ts",
+      "default": "./dist/tokens.css"
+    },
+    "./formula-font": {
+      "types": "./dist/formula-font.d.ts",
+      "default": "./dist/formula-font.js"
+    },
+    "./icons": {
+      "types": "./dist/icons.d.ts",
+      "default": "./dist/icons.js"
+    },
+    "./presses": {
+      "types": "./dist/presses.d.ts",
+      "default": "./dist/presses.js"
+    },
+    "./parts/*.css": "./src/parts/*.css",
+    "./parts/*": {
+      "types": "./dist/parts/*.d.ts",
+      "default": "./dist/parts/*.js"
+    },
+    "./tokens/*": "./tokens/*",
+    "./wordmark.svg": "./assets/wordmark.svg"
+  },
+  "files": [
+    "assets",
+    "dist",
+    "src/parts",
+    "tokens"
+  ],
+  "scripts": {
+    "build": "node scripts/build.ts && tsc --project tsconfig.build.json",
+    "check-types": "tsc",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/subset-font": "2.3.0",
+    "style-dictionary": "5.8.1",
+    "subset-font": "2.10.0"
+  }
+}

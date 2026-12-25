@@ -1,0 +1,111 @@
+{
+  "title": "A slider interaction bound to a float that declares no step accepts any value between its bounds and rejects one outside them",
+  "features": ["Q-19"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.4 QTI 3.0 Interactions, Q-19 Slider Interaction"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.134.3 \"step\" Characteristic Description",
+      "quote": "If the response variable is bound to a float, and the step attribute is not declared, the slider is assumed to operate on an approximately continuous scale."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.4.4.1 Slider Interaction",
+      "quote": "It must be bound to a response variable with single cardinality with a base-type of either integer or float."
+    }
+  ],
+  "interpretations": ["INT-021"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      },
+      "expect": {
+        "item": {
+          "state": "interacting",
+          "variables": {
+            "RESPONSE": {
+              "base": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "float": 1.5
+            }
+          }
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "item": {
+          "variables": {
+            "RESPONSE": {
+              "base": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "float": 0.37
+            }
+          }
+        }
+      },
+      "expect": {
+        "item": {
+          "variables": {
+            "RESPONSE": {
+              "base": {
+                "float": 0.37
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:40Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "item": {
+          "state": "closed",
+          "variables": {
+            "RESPONSE": {
+              "base": {
+                "float": 0.37
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

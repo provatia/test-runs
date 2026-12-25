@@ -1,0 +1,68 @@
+{
+  "title": "The mapped values 0.2, 0.7, and 0.1 of a multiple response reach 1 when they are added, and so do the same values in a sum, though adding binary floats in that order gives 0.9999999999999999",
+  "features": ["I-9a"],
+  "interpretations": ["INT-119"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.1.5 Map Response Exprssion",
+      "quote": "If the response variable has multiple or ordered cardinality then the value returned is the sum of the mapped target values."
+    }
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "identifier": ["B", "C", "A"]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "item": {
+          "state": "closed",
+          "variables": {
+            "SCORE": {
+              "base": {
+                "float": 1
+              }
+            },
+            "WHOLE_SCORE": {
+              "base": {
+                "boolean": true
+              }
+            },
+            "WHOLE_SUM": {
+              "base": {
+                "boolean": true
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,149 @@
+{
+  "title": "Response variables are NULL until the first attempt begins, which gives each its default but that of an end-attempt interaction; an outcome without a default starts at 0 when numeric and at NULL when not; and completionStatus and numAttempts change as the attempt begins",
+  "features": ["I-1", "Q-4", "I-2"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.2.2.2 Response Variable",
+      "quote": "Their values are always initialized to NULL (no value) regardless of whether or not a default value is given in the declaration."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.2.2.2 Response Variable",
+      "quote": "If a default value has been provided for a response variable then the variable is set to this value at the start of the first attempt."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.2.2.3 Outcomes Variable",
+      "quote": "If no default value is given in the declaration then the outcome variable is initialized to NULL unless the outcome is of a numeric type (integer or float) in which case it is initialized to 0."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.2.2.3 Outcomes Variable",
+      "quote": "It starts with the reserved value \"not_attempted\". At the start of the first attempt it changes to the reserved value \"unknown\"."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.45 EndAttemptInteraction Class Description",
+      "quote": "The default value of the response variable is always ignored."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.30 ChoiceInteraction Class Description",
+      "quote": "The interaction is always initialized with no choices selected."
+    }
+  ],
+  "interpretations": ["INT-113"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "expect": {
+      "item": {
+        "state": "initial",
+        "variables": {
+          "RESPONSE": {
+            "base": null
+          },
+          "HINT": {
+            "base": null
+          },
+          "SCORE": {
+            "base": {
+              "float": 0
+            }
+          },
+          "COUNT": {
+            "base": {
+              "integer": 0
+            }
+          },
+          "GRADE": {
+            "base": null
+          },
+          "PASSED": {
+            "base": null
+          },
+          "BONUS": {
+            "base": {
+              "float": 2.5
+            }
+          },
+          "completionStatus": {
+            "base": {
+              "identifier": "not_attempted"
+            }
+          },
+          "numAttempts": {
+            "base": {
+              "integer": 0
+            }
+          }
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      },
+      "expect": {
+        "item": {
+          "state": "interacting",
+          "variables": {
+            "RESPONSE": {
+              "base": {
+                "identifier": "A"
+              }
+            },
+            "HINT": {
+              "base": null
+            },
+            "completionStatus": {
+              "base": {
+                "identifier": "unknown"
+              }
+            },
+            "numAttempts": {
+              "base": {
+                "integer": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "item": {
+          "state": "closed",
+          "variables": {
+            "HINT": {
+              "base": {
+                "boolean": false
+              }
+            },
+            "completionStatus": {
+              "base": {
+                "identifier": "unknown"
+              }
+            },
+            "numAttempts": {
+              "base": {
+                "integer": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

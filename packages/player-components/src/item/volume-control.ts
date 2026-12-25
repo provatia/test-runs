@@ -1,0 +1,131 @@
+import { FOCUS } from "@provatia/tokens/parts/focus";
+import { css, html, LitElement, type PropertyValues } from "lit";
+
+import { LocalizedElement } from "../localized-element.js";
+import { keepVolume, lastVolume } from "./last-volume.js";
+
+/** The percent a press of an arrow key moves the volume by. */
+const STEP_PERCENT = 10;
+
+/**
+ * Whether the browser leaves the volume of `media` to the buttons of the
+ * device, as an iPhone does, where a control of the page's would move and
+ * change nothing. The volume itself does not tell: WebKit gives back the one
+ * just set, and restores its own later.
+ */
+function isVolumeLocked(media: HTMLMediaElement): boolean {
+  // A browser that does not know the pseudo-class throws on it in `matches`.
+  return (
+    CSS.supports("selector(:volume-locked)") && media.matches(":volume-locked")
+  );
+}
+
+/**
+ * The volume of `media`, an audio or a video of an item, or the sound a page
+ * plays before the test: a range from 0 to 100% in steps of 10%, which the
+ * arrow keys move, named "Volume" and read with its value. The media starts
+ * at the volume the candidate set last, at this control or at the browser's
+ * own controls of another media. Where the browser lets no page set the
+ * volume, the control hides itself.
+ */
+class ProvatiaVolumeControl extends LocalizedElement {
+  static override shadowRootOptions: ShadowRootInit = {
+    ...LitElement.shadowRootOptions,
+    delegatesFocus: true,
+  };
+
+  static override properties = {
+    media: { attribute: false },
+  };
+
+  static override styles = [
+    FOCUS,
+    css`
+      :host {
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--provatia-semantic-space-gap-small);
+        color: var(--provatia-semantic-color-text-default);
+        font-family: var(--provatia-semantic-font-family-body);
+        font-size: var(--provatia-semantic-font-size-body);
+        font-variant-numeric: tabular-nums;
+        line-height: var(--provatia-semantic-font-line-height-body);
+        vertical-align: middle;
+      }
+      :host([hidden]) {
+        display: none;
+      }
+      input {
+        inline-size: calc(3 * var(--provatia-semantic-size-target));
+        min-height: var(--provatia-semantic-size-target);
+        margin: 0;
+        background: transparent;
+        accent-color: var(--provatia-semantic-color-action-default);
+      }
+    `,
+  ];
+
+  /** The media whose volume the control sets. */
+  declare media: HTMLMediaElement | undefined;
+
+  /** Keeps a volume set at the media's own controls as the last. */
+  readonly #follow: (event: Event) => void;
+
+  constructor() {
+    super();
+    this.media = undefined;
+    this.#follow = (event) => {
+      keepVolume((event.target as HTMLMediaElement).volume);
+      this.requestUpdate();
+    };
+  }
+
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has("media")) {
+      changed.get("media")?.removeEventListener("volumechange", this.#follow);
+      this.hidden = this.media !== undefined && isVolumeLocked(this.media);
+      if (this.media !== undefined && !this.hidden) {
+        this.media.volume = lastVolume();
+        this.media.addEventListener("volumechange", this.#follow);
+      }
+    }
+  }
+
+  protected override render() {
+    const { language, strings } = this.locale;
+    const percent = Math.round((this.media?.volume ?? lastVolume()) * 100);
+    const shown = new Intl.NumberFormat(language, { style: "percent" }).format(
+      percent / 100,
+    );
+    return html`<label for="volume" lang=${language}
+        >${strings.media.volume}</label
+      ><input
+        id="volume"
+        part="volume"
+        type="range"
+        min="0"
+        max="100"
+        step=${STEP_PERCENT}
+        lang=${language}
+        .value=${String(percent)}
+        aria-valuetext=${shown}
+        @input=${(event: Event) => {
+          const volume = Number((event.target as HTMLInputElement).value) / 100;
+          keepVolume(volume);
+          if (this.media !== undefined) {
+            this.media.volume = volume;
+          }
+          this.requestUpdate();
+        }}
+      /><span part="value" aria-hidden="true">${shown}</span>`;
+  }
+}
+
+customElements.define("provatia-volume-control", ProvatiaVolumeControl);
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "provatia-volume-control": ProvatiaVolumeControl;
+  }
+}

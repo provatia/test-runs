@@ -1,0 +1,227 @@
+import type { QtiValue } from "@provatia/kernel-client";
+import { expect, test } from "vitest";
+import { userEvent } from "vitest/browser";
+
+import { itemMarkup, RESPONSE_DECLARATION } from "../samples/items.ts";
+import { ResponseChangedEvent } from "../src/index.ts";
+import { bodyRoot, placeItem } from "./placed-item.ts";
+
+/** The choice interaction of four options, A to D. */
+const OPTIONS = `<qti-choice-interaction response-identifier="RESPONSE" max-choices="1"><qti-prompt>Which planet is red?</qti-prompt>${[
+  "A",
+  "B",
+  "C",
+  "D",
+]
+  .map(
+    (option) =>
+      `<qti-simple-choice identifier="${option}">${option}</qti-simple-choice>`,
+  )
+  .join("")}</qti-choice-interaction>`;
+
+/** A question of four options, A to D. */
+const QUESTION = itemMarkup(OPTIONS, RESPONSE_DECLARATION);
+
+/** The question of {@link QUESTION}, after a recording played twice. */
+const LISTENING = itemMarkup(
+  `<qti-media-interaction response-identifier="PLAYS" autostart="false" max-plays="2"><audio src="/v1/assets/grant/root/listening.wav"/></qti-media-interaction>${OPTIONS}`,
+  `${RESPONSE_DECLARATION}<qti-response-declaration identifier="PLAYS" cardinality="single" base-type="integer"/>`,
+);
+
+/**
+ * An item renderer showing `markup`, whose first option confirmed is
+ * final, in the `status` given, and the responses it gives its host.
+ */
+async function placeFinal(
+  status: "interacting" | "closed" = "interacting",
+  markup = QUESTION,
+) {
+  const item = placeItem(markup);
+  item.finalOnceChosen = true;
+  item.status = status;
+  item.answered = status === "closed";
+  const given: QtiValue[] = [];
+  // The host records each response given, as the player does.
+  item.addEventListener(ResponseChangedEvent.type, (event) => {
+    given.push(event.value);
+    item.responses = { ...item.responses, [event.identifier]: event.value };
+    item.answered = true;
+  });
+  await expect
+    .poll(() => item.shadowRoot?.querySelector('[part="final-answer"]'))
+    .not.toBeNull();
+  await item.updateComplete;
+  const component = bodyRoot(item).querySelector("provatia-choice-interaction");
+  if (component === null) {
+    throw new Error("the item shows no choice interaction");
+  }
+  const inputs = () => [
+    ...(component.shadowRoot?.querySelectorAll("input") ?? []),
+  ];
+  const notice = () =>
+    item.shadowRoot
+      ?.querySelector('[part="final-answer"] [role="status"]')
+      ?.textContent.trim();
+  const confirmation = () =>
+    item.shadowRoot?.querySelector<HTMLButtonElement>(
+      '[part="final-answer"] button',
+    );
+  return { item, component, given, inputs, notice, confirmation };
+}
+
+/** player/shell#Choice confirmed by the keyboard */
+test("an option chosen by the arrow keys is given once, after the candidate confirms it, and the others are unavailable", async () => {
+  const placed = await placeFinal();
+  const { given, inputs, notice, confirmation } = placed;
+  expect(notice()).toBe(
+    "The first answer you confirm is final: choose an option, then confirm it.",
+  );
+  inputs()[0]?.focus();
+  await userEvent.keyboard("{ArrowDown}");
+  expect(inputs()[1]?.checked).toBe(true);
+  expect(given).toEqual([]);
+  expect(confirmation()?.textContent.trim()).toBe(
+    "Confirm “B” as your final answer",
+  );
+  await userEvent.tab();
+  expect(confirmation()?.matches(":focus")).toBe(true);
+  await userEvent.keyboard("{Enter}");
+  await placed.item.updateComplete;
+  await placed.component.updateComplete;
+  expect(given).toEqual([{ base: { identifier: "B" } }]);
+  expect(notice()).toBe("Your answer is final.");
+  expect(confirmation()).toBeNull();
+  expect(
+    placed.item.shadowRoot?.activeElement?.matches(
+      '[part="final-answer"] [role="status"]',
+    ),
+  ).toBe(true);
+  expect(
+    inputs().map((input) => [
+      input.checked,
+      input.getAttribute("aria-disabled"),
+    ]),
+  ).toEqual([
+    [false, "true"],
+    [true, null],
+    [false, "true"],
+    [false, "true"],
+  ]);
+  inputs()[2]?.click();
+  expect(given).toHaveLength(1);
+});
+
+/** player/shell#Choice changed before it is confirmed */
+test("an option changed before the confirmation gives nothing until the last is confirmed", async () => {
+  const { component, given, inputs, confirmation } = await placeFinal();
+  inputs()[2]?.click();
+  inputs()[1]?.click();
+  await component.updateComplete;
+  expect(given).toEqual([]);
+  confirmation()?.click();
+  expect(given).toEqual([{ base: { identifier: "B" } }]);
+});
+
+/** player/shell#Final answer after a reload */
+test("a closed item whose answer is final shows its answer and no option that can be chosen", async () => {
+  const { item, component, inputs, notice, confirmation } =
+    await placeFinal("closed");
+  item.responses = { RESPONSE: { base: { identifier: "B" } } } as never;
+  item.answered = true;
+  await item.updateComplete;
+  await component.updateComplete;
+  expect(notice()).toBe("Your answer is final.");
+  expect(confirmation()).toBeNull();
+  expect(
+    inputs().map((input) => [
+      input.checked,
+      input.getAttribute("aria-disabled"),
+    ]),
+  ).toEqual([
+    [false, "true"],
+    [true, null],
+    [false, "true"],
+    [false, "true"],
+  ]);
+});
+
+/** player/shell#Recording beside a final answer */
+test("a recording beside a final answer can still be played, and the options cannot", async () => {
+  const { item, component, inputs, notice, confirmation } = await placeFinal(
+    "interacting",
+    LISTENING,
+  );
+  inputs()[1]?.click();
+  await item.updateComplete;
+  confirmation()?.click();
+  await item.updateComplete;
+  const media = bodyRoot(item).querySelector("provatia-media-interaction");
+  expect([notice(), component.readOnly, media?.readOnly]).toEqual([
+    "Your answer is final.",
+    true,
+    false,
+  ]);
+});
+
+/** player/shell#Final answer after a reload */
+test("an open item beside a recording whose option is held shows its answer final", async () => {
+  const { item, component, inputs, notice, confirmation } = await placeFinal(
+    "interacting",
+    LISTENING,
+  );
+  item.responses = { RESPONSE: { base: { identifier: "B" } } } as never;
+  item.answered = true;
+  await item.updateComplete;
+  await component.updateComplete;
+  expect(notice()).toBe("Your answer is final.");
+  expect(confirmation()).toBeNull();
+  expect(
+    inputs().map((input) => [
+      input.checked,
+      input.getAttribute("aria-disabled"),
+    ]),
+  ).toEqual([
+    [false, "true"],
+    [true, null],
+    [false, "true"],
+    [false, "true"],
+  ]);
+});
+
+/** player/shell#Default beside a recording */
+test("the default its author gave an open item is no final answer until the candidate confirms it", async () => {
+  const { item, component, given, inputs, confirmation } = await placeFinal(
+    "interacting",
+    LISTENING,
+  );
+  item.responses = { RESPONSE: { base: { identifier: "B" } } } as never;
+  await item.updateComplete;
+  await component.updateComplete;
+  expect(inputs()[1]?.checked).toBe(true);
+  expect(component.readOnly).toBe(false);
+  inputs()[1]?.click();
+  await item.updateComplete;
+  confirmation()?.click();
+  expect(given).toEqual([{ base: { identifier: "B" } }]);
+});
+
+test("a question closed without an answer, as by its time, does not say that an answer is final", async () => {
+  const { item, notice } = await placeFinal();
+  item.status = "closed";
+  await item.updateComplete;
+  expect(notice()).toBeUndefined();
+});
+
+/** player/shell#Suspended before the confirmation */
+test("an option chosen before a suspension is offered for confirmation only once the item takes answers again", async () => {
+  const { item, given, inputs, confirmation } = await placeFinal();
+  inputs()[1]?.click();
+  await item.updateComplete;
+  item.readOnly = true;
+  await item.updateComplete;
+  expect(confirmation()).toBeNull();
+  item.readOnly = false;
+  await item.updateComplete;
+  confirmation()?.click();
+  expect(given).toEqual([{ base: { identifier: "B" } }]);
+});

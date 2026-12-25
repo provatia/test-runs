@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="titan" title="Titan" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"/>
+  <qti-response-declaration identifier="PERIOD" cardinality="single" base-type="float"/>
+  <qti-item-body>
+    <p><img src="titan.svg" alt="Titan"/></p>
+    <qti-choice-interaction response-identifier="RESPONSE" max-choices="1">
+      <qti-prompt>Which planet does Titan orbit?</qti-prompt>
+      <qti-simple-choice identifier="Saturn">Saturn</qti-simple-choice>
+      <qti-simple-choice identifier="Jupiter">Jupiter</qti-simple-choice>
+    </qti-choice-interaction>
+    <qti-portable-custom-interaction response-identifier="PERIOD" custom-interaction-type-identifier="urn:fdc:provatia.com:2026:pci:orbit">
+      <qti-interaction-modules>
+        <qti-interaction-module id="orbit" primary-path="modules/orbit-draft" fallback-path="modules/orbit"/>
+      </qti-interaction-modules>
+      <qti-interaction-markup>
+        <div>Titan's orbit</div>
+      </qti-interaction-markup>
+    </qti-portable-custom-interaction>
+  </qti-item-body>
+</qti-assessment-item>

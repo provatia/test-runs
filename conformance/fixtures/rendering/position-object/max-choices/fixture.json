@@ -1,0 +1,44 @@
+{
+  "title": "A position object interaction with max-choices of 2 records the two places of its object, and a third cannot be given",
+  "features": ["Q-17"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.107.3 \"max-choices\" Characteristic Description",
+      "quote": "The maximum number of positions (on the stage) that the image can be placed."
+    }
+  ],
+  "interpretations": ["INT-061"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "actions": [
+    {
+      "type": "point",
+      "interaction": "RESPONSE",
+      "point": [100, 100]
+    },
+    {
+      "type": "point",
+      "interaction": "RESPONSE",
+      "point": [300, 200]
+    },
+    {
+      "type": "point",
+      "interaction": "RESPONSE",
+      "point": [200, 60]
+    }
+  ],
+  "expect": {
+    "responses": {
+      "RESPONSE": {
+        "list": {
+          "point": [
+            [100, 100],
+            [300, 200]
+          ]
+        }
+      }
+    }
+  }
+}

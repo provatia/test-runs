@@ -1,0 +1,75 @@
+{
+  "title": "Outcome processing reads the durations of the test, its test part, and each of its sections",
+  "features": ["T-9"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.1 QTI Tests, T-9 Outcomes Processing for Test"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.8.5 Time Limits",
+      "quote": "The values of these durations can be refered to during outcome-processing by using the variable name duration prefixed with the identifier of the part or section followed by the period character."
+    }
+  ],
+  "interpretations": ["INT-036"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:01:00Z",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "I2"
+        }
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "I2"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:02:30Z",
+      "input": {
+        "type": "endTest"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "TEST_TIME": {
+              "base": {
+                "duration": "PT150S"
+              }
+            },
+            "PART_TIME": {
+              "base": {
+                "duration": "PT150S"
+              }
+            },
+            "FIRST_TIME": {
+              "base": {
+                "duration": "PT60S"
+              }
+            },
+            "SECOND_TIME": {
+              "base": {
+                "duration": "PT90S"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

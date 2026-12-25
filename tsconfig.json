@@ -1,0 +1,21 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    // The scripts run in Node.js, and nothing is built of them for a browser.
+    "lib": ["es2025"],
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "types": ["node"],
+    // The declarations of Vitest's configuration name browser types that
+    // the repository's Node.js scripts do not have.
+    "skipLibCheck": true
+  },
+  "include": [
+    "conformance/*.ts",
+    "conformance/test",
+    "content",
+    "installation",
+    "scripts",
+    "vitest.config.ts"
+  ]
+}

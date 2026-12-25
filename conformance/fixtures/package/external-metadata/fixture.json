@@ -1,0 +1,55 @@
+{
+  "title": "External metadata yields the resources each metadata resource describes, and the QTI metadata of its LOM",
+  "features": ["P-9"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.7 Content Packaging, P-9 External Metadata",
+      "quote": "Reference to a metadata file that is maintained and stored outside of the package."
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "6.3 External QTI Metadata",
+      "quote": "creating a resource of type resourcemetadata/xmlwhich is added as a dependency on the items that metadata is being associated with"
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "6.3 External QTI Metadata",
+      "quote": "the QTI and CASE/Curriculum Standards Metadata is added to an extension point in the LOM lom element"
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "6.3 External QTI Metadata",
+      "quote": "the resource type used should be resourceextmetadata/xml"
+    }
+  ],
+  "scenarios": ["qti/content-packages#External metadata"],
+  "expect": {
+    "schema": "QTI Package",
+    "documents": [
+      {
+        "resource": "titan",
+        "kind": "item",
+        "path": "items/titan.xml",
+        "identifier": "titan"
+      }
+    ],
+    "externalMetadata": [
+      {
+        "resource": "titan-metadata",
+        "path": "metadata/titan.lom",
+        "describes": ["titan"],
+        "qtiMetadata": {
+          "composite": false,
+          "interactionType": ["choiceInteraction"],
+          "feedbackType": "none"
+        }
+      },
+      {
+        "resource": "titan-review",
+        "path": "metadata/titan.review",
+        "describes": ["titan"]
+      }
+    ]
+  }
+}

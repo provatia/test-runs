@@ -1,0 +1,39 @@
+{
+  "title": "A fixed item reference keeps the place it has among the references selected, not the one it has in the section",
+  "features": ["S-3", "S-4", "S-7"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.6.3 \"fixed\" Characteristic Description",
+      "quote": "When used in combination with a selection rule fixed elements do not have their position fixed until after selection has taken place."
+    }
+  ],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 3,
+    "expect": {
+      "test": {
+        "presented": {
+          "$permutationOf": ["B", "C", "D", "E", "F"],
+          "$fixed": ["C"]
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "endTest"
+      },
+      "expect": {
+        "test": {
+          "state": "closed"
+        }
+      }
+    }
+  ]
+}

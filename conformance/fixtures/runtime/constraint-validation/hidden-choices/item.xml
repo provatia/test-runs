@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="constraint-validation-hidden-choices-item" title="Metals and inventors" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="METALS" cardinality="multiple" base-type="identifier"/>
+  <qti-response-declaration identifier="PAIRS" cardinality="multiple" base-type="pair"/>
+  <qti-template-declaration identifier="HIDDEN" cardinality="multiple" base-type="identifier">
+    <qti-default-value>
+      <qti-value>Zinc</qti-value>
+      <qti-value>Edison</qti-value>
+    </qti-default-value>
+  </qti-template-declaration>
+  <qti-item-body>
+    <qti-choice-interaction response-identifier="METALS" min-choices="3" max-choices="0">
+      <qti-prompt>Select the metals.</qti-prompt>
+      <qti-simple-choice identifier="Iron">Iron</qti-simple-choice>
+      <qti-simple-choice identifier="Copper">Copper</qti-simple-choice>
+      <qti-simple-choice identifier="Zinc" template-identifier="HIDDEN" show-hide="hide">Zinc</qti-simple-choice>
+    </qti-choice-interaction>
+    <qti-associate-interaction response-identifier="PAIRS" min-associations="2" max-associations="2">
+      <qti-prompt>Pair each inventor with an invention.</qti-prompt>
+      <qti-simple-associable-choice identifier="Bell" match-max="1">Alexander Graham Bell</qti-simple-associable-choice>
+      <qti-simple-associable-choice identifier="Telephone" match-max="1">Telephone</qti-simple-associable-choice>
+      <qti-simple-associable-choice identifier="Edison" match-max="1" template-identifier="HIDDEN" show-hide="hide">Thomas Edison</qti-simple-associable-choice>
+      <qti-simple-associable-choice identifier="Phonograph" match-max="1">Phonograph</qti-simple-associable-choice>
+    </qti-associate-interaction>
+  </qti-item-body>
+</qti-assessment-item>

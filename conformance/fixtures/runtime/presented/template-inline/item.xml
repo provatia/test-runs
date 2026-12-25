@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="presented-template-inline" title="Distance to the Moon" adaptive="false" time-dependent="false">
+  <qti-template-declaration identifier="UNIT" cardinality="single" base-type="identifier"/>
+  <qti-template-processing>
+    <qti-set-template-value identifier="UNIT">
+      <qti-base-value base-type="identifier">metric</qti-base-value>
+    </qti-set-template-value>
+  </qti-template-processing>
+  <qti-item-body>
+    <p id="sentence">The Moon is <qti-template-inline id="km" template-identifier="UNIT" identifier="metric">384,400 km</qti-template-inline><qti-template-inline id="miles" template-identifier="UNIT" identifier="imperial" show-hide="show">238,900 miles</qti-template-inline><qti-template-inline id="far" template-identifier="UNIT" identifier="metric" show-hide="hide">far</qti-template-inline> away.</p>
+  </qti-item-body>
+</qti-assessment-item>

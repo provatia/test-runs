@@ -1,0 +1,97 @@
+{
+  "title": "With allow-skipping false, an item left at the default of its response is not submitted, and one whose response differs from it is",
+  "features": ["T-7"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.19.6 \"allow-skipping\" Characteristic Description",
+      "quote": "all response variables are submitted with their default value or are NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.19.6 \"allow-skipping\" Characteristic Description",
+      "quote": "they are not allowed to submit the item until they have provided a non-default value for at least one of the response variables."
+    }
+  ],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "rejected": true
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:12Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "rejected": true
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:18Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "I1": {
+              "state": "closed",
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

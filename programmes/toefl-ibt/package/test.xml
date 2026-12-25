@@ -1,0 +1,427 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="toefl-ibt" title="TOEFL iBT">
+  <qti-outcome-declaration identifier="SCORE" view="candidate" interpretation="Overall, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-maximum="6"/>
+  <qti-outcome-declaration identifier="READING_SCALED" view="candidate" interpretation="Reading, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-minimum="1" normal-maximum="6">
+    <qti-interpolation-table>
+      <qti-interpolation-table-entry source-value="34" target-value="6"/>
+      <qti-interpolation-table-entry source-value="30" target-value="5.5"/>
+      <qti-interpolation-table-entry source-value="27" target-value="5"/>
+      <qti-interpolation-table-entry source-value="23" target-value="4.5"/>
+      <qti-interpolation-table-entry source-value="20" target-value="4"/>
+      <qti-interpolation-table-entry source-value="16" target-value="3.5"/>
+      <qti-interpolation-table-entry source-value="13" target-value="3"/>
+      <qti-interpolation-table-entry source-value="9" target-value="2.5"/>
+      <qti-interpolation-table-entry source-value="6" target-value="2"/>
+      <qti-interpolation-table-entry source-value="2" target-value="1.5"/>
+      <qti-interpolation-table-entry source-value="0" target-value="1"/>
+    </qti-interpolation-table>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="LISTENING_SCALED" view="candidate" interpretation="Listening, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-minimum="1" normal-maximum="6">
+    <qti-interpolation-table>
+      <qti-interpolation-table-entry source-value="34" target-value="6"/>
+      <qti-interpolation-table-entry source-value="30" target-value="5.5"/>
+      <qti-interpolation-table-entry source-value="27" target-value="5"/>
+      <qti-interpolation-table-entry source-value="23" target-value="4.5"/>
+      <qti-interpolation-table-entry source-value="20" target-value="4"/>
+      <qti-interpolation-table-entry source-value="16" target-value="3.5"/>
+      <qti-interpolation-table-entry source-value="13" target-value="3"/>
+      <qti-interpolation-table-entry source-value="9" target-value="2.5"/>
+      <qti-interpolation-table-entry source-value="6" target-value="2"/>
+      <qti-interpolation-table-entry source-value="2" target-value="1.5"/>
+      <qti-interpolation-table-entry source-value="0" target-value="1"/>
+    </qti-interpolation-table>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="WRITING_SCALED" view="candidate" interpretation="Writing, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-minimum="1" normal-maximum="6">
+    <qti-interpolation-table>
+      <qti-interpolation-table-entry source-value="19" target-value="6"/>
+      <qti-interpolation-table-entry source-value="17" target-value="5.5"/>
+      <qti-interpolation-table-entry source-value="15" target-value="5"/>
+      <qti-interpolation-table-entry source-value="13" target-value="4.5"/>
+      <qti-interpolation-table-entry source-value="11" target-value="4"/>
+      <qti-interpolation-table-entry source-value="9" target-value="3.5"/>
+      <qti-interpolation-table-entry source-value="7" target-value="3"/>
+      <qti-interpolation-table-entry source-value="5" target-value="2.5"/>
+      <qti-interpolation-table-entry source-value="3" target-value="2"/>
+      <qti-interpolation-table-entry source-value="1" target-value="1.5"/>
+      <qti-interpolation-table-entry source-value="0" target-value="1"/>
+    </qti-interpolation-table>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="SPEAKING_SCALED" view="candidate" interpretation="Speaking, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-minimum="1" normal-maximum="6">
+    <qti-interpolation-table>
+      <qti-interpolation-table-entry source-value="53" target-value="6"/>
+      <qti-interpolation-table-entry source-value="47" target-value="5.5"/>
+      <qti-interpolation-table-entry source-value="42" target-value="5"/>
+      <qti-interpolation-table-entry source-value="36" target-value="4.5"/>
+      <qti-interpolation-table-entry source-value="31" target-value="4"/>
+      <qti-interpolation-table-entry source-value="25" target-value="3.5"/>
+      <qti-interpolation-table-entry source-value="20" target-value="3"/>
+      <qti-interpolation-table-entry source-value="14" target-value="2.5"/>
+      <qti-interpolation-table-entry source-value="9" target-value="2"/>
+      <qti-interpolation-table-entry source-value="3" target-value="1.5"/>
+      <qti-interpolation-table-entry source-value="0" target-value="1"/>
+    </qti-interpolation-table>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="READING1" cardinality="single" base-type="float" normal-maximum="20"/>
+  <qti-outcome-declaration identifier="LISTENING1" cardinality="single" base-type="float" normal-maximum="20"/>
+  <qti-outcome-declaration identifier="READING" cardinality="single" base-type="float" normal-maximum="35"/>
+  <qti-outcome-declaration identifier="LISTENING" cardinality="single" base-type="float" normal-maximum="35"/>
+  <qti-outcome-declaration identifier="WRITING" cardinality="single" base-type="float" normal-maximum="20"/>
+  <qti-outcome-declaration identifier="SPEAKING" cardinality="single" base-type="float" normal-maximum="55"/>
+  <qti-test-part identifier="reading-router" title="Reading, module 1" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="1260"/>
+    <qti-assessment-section identifier="READING1" title="Reading, module 1" visible="true">
+      <qti-assessment-item-ref identifier="READING1-01" href="items/READING1-01.xml"/>
+      <qti-assessment-item-ref identifier="READING1-11" href="items/READING1-11.xml"/>
+      <qti-assessment-item-ref identifier="READING1-12" href="items/READING1-12.xml"/>
+      <qti-assessment-item-ref identifier="READING1-13" href="items/READING1-13.xml"/>
+      <qti-assessment-item-ref identifier="READING1-14" href="items/READING1-14.xml"/>
+      <qti-assessment-item-ref identifier="READING1-15" href="items/READING1-15.xml"/>
+      <qti-assessment-item-ref identifier="READING1-16" href="items/READING1-16.xml"/>
+      <qti-assessment-item-ref identifier="READING1-17" href="items/READING1-17.xml"/>
+      <qti-assessment-item-ref identifier="READING1-18" href="items/READING1-18.xml"/>
+      <qti-assessment-item-ref identifier="READING1-19" href="items/READING1-19.xml"/>
+      <qti-assessment-item-ref identifier="READING1-20" href="items/READING1-20.xml"/>
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-test-part identifier="reading-lower" title="Reading, lower module" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-pre-condition>
+      <qti-lt>
+        <qti-sum>
+          <qti-variable identifier="READING1"/>
+        </qti-sum>
+        <qti-base-value base-type="float">12</qti-base-value>
+      </qti-lt>
+    </qti-pre-condition>
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="540"/>
+    <qti-assessment-section identifier="READING2L" title="Reading, lower module" visible="true">
+      <qti-assessment-item-ref identifier="READING2L-01" href="items/READING2L-01.xml"/>
+      <qti-assessment-item-ref identifier="READING2L-11" href="items/READING2L-11.xml"/>
+      <qti-assessment-item-ref identifier="READING2L-12" href="items/READING2L-12.xml"/>
+      <qti-assessment-item-ref identifier="READING2L-13" href="items/READING2L-13.xml"/>
+      <qti-assessment-item-ref identifier="READING2L-14" href="items/READING2L-14.xml"/>
+      <qti-assessment-item-ref identifier="READING2L-15" href="items/READING2L-15.xml"/>
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-test-part identifier="reading-upper" title="Reading, upper module" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-pre-condition>
+      <qti-gte>
+        <qti-sum>
+          <qti-variable identifier="READING1"/>
+        </qti-sum>
+        <qti-base-value base-type="float">12</qti-base-value>
+      </qti-gte>
+    </qti-pre-condition>
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="540"/>
+    <qti-assessment-section identifier="READING2U" title="Reading, upper module" visible="true">
+      <qti-assessment-item-ref identifier="READING2U-01" href="items/READING2U-01.xml"/>
+      <qti-assessment-item-ref identifier="READING2U-11" href="items/READING2U-11.xml"/>
+      <qti-assessment-item-ref identifier="READING2U-12" href="items/READING2U-12.xml"/>
+      <qti-assessment-item-ref identifier="READING2U-13" href="items/READING2U-13.xml"/>
+      <qti-assessment-item-ref identifier="READING2U-14" href="items/READING2U-14.xml"/>
+      <qti-assessment-item-ref identifier="READING2U-15" href="items/READING2U-15.xml"/>
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-test-part identifier="listening-router" title="Listening, module 1" navigation-mode="linear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="1080"/>
+    <qti-assessment-section identifier="LISTENING1" title="Listening, module 1" visible="true">
+      <qti-assessment-item-ref identifier="LISTENING1-01" href="items/LISTENING1-01.xml">
+        <qti-time-limits max-time="54"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="LISTENING1-02" href="items/LISTENING1-02.xml">
+        <qti-time-limits max-time="54"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="LISTENING1-03" href="items/LISTENING1-03.xml">
+        <qti-time-limits max-time="54"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="LISTENING1-04" href="items/LISTENING1-04.xml">
+        <qti-time-limits max-time="54"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="LISTENING1-05" href="items/LISTENING1-05.xml">
+        <qti-time-limits max-time="54"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="LISTENING1-06" href="items/LISTENING1-06.xml">
+        <qti-time-limits max-time="54"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="LISTENING1-07" href="items/LISTENING1-07.xml">
+        <qti-time-limits max-time="54"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="LISTENING1-08" href="items/LISTENING1-08.xml">
+        <qti-time-limits max-time="54"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="LISTENING1-09" href="items/LISTENING1-09.xml">
+        <qti-time-limits max-time="54"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="LISTENING1-10" href="items/LISTENING1-10.xml">
+        <qti-time-limits max-time="54"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="LISTENING1-11" href="items/LISTENING1-11.xml">
+        <qti-time-limits max-time="54"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="LISTENING1-12" href="items/LISTENING1-12.xml">
+        <qti-time-limits max-time="54"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="LISTENING1-13" href="items/LISTENING1-13.xml">
+        <qti-time-limits max-time="54"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="LISTENING1-14" href="items/LISTENING1-14.xml">
+        <qti-time-limits max-time="54"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="LISTENING1-15" href="items/LISTENING1-15.xml">
+        <qti-time-limits max-time="54"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="LISTENING1-16" href="items/LISTENING1-16.xml">
+        <qti-time-limits max-time="54"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="LISTENING1-17" href="items/LISTENING1-17.xml">
+        <qti-time-limits max-time="54"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="LISTENING1-18" href="items/LISTENING1-18.xml">
+        <qti-time-limits max-time="54"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="LISTENING1-19" href="items/LISTENING1-19.xml">
+        <qti-time-limits max-time="54"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="LISTENING1-20" href="items/LISTENING1-20.xml">
+        <qti-time-limits max-time="54"/>
+      </qti-assessment-item-ref>
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-test-part identifier="listening-lower" title="Listening, lower module" navigation-mode="linear" submission-mode="simultaneous">
+    <qti-pre-condition>
+      <qti-lt>
+        <qti-sum>
+          <qti-variable identifier="LISTENING1"/>
+        </qti-sum>
+        <qti-base-value base-type="float">12</qti-base-value>
+      </qti-lt>
+    </qti-pre-condition>
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="420"/>
+    <qti-assessment-section identifier="LISTENING2L" title="Listening, lower module" visible="true">
+      <qti-assessment-item-ref identifier="LISTENING2L-01" href="items/LISTENING2L-01.xml">
+        <qti-time-limits max-time="28"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="LISTENING2L-02" href="items/LISTENING2L-02.xml">
+        <qti-time-limits max-time="28"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="LISTENING2L-03" href="items/LISTENING2L-03.xml">
+        <qti-time-limits max-time="28"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="LISTENING2L-04" href="items/LISTENING2L-04.xml">
+        <qti-time-limits max-time="28"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="LISTENING2L-05" href="items/LISTENING2L-05.xml">
+        <qti-time-limits max-time="28"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="LISTENING2L-06" href="items/LISTENING2L-06.xml">
+        <qti-time-limits max-time="28"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="LISTENING2L-07" href="items/LISTENING2L-07.xml">
+        <qti-time-limits max-time="28"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="LISTENING2L-08" href="items/LISTENING2L-08.xml">
+        <qti-time-limits max-time="28"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="LISTENING2L-09" href="items/LISTENING2L-09.xml">
+        <qti-time-limits max-time="28"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="LISTENING2L-10" href="items/LISTENING2L-10.xml">
+        <qti-time-limits max-time="28"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="LISTENING2L-11" href="items/LISTENING2L-11.xml">
+        <qti-time-limits max-time="28"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="LISTENING2L-12" href="items/LISTENING2L-12.xml">
+        <qti-time-limits max-time="28"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="LISTENING2L-13" href="items/LISTENING2L-13.xml">
+        <qti-time-limits max-time="28"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="LISTENING2L-14" href="items/LISTENING2L-14.xml">
+        <qti-time-limits max-time="28"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="LISTENING2L-15" href="items/LISTENING2L-15.xml">
+        <qti-time-limits max-time="28"/>
+      </qti-assessment-item-ref>
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-test-part identifier="listening-upper" title="Listening, upper module" navigation-mode="linear" submission-mode="simultaneous">
+    <qti-pre-condition>
+      <qti-gte>
+        <qti-sum>
+          <qti-variable identifier="LISTENING1"/>
+        </qti-sum>
+        <qti-base-value base-type="float">12</qti-base-value>
+      </qti-gte>
+    </qti-pre-condition>
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="660"/>
+    <qti-assessment-section identifier="LISTENING2U" title="Listening, upper module" visible="true">
+      <qti-assessment-item-ref identifier="LISTENING2U-01" href="items/LISTENING2U-01.xml">
+        <qti-time-limits max-time="44"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="LISTENING2U-02" href="items/LISTENING2U-02.xml">
+        <qti-time-limits max-time="44"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="LISTENING2U-03" href="items/LISTENING2U-03.xml">
+        <qti-time-limits max-time="44"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="LISTENING2U-04" href="items/LISTENING2U-04.xml">
+        <qti-time-limits max-time="44"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="LISTENING2U-05" href="items/LISTENING2U-05.xml">
+        <qti-time-limits max-time="44"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="LISTENING2U-06" href="items/LISTENING2U-06.xml">
+        <qti-time-limits max-time="44"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="LISTENING2U-07" href="items/LISTENING2U-07.xml">
+        <qti-time-limits max-time="44"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="LISTENING2U-08" href="items/LISTENING2U-08.xml">
+        <qti-time-limits max-time="44"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="LISTENING2U-09" href="items/LISTENING2U-09.xml">
+        <qti-time-limits max-time="44"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="LISTENING2U-10" href="items/LISTENING2U-10.xml">
+        <qti-time-limits max-time="44"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="LISTENING2U-11" href="items/LISTENING2U-11.xml">
+        <qti-time-limits max-time="44"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="LISTENING2U-12" href="items/LISTENING2U-12.xml">
+        <qti-time-limits max-time="44"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="LISTENING2U-13" href="items/LISTENING2U-13.xml">
+        <qti-time-limits max-time="44"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="LISTENING2U-14" href="items/LISTENING2U-14.xml">
+        <qti-time-limits max-time="44"/>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="LISTENING2U-15" href="items/LISTENING2U-15.xml">
+        <qti-time-limits max-time="44"/>
+      </qti-assessment-item-ref>
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-test-part identifier="writing" title="Writing" navigation-mode="linear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="1380"/>
+    <qti-assessment-section identifier="BUILD" title="Build a Sentence" visible="true">
+      <qti-time-limits max-time="360"/>
+      <qti-assessment-item-ref identifier="BUILD-01" href="items/BUILD-01.xml"/>
+      <qti-assessment-item-ref identifier="BUILD-02" href="items/BUILD-02.xml"/>
+      <qti-assessment-item-ref identifier="BUILD-03" href="items/BUILD-03.xml"/>
+      <qti-assessment-item-ref identifier="BUILD-04" href="items/BUILD-04.xml"/>
+      <qti-assessment-item-ref identifier="BUILD-05" href="items/BUILD-05.xml"/>
+      <qti-assessment-item-ref identifier="BUILD-06" href="items/BUILD-06.xml"/>
+      <qti-assessment-item-ref identifier="BUILD-07" href="items/BUILD-07.xml"/>
+      <qti-assessment-item-ref identifier="BUILD-08" href="items/BUILD-08.xml"/>
+      <qti-assessment-item-ref identifier="BUILD-09" href="items/BUILD-09.xml"/>
+      <qti-assessment-item-ref identifier="BUILD-10" href="items/BUILD-10.xml"/>
+    </qti-assessment-section>
+    <qti-assessment-section identifier="EMAIL" title="Write an Email" visible="true">
+      <qti-time-limits max-time="420"/>
+      <qti-assessment-item-ref identifier="EMAIL-01" href="items/EMAIL-01.xml"/>
+    </qti-assessment-section>
+    <qti-assessment-section identifier="DISCUSSION" title="Write for an Academic Discussion" visible="true">
+      <qti-time-limits max-time="600"/>
+      <qti-assessment-item-ref identifier="DISCUSSION-01" href="items/DISCUSSION-01.xml"/>
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-test-part identifier="speaking" title="Speaking" navigation-mode="linear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="480" allow-late-submission="true"/>
+    <qti-assessment-section identifier="REPEAT" title="Listen and Repeat" visible="true">
+      <qti-assessment-item-ref identifier="REPEAT-01" href="items/REPEAT-01.xml"/>
+      <qti-assessment-item-ref identifier="REPEAT-02" href="items/REPEAT-02.xml"/>
+      <qti-assessment-item-ref identifier="REPEAT-03" href="items/REPEAT-03.xml"/>
+      <qti-assessment-item-ref identifier="REPEAT-04" href="items/REPEAT-04.xml"/>
+      <qti-assessment-item-ref identifier="REPEAT-05" href="items/REPEAT-05.xml"/>
+      <qti-assessment-item-ref identifier="REPEAT-06" href="items/REPEAT-06.xml"/>
+      <qti-assessment-item-ref identifier="REPEAT-07" href="items/REPEAT-07.xml"/>
+    </qti-assessment-section>
+    <qti-assessment-section identifier="INTERVIEW" title="Take an Interview" visible="true">
+      <qti-assessment-item-ref identifier="INTERVIEW-01" href="items/INTERVIEW-01.xml"/>
+      <qti-assessment-item-ref identifier="INTERVIEW-02" href="items/INTERVIEW-02.xml"/>
+      <qti-assessment-item-ref identifier="INTERVIEW-03" href="items/INTERVIEW-03.xml"/>
+      <qti-assessment-item-ref identifier="INTERVIEW-04" href="items/INTERVIEW-04.xml"/>
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-outcome-processing>
+    <qti-set-outcome-value identifier="READING1">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="READING1"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="LISTENING1">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="LISTENING1"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="READING">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="READING1"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="READING2L"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="READING2U"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="LISTENING">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="LISTENING1"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="LISTENING2L"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="LISTENING2U"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="WRITING">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="BUILD"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="EMAIL"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="DISCUSSION"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="SPEAKING">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="REPEAT"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="INTERVIEW"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-lookup-outcome-value identifier="READING_SCALED">
+      <qti-variable identifier="READING"/>
+    </qti-lookup-outcome-value>
+    <qti-lookup-outcome-value identifier="LISTENING_SCALED">
+      <qti-variable identifier="LISTENING"/>
+    </qti-lookup-outcome-value>
+    <qti-lookup-outcome-value identifier="WRITING_SCALED">
+      <qti-variable identifier="WRITING"/>
+    </qti-lookup-outcome-value>
+    <qti-lookup-outcome-value identifier="SPEAKING_SCALED">
+      <qti-variable identifier="SPEAKING"/>
+    </qti-lookup-outcome-value>
+    <qti-set-outcome-value identifier="SCORE">
+      <qti-product>
+        <qti-round-to rounding-mode="decimalPlaces" figures="0">
+          <qti-divide>
+            <qti-divide>
+              <qti-sum>
+                <qti-variable identifier="READING_SCALED"/>
+                <qti-variable identifier="LISTENING_SCALED"/>
+                <qti-variable identifier="WRITING_SCALED"/>
+                <qti-variable identifier="SPEAKING_SCALED"/>
+              </qti-sum>
+              <qti-base-value base-type="float">4</qti-base-value>
+            </qti-divide>
+            <qti-base-value base-type="float">0.5</qti-base-value>
+          </qti-divide>
+        </qti-round-to>
+        <qti-base-value base-type="float">0.5</qti-base-value>
+      </qti-product>
+    </qti-set-outcome-value>
+  </qti-outcome-processing>
+</qti-assessment-test>

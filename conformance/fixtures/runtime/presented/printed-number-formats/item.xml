@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="presented-printed-number-formats" title="Number formats" adaptive="false" time-dependent="false">
+  <qti-template-declaration identifier="FLOAT" cardinality="single" base-type="float">
+    <qti-default-value>
+      <qti-value>1234.56</qti-value>
+    </qti-default-value>
+  </qti-template-declaration>
+  <qti-template-declaration identifier="TINY" cardinality="single" base-type="float">
+    <qti-default-value>
+      <qti-value>0.00001234</qti-value>
+    </qti-default-value>
+  </qti-template-declaration>
+  <qti-template-declaration identifier="WHOLE" cardinality="single" base-type="integer">
+    <qti-default-value>
+      <qti-value>255</qti-value>
+    </qti-default-value>
+  </qti-template-declaration>
+  <qti-item-body>
+    <p id="exponent"><qti-printed-variable identifier="FLOAT" format="%.2e"/> <qti-printed-variable identifier="FLOAT" format="%.2E"/></p>
+    <p id="fixed"><qti-printed-variable identifier="FLOAT" format="%f"/> <qti-printed-variable identifier="FLOAT" format="%.1f"/></p>
+    <p id="shortest"><qti-printed-variable identifier="FLOAT" format="%g"/> <qti-printed-variable identifier="FLOAT" format="%.3g"/> <qti-printed-variable identifier="FLOAT" format="%.3G"/></p>
+    <p id="significant"><qti-printed-variable identifier="TINY" format="%.3g"/> <qti-printed-variable identifier="TINY" format="%.3r"/></p>
+    <p id="rounded"><qti-printed-variable identifier="FLOAT" format="%.5r"/> <qti-printed-variable identifier="FLOAT" format="%.3R"/></p>
+    <p id="radix"><qti-printed-variable identifier="WHOLE" format="%i"/> <qti-printed-variable identifier="WHOLE" format="%o"/> <qti-printed-variable identifier="WHOLE" format="%x"/> <qti-printed-variable identifier="WHOLE" format="%X"/> <qti-printed-variable identifier="WHOLE" format="%#x"/></p>
+    <p id="flags"><qti-printed-variable identifier="WHOLE" format="%+i"/> <qti-printed-variable identifier="WHOLE" format="%06i"/></p>
+  </qti-item-body>
+</qti-assessment-item>

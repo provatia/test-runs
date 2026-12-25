@@ -1,0 +1,98 @@
+{
+  "title": "The recording of a sentence to repeat plays once, and a second play is refused",
+  "subject": {
+    "test": "../package/test.xml"
+  },
+  "session": {
+    "at": "2027-04-10T09:00:00+07:00",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2027-04-10T09:00:01+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:02+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:03+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:04+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:05+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:06+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:07+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:08+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:09+07:00",
+      "input": {
+        "type": "play",
+        "interaction": "PLAYS"
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "REPEAT_SENTENCE-01": {
+              "variables": {
+                "PLAYS": {
+                  "base": {
+                    "integer": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:23+07:00",
+      "input": {
+        "type": "play",
+        "interaction": "PLAYS"
+      },
+      "expect": {
+        "rejected": true
+      }
+    }
+  ]
+}

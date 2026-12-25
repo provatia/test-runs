@@ -1,0 +1,73 @@
+{
+  "component": {
+    "check": {
+      "$type": "dimension",
+      "$description": "The box of a check box and the circle of a radio button.",
+      "size": {
+        "$description": "The least size of a target that WCAG 2.2 success criterion 2.5.8 asks for.",
+        "$value": {
+          "value": 24,
+          "unit": "px"
+        }
+      },
+      "border-width": {
+        "$value": {
+          "value": 1.5,
+          "unit": "px"
+        }
+      },
+      "dot-border-width": {
+        "$description": "The ring of a chosen radio button, which leaves its dot.",
+        "$value": {
+          "value": 8,
+          "unit": "px"
+        }
+      },
+      "radius": {
+        "$description": "The corners of a check box, which the radius of a control would make a circle.",
+        "$value": {
+          "value": 6,
+          "unit": "px"
+        }
+      }
+    },
+    "choice": {
+      "$type": "dimension",
+      "min-height": {
+        "$description": "The height of a choice of a question, which a thumb finds at once.",
+        "$value": {
+          "value": 60,
+          "unit": "px"
+        }
+      }
+    },
+    "highlight": {
+      "$type": "dimension",
+      "inset": {
+        "$description": "How far the highlighter runs past the words it marks.",
+        "$value": {
+          "value": 4,
+          "unit": "px"
+        }
+      }
+    },
+    "non-text": {
+      "$description": "The non-text content a component draws in a shadow root of its own, as the canvas of a drawing interaction.",
+      "zoom": {
+        "$description": "Its magnification: 1, which the item renderer replaces with the zoom amount the candidate's PNP document gives non-text content while magnification is on.",
+        "$type": "number",
+        "$value": 1
+      }
+    },
+    "portrait": {
+      "$type": "dimension",
+      "inline-size": {
+        "$description": "The width of a person's photo beside their name, of three by four, in which a face is known at a glance.",
+        "$value": {
+          "value": 88,
+          "unit": "px"
+        }
+      }
+    }
+  }
+}

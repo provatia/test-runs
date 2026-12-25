@@ -1,0 +1,328 @@
+{
+  "programme": "SKB CPNS",
+  "owners": [
+    {
+      "name": "Kementerian PANRB",
+      "hosts": ["menpan.go.id"]
+    },
+    {
+      "name": "BKN",
+      "hosts": ["bkn.go.id"]
+    }
+  ],
+  "documents": {
+    "K674": {
+      "title": "Keputusan Menteri PANRB Nomor 674 Tahun 2026 tentang Mekanisme Seleksi Pengadaan Pegawai Negeri Sipil dan Nilai Ambang Batas Seleksi Kompetensi Dasar Tahun Anggaran 2026",
+      "address": "https://data-jdih.menpan.go.id/dokumen/2026kepmenpanrb674.pdf",
+      "read": "2026-12-22"
+    },
+    "P18": {
+      "title": "Peraturan Menteri PANRB Nomor 18 Tahun 2026 tentang Pengadaan Pegawai ASN",
+      "address": "https://data-jdih.menpan.go.id/dokumen/2026permenpanrb018.pdf",
+      "read": "2026-12-22"
+    },
+    "PB5": {
+      "title": "Peraturan BKN Nomor 5 Tahun 2024 tentang Prosedur Penyelenggaraan Seleksi dengan Metode CAT BKN",
+      "address": "https://jdih.bkn.go.id/common/dokumen/2024peraturanlembagapemerintahnonkementerian5-2584.pdf",
+      "read": "2026-12-22"
+    },
+    "G2018": {
+      "title": "Buku Panduan untuk Panitia Instansi v2",
+      "address": "https://www.bkn.go.id/wp-content/uploads/2020/05/2.-Buku-Panduan-utk-Panitia-Instansi-v2.pdf",
+      "read": "2026-12-22"
+    },
+    "M2020": {
+      "title": "Apa itu CAT dalam Seleksi CPNS?",
+      "address": "https://menpan.go.id/site/berita-terkini/apa-itu-cat-dalam-seleksi-cpns",
+      "read": "2026-12-22"
+    },
+    "FAQ10": {
+      "title": "Portal CAT BKN, FAQ, page 10",
+      "address": "https://cat.bkn.go.id/faq?page=10",
+      "read": "2026-12-22"
+    },
+    "SERT": {
+      "title": "Sertifikat SKD dan Seleksi Kompetensi PPPK dengan CAT BKN",
+      "address": "https://sertificat.bkn.go.id/",
+      "read": "2026-12-22"
+    },
+    "UKIP": {
+      "title": "BKN Pamerkan Transformasi Digital & Transparansi Layanan Dalam Uji Keterbukaan Informasi Publik 2025",
+      "address": "https://www.bkn.go.id/bkn-pamerkan-transformasi-digital-transparansi-layanan-dalam-uji-keterbukaan-informasi-publik-2025/",
+      "read": "2026-12-22"
+    }
+  },
+  "edition": {
+    "edition": "Tahun Anggaran 2026, from Keputusan Menteri PANRB Nomor 674 Tahun 2026; its SKB is held from January to March 2027",
+    "cites": [
+      {
+        "document": "K674",
+        "at": "Lampiran I huruf G, p. 20"
+      }
+    ],
+    "demands": [],
+    "note": "The questions of each job come from the agency that guides it (K674, Lampiran I huruf G angka 2); the reference simulation stands for any job whose questions are not mostly calculation."
+  },
+  "total": {
+    "rule": "sum",
+    "of": ["BIDANG"],
+    "maximum": 500,
+    "cites": [
+      {
+        "document": "K674",
+        "at": "Lampiran I huruf G angka 4 and 5, p. 20",
+        "quote": "jawaban benar bernilai 5 (lima) dan salah atau tidak menjawab bernilai 0 (nol)"
+      }
+    ],
+    "demands": ["overall-from-part-scores"],
+    "note": "K674 states no maximum; 100 questions of 5 points give 500."
+  },
+  "stages": {
+    "identifier": "NILAI_AKHIR",
+    "title": "Nilai akhir",
+    "earlier": [
+      {
+        "identifier": "SKD",
+        "title": "Nilai SKD",
+        "maximum": 550,
+        "percent": 40
+      }
+    ],
+    "percent": 60,
+    "cites": [
+      {
+        "document": "P18",
+        "at": "Pasal 40 ayat (3), p. 19",
+        "quote": "a. SKD sebesar 40% (empat puluh persen); dan b. SKB sebesar 60% (enam puluh persen)."
+      },
+      {
+        "document": "K674",
+        "at": "Lampiran I huruf F angka 5, p. 19",
+        "quote": "Nilai kumulatif paling tinggi untuk SKD adalah 550 (lima ratus lima puluh)"
+      }
+    ],
+    "demands": ["total-across-stages"],
+    "scale": {
+      "maximum": 100,
+      "placeholder": "Kementerian PANRB states the weight of each stage, and not the scale on which the two are added; the reference simulation takes each score as a share of its maximum, on a scale of 100.",
+      "demands": []
+    }
+  },
+  "rank": {
+    "order": ["NILAI_AKHIR", "SKD"],
+    "cites": [
+      {
+        "document": "P18",
+        "at": "Pasal 40 ayat (4), p. 20",
+        "quote": "penentuan kelulusan akhir secara berurutan didasarkan pada: a. nilai kumulatif SKD yang tertinggi"
+      }
+    ],
+    "demands": ["rank-among-candidates"],
+    "note": "Ties left after the SKD total go by TKP, TIU, and TWK, then the grade average and the age, which the reference simulation holds no outcome of."
+  },
+  "reported": [
+    {
+      "score": "The points of SKB",
+      "read": [
+        {
+          "outcome": "SCORE",
+          "label": "Total"
+        }
+      ],
+      "cites": [
+        {
+          "document": "M2020",
+          "at": "paragraph on the end of the test",
+          "quote": "Jika waktu telah habis, soal akan tertutup secara otomatis dan nilai akan langsung terpampang."
+        }
+      ],
+      "demands": []
+    },
+    {
+      "score": "The final score of SKD and SKB together",
+      "read": [
+        {
+          "outcome": "NILAI_AKHIR",
+          "label": "Nilai akhir, perkiraan simulasi (simulation estimate)"
+        }
+      ],
+      "cites": [
+        {
+          "document": "P18",
+          "at": "Pasal 40 ayat (3), p. 19",
+          "quote": "a. SKD sebesar 40% (empat puluh persen); dan b. SKB sebesar 60% (enam puluh persen)."
+        }
+      ],
+      "demands": [],
+      "note": "The selection adds the two after SKB; the reference simulation gives a candidate theirs with the points of SKB."
+    }
+  ],
+  "unreported": [
+    {
+      "outcomes": ["BIDANG"],
+      "reason": "SCORE gives the same points, since SKB of this edition is Kompetensi Bidang alone."
+    },
+    {
+      "outcomes": ["PSIKOTES"],
+      "reason": "The psychological test that an agency adds has no published scoring, and counts for nothing here."
+    },
+    {
+      "outcomes": ["SKD_STAGE"],
+      "reason": "The candidate read it after SKD; an examination breaks the ties of its rank by it."
+    }
+  ],
+  "parts": [
+    {
+      "identifier": "SKB",
+      "title": "Seleksi Kompetensi Bidang",
+      "timeLimit": {
+        "seconds": 5400,
+        "cites": [
+          {
+            "document": "K674",
+            "at": "Lampiran I huruf G angka 3, p. 20",
+            "quote": "a. 90 (sembilan puluh) menit"
+          }
+        ],
+        "demands": ["time-limit-of-a-part"]
+      },
+      "accommodatedTimeLimit": {
+        "seconds": 7200,
+        "for": "applicants with a visual sensory disability who apply under the special need of disability",
+        "cites": [
+          {
+            "document": "K674",
+            "at": "Lampiran I huruf G angka 3, p. 20",
+            "quote": "b. 120 (seratus dua puluh) menit bagi pelamar penyandang disabilitas sensorik netra"
+          }
+        ],
+        "demands": ["extra-time-per-part"]
+      },
+      "sections": [
+        {
+          "identifier": "BIDANG",
+          "title": "Kompetensi Bidang",
+          "questions": {
+            "count": 100,
+            "cites": [
+              {
+                "document": "K674",
+                "at": "Lampiran I huruf G angka 4, p. 20",
+                "quote": "b. 100 (seratus) butir soal untuk Jabatan dengan materi SKB tidak dominan memuat operasi perhitungan"
+              }
+            ],
+            "demands": [],
+            "note": "A job whose questions are mostly calculation has 80 (huruf a)."
+          },
+          "shuffled": {
+            "cites": [
+              {
+                "document": "M2020",
+                "at": "paragraph on the questions",
+                "quote": "setiap peserta akan mendapatkan soal yang berbeda dengan peserta lainnya meskipun meja bersebelahan"
+              }
+            ],
+            "demands": ["neighbours-see-different-items"],
+            "note": "The reference simulation gives each candidate its questions in another order."
+          },
+          "questionKinds": [
+            {
+              "interaction": "choice",
+              "choices": 5,
+              "cites": [
+                {
+                  "document": "G2018",
+                  "at": "p. 18, and Gambar 3",
+                  "quote": "peserta cukup memilih satu opsi jawaban yang dianggap paling tepat"
+                }
+              ],
+              "demands": ["kinds-of-question"],
+              "note": "BKN's guide shows CAT BKN with options A to E; no document states the options of SKB."
+            }
+          ],
+          "scoring": {
+            "correct": 5,
+            "incorrect": 0,
+            "unanswered": 0,
+            "cites": [
+              {
+                "document": "K674",
+                "at": "Lampiran I huruf G angka 5, p. 20",
+                "quote": "jawaban benar bernilai 5 (lima) dan salah atau tidak menjawab bernilai 0 (nol)"
+              }
+            ],
+            "demands": ["score-by-option-weight"]
+          },
+          "maximum": {
+            "points": 500,
+            "cites": [
+              {
+                "document": "K674",
+                "at": "Lampiran I huruf G angka 4 and 5, p. 20"
+              }
+            ],
+            "demands": ["part-score"],
+            "note": "100 questions of 5 points."
+          }
+        }
+      ]
+    },
+    {
+      "identifier": "TAMBAHAN",
+      "title": "Psikotes tambahan",
+      "timeLimit": {
+        "seconds": 1800,
+        "placeholder": "Neither Kementerian PANRB nor BKN publishes the number of questions, the time, or the scoring of a psychological test that an agency adds to SKB.",
+        "demands": ["time-limit-of-a-part"]
+      },
+      "chosen": {
+        "cites": [
+          {
+            "document": "P18",
+            "at": "Pasal 31 ayat (1) to (3), pp. 15 and 16",
+            "quote": "psikotes"
+          }
+        ],
+        "demands": ["chosen-subjects-per-candidate"],
+        "note": "A central agency may add up to three further tests, a psychological test among them, weighing at most 50% of SKB; the reference simulation presents it only where the entry names it."
+      },
+      "sections": [
+        {
+          "identifier": "PSIKOTES",
+          "title": "Psikotes",
+          "questions": {
+            "count": 10,
+            "placeholder": "Neither Kementerian PANRB nor BKN publishes the number of questions, the time, or the scoring of a psychological test that an agency adds to SKB.",
+            "demands": []
+          },
+          "questionKinds": [
+            {
+              "interaction": "choice",
+              "choices": 5,
+              "cites": [
+                {
+                  "document": "P18",
+                  "at": "Pasal 31 ayat (2), p. 15",
+                  "quote": "psikotes"
+                }
+              ],
+              "demands": ["kinds-of-question"],
+              "note": "An inventory of statements, each answered on a scale, stands for the psychological test."
+            }
+          ],
+          "scoring": {
+            "weights": [5, 4, 3, 2, 1],
+            "unanswered": 0,
+            "placeholder": "Neither Kementerian PANRB nor BKN publishes the number of questions, the time, or the scoring of a psychological test that an agency adds to SKB.",
+            "demands": ["score-by-option-weight"]
+          },
+          "maximum": {
+            "points": 50,
+            "placeholder": "Neither Kementerian PANRB nor BKN publishes the number of questions, the time, or the scoring of a psychological test that an agency adds to SKB.",
+            "demands": ["part-score"]
+          }
+        }
+      ]
+    }
+  ]
+}

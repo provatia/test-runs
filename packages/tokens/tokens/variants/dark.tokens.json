@@ -1,0 +1,118 @@
+{
+  "semantic": {
+    "color": {
+      "$type": "color",
+      "$description": "Colours of the dark variant, used when the candidate's system prefers a dark scheme, as docs/design.md decides.",
+      "surface": {
+        "default": {
+          "$value": "{primitive.color.neutral.975}"
+        },
+        "sunken": {
+          "$value": "{primitive.color.neutral.900}"
+        },
+        "disabled": {
+          "$value": "{primitive.color.neutral.800}"
+        }
+      },
+      "text": {
+        "default": {
+          "$value": "{primitive.color.neutral.100}"
+        },
+        "muted": {
+          "$value": "{primitive.color.neutral.300}"
+        },
+        "on-action": {
+          "$value": "{primitive.color.neutral.950}"
+        },
+        "on-highlight": {
+          "$value": "{primitive.color.neutral.950}"
+        },
+        "disabled": {
+          "$value": "{primitive.color.neutral.500}"
+        }
+      },
+      "border": {
+        "default": {
+          "$description": "The boundary of a control that nothing else shows.",
+          "$value": "{primitive.color.neutral.500}"
+        },
+        "subtle": {
+          "$description": "A line between things, and around a control its text or its box shows already.",
+          "$value": "{primitive.color.neutral.800}"
+        }
+      },
+      "action": {
+        "default": {
+          "$value": "{primitive.color.neutral.100}"
+        },
+        "hover": {
+          "$value": "{primitive.color.neutral.250}"
+        }
+      },
+      "focus": {
+        "$value": "{primitive.color.blue.300}"
+      },
+      "selected": {
+        "surface": {
+          "$value": "{primitive.color.neutral.900}"
+        },
+        "border": {
+          "$value": "{primitive.color.neutral.100}"
+        }
+      },
+      "status": {
+        "error": {
+          "$value": "{primitive.color.red.300}"
+        }
+      },
+      "highlight": {
+        "$description": "The highlighter, which marks what needs someone now, and the text a candidate highlights, and nothing else.",
+        "$value": "{primitive.color.yellow.300}"
+      },
+      "line-reader": {
+        "$description": "The band a line reader draws over the line being read, which multiplies the colours beneath it: a colour on light content, white, which changes nothing, on dark.",
+        "$value": "{primitive.color.neutral.0}"
+      },
+      "line-reader-screen": {
+        "$description": "The band a line reader draws over the line being read, which screens the colours beneath it: a colour on dark content, black, which changes nothing, on light.",
+        "$value": "{primitive.color.neutral.800}"
+      },
+      "scrim": {
+        "$description": "The page behind a modal dialog, which it darkens.",
+        "$value": "{primitive.color.neutral.1000-translucent}"
+      }
+    },
+    "shadow": {
+      "$type": "shadow",
+      "floating": {
+        "$description": "Under what floats over a page, and nothing else.",
+        "$value": [
+          {
+            "color": {
+              "colorSpace": "srgb",
+              "components": [0.0, 0.0, 0.0],
+              "alpha": 1,
+              "hex": "#000000"
+            },
+            "offsetX": {
+              "value": 0,
+              "unit": "px"
+            },
+            "offsetY": {
+              "value": 12,
+              "unit": "px"
+            },
+            "blur": {
+              "value": 32,
+              "unit": "px"
+            },
+            "spread": {
+              "value": -8,
+              "unit": "px"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,37 @@
+# Assets
+
+The asset URLs from which a candidate's browser loads a delivery's images, media, stylesheets, and the modules of portable custom interactions, as the candidate view of an item carries them (design decision "Assets are served under a signed prefix that keeps package paths"), which `specs/kernel/candidate-session` requires.
+
+## Asset URLs
+
+```text
+/v1/assets/<grant>/<root>/<path>
+```
+
+`<root>` and `<path>` are the asset's root and its path within that root, which for an imported package is its path in the package. Because the URL keeps that structure, a relative reference from one asset to another, such as `url("../images/starfield.png")` in a stylesheet, resolves to the other asset's URL. A module is served as any other asset, in the media type `text/javascript` its extension `.js` gives, so the modules a portable custom interaction loads come from the delivery's assets on the kernel's origin (design decision "Portable custom interactions run in a sandboxed frame"); the item view names each module's URLs ([Candidate](candidate.md#portable-custom-interactions)).
+
+The grant, `<tenant>.<delivery>.<window>.<signature>`, gives access to the assets of its delivery only: those in the roots of the delivery's test version, of the item versions it pins, and of the versions its rescorings replace them with. The window is the number of whole validity windows since the Unix epoch, each as long as `PROVATIA_ASSET_URL_WINDOW` sets ([Kernel](../kernel.md#configuration)). The signature is the HMAC-SHA256 of the rest, in hexadecimal, under a key the kernel generates for each tenant and keeps in the tenant's database.
+
+## Validity and caching
+
+| Window | Grant |
+|---|---|
+| The one before its own | Accepted, so kernel instances whose clocks straddle a window boundary accept each other's grants |
+| Its own, and the next | Valid, so an item always carries URLs that stay valid for more than one whole window |
+| Any later | Refused with `403` and `grant_expired`; retrieving the item again gives a valid URL |
+
+An asset URL of a suspended tenant is refused with `403` and `tenant_suspended` within its validity too, as a request with the tenant's API credential is ([Operator endpoints](operator.md#suspending-and-reinstating-a-tenant)).
+
+An item view states in `asset_urls_valid_seconds` how many seconds after the response its URLs remain valid, so no clock of the candidate's device is compared with the kernel's; the player retrieves the item on screen again before they expire ([`@provatia/attempt-controller`](../../packages/attempt-controller/README.md#how-it-works)).
+
+Every candidate of a delivery receives the same URL within a window, and a response is marked `Cache-Control: public, max-age=<seconds until the grant expires>, immutable`, so a content delivery network in front of the kernel serves repeated requests. A grant whose signature does not verify, and a path the delivery does not reach, are answered as not found.
+
+## Byte ranges
+
+A request with a `Range` of one byte range receives that range of the asset with `206 Partial Content` and `Content-Range`, as RFC 9110 section 14 states, so that a browser seeks in a video or an audio recording without loading it all; one whose range starts at or beyond the asset's end receives `416 Range Not Satisfiable` with `Content-Range: bytes */<size>`. A `Range` of several ranges or of another unit, and one sent with `If-Range`, are answered with the whole asset, since the route sends no validator an `If-Range` could match. Every asset response carries `Accept-Ranges: bytes`.
+
+## Access
+
+The route needs no credential: the grant is the access control. Every response, a refusal included, carries `Access-Control-Allow-Origin: *`, so a page on any origin may load an asset and a script there may read the response.
+
+An asset is served from the kernel's origin, so its response carries `X-Content-Type-Options: nosniff` and `Content-Security-Policy: sandbox`: the browser keeps the stated media type, and runs an HTML or SVG asset opened as a page in an opaque origin. `GET /v1/roots/<root>/file` sends both headers with an asset too.

@@ -1,0 +1,399 @@
+//! What ending an item and an attempt records.
+
+use provatia_qti::{Identifier, Single, VariableValue};
+use provatia_qti_runtime::ItemState;
+use reqwest::StatusCode;
+use serde_json::json;
+
+use crate::candidate::stored_item_sessions;
+use crate::support::documents::{first_asking_nothing, gaps_filled, notes};
+use crate::support::{CandidateAttempt, attempt_uuid, choice, poll};
+
+/// kernel/candidate-session#Submission computes outcomes
+#[tokio::test]
+async fn submitting_an_item_computes_its_outcomes() {
+    let attempt = CandidateAttempt::start().await;
+    attempt.item().await;
+    attempt.save("I1", "save-1", 0, "ChoiceB").await;
+    let submitted = attempt.submit("I1", 1).await;
+    assert_eq!(submitted.status, StatusCode::OK);
+    let submitted = submitted.json();
+    assert_eq!(
+        (
+            &submitted["item"],
+            &submitted["revision"],
+            &submitted["item_state"],
+            &submitted["responses"]
+        ),
+        (
+            &json!("I1"),
+            &json!(2),
+            &json!("closed"),
+            &choice("ChoiceB")
+        )
+    );
+    assert_eq!(submitted["test_feedback"], json!([]));
+    let sessions = stored_item_sessions(&attempt).await;
+    assert_eq!(
+        sessions[0].variable(&Identifier::from_static("SCORE")),
+        Some(VariableValue::Single(Single::Float(1.0))),
+        "response processing scored the correct choice"
+    );
+}
+
+/// kernel/attempts#Candidate ends the attempt
+#[tokio::test]
+async fn ending_the_attempt_closes_its_item_sessions() {
+    let attempt = CandidateAttempt::start().await;
+    attempt.item().await;
+    attempt.move_from("I1", "next").await;
+    attempt.save("I1", "save-1", 0, "ChoiceB").await;
+    let ended = attempt.end().await;
+    assert_eq!(ended.status, StatusCode::OK);
+    assert_eq!(
+        ended.json(),
+        json!({
+            "attempt": attempt.id,
+            "state": "completed",
+            "version": 2,
+            "position_change": "ended",
+            "awaiting_stage": false,
+            "remaining_times": [],
+            "time_warning_minutes": 5
+        })
+    );
+
+    let sessions = stored_item_sessions(&attempt).await;
+    assert_eq!(sessions.len(), 2, "each item presented has a session row");
+    for session in &sessions {
+        assert_eq!(session.state(), ItemState::Closed);
+    }
+    let refused = attempt.save("I1", "save-2", 1, "ChoiceA").await;
+    assert_eq!(
+        (refused.status, refused.code()),
+        (StatusCode::CONFLICT, json!("attempt_not_in_progress"))
+    );
+    let result = attempt
+        .tenant
+        .client
+        .get(&format!("/v1/attempts/{}/result", attempt.id))
+        .await;
+    assert_eq!(result.status, StatusCode::OK, "a result is produced");
+}
+
+/// Under the review policy `none` a candidate sees nothing of a completed
+/// attempt, and the trail ends with the completion.
+#[tokio::test]
+async fn a_completed_attempt_has_no_current_item() {
+    let attempt = CandidateAttempt::start().await;
+    attempt.item().await;
+    attempt.end().await;
+    let refused = attempt.item().await;
+    assert_eq!(
+        (refused.status, refused.code()),
+        (StatusCode::CONFLICT, json!("attempt_not_in_progress"))
+    );
+    let entries = attempt.trail(50).await;
+    assert_eq!(
+        entries.last().map(|entry| entry["kind"].clone()),
+        Some(json!("attempt_completed"))
+    );
+}
+
+/// The planets package, whose test part of three items is navigated in
+/// nonlinear mode, with the item `I1` a page of instructions where
+/// `instructions` holds, and the test's time limited to `limit` seconds
+/// where it is given.
+fn planets(instructions: bool, limit: Option<u32>) -> Vec<(String, Vec<u8>)> {
+    let edit = |name: &str, text: String| -> String {
+        if name == "items/item-1.xml" && instructions {
+            let start = text
+                .find("<qti-choice-interaction")
+                .expect("the item has an interaction");
+            let end = text
+                .find("</qti-choice-interaction>")
+                .expect("the interaction ends")
+                + "</qti-choice-interaction>".len();
+            format!(
+                "{}<p>Answer the questions that follow.</p>{}",
+                &text[..start],
+                &text[end..]
+            )
+        } else if name == "test.xml"
+            && let Some(limit) = limit
+        {
+            text.replacen(
+                "<qti-test-part ",
+                &format!(r#"<qti-time-limits max-time="{limit}"/><qti-test-part "#),
+                1,
+            )
+        } else {
+            text
+        }
+    };
+    provatia_service_testing::content::files()
+        .into_iter()
+        .map(|(name, bytes)| {
+            if name != "test.xml" && name != "items/item-1.xml" {
+                return (name, bytes);
+            }
+            let text = String::from_utf8(bytes).expect("the file is UTF-8");
+            let edited = edit(&name, text).into_bytes();
+            (name, edited)
+        })
+        .collect()
+}
+
+/// An attempt of [`planets`], whose delivery's end waits for every answer.
+async fn waiting_end(instructions: bool, limit: Option<u32>) -> CandidateAttempt {
+    CandidateAttempt::start_of_package_delivered_with(
+        &planets(instructions, limit),
+        &json!({ "end_waits_for_answers": true }),
+    )
+    .await
+}
+
+/// kernel/candidate-session#End with an item unanswered
+/// kernel/candidate-session#End once every item is answered
+#[tokio::test]
+async fn an_end_that_waits_for_every_answer_is_refused_naming_each_item_unanswered() {
+    let attempt = waiting_end(false, None).await;
+    let first = attempt.item().await.json();
+    assert_eq!(first["end_waits_for_answers"], json!(true));
+    attempt.save("I1", "save-1", 0, "ChoiceB").await;
+    attempt.move_to("I1", "I3").await;
+    attempt.save("I3", "save-2", 0, "ChoiceA").await;
+    let before = attempt.follow(None, 0).await;
+    for refused in [
+        attempt.end().await,
+        attempt.move_from("I3", "end_test_part").await,
+    ] {
+        assert_eq!(
+            (
+                refused.status,
+                refused.code(),
+                &refused.json()["unanswered_items"]
+            ),
+            (StatusCode::CONFLICT, json!("items_unanswered"), &json!([2]))
+        );
+    }
+    let after = attempt.follow(None, 0).await;
+    assert_eq!(
+        (&after["state"], &after["position"], &after["version"]),
+        (&before["state"], &before["position"], &before["version"])
+    );
+    attempt.move_to("I3", "I2").await;
+    attempt.save("I2", "save-3", 0, "ChoiceA").await;
+    let ended = attempt.end().await;
+    assert_eq!(ended.status, StatusCode::OK, "{}", ended.text());
+    assert_eq!(ended.json()["state"], json!("completed"));
+}
+
+/// kernel/candidate-session#End with an item of several questions unanswered
+#[tokio::test]
+async fn a_refused_end_names_each_question_of_an_item_that_states_several() {
+    let attempt = CandidateAttempt::start_of_package_delivered_with(
+        &notes(),
+        &json!({ "end_waits_for_answers": true }),
+    )
+    .await;
+    attempt.item().await;
+    attempt.save("I1", "save-1", 0, "ChoiceB").await;
+    attempt.move_to("I1", "I3").await;
+    attempt.save("I3", "save-2", 0, "ChoiceB").await;
+    attempt.move_to("I3", "I2").await;
+    let questions: Vec<usize> = (2..=11).collect();
+    assert_eq!(
+        attempt.end().await.json()["unanswered_items"],
+        json!(questions)
+    );
+    attempt
+        .save_responses("I2", "save-3", 0, &gaps_filled(3))
+        .await;
+    let ended = attempt.end().await;
+    assert_eq!(ended.status, StatusCode::OK, "{}", ended.text());
+}
+
+/// kernel/candidate-session#End with an item of no question unanswered
+#[tokio::test]
+async fn an_end_waits_for_no_item_that_stands_for_no_question() {
+    let attempt = CandidateAttempt::start_of_package_delivered_with(
+        &first_asking_nothing(),
+        &json!({ "end_waits_for_answers": true }),
+    )
+    .await;
+    attempt.item().await;
+    attempt.move_to("I1", "I2").await;
+    attempt.save("I2", "save-1", 0, "ChoiceB").await;
+    attempt.move_to("I2", "I3").await;
+    assert_eq!(attempt.end().await.json()["unanswered_items"], json!([2]));
+    attempt.save("I3", "save-2", 0, "ChoiceB").await;
+    let ended = attempt.end().await;
+    assert_eq!(ended.status, StatusCode::OK, "{}", ended.text());
+}
+
+/// kernel/candidate-session#Item submitted without an answer
+/// kernel/candidate-session#End that waits for nothing
+#[tokio::test]
+async fn an_item_closed_without_an_answer_is_named_only_where_the_end_waits() {
+    let mut named = Vec::new();
+    for waits in [true, false] {
+        let attempt = CandidateAttempt::start_of_package_delivered_with(
+            &planets(false, None),
+            &json!({ "end_waits_for_answers": waits }),
+        )
+        .await;
+        attempt.item().await;
+        let submitted = attempt.submit("I1", 0).await;
+        assert_eq!(submitted.json()["item_state"], json!("closed"));
+        attempt.move_to("I1", "I2").await;
+        named.push(attempt.item().await.json()["moves"]["closed_unanswered"].clone());
+    }
+    assert_eq!(named, [json!(["I1"]), json!([])]);
+}
+
+/// kernel/candidate-session#End with an item closed unanswered
+#[tokio::test]
+async fn an_end_waits_for_no_item_whose_section_ended_before_its_answer() {
+    let sections = provatia_service_testing::content::edited(
+        "test.xml",
+        r#"visible="true">"#,
+        r#"visible="true"><qti-time-limits max-time="1"/>"#,
+    );
+    let files: Vec<(String, Vec<u8>)> = sections
+        .into_iter()
+        .map(|(name, bytes)| {
+            if name != "test.xml" {
+                return (name, bytes);
+            }
+            let text = String::from_utf8_lossy(&bytes).replace(
+                r#"<qti-assessment-item-ref identifier="I3""#,
+                r#"</qti-assessment-section><qti-assessment-section identifier="S2" title="Moons" visible="true"><qti-assessment-item-ref identifier="I3""#,
+            );
+            (name, text.into_bytes())
+        })
+        .collect();
+    let attempt = CandidateAttempt::start_of_package_delivered_with(
+        &files,
+        &json!({ "end_waits_for_answers": true }),
+    )
+    .await;
+    attempt.item().await;
+    attempt.save("I1", "save-1", 0, "ChoiceB").await;
+    let ended = poll(
+        async || attempt.item().await.json(),
+        |view| view["item_state"] == json!("closed"),
+    )
+    .await;
+    // The item never opened is closed with its section too.
+    assert_eq!(ended["moves"]["closed_unanswered"], json!(["I2"]));
+    attempt.move_to("I1", "I3").await;
+    attempt.save("I3", "save-2", 0, "ChoiceA").await;
+    let completed = attempt.end().await;
+    assert_eq!(
+        (completed.status, &completed.json()["state"]),
+        (StatusCode::OK, &json!("completed"))
+    );
+}
+
+/// kernel/candidate-session#Last item of a linear part unanswered
+/// kernel/candidate-session#Last item of a part whose end waits
+#[tokio::test]
+async fn a_move_that_ends_a_linear_test_waits_for_the_answer_to_its_last_item() {
+    let mut files = planets(false, None);
+    for (name, bytes) in &mut files {
+        if name == "test.xml" {
+            *bytes = String::from_utf8_lossy(bytes)
+                .replace(
+                    r#"navigation-mode="nonlinear""#,
+                    r#"navigation-mode="linear""#,
+                )
+                .into_bytes();
+        }
+    }
+    let attempt = CandidateAttempt::start_of_package_delivered_with(
+        &files,
+        &json!({ "end_waits_for_answers": true }),
+    )
+    .await;
+    attempt.item().await;
+    attempt.move_from("I1", "next").await;
+    let waits = async || attempt.item().await.json()["moves"]["next_needs_response"] == json!(true);
+    assert!(!waits().await, "I3 follows I2");
+    let passed_over = attempt.move_from("I2", "next").await;
+    assert_eq!(passed_over.status, StatusCode::OK, "{}", passed_over.text());
+    assert!(waits().await, "no item follows I3");
+    let refused = attempt.move_from("I3", "next").await;
+    assert_eq!(
+        (
+            refused.status,
+            refused.code(),
+            &refused.json()["unanswered_items"]
+        ),
+        (StatusCode::CONFLICT, json!("items_unanswered"), &json!([3]))
+    );
+    let view = attempt.item().await.json();
+    assert_eq!(
+        (&view["item"], &view["item_state"], &view["revision"]),
+        (&json!("I3"), &json!("interacting"), &json!(0))
+    );
+    attempt.save("I3", "save-1", 0, "ChoiceA").await;
+    let ended = attempt.move_from("I3", "next").await;
+    assert_eq!(ended.status, StatusCode::OK, "{}", ended.text());
+    assert_eq!(ended.json()["state"], json!("completed"));
+}
+
+/// kernel/candidate-session#Item without an interaction
+#[tokio::test]
+async fn an_end_that_waits_for_every_answer_leaves_out_a_page_of_instructions() {
+    let attempt = waiting_end(true, None).await;
+    attempt.item().await;
+    attempt.move_to("I1", "I2").await;
+    attempt.save("I2", "save-1", 0, "ChoiceA").await;
+    attempt.move_to("I2", "I3").await;
+    attempt.save("I3", "save-2", 0, "ChoiceA").await;
+    let ended = attempt.end().await;
+    assert_eq!(
+        (ended.status, &ended.json()["state"]),
+        (StatusCode::OK, &json!("completed"))
+    );
+}
+
+/// kernel/candidate-session#Time limit with an item unanswered
+#[tokio::test]
+async fn the_tests_time_completes_an_attempt_whose_end_waits_with_an_item_unanswered() {
+    let attempt = waiting_end(false, Some(3)).await;
+    attempt.item().await;
+    attempt.save("I1", "save-1", 0, "ChoiceB").await;
+    // A request would apply the limit itself: only the stored attempt shows
+    // that the kernel completed it without one.
+    let stored: (String, String) = poll(
+        async || {
+            sqlx::query_as("SELECT state, position_change FROM attempts WHERE attempt_id = $1")
+                .bind(attempt_uuid(&attempt.id))
+                .fetch_one(&attempt.tenant.database())
+                .await
+                .expect("the attempt is read")
+        },
+        |(state, _): &(String, String)| state == "completed",
+    )
+    .await;
+    assert_eq!(
+        stored,
+        ("completed".to_owned(), "time_limit_elapsed".to_owned())
+    );
+}
+
+/// kernel/candidate-session#Delivery that states nothing
+#[tokio::test]
+async fn an_end_of_a_delivery_that_states_nothing_completes_with_an_item_unanswered() {
+    let attempt = CandidateAttempt::start().await;
+    let first = attempt.item().await.json();
+    assert_eq!(first["end_waits_for_answers"], json!(false));
+    attempt.save("I1", "save-1", 0, "ChoiceB").await;
+    let ended = attempt.end().await;
+    assert_eq!(
+        (ended.status, &ended.json()["state"]),
+        (StatusCode::OK, &json!("completed"))
+    );
+}

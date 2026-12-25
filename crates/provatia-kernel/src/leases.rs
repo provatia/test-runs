@@ -1,0 +1,195 @@
+//! Leases on the work that one kernel instance of an installation does at a
+//! time for every instance: reading the gauges of the operational metrics,
+//! removing the objects no row names, and deleting what has expired.
+//! A lease is a row of the table `leases` of `main`, held until a moment of
+//! the clock of `main`, as a claim on a queued row is (`crate::queue`);
+//! another instance takes it once it has ended, as when its holder stopped.
+//! Work done at an interval records when its last run ended, so that the
+//! installation runs it once an interval whatever its number of instances.
+
+use std::time::Duration;
+
+use provatia_service::log;
+use serde_json::json;
+use time::OffsetDateTime;
+use uuid::Uuid;
+
+use crate::database::{Database, directory_transaction, unless_server_gone};
+
+/// How long a lease holds once taken or extended: three reads of the gauges,
+/// so that another instance reads them within 20 s of the holder's last
+/// read when the holder stops. Chosen, not measured.
+const LEASE: Duration = Duration::from_secs(15);
+
+/// How long an instance waits to take the lease for a run again after a
+/// failure to, as when the database does not answer, so that one such
+/// failure does not put a run off for a whole interval. Chosen, not
+/// measured.
+const RETRY_INTERVAL: Duration = Duration::from_mins(10);
+
+/// Work that one instance of an installation does at a time.
+#[derive(Debug, Clone, Copy)]
+pub enum LeasedWork {
+    /// Reading the gauges of the operational metrics.
+    Gauges,
+    /// Removing the objects of the object store that no row names.
+    ObjectStoreCollection,
+    /// Deleting the idempotency keys, candidate session tokens, and events
+    /// that have expired.
+    Expiry,
+}
+
+impl LeasedWork {
+    /// The work's name in the table `leases`.
+    fn name(self) -> &'static str {
+        match self {
+            Self::Gauges => "gauges",
+            Self::ObjectStoreCollection => "object_store_collection",
+            Self::Expiry => "expiry",
+        }
+    }
+}
+
+/// A lease on `work`, which this instance holds or seeks.
+#[derive(Debug)]
+pub struct InstallationLease {
+    work: LeasedWork,
+    /// The holder the table records, one for each lease an instance seeks.
+    holder: Uuid,
+}
+
+impl InstallationLease {
+    /// A lease on `work`, which [`InstallationLease::hold`] takes.
+    #[must_use]
+    pub fn new(work: LeasedWork) -> Self {
+        Self {
+            work,
+            holder: Uuid::new_v4(),
+        }
+    }
+
+    /// Takes the lease for 15 s, `LEASE`, from now, or extends it when this
+    /// instance holds it, on `main`, the database of the tenant directory;
+    /// whether it holds the lease, which it does not while another holder's
+    /// lease has not ended.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn hold(&self, main: &Database) -> Result<bool, sqlx::Error> {
+        let mut transaction = directory_transaction(main).await?;
+        let held = sqlx::query(
+            "INSERT INTO leases (name, holder, held_until) VALUES ($1, $2, now() + $3)
+             ON CONFLICT (name) DO UPDATE SET holder = excluded.holder, held_until = excluded.held_until
+             WHERE leases.holder = excluded.holder OR leases.held_until <= now()",
+        )
+        .bind(self.work.name())
+        .bind(self.holder)
+        .bind(LEASE)
+        .execute(&mut *transaction)
+        .await?
+        .rows_affected();
+        transaction.commit().await?;
+        Ok(held > 0)
+    }
+
+    /// Waits until this instance holds the lease for the next run of its
+    /// work, which begins once `interval` has passed since the last one
+    /// ended, in whichever instance. A failure to take the lease is logged,
+    /// and it is sought again after [`RETRY_INTERVAL`].
+    pub(crate) async fn next_run(&self, main: &Database, interval: Duration) {
+        loop {
+            let wait = match unless_server_gone(self.begin(main, interval)).await {
+                Ok(None) => return,
+                Ok(Some(wait)) => wait,
+                Err(error) => {
+                    self.log_failure("the lease on work was not taken", &error);
+                    RETRY_INTERVAL.min(interval)
+                }
+            };
+            tokio::time::sleep(wait).await;
+        }
+    }
+
+    /// Ends the run [`InstallationLease::next_run`] began, as
+    /// [`InstallationLease::end`] does, and logs a failure to.
+    pub(crate) async fn end_run(&self, main: &Database) {
+        if let Err(error) = unless_server_gone(self.end(main)).await {
+            self.log_failure("the end of a run of leased work was not recorded", &error);
+        }
+    }
+
+    fn log_failure(&self, message: &str, error: &sqlx::Error) {
+        log::error(
+            message,
+            [
+                ("work", json!(self.work.name())),
+                ("error", json!(log::chain(error))),
+            ],
+        );
+    }
+
+    /// Takes the lease for a run of its work, on `main`, unless a run ended
+    /// less than `interval` ago or another holder's lease has not ended;
+    /// `None` when it took the lease, and otherwise how long until the
+    /// next run may begin.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn begin(
+        &self,
+        main: &Database,
+        interval: Duration,
+    ) -> Result<Option<Duration>, sqlx::Error> {
+        let mut transaction = directory_transaction(main).await?;
+        let taken = sqlx::query(
+            "INSERT INTO leases (name, holder, held_until) VALUES ($1, $2, now() + $3)
+             ON CONFLICT (name) DO UPDATE SET holder = excluded.holder, held_until = excluded.held_until
+             WHERE (leases.holder = excluded.holder OR leases.held_until <= now())
+               AND (leases.ran_at IS NULL OR leases.ran_at <= now() - $4)",
+        )
+        .bind(self.work.name())
+        .bind(self.holder)
+        .bind(LEASE)
+        .bind(interval)
+        .execute(&mut *transaction)
+        .await?
+        .rows_affected();
+        let wait = if taken > 0 {
+            None
+        } else {
+            // PostgreSQL's `greatest` passes over the `NULL` of no run yet.
+            let (due, now): (OffsetDateTime, OffsetDateTime) = sqlx::query_as(
+                "SELECT greatest(held_until, ran_at + $2), now() FROM leases WHERE name = $1",
+            )
+            .bind(self.work.name())
+            .bind(interval)
+            .fetch_one(&mut *transaction)
+            .await?;
+            Some(Duration::try_from(due - now).unwrap_or(Duration::ZERO))
+        };
+        transaction.commit().await?;
+        Ok(wait)
+    }
+
+    /// Records on `main` that the run of its work this instance holds the
+    /// lease for has ended, now, and lets go of the lease; nothing when
+    /// another instance holds it since.
+    ///
+    /// # Errors
+    ///
+    /// Returns the database's error.
+    pub async fn end(&self, main: &Database) -> Result<(), sqlx::Error> {
+        let mut transaction = directory_transaction(main).await?;
+        sqlx::query(
+            "UPDATE leases SET ran_at = now(), held_until = now() WHERE name = $1 AND holder = $2",
+        )
+        .bind(self.work.name())
+        .bind(self.holder)
+        .execute(&mut *transaction)
+        .await?;
+        transaction.commit().await?;
+        Ok(())
+    }
+}

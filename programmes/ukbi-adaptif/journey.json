@@ -1,0 +1,186 @@
+{
+  "screens": [
+    {
+      "screen": "Pendaftaran",
+      "statements": [
+        {
+          "statement": "The candidate registers with a recent photo and a photo of their identity card, chooses a package and a time, and pays within 24 hours.",
+          "cites": [
+            {
+              "document": "UH",
+              "at": "Alur Pelaksanaan UKBI Adaptif",
+              "quote": "Batas waktu pembayaran adalah 24 jam setelah pendaftaran."
+            }
+          ],
+          "demands": ["registration-and-payment"]
+        },
+        {
+          "statement": "The test is held Monday to Thursday, in five periods of two hours a day, each for 1,000 candidates.",
+          "cites": [
+            {
+              "document": "UI",
+              "at": "jadwal",
+              "quote": "Terdapat lima zona waktu uji setiap hari"
+            },
+            {
+              "document": "UI",
+              "at": "jadwal",
+              "quote": "dengan kapasitas 1.000 peserta per zona"
+            }
+          ],
+          "demands": ["booked-slot"]
+        },
+        {
+          "statement": "A candidate may take UKBI again fifteen days after the previous test.",
+          "cites": [
+            {
+              "document": "UI",
+              "at": "mengikuti UKBI kembali",
+              "quote": "Peserta dapat mengikuti UKBI kembali lima belas hari setelah ujian sebelumnya dan sebanyak yang diinginkan."
+            }
+          ],
+          "demands": ["retake-after-a-wait"]
+        }
+      ]
+    },
+    {
+      "screen": "Uji",
+      "statements": [
+        {
+          "statement": "The candidate takes the test online from where they are, on a computer with a camera, a headset, and a microphone for Speaking.",
+          "cites": [
+            {
+              "document": "UI",
+              "at": "pelaksanaan",
+              "quote": "Pelaksanaan UKBI Adaptif dilakukan secara daring dari lokasi masing-masing peserta"
+            },
+            {
+              "document": "UH",
+              "at": "perangkat",
+              "quote": "mikrofon untuk Seksi V Berbicara"
+            }
+          ],
+          "demands": []
+        },
+        {
+          "statement": "Mendengarkan, Merespons Kaidah, and Membaca adapt by stages: each holds four testlets, of the domains sintas, sosial, vokasional, and akademik, and the answers to one decide what follows it, so that the number of questions differs from candidate to candidate.",
+          "cites": [
+            {
+              "document": "MSAT",
+              "at": "paragraph on the modules",
+              "quote": "Setiap modul mencakupi empat teslet yang terbagi atas teslet sintas, sosial, vokasional, dan akademik serta disajikan dalam jalur panel pengujian."
+            },
+            {
+              "document": "MSAT",
+              "at": "paragraph on MSAT",
+              "quote": "jumlah butir tiap peseta uji berbeda bergantung pada seberapa mampu ia mengerjalan modul"
+            },
+            {
+              "document": "USP",
+              "at": "p. 2",
+              "quote": "multi stage adaptif testing (MSAT)"
+            }
+          ],
+          "demands": ["multistage-adaptive"]
+        },
+        {
+          "statement": "Each dialogue or monologue of Mendengarkan is followed by five questions.",
+          "cites": [
+            {
+              "document": "UM",
+              "at": "1",
+              "quote": "Setiap dialog dan monolog terdiri atas 5 butir soal."
+            }
+          ],
+          "demands": ["kinds-of-question"]
+        },
+        {
+          "statement": "In Merespons Kaidah the candidate first finds which of two marked parts of a sentence is wrong, and then chooses its correction of four options.",
+          "cites": [
+            {
+              "document": "UM",
+              "at": "2",
+              "quote": "Peuji menentukan bagian yang salah terlebih dahulu dan memilih jawaban yang benar dari empat opsi yang diberikan."
+            },
+            {
+              "document": "JT23",
+              "at": "p. 8, huruf G",
+              "quote": "Peuji memilih bagian yang salah di antara kedua pilihan bagian bergaris bawah"
+            }
+          ],
+          "demands": ["kinds-of-question"]
+        },
+        {
+          "statement": "Each task of Berbicara gives a time to prepare, and then a time in which the answer is recorded.",
+          "cites": [
+            {
+              "document": "UM",
+              "at": "5",
+              "quote": "7 menit persiapan dan 3 menit perekaman"
+            }
+          ],
+          "demands": ["preparation-then-response"]
+        },
+        {
+          "statement": "Paket 1 holds Mendengarkan, Merespons Kaidah, and Membaca; Paket 2 adds Menulis, and Paket 3 Berbicara.",
+          "cites": [
+            {
+              "document": "UP",
+              "at": "Paket 1 to 3",
+              "quote": "Paket 3 Merupakan paket lengkap yang terdiri atas lima materi uji"
+            }
+          ],
+          "demands": ["chosen-subjects-per-candidate"]
+        }
+      ]
+    },
+    {
+      "screen": "Skor",
+      "statements": [
+        {
+          "statement": "The score of Paket 1 is known as soon as the test ends; that of Paket 2 and 3 once Menulis and Berbicara are rated.",
+          "cites": [
+            {
+              "document": "UP",
+              "at": "Paket 1",
+              "quote": "Skor UKBI dapat langsung diketahui setelah uji selesai."
+            },
+            {
+              "document": "UP",
+              "at": "Paket 2",
+              "quote": "Skor UKBI diketahui setelah proses penilaian selesai."
+            }
+          ],
+          "demands": ["score-shown-at-end", "marker-scored-response"]
+        },
+        {
+          "statement": "The score is estimated by item response theory, on a scale of 251 to 800.",
+          "cites": [
+            {
+              "document": "USP",
+              "at": "p. 2",
+              "quote": "analisis butir berdasarkan IRT (item respons theory)"
+            },
+            {
+              "document": "US",
+              "at": "7",
+              "quote": "Terbatas (Skor 251-325)"
+            }
+          ],
+          "demands": ["scaled-ability-at-completion"]
+        },
+        {
+          "statement": "The score gives one of seven levels, I to VII, each with its predikat, from Istimewa to Terbatas.",
+          "cites": [
+            {
+              "document": "US",
+              "at": "introduction",
+              "quote": "tujuh peringkat (I-VII), dengan tujuh predikat"
+            }
+          ],
+          "demands": ["level-from-score"]
+        }
+      ]
+    }
+  ]
+}

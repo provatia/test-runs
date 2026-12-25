@@ -1,0 +1,498 @@
+{
+  "programme": "EPS-TOPIK",
+  "owners": [
+    {
+      "name": "HRD Korea",
+      "hosts": ["hrdkorea.or.kr"]
+    },
+    {
+      "name": "KP2MI, which announces and hosts EPS-TOPIK in Indonesia with HRD Korea",
+      "hosts": ["kp2mi.go.id"]
+    }
+  ],
+  "documents": {
+    "HKW": {
+      "title": "What is EPS-TOPIK?",
+      "address": "https://epstopik.hrdkorea.or.kr/epstopik/abot/exam/selectTopikDesc.do?lang=en",
+      "read": "2026-12-22"
+    },
+    "HKM": {
+      "title": "EPS-TOPIK, Testing Module",
+      "address": "https://epstopik.hrdkorea.or.kr/epstopik/abot/exam/selectStandardDesc.do?lang=en",
+      "read": "2026-12-22"
+    },
+    "HKE": {
+      "title": "EPS-TOPIK, Experience, the public demonstration of the test, screens 1 to 6 in the order a candidate meets them",
+      "address": "https://epstopik.hrdkorea.or.kr/epstopik/home/experience/examinee_screen.do?lang=en",
+      "read": "2026-12-22"
+    },
+    "KP1": {
+      "title": "Pengumuman Pelaksanaan Ujian EPS TOPIK UBT Umum Sektor Perikanan dan Sektor Manufaktur Tahun 2026",
+      "address": "https://kp2mi.go.id/gtog-detail/korea/pengumuman-pelaksanaan-ujian-eps-topik-ubt-umum-sektor-perikanan-dan-sektor-manufaktur-tahun-2026",
+      "read": "2026-12-22"
+    },
+    "HKR": {
+      "title": "EPS-TOPIK, See exam results",
+      "address": "https://epstopik.hrdkorea.or.kr/epstopik/pass/candidate/sucessReportList.do?lang=en",
+      "read": "2026-12-24"
+    }
+  },
+  "edition": {
+    "edition": "EPS-TOPIK as HRD Korea and KP2MI describe it for the rounds of 2026 in Indonesia",
+    "cites": [
+      {
+        "document": "KP1",
+        "at": "title"
+      }
+    ],
+    "demands": [],
+    "note": "The demonstration still says 50 questions in 70 minutes; HRD Korea's pages give 40 in 50, and KP2MI's sessions 50 minutes of test (KP1, item 5), which the sheet follows."
+  },
+  "total": {
+    "rule": "sum",
+    "maximum": 100,
+    "cites": [
+      {
+        "document": "HKW",
+        "at": "Structure of test",
+        "quote": "The sum 40 100 50 minutes"
+      }
+    ],
+    "demands": ["overall-from-part-scores"],
+    "threshold": {
+      "minimum": 60,
+      "cites": [
+        {
+          "document": "KP1",
+          "at": "item 12",
+          "quote": "Sektor manufaktur: semula 55 poin menjadi 60 poin"
+        }
+      ],
+      "demands": ["threshold-per-part"],
+      "note": "The pass mark of manufacturing; that of the other sectors is 45 (KP1, item 12)."
+    }
+  },
+  "rank": {
+    "order": ["total"],
+    "cites": [
+      {
+        "document": "HKW",
+        "at": "Evaluation method and criteria to determine a successful candidate",
+        "quote": "Successful candidate determined in the order of merit within selecting (anticipating) number of people."
+      }
+    ],
+    "demands": ["rank-among-candidates", "quota-cut-by-rank"]
+  },
+  "reported": [
+    {
+      "score": "The total",
+      "read": [
+        {
+          "outcome": "SCORE",
+          "label": "Total"
+        }
+      ],
+      "cites": [
+        {
+          "document": "HKW",
+          "at": "Evaluation method and criteria to determine a successful candidate",
+          "quote": "Scores above the lowest score per industry, Successful candidate determined in the order of merit within selecting (anticipating) number of people."
+        }
+      ],
+      "demands": [],
+      "note": "HKE ends on \"All test is done.\", without a score, so staff release the total."
+    },
+    {
+      "score": "Whether the candidate passed",
+      "leftOut": "HRD Korea lists those who passed by merit within the number sought, which the rank of an examination and its cut say. PASS says only that the least score is reached.",
+      "outcomes": ["PASS"],
+      "cites": [
+        {
+          "document": "HKW",
+          "at": "Evaluation method and criteria to determine a successful candidate"
+        },
+        {
+          "document": "KP1",
+          "at": "item 12",
+          "quote": "Memenuhi nilai minimal lulus ujian EPS TOPIK bukan menjadi jaminan lolos ke tahap ujian berikutnya (Skill Test)."
+        }
+      ],
+      "demands": []
+    },
+    {
+      "score": "What the result sheet gives beside the total",
+      "leftOut": "Open: the sheet opens with the passport number and the birthday of who took the test, so whether it gives Reading and Listening is not known.",
+      "outcomes": ["READING", "LISTENING"],
+      "cites": [
+        {
+          "document": "HKR",
+          "at": "form",
+          "quote": "For reissuance of Test Certificate(Result sheet),filling the following items and confirm yourself."
+        }
+      ],
+      "demands": []
+    }
+  ],
+  "parts": [
+    {
+      "identifier": "reading",
+      "title": "Reading",
+      "timeLimit": {
+        "seconds": 1500,
+        "cites": [
+          {
+            "document": "HKW",
+            "at": "Test hour",
+            "quote": "50 minutes (listening : 25 minutes, reading : 25 minutes)"
+          }
+        ],
+        "demands": ["time-limit-of-a-part"]
+      },
+      "sections": [
+        {
+          "identifier": "READING",
+          "title": "Reading",
+          "questions": {
+            "count": 20,
+            "cites": [
+              {
+                "document": "HKM",
+                "at": "Reading section",
+                "quote": "Number of question 20 questions"
+              }
+            ],
+            "demands": []
+          },
+          "questionKinds": [
+            {
+              "task": "Object and situation",
+              "interaction": "choice",
+              "count": 4,
+              "choices": 4,
+              "figure": true,
+              "cites": [
+                {
+                  "document": "HKM",
+                  "at": "Reading section",
+                  "quote": "Selecting correct sentence with seeing painting and picture"
+                },
+                {
+                  "document": "HKE",
+                  "at": "screen 6, question 1"
+                }
+              ],
+              "demands": ["kinds-of-question"],
+              "note": "HRD Korea publishes no number of the questions of each area; the division of the twenty is the reference simulation's own."
+            },
+            {
+              "task": "Vocabulary and grammar",
+              "interaction": "choice",
+              "count": 8,
+              "choices": 4,
+              "sentence": "dialogue",
+              "text": "ko",
+              "cites": [
+                {
+                  "document": "HKM",
+                  "at": "Reading section",
+                  "quote": "4 Multiple choice"
+                },
+                {
+                  "document": "HKE",
+                  "at": "screen 6, question 2"
+                }
+              ],
+              "demands": ["kinds-of-question", "non-latin-scripts-shown"],
+              "note": "HRD Korea publishes no number of the questions of each area; the division of the twenty is the reference simulation's own."
+            },
+            {
+              "task": "Practical data information",
+              "interaction": "choice",
+              "count": 4,
+              "choices": 4,
+              "figure": true,
+              "cites": [
+                {
+                  "document": "HKM",
+                  "at": "Reading section",
+                  "quote": "Understanding of information on various signs"
+                },
+                {
+                  "document": "HKE",
+                  "at": "screen 6, question 3"
+                }
+              ],
+              "demands": ["kinds-of-question"],
+              "note": "HRD Korea publishes no number of the questions of each area; the division of the twenty is the reference simulation's own."
+            },
+            {
+              "task": "Comprehension",
+              "interaction": "choice",
+              "count": 4,
+              "choices": 4,
+              "cites": [
+                {
+                  "document": "HKM",
+                  "at": "Reading section",
+                  "quote": "4 Multiple choice"
+                },
+                {
+                  "document": "HKE",
+                  "at": "screen 6, questions 4 and 5"
+                }
+              ],
+              "demands": ["kinds-of-question"],
+              "note": "HRD Korea publishes no number of the questions of each area; the division of the twenty is the reference simulation's own."
+            }
+          ],
+          "sharing": [
+            {
+              "questions": [16],
+              "cites": [
+                {
+                  "document": "HKE",
+                  "at": "screen 6, questions 1 to 3"
+                }
+              ],
+              "demands": []
+            },
+            {
+              "questions": [2, 2],
+              "shares": "passage",
+              "length": 200,
+              "text": "ko",
+              "cites": [
+                {
+                  "document": "HKE",
+                  "at": "screen 6, questions 4 and 5"
+                }
+              ],
+              "demands": [],
+              "note": "The demonstration prints the text again with the second question."
+            }
+          ],
+          "scoring": {
+            "correct": 2.5,
+            "incorrect": 0,
+            "unanswered": 0,
+            "cites": [
+              {
+                "document": "HKW",
+                "at": "Structure of test",
+                "quote": "Reading ... 20 50 25 minutes"
+              }
+            ],
+            "demands": ["score-by-option-weight"],
+            "note": "50 points of 20 questions; HRD Korea states no points of a question."
+          },
+          "maximum": {
+            "points": 50,
+            "cites": [
+              {
+                "document": "HKW",
+                "at": "Structure of test",
+                "quote": "Reading ... 20 50 25 minutes"
+              }
+            ],
+            "demands": ["part-score"]
+          }
+        }
+      ]
+    },
+    {
+      "identifier": "listening",
+      "title": "Listening",
+      "timeLimit": {
+        "seconds": 1500,
+        "cites": [
+          {
+            "document": "HKW",
+            "at": "Test hour",
+            "quote": "listening : 25 minutes"
+          }
+        ],
+        "demands": ["time-limit-of-a-part"]
+      },
+      "navigation": {
+        "mode": "linear",
+        "cites": [
+          {
+            "document": "HKE",
+            "at": "screen 5, the script of Listening"
+          }
+        ],
+        "demands": ["no-return-to-previous-question"],
+        "note": "The demonstration hides Previous and Next in Listening, and moves on by itself."
+      },
+      "sections": [
+        {
+          "identifier": "LISTENING",
+          "title": "Listening",
+          "questions": {
+            "count": 20,
+            "cites": [
+              {
+                "document": "HKM",
+                "at": "Listening section",
+                "quote": "Number of question 20 questions"
+              }
+            ],
+            "demands": []
+          },
+          "questionMinimumTime": {
+            "seconds": 20,
+            "cites": [
+              {
+                "document": "HKE",
+                "at": "screen 5",
+                "quote": "*모든 듣기 문제는 두 번씩 들려 드립니다."
+              }
+            ],
+            "demands": ["audio-repeats-then-moves-on"],
+            "note": "No question is left while its recording plays twice: 20 seconds of the recording of the reference simulation."
+          },
+          "questionTimeLimit": {
+            "seconds": 27,
+            "cites": [
+              {
+                "document": "HKE",
+                "at": "screen 5, the script of Listening",
+                "quote": "time = eval(time) + 7000"
+              }
+            ],
+            "demands": ["audio-repeats-then-moves-on"],
+            "note": "The demonstration goes on to the next question 7 seconds after the recording ends."
+          },
+          "questionKinds": [
+            {
+              "task": "Sound and notation",
+              "interaction": "choice",
+              "count": 5,
+              "choices": 4,
+              "text": "ko",
+              "recording": true,
+              "plays": 2,
+              "cites": [
+                {
+                  "document": "HKM",
+                  "at": "Listening section",
+                  "quote": "Listening record"
+                },
+                {
+                  "document": "HKE",
+                  "at": "screen 2",
+                  "quote": "Listening test will be played two times."
+                },
+                {
+                  "document": "HKE",
+                  "at": "screen 6, question 6"
+                }
+              ],
+              "demands": [
+                "kinds-of-question",
+                "non-latin-scripts-shown",
+                "audio-repeats-then-moves-on"
+              ],
+              "note": "HRD Korea publishes no number of the questions of each area; the division of the twenty is the reference simulation's own."
+            },
+            {
+              "task": "Visual material, options heard",
+              "interaction": "choice",
+              "count": 3,
+              "choices": 4,
+              "options": "heard",
+              "figure": true,
+              "recording": true,
+              "plays": 2,
+              "cites": [
+                {
+                  "document": "HKE",
+                  "at": "screen 2",
+                  "quote": "Listening test will be played two times."
+                },
+                {
+                  "document": "HKE",
+                  "at": "screen 6, question 7"
+                }
+              ],
+              "demands": ["kinds-of-question", "audio-repeats-then-moves-on"],
+              "note": "HRD Korea publishes no number of the questions of each area; the division of the twenty is the reference simulation's own."
+            },
+            {
+              "task": "Visual material, options in pictures",
+              "interaction": "choice",
+              "count": 3,
+              "choices": 4,
+              "options": "figures",
+              "recording": true,
+              "plays": 2,
+              "cites": [
+                {
+                  "document": "HKE",
+                  "at": "screen 2",
+                  "quote": "Listening test will be played two times."
+                },
+                {
+                  "document": "HKE",
+                  "at": "screen 6, question 8"
+                }
+              ],
+              "demands": ["kinds-of-question", "audio-repeats-then-moves-on"],
+              "note": "HRD Korea publishes no number of the questions of each area; the division of the twenty is the reference simulation's own."
+            },
+            {
+              "task": "Conversation and story",
+              "interaction": "choice",
+              "count": 9,
+              "choices": 4,
+              "recording": true,
+              "plays": 2,
+              "cites": [
+                {
+                  "document": "HKM",
+                  "at": "Listening section",
+                  "quote": "Listening record"
+                },
+                {
+                  "document": "HKE",
+                  "at": "screen 2",
+                  "quote": "Listening test will be played two times."
+                },
+                {
+                  "document": "HKE",
+                  "at": "screen 6, questions 9 and 10"
+                }
+              ],
+              "demands": ["kinds-of-question", "audio-repeats-then-moves-on"],
+              "note": "HRD Korea publishes no number of the questions of each area; the division of the twenty is the reference simulation's own."
+            }
+          ],
+          "scoring": {
+            "correct": 2.5,
+            "incorrect": 0,
+            "unanswered": 0,
+            "cites": [
+              {
+                "document": "HKW",
+                "at": "Structure of test",
+                "quote": "Listening ... 20 50 25 minutes"
+              }
+            ],
+            "demands": ["score-by-option-weight"]
+          },
+          "maximum": {
+            "points": 50,
+            "cites": [
+              {
+                "document": "HKW",
+                "at": "Structure of test",
+                "quote": "Listening ... 20 50 25 minutes"
+              }
+            ],
+            "demands": ["part-score"]
+          }
+        }
+      ]
+    }
+  ]
+}

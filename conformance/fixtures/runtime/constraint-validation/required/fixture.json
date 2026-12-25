@@ -1,0 +1,142 @@
+{
+  "title": "With validate-responses enabled, an attempt cannot end while a required gap is empty or a required inline choice interaction has no choice, and ends once both are filled",
+  "features": ["Q-6", "Q-12", "T-5"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.19.7 \"validate-responses\" Characteristic Description",
+      "quote": "When validate-responses is turned on (true) then the candidates are not allowed to submit the item until they have provided valid responses for all interactions."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.55.5 \"required\" Characteristic Description",
+      "quote": "If true then this gap must be filled by the candidate in order to form a valid response to the interaction."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.74.2 \"required\" Characteristic Description",
+      "quote": "If 'true' then a choice must be selected by the candidate in order to form a valid response to the interaction."
+    }
+  ],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "I1": {
+              "state": "interacting"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "LARGEST": {
+            "list": {
+              "directedPair": [["Eris", "Second"]]
+            }
+          },
+          "BELT": {
+            "base": {
+              "identifier": "Ceres"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "items": {
+            "I1": {
+              "state": "interacting"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "LARGEST": {
+            "list": {
+              "directedPair": [
+                ["Pluto", "First"],
+                ["Eris", "Second"]
+              ]
+            }
+          },
+          "BELT": {
+            "base": null
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "items": {
+            "I1": {
+              "state": "interacting"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "BELT": {
+            "base": {
+              "identifier": "Ceres"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:35Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "I1": {
+              "state": "closed"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

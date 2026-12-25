@@ -1,0 +1,66 @@
+{
+  "title": "Reading closes at 25 minutes, going on to Listening, and the answer given before counts",
+  "subject": {
+    "test": "../package/test.xml"
+  },
+  "session": {
+    "at": "2026-06-04T09:30:00+07:00",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-06-04T09:30:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-06-04T09:30:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-06-04T09:54:59+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "READING-02"
+        }
+      },
+      "expect": {
+        "test": {
+          "state": "interacting",
+          "remaining": {
+            "reading": 1
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-06-04T09:55:01+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "READING-03"
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "position": {
+            "testPart": "listening",
+            "item": "LISTENING-01"
+          }
+        }
+      }
+    }
+  ]
+}

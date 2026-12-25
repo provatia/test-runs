@@ -1,0 +1,9 @@
+/* What floats over a page, such as a dialog or a menu. */
+.provatia-floating {
+  border: var(--provatia-semantic-size-border-default) solid
+    var(--provatia-semantic-color-border-subtle);
+  border-radius: var(--provatia-semantic-radius-floating);
+  background: var(--provatia-semantic-color-surface-default);
+  color: var(--provatia-semantic-color-text-default);
+  box-shadow: var(--provatia-semantic-shadow-floating);
+}

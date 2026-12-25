@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="graduate-entry-academic-potential-and-english" title="Entry to graduate study: verbal, quantitative, logic, English">
+  <qti-outcome-declaration identifier="SCORE" view="candidate" interpretation="Total, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-maximum="490"/>
+  <qti-outcome-declaration identifier="VERBAL" cardinality="single" base-type="float" normal-maximum="160"/>
+  <qti-outcome-declaration identifier="KUANTITATIF" cardinality="single" base-type="float" normal-maximum="140"/>
+  <qti-outcome-declaration identifier="LOGIKA" cardinality="single" base-type="float" normal-maximum="100"/>
+  <qti-outcome-declaration identifier="STRUCTURE" cardinality="single" base-type="float" normal-maximum="40"/>
+  <qti-outcome-declaration identifier="READING" cardinality="single" base-type="float" normal-maximum="50"/>
+  <qti-test-part identifier="verbal" title="Kemampuan Verbal" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="1800"/>
+    <qti-assessment-section identifier="VERBAL" title="Kemampuan Verbal" visible="true">
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-test-part identifier="kuantitatif" title="Kemampuan Kuantitatif" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="3000"/>
+    <qti-assessment-section identifier="KUANTITATIF" title="Kemampuan Kuantitatif" visible="true">
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-test-part identifier="logika" title="Kemampuan Logika" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="2400"/>
+    <qti-assessment-section identifier="LOGIKA" title="Kemampuan Logika" visible="true">
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-test-part identifier="structure" title="Structure and Written Expression" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="1800"/>
+    <qti-assessment-section identifier="STRUCTURE" title="Structure and Written Expression" visible="true">
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-test-part identifier="reading" title="Vocabulary and Reading Comprehension" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="3600"/>
+    <qti-assessment-section identifier="READING" title="Vocabulary and Reading Comprehension" visible="true">
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-outcome-processing>
+    <qti-set-outcome-value identifier="VERBAL">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="VERBAL"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="KUANTITATIF">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="KUANTITATIF"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="LOGIKA">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="LOGIKA"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="STRUCTURE">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="STRUCTURE"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="READING">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="READING"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="SCORE">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="VERBAL"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="KUANTITATIF"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="LOGIKA"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="STRUCTURE"/>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="READING"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+  </qti-outcome-processing>
+</qti-assessment-test>

@@ -1,0 +1,110 @@
+{
+  "title": "A graphic order interaction that declares min-choices rejects a response ordering more hotspots than its max-choices and records one within it",
+  "features": ["Q-9"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.4 QTI 3.0 Interactions, Q-9 Graphic Order Interaction"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.61.2 \"max-choices\" Characteristic Description",
+      "quote": "The maximum number of choices that the candidate may select and order when responding to the interaction."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.61.1 \"min-choices\" Characteristic Description",
+      "quote": "If unspecified, all of the choices must be ordered and max-choices is ignored."
+    }
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      },
+      "expect": {
+        "item": {
+          "state": "interacting",
+          "variables": {
+            "RESPONSE": {
+              "list": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "identifier": ["Jupiter", "Saturn", "Uranus"]
+            }
+          }
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "item": {
+          "variables": {
+            "RESPONSE": {
+              "list": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "identifier": ["Jupiter", "Saturn"]
+            }
+          }
+        }
+      },
+      "expect": {
+        "item": {
+          "variables": {
+            "RESPONSE": {
+              "list": {
+                "identifier": ["Jupiter", "Saturn"]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:40Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "item": {
+          "state": "closed",
+          "variables": {
+            "RESPONSE": {
+              "list": {
+                "identifier": ["Jupiter", "Saturn"]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

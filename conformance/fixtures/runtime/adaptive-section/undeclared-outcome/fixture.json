@@ -1,0 +1,51 @@
+{
+  "title": "An outcome a CAT engine reports that the test does not declare joins the test's outcomes",
+  "sources": [
+    {
+      "document": "CAT 1.0 implementation guide",
+      "section": "4.3.2 CAT Engine Result Reports",
+      "quote": "declaration of the outcome variables set by CAT engines is optional and CAT engine reports of undeclared outcome variables should be accepted and handled by delivery engines as if there were an outcome declaration."
+    }
+  ],
+  "scenarios": ["qti/test-processing#Outcome the test does not declare"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "stage",
+        "section": "S1",
+        "items": ["q1"],
+        "outcomes": {
+          "THETA": {
+            "base": {
+              "float": 0.4
+            }
+          }
+        }
+      },
+      "expect": {
+        "test": {
+          "state": "initial",
+          "position": {
+            "testPart": "P1",
+            "item": "q1"
+          },
+          "variables": {
+            "THETA": {
+              "base": {
+                "float": 0.4
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

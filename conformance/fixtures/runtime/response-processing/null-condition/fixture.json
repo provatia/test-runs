@@ -1,0 +1,53 @@
+{
+  "title": "A qti-response-if and a qti-response-else-if whose expression is NULL are skipped as false ones are, and the rules of the next branch that is true run",
+  "features": ["I-9a"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.114.1 \"qti-response-if\" Attribute Description",
+      "quote": "If the expression is true then the sub-rules are processed, otherwise they are skipped (including if the expression is NULL)"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.114.2 \"qti-response-else-if\" Attribute Description",
+      "quote": "If the expression is true then the sub-rules are processed, otherwise they are skipped (including if the expression is NULL)"
+    }
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "item": {
+          "variables": {
+            "CHOSEN": {
+              "base": {
+                "identifier": "Third"
+              }
+            },
+            "UNCHOSEN": {
+              "base": {
+                "identifier": "Last"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,714 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqtiv3p0_imscpv1p2_v1p0.xsd"
+    identifier="toefl-itp-package">
+  <metadata>
+    <schema>QTI Package</schema>
+    <schemaversion>3.0.0</schemaversion>
+  </metadata>
+  <organizations/>
+  <resources>
+    <resource identifier="test" type="imsqti_test_xmlv3p0" href="test.xml">
+      <file href="test.xml"/>
+      <dependency identifierref="LISTENING-01"/>
+      <dependency identifierref="LISTENING-02"/>
+      <dependency identifierref="LISTENING-03"/>
+      <dependency identifierref="LISTENING-04"/>
+      <dependency identifierref="LISTENING-05"/>
+      <dependency identifierref="LISTENING-06"/>
+      <dependency identifierref="LISTENING-07"/>
+      <dependency identifierref="LISTENING-08"/>
+      <dependency identifierref="LISTENING-09"/>
+      <dependency identifierref="LISTENING-10"/>
+      <dependency identifierref="LISTENING-11"/>
+      <dependency identifierref="LISTENING-12"/>
+      <dependency identifierref="LISTENING-13"/>
+      <dependency identifierref="LISTENING-14"/>
+      <dependency identifierref="LISTENING-15"/>
+      <dependency identifierref="LISTENING-16"/>
+      <dependency identifierref="LISTENING-17"/>
+      <dependency identifierref="LISTENING-18"/>
+      <dependency identifierref="LISTENING-19"/>
+      <dependency identifierref="LISTENING-20"/>
+      <dependency identifierref="LISTENING-21"/>
+      <dependency identifierref="LISTENING-22"/>
+      <dependency identifierref="LISTENING-23"/>
+      <dependency identifierref="LISTENING-24"/>
+      <dependency identifierref="LISTENING-25"/>
+      <dependency identifierref="LISTENING-26"/>
+      <dependency identifierref="LISTENING-27"/>
+      <dependency identifierref="LISTENING-28"/>
+      <dependency identifierref="LISTENING-29"/>
+      <dependency identifierref="LISTENING-30"/>
+      <dependency identifierref="LISTENING-31"/>
+      <dependency identifierref="LISTENING-32"/>
+      <dependency identifierref="LISTENING-33"/>
+      <dependency identifierref="LISTENING-34"/>
+      <dependency identifierref="LISTENING-35"/>
+      <dependency identifierref="LISTENING-36"/>
+      <dependency identifierref="LISTENING-37"/>
+      <dependency identifierref="LISTENING-38"/>
+      <dependency identifierref="LISTENING-39"/>
+      <dependency identifierref="LISTENING-40"/>
+      <dependency identifierref="LISTENING-41"/>
+      <dependency identifierref="LISTENING-42"/>
+      <dependency identifierref="LISTENING-43"/>
+      <dependency identifierref="LISTENING-44"/>
+      <dependency identifierref="LISTENING-45"/>
+      <dependency identifierref="LISTENING-46"/>
+      <dependency identifierref="LISTENING-47"/>
+      <dependency identifierref="LISTENING-48"/>
+      <dependency identifierref="LISTENING-49"/>
+      <dependency identifierref="LISTENING-50"/>
+      <dependency identifierref="STRUCTURE-01"/>
+      <dependency identifierref="STRUCTURE-02"/>
+      <dependency identifierref="STRUCTURE-03"/>
+      <dependency identifierref="STRUCTURE-04"/>
+      <dependency identifierref="STRUCTURE-05"/>
+      <dependency identifierref="STRUCTURE-06"/>
+      <dependency identifierref="STRUCTURE-07"/>
+      <dependency identifierref="STRUCTURE-08"/>
+      <dependency identifierref="STRUCTURE-09"/>
+      <dependency identifierref="STRUCTURE-10"/>
+      <dependency identifierref="STRUCTURE-11"/>
+      <dependency identifierref="STRUCTURE-12"/>
+      <dependency identifierref="STRUCTURE-13"/>
+      <dependency identifierref="STRUCTURE-14"/>
+      <dependency identifierref="STRUCTURE-15"/>
+      <dependency identifierref="STRUCTURE-16"/>
+      <dependency identifierref="STRUCTURE-17"/>
+      <dependency identifierref="STRUCTURE-18"/>
+      <dependency identifierref="STRUCTURE-19"/>
+      <dependency identifierref="STRUCTURE-20"/>
+      <dependency identifierref="STRUCTURE-21"/>
+      <dependency identifierref="STRUCTURE-22"/>
+      <dependency identifierref="STRUCTURE-23"/>
+      <dependency identifierref="STRUCTURE-24"/>
+      <dependency identifierref="STRUCTURE-25"/>
+      <dependency identifierref="STRUCTURE-26"/>
+      <dependency identifierref="STRUCTURE-27"/>
+      <dependency identifierref="STRUCTURE-28"/>
+      <dependency identifierref="STRUCTURE-29"/>
+      <dependency identifierref="STRUCTURE-30"/>
+      <dependency identifierref="STRUCTURE-31"/>
+      <dependency identifierref="STRUCTURE-32"/>
+      <dependency identifierref="STRUCTURE-33"/>
+      <dependency identifierref="STRUCTURE-34"/>
+      <dependency identifierref="STRUCTURE-35"/>
+      <dependency identifierref="STRUCTURE-36"/>
+      <dependency identifierref="STRUCTURE-37"/>
+      <dependency identifierref="STRUCTURE-38"/>
+      <dependency identifierref="STRUCTURE-39"/>
+      <dependency identifierref="STRUCTURE-40"/>
+      <dependency identifierref="READING-01"/>
+      <dependency identifierref="READING-02"/>
+      <dependency identifierref="READING-03"/>
+      <dependency identifierref="READING-04"/>
+      <dependency identifierref="READING-05"/>
+      <dependency identifierref="READING-06"/>
+      <dependency identifierref="READING-07"/>
+      <dependency identifierref="READING-08"/>
+      <dependency identifierref="READING-09"/>
+      <dependency identifierref="READING-10"/>
+      <dependency identifierref="READING-11"/>
+      <dependency identifierref="READING-12"/>
+      <dependency identifierref="READING-13"/>
+      <dependency identifierref="READING-14"/>
+      <dependency identifierref="READING-15"/>
+      <dependency identifierref="READING-16"/>
+      <dependency identifierref="READING-17"/>
+      <dependency identifierref="READING-18"/>
+      <dependency identifierref="READING-19"/>
+      <dependency identifierref="READING-20"/>
+      <dependency identifierref="READING-21"/>
+      <dependency identifierref="READING-22"/>
+      <dependency identifierref="READING-23"/>
+      <dependency identifierref="READING-24"/>
+      <dependency identifierref="READING-25"/>
+      <dependency identifierref="READING-26"/>
+      <dependency identifierref="READING-27"/>
+      <dependency identifierref="READING-28"/>
+      <dependency identifierref="READING-29"/>
+      <dependency identifierref="READING-30"/>
+      <dependency identifierref="READING-31"/>
+      <dependency identifierref="READING-32"/>
+      <dependency identifierref="READING-33"/>
+      <dependency identifierref="READING-34"/>
+      <dependency identifierref="READING-35"/>
+      <dependency identifierref="READING-36"/>
+      <dependency identifierref="READING-37"/>
+      <dependency identifierref="READING-38"/>
+      <dependency identifierref="READING-39"/>
+      <dependency identifierref="READING-40"/>
+      <dependency identifierref="READING-41"/>
+      <dependency identifierref="READING-42"/>
+      <dependency identifierref="READING-43"/>
+      <dependency identifierref="READING-44"/>
+      <dependency identifierref="READING-45"/>
+      <dependency identifierref="READING-46"/>
+      <dependency identifierref="READING-47"/>
+      <dependency identifierref="READING-48"/>
+      <dependency identifierref="READING-49"/>
+      <dependency identifierref="READING-50"/>
+    </resource>
+    <resource identifier="LISTENING-01" type="imsqti_item_xmlv3p0" href="items/LISTENING-01.xml">
+      <file href="items/LISTENING-01.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="LISTENING-02" type="imsqti_item_xmlv3p0" href="items/LISTENING-02.xml">
+      <file href="items/LISTENING-02.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="LISTENING-03" type="imsqti_item_xmlv3p0" href="items/LISTENING-03.xml">
+      <file href="items/LISTENING-03.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="LISTENING-04" type="imsqti_item_xmlv3p0" href="items/LISTENING-04.xml">
+      <file href="items/LISTENING-04.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="LISTENING-05" type="imsqti_item_xmlv3p0" href="items/LISTENING-05.xml">
+      <file href="items/LISTENING-05.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="LISTENING-06" type="imsqti_item_xmlv3p0" href="items/LISTENING-06.xml">
+      <file href="items/LISTENING-06.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="LISTENING-07" type="imsqti_item_xmlv3p0" href="items/LISTENING-07.xml">
+      <file href="items/LISTENING-07.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="LISTENING-08" type="imsqti_item_xmlv3p0" href="items/LISTENING-08.xml">
+      <file href="items/LISTENING-08.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="LISTENING-09" type="imsqti_item_xmlv3p0" href="items/LISTENING-09.xml">
+      <file href="items/LISTENING-09.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="LISTENING-10" type="imsqti_item_xmlv3p0" href="items/LISTENING-10.xml">
+      <file href="items/LISTENING-10.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="LISTENING-11" type="imsqti_item_xmlv3p0" href="items/LISTENING-11.xml">
+      <file href="items/LISTENING-11.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="LISTENING-12" type="imsqti_item_xmlv3p0" href="items/LISTENING-12.xml">
+      <file href="items/LISTENING-12.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="LISTENING-13" type="imsqti_item_xmlv3p0" href="items/LISTENING-13.xml">
+      <file href="items/LISTENING-13.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="LISTENING-14" type="imsqti_item_xmlv3p0" href="items/LISTENING-14.xml">
+      <file href="items/LISTENING-14.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="LISTENING-15" type="imsqti_item_xmlv3p0" href="items/LISTENING-15.xml">
+      <file href="items/LISTENING-15.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="LISTENING-16" type="imsqti_item_xmlv3p0" href="items/LISTENING-16.xml">
+      <file href="items/LISTENING-16.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="LISTENING-17" type="imsqti_item_xmlv3p0" href="items/LISTENING-17.xml">
+      <file href="items/LISTENING-17.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="LISTENING-18" type="imsqti_item_xmlv3p0" href="items/LISTENING-18.xml">
+      <file href="items/LISTENING-18.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="LISTENING-19" type="imsqti_item_xmlv3p0" href="items/LISTENING-19.xml">
+      <file href="items/LISTENING-19.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="LISTENING-20" type="imsqti_item_xmlv3p0" href="items/LISTENING-20.xml">
+      <file href="items/LISTENING-20.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="LISTENING-21" type="imsqti_item_xmlv3p0" href="items/LISTENING-21.xml">
+      <file href="items/LISTENING-21.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="LISTENING-22" type="imsqti_item_xmlv3p0" href="items/LISTENING-22.xml">
+      <file href="items/LISTENING-22.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="LISTENING-23" type="imsqti_item_xmlv3p0" href="items/LISTENING-23.xml">
+      <file href="items/LISTENING-23.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="LISTENING-24" type="imsqti_item_xmlv3p0" href="items/LISTENING-24.xml">
+      <file href="items/LISTENING-24.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="LISTENING-25" type="imsqti_item_xmlv3p0" href="items/LISTENING-25.xml">
+      <file href="items/LISTENING-25.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="LISTENING-26" type="imsqti_item_xmlv3p0" href="items/LISTENING-26.xml">
+      <file href="items/LISTENING-26.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="LISTENING-27" type="imsqti_item_xmlv3p0" href="items/LISTENING-27.xml">
+      <file href="items/LISTENING-27.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="LISTENING-28" type="imsqti_item_xmlv3p0" href="items/LISTENING-28.xml">
+      <file href="items/LISTENING-28.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="LISTENING-29" type="imsqti_item_xmlv3p0" href="items/LISTENING-29.xml">
+      <file href="items/LISTENING-29.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="LISTENING-30" type="imsqti_item_xmlv3p0" href="items/LISTENING-30.xml">
+      <file href="items/LISTENING-30.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="LISTENING-31" type="imsqti_item_xmlv3p0" href="items/LISTENING-31.xml">
+      <file href="items/LISTENING-31.xml"/>
+      <dependency identifierref="LISTENING-31-recording"/>
+    </resource>
+    <resource identifier="LISTENING-32" type="imsqti_item_xmlv3p0" href="items/LISTENING-32.xml">
+      <file href="items/LISTENING-32.xml"/>
+      <dependency identifierref="LISTENING-31-recording"/>
+    </resource>
+    <resource identifier="LISTENING-33" type="imsqti_item_xmlv3p0" href="items/LISTENING-33.xml">
+      <file href="items/LISTENING-33.xml"/>
+      <dependency identifierref="LISTENING-31-recording"/>
+    </resource>
+    <resource identifier="LISTENING-34" type="imsqti_item_xmlv3p0" href="items/LISTENING-34.xml">
+      <file href="items/LISTENING-34.xml"/>
+      <dependency identifierref="LISTENING-31-recording"/>
+    </resource>
+    <resource identifier="LISTENING-35" type="imsqti_item_xmlv3p0" href="items/LISTENING-35.xml">
+      <file href="items/LISTENING-35.xml"/>
+      <dependency identifierref="LISTENING-35-recording"/>
+    </resource>
+    <resource identifier="LISTENING-36" type="imsqti_item_xmlv3p0" href="items/LISTENING-36.xml">
+      <file href="items/LISTENING-36.xml"/>
+      <dependency identifierref="LISTENING-35-recording"/>
+    </resource>
+    <resource identifier="LISTENING-37" type="imsqti_item_xmlv3p0" href="items/LISTENING-37.xml">
+      <file href="items/LISTENING-37.xml"/>
+      <dependency identifierref="LISTENING-35-recording"/>
+    </resource>
+    <resource identifier="LISTENING-38" type="imsqti_item_xmlv3p0" href="items/LISTENING-38.xml">
+      <file href="items/LISTENING-38.xml"/>
+      <dependency identifierref="LISTENING-38-recording"/>
+    </resource>
+    <resource identifier="LISTENING-39" type="imsqti_item_xmlv3p0" href="items/LISTENING-39.xml">
+      <file href="items/LISTENING-39.xml"/>
+      <dependency identifierref="LISTENING-38-recording"/>
+    </resource>
+    <resource identifier="LISTENING-40" type="imsqti_item_xmlv3p0" href="items/LISTENING-40.xml">
+      <file href="items/LISTENING-40.xml"/>
+      <dependency identifierref="LISTENING-38-recording"/>
+    </resource>
+    <resource identifier="LISTENING-41" type="imsqti_item_xmlv3p0" href="items/LISTENING-41.xml">
+      <file href="items/LISTENING-41.xml"/>
+      <dependency identifierref="LISTENING-38-recording"/>
+    </resource>
+    <resource identifier="LISTENING-42" type="imsqti_item_xmlv3p0" href="items/LISTENING-42.xml">
+      <file href="items/LISTENING-42.xml"/>
+      <dependency identifierref="LISTENING-42-recording"/>
+    </resource>
+    <resource identifier="LISTENING-43" type="imsqti_item_xmlv3p0" href="items/LISTENING-43.xml">
+      <file href="items/LISTENING-43.xml"/>
+      <dependency identifierref="LISTENING-42-recording"/>
+    </resource>
+    <resource identifier="LISTENING-44" type="imsqti_item_xmlv3p0" href="items/LISTENING-44.xml">
+      <file href="items/LISTENING-44.xml"/>
+      <dependency identifierref="LISTENING-42-recording"/>
+    </resource>
+    <resource identifier="LISTENING-45" type="imsqti_item_xmlv3p0" href="items/LISTENING-45.xml">
+      <file href="items/LISTENING-45.xml"/>
+      <dependency identifierref="LISTENING-42-recording"/>
+    </resource>
+    <resource identifier="LISTENING-46" type="imsqti_item_xmlv3p0" href="items/LISTENING-46.xml">
+      <file href="items/LISTENING-46.xml"/>
+      <dependency identifierref="LISTENING-42-recording"/>
+    </resource>
+    <resource identifier="LISTENING-47" type="imsqti_item_xmlv3p0" href="items/LISTENING-47.xml">
+      <file href="items/LISTENING-47.xml"/>
+      <dependency identifierref="LISTENING-47-recording"/>
+    </resource>
+    <resource identifier="LISTENING-48" type="imsqti_item_xmlv3p0" href="items/LISTENING-48.xml">
+      <file href="items/LISTENING-48.xml"/>
+      <dependency identifierref="LISTENING-47-recording"/>
+    </resource>
+    <resource identifier="LISTENING-49" type="imsqti_item_xmlv3p0" href="items/LISTENING-49.xml">
+      <file href="items/LISTENING-49.xml"/>
+      <dependency identifierref="LISTENING-47-recording"/>
+    </resource>
+    <resource identifier="LISTENING-50" type="imsqti_item_xmlv3p0" href="items/LISTENING-50.xml">
+      <file href="items/LISTENING-50.xml"/>
+      <dependency identifierref="LISTENING-47-recording"/>
+    </resource>
+    <resource identifier="STRUCTURE-01" type="imsqti_item_xmlv3p0" href="items/STRUCTURE-01.xml">
+      <file href="items/STRUCTURE-01.xml"/>
+    </resource>
+    <resource identifier="STRUCTURE-02" type="imsqti_item_xmlv3p0" href="items/STRUCTURE-02.xml">
+      <file href="items/STRUCTURE-02.xml"/>
+    </resource>
+    <resource identifier="STRUCTURE-03" type="imsqti_item_xmlv3p0" href="items/STRUCTURE-03.xml">
+      <file href="items/STRUCTURE-03.xml"/>
+    </resource>
+    <resource identifier="STRUCTURE-04" type="imsqti_item_xmlv3p0" href="items/STRUCTURE-04.xml">
+      <file href="items/STRUCTURE-04.xml"/>
+    </resource>
+    <resource identifier="STRUCTURE-05" type="imsqti_item_xmlv3p0" href="items/STRUCTURE-05.xml">
+      <file href="items/STRUCTURE-05.xml"/>
+    </resource>
+    <resource identifier="STRUCTURE-06" type="imsqti_item_xmlv3p0" href="items/STRUCTURE-06.xml">
+      <file href="items/STRUCTURE-06.xml"/>
+    </resource>
+    <resource identifier="STRUCTURE-07" type="imsqti_item_xmlv3p0" href="items/STRUCTURE-07.xml">
+      <file href="items/STRUCTURE-07.xml"/>
+    </resource>
+    <resource identifier="STRUCTURE-08" type="imsqti_item_xmlv3p0" href="items/STRUCTURE-08.xml">
+      <file href="items/STRUCTURE-08.xml"/>
+    </resource>
+    <resource identifier="STRUCTURE-09" type="imsqti_item_xmlv3p0" href="items/STRUCTURE-09.xml">
+      <file href="items/STRUCTURE-09.xml"/>
+    </resource>
+    <resource identifier="STRUCTURE-10" type="imsqti_item_xmlv3p0" href="items/STRUCTURE-10.xml">
+      <file href="items/STRUCTURE-10.xml"/>
+    </resource>
+    <resource identifier="STRUCTURE-11" type="imsqti_item_xmlv3p0" href="items/STRUCTURE-11.xml">
+      <file href="items/STRUCTURE-11.xml"/>
+    </resource>
+    <resource identifier="STRUCTURE-12" type="imsqti_item_xmlv3p0" href="items/STRUCTURE-12.xml">
+      <file href="items/STRUCTURE-12.xml"/>
+    </resource>
+    <resource identifier="STRUCTURE-13" type="imsqti_item_xmlv3p0" href="items/STRUCTURE-13.xml">
+      <file href="items/STRUCTURE-13.xml"/>
+    </resource>
+    <resource identifier="STRUCTURE-14" type="imsqti_item_xmlv3p0" href="items/STRUCTURE-14.xml">
+      <file href="items/STRUCTURE-14.xml"/>
+    </resource>
+    <resource identifier="STRUCTURE-15" type="imsqti_item_xmlv3p0" href="items/STRUCTURE-15.xml">
+      <file href="items/STRUCTURE-15.xml"/>
+    </resource>
+    <resource identifier="STRUCTURE-16" type="imsqti_item_xmlv3p0" href="items/STRUCTURE-16.xml">
+      <file href="items/STRUCTURE-16.xml"/>
+    </resource>
+    <resource identifier="STRUCTURE-17" type="imsqti_item_xmlv3p0" href="items/STRUCTURE-17.xml">
+      <file href="items/STRUCTURE-17.xml"/>
+    </resource>
+    <resource identifier="STRUCTURE-18" type="imsqti_item_xmlv3p0" href="items/STRUCTURE-18.xml">
+      <file href="items/STRUCTURE-18.xml"/>
+    </resource>
+    <resource identifier="STRUCTURE-19" type="imsqti_item_xmlv3p0" href="items/STRUCTURE-19.xml">
+      <file href="items/STRUCTURE-19.xml"/>
+    </resource>
+    <resource identifier="STRUCTURE-20" type="imsqti_item_xmlv3p0" href="items/STRUCTURE-20.xml">
+      <file href="items/STRUCTURE-20.xml"/>
+    </resource>
+    <resource identifier="STRUCTURE-21" type="imsqti_item_xmlv3p0" href="items/STRUCTURE-21.xml">
+      <file href="items/STRUCTURE-21.xml"/>
+    </resource>
+    <resource identifier="STRUCTURE-22" type="imsqti_item_xmlv3p0" href="items/STRUCTURE-22.xml">
+      <file href="items/STRUCTURE-22.xml"/>
+    </resource>
+    <resource identifier="STRUCTURE-23" type="imsqti_item_xmlv3p0" href="items/STRUCTURE-23.xml">
+      <file href="items/STRUCTURE-23.xml"/>
+    </resource>
+    <resource identifier="STRUCTURE-24" type="imsqti_item_xmlv3p0" href="items/STRUCTURE-24.xml">
+      <file href="items/STRUCTURE-24.xml"/>
+    </resource>
+    <resource identifier="STRUCTURE-25" type="imsqti_item_xmlv3p0" href="items/STRUCTURE-25.xml">
+      <file href="items/STRUCTURE-25.xml"/>
+    </resource>
+    <resource identifier="STRUCTURE-26" type="imsqti_item_xmlv3p0" href="items/STRUCTURE-26.xml">
+      <file href="items/STRUCTURE-26.xml"/>
+    </resource>
+    <resource identifier="STRUCTURE-27" type="imsqti_item_xmlv3p0" href="items/STRUCTURE-27.xml">
+      <file href="items/STRUCTURE-27.xml"/>
+    </resource>
+    <resource identifier="STRUCTURE-28" type="imsqti_item_xmlv3p0" href="items/STRUCTURE-28.xml">
+      <file href="items/STRUCTURE-28.xml"/>
+    </resource>
+    <resource identifier="STRUCTURE-29" type="imsqti_item_xmlv3p0" href="items/STRUCTURE-29.xml">
+      <file href="items/STRUCTURE-29.xml"/>
+    </resource>
+    <resource identifier="STRUCTURE-30" type="imsqti_item_xmlv3p0" href="items/STRUCTURE-30.xml">
+      <file href="items/STRUCTURE-30.xml"/>
+    </resource>
+    <resource identifier="STRUCTURE-31" type="imsqti_item_xmlv3p0" href="items/STRUCTURE-31.xml">
+      <file href="items/STRUCTURE-31.xml"/>
+    </resource>
+    <resource identifier="STRUCTURE-32" type="imsqti_item_xmlv3p0" href="items/STRUCTURE-32.xml">
+      <file href="items/STRUCTURE-32.xml"/>
+    </resource>
+    <resource identifier="STRUCTURE-33" type="imsqti_item_xmlv3p0" href="items/STRUCTURE-33.xml">
+      <file href="items/STRUCTURE-33.xml"/>
+    </resource>
+    <resource identifier="STRUCTURE-34" type="imsqti_item_xmlv3p0" href="items/STRUCTURE-34.xml">
+      <file href="items/STRUCTURE-34.xml"/>
+    </resource>
+    <resource identifier="STRUCTURE-35" type="imsqti_item_xmlv3p0" href="items/STRUCTURE-35.xml">
+      <file href="items/STRUCTURE-35.xml"/>
+    </resource>
+    <resource identifier="STRUCTURE-36" type="imsqti_item_xmlv3p0" href="items/STRUCTURE-36.xml">
+      <file href="items/STRUCTURE-36.xml"/>
+    </resource>
+    <resource identifier="STRUCTURE-37" type="imsqti_item_xmlv3p0" href="items/STRUCTURE-37.xml">
+      <file href="items/STRUCTURE-37.xml"/>
+    </resource>
+    <resource identifier="STRUCTURE-38" type="imsqti_item_xmlv3p0" href="items/STRUCTURE-38.xml">
+      <file href="items/STRUCTURE-38.xml"/>
+    </resource>
+    <resource identifier="STRUCTURE-39" type="imsqti_item_xmlv3p0" href="items/STRUCTURE-39.xml">
+      <file href="items/STRUCTURE-39.xml"/>
+    </resource>
+    <resource identifier="STRUCTURE-40" type="imsqti_item_xmlv3p0" href="items/STRUCTURE-40.xml">
+      <file href="items/STRUCTURE-40.xml"/>
+    </resource>
+    <resource identifier="READING-01" type="imsqti_item_xmlv3p0" href="items/READING-01.xml">
+      <file href="items/READING-01.xml"/>
+      <dependency identifierref="READING-01-passage"/>
+    </resource>
+    <resource identifier="READING-02" type="imsqti_item_xmlv3p0" href="items/READING-02.xml">
+      <file href="items/READING-02.xml"/>
+      <dependency identifierref="READING-01-passage"/>
+    </resource>
+    <resource identifier="READING-03" type="imsqti_item_xmlv3p0" href="items/READING-03.xml">
+      <file href="items/READING-03.xml"/>
+      <dependency identifierref="READING-01-passage"/>
+    </resource>
+    <resource identifier="READING-04" type="imsqti_item_xmlv3p0" href="items/READING-04.xml">
+      <file href="items/READING-04.xml"/>
+      <dependency identifierref="READING-01-passage"/>
+    </resource>
+    <resource identifier="READING-05" type="imsqti_item_xmlv3p0" href="items/READING-05.xml">
+      <file href="items/READING-05.xml"/>
+      <dependency identifierref="READING-01-passage"/>
+    </resource>
+    <resource identifier="READING-06" type="imsqti_item_xmlv3p0" href="items/READING-06.xml">
+      <file href="items/READING-06.xml"/>
+      <dependency identifierref="READING-01-passage"/>
+    </resource>
+    <resource identifier="READING-07" type="imsqti_item_xmlv3p0" href="items/READING-07.xml">
+      <file href="items/READING-07.xml"/>
+      <dependency identifierref="READING-01-passage"/>
+    </resource>
+    <resource identifier="READING-08" type="imsqti_item_xmlv3p0" href="items/READING-08.xml">
+      <file href="items/READING-08.xml"/>
+      <dependency identifierref="READING-01-passage"/>
+    </resource>
+    <resource identifier="READING-09" type="imsqti_item_xmlv3p0" href="items/READING-09.xml">
+      <file href="items/READING-09.xml"/>
+      <dependency identifierref="READING-01-passage"/>
+    </resource>
+    <resource identifier="READING-10" type="imsqti_item_xmlv3p0" href="items/READING-10.xml">
+      <file href="items/READING-10.xml"/>
+      <dependency identifierref="READING-01-passage"/>
+    </resource>
+    <resource identifier="READING-11" type="imsqti_item_xmlv3p0" href="items/READING-11.xml">
+      <file href="items/READING-11.xml"/>
+      <dependency identifierref="READING-11-passage"/>
+    </resource>
+    <resource identifier="READING-12" type="imsqti_item_xmlv3p0" href="items/READING-12.xml">
+      <file href="items/READING-12.xml"/>
+      <dependency identifierref="READING-11-passage"/>
+    </resource>
+    <resource identifier="READING-13" type="imsqti_item_xmlv3p0" href="items/READING-13.xml">
+      <file href="items/READING-13.xml"/>
+      <dependency identifierref="READING-11-passage"/>
+    </resource>
+    <resource identifier="READING-14" type="imsqti_item_xmlv3p0" href="items/READING-14.xml">
+      <file href="items/READING-14.xml"/>
+      <dependency identifierref="READING-11-passage"/>
+    </resource>
+    <resource identifier="READING-15" type="imsqti_item_xmlv3p0" href="items/READING-15.xml">
+      <file href="items/READING-15.xml"/>
+      <dependency identifierref="READING-11-passage"/>
+    </resource>
+    <resource identifier="READING-16" type="imsqti_item_xmlv3p0" href="items/READING-16.xml">
+      <file href="items/READING-16.xml"/>
+      <dependency identifierref="READING-11-passage"/>
+    </resource>
+    <resource identifier="READING-17" type="imsqti_item_xmlv3p0" href="items/READING-17.xml">
+      <file href="items/READING-17.xml"/>
+      <dependency identifierref="READING-11-passage"/>
+    </resource>
+    <resource identifier="READING-18" type="imsqti_item_xmlv3p0" href="items/READING-18.xml">
+      <file href="items/READING-18.xml"/>
+      <dependency identifierref="READING-11-passage"/>
+    </resource>
+    <resource identifier="READING-19" type="imsqti_item_xmlv3p0" href="items/READING-19.xml">
+      <file href="items/READING-19.xml"/>
+      <dependency identifierref="READING-11-passage"/>
+    </resource>
+    <resource identifier="READING-20" type="imsqti_item_xmlv3p0" href="items/READING-20.xml">
+      <file href="items/READING-20.xml"/>
+      <dependency identifierref="READING-11-passage"/>
+    </resource>
+    <resource identifier="READING-21" type="imsqti_item_xmlv3p0" href="items/READING-21.xml">
+      <file href="items/READING-21.xml"/>
+      <dependency identifierref="READING-11-passage"/>
+    </resource>
+    <resource identifier="READING-22" type="imsqti_item_xmlv3p0" href="items/READING-22.xml">
+      <file href="items/READING-22.xml"/>
+      <dependency identifierref="READING-22-passage"/>
+    </resource>
+    <resource identifier="READING-23" type="imsqti_item_xmlv3p0" href="items/READING-23.xml">
+      <file href="items/READING-23.xml"/>
+      <dependency identifierref="READING-22-passage"/>
+    </resource>
+    <resource identifier="READING-24" type="imsqti_item_xmlv3p0" href="items/READING-24.xml">
+      <file href="items/READING-24.xml"/>
+      <dependency identifierref="READING-22-passage"/>
+    </resource>
+    <resource identifier="READING-25" type="imsqti_item_xmlv3p0" href="items/READING-25.xml">
+      <file href="items/READING-25.xml"/>
+      <dependency identifierref="READING-22-passage"/>
+    </resource>
+    <resource identifier="READING-26" type="imsqti_item_xmlv3p0" href="items/READING-26.xml">
+      <file href="items/READING-26.xml"/>
+      <dependency identifierref="READING-22-passage"/>
+    </resource>
+    <resource identifier="READING-27" type="imsqti_item_xmlv3p0" href="items/READING-27.xml">
+      <file href="items/READING-27.xml"/>
+      <dependency identifierref="READING-22-passage"/>
+    </resource>
+    <resource identifier="READING-28" type="imsqti_item_xmlv3p0" href="items/READING-28.xml">
+      <file href="items/READING-28.xml"/>
+      <dependency identifierref="READING-22-passage"/>
+    </resource>
+    <resource identifier="READING-29" type="imsqti_item_xmlv3p0" href="items/READING-29.xml">
+      <file href="items/READING-29.xml"/>
+      <dependency identifierref="READING-22-passage"/>
+    </resource>
+    <resource identifier="READING-30" type="imsqti_item_xmlv3p0" href="items/READING-30.xml">
+      <file href="items/READING-30.xml"/>
+      <dependency identifierref="READING-22-passage"/>
+    </resource>
+    <resource identifier="READING-31" type="imsqti_item_xmlv3p0" href="items/READING-31.xml">
+      <file href="items/READING-31.xml"/>
+      <dependency identifierref="READING-22-passage"/>
+    </resource>
+    <resource identifier="READING-32" type="imsqti_item_xmlv3p0" href="items/READING-32.xml">
+      <file href="items/READING-32.xml"/>
+      <dependency identifierref="READING-22-passage"/>
+    </resource>
+    <resource identifier="READING-33" type="imsqti_item_xmlv3p0" href="items/READING-33.xml">
+      <file href="items/READING-33.xml"/>
+      <dependency identifierref="READING-33-passage"/>
+    </resource>
+    <resource identifier="READING-34" type="imsqti_item_xmlv3p0" href="items/READING-34.xml">
+      <file href="items/READING-34.xml"/>
+      <dependency identifierref="READING-33-passage"/>
+    </resource>
+    <resource identifier="READING-35" type="imsqti_item_xmlv3p0" href="items/READING-35.xml">
+      <file href="items/READING-35.xml"/>
+      <dependency identifierref="READING-33-passage"/>
+    </resource>
+    <resource identifier="READING-36" type="imsqti_item_xmlv3p0" href="items/READING-36.xml">
+      <file href="items/READING-36.xml"/>
+      <dependency identifierref="READING-33-passage"/>
+    </resource>
+    <resource identifier="READING-37" type="imsqti_item_xmlv3p0" href="items/READING-37.xml">
+      <file href="items/READING-37.xml"/>
+      <dependency identifierref="READING-33-passage"/>
+    </resource>
+    <resource identifier="READING-38" type="imsqti_item_xmlv3p0" href="items/READING-38.xml">
+      <file href="items/READING-38.xml"/>
+      <dependency identifierref="READING-33-passage"/>
+    </resource>
+    <resource identifier="READING-39" type="imsqti_item_xmlv3p0" href="items/READING-39.xml">
+      <file href="items/READING-39.xml"/>
+      <dependency identifierref="READING-33-passage"/>
+    </resource>
+    <resource identifier="READING-40" type="imsqti_item_xmlv3p0" href="items/READING-40.xml">
+      <file href="items/READING-40.xml"/>
+      <dependency identifierref="READING-33-passage"/>
+    </resource>
+    <resource identifier="READING-41" type="imsqti_item_xmlv3p0" href="items/READING-41.xml">
+      <file href="items/READING-41.xml"/>
+      <dependency identifierref="READING-33-passage"/>
+    </resource>
+    <resource identifier="READING-42" type="imsqti_item_xmlv3p0" href="items/READING-42.xml">
+      <file href="items/READING-42.xml"/>
+      <dependency identifierref="READING-33-passage"/>
+    </resource>
+    <resource identifier="READING-43" type="imsqti_item_xmlv3p0" href="items/READING-43.xml">
+      <file href="items/READING-43.xml"/>
+      <dependency identifierref="READING-43-passage"/>
+    </resource>
+    <resource identifier="READING-44" type="imsqti_item_xmlv3p0" href="items/READING-44.xml">
+      <file href="items/READING-44.xml"/>
+      <dependency identifierref="READING-43-passage"/>
+    </resource>
+    <resource identifier="READING-45" type="imsqti_item_xmlv3p0" href="items/READING-45.xml">
+      <file href="items/READING-45.xml"/>
+      <dependency identifierref="READING-43-passage"/>
+    </resource>
+    <resource identifier="READING-46" type="imsqti_item_xmlv3p0" href="items/READING-46.xml">
+      <file href="items/READING-46.xml"/>
+      <dependency identifierref="READING-43-passage"/>
+    </resource>
+    <resource identifier="READING-47" type="imsqti_item_xmlv3p0" href="items/READING-47.xml">
+      <file href="items/READING-47.xml"/>
+      <dependency identifierref="READING-43-passage"/>
+    </resource>
+    <resource identifier="READING-48" type="imsqti_item_xmlv3p0" href="items/READING-48.xml">
+      <file href="items/READING-48.xml"/>
+      <dependency identifierref="READING-43-passage"/>
+    </resource>
+    <resource identifier="READING-49" type="imsqti_item_xmlv3p0" href="items/READING-49.xml">
+      <file href="items/READING-49.xml"/>
+      <dependency identifierref="READING-43-passage"/>
+    </resource>
+    <resource identifier="READING-50" type="imsqti_item_xmlv3p0" href="items/READING-50.xml">
+      <file href="items/READING-50.xml"/>
+      <dependency identifierref="READING-43-passage"/>
+    </resource>
+    <resource identifier="LISTENING-31-recording" type="imsqti_stimulus_xmlv3p0" href="stimuli/LISTENING-31-recording.xml">
+      <file href="stimuli/LISTENING-31-recording.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="LISTENING-35-recording" type="imsqti_stimulus_xmlv3p0" href="stimuli/LISTENING-35-recording.xml">
+      <file href="stimuli/LISTENING-35-recording.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="LISTENING-38-recording" type="imsqti_stimulus_xmlv3p0" href="stimuli/LISTENING-38-recording.xml">
+      <file href="stimuli/LISTENING-38-recording.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="LISTENING-42-recording" type="imsqti_stimulus_xmlv3p0" href="stimuli/LISTENING-42-recording.xml">
+      <file href="stimuli/LISTENING-42-recording.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="LISTENING-47-recording" type="imsqti_stimulus_xmlv3p0" href="stimuli/LISTENING-47-recording.xml">
+      <file href="stimuli/LISTENING-47-recording.xml"/>
+      <dependency identifierref="recording"/>
+    </resource>
+    <resource identifier="READING-01-passage" type="imsqti_stimulus_xmlv3p0" href="stimuli/READING-01-passage.xml">
+      <file href="stimuli/READING-01-passage.xml"/>
+    </resource>
+    <resource identifier="READING-11-passage" type="imsqti_stimulus_xmlv3p0" href="stimuli/READING-11-passage.xml">
+      <file href="stimuli/READING-11-passage.xml"/>
+    </resource>
+    <resource identifier="READING-22-passage" type="imsqti_stimulus_xmlv3p0" href="stimuli/READING-22-passage.xml">
+      <file href="stimuli/READING-22-passage.xml"/>
+    </resource>
+    <resource identifier="READING-33-passage" type="imsqti_stimulus_xmlv3p0" href="stimuli/READING-33-passage.xml">
+      <file href="stimuli/READING-33-passage.xml"/>
+    </resource>
+    <resource identifier="READING-43-passage" type="imsqti_stimulus_xmlv3p0" href="stimuli/READING-43-passage.xml">
+      <file href="stimuli/READING-43-passage.xml"/>
+    </resource>
+    <resource identifier="recording" type="webcontent" href="media/recording.wav">
+      <file href="media/recording.wav"/>
+    </resource>
+  </resources>
+</manifest>

@@ -1,0 +1,520 @@
+//! Why a package is rejected: each problem found, naming the file it is in.
+
+use std::error::Error;
+use std::fmt::{self, Write};
+
+use provatia_qti::{
+    CappedList, Diagnostic, DocumentError, Identifier, MAX_DIAGNOSTICS_REPORTED, Position, excerpt,
+    xml,
+};
+use thiserror::Error;
+
+use crate::manifest::{MANIFEST, ResourceIdentifier, VariantIdentifier};
+use crate::path::{MAX_PATH_BYTES, PackagePath};
+
+/// The maximum number of problems a [`PackageError`] reports, the number
+/// of violations `qti/content-model` "Located diagnostics" reports for one
+/// document; it counts the rest, so that the report of a package with a
+/// problem in each of its many entries stays short.
+pub const MAX_REJECTIONS_REPORTED: usize = MAX_DIAGNOSTICS_REPORTED;
+
+/// One problem of a package, with the file it concerns, if it concerns one.
+#[derive(Debug)]
+pub struct Rejection {
+    /// The file the problem concerns: the entry's name as written in the
+    /// archive for a problem of the entry itself, one that keeps it from
+    /// being a file of the package, and the package path of the file for
+    /// any other, cut as [`PackageFailure`] cuts a value. `Display` writes
+    /// each ASCII control character of it
+    /// escaped, as `\u{a}`, so that a name cannot begin a line of its own.
+    pub file: Option<String>,
+    /// What is wrong with the file, or with the package when `file` is
+    /// `None`.
+    pub failure: PackageFailure,
+}
+
+impl Rejection {
+    fn new(file: Option<&str>, failure: PackageFailure) -> Self {
+        Self {
+            file: file.map(excerpt),
+            failure,
+        }
+    }
+}
+
+impl fmt::Display for Rejection {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match &self.file {
+            Some(file) => {
+                for character in file.chars() {
+                    if character.is_ascii_control() {
+                        write!(f, "{}", character.escape_unicode())?;
+                    } else {
+                        f.write_char(character)?;
+                    }
+                }
+                write!(f, ": {}", self.failure)
+            }
+            None => self.failure.fmt(f),
+        }
+    }
+}
+
+/// Why a package was rejected: the first [`MAX_REJECTIONS_REPORTED`]
+/// problems found in it, each naming the file it concerns, and the number
+/// of the others.
+#[derive(Debug)]
+pub struct PackageError {
+    rejections: CappedList<Rejection>,
+}
+
+/// A problem that rejects a package, found in its archive, its entries, its
+/// manifest, or its documents. The error of the ZIP or JSON reader it
+/// carries is its source. A value of the package it quotes, such as an
+/// `href`, is cut to its first 1,024 bytes and marked `…`.
+#[derive(Debug, Error)]
+pub enum PackageFailure {
+    /// The archive is not a ZIP archive that can be read.
+    #[error("the package is not a readable ZIP archive")]
+    UnreadableArchive {
+        /// The error of the ZIP reader.
+        #[source]
+        cause: Box<dyn Error + Send + Sync>,
+    },
+    /// The archive holds more entries than the limit on entries, and
+    /// reading stopped before any was read; or a package built holds more
+    /// files, its manifest counted, than its archive may hold entries.
+    #[error("the archive holds more than {limit} entries")]
+    TooManyEntries {
+        /// The limit, in entries.
+        limit: usize,
+    },
+    /// An entry of the archive cannot be read.
+    #[error("entry {index} cannot be read")]
+    UnreadableEntry {
+        /// The entry's index in the archive.
+        index: usize,
+        /// The error of the ZIP reader.
+        #[source]
+        cause: Box<dyn Error + Send + Sync>,
+    },
+    /// The entry's path leaves the package.
+    #[error("the entry's path leaves the package")]
+    OutsidePackage,
+    /// The entry's name holds a `:` or an ASCII control character, or is
+    /// longer than 1,024 bytes, which a file system may refuse.
+    #[error(
+        "the entry's name holds a colon or a control character, or is longer than {} bytes, which a file system may refuse",
+        MAX_PATH_BYTES
+    )]
+    UnportableName,
+    /// The entry has the package path of an earlier entry.
+    #[error("the entry has the path of the entry {earlier}")]
+    DuplicatePath {
+        /// The name of the earlier entry.
+        earlier: String,
+    },
+    /// The entry is a symbolic link.
+    #[error("the entry is a symbolic link")]
+    SymbolicLink,
+    /// The file expands beyond the limit on one file, and reading stopped;
+    /// or a file of a package built is larger than that limit.
+    #[error("the file expands beyond the limit of {limit_bytes} bytes for one file")]
+    FileTooLarge {
+        /// The limit, in bytes.
+        limit_bytes: u64,
+    },
+    /// The files expand beyond the limit on a package, with those that reading
+    /// the documents up to the file expands again, and reading stopped; or the
+    /// files of a package built, its manifest counted, are together larger
+    /// than that limit.
+    #[error("the files expand beyond the limit of {limit_bytes} bytes for a package")]
+    PackageTooLarge {
+        /// The limit, in bytes.
+        limit_bytes: u64,
+    },
+    /// With the file, the documents read so far take more memory than the
+    /// limit, and reading stopped.
+    #[error(
+        "reading the documents takes more than the limit of {limit_bytes} bytes of memory for a \
+         package; split the package into smaller ones"
+    )]
+    TooMuchMemory {
+        /// The limit, in bytes.
+        limit_bytes: u64,
+    },
+    /// The package has no manifest at its root.
+    #[error("the package has no {} at its root", MANIFEST)]
+    NoManifest,
+    /// The file is not UTF-8 text.
+    #[error("the file is not UTF-8")]
+    NotUtf8,
+    /// The manifest or a QTI document is invalid, as the diagnostic states.
+    #[error("{0}")]
+    Invalid(Diagnostic),
+    /// A resource declares a file the package does not hold.
+    #[error("resource {resource} declares {path}, which the package does not hold")]
+    MissingFile {
+        /// The resource's identifier.
+        resource: ResourceIdentifier,
+        /// The file's package path.
+        path: PackagePath,
+    },
+    /// A resource's `href` names a file that no resource declares, and that
+    /// therefore lies outside the package.
+    #[error("resource {resource} names {path} in its href, which no resource declares as a file")]
+    UndeclaredHref {
+        /// The resource's identifier.
+        resource: ResourceIdentifier,
+        /// The package path its `href` names.
+        path: PackagePath,
+    },
+    /// A file given to a package builder with a resource that does not
+    /// declare it.
+    #[error("the file was given with a resource that does not declare it")]
+    UndeclaredGivenFile,
+    /// A resource depends on a resource the manifest does not declare.
+    #[error("resource {resource} depends on {dependency}, which the manifest does not declare")]
+    UnknownDependency {
+        /// The resource's identifier.
+        resource: ResourceIdentifier,
+        /// The identifier of the resource it depends on.
+        dependency: ResourceIdentifier,
+    },
+    /// A variant of a resource names a resource the manifest does not
+    /// declare.
+    #[error(
+        "variant {variant} of resource {resource} names {target}, which the manifest does not declare"
+    )]
+    UnknownVariant {
+        /// The identifier of the resource whose variant it is.
+        resource: ResourceIdentifier,
+        /// The variant's identifier.
+        variant: VariantIdentifier,
+        /// The identifier of the resource it names.
+        target: ResourceIdentifier,
+    },
+    /// A resource of a QTI document has no `href`, and declares several
+    /// files, so that it names no document.
+    #[error("resource {resource} has no href and declares several files")]
+    NoMainFile {
+        /// The resource's identifier.
+        resource: ResourceIdentifier,
+    },
+    /// Two resources name the file as their document, so that which of the
+    /// two a reference to it means is not known.
+    #[error("resources {first} and {other} both name the file as their document")]
+    SharedDocument {
+        /// The identifier of the one read first.
+        first: ResourceIdentifier,
+        /// The identifier of the other.
+        other: ResourceIdentifier,
+    },
+    /// An asset reference of a document is an absolute URL, or a stylesheet
+    /// names a file at another host: every asset is a file of the package
+    /// ("Assets are files of the package", `qti/content-packages`).
+    #[error("{url} is an absolute URL, and every asset is a file of the package")]
+    ExternalAsset {
+        /// The URL as written.
+        url: String,
+    },
+    /// A stylesheet declares by `@charset` an encoding that is not UTF-8
+    /// ("Stylesheets are UTF-8", `qti/content-packages`).
+    #[error("the stylesheet declares the encoding {encoding}, and a stylesheet is UTF-8")]
+    StylesheetEncoding {
+        /// The encoding as written.
+        encoding: String,
+    },
+    /// The file is a playlist ("Playlists are rejected",
+    /// `qti/content-packages`).
+    #[error(
+        "the file is a playlist, which not every browser plays and which may \
+         name media at another host; a sound or a film is one file"
+    )]
+    Playlist,
+    /// An asset reference of a document, or any reference to a file that
+    /// content included from another directory holds, resolves to no file
+    /// of the package.
+    #[error("{href} does not resolve to a file of the package")]
+    UnresolvedAsset {
+        /// The reference as written.
+        href: String,
+    },
+    /// An item reference of a test or a section resolves to no item of the
+    /// package.
+    #[error("item reference {reference} names {href}, which is not an item of the package")]
+    UnresolvedItem {
+        /// The item reference's identifier.
+        reference: Identifier,
+        /// Its `href` as written.
+        href: String,
+    },
+    /// A section reference of a test or a section resolves to no section
+    /// document of the package.
+    #[error("section reference {reference} names {href}, which is not a section of the package")]
+    UnresolvedSection {
+        /// The section reference's identifier.
+        reference: Identifier,
+        /// Its `href` as written.
+        href: String,
+    },
+    /// A stimulus reference of an item resolves to no stimulus of the
+    /// package.
+    #[error("stimulus reference {reference} names {href}, which is not a stimulus of the package")]
+    UnresolvedStimulus {
+        /// The stimulus reference's identifier.
+        reference: Identifier,
+        /// Its `href` as written.
+        href: String,
+    },
+    /// An item's response processing names a template that is not
+    /// standard, and its `template-location` locates no response
+    /// processing template of the package.
+    #[error("{}", unresolved_template(.template, .location.as_deref()))]
+    UnresolvedTemplate {
+        /// The `template` as written.
+        template: String,
+        /// The `template-location` as written, if the item gives one.
+        location: Option<String>,
+    },
+    /// A module an item's portable custom interactions name has no location
+    /// that is a file of the package. A location written as an absolute URL
+    /// is none: every module is a file of the package ("Module locations
+    /// are files of the package", `qti/content-packages`).
+    #[error(
+        "module {module} has no location that is a file of the package{}",
+        only_absolute_urls(.urls)
+    )]
+    UnresolvedModule {
+        /// The module's identifier.
+        module: Identifier,
+        /// Its locations written as absolute URLs, as written.
+        urls: Vec<String>,
+    },
+    /// The file is not a module resolution file: a JSON object whose
+    /// `paths` maps modules to their locations.
+    #[error("the file is not a module resolution file")]
+    InvalidModuleResolution {
+        /// The error of the JSON reader.
+        #[source]
+        cause: Box<dyn Error + Send + Sync>,
+    },
+    /// A module resolution file gives a module a location with a scripting
+    /// scheme, which a browser runs as script (interpretation INT-003 of
+    /// the conformance suite).
+    #[error("module {module} is located at {location}, whose scheme runs script")]
+    ScriptingModuleLocation {
+        /// The module, as the file names it.
+        module: String,
+        /// The location, as written.
+        location: String,
+    },
+    /// An `xi:include` of the file cannot be resolved.
+    #[error("{position}: {failure}")]
+    Inclusion {
+        /// Where the `xi:include` is in the file.
+        position: Position,
+        /// Why it cannot be resolved.
+        failure: InclusionFailure,
+    },
+}
+
+impl PackageError {
+    /// The problems reported, in the order they were found.
+    #[must_use]
+    pub fn rejections(&self) -> &[Rejection] {
+        self.rejections.kept()
+    }
+
+    /// The number of problems found beyond those reported.
+    #[must_use]
+    pub fn omitted(&self) -> usize {
+        self.rejections.omitted()
+    }
+}
+
+impl fmt::Display for PackageError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.rejections.write(f, "problem")
+    }
+}
+
+impl Error for PackageError {}
+
+impl From<Rejections> for PackageError {
+    fn from(rejections: Rejections) -> Self {
+        Self {
+            rejections: rejections.0,
+        }
+    }
+}
+
+impl IntoIterator for PackageError {
+    type Item = Rejection;
+    type IntoIter = std::vec::IntoIter<Rejection>;
+
+    /// The problems reported.
+    fn into_iter(self) -> Self::IntoIter {
+        self.rejections.into_iter()
+    }
+}
+
+/// Why an `xi:include` cannot be resolved. An `href` it quotes is cut as
+/// [`PackageFailure`] cuts a value.
+#[derive(Debug, Error)]
+pub enum InclusionFailure {
+    /// It names no file declared as a fragment or by the including
+    /// resource, and holds no `xi:fallback`.
+    #[error(
+        "xi:include names {href}, which no fragment resource or the including resource declares, and holds no xi:fallback"
+    )]
+    Unresolved {
+        /// Its `href` as written.
+        href: String,
+    },
+    /// Its `href` holds a fragment identifier, which XInclude 1.0, section
+    /// 3.1, makes a fatal error.
+    #[error("xi:include names {href}, whose fragment identifier XInclude does not allow")]
+    FragmentIdentifier {
+        /// Its `href` as written.
+        href: String,
+    },
+    /// It carries an `xpointer`, which would include part of a file.
+    #[error("xi:include carries an xpointer; only whole files are included")]
+    Partial,
+    /// It includes as XML with an empty or absent `href`, which XInclude
+    /// 1.0 allows only with an `xpointer`: section 3.1 requires one where
+    /// `href` is absent, and without one an empty `href` includes the
+    /// document in itself, which section 4.2.7 makes a fatal error.
+    #[error("xi:include includes as XML and names no file in its href")]
+    MissingHref,
+    /// It holds a second `xi:fallback`, which XInclude 1.0, section 3.1,
+    /// makes a fatal error.
+    #[error("xi:include holds more than one xi:fallback")]
+    SecondFallback,
+    /// It holds an element of the XInclude namespace other than
+    /// `xi:fallback`, which XInclude 1.0, section 3.1, makes a fatal error.
+    #[error("xi:include holds an XInclude element other than xi:fallback")]
+    XIncludeChild,
+    /// An `xi:fallback` stands outside an `xi:include`, which XInclude 1.0,
+    /// section 3.2, makes a fatal error.
+    #[error("xi:fallback stands outside xi:include")]
+    StrayFallback,
+    /// It includes a file that the inclusions leading to it include
+    /// already.
+    #[error("xi:include includes {href}, which the inclusions leading to it include already")]
+    Loop {
+        /// Its `href` as written.
+        href: String,
+    },
+    /// With it, the files the document includes pass the limit on one file.
+    #[error(
+        "the inclusions expand the document beyond the limit of {limit_bytes} bytes for one file"
+    )]
+    FileTooLarge {
+        /// The limit, in bytes.
+        limit_bytes: u64,
+    },
+    /// With it, the files the documents of the package include, and the
+    /// files of the package, pass the limit on a package.
+    #[error(
+        "the inclusions expand the package beyond the limit of {limit_bytes} bytes for a package"
+    )]
+    PackageTooLarge {
+        /// The limit, in bytes.
+        limit_bytes: u64,
+    },
+    /// It includes as text a file that holds this character, which XInclude
+    /// 1.0, section 4.3, makes a fatal error.
+    #[error(
+        "xi:include includes {href} as text, which holds U+{:04X}, no XML character",
+        u32::from(*.character)
+    )]
+    NotXmlCharacter {
+        /// Its `href` as written.
+        href: String,
+        /// The first such character.
+        character: char,
+    },
+    /// The content it leads to nests the document's elements, or the
+    /// inclusions that lead to it, each through a file or an `xi:fallback`,
+    /// deeper than [`provatia_qti::xml::MAX_DEPTH`].
+    #[error(
+        "the inclusions nest the document's elements or one another deeper than {}",
+        xml::MAX_DEPTH
+    )]
+    TooDeep,
+    /// With what it leads to, the document holds more elements and
+    /// attributes than [`provatia_qti::xml::MAX_NODES`].
+    #[error(
+        "the inclusions expand the document beyond {} elements and attributes",
+        xml::MAX_NODES
+    )]
+    TooManyNodes,
+}
+
+/// The problems of a package found so far, up to [`MAX_REJECTIONS_REPORTED`].
+#[derive(Debug)]
+pub(crate) struct Rejections(CappedList<Rejection>);
+
+impl Rejections {
+    pub(crate) fn new() -> Self {
+        Self(CappedList::new(MAX_REJECTIONS_REPORTED))
+    }
+
+    /// The rejections of the one problem `failure`, in `file` if it concerns
+    /// one.
+    pub(crate) fn one(file: Option<&str>, failure: PackageFailure) -> Self {
+        let mut rejections = Self::new();
+        rejections.push(file, failure);
+        rejections
+    }
+
+    /// Records the problem `failure`, in `file` if it concerns one.
+    pub(crate) fn push(&mut self, file: Option<&str>, failure: PackageFailure) {
+        self.0.push(Rejection::new(file, failure));
+    }
+
+    /// Records each violation of the document at `path`, those it reports
+    /// and those it counts.
+    pub(crate) fn push_invalid(&mut self, path: &str, error: DocumentError) {
+        let violations = error
+            .into_list()
+            .map(|diagnostic| Rejection::new(Some(path), PackageFailure::Invalid(diagnostic)));
+        self.0.append(violations);
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
+// A value a problem quotes is cut by `provatia_qti::excerpt` ("Values
+// quoted in a rejection", `qti/content-packages`), which must quote a path
+// of the package whole.
+const _: () = assert!(MAX_PATH_BYTES <= provatia_qti::MAX_QUOTED_BYTES);
+
+/// Writes the failure of response processing that names `template`, at
+/// `location` if it gives one, which is no template of the package.
+fn unresolved_template(template: &str, location: Option<&str>) -> String {
+    match location {
+        Some(location) => format!(
+            "response processing names the template {template} at {location}, which is not a \
+             response processing template of the package"
+        ),
+        None => format!(
+            "response processing names the template {template}, which is not standard, and no \
+             template-location"
+        ),
+    }
+}
+
+/// What a rejected module's locations written as absolute URLs, `urls`,
+/// add to its rejection: nothing when there is none.
+fn only_absolute_urls(urls: &[String]) -> String {
+    if urls.is_empty() {
+        String::new()
+    } else {
+        format!(", only the absolute URLs {}", urls.join(", "))
+    }
+}

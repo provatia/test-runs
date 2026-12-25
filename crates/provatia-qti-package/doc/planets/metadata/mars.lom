@@ -1,0 +1,4 @@
+<lom xmlns="http://ltsc.ieee.org/xsd/LOM" xmlns:imsqti="http://www.imsglobal.org/xsd/imsqti_metadata_v3p0">
+  <general><title><string language="en">Mars</string></title></general>
+  <imsqti:qtiMetadata><imsqti:composite>false</imsqti:composite></imsqti:qtiMetadata>
+</lom>

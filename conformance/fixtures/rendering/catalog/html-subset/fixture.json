@@ -1,0 +1,234 @@
+{
+  "title": "An active additional-directions support presents, at each element of the HTML subset but span, img, audio, and video that refers to a catalog, the additional-directions card of that catalog",
+  "features": ["I-14", "A-5"],
+  "sources": [
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "3.7.10.2 How to Reference Catalog Content",
+      "quote": "A reference is made to the catalog using the attribute \"data-catalog-idref\" from within an element in the qti-item-body - or on the qti-item-body element itself - where the value of the attribute is the id of the catalog you are referencing."
+    },
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.5 QTI 3.0 Accessibility, A-5 additional-directions",
+      "quote": "When item content contains additional-directions within a catalog, that content is presented to candidates who have the support listed in their PNP."
+    }
+  ],
+  "subject": {
+    "item": "item.xml",
+    "pnp": "pnp.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "text": "Directions at the p element."
+      },
+      {
+        "text": "Directions at the a element."
+      },
+      {
+        "text": "Directions at the abbr element."
+      },
+      {
+        "text": "Directions at the acronym element."
+      },
+      {
+        "text": "Directions at the b element."
+      },
+      {
+        "text": "Directions at the bdi element."
+      },
+      {
+        "text": "Directions at the bdo element."
+      },
+      {
+        "text": "Directions at the big element."
+      },
+      {
+        "text": "Directions at the br element."
+      },
+      {
+        "text": "Directions at the cite element."
+      },
+      {
+        "text": "Directions at the code element."
+      },
+      {
+        "text": "Directions at the dfn element."
+      },
+      {
+        "text": "Directions at the em element."
+      },
+      {
+        "text": "Directions at the i element."
+      },
+      {
+        "text": "Directions at the kbd element."
+      },
+      {
+        "text": "Directions at the label element."
+      },
+      {
+        "text": "Directions at the q element."
+      },
+      {
+        "text": "Directions at the ruby element."
+      },
+      {
+        "text": "Directions at the rb element."
+      },
+      {
+        "text": "Directions at the rp element."
+      },
+      {
+        "text": "Directions at the rt element."
+      },
+      {
+        "text": "Directions at the rtc element."
+      },
+      {
+        "text": "Directions at the samp element."
+      },
+      {
+        "text": "Directions at the small element."
+      },
+      {
+        "text": "Directions at the strong element."
+      },
+      {
+        "text": "Directions at the sub element."
+      },
+      {
+        "text": "Directions at the sup element."
+      },
+      {
+        "text": "Directions at the tt element."
+      },
+      {
+        "text": "Directions at the var element."
+      },
+      {
+        "text": "Directions at the picture element."
+      },
+      {
+        "text": "Directions at the source element."
+      },
+      {
+        "text": "Directions at the object element."
+      },
+      {
+        "text": "Directions at the address element."
+      },
+      {
+        "text": "Directions at the article element."
+      },
+      {
+        "text": "Directions at the aside element."
+      },
+      {
+        "text": "Directions at the blockquote element."
+      },
+      {
+        "text": "Directions at the div element."
+      },
+      {
+        "text": "Directions at the details element."
+      },
+      {
+        "text": "Directions at the summary element."
+      },
+      {
+        "text": "Directions at the dl element."
+      },
+      {
+        "text": "Directions at the dt element."
+      },
+      {
+        "text": "Directions at the dd element."
+      },
+      {
+        "text": "Directions at the figure element."
+      },
+      {
+        "text": "Directions at the figcaption element."
+      },
+      {
+        "text": "Directions at the footer element."
+      },
+      {
+        "text": "Directions at the h1 element."
+      },
+      {
+        "text": "Directions at the h2 element."
+      },
+      {
+        "text": "Directions at the h3 element."
+      },
+      {
+        "text": "Directions at the h4 element."
+      },
+      {
+        "text": "Directions at the h5 element."
+      },
+      {
+        "text": "Directions at the h6 element."
+      },
+      {
+        "text": "Directions at the header element."
+      },
+      {
+        "text": "Directions at the hr element."
+      },
+      {
+        "text": "Directions at the nav element."
+      },
+      {
+        "text": "Directions at the ol element."
+      },
+      {
+        "text": "Directions at the li element."
+      },
+      {
+        "text": "Directions at the pre element."
+      },
+      {
+        "text": "Directions at the section element."
+      },
+      {
+        "text": "Directions at the table element."
+      },
+      {
+        "text": "Directions at the caption element."
+      },
+      {
+        "text": "Directions at the colgroup element."
+      },
+      {
+        "text": "Directions at the col element."
+      },
+      {
+        "text": "Directions at the thead element."
+      },
+      {
+        "text": "Directions at the tr element."
+      },
+      {
+        "text": "Directions at the th element."
+      },
+      {
+        "text": "Directions at the tbody element."
+      },
+      {
+        "text": "Directions at the td element."
+      },
+      {
+        "text": "Directions at the tfoot element."
+      },
+      {
+        "text": "Directions at the ul element."
+      },
+      {
+        "text": "Directions at the track element."
+      }
+    ]
+  }
+}

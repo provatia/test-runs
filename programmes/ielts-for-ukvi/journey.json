@@ -1,0 +1,322 @@
+{
+  "screens": [
+    {
+      "screen": "Test day",
+      "statements": [
+        {
+          "statement": "UK Visas and Immigration accepts only a test taken in person at an official centre for IELTS for UKVI, where the centre checks the candidate's identity.",
+          "cites": [
+            {
+              "document": "UKVI",
+              "at": "intro",
+              "quote": "The UKVI will only accept tests taken in person at an official IELTS for UKVI test centre, as UKVI requires an additional layer of security when taking language tests."
+            },
+            {
+              "document": "WT",
+              "at": "Important update to IELTS test delivery from mid-2026",
+              "quote": "All tests that are taken to secure a visa for UK Visas and Immigration (UKVI) must be taken at an official IELTS test centre, where we verify your ID and oversee all elements of the test."
+            }
+          ],
+          "demands": ["identity-check-before-start"]
+        },
+        {
+          "statement": "The centre takes the candidate's photograph, which appears on the Test Report Form, and their finger scan.",
+          "cites": [
+            {
+              "document": "IREG",
+              "at": "4. On the test day",
+              "quote": "Having your photograph taken and this photograph taken by the test centre will appear on the Test Report Form / Having your finger-scan taken"
+            }
+          ],
+          "demands": ["biometric-identity", "candidate-photo-at-check-in"]
+        },
+        {
+          "statement": "Video is recorded through the whole test, registration and every test room included.",
+          "cites": [
+            {
+              "document": "IREG",
+              "at": "4. On the test day",
+              "quote": "Video will be recorded during the whole test process including registration and all test sessions in the test rooms"
+            }
+          ],
+          "demands": ["video-proctoring-in-provatia"]
+        }
+      ]
+    },
+    {
+      "screen": "Every paper",
+      "statements": [
+        {
+          "statement": "A timer shows the time left.",
+          "cites": [
+            {
+              "document": "BC",
+              "at": "the video \"IELTS on computer - Quick Guide | IELTS Official\"",
+              "quote": "there is a timer at the top of the screen which tells you how much time you have left"
+            }
+          ],
+          "demands": ["remaining-time-shown"]
+        },
+        {
+          "statement": "When one minute is left, the screen warns the candidate, and the paper stops by itself when its time ends.",
+          "cites": [
+            {
+              "document": "BC",
+              "at": "the video \"IELTS on computer - Quick Guide | IELTS Official\"",
+              "quote": "when you have one minute left, the top part of the screen changes colour. The tests will automatically stop when the time finishes."
+            }
+          ],
+          "demands": ["time-warning-before-the-end", "time-limit-of-a-part"]
+        },
+        {
+          "statement": "The navigation bar marks each question answered; the candidate moves forward and back with the arrows, opens any question by its number, and changes an answer at any time before the end.",
+          "cites": [
+            {
+              "document": "BC",
+              "at": "the video \"IELTS on computer - Quick Guide | IELTS Official\"",
+              "quote": "When you have answered a question, a line will appear above that question in the navigation bar."
+            },
+            {
+              "document": "BC",
+              "at": "the video \"IELTS on computer - Quick Guide | IELTS Official\"",
+              "quote": "You can review and change your answers at any time before the end of the test."
+            }
+          ],
+          "demands": [
+            "question-list-marks-answered",
+            "free-movement-within-a-part"
+          ]
+        },
+        {
+          "statement": "The candidate flags a question to look at again, returns to it by its number, and removes the flag.",
+          "cites": [
+            {
+              "document": "BC",
+              "at": "the video \"IELTS on computer - Quick Guide | IELTS Official\"",
+              "quote": "You can flag a question if you want to look at the question again later."
+            }
+          ],
+          "demands": ["flag-for-review"]
+        },
+        {
+          "statement": "The candidate sets the contrast and the size of the text at any time during the test.",
+          "cites": [
+            {
+              "document": "BC",
+              "at": "the video \"IELTS on computer - Quick Guide | IELTS Official\"",
+              "quote": "The options icon is on your screen throughout the test, so you can change the settings at any point during the test."
+            },
+            {
+              "document": "ST",
+              "at": "IELTS practice experience, the menu Options",
+              "quote": "Contrast"
+            }
+          ],
+          "demands": ["contrast-and-text-size-for-every-candidate"]
+        },
+        {
+          "statement": "The candidate highlights text they select, and writes notes on it, which are saved and which the examiner does not see.",
+          "cites": [
+            {
+              "document": "BC",
+              "at": "the video \"IELTS on computer - Quick Guide | IELTS Official\"",
+              "quote": "left click and drag the cursor over the section of text you want to highlight, then click 'Highlight'."
+            },
+            {
+              "document": "BC",
+              "at": "the video \"IELTS on computer - Quick Guide | IELTS Official\"",
+              "quote": "Your notes will be saved automatically."
+            }
+          ],
+          "demands": ["highlight-and-notes"]
+        }
+      ]
+    },
+    {
+      "screen": "Listening",
+      "statements": [
+        {
+          "statement": "One recording serves the four parts, is heard once, and plays on while the candidate moves between the questions and the parts.",
+          "cites": [
+            {
+              "document": "FL",
+              "at": "What's in the IELTS Listening section?",
+              "quote": "You will hear the recordings once only."
+            },
+            {
+              "document": "ST",
+              "at": "IELTS practice experience, Listening, linked from the page",
+              "quote": "You will not be permitted to pause or rewind the audio while answering the questions."
+            }
+          ],
+          "demands": ["recording-continues-across-questions"]
+        },
+        {
+          "statement": "The candidate sets the volume at any time.",
+          "cites": [
+            {
+              "document": "BC",
+              "at": "the video \"IELTS on computer - Quick Guide | IELTS Official\"",
+              "quote": "you can change the volume at any time using the control in the bottom right of the screen."
+            }
+          ],
+          "demands": ["volume-control"]
+        },
+        {
+          "statement": "The candidate clicks an option, or more than one where the question asks for them, matches each question with an entry of a list by clicking in a table, or types the words of the recording into a gap.",
+          "cites": [
+            {
+              "document": "FL",
+              "at": "question types, Multiple choice"
+            },
+            {
+              "document": "FL",
+              "at": "question types, Form/note/table/flow chart completion"
+            },
+            {
+              "document": "ST",
+              "at": "Listening sample tasks",
+              "quote": "For each question, click on the correct space in the table."
+            }
+          ],
+          "demands": ["kinds-of-question"]
+        }
+      ]
+    },
+    {
+      "screen": "Reading",
+      "statements": [
+        {
+          "statement": "The candidate chooses an option, True, False, or Not given among them, matches headings and features with the text, or types the words of the text into a gap.",
+          "cites": [
+            {
+              "document": "FR",
+              "at": "question types, Identifying information (True/False/Not given)",
+              "quote": "choose 'True', 'False' or 'Not given' from the options on screen"
+            },
+            {
+              "document": "FR",
+              "at": "question types, Sentence completion",
+              "quote": "You should type the word(s) into the gap"
+            },
+            {
+              "document": "FR",
+              "at": "question types, Matching headings",
+              "quote": "There will always be more headings than paragraphs"
+            }
+          ],
+          "demands": ["kinds-of-question"]
+        },
+        {
+          "statement": "The candidate takes the Reading and Writing papers of the form they chose, Academic or General Training.",
+          "cites": [
+            {
+              "document": "IGT",
+              "at": "intro",
+              "quote": "The IELTS for UKVI General Training test is the same as the IELTS General Training test in terms of content, format, scoring and the level of difficulty."
+            }
+          ],
+          "demands": ["chosen-subjects-per-candidate"]
+        }
+      ]
+    },
+    {
+      "screen": "Writing",
+      "statements": [
+        {
+          "statement": "The candidate writes the two tasks, and sees the number of words written as they type.",
+          "cites": [
+            {
+              "document": "ST",
+              "at": "IELTS practice experience, Academic Writing, linked from the page",
+              "quote": "Words:"
+            },
+            {
+              "document": "FW",
+              "at": "What's in the IELTS Academic Writing section?",
+              "quote": "There are two Writing tasks and BOTH must be completed."
+            }
+          ],
+          "demands": ["word-count-shown"]
+        },
+        {
+          "statement": "An examiner assesses each task against its criteria; notes are not seen by the examiner.",
+          "cites": [
+            {
+              "document": "FW",
+              "at": "What's in the IELTS Academic Writing section?",
+              "quote": "You are allowed to take notes using the note-taking tool, but these will not be seen by the examiner."
+            },
+            {
+              "document": "SD",
+              "at": "Writing",
+              "quote": "Each task is assessed independently."
+            }
+          ],
+          "demands": ["marker-scored-response"]
+        }
+      ]
+    },
+    {
+      "screen": "Speaking",
+      "statements": [
+        {
+          "statement": "The Speaking test is a face-to-face interview with an examiner, which is recorded.",
+          "cites": [
+            {
+              "document": "FS",
+              "at": "What's in the IELTS Speaking section?",
+              "quote": "The Speaking test is a face-to-face interview between the test taker and an examiner. The Speaking test is recorded."
+            }
+          ],
+          "demands": ["examiner-interview"]
+        }
+      ]
+    },
+    {
+      "screen": "Results",
+      "statements": [
+        {
+          "statement": "The results, a band for each paper and the overall band, are available 1 to 5 days after the test.",
+          "cites": [
+            {
+              "document": "WT",
+              "at": "IELTS on computer",
+              "quote": "Results for IELTS on computer are available 1–5 days after test completion."
+            },
+            {
+              "document": "SD",
+              "at": "Overall band score"
+            }
+          ],
+          "demands": [
+            "results-released-later",
+            "part-scores-shown-to-candidate"
+          ]
+        },
+        {
+          "statement": "An organisation looks up a result by its Test Report Form number to verify the test taker's identity and score.",
+          "cites": [
+            {
+              "document": "VER",
+              "at": "IELTS Results Service",
+              "quote": "look up a result via a Test Report Form number to verify the test taker's identity and score"
+            }
+          ],
+          "demands": ["result-lookup-by-number"]
+        },
+        {
+          "statement": "The Test Report Form gives a unique UKVI number.",
+          "cites": [
+            {
+              "document": "IHK",
+              "at": "What's the difference between IELTS and IELTS UKVI",
+              "quote": "Test Report Forms will provide a unique UKVI number due to visa requirement for IELTS UKVI."
+            }
+          ],
+          "demands": []
+        }
+      ]
+    }
+  ]
+}

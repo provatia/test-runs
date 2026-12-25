@@ -1,0 +1,26 @@
+{
+  "name": "@provatia/platform-client",
+  "version": "0.0.0",
+  "description": "Client of the Provatia assessment platform's HTTP API.",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc --project tsconfig.build.json",
+    "check-types": "tsc",
+    "generate-types": "node scripts/generate-types.ts",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "openapi-typescript": "catalog:"
+  }
+}

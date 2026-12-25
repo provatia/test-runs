@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="expressions-container-values" title="Expressions" adaptive="false" time-dependent="false">
+  <qti-outcome-declaration identifier="PALETTE" cardinality="record">
+    <qti-default-value>
+      <qti-value field-identifier="count" base-type="integer">3</qti-value>
+    </qti-default-value>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="ROUNDS" cardinality="single" base-type="integer">
+    <qti-default-value>
+      <qti-value>99</qti-value>
+    </qti-default-value>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="PLACE" cardinality="single" base-type="integer">
+    <qti-default-value>
+      <qti-value>99</qti-value>
+    </qti-default-value>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="NONE_LEFT" cardinality="single" base-type="boolean">
+    <qti-default-value>
+      <qti-value>false</qti-value>
+    </qti-default-value>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="MISSING_FIELD" cardinality="single" base-type="integer">
+    <qti-default-value>
+      <qti-value>99</qti-value>
+    </qti-default-value>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="NO_ROUND" cardinality="single" base-type="boolean">
+    <qti-default-value>
+      <qti-value>false</qti-value>
+    </qti-default-value>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="REPEATED" cardinality="ordered" base-type="identifier">
+    <qti-default-value>
+      <qti-value>Unset</qti-value>
+    </qti-default-value>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="SECOND" cardinality="single" base-type="identifier">
+    <qti-default-value>
+      <qti-value>Unset</qti-value>
+    </qti-default-value>
+  </qti-outcome-declaration>
+  <qti-response-processing>
+    <qti-set-outcome-value identifier="ROUNDS">
+      <qti-base-value base-type="integer">0</qti-base-value>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="PLACE">
+      <qti-base-value base-type="integer">2</qti-base-value>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="NONE_LEFT">
+      <qti-is-null>
+        <qti-delete>
+          <qti-base-value base-type="identifier">A</qti-base-value>
+          <qti-multiple>
+            <qti-base-value base-type="identifier">A</qti-base-value>
+            <qti-base-value base-type="identifier">A</qti-base-value>
+          </qti-multiple>
+        </qti-delete>
+      </qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="MISSING_FIELD">
+      <qti-field-value field-identifier="shade">
+        <qti-variable identifier="PALETTE"/>
+      </qti-field-value>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="NO_ROUND">
+      <qti-is-null>
+        <qti-repeat number-repeats="ROUNDS">
+          <qti-base-value base-type="identifier">A</qti-base-value>
+        </qti-repeat>
+      </qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="REPEATED">
+      <qti-repeat number-repeats="2">
+        <qti-base-value base-type="identifier">A</qti-base-value>
+        <qti-null/>
+        <qti-ordered>
+          <qti-base-value base-type="identifier">B</qti-base-value>
+          <qti-base-value base-type="identifier">C</qti-base-value>
+        </qti-ordered>
+      </qti-repeat>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="SECOND">
+      <qti-index n="PLACE">
+        <qti-ordered>
+          <qti-base-value base-type="identifier">A</qti-base-value>
+          <qti-base-value base-type="identifier">B</qti-base-value>
+          <qti-base-value base-type="identifier">C</qti-base-value>
+        </qti-ordered>
+      </qti-index>
+    </qti-set-outcome-value>
+  </qti-response-processing>
+</qti-assessment-item>

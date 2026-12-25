@@ -1,0 +1,11 @@
+{
+  // The scripts that run in Node.js; k6/tsconfig.json checks those that
+  // run in k6.
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "types": ["node"]
+  },
+  "include": ["measure.ts", "checks", "lib", "test"]
+}

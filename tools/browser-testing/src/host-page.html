@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Player</title>
+    <script type="module">
+      // A host page as a learning platform's or a client's would be: the
+      // player as it is released, for the attempt of the candidate session
+      // token in the query, from the kernel at the base URL in it, in the
+      // language it names.
+      import "/bundle/provatia-player.js";
+
+      const query = new URLSearchParams(location.search);
+      const player = document.createElement("provatia-player");
+      player.setAttribute("base-url", query.get("base") ?? "");
+      player.setAttribute("token", query.get("token") ?? "");
+      const language = query.get("language");
+      if (language !== null) {
+        player.setAttribute("language", language);
+      }
+      document.body.append(player);
+    </script>
+  </head>
+  <body></body>
+</html>

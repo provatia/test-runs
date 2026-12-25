@@ -1,0 +1,116 @@
+# platform/score-board Specification
+
+## Purpose
+
+Defines the score board of an examination: a public page of the candidate interface that lists, by entry number, the released results of an examination whose results are released as each attempt ends, while staff keep it on with the setting of `specs/platform/examinations` "Score board setting".
+
+## Requirements
+
+### Requirement: Board reachable only while on
+The assessment platform SHALL answer a request for an examination's score board, without a token or a sign-in, only while the board is on, and SHALL answer one for a board that is off, of an examination that was deleted, or of an identifier no examination has, with the same 404.
+
+#### Scenario: Board turned on
+- **WHEN** an administrator turns on the score board of a draft examination whose results are released at completion, publishes it, and a person who has not signed in opens its address
+- **THEN** the board is shown
+
+#### Scenario: Board turned off
+- **WHEN** an administrator turns the board off at 10:30, and the same person asks for it at 10:30:05
+- **THEN** the assessment platform answers 404, as for an examination that does not exist, and the open page says that the board is no longer shown and shows no value
+
+### Requirement: What the board shows
+The board SHALL show the examination's title and, for each released entry that is not withdrawn, its number and the values of the first 20 outcomes its candidates read (`specs/platform/examinations` "Outcomes candidates read"), with labels and maxima, held by its last completed attempt neither cancelled nor open to a choice to cancel it (`specs/platform/results` "Cancelling a result"). It SHALL show no unreleased entry, and no value of an attempt in progress or resting on a score still awaited.
+
+#### Scenario: Board of SKD CPNS
+- **WHEN** an examination's candidates read `SCORE`, `TWK`, `TIU`, and `TKP`, and the entry numbered 4817 is released with 60, 75, and 120 in the three sections and 255 in all
+- **THEN** the board shows the row of 4817 with 255, 60, 75, and 120 under the four labels, and no name or reference of its candidate
+
+#### Scenario: Attempt in progress
+- **WHEN** the candidate of the entry numbered 2210 saves a correct answer in an attempt in progress
+- **THEN** the board has no row of 2210, and the answer it is drawn from holds nothing of 2210
+
+#### Scenario: Result cancelled at the end
+- **WHEN** the candidate of the entry numbered 913 cancels the result at the end of the only attempt
+- **THEN** the board never has a row of 913
+
+#### Scenario: Second attempt before its choice
+- **WHEN** the entry numbered 77, released with `SCORE` 400 from its first attempt of an attempt limit of 2, completes a second with `SCORE` 450 whose candidate has not chosen
+- **THEN** the row of 77 shows 400 until the choice, then 450 if the second is kept, or 400 still if it is cancelled
+
+### Requirement: No row of a terminated attempt
+The board SHALL leave out an entry that `specs/platform/results` "No rank of a terminated attempt" leaves without a rank, also in an examination that states none.
+
+#### Scenario: Attempt terminated for misconduct
+- **WHEN** an invigilator terminates the attempt of the entry numbered 1305, and its result is released
+- **THEN** the board has no row of 1305
+
+### Requirement: Board names no candidate
+The board, and the answer of the assessment platform it is drawn from, SHALL hold no name, reference, access code, candidate identifier, attempt identifier, or time, and SHALL hold of each entry only its number and values.
+
+#### Scenario: Answer behind the board
+- **WHEN** a person reads the answer the board of 30 released entries is drawn from
+- **THEN** it holds 30 numbers with their values, and no name, reference, access code, identifier of a candidate or an attempt, or time of a start or a completion
+
+### Requirement: Values follow the results
+The assessment platform SHALL read an examination's released results from the kernel at most once every 5 seconds, whatever the number of people who read its board, so that, with the page's refresh of "Page refreshed while shown", a release, and a value that a mark, a correction, or a rescoring changes, is shown within 15 seconds.
+
+#### Scenario: Entry released
+- **WHEN** the entry numbered 4817 is released at 10:15:00
+- **THEN** a board open since 10:00 shows the row of 4817 by 10:15:15
+
+#### Scenario: Board read by many
+- **WHEN** 500 people read the board of an examination for 1 minute
+- **THEN** the assessment platform asks the kernel for that examination's results at most 12 times in that minute
+
+### Requirement: Pages of the board
+The board SHALL list its entries in the order of their numbers, those whose result still awaits a mark after every other, 100 to a page, with a control to each other page, and SHALL say how many await one, whichever page is shown.
+
+#### Scenario: Examination of 250 released entries
+- **WHEN** 250 entries of an examination are released
+- **THEN** the board's first page lists the 100 of the lowest numbers, and its third the 50 of the highest
+
+#### Scenario: Entry that awaits a mark
+- **WHEN** the entries numbered 4 and 5 are released, and the result of 4 awaits the mark of its essay, which is then given
+- **THEN** the board lists 5 before 4 and says that one result awaits a mark, and after the mark lists 4 before 5 and says nothing of a mark
+
+#### Scenario: Result that awaits its score again
+- **WHEN** a rescoring leaves the final result of the only entry of a board without a score, since the response processing of the new version stops
+- **THEN** the board shows no value of the entry, and says that one result awaits a mark
+
+### Requirement: Board after the close
+After the examination closes, the board SHALL stay reachable while it is on, SHALL say that the examination is closed, and SHALL show the values the results hold.
+
+#### Scenario: Board after the close
+- **WHEN** an examination closes at 12:00 with its board on, and an essay of the entry numbered 4 is marked at 14:00, which makes its `SCORE` 78
+- **THEN** at 13:00 the board says that the examination is closed and shows 4 without a value of `SCORE`, and at 14:01 shows 78
+
+### Requirement: Page refreshed while shown
+The page of the board SHALL ask for the board every 10 seconds while it is shown, and nothing while it is hidden, and a refresh SHALL neither move the focus nor be announced by a screen reader.
+
+#### Scenario: Board left open in a hidden tab
+- **WHEN** a person opens the board, leaves its tab for 10 minutes, and returns to it
+- **THEN** the page asked for nothing while hidden, and asks once it is shown
+
+### Requirement: Accessibility of the board
+The page of the board SHALL conform to WCAG 2.2 level AA, SHALL be operable with a keyboard alone, SHALL give its values as a table whose headers a screen reader announces with each value, and SHALL need no horizontal scrolling in a viewport 320 CSS pixels wide except within the table, which WCAG 2.2 success criterion 1.4.10 allows.
+
+#### Scenario: Value read by a screen reader
+- **WHEN** a person using a screen reader moves to the value of `TWK` in the row of the entry numbered 4817
+- **THEN** the screen reader announces 4817, "Tes Wawasan Kebangsaan", and the value
+
+### Requirement: Language of the board
+The page of the board SHALL take its strings from the locale the browser prefers among those of `specs/platform/candidate-interface` "Language of the candidate pages", otherwise English, and SHALL stand the title and the labels staff write in elements whose language is stated as unknown, by an empty `lang` attribute.
+
+#### Scenario: Board in Indonesian
+- **WHEN** a person whose browser prefers Indonesian opens the board of an examination titled "Tryout SKD 3"
+- **THEN** every string of the page is Indonesian, and the title has an empty `lang` attribute
+
+### Requirement: First load of the board
+The files the page of the board loads, its scripts and its stylesheet, SHALL be at most 13.6 kB compressed with Brotli, and the answer it is drawn from SHALL be read with the same number of database statements for a page of 1 entry as for one of 100.
+
+#### Scenario: First load of the board
+- **WHEN** the candidate interface is built
+- **THEN** the scripts and the stylesheet the board's page loads are at most 13,600 bytes compressed with Brotli
+
+#### Scenario: Statements of a page
+- **WHEN** the board of an examination of 1 released entry is read, and then that of one of 100
+- **THEN** both answers are read with the same number of database statements

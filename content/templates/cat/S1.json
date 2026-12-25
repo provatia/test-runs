@@ -1,0 +1,13 @@
+{
+  "pool": ["MOONS", "LARGER"],
+  "stages": [["MOONS"], ["LARGER"]],
+  "outcomes": [
+    {
+      "identifier": "THETA",
+      "cardinality": "single",
+      "baseType": "float",
+      "value": [{ "value": "0.7" }]
+    }
+  ],
+  "held": true
+}

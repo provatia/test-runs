@@ -1,0 +1,41 @@
+{
+  "title": "A choice interaction with max-choices of 2 records the two choices the candidate selects, and a third cannot be selected",
+  "features": ["Q-2"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.4 QTI 3.0 Interactions, Q-2 Choice Interaction",
+      "quote": "The interaction is always initialized with no choices selected."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.30 ChoiceInteraction Class Description",
+      "quote": "The candidate's task is to select one or more of the choices, up to a maximum of max-choices."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.30.2 \"max-choices\" Characteristic Description",
+      "quote": "The maximum number of choices that the candidate is allowed to select. If max-choices is 0 then there is no restriction. If max-choices is greater than 1 (or 0) then the interaction must be bound to a response with multiple cardinality."
+    }
+  ],
+  "scenarios": ["player/rendering#Choice"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "actions": [
+    { "type": "select", "interaction": "RESPONSE", "choice": "ChoiceA" },
+    { "type": "select", "interaction": "RESPONSE", "choice": "ChoiceB" },
+    { "type": "deselect", "interaction": "RESPONSE", "choice": "ChoiceB" },
+    { "type": "select", "interaction": "RESPONSE", "choice": "ChoiceC" },
+    { "type": "select", "interaction": "RESPONSE", "choice": "ChoiceD" }
+  ],
+  "expect": {
+    "responses": {
+      "RESPONSE": {
+        "list": {
+          "identifier": ["ChoiceA", "ChoiceC"]
+        }
+      }
+    }
+  }
+}

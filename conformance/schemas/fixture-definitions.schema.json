@@ -1,0 +1,322 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Definitions shared by the fixture formats",
+  "description": "The members every fixture format uses: provenance, paths, identifiers, and QTI values in the JSON binding of Appendix C of the QTI 3 Best Practices and Implementation Guide. conformance/README.md describes the formats.",
+  "$defs": {
+    "path": {
+      "type": "string",
+      "pattern": "^[^/].*\\.xml$"
+    },
+    "identifier": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "object",
+      "required": ["document", "section"],
+      "additionalProperties": false,
+      "properties": {
+        "document": {
+          "description": "The name of a document in the Public sources table of conformance/README.md.",
+          "type": "string",
+          "minLength": 1
+        },
+        "section": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "quote": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "value": {
+      "description": "A QTI value in the JSON binding of Appendix C of the QTI 3 Best Practices and Implementation Guide.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["base"],
+          "additionalProperties": false,
+          "properties": {
+            "base": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/baseValue"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["list"],
+          "additionalProperties": false,
+          "properties": {
+            "list": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/listValue"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["record"],
+          "additionalProperties": false,
+          "properties": {
+            "record": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": ["name", "base"],
+                    "additionalProperties": false,
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "base": {
+                        "oneOf": [
+                          {
+                            "type": "null"
+                          },
+                          {
+                            "$ref": "#/$defs/baseValue"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "baseValue": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "boolean": {
+          "type": "boolean"
+        },
+        "integer": {
+          "type": "integer"
+        },
+        "float": {
+          "$ref": "#/$defs/float"
+        },
+        "string": {
+          "type": "string"
+        },
+        "point": {
+          "$ref": "#/$defs/point"
+        },
+        "pair": {
+          "$ref": "#/$defs/pair"
+        },
+        "directedPair": {
+          "$ref": "#/$defs/pair"
+        },
+        "duration": {
+          "$ref": "#/$defs/duration"
+        },
+        "file": {
+          "$ref": "#/$defs/file"
+        },
+        "uri": {
+          "type": "string"
+        },
+        "intOrIdentifier": {
+          "type": ["integer", "string"]
+        },
+        "identifier": {
+          "$ref": "#/$defs/identifier"
+        }
+      }
+    },
+    "listValue": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "boolean": {
+          "type": "array",
+          "items": {
+            "type": "boolean"
+          }
+        },
+        "integer": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        },
+        "float": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/float"
+          }
+        },
+        "string": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "point": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/point"
+          }
+        },
+        "pair": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/pair"
+          }
+        },
+        "directedPair": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/pair"
+          }
+        },
+        "duration": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/duration"
+          }
+        },
+        "file": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/file"
+          }
+        },
+        "uri": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "intOrIdentifier": {
+          "type": "array",
+          "items": {
+            "type": ["integer", "string"]
+          }
+        },
+        "identifier": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/identifier"
+          }
+        }
+      }
+    },
+    "float": {
+      "description": "A number, or the string of a float that is not finite (interpretation INT-002)",
+      "anyOf": [{ "type": "number" }, { "enum": ["INF", "-INF", "NaN"] }]
+    },
+    "duration": {
+      "description": "A duration, or the string of one that is not finite (interpretation INT-002)",
+      "type": "string",
+      "pattern": "^(-?P.+|-?INF|NaN)$"
+    },
+    "point": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "integer"
+        }
+      ],
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "pair": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "$ref": "#/$defs/identifier"
+        },
+        {
+          "$ref": "#/$defs/identifier"
+        }
+      ],
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "file": {
+      "type": "object",
+      "required": ["mime"],
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "type": "string",
+          "contentEncoding": "base64"
+        },
+        "mime": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      }
+    },
+    "features": {
+      "description": "Feature identifiers of the QTI 3 Conformance Certification Guide that the fixture exercises.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Z]-[0-9]+[a-z]?$"
+      },
+      "uniqueItems": true
+    },
+    "sources": {
+      "description": "The public passages the fixture is derived from.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/source"
+      }
+    },
+    "interpretations": {
+      "description": "Entries of conformance/interpretations.md whose reading the fixture depends on.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^INT-[0-9]{3,}$"
+      },
+      "uniqueItems": true
+    },
+    "scenarios": {
+      "description": "Spec scenarios the fixture verifies, as <spec path>#<scenario title>.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z-]+/[a-z-]+#.+$"
+      },
+      "uniqueItems": true
+    }
+  }
+}

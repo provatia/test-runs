@@ -1,0 +1,644 @@
+//! The observation of an examination: each entry's state and how far its
+//! open attempt is, which invigilators and proctoring services follow.
+
+use std::collections::{BTreeMap, HashMap};
+use std::slice;
+
+use axum::Json;
+use axum::extract::rejection::QueryRejection;
+use axum::extract::{Query, State};
+use provatia_api::{InvalidField, Page, PageQuery, member};
+use provatia_kernel_client::{
+    Attempt, AttemptId, AttemptState, Client, ProblemCode, RequestError, SuspensionReason,
+};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use sqlx::{PgConnection, QueryBuilder};
+use time::OffsetDateTime;
+use utoipa::ToSchema;
+
+use crate::access::Scope;
+use crate::api::authenticated::Authenticated;
+use crate::api::change::authorized;
+use crate::api::path_id::{PathId, PathIds};
+use crate::api::problem::{
+    ApiError, InvigilationReadAssignedProblems, InvigilationReadProblems, KernelProblems, Problem,
+};
+use crate::api::{filter_text, kernel};
+use crate::candidates::CandidateRecord;
+use crate::database::organization_transaction;
+use crate::examinations::endpoints::found;
+use crate::examinations::entries::endpoints::{no_entry, readable_records};
+use crate::examinations::entries::{self, Entry, EntryQuery, EntryStanding, EntryState};
+use crate::examinations::{Examination, ExaminationState};
+use crate::id::{CandidateRecordId, EntryId, ExaminationId, OrganizationId};
+use crate::kernel::open_attempts::Attempts;
+use crate::records;
+use crate::staff::assignments;
+use crate::state::ApiState;
+use crate::text::deserialize_composed;
+
+/// The time left in an active timed unit of an attempt.
+#[derive(Debug, Serialize, ToSchema)]
+#[schema(as = RemainingTime)]
+struct RemainingTimeView {
+    /// The QTI identifier of the test, the test part, the section, or the
+    /// item reference.
+    identifier: String,
+    /// The seconds left, to the millisecond.
+    #[schema(minimum = 0)]
+    seconds: f64,
+}
+
+/// The break the candidate of an attempt is on.
+#[derive(Debug, Serialize, ToSchema)]
+#[schema(as = ObservedBreak)]
+struct ObservedBreakView {
+    /// When it started.
+    #[serde(with = "time::serde::rfc3339")]
+    started_at: OffsetDateTime,
+    /// The seconds left of the attempt's breaks, to the millisecond, after
+    /// which the attempt goes on by itself; absent without a limit.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false, minimum = 0)]
+    seconds_left: Option<f64>,
+}
+
+/// How far an open attempt is.
+#[derive(Debug, Serialize, ToSchema)]
+pub(crate) struct ObservedAttempt {
+    /// The attempt, in the kernel.
+    #[schema(value_type = crate::id::AttemptId)]
+    id: AttemptId,
+    /// Where it stands: `in_progress`, `suspended`, or `completed` when the
+    /// assessment platform is still to learn of the completion.
+    #[schema(value_type = String)]
+    state: AttemptState,
+    /// How many of its items have been presented to the candidate.
+    items_presented: u32,
+    /// How many of its items hold a response the candidate gave.
+    items_responded: u32,
+    /// The time left in each active timed unit.
+    remaining_times: Vec<RemainingTimeView>,
+    /// Why it is suspended, while it is for a reason:
+    /// `safe_exam_browser_required`, for a request of its candidate from
+    /// outside Safe Exam Browser, or `break`, for a break its candidate
+    /// takes.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(value_type = Option<String>, required = false, nullable = false)]
+    suspension_reason: Option<SuspensionReason>,
+    /// The break its candidate is on, while they are on one.
+    #[serde(rename = "break", skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    current_break: Option<ObservedBreakView>,
+}
+
+impl From<Attempt> for ObservedAttempt {
+    fn from(attempt: Attempt) -> Self {
+        Self {
+            id: attempt.id,
+            state: attempt.state,
+            items_presented: attempt.items_presented,
+            items_responded: attempt.items_responded,
+            remaining_times: attempt
+                .remaining_times
+                .into_iter()
+                .map(|unit| RemainingTimeView {
+                    identifier: unit.identifier.as_str().to_owned(),
+                    seconds: unit.seconds,
+                })
+                .collect(),
+            suspension_reason: attempt.suspension_reason,
+            current_break: attempt.current_break.map(|taken| ObservedBreakView {
+                started_at: taken.started_at,
+                seconds_left: taken.seconds_left,
+            }),
+        }
+    }
+}
+
+/// An entry of an examination under observation.
+#[derive(Debug, Serialize, ToSchema)]
+pub(crate) struct ObservedEntry {
+    /// Its identifier.
+    id: EntryId,
+    /// The candidate record it enters.
+    candidate_record: CandidateRecordId,
+    /// The candidate's name, for a request with `candidates:read`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    name: Option<String>,
+    /// The candidate's reference, for a request with `candidates:read`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    reference: Option<String>,
+    /// The entry's number, drawn at random when its examination is
+    /// published, by which a page that names no candidate shows it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false, minimum = 1, maximum = 999_999)]
+    entry_number: Option<i32>,
+    /// The room its candidate sits in, or `null` for none.
+    #[schema(required = true)]
+    room: Option<String>,
+    /// The entry's state.
+    state: EntryState,
+    /// When it began to wait for admission, while it waits.
+    #[serde(
+        with = "time::serde::rfc3339::option",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schema(required = false, nullable = false)]
+    waiting_began_at: Option<OffsetDateTime>,
+    /// Its open attempt, when it has one, also while the entry waits for
+    /// another browser.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false)]
+    attempt: Option<ObservedAttempt>,
+}
+
+impl ObservedEntry {
+    fn new(
+        entry: &Entry,
+        record: Option<&CandidateRecord>,
+        waiting_began_at: Option<OffsetDateTime>,
+        attempt: Option<Attempt>,
+    ) -> Self {
+        Self {
+            id: entry.id,
+            candidate_record: entry.candidate_record,
+            name: record.map(|record| record.name.clone()),
+            reference: record.map(|record| record.reference.clone()),
+            entry_number: entry.number,
+            room: entry.room.clone(),
+            state: entry.state,
+            waiting_began_at,
+            attempt: attempt.map(ObservedAttempt::from),
+        }
+    }
+}
+
+/// The entries an observation is limited to.
+#[derive(Debug, Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+pub(crate) struct ObservationFilter {
+    /// Only the entries in this room.
+    #[serde(default, deserialize_with = "deserialize_composed")]
+    #[param(nullable = false)]
+    room: Option<String>,
+    /// Only the entries that stand so.
+    #[param(value_type = Option<EntryStanding>, inline, nullable = false)]
+    standing: Option<String>,
+    /// Only the entries whose candidate's name or reference starts with
+    /// this text, compared without regard to case.
+    #[serde(default, deserialize_with = "deserialize_composed")]
+    #[param(nullable = false)]
+    starts_with: Option<String>,
+}
+
+impl ObservationFilter {
+    /// The standing asked for, or each invalid parameter.
+    fn check(&self) -> Result<Option<EntryStanding>, Vec<InvalidField>> {
+        let standing = self
+            .standing
+            .as_ref()
+            .map(|standing| member::enumerated(&Value::from(standing.as_str())))
+            .transpose()
+            .map_err(|detail| InvalidField::new("standing", detail));
+        let starts_with = filter_text("starts_with", self.starts_with.as_deref());
+        match (standing, starts_with) {
+            (Ok(standing), Ok(())) => Ok(standing),
+            (standing, starts_with) => Err([standing.err(), starts_with.err()]
+                .into_iter()
+                .flatten()
+                .collect()),
+        }
+    }
+}
+
+/// The entries counted by an observation.
+#[derive(Debug, Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+pub(crate) struct RoomFilter {
+    /// Only the entries in this room.
+    #[serde(default, deserialize_with = "deserialize_composed")]
+    #[param(nullable = false)]
+    room: Option<String>,
+}
+
+/// Since when each of `entries` that waits for admission does, by entry.
+async fn waiting_since(
+    transaction: &mut PgConnection,
+    entries: &[Entry],
+) -> Result<HashMap<EntryId, OffsetDateTime>, sqlx::Error> {
+    let waiting: Vec<_> = entries
+        .iter()
+        .filter(|entry| entry.state == EntryState::Waiting)
+        .map(|entry| entry.id)
+        .collect();
+    records::list_waiting_since(transaction, &waiting).await
+}
+
+#[utoipa::path(
+    get,
+    path = "/examinations/{examination}/observation",
+    operation_id = "observe_examination",
+    tag = "invigilation",
+    summary = "Observe an examination",
+    description = "Each entry of the examination, oldest first, a page at a time, with its state, since when it \
+                   waits while it does, and, for an open attempt, where it stands, how many items were presented and responded to, and the time left in \
+                   each active timed unit, named by its QTI identifier. It holds no content of the test, and each \
+                   candidate's name and reference only when the request also has `candidates:read`. The attempts \
+                   are those the kernel held open at most 2 seconds before, so one completed since has no attempt. \
+                   It is limited to the entries of a room, to those that stand so, and to those whose candidate's \
+                   name or reference starts with a text, when given; in an examination with rooms, an invigilator or \
+                   a coordinator who is not an administrator observes the entries their assignments cover alone.",
+    params(("examination" = ExaminationId, Path, description = "The examination"), ObservationFilter, PageQuery),
+    responses(
+        (status = 200, description = "A page of entries", body = Page<ObservedEntry>),
+        (status = 400, description = "The path or the query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
+        InvigilationReadProblems,
+        (status = 404, description = "No examination of the organisation has the identifier, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "The standing is unknown, `starts_with` holds a control character, or the limit or the cursor is invalid: `invalid_request`", body = Problem, content_type = "application/problem+json"),
+        KernelProblems,
+    ),
+    security(("staff_session" = ["invigilation:read"]), ("platform_credential" = ["invigilation:read"])),
+)]
+pub(crate) async fn observe(
+    State(state): State<ApiState>,
+    authenticated: Authenticated,
+    PathId(examination): PathId<ExaminationId>,
+    filter: Result<Query<ObservationFilter>, QueryRejection>,
+    page: Result<Query<PageQuery>, QueryRejection>,
+) -> Result<Json<Page<ObservedEntry>>, ApiError> {
+    let Query(filter) = filter?;
+    let (page, standing) = page?.0.validate_with(filter.check())?;
+    let organization = authenticated.organization();
+    let actor = authenticated.actor();
+    let (mut transaction, held) =
+        authorized(state.pool(), organization, actor, Scope::InvigilationRead).await?;
+    let held_in = found(&mut transaction, examination).await?;
+    let rooms = assignments::coverage(&mut transaction, actor, examination)
+        .await?
+        .limited_to(filter.room);
+    // Whether an attempt is suspended is the kernel's to say, which is asked
+    // with no transaction open.
+    let mut attempts = None;
+    if matches!(
+        standing,
+        Some(EntryStanding::Suspended | EntryStanding::OnBreak | EntryStanding::Writing)
+    ) {
+        transaction.commit().await?;
+        attempts = Some(open_attempts(&state, organization, &held_in).await?);
+        transaction = organization_transaction(state.pool(), organization).await?;
+    }
+    let suspended = match (standing, attempts.as_deref()) {
+        (Some(EntryStanding::Suspended), Some(attempts)) => suspended(attempts, Some(false)),
+        (Some(EntryStanding::OnBreak), Some(attempts)) => suspended(attempts, Some(true)),
+        (_, Some(attempts)) => suspended(attempts, None),
+        (_, None) => Vec::new(),
+    };
+    let rows = entries::list(
+        &mut transaction,
+        &EntryQuery {
+            rooms: rooms.as_deref(),
+            starting: filter.starts_with.as_deref(),
+            standing: standing.map(|standing| (standing, suspended.as_slice())),
+            page: Some(page),
+            ..EntryQuery::of(examination)
+        },
+    )
+    .await?;
+    let page = page.page(rows, |entry| entry.id.uuid().as_u128());
+    let records = readable_records(&mut transaction, &held, &page.data).await?;
+    let since = waiting_since(&mut transaction, &page.data).await?;
+    // Read only for a page that has an open attempt, so that a draft or a
+    // closed examination is observed without the kernel.
+    let reading = match &held_in.delivery {
+        Some(delivery)
+            if attempts.is_none() && page.data.iter().any(|entry| entry.open_attempt) =>
+        {
+            let client = kernel::client_in(&state, &mut transaction, organization).await?;
+            Some((delivery.clone(), client))
+        }
+        _ => None,
+    };
+    transaction.commit().await?;
+    let attempts = match (attempts, reading) {
+        (Some(attempts), _) => attempts,
+        (None, Some((delivery, client))) => state
+            .readings
+            .read(&client, &delivery)
+            .await
+            .map_err(|error| kernel::failure(&error))?,
+        (None, None) => Attempts::default(),
+    };
+    let observed = |entry: Entry| {
+        let attempt = entry
+            .attempt
+            .as_ref()
+            .filter(|_| entry.open_attempt)
+            .and_then(|attempt| attempts.get(attempt));
+        let record = records.get(&entry.candidate_record);
+        ObservedEntry::new(
+            &entry,
+            record,
+            since.get(&entry.id).copied(),
+            attempt.cloned(),
+        )
+    };
+    Ok(Json(Page {
+        data: page.data.into_iter().map(observed).collect(),
+        next_cursor: page.next_cursor,
+    }))
+}
+
+/// The open attempts of the delivery of `examination`, as the kernel held
+/// them at most 2 seconds before; none for an examination without one.
+async fn open_attempts(
+    state: &ApiState,
+    organization: OrganizationId,
+    examination: &Examination,
+) -> Result<Attempts, ApiError> {
+    let Some(delivery) = &examination.delivery else {
+        return Ok(Attempts::default());
+    };
+    let client = kernel::client(state, organization).await?;
+    state
+        .readings
+        .read(&client, delivery)
+        .await
+        .map_err(|error| kernel::failure(&error))
+}
+
+/// Those of `attempts` that are suspended; those alone whose candidate is on
+/// a break, or is not, where `on_break` says which.
+fn suspended(attempts: &BTreeMap<AttemptId, Attempt>, on_break: Option<bool>) -> Vec<AttemptId> {
+    attempts
+        .values()
+        .filter(|attempt| attempt.state == AttemptState::Suspended)
+        .filter(|attempt| on_break.is_none_or(|asked| attempt.current_break.is_some() == asked))
+        .map(|attempt| attempt.id.clone())
+        .collect()
+}
+
+/// How many entries of an examination stand each way, and what the open
+/// attempts of those admitted give every one of them at once.
+#[derive(Debug, Default, Serialize, ToSchema, sqlx::FromRow)]
+pub(crate) struct ObservationCounts {
+    /// Those that wait for admission.
+    #[schema(minimum = 0)]
+    waiting: i64,
+    /// Those admitted whose open attempt is suspended for another reason
+    /// than a break.
+    #[schema(minimum = 0)]
+    suspended: i64,
+    /// Those admitted whose candidate is on a break.
+    #[schema(minimum = 0)]
+    on_break: i64,
+    /// Those admitted whose open attempt is not suspended.
+    #[schema(minimum = 0)]
+    writing: i64,
+    /// Those admitted with no open attempt.
+    #[schema(minimum = 0)]
+    not_started: i64,
+    /// Those whose candidate has not entered their access code.
+    #[schema(minimum = 0)]
+    absent: i64,
+    /// Those whose attempt is completed.
+    #[schema(minimum = 0)]
+    completed: i64,
+    /// Those withdrawn.
+    #[schema(minimum = 0)]
+    withdrawn: i64,
+    /// The most seconds left in the first timed unit of an attempt in
+    /// progress, the whole test where it has a limit, when one has a limit.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false, nullable = false, minimum = 0)]
+    longest_remaining_seconds: Option<f64>,
+    /// The QTI identifiers of the timed units active in the open attempts,
+    /// each once, in the order the attempts give them.
+    timed_units: Vec<String>,
+}
+
+#[utoipa::path(
+    get,
+    path = "/examinations/{examination}/observation/counts",
+    operation_id = "count_observation",
+    tag = "invigilation",
+    summary = "Count the entries of an observation",
+    description = "How many entries of the examination stand each way, as an observation lists them, with the \
+                   most time left in an attempt in progress and the timed units active in the open attempts, as \
+                   the kernel held them at most 2 seconds before. It is limited to the entries of a room, when \
+                   given, and to those an observation of the staff member shows.",
+    params(("examination" = ExaminationId, Path, description = "The examination"), RoomFilter),
+    responses(
+        (status = 200, description = "The counts", body = ObservationCounts),
+        (status = 400, description = "The path or the query cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
+        InvigilationReadProblems,
+        (status = 404, description = "No examination of the organisation has the identifier, or it names another type: `not_found`", body = Problem, content_type = "application/problem+json"),
+        KernelProblems,
+    ),
+    security(("staff_session" = ["invigilation:read"]), ("platform_credential" = ["invigilation:read"])),
+)]
+pub(crate) async fn count(
+    State(state): State<ApiState>,
+    authenticated: Authenticated,
+    PathId(examination): PathId<ExaminationId>,
+    filter: Result<Query<RoomFilter>, QueryRejection>,
+) -> Result<Json<ObservationCounts>, ApiError> {
+    let Query(filter) = filter?;
+    let organization = authenticated.organization();
+    let actor = authenticated.actor();
+    let (mut transaction, _) =
+        authorized(state.pool(), organization, actor, Scope::InvigilationRead).await?;
+    let held_in = found(&mut transaction, examination).await?;
+    let rooms = assignments::coverage(&mut transaction, actor, examination)
+        .await?
+        .limited_to(filter.room);
+    // Only a published examination has open attempts, which the kernel is
+    // asked for with no transaction open.
+    let attempts = if held_in.state == ExaminationState::Published {
+        transaction.commit().await?;
+        let attempts = open_attempts(&state, organization, &held_in).await?;
+        transaction = organization_transaction(state.pool(), organization).await?;
+        attempts
+    } else {
+        Attempts::default()
+    };
+    let counts =
+        count_standings(&mut transaction, examination, rooms.as_deref(), &attempts).await?;
+    transaction.commit().await?;
+    Ok(Json(counts))
+}
+
+/// The counts of the entries of `examination`, of the organisation
+/// `transaction` acts for, in `rooms` when given, whose open attempts are
+/// `attempts`: one statement, whose arrays hold the attempts of the
+/// reading the observations share.
+async fn count_standings(
+    transaction: &mut PgConnection,
+    examination: ExaminationId,
+    rooms: Option<&[String]>,
+    attempts: &BTreeMap<AttemptId, Attempt>,
+) -> Result<ObservationCounts, sqlx::Error> {
+    let named = |on_break| -> Vec<String> {
+        suspended(attempts, on_break)
+            .iter()
+            .map(ToString::to_string)
+            .collect()
+    };
+    let (timed, seconds): (Vec<String>, Vec<f64>) = attempts
+        .values()
+        .filter(|attempt| attempt.state == AttemptState::InProgress)
+        .filter_map(|attempt| {
+            let first = attempt.remaining_times.first()?;
+            Some((attempt.id.to_string(), first.seconds))
+        })
+        .unzip();
+    let (of_units, units): (Vec<String>, Vec<String>) = attempts
+        .values()
+        .flat_map(|attempt| {
+            attempt
+                .remaining_times
+                .iter()
+                .map(|unit| (attempt.id.to_string(), unit.identifier.as_str().to_owned()))
+        })
+        .unzip();
+    let mut statement = QueryBuilder::new(
+        "WITH scope AS (
+             SELECT entry.state, open.attempt_id FROM entries AS entry
+             LEFT JOIN LATERAL (SELECT attempt.attempt_id FROM entry_attempts AS attempt
+                                WHERE attempt.entry_id = entry.entry_id
+                                  AND attempt.completed_at IS NULL
+                                LIMIT 1) AS open ON true
+             WHERE entry.examination_id = ",
+    );
+    statement.push_bind(examination.uuid());
+    if let Some(rooms) = rooms {
+        statement
+            .push(" AND entry.room = ANY(")
+            .push_bind(rooms.to_vec())
+            .push(")");
+    }
+    statement
+        .push(
+            ")
+             SELECT count(*) FILTER (WHERE state = 'waiting') AS waiting,
+                    count(*) FILTER (WHERE state = 'admitted' AND attempt_id = ANY(",
+        )
+        .push_bind(named(Some(false)))
+        .push(
+            ")) AS suspended,
+                    count(*) FILTER (WHERE state = 'admitted' AND attempt_id = ANY(",
+        )
+        .push_bind(named(Some(true)))
+        .push(
+            ")) AS on_break,
+                    count(*) FILTER (WHERE state = 'admitted' AND attempt_id <> ALL(",
+        )
+        .push_bind(named(None))
+        .push(
+            ")) AS writing,
+                    count(*) FILTER (WHERE state = 'admitted' AND attempt_id IS NULL)
+                        AS not_started,
+                    count(*) FILTER (WHERE state = 'absent') AS absent,
+                    count(*) FILTER (WHERE state = 'completed') AS completed,
+                    count(*) FILTER (WHERE state = 'withdrawn') AS withdrawn,
+                    (SELECT max(timed.seconds) FROM unnest(",
+        )
+        .push_bind(timed)
+        .push("::text[], ")
+        .push_bind(seconds)
+        .push(
+            "::float8[]) AS timed (attempt_id, seconds)
+                     WHERE timed.attempt_id IN (SELECT attempt_id FROM scope
+                                                WHERE state = 'admitted'))
+                        AS longest_remaining_seconds,
+                    (SELECT coalesce(array_agg(identifier ORDER BY first), '{}')
+                     FROM (SELECT unit.identifier, min(unit.position) AS first
+                           FROM unnest(",
+        )
+        .push_bind(of_units)
+        .push("::text[], ")
+        .push_bind(units)
+        .push(
+            "::text[]) WITH ORDINALITY AS unit (attempt_id, identifier, position)
+                           WHERE unit.attempt_id IN (SELECT attempt_id FROM scope)
+                           GROUP BY unit.identifier) AS active) AS timed_units
+             FROM scope",
+        );
+    statement.build_query_as().fetch_one(transaction).await
+}
+
+#[utoipa::path(
+    get,
+    path = "/examinations/{examination}/entries/{entry}/observation",
+    operation_id = "observe_entry",
+    tag = "invigilation",
+    summary = "Observe an entry",
+    description = "The entry as an observation of its examination lists it, with its open attempt as the kernel \
+                   holds it now.",
+    params(
+        ("examination" = ExaminationId, Path, description = "The examination"),
+        ("entry" = EntryId, Path, description = "The entry"),
+    ),
+    responses(
+        (status = 200, description = "The entry", body = ObservedEntry),
+        (status = 400, description = "The path cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
+        InvigilationReadAssignedProblems,
+        (status = 404, description = "No entry of an examination of the organisation has the identifiers: `not_found`", body = Problem, content_type = "application/problem+json"),
+        KernelProblems,
+    ),
+    security(("staff_session" = ["invigilation:read"]), ("platform_credential" = ["invigilation:read"])),
+)]
+pub(crate) async fn observe_entry(
+    State(state): State<ApiState>,
+    authenticated: Authenticated,
+    PathIds(examination, entry): PathIds<ExaminationId, EntryId>,
+) -> Result<Json<ObservedEntry>, ApiError> {
+    let organization = authenticated.organization();
+    let actor = authenticated.actor();
+    let (mut transaction, held) =
+        authorized(state.pool(), organization, actor, Scope::InvigilationRead).await?;
+    let entry = entries::load(&mut transaction, entry)
+        .await?
+        .filter(|entry| entry.examination == examination)
+        .ok_or_else(|| no_entry(examination, entry))?;
+    assignments::require_entry(&mut transaction, actor, &entry).await?;
+    let records = readable_records(&mut transaction, &held, slice::from_ref(&entry)).await?;
+    let since = waiting_since(&mut transaction, slice::from_ref(&entry)).await?;
+    let client = if entry.open_attempt {
+        Some(kernel::client_in(&state, &mut transaction, organization).await?)
+    } else {
+        None
+    };
+    transaction.commit().await?;
+    let attempt = if let Some(client) = client {
+        open_attempt(&client, &entry).await?
+    } else {
+        None
+    };
+    let record = records.get(&entry.candidate_record);
+    Ok(Json(ObservedEntry::new(
+        &entry,
+        record,
+        since.get(&entry.id).copied(),
+        attempt,
+    )))
+}
+
+/// The open attempt of `entry` as the kernel holds it, read with `client`:
+/// none when the entry has no open attempt, or when an erasure removed it
+/// since the entry was read.
+async fn open_attempt(client: &Client, entry: &Entry) -> Result<Option<Attempt>, ApiError> {
+    let Some(attempt) = entry.attempt.as_ref().filter(|_| entry.open_attempt) else {
+        return Ok(None);
+    };
+    match client.get_attempt(attempt).await {
+        Ok(attempt) => Ok(Some(attempt)),
+        Err(error) => match &error {
+            RequestError::Problem(problem) if problem.code == ProblemCode::NotFound => Ok(None),
+            _ => Err(kernel::failure(&error)),
+        },
+    }
+}

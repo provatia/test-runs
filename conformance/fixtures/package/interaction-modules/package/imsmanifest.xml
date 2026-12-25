@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/qti/qtiv3p0/imscp_v1p1 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqtiv3p0_imscpv1p2_v1p0.xsd"
+    identifier="charon-package">
+  <metadata>
+    <schema>QTI Package</schema>
+    <schemaversion>3.0.0</schemaversion>
+  </metadata>
+  <organizations/>
+  <resources>
+    <resource identifier="charon" type="imsqti_item_xmlv3p0" href="charon.xml">
+      <file href="charon.xml"/>
+      <dependency identifierref="module-orbit"/>
+      <dependency identifierref="module-scale"/>
+      <dependency identifierref="primary-configuration"/>
+      <dependency identifierref="secondary-configuration"/>
+    </resource>
+    <resource identifier="module-orbit" type="webcontent" href="modules/orbit.js">
+      <file href="modules/orbit.js"/>
+    </resource>
+    <resource identifier="module-scale" type="webcontent" href="modules/scale.js">
+      <file href="modules/scale.js"/>
+    </resource>
+    <resource identifier="primary-configuration" type="webcontent" href="configuration/primary.js">
+      <file href="configuration/primary.js"/>
+    </resource>
+    <resource identifier="secondary-configuration" type="webcontent" href="configuration/fallback.js">
+      <file href="configuration/fallback.js"/>
+    </resource>
+  </resources>
+</manifest>
