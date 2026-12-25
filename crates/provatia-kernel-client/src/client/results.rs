@@ -182,6 +182,9 @@ pub struct RecordedItem {
     pub left_out: Option<LeftOut>,
     /// The item's outcome variables, by identifier.
     pub outcomes: BTreeMap<QtiIdentifier, QtiValue>,
+    /// The item's outcomes declared externally scored that await their
+    /// score.
+    pub awaiting_scores: Vec<QtiIdentifier>,
     /// The candidate's responses, by response identifier.
     pub responses: BTreeMap<QtiIdentifier, QtiValue>,
     /// The values its template processing drew for the attempt, by template
@@ -215,6 +218,9 @@ pub struct ScoredItem {
     pub stopped_processing: Option<ItemProcessing>,
     /// The item's outcome variables, by identifier.
     pub outcomes: BTreeMap<QtiIdentifier, QtiValue>,
+    /// The item's outcomes declared externally scored that await their
+    /// score.
+    pub awaiting_scores: Vec<QtiIdentifier>,
 }
 
 /// A processing of an item.
@@ -271,19 +277,6 @@ pub struct ResultItem {
     pub stimuli: Vec<PresentedStimulus>,
     /// The candidate's responses, by response identifier.
     pub responses: BTreeMap<QtiIdentifier, QtiValue>,
-    /// The item's outcome variables, by identifier.
-    pub outcomes: BTreeMap<QtiIdentifier, QtiValue>,
-    /// The outcomes the item declares externally scored that await their
-    /// score.
-    pub awaiting_scores: Vec<QtiIdentifier>,
-}
-
-/// The scores of an item of a result, without what the candidate was shown
-/// and wrote.
-#[derive(Debug, Deserialize)]
-pub struct ItemScores {
-    /// The item's key, as the result names it.
-    pub key: String,
     /// The item's outcome variables, by identifier.
     pub outcomes: BTreeMap<QtiIdentifier, QtiValue>,
     /// The outcomes the item declares externally scored that await their
@@ -420,25 +413,10 @@ impl Client {
         attempt: &AttemptId,
         key: &str,
     ) -> Result<ResultItem, RequestError> {
-        self.send_within(self.result_item(attempt, key), MAX_RESULT_BYTES)
-            .await
-    }
-
-    /// The scores of the item `key` of the result of `attempt`, whose answer
-    /// with the item and its responses may be of up to 1 GiB. Needs the
-    /// scope `results:read`.
-    pub async fn get_item_scores(
-        &self,
-        attempt: &AttemptId,
-        key: &str,
-    ) -> Result<ItemScores, RequestError> {
-        self.send_passing_over(self.result_item(attempt, key)).await
-    }
-
-    /// The request for the item `key` of the result of `attempt`.
-    fn result_item(&self, attempt: &AttemptId, key: &str) -> RequestBuilder {
-        self.get(&["attempts", attempt.as_str(), "result", "items", key])
-            .query(&[("view", "scorer")])
+        let request = self
+            .get(&["attempts", attempt.as_str(), "result", "items", key])
+            .query(&[("view", "scorer")]);
+        self.send_within(request, MAX_RESULT_BYTES).await
     }
 
     /// Supplies `scores` to the result of `attempt`, all or none, and

@@ -1,4 +1,12 @@
 {
+  "admission-closes-before-start": {
+    "verdict": "met",
+    "runs": ["browser: no start after admission closes"]
+  },
+  "candidate-photo-at-check-in": {
+    "verdict": "met",
+    "runs": ["browser: photo beside the waiting entry"]
+  },
   "decisive-traits": {
     "verdict": "met",
     "runs": [
@@ -81,7 +89,7 @@
   },
   "results-released-later": {
     "verdict": "met",
-    "runs": ["browser: result after release"]
+    "runs": ["browser: result comes later", "browser: result after release"]
   },
   "scaled-score-from-a-table": {
     "verdict": "met",

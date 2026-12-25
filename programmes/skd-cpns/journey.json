@@ -255,8 +255,8 @@
           "cites": [
             {
               "document": "PB5",
-              "at": "p. 13",
-              "quote": "menampilkan skor peserta untuk seleksi calon PNS"
+              "at": "p. 13, huruf t",
+              "quote": "menampilkan skor peserta untuk seleksi calon PNS, seleksi PPPK, dan seleksi penerimaan mahasiswa/praja/taruna Sekolah Kedinasan melalui siaran langsung yang dapat diakses masyarakat"
             },
             {
               "document": "FAQ15",
@@ -279,6 +279,11 @@
         {
           "statement": "From one to three days after the test, the candidate downloads their certificate with their identity number and participant number, and its authenticity is checked with BKN's validator application.",
           "cites": [
+            {
+              "document": "FAQ10",
+              "at": "answer on where a certificate is downloaded",
+              "quote": "Bagi peserta seleksi CASN dan Sekolah Kedinasan, peserta dapat mengunduh sertifikat hasil seleksi dengan CAT BKN melalui laman https://sertificat.bkn.go.id."
+            },
             {
               "document": "FAQ10",
               "at": "answer on a certificate not found",

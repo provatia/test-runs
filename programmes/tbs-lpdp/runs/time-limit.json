@@ -6,26 +6,13 @@
   },
   "steps": [
     {
-      "at": "2026-05-04T08:30:05+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
       "at": "2026-05-04T08:30:10+07:00",
-      "input": {
-        "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "A"
-            }
-          }
-        }
+      "answers": {
+        "VERBAL": "A......................"
       }
     },
     {
-      "at": "2026-05-04T08:59:55+07:00",
+      "at": "2026-05-04T08:59:59+07:00",
       "input": {
         "type": "navigate",
         "target": {
@@ -34,12 +21,9 @@
       },
       "expect": {
         "test": {
-          "position": {
-            "testPart": "verbal",
-            "item": "VERBAL-02"
-          },
+          "state": "interacting",
           "remaining": {
-            "verbal": 5
+            "verbal": 1
           }
         }
       }
@@ -47,9 +31,13 @@
     {
       "at": "2026-05-04T09:00:01+07:00",
       "input": {
-        "type": "navigate",
-        "target": {
-          "item": "VERBAL-03"
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
         }
       },
       "expect": {
@@ -63,13 +51,7 @@
       }
     },
     {
-      "at": "2026-05-04T09:00:05+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
-      "at": "2026-05-04T09:01:05+07:00",
+      "at": "2026-05-04T09:01:00+07:00",
       "input": {
         "type": "navigate",
         "target": "next"
@@ -85,25 +67,12 @@
     },
     {
       "at": "2026-05-04T09:01:10+07:00",
-      "input": {
-        "type": "begin"
+      "answers": {
+        "KUANTITATIF": "A........................"
       }
     },
     {
-      "at": "2026-05-04T09:01:15+07:00",
-      "input": {
-        "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "A"
-            }
-          }
-        }
-      }
-    },
-    {
-      "at": "2026-05-04T09:41:00+07:00",
+      "at": "2026-05-04T09:40:59+07:00",
       "input": {
         "type": "navigate",
         "target": {
@@ -112,22 +81,23 @@
       },
       "expect": {
         "test": {
-          "position": {
-            "testPart": "kuantitatif",
-            "item": "KUANTITATIF-02"
-          },
+          "state": "interacting",
           "remaining": {
-            "kuantitatif": 5
+            "kuantitatif": 1
           }
         }
       }
     },
     {
-      "at": "2026-05-04T09:41:06+07:00",
+      "at": "2026-05-04T09:41:01+07:00",
       "input": {
-        "type": "navigate",
-        "target": {
-          "item": "KUANTITATIF-03"
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
         }
       },
       "expect": {
@@ -141,13 +111,7 @@
       }
     },
     {
-      "at": "2026-05-04T09:41:10+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
-      "at": "2026-05-04T09:42:10+07:00",
+      "at": "2026-05-04T09:42:00+07:00",
       "input": {
         "type": "navigate",
         "target": "next"
@@ -162,26 +126,13 @@
       }
     },
     {
-      "at": "2026-05-04T09:42:15+07:00",
-      "input": {
-        "type": "begin"
+      "at": "2026-05-04T09:42:10+07:00",
+      "answers": {
+        "MASALAH": "A..........."
       }
     },
     {
-      "at": "2026-05-04T09:42:20+07:00",
-      "input": {
-        "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "A"
-            }
-          }
-        }
-      }
-    },
-    {
-      "at": "2026-05-04T10:02:05+07:00",
+      "at": "2026-05-04T10:01:59+07:00",
       "input": {
         "type": "navigate",
         "target": {
@@ -190,22 +141,23 @@
       },
       "expect": {
         "test": {
-          "position": {
-            "testPart": "masalah",
-            "item": "MASALAH-02"
-          },
+          "state": "interacting",
           "remaining": {
-            "masalah": 5
+            "masalah": 1
           }
         }
       }
     },
     {
-      "at": "2026-05-04T10:02:11+07:00",
+      "at": "2026-05-04T10:02:01+07:00",
       "input": {
-        "type": "navigate",
-        "target": {
-          "item": "MASALAH-03"
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
         }
       },
       "expect": {
@@ -213,21 +165,6 @@
         "test": {
           "state": "closed",
           "variables": {
-            "VERBAL": {
-              "base": {
-                "float": 1
-              }
-            },
-            "KUANTITATIF": {
-              "base": {
-                "float": 1
-              }
-            },
-            "MASALAH": {
-              "base": {
-                "float": 1
-              }
-            },
             "SCORE": {
               "base": {
                 "float": 3

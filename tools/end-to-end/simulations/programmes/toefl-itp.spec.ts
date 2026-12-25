@@ -11,7 +11,9 @@ import {
   publishExamination,
   TIME_ZONE,
 } from "../../steps/simulation.ts";
+import { admissionRuns } from "../steps/delivery.ts";
 import { expectOptions } from "../steps/question-screen.ts";
+import { resultLaterRun } from "../steps/results.ts";
 import { Runs } from "../steps/runs.ts";
 
 test.use({ timezoneId: TIME_ZONE });
@@ -25,9 +27,9 @@ test("a candidate of TOEFL ITP hears each recording of Listening once, takes the
   browser,
 }) => {
   const runs = new Runs("toefl-itp");
+  const simulation = { programme: "toefl-itp", test: "TOEFL ITP" };
   const { administrator, id, codeOf } = await publishExamination(browser, {
-    programme: "toefl-itp",
-    test: "TOEFL ITP",
+    ...simulation,
     candidates: [ANI],
     mark: MARK,
   });
@@ -59,12 +61,11 @@ test("a candidate of TOEFL ITP hears each recording of Listening once, takes the
   await answer(ani, "A");
   await endTest(ani);
   await expectPage(ani, "Done. All your answers are saved.");
-  const scoresAtEnd = await ani.getByText(/\b320\b/).count();
+  await resultLaterRun(runs, ani);
 
   await closeExamination(administrator, id);
   await releaseOthers(administrator, id, 1);
   await runs.run("result after release", async () => {
-    expect(scoresAtEnd, "scores shown on the end page").toBe(0);
     await expectResult(ani, codeOf(ANI), "320 of 677");
   });
   await runs.run("section scores read", async () => {
@@ -76,5 +77,6 @@ test("a candidate of TOEFL ITP hears each recording of Listening once, takes the
       ].map(estimate),
     );
   });
+  await admissionRuns(runs, browser, simulation);
   runs.write();
 });

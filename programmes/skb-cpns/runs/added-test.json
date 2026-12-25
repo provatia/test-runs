@@ -1,5 +1,5 @@
 {
-  "title": "A candidate given the added psychological test meets it after SKB, scored by the weights of its options",
+  "title": "A candidate given the added psychological test meets it after SKB, scored by the weights of its options, 5, 4, 3, 2, and 1, and not in the total",
   "session": {
     "at": "2027-01-11T08:00:00+07:00",
     "seed": 1,
@@ -15,35 +15,13 @@
   },
   "steps": [
     {
-      "at": "2027-01-11T08:00:03+07:00",
-      "input": {
-        "type": "navigate",
-        "target": {
-          "item": "BIDANG-001"
-        }
+      "at": "2027-01-11T08:10:00+07:00",
+      "answers": {
+        "BIDANG": "A..................................................................................................."
       }
     },
     {
-      "at": "2027-01-11T08:00:05+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
-      "at": "2027-01-11T08:00:10+07:00",
-      "input": {
-        "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "A"
-            }
-          }
-        }
-      }
-    },
-    {
-      "at": "2027-01-11T08:00:15+07:00",
+      "at": "2027-01-11T08:10:05+07:00",
       "input": {
         "type": "endTestPart"
       },
@@ -52,31 +30,21 @@
           "position": {
             "testPart": "TAMBAHAN",
             "item": "PSIKOTES-01"
+          },
+          "remaining": {
+            "TAMBAHAN": 1800
           }
         }
       }
     },
     {
-      "at": "2027-01-11T08:00:20+07:00",
-      "input": {
-        "type": "begin"
+      "at": "2027-01-11T08:20:00+07:00",
+      "answers": {
+        "PSIKOTES": "AAAAA....."
       }
     },
     {
-      "at": "2027-01-11T08:00:25+07:00",
-      "input": {
-        "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "B"
-            }
-          }
-        }
-      }
-    },
-    {
-      "at": "2027-01-11T08:00:30+07:00",
+      "at": "2027-01-11T08:20:05+07:00",
       "input": {
         "type": "endTestPart"
       },
@@ -91,7 +59,7 @@
             },
             "PSIKOTES": {
               "base": {
-                "float": 4
+                "float": 15
               }
             },
             "SCORE": {

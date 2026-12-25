@@ -9,7 +9,7 @@ cargo run --package provatia-platform -- migrate
 cargo run --package provatia-platform -- serve
 ```
 
-[Assessment platform](../../docs/platform.md) gives the configuration and the commands, the [API guide](../../docs/platform-api/README.md) the HTTP API.
+[Installing](../../docs/installing.md#configuration) gives the configuration, [Operating](../../docs/operating.md#commands) the commands, [Assessment platform](../../docs/platform.md) how it works, and the [API guide](../../docs/platform-api/README.md) the HTTP API.
 
 ## Exports
 

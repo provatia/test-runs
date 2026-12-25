@@ -137,7 +137,7 @@ const SectionScreen = part(async (language) => {
 const PasteQuestions = part(async (language) => {
   const [{ PasteQuestions: Loaded }] = await Promise.all([
     import("./question/paste/paste-questions.tsx"),
-    questionStrings.load(language),
+    loadEditorWords(language),
     newTestStrings.load(language),
   ]);
   return Loaded;

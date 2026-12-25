@@ -1,5 +1,5 @@
 {
-  "title": "A right answer of each kind of question scores 1, each gap, row, and heading of an item for itself; the four parts of Listening make its points, each paper's points convert to its band by the table the package carries, a marker's band of Task 2 counts twice that of Task 1, and the overall band is the mean of the three bands rounded to the nearest half, the half up, with a question of Reading opened again and its answer changed",
+  "title": "A right answer of each kind of question scores 1, each gap, row, and heading of an item for itself; the four parts of Listening make its points, each paper's points convert to its band by the table the package carries, a marker's band of Task 2 counts twice that of Task 1, and the overall band is the mean of the three bands rounded to the nearest half, with a question of Reading opened again and its answer changed",
   "session": {
     "at": "2027-03-13T09:00:00+07:00",
     "seed": 1
@@ -194,14 +194,9 @@
     {
       "at": "2027-03-13T09:00:15+07:00",
       "input": {
-        "type": "endTestPart"
-      },
-      "expect": {
-        "test": {
-          "position": {
-            "testPart": "reading",
-            "item": "READING-01-1"
-          }
+        "type": "navigate",
+        "target": {
+          "item": "LISTENING4-01"
         }
       }
     },
@@ -216,9 +211,9 @@
       "input": {
         "type": "respond",
         "responses": {
-          "RESPONSE": {
+          "G1": {
             "base": {
-              "identifier": "A"
+              "string": "8"
             }
           }
         }
@@ -227,9 +222,14 @@
     {
       "at": "2027-03-13T09:00:18+07:00",
       "input": {
-        "type": "navigate",
-        "target": {
-          "item": "READING-07-1"
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "reading",
+            "item": "READING-01-1"
+          }
         }
       }
     },
@@ -241,6 +241,34 @@
     },
     {
       "at": "2027-03-13T09:00:20+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-03-13T09:00:21+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "READING-07-1"
+        }
+      }
+    },
+    {
+      "at": "2027-03-13T09:00:22+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-03-13T09:00:23+07:00",
       "input": {
         "type": "respond",
         "responses": {
@@ -283,7 +311,7 @@
       }
     },
     {
-      "at": "2027-03-13T09:00:21+07:00",
+      "at": "2027-03-13T09:00:24+07:00",
       "input": {
         "type": "navigate",
         "target": {
@@ -292,13 +320,13 @@
       }
     },
     {
-      "at": "2027-03-13T09:00:22+07:00",
+      "at": "2027-03-13T09:00:25+07:00",
       "input": {
         "type": "begin"
       }
     },
     {
-      "at": "2027-03-13T09:00:23+07:00",
+      "at": "2027-03-13T09:00:26+07:00",
       "input": {
         "type": "respond",
         "responses": {
@@ -317,7 +345,7 @@
       }
     },
     {
-      "at": "2027-03-13T09:00:24+07:00",
+      "at": "2027-03-13T09:00:27+07:00",
       "input": {
         "type": "navigate",
         "target": {
@@ -326,7 +354,7 @@
       }
     },
     {
-      "at": "2027-03-13T09:00:25+07:00",
+      "at": "2027-03-13T09:00:28+07:00",
       "input": {
         "type": "respond",
         "responses": {
@@ -339,7 +367,7 @@
       }
     },
     {
-      "at": "2027-03-13T09:00:26+07:00",
+      "at": "2027-03-13T09:00:29+07:00",
       "input": {
         "type": "respond",
         "responses": {
@@ -352,7 +380,7 @@
       }
     },
     {
-      "at": "2027-03-13T09:00:27+07:00",
+      "at": "2027-03-13T09:00:30+07:00",
       "input": {
         "type": "navigate",
         "target": {
@@ -361,13 +389,13 @@
       }
     },
     {
-      "at": "2027-03-13T09:00:28+07:00",
+      "at": "2027-03-13T09:00:31+07:00",
       "input": {
         "type": "begin"
       }
     },
     {
-      "at": "2027-03-13T09:00:29+07:00",
+      "at": "2027-03-13T09:00:32+07:00",
       "input": {
         "type": "respond",
         "responses": {
@@ -385,7 +413,7 @@
       }
     },
     {
-      "at": "2027-03-13T09:00:30+07:00",
+      "at": "2027-03-13T09:00:33+07:00",
       "input": {
         "type": "navigate",
         "target": {
@@ -394,13 +422,13 @@
       }
     },
     {
-      "at": "2027-03-13T09:00:31+07:00",
+      "at": "2027-03-13T09:00:34+07:00",
       "input": {
         "type": "begin"
       }
     },
     {
-      "at": "2027-03-13T09:00:32+07:00",
+      "at": "2027-03-13T09:00:35+07:00",
       "input": {
         "type": "respond",
         "responses": {
@@ -413,7 +441,7 @@
       }
     },
     {
-      "at": "2027-03-13T09:00:33+07:00",
+      "at": "2027-03-13T09:00:36+07:00",
       "input": {
         "type": "endTestPart"
       },
@@ -426,7 +454,7 @@
           "variables": {
             "LISTENING": {
               "base": {
-                "float": 19
+                "float": 20
               }
             },
             "LISTENING_SCALED": {
@@ -449,34 +477,6 @@
       }
     },
     {
-      "at": "2027-03-13T09:00:34+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
-      "at": "2027-03-13T09:00:35+07:00",
-      "input": {
-        "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "string": "Grafik itu menunjukkan dua hal."
-            }
-          }
-        }
-      }
-    },
-    {
-      "at": "2027-03-13T09:00:36+07:00",
-      "input": {
-        "type": "navigate",
-        "target": {
-          "item": "WRITING-02"
-        }
-      }
-    },
-    {
       "at": "2027-03-13T09:00:37+07:00",
       "input": {
         "type": "begin"
@@ -489,7 +489,7 @@
         "responses": {
           "RESPONSE": {
             "base": {
-              "string": "Saya setuju dengan pendapat itu."
+              "string": "Grafik itu menunjukkan dua hal."
             }
           }
         }
@@ -497,6 +497,34 @@
     },
     {
       "at": "2027-03-13T09:00:39+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "WRITING-02"
+        }
+      }
+    },
+    {
+      "at": "2027-03-13T09:00:40+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-03-13T09:00:41+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "string": "Saya setuju dengan pendapat itu."
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-03-13T09:00:42+07:00",
       "input": {
         "type": "endTestPart"
       },
@@ -555,7 +583,7 @@
           "variables": {
             "LISTENING": {
               "base": {
-                "float": 19
+                "float": 20
               }
             },
             "LISTENING_SCALED": {

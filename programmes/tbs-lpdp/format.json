@@ -243,11 +243,7 @@
         ],
         "demands": ["time-limit-of-a-part"]
       },
-      "minimumTime": {
-        "seconds": 60,
-        "placeholder": "LPDP says that each subtest has a least time, and of none how long it is. In a picture of 2024 in its guide, p. 16, the instructions of its try-out give 5 minutes; the reference simulation takes one, so that a run of it stays short.",
-        "demands": ["minimum-time-of-a-part"]
-      },
+      "minimumTime": { "$ref": "#/parts/0/minimumTime" },
       "sections": [
         {
           "identifier": "KUANTITATIF",
@@ -263,21 +259,8 @@
             ],
             "demands": []
           },
-          "questionKinds": [
-            {
-              "interaction": "choice",
-              "choices": 5,
-              "placeholder": "LPDP does not publish the number of options of a question. The question in the picture of its present screens, p. 17 of the guide, has five, and the instructions of its try-out, p. 16, say that its questions do not show the real ones.",
-              "demands": ["kinds-of-question"]
-            }
-          ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "placeholder": "LPDP publishes neither the points of an answer nor whether a wrong one costs any.",
-            "demands": []
-          },
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
           "maximum": {
             "points": 25,
             "placeholder": "The 25 questions of the subtest at 1 point each, since LPDP does not publish the greatest score.",
@@ -289,79 +272,15 @@
     {
       "identifier": "petunjuk-masalah",
       "title": "Petunjuk Pemecahan Masalah",
-      "minimumTime": {
-        "seconds": 60,
-        "cites": [
-          {
-            "document": "G26",
-            "at": "p. 20, item 5",
-            "quote": "Untuk memulai subtes berikutnya terdapat waktu tunggu untuk membaca petunjuk pengerjaan subtes tersebut."
-          },
-          {
-            "document": "G26",
-            "at": "p. 20, picture below item 5",
-            "quote": "Mulai [59]"
-          },
-          {
-            "document": "G26",
-            "at": "p. 16, picture",
-            "quote": "durasi waktu jeda antar tes selama 1 menit"
-          }
-        ],
-        "demands": ["instructions-before-the-next-part"],
-        "note": "The text gives no length. The picture on p. 20 counts down from a minute, and the instructions on p. 16 are of the try-out."
-      },
-      "navigation": {
-        "mode": "linear",
-        "cites": [
-          {
-            "document": "G26",
-            "at": "p. 20, item 5",
-            "quote": "Klik tombol mulai untuk memulai subtes selanjutnya."
-          }
-        ],
-        "demands": []
-      },
+      "minimumTime": { "$ref": "#/parts/1/minimumTime" },
+      "navigation": { "$ref": "#/parts/1/navigation" },
       "sections": [
         {
           "identifier": "PETUNJUK_MASALAH",
           "title": "Petunjuk Pemecahan Masalah",
-          "questions": {
-            "count": 1,
-            "cites": [
-              {
-                "document": "G26",
-                "at": "p. 20, item 5",
-                "quote": "waktu tunggu untuk membaca petunjuk pengerjaan subtes tersebut"
-              }
-            ],
-            "demands": [],
-            "note": "One page of instructions, which asks nothing."
-          },
-          "questionKinds": [
-            {
-              "interaction": "instructions",
-              "cites": [
-                {
-                  "document": "G26",
-                  "at": "p. 20, item 5",
-                  "quote": "waktu tunggu untuk membaca petunjuk pengerjaan subtes tersebut"
-                }
-              ],
-              "demands": ["instructions-before-the-next-part"]
-            }
-          ],
-          "scoring": {
-            "counted": false,
-            "cites": [
-              {
-                "document": "G26",
-                "at": "p. 2",
-                "quote": "terdiri dari 3 subtes yaitu"
-              }
-            ],
-            "demands": []
-          }
+          "questions": { "$ref": "#/parts/1/sections/0/questions" },
+          "questionKinds": { "$ref": "#/parts/1/sections/0/questionKinds" },
+          "scoring": { "$ref": "#/parts/1/sections/0/scoring" }
         }
       ]
     },
@@ -379,11 +298,7 @@
         ],
         "demands": ["time-limit-of-a-part"]
       },
-      "minimumTime": {
-        "seconds": 60,
-        "placeholder": "LPDP says that each subtest has a least time, and of none how long it is. In a picture of 2024 in its guide, p. 16, the instructions of its try-out give 5 minutes; the reference simulation takes one, so that a run of it stays short.",
-        "demands": ["minimum-time-of-a-part"]
-      },
+      "minimumTime": { "$ref": "#/parts/0/minimumTime" },
       "sections": [
         {
           "identifier": "MASALAH",
@@ -399,21 +314,8 @@
             ],
             "demands": []
           },
-          "questionKinds": [
-            {
-              "interaction": "choice",
-              "choices": 5,
-              "placeholder": "LPDP does not publish the number of options of a question. The question in the picture of its present screens, p. 17 of the guide, has five, and the instructions of its try-out, p. 16, say that its questions do not show the real ones.",
-              "demands": ["kinds-of-question"]
-            }
-          ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "placeholder": "LPDP publishes neither the points of an answer nor whether a wrong one costs any.",
-            "demands": []
-          },
+          "questionKinds": { "$ref": "#/parts/0/sections/0/questionKinds" },
+          "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
           "maximum": {
             "points": 12,
             "placeholder": "The 12 questions of the subtest at 1 point each, since LPDP does not publish the greatest score.",

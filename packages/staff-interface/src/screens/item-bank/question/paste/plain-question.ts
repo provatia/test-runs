@@ -1,7 +1,35 @@
-/** A question of plain text, as pasted questions are read. */
+/**
+ * A question of plain text, as pasted questions are read, in which a mark with
+ * its number stands for each picture.
+ */
 import type { Question } from "@provatia/platform-client";
 
 import { isPoints, pointsOf } from "../answers/asked.ts";
+import { titleFor } from "../answers/texts.ts";
+import { RESPONSE } from "../shown.tsx";
+
+/**
+ * What stands in a text for its picture of a number, such as `[picture 2]`, in
+ * each language of the interface.
+ */
+export const PICTURE = /\[(?:picture|gambar) (\d+)\]/gi;
+
+/** A picture that came with a text. */
+export interface Picture {
+  /** What it shows, empty where it only decorates, `null` until it is said. */
+  readonly alt: string | null;
+  /** The name of its file beside the questions, once that is stored. */
+  readonly file?: string;
+}
+
+/** The pictures of a text, by their numbers. */
+export type Pictures = Readonly<Record<string, Picture | undefined>>;
+
+/** The class by which a choice shows each kind of letters. */
+const LABELS = {
+  capital_letters: "qti-labels-upper-alpha",
+  small_letters: "qti-labels-lower-alpha",
+} as const;
 
 /** An option in plain text. */
 interface PlainOption {
@@ -11,15 +39,29 @@ interface PlainOption {
   readonly points?: string | undefined;
 }
 
-/** A question of one right answer in plain text. */
+/** A question of one right answer, or without options an essay, in plain text. */
 export interface PlainQuestion {
   /** Its text, each line of which is a paragraph. */
   readonly text: string;
   readonly options: readonly PlainOption[];
+  /** The letters before its options, which its explanation may name. */
+  readonly labels: keyof typeof LABELS;
   /** The `id` of the right option, if the text names one. */
   readonly right?: string | undefined;
-  /** Why that one is right, each line a paragraph, if the text says so. */
+  /** The model answer of an essay, each line a paragraph, if it has one. */
+  readonly guide?: string | undefined;
+  /** Why its answer is right, each line a paragraph, if the text says so. */
   readonly explanation?: string | undefined;
+}
+
+/** Whether `question` is an essay. */
+export function isEssay({ options }: PlainQuestion): boolean {
+  return options.length === 0;
+}
+
+/** Whether `question` names its right option, or is one that markers mark. */
+export function isAnswered(question: PlainQuestion): boolean {
+  return isEssay(question) || question.right !== undefined;
 }
 
 /** `text` as markup shows it, without the control characters XML has none of. */
@@ -37,13 +79,89 @@ export function isBlank(text: string): boolean {
   return escaped(text) === "";
 }
 
+/** The markup of `text`, in which each of `pictures` that it names stands. */
+function markupOf(text: string, pictures: Pictures): string {
+  return escaped(text).replaceAll(PICTURE, (mark, number: string) => {
+    const { file, alt } = pictures[number] ?? {};
+    return file === undefined
+      ? mark
+      : `<img src="${file}" alt="${escaped(alt ?? "").replaceAll('"', "&quot;")}"/>`;
+  });
+}
+
 /** The markup of `text`, each line of which is a paragraph. */
-function paragraphsOf(text: string): string {
+export function paragraphsOf(text: string, pictures: Pictures): string {
   return text
     .split("\n")
     .filter((line) => !isBlank(line))
-    .map((line) => `<p>${escaped(line)}</p>`)
+    .map((line) => `<p>${markupOf(line, pictures)}</p>`)
     .join("");
+}
+
+/** What a question says, or else what one of its pictures shows. */
+export function nameOf(
+  { text, options }: PlainQuestion,
+  pictures: Pictures,
+): string {
+  const said = titleFor(
+    paragraphsOf(text, pictures),
+    options.map((option) => markupOf(option.text, pictures)),
+  );
+  return said ?? text.replaceAll(PICTURE, "").trim();
+}
+
+/** The numbers of the pictures of a question, in their order. */
+export function picturesOf({
+  text,
+  options,
+  guide = "",
+  explanation = "",
+}: PlainQuestion): readonly string[] {
+  const texts = [
+    text,
+    ...options.map((option) => option.text),
+    guide,
+    explanation,
+  ];
+  return [
+    ...new Set(
+      texts.flatMap((each) =>
+        [...each.matchAll(PICTURE)].map(([, number = ""]) => number),
+      ),
+    ),
+  ];
+}
+
+/** The letters and digits of `text`, which every program copies alike. */
+export function lettersOf(text: string): string {
+  return text.replaceAll(/[^\p{L}\p{N}]/gu, "");
+}
+
+/**
+ * The markup that asks candidates `plain`. The last line of its text that says
+ * something names the options, as in the item that the platform writes of it.
+ * The field of an essay is left out, which would say that there is no answer.
+ */
+export function askedOf(plain: PlainQuestion, pictures: Pictures): string {
+  const { text, options, labels } = plain;
+  if (isEssay(plain)) {
+    return paragraphsOf(text, pictures);
+  }
+  const lines = text.split("\n");
+  const asks = Math.max(
+    lines.findLastIndex(
+      (line) => lettersOf(line.replaceAll(PICTURE, "")) !== "",
+    ),
+    0,
+  );
+  const [before, asked] = [lines.slice(0, asks), lines.slice(asks)].map(
+    (part) => paragraphsOf(part.join("\n"), pictures),
+  );
+  const choices = options.map(
+    ({ id, text: option }) =>
+      `<qti-simple-choice identifier="${id}">${markupOf(option, pictures)}</qti-simple-choice>`,
+  );
+  return `${before ?? ""}<qti-choice-interaction class="${LABELS[labels]}" response-identifier="${RESPONSE}" max-choices="1"><qti-prompt>${asked ?? ""}</qti-prompt>${choices.join("")}</qti-choice-interaction>`;
 }
 
 /** The `id` of the option that gives the most, once each states its points. */
@@ -55,24 +173,38 @@ export function bestOf(options: readonly PlainOption[]): string | undefined {
   return options[given.indexOf(Math.max(...given))]?.id;
 }
 
-/** The question in `language` that `plain` states, whose right option is `right`. */
+/** The question in `language` that `plain`, which is answered, states. */
 export function questionOf(
-  { text, options, explanation = "" }: PlainQuestion,
-  right: string,
+  plain: PlainQuestion,
+  pictures: Pictures,
   language: string,
 ): Question {
+  const { text, options, labels, right = "" } = plain;
+  const { guide = "", explanation = "" } = plain;
+  const asked = paragraphsOf(text, pictures);
+  const choices = options
+    .filter((option) => !isBlank(option.text))
+    .map(({ id, text: option, points }) => ({
+      id,
+      text: markupOf(option, pictures),
+      ...(points !== undefined && { points: pointsOf(points) }),
+    }));
+  const title = titleFor(
+    asked,
+    choices.map((choice) => choice.text),
+  );
   return {
-    kind: "one_answer",
     language,
-    text: paragraphsOf(text),
-    options: options
-      .filter((option) => !isBlank(option.text))
-      .map(({ id, text: option, points }) => ({
-        id,
-        text: escaped(option),
-        ...(points !== undefined && { points: pointsOf(points) }),
-      })),
-    right,
-    ...(!isBlank(explanation) && { explanation: paragraphsOf(explanation) }),
+    ...(title !== undefined && { title }),
+    text: asked,
+    ...(isEssay(plain)
+      ? {
+          kind: "essay",
+          ...(!isBlank(guide) && { guide: paragraphsOf(guide, pictures) }),
+        }
+      : { kind: "one_answer", options: choices, look: { labels }, right }),
+    ...(!isBlank(explanation) && {
+      explanation: paragraphsOf(explanation, pictures),
+    }),
   };
 }

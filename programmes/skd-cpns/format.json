@@ -108,7 +108,8 @@
         "quote": "penentuan kelulusan SKD secara berurutan dimulai dari nilai tes karakteristik pribadi, tes intelegensia umum, sampai dengan tes wawasan kebangsaan"
       }
     ],
-    "demands": ["rank-among-candidates", "quota-cut-by-rank"]
+    "demands": ["rank-among-candidates", "quota-cut-by-rank"],
+    "note": "Every applicant still tied at the cut passes (ayat (7)). An applicant may bring the SKD score of 2024 in place of taking SKD, and is ranked with the others (K674, Lampiran I huruf F angka 6, pp. 19 and 20); an examination ranks those who take it."
   },
   "reported": [
     {
@@ -289,19 +290,7 @@
               "note": "The decree names figural questions, of series, analogy, and matrices, and shows none."
             }
           ],
-          "scoring": {
-            "correct": 5,
-            "incorrect": 0,
-            "unanswered": 0,
-            "cites": [
-              {
-                "document": "K674",
-                "at": "Lampiran I huruf F angka 4, p. 18",
-                "quote": "untuk TIU dan TWK, bobot jawaban benar bernilai 5 (lima) dan salah atau tidak menjawab bernilai 0 (nol)"
-              }
-            ],
-            "demands": ["score-by-option-weight"]
-          },
+          "scoring": { "$ref": "#/parts/0/sections/0/scoring" },
           "maximum": {
             "points": 175,
             "cites": [
@@ -339,20 +328,7 @@
             ],
             "demands": []
           },
-          "questionKinds": [
-            {
-              "interaction": "choice",
-              "choices": 5,
-              "cites": [
-                {
-                  "document": "G2018",
-                  "at": "p. 18, and Gambar 3",
-                  "quote": "peserta cukup memilih satu opsi jawaban yang dianggap paling tepat"
-                }
-              ],
-              "demands": ["kinds-of-question"]
-            }
-          ],
+          "questionKinds": [{ "$ref": "#/parts/0/sections/1/questionKinds/0" }],
           "scoring": {
             "weights": [5, 4, 3, 2, 1],
             "unanswered": 0,

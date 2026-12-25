@@ -149,11 +149,13 @@ export function readScript(
     ),
   ) as {
     readonly steps: readonly {
-      readonly input: {
+      readonly input?: {
         readonly type: string;
         readonly target?: { readonly item: string };
         readonly responses?: { readonly RESPONSE: Value };
       };
+      /** In place of an input, a letter or a dot for each question of a section. */
+      readonly answers?: Readonly<Record<string, string>>;
       readonly expect?: {
         readonly test: {
           readonly variables?: Readonly<
@@ -166,13 +168,22 @@ export function readScript(
   const answers = new Map<string, readonly string[]>();
   let part = 0;
   let question = parts[0]?.sections[0]?.questions[0] ?? "";
-  for (const { input } of steps) {
-    if (input.type === "endTestPart") {
+  for (const { input, answers: letters } of steps) {
+    for (const { identifier, questions } of parts[part]?.sections ?? []) {
+      for (const [place, each] of questions.entries()) {
+        const letter = letters?.[identifier]?.[place] ?? ".";
+        if (letter !== ".") {
+          question = each;
+          answers.set(question, [letter]);
+        }
+      }
+    }
+    if (input?.type === "endTestPart") {
       part += 1;
       question = parts[part]?.sections[0]?.questions[0] ?? "";
     }
-    question = input.target?.item ?? question;
-    const response = input.responses?.RESPONSE;
+    question = input?.target?.item ?? question;
+    const response = input?.responses?.RESPONSE;
     if (response !== undefined) {
       const values =
         "base" in response

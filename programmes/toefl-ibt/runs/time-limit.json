@@ -1,5 +1,5 @@
 {
-  "title": "Reading's first module closes 21 minutes after the test starts, its second 9 minutes after it starts, and Build a Sentence 6 minutes after Writing starts, each going on, and no question of an ended module opens again",
+  "title": "Reading's first module closes 21 minutes after the test starts, its second 9 minutes after it starts, and Build a Sentence 6 minutes after Writing starts, each going on, and no question of an ended module opens again; Listening's modules and Writing start with times of their own",
   "session": {
     "at": "2027-04-10T09:00:00+07:00",
     "seed": 1
@@ -99,6 +99,9 @@
           "position": {
             "testPart": "listening-router",
             "item": "LISTENING1-01"
+          },
+          "remaining": {
+            "listening-router": 1079
           }
         }
       }
@@ -107,6 +110,17 @@
       "at": "2027-04-10T09:30:05+07:00",
       "input": {
         "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "remaining": {
+            "listening-lower": 420,
+            "LISTENING2L-01": 150
+          },
+          "moves": {
+            "items": []
+          }
+        }
       }
     },
     {
@@ -119,6 +133,9 @@
           "position": {
             "testPart": "writing",
             "item": "BUILD-01"
+          },
+          "remaining": {
+            "writing": 1380
           }
         }
       }

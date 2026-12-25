@@ -43,6 +43,9 @@
         "test": {
           "position": {
             "item": "PHOTOGRAPHS-02"
+          },
+          "remaining": {
+            "listening": 2685
           }
         }
       }

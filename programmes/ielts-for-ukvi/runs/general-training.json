@@ -30,6 +30,9 @@
           "position": {
             "testPart": "reading-general",
             "item": "READING_GENERAL-01"
+          },
+          "remaining": {
+            "reading-general": 3600
           }
         }
       }
@@ -265,6 +268,9 @@
                 "float": 4.5
               }
             }
+          },
+          "remaining": {
+            "writing-general": 3600
           }
         }
       }

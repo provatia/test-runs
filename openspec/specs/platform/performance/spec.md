@@ -98,3 +98,10 @@ Applying a page of the kernel's events SHALL read no result kept of an examinati
 #### Scenario: Completions in an examination that ranks
 - **WHEN** the assessment platform applies a page of 1 completed attempt of an examination that ranks, and then a page of 10 of another
 - **THEN** it applies each with the same statements to its database, none of which reads the outcomes kept of an attempt
+
+### Requirement: Requests for a completed attempt
+The assessment platform SHALL make no more requests to the kernel for a completed attempt with 36 items that await a mark than for one with 1, once it holds the descriptions of the items.
+
+#### Scenario: Attempt of 36 responses to mark
+- **WHEN** an attempt with 36 items that a person marks is completed, and one with 1
+- **THEN** the assessment platform makes the same requests to the kernel for each, and each item has a response to mark

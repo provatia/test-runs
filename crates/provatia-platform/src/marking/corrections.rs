@@ -21,7 +21,7 @@ use sqlx::PgConnection;
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 
-use super::marks::endpoints::{markable, number, outcome_value, scored_item};
+use super::marks::endpoints::{described_item, markable, number, outcome_value};
 use super::{HeldResponse, ResponseState};
 use crate::access::Scope;
 use crate::api::authenticated::Authenticated;
@@ -281,7 +281,7 @@ async fn settle(tenant: &Tenant, correction: &Correction) -> Result<(), TenantEr
         return Ok(());
     };
     let client = tenant.client().await?;
-    let item = client.get_item_scores(&held.attempt, &held.key).await?;
+    let (_, item) = super::scored_item(client, &held).await?;
     let taken = item.outcomes.iter().any(|(outcome, score)| {
         outcome.as_str() == correction.outcome && score.number() == correction.value.number()
     });
@@ -595,7 +595,7 @@ async fn checked(
     held: &HeldResponse,
     request: &CorrectScore,
 ) -> Result<(QtiValue, Option<f64>), ApiError> {
-    let (item, described) = scored_item(state, client, organization, held).await?;
+    let (item, described) = described_item(state, client, organization, held).await?;
     let declared = markable(&described, &request.outcome).ok_or_else(|| {
         ApiError::internal(
             "an outcome marked is not a single float or integer",

@@ -8,8 +8,10 @@ mod filled;
 mod format_sheet;
 mod layout;
 mod matrix;
+mod maxima;
 mod package;
 mod reported;
+mod scripts;
 mod sheets;
 mod shown_scores;
 mod templates;
@@ -77,7 +79,7 @@ enum Command {
         /// every one when none is named.
         programmes: Vec<String>,
     },
-    /// Run every script of every testing programme on its reference
+    /// Run every script of each testing programme on its reference
     /// simulation through the adapter of the conformance suite given after
     /// `--`, and report each verdict that its runs do not bear out. Exits
     /// with status 1 when there is one.
@@ -88,6 +90,9 @@ enum Command {
         /// those runs are not judged.
         #[arg(long)]
         browser: Option<PathBuf>,
+        /// The testing programmes, by their directories, such as `skd-cpns`;
+        /// every one when none is named.
+        programmes: Vec<String>,
         /// The adapter program and its arguments.
         #[arg(last = true, required = true)]
         adapter: Vec<String>,
@@ -102,7 +107,11 @@ fn main() -> ExitCode {
             directory,
             programmes,
         } => write_simulations(&directory, &programmes),
-        Command::Run { browser, adapter } => run(browser.as_deref(), &adapter),
+        Command::Run {
+            browser,
+            programmes,
+            adapter,
+        } => run(browser.as_deref(), &programmes, &adapter),
     };
     result.unwrap_or_else(|error| {
         eprintln!("error: {error}");
@@ -123,8 +132,8 @@ fn check() -> Result<ExitCode> {
             &programme.format,
             &programme.path(sheets::FORMAT),
         ));
-        let scripts = scripts(root, programme)?;
-        problems.extend(simulation_problems(root, programme, &scripts)?);
+        problems.extend(simulation_problems(root, programme)?);
+        let scripts = scripts::names(root, programme)?;
         problems.extend(verdicts::problems(&schemas, programme, &demands, &scripts));
     }
     match templates::templates(root, &programmes) {
@@ -164,14 +173,10 @@ fn check() -> Result<ExitCode> {
 }
 
 /// The problems of the reference simulation of `programme`, below `root`: why
-/// it cannot be written, and the scores of its test that the format sheet does
-/// not account for or that `scripts`, the names of its scripts, do not show to
+/// it cannot be written, why a script cannot be read, and the scores of its
+/// test that the format sheet does not account for or that no script shows to
 /// move.
-fn simulation_problems(
-    root: &Path,
-    programme: &Programme,
-    scripts: &[String],
-) -> Result<Vec<String>> {
+fn simulation_problems(root: &Path, programme: &Programme) -> Result<Vec<String>> {
     let path = programme.path(sheets::FORMAT);
     let Ok(sheet) = FormatSheet::new(&programme.format) else {
         // The check of the sheets names what the format sheet lacks.
@@ -184,40 +189,17 @@ fn simulation_problems(
         Err(error) => return Ok(vec![format!("{path}: {error}")]),
     };
     let test = str::from_utf8(&files[package::TEST])?;
-    let runs = root.join(&programme.name).join(verdicts::RUNS);
-    let scripts = scripts
-        .iter()
-        .map(|name| sheets::parse(&runs.join(name)))
-        .collect::<Result<Vec<_>>>()?;
-    let mut problems = reported::problems(&path, &programme.format, test);
-    problems.extend(shown_scores::problems(
-        &programme.path(verdicts::RUNS),
-        test,
-        &scripts,
-    ));
+    let mut problems = maxima::problems(&path, &sheet)?;
+    problems.extend(reported::problems(&path, &programme.format, test));
+    match scripts::read(root, programme, &sheet) {
+        Ok(scripts) => problems.extend(shown_scores::problems(
+            &programme.path(verdicts::RUNS),
+            test,
+            &scripts.into_values().collect::<Vec<_>>(),
+        )),
+        Err(error) => problems.push(error.to_string()),
+    }
     Ok(problems)
-}
-
-/// The scripts of `programme`, below `root`: the JSON files of its
-/// directory `runs` but its verdicts, by name.
-fn scripts(root: &Path, programme: &Programme) -> Result<Vec<String>> {
-    let directory = root.join(&programme.name).join(verdicts::RUNS);
-    if !directory.exists() {
-        return Ok(Vec::new());
-    }
-    let mut scripts = Vec::new();
-    for entry in fs::read_dir(&directory)? {
-        let name = entry?.file_name().to_string_lossy().into_owned();
-        if Path::new(&name)
-            .extension()
-            .is_some_and(|extension| extension.eq_ignore_ascii_case("json"))
-            && Path::new(sheets::VERDICTS).file_name() != Some(name.as_ref())
-        {
-            scripts.push(name);
-        }
-    }
-    scripts.sort();
-    Ok(scripts)
 }
 
 /// The coverage matrix of `programmes`, `demands`, and `templates`.
@@ -269,30 +251,22 @@ fn write() -> Result<ExitCode> {
 /// Writes the reference simulations of the programmes `named`, or of every
 /// one when none is named, to `directory`.
 fn write_simulations(directory: &Path, named: &[String]) -> Result<ExitCode> {
-    let programmes = Programme::discover(Path::new(PROGRAMMES))?;
-    if let Some(unknown) = named
-        .iter()
-        .find(|name| programmes.iter().all(|programme| programme.name != **name))
-    {
-        return Err(format!("{PROGRAMMES}/{unknown}: no such testing programme").into());
-    }
-    for programme in &programmes {
-        if named.is_empty() || named.contains(&programme.name) {
-            let directory = directory.join(&programme.name);
-            package::write_simulation(programme, &directory)?;
-            println!("wrote {}", directory.display());
-        }
+    for programme in Programme::named(Path::new(PROGRAMMES), named)? {
+        let directory = directory.join(&programme.name);
+        package::write_simulation(&programme, &directory)?;
+        println!("wrote {}", directory.display());
     }
     Ok(ExitCode::SUCCESS)
 }
 
-/// Runs every script, those of each testing programme through an `adapter` of
-/// its own beside the others, prints the verdict on each, and each verdict of
-/// a testing programme that its runs, and those in a browser whose results the
-/// directory `browser` holds, do not bear out.
-fn run(browser: Option<&Path>, adapter: &[String]) -> Result<ExitCode> {
+/// Runs every script of the programmes `named`, or of every one when none is
+/// named, those of each through an `adapter` of its own beside the others,
+/// prints the verdict on each, and each verdict of a testing programme that
+/// its runs, and those in a browser whose results the directory `browser`
+/// holds, do not bear out.
+fn run(browser: Option<&Path>, named: &[String], adapter: &[String]) -> Result<ExitCode> {
     let root = Path::new(PROGRAMMES);
-    let programmes = Programme::discover(root)?;
+    let programmes = Programme::named(root, named)?;
     let judged: Vec<Result<BTreeMap<String, Verdict>, String>> = thread::scope(|scope| {
         let running: Vec<_> = programmes
             .iter()
@@ -345,14 +319,19 @@ fn script_results(
     programme: &Programme,
     adapter: &[String],
 ) -> Result<BTreeMap<String, Verdict>> {
-    let names = scripts(root, programme)?;
-    let runs = root.join(&programme.name).join(verdicts::RUNS);
-    let paths: Vec<PathBuf> = names.iter().map(|name| runs.join(name)).collect();
+    let sheet = FormatSheet::new(&programme.format)?;
+    let scripts = scripts::read(root, programme, &sheet)?;
     let simulation = tempfile::tempdir()?;
     package::write_simulation(programme, simulation.path())?;
+    let mut paths = Vec::new();
+    for (name, script) in &scripts {
+        let path = simulation.path().join(name);
+        fs::write(&path, script.to_string())?;
+        paths.push(path);
+    }
     let test = simulation.path().join(package::PACKAGE).join(package::TEST);
     let verdicts = provatia_conformance::run_scripts(&paths, &test, adapter)?;
-    Ok(names.into_iter().zip(verdicts).collect())
+    Ok(scripts.into_keys().zip(verdicts).collect())
 }
 
 /// The results of the runs in a browser that the file `path` records, none

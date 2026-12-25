@@ -238,9 +238,11 @@ impl Coverage<'_> {
         )
     }
 
-    /// The placeholders of each programme.
+    /// The placeholders of each programme. A reason that stands in several
+    /// is written with the first, to which the others refer.
     fn placeholders(&self) -> Vec<String> {
         let mut rows = Vec::new();
+        let mut written: Vec<(&str, String)> = Vec::new();
         for programme in self.programmes {
             // Values that share a reason, such as the scoring of each
             // section, stand in one row, so that no reason is written twice.
@@ -251,13 +253,21 @@ impl Coverage<'_> {
                     None => reasons.push((reason, vec![format!("`{location}`")])),
                 }
             }
-            rows.extend(reasons.into_iter().map(|(reason, locations)| {
-                row(&[
+            for (reason, locations) in reasons {
+                let first = written.iter().find(|(known, _)| *known == reason);
+                let why = if let Some((_, place)) = first {
+                    format!("As {place}")
+                } else {
+                    let place = format!("{} at {}", programme.title(), locations[0]);
+                    written.push((reason, place));
+                    reason.to_owned()
+                };
+                rows.push(row(&[
                     programme.title().to_owned(),
                     locations.join(", "),
-                    reason.to_owned(),
-                ])
-            }));
+                    why,
+                ]));
+            }
         }
         table(
             "Placeholders",
@@ -446,7 +456,7 @@ mod tests {
     }
 
     #[test]
-    fn a_placeholder_is_listed_under_its_programme() {
+    fn a_placeholder_is_listed_under_its_programme_and_its_reason_written_once() {
         // programmes/coverage#Placeholder of a scaled score table
         let mut programme = programme();
         programme.format["total"] = json!({
@@ -464,10 +474,13 @@ mod tests {
                 .expect("the maximum is an object")
                 .remove("cites");
         }
-        let written = matrix(&[programme], &demands(), &[], Vec::new());
+        let mut another = self::programme();
+        another.format["programme"] = json!("TOEIC");
+        another.format["total"] = programme.format["total"].clone();
+        let written = matrix(&[programme, another], &demands(), &[], Vec::new());
         assert!(
             written.contains(
-                "| Testing programme | Values | Why |\n|---|---|---|\n| TOEFL ITP | `/parts/0/sections/0/maximum`, `/parts/1/sections/0/maximum`, `/total` | ETS does not publish its table of scaled scores |\n"
+                "| Testing programme | Values | Why |\n|---|---|---|\n| TOEFL ITP | `/parts/0/sections/0/maximum`, `/parts/1/sections/0/maximum`, `/total` | ETS does not publish its table of scaled scores |\n| TOEIC | `/total` | As TOEFL ITP at `/parts/0/sections/0/maximum` |\n"
             ),
             "{written}"
         );

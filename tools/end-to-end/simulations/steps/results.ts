@@ -187,6 +187,19 @@ export async function shownScores(page: Page): Promise<string[]> {
 }
 
 /**
+ * The run "result comes later": the end page `page` shows says that the
+ * candidate reads their result once it is released, as it does only where
+ * it gives none.
+ */
+export async function resultLaterRun(runs: Runs, page: Page): Promise<void> {
+  await runs.run("result comes later", () =>
+    expect(
+      page.getByText("To see your result once it is released"),
+    ).toBeVisible(),
+  );
+}
+
+/**
  * The run `name`: the released result of the access code `code`, which
  * `page` shows, holds `scores` and no other, in their order, and so does
  * its score report.

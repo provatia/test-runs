@@ -554,6 +554,14 @@ Every call carries an access token of the OAuth 2.0 client credentials grant. Th
 
 *Alternative: a CAT connector outside the kernel.* It would need an interface of Provatia's own for supplying stages, and the waiting time excluded from the attempt's would depend on a process the kernel cannot observe.
 
+#### A result says which scores each item awaits
+
+An outcome that a scorer sets holds a value before anyone has scored it, so the outcomes alone do not tell an essay nobody has marked from one that was given 0. The list of the outcomes still awaited stands beside each item's outcomes, and each revision keeps its own. A client that hands out what is to be marked then reads one answer for a paper of 36 essays, where asking for each item would bring 36 more, each with the item's content.
+
+*Alternative: a status for each item.* It would not name which of an essay's outcomes, such as its content and its language, still awaits its score.
+
+*Alternative: the list computed as a result is read.* The kernel would load the content of each item, which a result otherwise does without.
+
 #### Rescoring adds an override and re-evaluates
 
 A rescoring is accepted only for a version that item processing accepts for re-evaluation, that declares the same externally scored outcomes, and that is not the one delivered. It records an override on the delivery, and a bulk job re-evaluates the item in each completed attempt after the last it visited, writes a result revision where the outcomes change, counts as skipped an attempt whose stored state cannot be used, and records `delivery.rescored` when every attempt is visited.
@@ -914,11 +922,35 @@ QTI's HTML subset and shared classes are far more than a teacher asks for. The e
 
 #### Many questions are pasted
 
-Teachers have questions in documents. The form with numbered questions, lettered options, and an answer line is an established one ([Aiken](https://docs.moodle.org/en/Aiken_format)), and is nearly how such documents are written; cells copied from a spreadsheet arrive as rows of text. The page reads both in the browser, shows what it read, and saves each question by the operation for one, with a key of its own, so that an interruption repeats nothing. A pasted picture, formula, or table is left out, and the page names the question it belonged to, since a question that has lost its picture reads as whole. Once saved it stays in a list on the page, which the browser keeps, until its author has opened it or put it aside: only the author knows whether the question needs the picture.
+Teachers have questions in documents. The form with numbered questions, lettered options, and an answer line is an established one ([Aiken](https://docs.moodle.org/en/Aiken_format)), and is nearly how such documents are written; cells copied from a spreadsheet arrive as rows of text. The page reads both in the browser, shows what it read, and saves each question by the operation for one, with a key of its own, so that an interruption repeats nothing. A formula, a table, or a picture that cannot be read is left out, and the page names the question it belonged to, since a question that has lost its picture reads as whole. Once saved it stays in a list on the page, which the browser keeps, until its author has opened it or put it aside: only the author knows whether the question needs the picture.
+
+The line of an answer is found by the words teachers begin it with. Behind "Answer", "Jawaban", and "Kunci" a colon is enough, since candidates would read what stands there as the end of the last option; "Jawab", "Key", and "Ans" also begin instructions, "Jawab soal berikut:", so with words between them and the colon they need a letter. What names no one option is shown beside the question.
+
+*Alternative: any last line that ends in a letter.* An option may end so, "vitamin C".
+
+Documents often hold their keys together at the end. Two or more numbers there, each with a letter, are the answers of the questions with these numbers, and what follows the keys of one part begins the next, whose questions may count from 1 again. Before the options of a question such lines are of its text: a question may list the elements C, N, and O.
+
+*Alternative: keys matched by their order.* It would serve questions without numbers. One question that was not read would give each after it the key of another, and nothing on the page would show it.
+
+A picture is a mark with its number in the text, `[picture 1]`, which its author moves, deletes, and takes back as a word. Its file is stored beside the questions as one that is chosen in the editor is, and its description begins with what the document says of it, unless that names a file. Word and LibreOffice Writer name in `text/html` a file of the author's computer, which no page may read, and hold its bytes in `text/rtf`. Nothing but the order says which picture of the one is which of the other, so they are taken where both hold as many. Safari gives a page no `text/rtf` and names each picture by an address that the content security policy keeps the page from reading, so there a picture comes along when it is copied on its own.
+
+*Alternative: a field that shows the pictures.* It would hold the document's lists too, whose numbers and letters are no text in the HTML of every program, and the page reads questions by these.
+
+The options keep the letters of the document, since an explanation names them, where a question that is written here has none until its author asks for them.
+
+A row for each question opens it as candidates will see it: the item renderer of the player draws the one interaction that a pasted question has, and only in the rows that were opened, so that 110 questions are looked through without storing one.
+
+*Alternative: a preview attempt for each question.* It would store an item for every question that is looked at, and remove it again. What a preview shows beyond the question, such as the time, belongs to a test.
+
+*Alternative: every question open.* The few that lack something would be lost among the others, and each would be drawn at every paste.
 
 Points of each option stand on the answer line, `A5 B4 C3 D2 E1`, so that the options stay as they were written: a number in parentheses behind an option could be a part of its text.
 
-An explanation goes through the options by their letters and counts its steps, so neither a letter nor every number ends it. The next number does, and a line before options that have an answer of their own. Where questions have no numbers, an empty line does. The page shows each explanation under its question, where its author sees one that took too much.
+An explanation goes through the options by their letters and counts its steps, so neither a letter nor every number ends it. The next number does, and a line before options that have an answer of their own. Where questions have no numbers, an empty line does. The page shows each explanation with its question, where its author sees one that took too much.
+
+A question without options is an essay where words stand in the place of the letter, or where it has an explanation: a heading has neither, and one whose answer is a letter, or the number of a line in its text, had options that were not read. The words are its guide for markers, since candidates read an explanation where their review shows it, and what a teacher writes for whoever marks is not always meant for them.
+
+*Alternative: every question without options is an essay.* Each heading, and each question whose options were not read, would be saved as something to write.
 
 *Alternative: a template to fill and upload.* It moves the work into a file whose headings must not be changed, and shows errors by row number.
 
@@ -1512,7 +1544,7 @@ The repository holds the sheets alone, and whatever takes a reference simulation
 
 | A demand about | Is shown by | Because |
 |---|---|---|
-| Structure, time, moves, and scores | A script in the format of a runtime fixture without citations, which the library `provatia-conformance` runs unchanged through the runtime adapter of `conformance/README.md` | The script states the time of each input, so a part of 55 minutes ends in a test of milliseconds |
+| Structure, time, moves, and scores | A script in the format of a runtime fixture without citations, in which a step may answer whole sections by letters: `provatia-programmes` writes these out, and the library `provatia-conformance` runs it through the runtime adapter of `conformance/README.md` | The script states the time of each input, so a part of 55 minutes ends in a test of milliseconds |
 | What a candidate sees and does, entry and results included | A suite of `tools/end-to-end`, through the assessment platform | Only a browser shows that a recording starts by itself, or that a question list marks what is answered |
 | What several candidates' answers do to one score or rank | The same suite, with several candidates | A script holds one candidate's session |
 

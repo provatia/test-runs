@@ -33,6 +33,13 @@ fn item_uuid(id: &Value) -> Uuid {
 /// candidate answers with [`ANSWER`] and submits before ending the
 /// attempt, so that its result awaits a score.
 async fn essay_answered() -> CandidateAttempt {
+    let attempt = essay_submitted().await;
+    attempt.end().await;
+    attempt
+}
+
+/// The attempt of [`essay_answered`] before its end.
+async fn essay_submitted() -> CandidateAttempt {
     let files: Vec<(String, Vec<u8>)> = provatia_service_testing::content::files()
         .into_iter()
         .map(|(name, bytes)| {
@@ -49,7 +56,6 @@ async fn essay_answered() -> CandidateAttempt {
     let saved = attempt.save_responses("I1", "save-1", 0, &answer).await;
     assert_eq!(saved.status, StatusCode::OK, "{}", saved.text());
     attempt.submit("I1", 1).await;
-    attempt.end().await;
     attempt
 }
 
@@ -378,6 +384,36 @@ async fn the_result_of_an_attempt_with_an_externally_scored_item_awaits_its_scor
         json!({ "SCORE": { "base": { "float": 0.0 } } }),
         "the outcome keeps the value it started with"
     );
+}
+
+/// kernel/results#Essay not yet marked
+/// kernel/results#Essay given 0
+#[tokio::test]
+async fn a_result_names_of_each_item_the_outcomes_that_await_their_score() {
+    let attempt = essay_submitted().await;
+    attempt.move_from("I1", "next").await;
+    attempt.end().await;
+    let client = scorer(&attempt).await;
+    let awaited = async |path: &str| {
+        let result = client.get(path).await.json();
+        let of = |item: usize| {
+            let item = &result["items"][item];
+            json!([item["key"], item["awaiting_scores"]])
+        };
+        [of(0), of(1)]
+    };
+    let current = format!("/v1/attempts/{}/result", attempt.id);
+    let unmarked = [json!(["I1", ["SCORE"]]), json!(["I2", []])];
+    assert_eq!(awaited(&current).await, unmarked);
+
+    let marked = supply(&client, &attempt, "SCORE", float(0.0)).await;
+    assert_eq!(marked.status, StatusCode::OK, "{}", marked.text());
+    assert_eq!(
+        awaited(&current).await,
+        [json!(["I1", []]), json!(["I2", []])]
+    );
+    let first = format!("{current}/revisions/1");
+    assert_eq!(awaited(&first).await, unmarked);
 }
 
 /// kernel/results#Test whose outcome processing stopped

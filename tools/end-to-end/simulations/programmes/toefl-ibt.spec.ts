@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { endTest } from "@provatia/player-testing/end-test";
 
 import { enterCode, expectPage } from "../../steps/candidate.ts";
@@ -11,10 +11,17 @@ import {
   newPage,
   open,
   publishExamination,
+  through,
   TIME_ZONE,
 } from "../../steps/simulation.ts";
-import { playsOnceRun, writingBoxRun } from "../steps/question-screen.ts";
+import { admissionRuns, identityRuns } from "../steps/delivery.ts";
 import {
+  playsOnceRun,
+  timeLeftRun,
+  writingBoxRun,
+} from "../steps/question-screen.ts";
+import {
+  reportRuns,
   scoresReadRun,
   type ShownScore,
   shownScores,
@@ -29,22 +36,13 @@ const MARK = crypto.randomUUID().slice(0, 8);
 const ANI = { name: "Ani Wulandari", reference: `${MARK}-1` };
 const BUDI = { name: "Budi Santoso", reference: `${MARK}-2` };
 
-/**
- * Leaves the question shown, unanswered, of a linear part for the next,
- * past the page that says it will not open again.
- */
-async function skip(page: Page): Promise<void> {
-  await page.locator('provatia-navigation [part="next"]').click();
-  await page.locator('provatia-answer-check [part="go-on"]').click();
-}
-
 test("a candidate of TOEFL iBT takes Reading and Listening in two stages, writes, speaks, and reads each score once it stands, and another cancels their result, as the journey sheet says", async ({
   browser,
 }) => {
   const runs = new Runs("toefl-ibt");
+  const simulation = { programme: "toefl-ibt", test: "TOEFL iBT" };
   const { administrator, codeOf } = await publishExamination(browser, {
-    programme: "toefl-ibt",
-    test: "TOEFL iBT",
+    ...simulation,
     candidates: [ANI, BUDI],
     mark: MARK,
     atCompletion: true,
@@ -67,6 +65,7 @@ test("a candidate of TOEFL iBT takes Reading and Listening in two stages, writes
   // options; with 1 point of 20 it leads to the lower module.
   // programmes/coverage#Words to complete
   await expectPlace(ani, [1, 10], 20);
+  await timeLeftRun(runs, ani);
   await runs.run("kinds of question", async () => {
     const gaps = ani.getByRole("textbox");
     await expect(gaps).toHaveCount(10);
@@ -100,12 +99,7 @@ test("a candidate of TOEFL iBT takes Reading and Listening in two stages, writes
   // The prompts number them through the package, the upper modules included.
   await expectPlace(ani, 71, 82);
   await expect(ani.getByText(/^Soal nomor 101:/)).toBeVisible();
-  for (let next = 0; next < 11; next += 1) {
-    await skip(ani);
-  }
-  await expect(
-    ani.getByRole("textbox", { name: /^Soal nomor 112:/ }),
-  ).toBeVisible();
+  await through(ani, ani.getByRole("textbox", { name: /^Soal nomor 112:/ }));
   await expectPlace(ani, 82, 82);
   await runs.run("word count", async () => {
     await ani.getByRole("textbox").fill("Mars has  two moons");
@@ -171,6 +165,12 @@ test("a candidate of TOEFL iBT takes Reading and Listening in two stages, writes
     { page: ani, code: codeOf(ANI) },
     bands("1.5 of 6", "3 of 6", "1.5 of 6"),
   );
+  await reportRuns(
+    runs,
+    browser,
+    { page: ani, code: codeOf(ANI), candidate: ANI.name },
+    ["report downloaded"],
+  );
 
   const budi = await newPage(browser);
   await enterCode(budi, codeOf(BUDI));
@@ -199,5 +199,9 @@ test("a candidate of TOEFL iBT takes Reading and Listening in two stages, writes
     ).toBeVisible();
     await expect(budi.locator(".total")).toHaveCount(0);
   });
+  await admissionRuns(runs, browser, simulation);
+  await identityRuns(runs, browser, simulation, [
+    "photo beside the waiting entry",
+  ]);
   runs.write();
 });

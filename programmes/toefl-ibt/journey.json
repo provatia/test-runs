@@ -4,6 +4,32 @@
       "screen": "Before the test",
       "statements": [
         {
+          "statement": "Nobody who checks in after the start time takes the test. The staff check the candidate's ID, and may photograph them and compare their voice and their photo.",
+          "cites": [
+            {
+              "document": "BU",
+              "at": "p. 8",
+              "quote": "If you arrive or check in after your assigned start time, you won’t be able to take the test, and your test fee won’t be refunded."
+            },
+            {
+              "document": "BU",
+              "at": "p. 8",
+              "quote": "In addition to your required ID, verification at the test center may include:"
+            },
+            {
+              "document": "BU",
+              "at": "p. 8",
+              "quote": "Biometric voice and photo identification"
+            }
+          ],
+          "demands": [
+            "admission-closes-before-start",
+            "identity-check-before-start",
+            "candidate-photo-at-check-in",
+            "biometric-identity"
+          ]
+        },
+        {
           "statement": "The candidate sets the volume of the headphones.",
           "cites": [
             {
@@ -30,7 +56,7 @@
             {
               "document": "BP",
               "at": "p. 8",
-              "quote": "All texts remain visible throughout the task."
+              "quote": "All texts remain visible throughout the task"
             }
           ],
           "demands": ["kinds-of-question"]
@@ -38,6 +64,11 @@
         {
           "statement": "A clock shows the time of the module; Next and Back move between its questions, and no question of the first module opens once the second has begun.",
           "cites": [
+            {
+              "document": "PT1",
+              "at": "p. 2",
+              "quote": "In an actual test, the clock will show you how much time you have to complete Module 1."
+            },
             {
               "document": "PT1",
               "at": "p. 2",
@@ -57,6 +88,7 @@
           "demands": [
             "free-movement-within-a-part",
             "no-return-to-ended-part",
+            "remaining-time-shown",
             "time-limit-of-a-part"
           ]
         },
@@ -66,7 +98,7 @@
             {
               "document": "TM",
               "at": "II-7",
-              "quote": "two possible paths: Router + Lower module; Router + Upper module."
+              "quote": "there are two possible paths"
             }
           ],
           "demands": ["two-stage-adaptive"]
@@ -82,7 +114,7 @@
             {
               "document": "BP",
               "at": "p. 11",
-              "quote": "Recordings are played once."
+              "quote": "Recordings are played once"
             },
             {
               "document": "OV",
@@ -199,7 +231,8 @@
               "quote": "If you choose to cancel your scores, you must cancel all sections."
             }
           ],
-          "demands": ["score-shown-at-end", "cancel-scores-at-end"]
+          "demands": ["score-shown-at-end", "cancel-scores-at-end"],
+          "note": "ETS reinstates cancelled scores for a fee within 60 days (BU p. 11); in a simulation a cancelled result stays cancelled."
         }
       ]
     },
@@ -220,6 +253,17 @@
             }
           ],
           "demands": ["part-scores-shown-to-candidate"]
+        },
+        {
+          "statement": "The candidate downloads the report of their scores.",
+          "cites": [
+            {
+              "document": "US",
+              "at": "scores",
+              "quote": "You can download a PDF copy of your score report from your ETS account."
+            }
+          ],
+          "demands": ["report-downloaded-by-candidate"]
         }
       ]
     }

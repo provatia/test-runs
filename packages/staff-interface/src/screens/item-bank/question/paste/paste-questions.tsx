@@ -30,6 +30,7 @@ import {
   itemBankStrings,
   newTestStrings,
   questionStrings,
+  textEditorStrings,
 } from "../../../../locales/part-strings.ts";
 import { Page, type Parent, UnreadPage } from "../../../../navigation/page.tsx";
 import { ActionLink, Link, useQuery } from "../../../../navigation/routing.tsx";
@@ -42,18 +43,28 @@ import {
   useFirstLanguage,
 } from "../language-field.tsx";
 import { isPoints, pointsOf } from "../answers/asked.ts";
+import { FilesOf, useStoring } from "../files.tsx";
 import { useNamedPassage } from "../named-passage.ts";
 import { directionOf } from "../text/direction.ts";
-import { markedText } from "./clipboard.ts";
+import { pastedFrom } from "./clipboard.ts";
 import {
   type Entered,
   type Found,
-  FoundFields,
   FoundNote,
   foundOf,
+  FoundRow,
+  isUnfinished,
   LeftOutNote,
+  twinsOf,
 } from "./found.tsx";
-import { questionOf } from "./plain-question.ts";
+import {
+  isEssay,
+  PICTURE,
+  type Picture,
+  type Pictures,
+  picturesOf,
+  questionOf,
+} from "./plain-question.ts";
 import { blocksOf, type LeftOut, MAX_BLOCKS } from "./reading.ts";
 
 /** The lines shown of the text. */
@@ -88,10 +99,7 @@ interface Pasted extends Entered {
 }
 
 /** The idempotency key of `question` in the text `batch`. */
-async function keyOf(
-  batch: string,
-  question: Question & { readonly passage?: string },
-): Promise<string> {
+async function keyOf(batch: string, question: Question): Promise<string> {
   const digest = await crypto.subtle.digest(
     "SHA-256",
     new TextEncoder().encode(batch + JSON.stringify(question)),
@@ -105,11 +113,11 @@ async function keyOf(
  * The question `found`, once it is saved, as it is chosen for a section. It
  * has no version yet, so that the section reads it from the item bank.
  */
-function chosenOf({ block, question, points, item = "" }: Found): Chosen {
+function chosenOf({ name, question, points, item = "" }: Found): Chosen {
   const given = question.options.map((option) => Number(option.points ?? 0));
   return {
     id: item,
-    title: block.question.text,
+    title: name,
     version: 0,
     questions: 1,
     points: points === undefined ? Math.max(...given) : pointsOf(points),
@@ -195,9 +203,7 @@ function Saved({
             <Row
               key={each.words}
               title={
-                <Link to={`/item-bank/${each.item ?? ""}`}>
-                  {each.block.question.text}
-                </Link>
+                <Link to={`/item-bank/${each.item ?? ""}`}>{each.name}</Link>
               }
             >
               <FoundNote {...each} />
@@ -214,16 +220,94 @@ function Saved({
   );
 }
 
+/** The greatest number of a picture in `text` or of `pictures`, or 0. */
+function lastNumber(text: string, pictures: Pictures): number {
+  return Math.max(
+    0,
+    ...Array.from(text.matchAll(PICTURE), ([, number]) => Number(number)),
+    ...Object.keys(pictures).map(Number),
+  );
+}
+
+/**
+ * The field of the text, which stores each picture that comes with what is
+ * pasted, and has a mark stand for it.
+ */
+function PastedText({
+  text,
+  language,
+  pictures,
+  isStoring,
+  fault,
+  onChange,
+  onPicture,
+}: {
+  readonly text: string;
+  readonly language: string;
+  readonly pictures: Pictures;
+  readonly isStoring: boolean;
+  /** What the author has to correct in the text. */
+  readonly fault: string | undefined;
+  readonly onChange: (text: string) => void;
+  /** Takes what is known of the picture `number`. */
+  readonly onPicture: (number: number, known: Partial<Picture>) => void;
+}): ReactNode {
+  const { paste: words } = questionStrings.useStrings();
+  const { storing, fileRule } = textEditorStrings.useStrings();
+  const { store, refusal } = useStoring();
+  return (
+    <>
+      <div
+        onPaste={(event) => {
+          const { target: field, clipboardData } = event;
+          const plain = clipboardData.getData("text/plain");
+          const pasted = pastedFrom(
+            clipboardData,
+            words.marks,
+            lastNumber(text + plain, pictures) + 1,
+          );
+          if (pasted.text !== plain && field instanceof HTMLTextAreaElement) {
+            event.preventDefault();
+            // Nothing else inserts a text in a way that the field can undo.
+            // eslint-disable-next-line @typescript-eslint/no-deprecated
+            document.execCommand("insertText", false, pasted.text);
+            for (const { number, file, alt } of pasted.pictures) {
+              onPicture(number, { alt });
+              void store(file, (name) => onPicture(number, { file: name }));
+            }
+          }
+        }}
+      >
+        <TextField
+          label={words.field}
+          lines={LINES}
+          autoComplete="off"
+          lang={language}
+          dir={directionOf(language)}
+          value={text}
+          onChange={onChange}
+          {...(fault === undefined ? {} : { errorMessage: fault })}
+        />
+      </div>
+      {isStoring ? <Notice>{storing}</Notice> : null}
+      <RefusalNotice refusal={refusal} rules={{ "/file": fileRule }} isAlone />
+    </>
+  );
+}
+
 /** The text, and what was read of it. */
 function PasteForm({
   draftKey,
   passage,
+  home,
   onLoss,
   onSaved,
 }: {
   readonly draftKey: string;
   /** The passage that every question is about, if they are about one. */
   readonly passage: string | undefined;
+  /** The root of that passage, where the pictures of its questions lie. */
+  readonly home: string | undefined;
   /** Keeps a question that was saved without something. */
   readonly onLoss: (loss: Loss) => void;
   readonly onSaved: (found: readonly Found[]) => void;
@@ -243,6 +327,7 @@ function PasteForm({
         topic: "",
         points: query.get("points") ?? "1",
         wrongCosts: query.get("wrong_costs") ?? undefined,
+        pictures: {},
         ownPoints: {},
         rights: {},
         saved: {},
@@ -252,6 +337,7 @@ function PasteForm({
   );
   const saving = useOperation();
   const [isSaving, setIsSaving] = useState(false);
+  const [isStoring, setIsStoring] = useState(false);
   /** That a press found something to correct: another object for each. */
   const [fault, setFault] = useState<object>();
   const isChecked = fault !== undefined;
@@ -264,14 +350,27 @@ function PasteForm({
     };
   }, []);
   const { batch, language, text, topic, points, wrongCosts } = pasted;
-  // A long text is read once the browser has time for it.
+  const { root = home, pictures } = pasted;
+  // A long text is read once the browser has time for it, and not again for
+  // each picture while more are on their way.
   const settled = useDeferredValue(text);
-  const blocks = useMemo(() => blocksOf(settled), [settled]);
+  const stored = isStoring ? undefined : pictures;
+  const blocks = useMemo(
+    () =>
+      blocksOf(
+        settled,
+        (number) => stored === undefined || stored[number]?.file !== undefined,
+      ),
+    [settled, stored],
+  );
   const isRead = settled === text;
   const read = blocks.slice(0, MAX_BLOCKS);
   const found = foundOf(read, pasted);
   const unread = read.filter((block) => block.kind === "unread");
   const others = found.filter(({ item }) => item === undefined);
+  const [twins] = others.flatMap(({ number, question }) =>
+    twinsOf(question).map((each) => ({ number, ...each })),
+  );
   const change = (changed: Partial<Pasted>) => {
     setPasted((before) => ({ ...before, ...changed }));
   };
@@ -281,12 +380,8 @@ function PasteForm({
     !isPoints(wrongCosts);
 
   const save = async () => {
-    const answered = others.flatMap((each) => {
-      const { right } = each.question;
-      return right === undefined ? [] : [{ ...each, right }];
-    });
     if (
-      answered.length < others.length ||
+      others.some(isUnfinished) ||
       ![points, ...others.map((each) => each.points ?? points)].every(
         isPoints,
       ) ||
@@ -298,16 +393,20 @@ function PasteForm({
     }
     setIsSaving(true);
     const items = new Map<string, string>();
-    for (const { words: named, block, right, ...each } of answered) {
+    for (const { words: named, name, block, ...each } of others) {
       const question = {
-        ...questionOf(each.question, right, language),
+        ...questionOf(each.question, pictures, language),
         ...(each.points !== undefined && {
           points: pointsOf(each.points),
-          ...(wrongCosts !== undefined && {
-            wrong_costs: pointsOf(wrongCosts.trim() || "0"),
-          }),
+          ...(wrongCosts !== undefined &&
+            !isEssay(each.question) && {
+              wrong_costs: pointsOf(wrongCosts.trim() || "0"),
+            }),
         }),
-        ...(passage !== undefined && { passage }),
+        // One about a passage lies where the passage does.
+        ...(passage !== undefined
+          ? { passage }
+          : picturesOf(each.question).length > 0 && { root }),
       };
       const stored = await saving.send<StoredQuestion>(
         "POST",
@@ -328,8 +427,7 @@ function PasteForm({
       const { id } = stored.value;
       items.set(named, id);
       if (block.leftOut.length > 0) {
-        const { text: lost } = block.question;
-        onLoss({ item: id, language, text: lost, leftOut: block.leftOut });
+        onLoss({ item: id, language, text: name, leftOut: block.leftOut });
       }
       setPasted((before) => ({
         ...before,
@@ -347,35 +445,35 @@ function PasteForm({
 
   return (
     <div ref={form} className="staff-section">
-      <div
-        className="staff-form"
-        inert={isSaving}
-        onPaste={(event) => {
-          const field = event.target;
-          const plain = event.clipboardData.getData("text/plain");
-          const marked = markedText(
-            plain,
-            event.clipboardData.getData("text/html"),
-            words.marks,
-          );
-          if (marked !== plain && field instanceof HTMLTextAreaElement) {
-            event.preventDefault();
-            // Nothing else inserts a text in a way that the field can undo.
-            // eslint-disable-next-line @typescript-eslint/no-deprecated
-            document.execCommand("insertText", false, marked);
-          }
-        }}
-      >
-        <TextField
-          label={words.field}
-          description={words.fromSpreadsheet}
-          lines={LINES}
-          autoComplete="off"
-          lang={language}
-          dir={directionOf(language)}
-          value={text}
-          onChange={(entered) => change({ text: entered })}
-        />
+      <div className="staff-form" inert={isSaving}>
+        <FilesOf
+          root={root}
+          path=""
+          onRoot={(made) => change({ root: made })}
+          onStoring={setIsStoring}
+        >
+          <PastedText
+            text={text}
+            language={language}
+            pictures={pictures}
+            isStoring={isStoring}
+            fault={
+              isChecked && twins !== undefined
+                ? words.twinRule(twins.number, twins.twin, twins.id)
+                : undefined
+            }
+            onChange={(entered) => change({ text: entered })}
+            onPicture={(number, known) => {
+              setPasted(({ pictures: before, ...others }) => ({
+                ...others,
+                pictures: {
+                  ...before,
+                  [number]: { alt: null, ...before[number], ...known },
+                },
+              }));
+            }}
+          />
+        </FilesOf>
         <div className="staff-question-points">
           <div className="staff-question-worth">
             <TextField
@@ -426,48 +524,33 @@ function PasteForm({
         <section className="staff-section">
           <h2>{words.exampleTitle}</h2>
           <p className="staff-question-written">{words.example}</p>
+          <p>{words.fromSpreadsheet}</p>
           <p>{words.exampleOfExplanation}</p>
+          <p>{words.exampleOfKeys}</p>
           <p>{words.exampleOfPoints}</p>
+          <p>{words.exampleOfEssay}</p>
         </section>
       ) : null}
       {found.length === 0 ? null : (
         <section className="staff-section" inert={isSaving}>
           <h2>{words.found(found.length)}</h2>
-          <ul className="provatia-rows">
-            {found.map((each) => {
-              const { question } = each.block;
-              return (
-                <Row
-                  key={each.words}
-                  title={
-                    <span lang={language} dir={directionOf(language)}>
-                      {question.text}
-                    </span>
-                  }
-                  actions={
-                    each.item === undefined ? (
-                      <FoundFields
-                        found={each}
-                        entered={pasted}
-                        isChecked={isChecked}
-                        onChange={change}
-                      />
-                    ) : undefined
-                  }
-                >
-                  <FoundNote {...each} />
-                  {question.explanation === undefined ? null : (
-                    <p className="staff-question-written">
-                      {`${editor.explanation}: `}
-                      <span lang={language} dir={directionOf(language)}>
-                        {question.explanation}
-                      </span>
-                    </p>
-                  )}
-                </Row>
-              );
-            })}
-          </ul>
+          <p>
+            {words.asSeen}
+            {others.length === found.length ? ` ${words.kept}` : null}
+          </p>
+          <div>
+            {found.map((each, index) => (
+              <FoundRow
+                key={index}
+                found={each}
+                isFirst={index === 0}
+                language={language}
+                entered={pasted}
+                fault={fault}
+                onChange={change}
+              />
+            ))}
+          </div>
         </section>
       )}
       {unread.length === 0 ? null : (
@@ -487,15 +570,10 @@ function PasteForm({
       <RefusalNotice refusal={saving.refusal} />
       {isSaving ? <Notice>{editor.saving}</Notice> : null}
       {found.length === 0 ? null : (
-        <div className="staff-actions staff-question-end">
-          <p role="status">
-            {others.length === found.length
-              ? words.kept
-              : words.keptOf(found.length - others.length, found.length)}
-          </p>
+        <div className="staff-actions">
           <Button
             variant="primary"
-            isDisabled={!isRead}
+            isDisabled={!isRead || isStoring}
             onPress={async () => {
               if (!isSaving) {
                 await save();
@@ -506,6 +584,11 @@ function PasteForm({
               ? words.save(found.length)
               : words.saveOthers(others.length)}
           </Button>
+          <p role="status">
+            {others.length === found.length
+              ? null
+              : words.keptOf(found.length - others.length, found.length)}
+          </p>
         </div>
       )}
     </div>
@@ -576,6 +659,7 @@ export function PasteQuestions(): ReactNode {
           <PasteForm
             draftKey={draftKey}
             passage={passage}
+            home={about?.root}
             onLoss={(loss) => {
               const others = lossesIn(drafts).filter(
                 ({ item }) => item !== loss.item,

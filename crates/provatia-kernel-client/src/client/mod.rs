@@ -58,9 +58,9 @@ pub use self::events::{
 };
 use self::repeats::Repeats;
 pub use self::results::{
-    AttemptResult, ItemProcessing, ItemScores, LeftOut, LeftOutReason, OutcomeScore,
-    PresentedStimulus, QtiValue, RecordedItem, ResultItem, ResultQuery, ResultStatus,
-    RevisionReason, ScoredItem, SupplyScores,
+    AttemptResult, ItemProcessing, LeftOut, LeftOutReason, OutcomeScore, PresentedStimulus,
+    QtiValue, RecordedItem, ResultItem, ResultQuery, ResultStatus, RevisionReason, ScoredItem,
+    SupplyScores,
 };
 use crate::connection::{ApiCredential, KernelUrl};
 use crate::error::{Problem, RequestError};
@@ -78,9 +78,8 @@ const MAX_BODY_BYTES: usize = 1024 * 1024;
 const MAX_ATTEMPT_PAGE_BYTES: usize = 8 * 1024 * 1024;
 
 /// Maximum answer the client reads as it arrives and passes over in part, in
-/// bytes, chosen: more than an item of the 100 MB a file of a package may
-/// have, which JSON writes in at most twice its bytes, with its stimuli and
-/// the 4 MiB of responses the kernel records, so that a kernel answering
+/// bytes, chosen: more than twice a page of 100 results, each with the 4 MiB
+/// of responses the kernel records at most, so that a kernel answering
 /// without end is stopped by more than the time of a request.
 const MAX_PASSED_OVER_BYTES: usize = 1024 * 1024 * 1024;
 

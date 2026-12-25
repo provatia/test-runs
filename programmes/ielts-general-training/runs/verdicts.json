@@ -19,6 +19,10 @@
     "verdict": "met",
     "runs": ["browser: highlight and note"]
   },
+  "identity-check-before-start": {
+    "verdict": "met",
+    "runs": ["browser: refused at the check"]
+  },
   "item-exposure-limit": {
     "verdict": "met",
     "runs": ["browser: no question in common"]
@@ -61,7 +65,7 @@
   },
   "results-released-later": {
     "verdict": "met",
-    "runs": ["browser: result after release"]
+    "runs": ["browser: result comes later", "browser: result after release"]
   },
   "scaled-score-from-a-table": {
     "verdict": "met",

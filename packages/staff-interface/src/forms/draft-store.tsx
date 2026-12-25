@@ -73,7 +73,7 @@ const KEPT = "provatia-draft";
  * changes with what a draft holds, so that a release reads none of another.
  */
 function placeOf(owner: string): string {
-  return `${KEPT} 5 ${owner} `;
+  return `${KEPT} 6 ${owner} `;
 }
 
 /** Deletes every draft the browser keeps, but for those at `place`. */

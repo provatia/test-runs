@@ -13,7 +13,6 @@ import {
 import {
   answer,
   endControl,
-  estimate,
   expectPlace,
   newPage,
   open,
@@ -159,7 +158,7 @@ test("a candidate of SKB CPNS enters, meets its 100 questions in an order of the
     releasedAtOpening: 1,
     columns: [
       ["Total", 500],
-      [estimate("Nilai akhir"), 100],
+      ["Nilai akhir", 100],
     ],
     rows: [
       ["500", "92"],
@@ -169,9 +168,7 @@ test("a candidate of SKB CPNS enters, meets its 100 questions in an order of the
   });
   await expectResult(ani, codeOf(ANI), "500 of 500");
   await runs.run("final score read", async () => {
-    await expect(ani.locator(".values dt")).toHaveText([
-      estimate("Nilai akhir"),
-    ]);
+    await expect(ani.locator(".values dt")).toHaveText(["Nilai akhir"]);
     await expect(ani.locator(".values dd")).toHaveText([/^92\s+of 100$/]);
   });
   await reportRuns(

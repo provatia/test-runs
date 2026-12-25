@@ -53,6 +53,17 @@ A result SHALL name the test outcomes whose value rests on a score still awaited
 - **WHEN** an attempt is completed of a test whose `PU_STD` and `PK_STD` are scored outside the kernel and whose `TOTAL` is their sum
 - **THEN** the result names the three as not settled, and none once both scores are accepted
 
+### Requirement: Scores an item awaits
+A result SHALL name, of each item, the outcomes declared externally scored that await their score, so that a client tells an essay nobody has marked from one that was given 0.
+
+#### Scenario: Essay not yet marked
+- **WHEN** an attempt of an essay and a choice question is completed
+- **THEN** the result names `SCORE` as awaited by the essay, and nothing as awaited by the choice question
+
+#### Scenario: Essay given 0
+- **WHEN** a scorer gives that essay the score 0
+- **THEN** the current revision names nothing as awaited by the essay, and the first still names `SCORE`
+
 ### Requirement: Processing that stopped
 Where the template or response processing of an item presented, or the test's outcome processing, stopped at the bound on its work (`specs/qti/item-processing` "Stopped processing is said"), the result SHALL name which of the item's processing stopped, or say that the test's did, since its outcomes are then no score of the responses. Rescoring the delivery with a version of the item whose processing ends SHALL score it.
 

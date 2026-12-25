@@ -37,7 +37,7 @@
   },
   "free-movement-within-a-part": {
     "verdict": "met",
-    "runs": ["scores.json", "browser: any question in any order"]
+    "runs": ["browser: any question in any order"]
   },
   "identity-check-before-start": {
     "verdict": "met",

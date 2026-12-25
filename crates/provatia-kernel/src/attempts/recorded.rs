@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use provatia_qti::binding::to_json;
 use provatia_qti::{AssessmentItem, BaseType, Cardinality, Identifier, Single, VariableValue};
-use provatia_qti_runtime::ItemSession;
+use provatia_qti_runtime::{ItemContent, ItemSession};
 use serde_json::Value;
 
 /// The responses recorded in `session` of `item`, by response identifier,
@@ -55,6 +55,16 @@ pub(super) fn declared_outcomes(
             .iter()
             .map(|declaration| (&declaration.identifier, declaration.cardinality)),
     )
+}
+
+/// The outcomes `content` declares externally scored that await their score in
+/// `session`, in the order declared.
+pub(super) fn awaiting_scores(content: &ItemContent, session: &ItemSession) -> Vec<Identifier> {
+    session
+        .awaiting_external_scores(content)
+        .into_iter()
+        .map(|(outcome, _)| outcome.clone())
+        .collect()
 }
 
 /// The template variables of `session` of `item`, by identifier, each in

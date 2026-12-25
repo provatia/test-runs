@@ -11,8 +11,7 @@ use super::scores::{
 use super::{SCHEMA, document, item_identifier, versions};
 use crate::Result;
 use crate::format_sheet::{
-    CandidateScore, FormatSheet, Navigation, NavigationMode, Part, QuestionKind, Seconds, Section,
-    Weights,
+    CandidateScore, FormatSheet, Part, QuestionKind, Seconds, Section, Weights,
 };
 use crate::layout::Item;
 
@@ -234,11 +233,10 @@ fn read_by_candidates<'s>(
 /// its router's points lead to it if it is `routed`, with its least time and
 /// its time limit, and its sections, each with its own where the sheet gives one.
 fn test_part(part: &Part, routed: Option<Routed<'_>>) -> Result<Vec<String>> {
-    let navigation = match part.navigation {
-        Some(Navigation {
-            mode: NavigationMode::Linear,
-        }) => "linear",
-        None => "nonlinear",
+    let navigation = if part.is_linear() {
+        "linear"
+    } else {
+        "nonlinear"
     };
     let mut lines = vec![format!(
         r#"  <qti-test-part identifier="{}" title="{}" navigation-mode="{navigation}" submission-mode="simultaneous">"#,
@@ -421,7 +419,8 @@ impl Routed<'_> {
 /// routers of one part that differ in their least points or in whether it
 /// is their upper part.
 fn routed<'a>(sheet: &'a FormatSheet, part: &Part) -> Result<Option<Routed<'a>>> {
-    let mut ways = routers_to(sheet, &part.identifier)
+    let mut ways = sheet
+        .routers_to(&part.identifier)
         .into_iter()
         .filter_map(|router| {
             let routing = router.routing.as_ref()?;
@@ -442,7 +441,7 @@ fn routed<'a>(sheet: &'a FormatSheet, part: &Part) -> Result<Option<Routed<'a>>>
     let mut chain: Vec<&Part> = Vec::new();
     let mut named = vec![part.identifier.as_str()];
     while let Some(identifier) = named.pop() {
-        for router in routers_to(sheet, identifier) {
+        for router in sheet.routers_to(identifier) {
             if !chain
                 .iter()
                 .any(|known| known.identifier == router.identifier)
@@ -467,19 +466,6 @@ fn routed<'a>(sheet: &'a FormatSheet, part: &Part) -> Result<Option<Routed<'a>>>
         at_least,
         upper,
     }))
-}
-
-/// The router parts of `sheet` that route to the part `part`.
-fn routers_to<'a>(sheet: &'a FormatSheet, part: &str) -> Vec<&'a Part> {
-    sheet
-        .parts
-        .iter()
-        .filter(|router| {
-            router.routing.as_ref().is_some_and(|routing| {
-                routing.upper == part || routing.lower.as_deref() == Some(part)
-            })
-        })
-        .collect()
 }
 
 #[cfg(test)]

@@ -19,6 +19,10 @@
     "verdict": "met",
     "runs": ["browser: no question before start"]
   },
+  "correct-answer-of-each-question": {
+    "verdict": "met",
+    "runs": ["browser: correct answer of each question"]
+  },
   "end-only-when-all-answered": {
     "verdict": "met",
     "runs": ["browser: end waits for every answer"]
@@ -26,10 +30,6 @@
   "examination-report": {
     "verdict": "met",
     "runs": ["browser: report of the examination"]
-  },
-  "correct-answer-of-each-question": {
-    "verdict": "met",
-    "runs": ["browser: correct answer of each question"]
   },
   "explanation-of-each-question": {
     "verdict": "met",
@@ -61,7 +61,7 @@
   },
   "overall-from-part-scores": {
     "verdict": "met",
-    "runs": ["scores.json", "threshold-met.json"]
+    "runs": ["scores.json"]
   },
   "part-score": {
     "verdict": "met",
@@ -129,7 +129,12 @@
   },
   "threshold-per-part": {
     "verdict": "met",
-    "runs": ["threshold-met.json", "threshold-missed.json"]
+    "runs": [
+      "threshold-met.json",
+      "threshold-missed-twk.json",
+      "threshold-missed-tiu.json",
+      "threshold-missed-tkp.json"
+    ]
   },
   "time-limit-of-a-part": {
     "verdict": "met",

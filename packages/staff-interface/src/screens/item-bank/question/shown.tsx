@@ -15,6 +15,9 @@ import { XHTML } from "./words.ts";
 /** The namespace of the documents of QTI 3. */
 const QTI = "http://www.imsglobal.org/xsd/imsqtiasi_v3p0";
 
+/** The response of a text that asks one. */
+export const RESPONSE = "RESPONSE";
+
 /** Where a document lies. */
 type Place = Pick<StoredQuestion, "root" | "path">;
 
@@ -86,14 +89,17 @@ function withoutEssays(document: Document): void {
 }
 
 /** The text `markup` of a document at `place`, as candidates read it. */
-function TextShown({
+export function TextShown({
   markup,
   language,
   place,
+  right,
 }: {
   readonly markup: string;
   readonly language: string;
   readonly place: Place;
+  /** The right one of the options it asks to choose from, if one is known. */
+  readonly right?: string | undefined;
 }): ReactNode {
   const { root, path } = place;
   const answered = useMemo<Answered>(() => {
@@ -106,9 +112,12 @@ function TextShown({
       kernel_url: window.location.origin,
       markup: withFiles(document, { root, path }),
       stimuli: [],
-      responses: {},
+      responses:
+        right === undefined
+          ? {}
+          : { [RESPONSE]: { base: { identifier: right } } },
     };
-  }, [markup, language, root, path]);
+  }, [markup, language, root, path, right]);
   return <ItemShown answered={answered} />;
 }
 

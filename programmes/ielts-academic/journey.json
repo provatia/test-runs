@@ -4,7 +4,7 @@
       "screen": "Test day",
       "statements": [
         {
-          "statement": "Test takers bring the identification they registered with, and take a photo, which is checked by biometric technology.",
+          "statement": "Test takers bring the identification they registered with, which the staff check, and take a photo, which biometric technology checks.",
           "cites": [
             {
               "document": "SEC",
@@ -14,10 +14,19 @@
             {
               "document": "SEC",
               "at": "Identity verification and test-day security",
+              "quote": "Trained staff and secure systems carefully check their ID to confirm each test taker’s identity matches their registration details."
+            },
+            {
+              "document": "SEC",
+              "at": "Identity verification and test-day security",
               "quote": "Test takers are required to take a photo, which is checked using biometric technology to help detect impostors"
             }
           ],
-          "demands": ["biometric-identity", "candidate-photo-at-check-in"]
+          "demands": [
+            "identity-check-before-start",
+            "biometric-identity",
+            "candidate-photo-at-check-in"
+          ]
         },
         {
           "statement": "Large item banks keep any two test takers from seeing the same questions.",

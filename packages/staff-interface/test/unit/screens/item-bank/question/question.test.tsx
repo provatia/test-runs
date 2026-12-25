@@ -204,8 +204,10 @@ test("what a paste brings that XML does not hold is no part of a question", () =
       { id: "B", text: "No" },
       { id: "C", text: "\u0002" },
     ],
-  };
-  expect(questionOf(plain, "A", "en")).toMatchObject({
+    labels: "capital_letters",
+    right: "A",
+  } as const;
+  expect(questionOf(plain, {}, "en")).toMatchObject({
     text: "<p>Is a[b[1]]&gt;2?</p>",
     options: [
       { id: "A", text: "Yes" },

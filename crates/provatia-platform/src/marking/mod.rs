@@ -18,7 +18,9 @@ use std::num::TryFromIntError;
 use std::time::Duration;
 
 use provatia_api::PageRequest;
-use provatia_kernel_client::AttemptId;
+use provatia_kernel_client::{AttemptId, Client, DeliveryId, RequestError, ScoredItem};
+use reqwest::StatusCode;
+use serde::de::Error;
 use serde_json::{Value, json};
 use sqlx::postgres::PgRow;
 use sqlx::{FromRow, PgConnection, Row};
@@ -239,6 +241,27 @@ pub(crate) async fn load(
     .bind(response)
     .fetch_optional(transaction)
     .await
+}
+
+/// The item of `response` as its result holds it now in the kernel, and the
+/// delivery of its attempt.
+///
+/// # Errors
+///
+/// Returns the failure of the request; a result without the item, which no
+/// revision of it takes away, is malformed.
+pub(crate) async fn scored_item(
+    client: &Client,
+    response: &HeldResponse,
+) -> Result<(DeliveryId, ScoredItem), RequestError> {
+    let result = client.get_result_scores(&response.attempt).await?;
+    let key = &response.key;
+    let item = result.items.into_iter().find(|item| item.key == *key);
+    let item = item.ok_or_else(|| RequestError::MalformedBody {
+        status: StatusCode::OK,
+        error: Error::custom(format!("the result holds no item {key}")),
+    })?;
+    Ok((result.delivery, item))
 }
 
 /// The response `response`, of the organisation `transaction` acts for,

@@ -525,11 +525,17 @@
       "unevaluatedProperties": false
     },
     "conversion": {
-      "description": "The table that converts points into a score on the scale: each row the least points and the score they give, the least points falling from row to row to 0.",
+      "description": "How points convert into a score on the scale.",
       "$ref": "#/$defs/value",
-      "required": ["table"],
+      "oneOf": [{ "required": ["table"] }, { "required": ["roundTo"] }],
       "properties": {
+        "roundTo": {
+          "description": "The step of the scores of a straight line, from the least of the scale for no points to the greatest for all.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
         "table": {
+          "description": "Each row the least points and the score they give, the least points falling from row to row to 0.",
           "type": "array",
           "minItems": 1,
           "items": {

@@ -14,7 +14,7 @@
     },
     "IG": {
       "title": "PTE Academic Score Guide, Institution, July 2025",
-      "address": "https://www.pearsonpte.com/ctf-assets/yqwtwibiobs4/19aKOZDjxMpr7zABpqoWO5/5779a42c6ea4cd89f931a31259d2abb0/Score_Guide__Institution__-_PTE_Academic_-_July_2025__web_.pdf",
+      "address": "https://www.pearsonpte.com/content/dam/ELL/pte/pearsonpte/pdfs/Score-Guide-Institution-PTE-Academic-July-2025-web.pdf",
       "read": "2026-12-25"
     },
     "HB": {
@@ -154,31 +154,19 @@
             "document": "SG",
             "at": "p. 6",
             "quote": "The overall score ranges between 10–90 points."
+          },
+          {
+            "document": "SG",
+            "at": "p. 12",
+            "quote": "31-38"
           }
         ],
-        "demands": []
+        "demands": [],
+        "note": "The bands of p. 12, such as 31 to 38, show that the scores are whole numbers."
       },
       "conversion": {
-        "table": [
-          [569, 90],
-          [534, 85],
-          [498, 80],
-          [463, 75],
-          [427, 70],
-          [392, 65],
-          [356, 60],
-          [321, 55],
-          [285, 50],
-          [249, 45],
-          [214, 40],
-          [178, 35],
-          [143, 30],
-          [107, 25],
-          [72, 20],
-          [36, 15],
-          [0, 10]
-        ],
-        "placeholder": "Pearson publishes neither the weight of a question nor a conversion of points to the scale; the reference simulation counts every point alike and converts them linearly, none to 10 and all to 90, each to the step of 5 at or below it.",
+        "roundTo": 1,
+        "placeholder": "Pearson publishes neither the weight of a question nor a conversion of points to the scale; the reference simulation counts every point alike and draws a straight line, from 10 for none to 90 for all, each rounded to the nearest whole number, the half up.",
         "demands": ["scaled-score-from-a-table"]
       }
     },
@@ -225,29 +213,7 @@
         ],
         "demands": ["part-scores-shown-to-candidate"]
       },
-      "conversion": {
-        "table": [
-          [264, 90],
-          [248, 85],
-          [231, 80],
-          [215, 75],
-          [198, 70],
-          [182, 65],
-          [165, 60],
-          [149, 55],
-          [132, 50],
-          [116, 45],
-          [99, 40],
-          [83, 35],
-          [66, 30],
-          [50, 25],
-          [33, 20],
-          [17, 15],
-          [0, 10]
-        ],
-        "placeholder": "Pearson publishes neither the weight of a question nor a conversion of points to the scale; the reference simulation counts every point alike and converts them linearly, none to 10 and all to 90, each to the step of 5 at or below it.",
-        "demands": ["scaled-score-from-a-table"]
-      }
+      "conversion": { "$ref": "#/scores/0/conversion" }
     },
     {
       "identifier": "READING",
@@ -275,41 +241,8 @@
         }
       ],
       "demands": ["part-score", "question-counts-for-two-skills"],
-      "scale": {
-        "minimum": 10,
-        "maximum": 90,
-        "cites": [
-          {
-            "document": "SG",
-            "at": "p. 6",
-            "quote": "The communicative skills are Listening, Reading, Speaking, and Writing and their score range is 10–90 points."
-          }
-        ],
-        "demands": ["part-scores-shown-to-candidate"]
-      },
-      "conversion": {
-        "table": [
-          [89, 90],
-          [84, 85],
-          [78, 80],
-          [73, 75],
-          [67, 70],
-          [62, 65],
-          [56, 60],
-          [51, 55],
-          [45, 50],
-          [39, 45],
-          [34, 40],
-          [28, 35],
-          [23, 30],
-          [17, 25],
-          [12, 20],
-          [6, 15],
-          [0, 10]
-        ],
-        "placeholder": "Pearson publishes neither the weight of a question nor a conversion of points to the scale; the reference simulation counts every point alike and converts them linearly, none to 10 and all to 90, each to the step of 5 at or below it.",
-        "demands": ["scaled-score-from-a-table"]
-      }
+      "scale": { "$ref": "#/scores/1/scale" },
+      "conversion": { "$ref": "#/scores/0/conversion" }
     },
     {
       "identifier": "SPEAKING",
@@ -335,41 +268,8 @@
         }
       ],
       "demands": ["part-score", "question-counts-for-two-skills"],
-      "scale": {
-        "minimum": 10,
-        "maximum": 90,
-        "cites": [
-          {
-            "document": "SG",
-            "at": "p. 6",
-            "quote": "The communicative skills are Listening, Reading, Speaking, and Writing and their score range is 10–90 points."
-          }
-        ],
-        "demands": ["part-scores-shown-to-candidate"]
-      },
-      "conversion": {
-        "table": [
-          [396, 90],
-          [372, 85],
-          [347, 80],
-          [322, 75],
-          [297, 70],
-          [273, 65],
-          [248, 60],
-          [223, 55],
-          [198, 50],
-          [174, 45],
-          [149, 40],
-          [124, 35],
-          [99, 30],
-          [75, 25],
-          [50, 20],
-          [25, 15],
-          [0, 10]
-        ],
-        "placeholder": "Pearson publishes neither the weight of a question nor a conversion of points to the scale; the reference simulation counts every point alike and converts them linearly, none to 10 and all to 90, each to the step of 5 at or below it.",
-        "demands": ["scaled-score-from-a-table"]
-      }
+      "scale": { "$ref": "#/scores/1/scale" },
+      "conversion": { "$ref": "#/scores/0/conversion" }
     },
     {
       "identifier": "WRITING",
@@ -388,41 +288,9 @@
         }
       ],
       "demands": ["part-score", "question-counts-for-two-skills"],
-      "scale": {
-        "minimum": 10,
-        "maximum": 90,
-        "cites": [
-          {
-            "document": "SG",
-            "at": "p. 6",
-            "quote": "The communicative skills are Listening, Reading, Speaking, and Writing and their score range is 10–90 points."
-          }
-        ],
-        "demands": ["part-scores-shown-to-candidate"]
-      },
-      "conversion": {
-        "table": [
-          [80, 90],
-          [75, 85],
-          [70, 80],
-          [65, 75],
-          [60, 70],
-          [55, 65],
-          [50, 60],
-          [45, 55],
-          [40, 50],
-          [35, 45],
-          [30, 40],
-          [25, 35],
-          [20, 30],
-          [15, 25],
-          [10, 20],
-          [5, 15],
-          [0, 10]
-        ],
-        "placeholder": "Pearson publishes neither the weight of a question nor a conversion of points to the scale; the reference simulation counts every point alike and converts them linearly, none to 10 and all to 90, each to the step of 5 at or below it.",
-        "demands": ["scaled-score-from-a-table"]
-      }
+      "note": "FR says that \"Reading and Writing: Fill in the blanks\" also assesses writing, and FL that the blanks typed in affect the scores of Listening and Writing. SG pp. 40 and 44 counts the first for Reading alone and the second for Listening alone, as here.",
+      "scale": { "$ref": "#/scores/1/scale" },
+      "conversion": { "$ref": "#/scores/0/conversion" }
     }
   ],
   "reported": [
@@ -559,7 +427,7 @@
               {
                 "document": "FS",
                 "at": "Personal Introduction",
-                "quote": "This question does not contribute to your score."
+                "quote": "This question does not contribute to your score"
               }
             ],
             "demands": ["unscored-items"]
@@ -592,17 +460,7 @@
         "demands": ["time-limit-of-a-part"],
         "note": "The longest that Pearson states for the part. The longest of the three parts make 2 hours 33 minutes, and \"No test taker will get the maximum or minimum times indicated\" (SG p. 15): with the longest of this part, and the shortest of the others, the test takes the 2 hours 18 minutes of IG. A recording that runs when the time of the part is over is lost."
       },
-      "navigation": {
-        "mode": "linear",
-        "cites": [
-          {
-            "document": "HB",
-            "at": "p. 12",
-            "quote": "You cannot go back to previous questions to amend your answers."
-          }
-        ],
-        "demands": ["no-return-to-previous-question", "no-return-to-ended-part"]
-      },
+      "navigation": { "$ref": "#/parts/0/navigation" },
       "sections": [
         {
           "identifier": "READ_ALOUD",
@@ -612,11 +470,11 @@
             "cites": [
               {
                 "document": "SG",
-                "at": "p. 15"
+                "at": "p. 15",
+                "quote": "6-7"
               }
             ],
-            "demands": [],
-            "note": "Pearson sets 6 to 7; the reference simulation has the fewest."
+            "demands": []
           },
           "questionKinds": [
             {
@@ -670,7 +528,9 @@
           },
           "maximum": {
             "points": 90,
-            "placeholder": "Pearson gives Pronunciation and Oral Fluency 0 to 5 (SG pp. 15 and 16), and says of Content only that its maximum \"depends on the length of the question prompt\" (SG p. 15); the reference simulation gives it 5 too.",
+            "placeholder": {
+              "$ref": "#/parts/1/sections/0/scoring/placeholder"
+            },
             "demands": [],
             "note": "6 questions of 5, 5, and 5 points."
           }
@@ -683,11 +543,11 @@
             "cites": [
               {
                 "document": "SG",
-                "at": "p. 16"
+                "at": "p. 16",
+                "quote": "10-12"
               }
             ],
-            "demands": [],
-            "note": "Pearson sets 10 to 12; the reference simulation has the fewest."
+            "demands": []
           },
           "questionKinds": [
             {
@@ -699,7 +559,7 @@
                 {
                   "document": "FS",
                   "at": "Repeat Sentence",
-                  "quote": "Speak into the microphone immediately (there is a short tone)."
+                  "quote": "Speak into the microphone immediately (there is a short tone)"
                 },
                 {
                   "document": "FS",
@@ -769,11 +629,11 @@
             "cites": [
               {
                 "document": "SG",
-                "at": "p. 18"
+                "at": "p. 18",
+                "quote": "5-6"
               }
             ],
-            "demands": [],
-            "note": "Pearson sets 5 to 6; the reference simulation has the fewest."
+            "demands": []
           },
           "questionKinds": [
             {
@@ -849,11 +709,11 @@
             "cites": [
               {
                 "document": "SG",
-                "at": "p. 21"
+                "at": "p. 21",
+                "quote": "2-3"
               }
             ],
-            "demands": [],
-            "note": "Pearson sets 2 to 3; the reference simulation has the fewest."
+            "demands": []
           },
           "questionKinds": [
             {
@@ -889,21 +749,7 @@
             }
           ],
           "scoring": {
-            "traits": [
-              {
-                "outcome": "CONTENT",
-                "maximum": 6,
-                "decisive": true
-              },
-              {
-                "outcome": "PRONUNCIATION",
-                "maximum": 5
-              },
-              {
-                "outcome": "ORAL_FLUENCY",
-                "maximum": 5
-              }
-            ],
+            "traits": { "$ref": "#/parts/1/sections/2/scoring/traits" },
             "cites": [
               {
                 "document": "SG",
@@ -942,11 +788,11 @@
             "cites": [
               {
                 "document": "SG",
-                "at": "p. 24"
+                "at": "p. 24",
+                "quote": "5-6"
               }
             ],
-            "demands": [],
-            "note": "Pearson sets 5 to 6; the reference simulation has the fewest."
+            "demands": []
           },
           "questionKinds": [
             {
@@ -1003,11 +849,11 @@
             "cites": [
               {
                 "document": "SG",
-                "at": "p. 25"
+                "at": "p. 25",
+                "quote": "2-3"
               }
             ],
-            "demands": [],
-            "note": "Pearson sets 2 to 3; the reference simulation has the fewest."
+            "demands": []
           },
           "questionKinds": [
             {
@@ -1036,21 +882,7 @@
             }
           ],
           "scoring": {
-            "traits": [
-              {
-                "outcome": "CONTENT",
-                "maximum": 6,
-                "decisive": true
-              },
-              {
-                "outcome": "PRONUNCIATION",
-                "maximum": 5
-              },
-              {
-                "outcome": "ORAL_FLUENCY",
-                "maximum": 5
-              }
-            ],
+            "traits": { "$ref": "#/parts/1/sections/2/scoring/traits" },
             "cites": [
               {
                 "document": "SG",
@@ -1089,11 +921,11 @@
             "cites": [
               {
                 "document": "SG",
-                "at": "p. 29"
+                "at": "p. 29",
+                "quote": "2-3"
               }
             ],
-            "demands": [],
-            "note": "Pearson sets 2 to 3; the reference simulation has the fewest."
+            "demands": []
           },
           "questionKinds": [
             {
@@ -1111,7 +943,7 @@
                 {
                   "document": "FS",
                   "at": "Respond to a Situation",
-                  "quote": "You will have 10 seconds to think about your response."
+                  "quote": "You will have 10 seconds to think about your response"
                 },
                 {
                   "document": "UP",
@@ -1128,21 +960,7 @@
             }
           ],
           "scoring": {
-            "traits": [
-              {
-                "outcome": "CONTENT",
-                "maximum": 6,
-                "decisive": true
-              },
-              {
-                "outcome": "PRONUNCIATION",
-                "maximum": 5
-              },
-              {
-                "outcome": "ORAL_FLUENCY",
-                "maximum": 5
-              }
-            ],
+            "traits": { "$ref": "#/parts/1/sections/2/scoring/traits" },
             "cites": [
               {
                 "document": "SG",
@@ -1422,17 +1240,7 @@
         "demands": ["time-limit-of-a-part", "remaining-time-shown"],
         "note": "The shortest that Pearson states for the part, whose questions are the fewest it sets."
       },
-      "navigation": {
-        "mode": "linear",
-        "cites": [
-          {
-            "document": "HB",
-            "at": "p. 12",
-            "quote": "You cannot go back to previous questions to amend your answers."
-          }
-        ],
-        "demands": ["no-return-to-previous-question", "no-return-to-ended-part"]
-      },
+      "navigation": { "$ref": "#/parts/0/navigation" },
       "sections": [
         {
           "identifier": "DROPDOWN",
@@ -1442,11 +1250,11 @@
             "cites": [
               {
                 "document": "SG",
-                "at": "p. 40"
+                "at": "p. 40",
+                "quote": "5-6"
               }
             ],
-            "demands": [],
-            "note": "Pearson sets 5 to 6; the reference simulation has the fewest."
+            "demands": []
           },
           "questionKinds": [
             {
@@ -1490,11 +1298,11 @@
             "cites": [
               {
                 "document": "SG",
-                "at": "p. 40"
+                "at": "p. 40",
+                "quote": "2-3"
               }
             ],
-            "demands": [],
-            "note": "Pearson sets 2 to 3; the reference simulation has the fewest."
+            "demands": []
           },
           "questionKinds": [
             {
@@ -1554,11 +1362,11 @@
             "cites": [
               {
                 "document": "SG",
-                "at": "p. 40"
+                "at": "p. 40",
+                "quote": "2-3"
               }
             ],
-            "demands": [],
-            "note": "Pearson sets 2 to 3; the reference simulation has the fewest."
+            "demands": []
           },
           "questionKinds": [
             {
@@ -1602,11 +1410,11 @@
             "cites": [
               {
                 "document": "SG",
-                "at": "p. 40"
+                "at": "p. 40",
+                "quote": "4-5"
               }
             ],
-            "demands": [],
-            "note": "Pearson sets 4 to 5; the reference simulation has the fewest."
+            "demands": []
           },
           "questionKinds": [
             {
@@ -1628,19 +1436,7 @@
               "note": "RT p. 12 pictures 8 words. The number of blanks is not published; the reference simulation's text has 5."
             }
           ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "cites": [
-              {
-                "document": "SG",
-                "at": "p. 40",
-                "quote": "1 Each correctly completed blank"
-              }
-            ],
-            "demands": ["points-for-each-right-part"]
-          }
+          "scoring": { "$ref": "#/parts/2/sections/0/scoring" }
         },
         {
           "identifier": "READING_ONE",
@@ -1650,11 +1446,11 @@
             "cites": [
               {
                 "document": "SG",
-                "at": "p. 40"
+                "at": "p. 40",
+                "quote": "2-3"
               }
             ],
-            "demands": [],
-            "note": "Pearson sets 2 to 3; the reference simulation has the fewest."
+            "demands": []
           },
           "questionKinds": [
             {
@@ -1727,17 +1523,7 @@
         "demands": ["time-limit-of-a-part"],
         "note": "The shortest that Pearson states for the part, whose questions are the fewest it sets."
       },
-      "navigation": {
-        "mode": "linear",
-        "cites": [
-          {
-            "document": "HB",
-            "at": "p. 12",
-            "quote": "You cannot go back to previous questions to amend your answers."
-          }
-        ],
-        "demands": ["no-return-to-previous-question", "no-return-to-ended-part"]
-      },
+      "navigation": { "$ref": "#/parts/0/navigation" },
       "sections": [
         {
           "identifier": "SUMMARIZE_SPOKEN",
@@ -1852,11 +1638,11 @@
             "cites": [
               {
                 "document": "SG",
-                "at": "p. 44"
+                "at": "p. 44",
+                "quote": "2-3"
               }
             ],
-            "demands": [],
-            "note": "Pearson sets 2 to 3; the reference simulation has the fewest."
+            "demands": []
           },
           "questionKinds": [
             {
@@ -1906,11 +1692,11 @@
             "cites": [
               {
                 "document": "SG",
-                "at": "p. 44"
+                "at": "p. 44",
+                "quote": "2-3"
               }
             ],
-            "demands": [],
-            "note": "Pearson sets 2 to 3; the reference simulation has the fewest."
+            "demands": []
           },
           "questionKinds": [
             {
@@ -1935,7 +1721,7 @@
                 "recording-plays-once-by-itself",
                 "reading-time-before-recording"
               ],
-              "note": "LT pp. 14 and 15 picture texts of 4 to 6 blanks; the reference simulation's has 5."
+              "note": "LT p. 14 pictures a text of 4 blanks, and p. 15 one of 7; the reference simulation's has 5."
             }
           ],
           "scoring": {
@@ -1960,11 +1746,11 @@
             "cites": [
               {
                 "document": "SG",
-                "at": "p. 44"
+                "at": "p. 44",
+                "quote": "2-3"
               }
             ],
-            "demands": [],
-            "note": "Pearson sets 2 to 3; the reference simulation has the fewest."
+            "demands": []
           },
           "questionKinds": [
             {
@@ -2010,11 +1796,11 @@
             "cites": [
               {
                 "document": "SG",
-                "at": "p. 44"
+                "at": "p. 44",
+                "quote": "2-3"
               }
             ],
-            "demands": [],
-            "note": "Pearson sets 2 to 3; the reference simulation has the fewest."
+            "demands": []
           },
           "questionKinds": [
             {
@@ -2041,18 +1827,7 @@
               "note": "LT p. 20 pictures 4 options."
             }
           ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "cites": [
-              {
-                "document": "SG",
-                "at": "p. 44"
-              }
-            ],
-            "demands": []
-          }
+          "scoring": { "$ref": "#/parts/3/sections/3/scoring" }
         },
         {
           "identifier": "MISSING_WORD",
@@ -2062,11 +1837,11 @@
             "cites": [
               {
                 "document": "SG",
-                "at": "p. 44"
+                "at": "p. 44",
+                "quote": "1-2"
               }
             ],
-            "demands": [],
-            "note": "Pearson sets 1 to 2; the reference simulation has the fewest."
+            "demands": []
           },
           "questionKinds": [
             {
@@ -2092,18 +1867,7 @@
               "note": "LT p. 22 pictures 5 options."
             }
           ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "cites": [
-              {
-                "document": "SG",
-                "at": "p. 44"
-              }
-            ],
-            "demands": []
-          }
+          "scoring": { "$ref": "#/parts/3/sections/3/scoring" }
         },
         {
           "identifier": "WRONG_WORDS",
@@ -2113,11 +1877,11 @@
             "cites": [
               {
                 "document": "SG",
-                "at": "p. 44"
+                "at": "p. 44",
+                "quote": "2-3"
               }
             ],
-            "demands": [],
-            "note": "Pearson sets 2 to 3; the reference simulation has the fewest."
+            "demands": []
           },
           "questionKinds": [
             {
@@ -2171,11 +1935,11 @@
             "cites": [
               {
                 "document": "SG",
-                "at": "p. 44"
+                "at": "p. 44",
+                "quote": "3-4"
               }
             ],
-            "demands": [],
-            "note": "Pearson sets 3 to 4; the reference simulation has the fewest."
+            "demands": []
           },
           "questionKinds": [
             {
@@ -2203,19 +1967,7 @@
               "note": "The reference simulation's sentence has 8 words, each counted wherever it stands in the answer, since SG counts words and says nothing of their order."
             }
           ],
-          "scoring": {
-            "correct": 1,
-            "incorrect": 0,
-            "unanswered": 0,
-            "cites": [
-              {
-                "document": "SG",
-                "at": "p. 44",
-                "quote": "1 Each correct word spelled correctly"
-              }
-            ],
-            "demands": ["points-for-each-right-part"]
-          }
+          "scoring": { "$ref": "#/parts/3/sections/2/scoring" }
         }
       ]
     }

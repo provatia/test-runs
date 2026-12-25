@@ -1,7 +1,15 @@
 {
+  "admission-closes-before-start": {
+    "verdict": "met",
+    "runs": ["browser: no start after admission closes"]
+  },
   "free-movement-within-a-part": {
     "verdict": "met",
     "runs": ["scores.json"]
+  },
+  "identity-check-before-start": {
+    "verdict": "met",
+    "runs": ["browser: refused at the check"]
   },
   "kinds-of-question": {
     "verdict": "met",
@@ -9,7 +17,7 @@
   },
   "no-return-to-ended-part": {
     "verdict": "met",
-    "runs": ["no-return.json"]
+    "runs": ["time-limit.json"]
   },
   "overall-from-part-scores": {
     "verdict": "met",
@@ -29,7 +37,7 @@
   },
   "results-released-later": {
     "verdict": "met",
-    "runs": ["browser: result after release"]
+    "runs": ["browser: result comes later", "browser: result after release"]
   },
   "scaled-score-from-a-table": {
     "verdict": "met",

@@ -139,7 +139,7 @@ test("a tab whose kept draft another tab deletes holds it, and has the browser a
 
 test("a tab that only read a draft follows the tab that writes it, and asks nothing", async () => {
   const other = otherTab();
-  const name = "provatia-draft 5 stf_ani question";
+  const name = "provatia-draft 6 stf_ani question";
   other.setItem(name, JSON.stringify({ draft: "Names" }));
   expect((await opened("stf_ani", "question")).text()).toBe("Names");
   let events = 0;

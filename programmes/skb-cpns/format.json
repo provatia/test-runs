@@ -1,55 +1,19 @@
 {
   "programme": "SKB CPNS",
-  "owners": [
-    {
-      "name": "Kementerian PANRB",
-      "hosts": ["menpan.go.id"]
-    },
-    {
-      "name": "BKN",
-      "hosts": ["bkn.go.id"]
-    }
-  ],
+  "owners": { "$ref": "../skd-cpns/format.json#/owners" },
   "documents": {
-    "K674": {
-      "title": "Keputusan Menteri PANRB Nomor 674 Tahun 2026 tentang Mekanisme Seleksi Pengadaan Pegawai Negeri Sipil dan Nilai Ambang Batas Seleksi Kompetensi Dasar Tahun Anggaran 2026",
-      "address": "https://data-jdih.menpan.go.id/dokumen/2026kepmenpanrb674.pdf",
-      "read": "2026-12-22"
-    },
-    "P18": {
-      "title": "Peraturan Menteri PANRB Nomor 18 Tahun 2026 tentang Pengadaan Pegawai ASN",
-      "address": "https://data-jdih.menpan.go.id/dokumen/2026permenpanrb018.pdf",
-      "read": "2026-12-22"
-    },
-    "PB5": {
-      "title": "Peraturan BKN Nomor 5 Tahun 2024 tentang Prosedur Penyelenggaraan Seleksi dengan Metode CAT BKN",
-      "address": "https://jdih.bkn.go.id/common/dokumen/2024peraturanlembagapemerintahnonkementerian5-2584.pdf",
-      "read": "2026-12-22"
-    },
-    "G2018": {
-      "title": "Buku Panduan untuk Panitia Instansi v2",
-      "address": "https://www.bkn.go.id/wp-content/uploads/2020/05/2.-Buku-Panduan-utk-Panitia-Instansi-v2.pdf",
-      "read": "2026-12-22"
-    },
-    "M2020": {
-      "title": "Apa itu CAT dalam Seleksi CPNS?",
-      "address": "https://menpan.go.id/site/berita-terkini/apa-itu-cat-dalam-seleksi-cpns",
-      "read": "2026-12-22"
-    },
-    "FAQ10": {
-      "title": "Portal CAT BKN, FAQ, page 10",
-      "address": "https://cat.bkn.go.id/faq?page=10",
-      "read": "2026-12-22"
-    },
-    "SERT": {
-      "title": "Sertifikat SKD dan Seleksi Kompetensi PPPK dengan CAT BKN",
-      "address": "https://sertificat.bkn.go.id/",
-      "read": "2026-12-22"
-    },
-    "UKIP": {
-      "title": "BKN Pamerkan Transformasi Digital & Transparansi Layanan Dalam Uji Keterbukaan Informasi Publik 2025",
-      "address": "https://www.bkn.go.id/bkn-pamerkan-transformasi-digital-transparansi-layanan-dalam-uji-keterbukaan-informasi-publik-2025/",
-      "read": "2026-12-22"
+    "K674": { "$ref": "../skd-cpns/format.json#/documents/K674" },
+    "P18": { "$ref": "../skd-cpns/format.json#/documents/P18" },
+    "PB5": { "$ref": "../skd-cpns/format.json#/documents/PB5" },
+    "G2018": { "$ref": "../skd-cpns/format.json#/documents/G2018" },
+    "M2020": { "$ref": "../skd-cpns/format.json#/documents/M2020" },
+    "FAQ10": { "$ref": "../skd-cpns/format.json#/documents/FAQ10" },
+    "SERT": { "$ref": "../skd-cpns/format.json#/documents/SERT" },
+    "UKIP": { "$ref": "../skd-cpns/format.json#/documents/UKIP" },
+    "SP2017": {
+      "title": "Siaran Pers, Penjelasan Mengenai Dasar Penetapan Kelulusan CPNS BKN",
+      "address": "https://www.bkn.go.id/wp-content/uploads/2017/12/SIARAN-PERS-07-DESEMBER-2017.pdf",
+      "read": "2026-12-25"
     }
   },
   "edition": {
@@ -75,7 +39,7 @@
       }
     ],
     "demands": ["overall-from-part-scores"],
-    "note": "K674 states no maximum; 100 questions of 5 points give 500."
+    "note": "K674 states no maximum; 100 questions of 5 points give 500. An applicant from the selection of KDKMP and KNMP whose Tes Potensi Kognitif gave 120 or more gets 10% of the maximum besides, up to the maximum (huruf G angka 6 and 7), which the reference simulation does not add."
   },
   "stages": {
     "identifier": "NILAI_AKHIR",
@@ -104,8 +68,15 @@
     "demands": ["total-across-stages"],
     "scale": {
       "maximum": 100,
-      "placeholder": "Kementerian PANRB states the weight of each stage, and not the scale on which the two are added; the reference simulation takes each score as a share of its maximum, on a scale of 100.",
-      "demands": []
+      "cites": [
+        {
+          "document": "SP2017",
+          "at": "item 2, pp. 2 and 3",
+          "quote": "SKD → 377 maka nilainya menjadi 377/500x100= 75,4 → 75,4 x 40% = 30,16"
+        }
+      ],
+      "demands": [],
+      "note": "The release explains the final scores of 2017, when SKD gave at most 500 points."
     }
   },
   "rank": {
@@ -143,7 +114,7 @@
       "read": [
         {
           "outcome": "NILAI_AKHIR",
-          "label": "Nilai akhir, perkiraan simulasi (simulation estimate)"
+          "label": "Nilai akhir"
         }
       ],
       "cites": [
@@ -284,7 +255,7 @@
           }
         ],
         "demands": ["chosen-subjects-per-candidate"],
-        "note": "A central agency may add up to three further tests, a psychological test among them, weighing at most 50% of SKB; the reference simulation presents it only where the entry names it."
+        "note": "A central agency may add up to three further tests, a psychological test among them, weighing at most 50% of SKB, and a regional agency one, weighing at most 40% (Pasal 32); the reference simulation presents it only where the entry names it."
       },
       "sections": [
         {

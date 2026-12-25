@@ -1,5 +1,5 @@
 {
-  "title": "Questions 1 to 5 of Writing close together at 8 minutes, and each email of question 6 on at its own 10 minutes, going on",
+  "title": "Questions 1 to 5 of Writing close together at 8 minutes, and each email of question 6 on at its own 10 minutes, going on, the essay after them having 30",
   "session": {
     "at": "2026-12-12T09:00:00+07:00",
     "seed": 1,
@@ -64,6 +64,13 @@
           "position": {
             "testPart": "writing-tasks",
             "item": "EMAIL-01"
+          },
+          "remaining": {
+            "writing-tasks": 2999,
+            "EMAIL-01": 600
+          },
+          "moves": {
+            "items": []
           }
         }
       }
@@ -88,6 +95,31 @@
       },
       "expect": {
         "rejected": true
+      }
+    },
+    {
+      "at": "2026-12-12T09:18:05+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2026-12-12T09:18:10+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "writing-tasks",
+            "item": "ESSAY-01"
+          },
+          "remaining": {
+            "ESSAY-01": 1800
+          }
+        }
       }
     }
   ]

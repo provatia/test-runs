@@ -98,11 +98,8 @@ pub(crate) async fn result(published: &Published) -> (ResultStatus, u32, Option<
         .get_result(&attempt)
         .await
         .expect("the result");
-    let essay = published
-        .kernel
-        .get_result_item(&attempt, "ESSAY")
-        .await
-        .expect("the essay");
+    let mut items = result.items.iter();
+    let essay = items.find(|item| item.key == "ESSAY").expect("the essay");
     let outcome: String = sqlx::query_scalar("SELECT outcomes[1] FROM responses")
         .fetch_one(&published.instance.database.pool)
         .await

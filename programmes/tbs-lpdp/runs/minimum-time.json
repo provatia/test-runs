@@ -1,31 +1,12 @@
 {
-  "title": "Penalaran Verbal cannot be ended 50 seconds after it started, and can be after 60; the instructions of Penalaran Kuantitatif then hold the candidate for 60 seconds of their own, and its 2,400 seconds start only after them",
+  "title": "Each subtest and the instructions between them can be left 60 seconds after they started and not a second before, no question of an ended subtest opens again, and the time of a subtest starts only after its instructions",
   "session": {
     "at": "2026-05-04T08:30:00+07:00",
     "seed": 1
   },
   "steps": [
     {
-      "at": "2026-05-04T08:30:05+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
-      "at": "2026-05-04T08:30:10+07:00",
-      "input": {
-        "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "A"
-            }
-          }
-        }
-      }
-    },
-    {
-      "at": "2026-05-04T08:30:50+07:00",
+      "at": "2026-05-04T08:30:59+07:00",
       "input": {
         "type": "endTestPart"
       },
@@ -40,7 +21,7 @@
       }
     },
     {
-      "at": "2026-05-04T08:31:01+07:00",
+      "at": "2026-05-04T08:31:00+07:00",
       "input": {
         "type": "endTestPart"
       },
@@ -55,12 +36,6 @@
     },
     {
       "at": "2026-05-04T08:31:05+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
-      "at": "2026-05-04T08:31:10+07:00",
       "input": {
         "type": "navigate",
         "target": {
@@ -78,7 +53,7 @@
       }
     },
     {
-      "at": "2026-05-04T08:31:50+07:00",
+      "at": "2026-05-04T08:31:59+07:00",
       "input": {
         "type": "navigate",
         "target": "next"
@@ -94,7 +69,7 @@
       }
     },
     {
-      "at": "2026-05-04T08:33:01+07:00",
+      "at": "2026-05-04T08:32:00+07:00",
       "input": {
         "type": "navigate",
         "target": "next"
@@ -112,13 +87,7 @@
       }
     },
     {
-      "at": "2026-05-04T08:33:06+07:00",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
-      "at": "2026-05-04T08:33:51+07:00",
+      "at": "2026-05-04T08:32:59+07:00",
       "input": {
         "type": "endTestPart"
       },
@@ -128,15 +97,12 @@
           "position": {
             "testPart": "kuantitatif",
             "item": "KUANTITATIF-01"
-          },
-          "remaining": {
-            "kuantitatif": 2350
           }
         }
       }
     },
     {
-      "at": "2026-05-04T08:34:02+07:00",
+      "at": "2026-05-04T08:33:00+07:00",
       "input": {
         "type": "endTestPart"
       },
@@ -146,6 +112,66 @@
             "testPart": "petunjuk-masalah",
             "item": "PETUNJUK_MASALAH-01"
           }
+        }
+      }
+    },
+    {
+      "at": "2026-05-04T08:33:59+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "position": {
+            "testPart": "petunjuk-masalah",
+            "item": "PETUNJUK_MASALAH-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-05-04T08:34:00+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "masalah",
+            "item": "MASALAH-01"
+          },
+          "remaining": {
+            "masalah": 1200
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-05-04T08:34:59+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "position": {
+            "testPart": "masalah",
+            "item": "MASALAH-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-05-04T08:35:00+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "state": "closed"
         }
       }
     }

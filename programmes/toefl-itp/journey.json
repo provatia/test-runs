@@ -1,6 +1,33 @@
 {
   "screens": [
     {
+      "screen": "Before the test",
+      "statements": [
+        {
+          "statement": "Nobody is admitted once the test materials are handed out.",
+          "cites": [
+            {
+              "document": "HB",
+              "at": "p. 8",
+              "quote": "No test taker will be admitted after test materials have been distributed."
+            }
+          ],
+          "demands": ["admission-closes-before-start"]
+        },
+        {
+          "statement": "Where the institution asks for an ID, the staff who admit the test takers examine it.",
+          "cites": [
+            {
+              "document": "HB",
+              "at": "p. 9",
+              "quote": "When ID documents are presented, they must be examined carefully by the staff member responsible for admitting the test takers."
+            }
+          ],
+          "demands": ["identity-check-before-start"]
+        }
+      ]
+    },
+    {
       "screen": "Section 1, Listening Comprehension",
       "statements": [
         {
@@ -29,7 +56,8 @@
               "quote": "After you hear a question, read the 4 possible answers on the screen and select the best answer by clicking on it."
             }
           ],
-          "demands": ["kinds-of-question"]
+          "demands": ["kinds-of-question"],
+          "note": "SQ says that its samples \"are not intended to represent the way test questions are presented in the TOEFL ITP test booklets or mimic the testing experience\"; no other page of ETS read shows the screen of the digital test."
         }
       ]
     },
@@ -114,6 +142,17 @@
             "results-released-later",
             "part-scores-shown-to-candidate"
           ]
+        },
+        {
+          "statement": "A candidate who wants no scores asks the administrator to cancel them before leaving.",
+          "cites": [
+            {
+              "document": "HB",
+              "at": "p. 11",
+              "quote": "If a test taker wishes to cancel scores, they must ask the test administrator to cancel the score prior to leaving the test administration."
+            }
+          ],
+          "demands": []
         }
       ]
     }

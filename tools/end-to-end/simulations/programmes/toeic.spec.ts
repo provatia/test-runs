@@ -18,7 +18,8 @@ import {
   through,
   TIME_ZONE,
 } from "../../steps/simulation.ts";
-import { reportRuns } from "../steps/results.ts";
+import { admissionRuns, identityRuns } from "../steps/delivery.ts";
+import { reportRuns, resultLaterRun } from "../steps/results.ts";
 import {
   expectOptions,
   playsOnceRun,
@@ -49,9 +50,9 @@ test("a candidate of TOEIC Listening and Reading hears each recording once and h
   browser,
 }) => {
   const runs = new Runs("toeic");
+  const simulation = { programme: "toeic", test: "TOEIC" };
   const { administrator, id, codeOf } = await publishExamination(browser, {
-    programme: "toeic",
-    test: "TOEIC",
+    ...simulation,
     candidates: [ANI, BUDI],
     mark: MARK,
     scoreReports: true,
@@ -80,7 +81,7 @@ test("a candidate of TOEIC Listening and Reading hears each recording once and h
       }),
     ).toBeVisible();
   });
-  // The first question, answered rightly: 1 point, which gives 5.
+  // The first question, answered rightly: 1 point, which gives 10.
   await answer(ani, "A");
   await through(ani, choice(ani, 101));
 
@@ -121,17 +122,14 @@ test("a candidate of TOEIC Listening and Reading hears each recording once and h
   // page before the end offers the end of the part.
   await endPartOrTest(ani);
   await expectPage(ani, "Done. All your answers are saved.");
+  await resultLaterRun(runs, ani);
 
   // Budi: Speaking, past the tasks with long preparation, to one of 3
   // seconds of preparation after its question of 10, and 15 of response.
   const budi = await newPage(browser);
   await enterCode(budi, codeOf(BUDI));
   await budi.getByRole("button", { name: "Start" }).click();
-  const goOn = budi.locator('provatia-answer-check [part="go-on"]');
-  for (let task = 0; task < 4; task += 1) {
-    await budi.locator('[part="next"]').click();
-    await goOn.click();
-  }
+  await through(budi, budi.getByText(/^Soal nomor 205:/));
   await runs.run("preparation then response", async () => {
     const phase = (name: string) =>
       budi.locator(`provatia-recording-interaction [data-phase="${name}"]`);
@@ -167,7 +165,7 @@ test("a candidate of TOEIC Listening and Reading hears each recording once and h
   await closeExamination(administrator, id, true);
   await releaseOthers(administrator, id, 1);
   await runs.run("result after release", async () => {
-    await expectResult(ani, codeOf(ANI), "10 of 990");
+    await expectResult(ani, codeOf(ANI), "20 of 990");
   });
   // Listening and Reading, which Ani took, each with its score, and no
   // row of Speaking or Writing, which she did not.
@@ -178,7 +176,7 @@ test("a candidate of TOEIC Listening and Reading hears each recording once and h
         rows
           .filter({ has: ani.getByText(part, { exact: true }) })
           .locator("dd"),
-      ).toHaveText(/^\s*5\s+of 495\s*$/);
+      ).toHaveText(/^\s*10\s+of 495\s*$/);
     }
     await expect(ani.locator(".values dt")).toHaveText(
       ["Listening", "Reading"].map(estimate),
@@ -190,5 +188,9 @@ test("a candidate of TOEIC Listening and Reading hears each recording once and h
     { page: ani, code: codeOf(ANI), candidate: ANI.name },
     ["report downloaded", "report verified by code"],
   );
+  await admissionRuns(runs, browser, simulation);
+  await identityRuns(runs, browser, simulation, [
+    "photo beside the waiting entry",
+  ]);
   runs.write();
 });

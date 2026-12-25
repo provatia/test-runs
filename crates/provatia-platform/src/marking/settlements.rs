@@ -12,7 +12,7 @@
 use std::collections::BTreeMap;
 
 use provatia_kernel_client::{
-    Client, ItemScores, OutcomeScore, ProblemCode, QtiValue, RequestError, SupplyScores,
+    Client, OutcomeScore, ProblemCode, QtiValue, RequestError, ScoredItem, SupplyScores,
 };
 use sqlx::PgConnection;
 use thiserror::Error;
@@ -97,7 +97,7 @@ pub(crate) async fn supply(
     response: &HeldResponse,
     scores: &OutcomeValues,
 ) -> Result<(), SupplyError> {
-    let item = read(client, response).await?;
+    let (_, item) = super::scored_item(client, response).await?;
     if !agree(&scores_taken(&item, response), scores) {
         return Err(SupplyError::ScoredOtherwise);
     }
@@ -148,7 +148,7 @@ pub(crate) async fn is_scored(
     client: &Client,
     response: &HeldResponse,
 ) -> Result<bool, RequestError> {
-    let item = read(client, response).await?;
+    let (_, item) = super::scored_item(client, response).await?;
     Ok(!scores_taken(&item, response).is_empty())
 }
 
@@ -210,7 +210,8 @@ async fn settle(
     };
     let marks = marks::list(&mut transaction, &[response]).await?;
     transaction.commit().await?;
-    let taken = scores_taken(&read(client, &held).await?, &held);
+    let (_, item) = super::scored_item(client, &held).await?;
+    let taken = scores_taken(&item, &held);
     let recorded = pending.iter().find_map(|mark| {
         match effect_of(examination.settings.marking, &held, &marks, &mark.values) {
             MarkEffect::Settled(scores) if !taken.is_empty() && agree(&taken, &scores) => {
@@ -250,16 +251,9 @@ async fn settle(
     Ok(())
 }
 
-/// The scores of the item of the result that holds `response`.
-async fn read(client: &Client, response: &HeldResponse) -> Result<ItemScores, RequestError> {
-    client
-        .get_item_scores(&response.attempt, &response.key)
-        .await
-}
-
 /// The score of each outcome of `response` that `item` holds scored, as a
 /// number.
-fn scores_taken(item: &ItemScores, response: &HeldResponse) -> BTreeMap<String, Option<f64>> {
+fn scores_taken(item: &ScoredItem, response: &HeldResponse) -> BTreeMap<String, Option<f64>> {
     item.outcomes
         .iter()
         .filter(|(identifier, _)| !item.awaiting_scores.contains(identifier))

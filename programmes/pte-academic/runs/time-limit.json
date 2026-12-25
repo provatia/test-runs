@@ -53,6 +53,9 @@
           "position": {
             "testPart": "reading",
             "item": "DROPDOWN-01"
+          },
+          "moves": {
+            "items": []
           }
         }
       }
@@ -109,6 +112,12 @@
           "position": {
             "testPart": "listening",
             "item": "SUMMARIZE_SPOKEN-01"
+          },
+          "remaining": {
+            "SUMMARIZE_SPOKEN-01": 600
+          },
+          "moves": {
+            "items": []
           }
         }
       }

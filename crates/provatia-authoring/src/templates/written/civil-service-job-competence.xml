@@ -4,7 +4,7 @@
     identifier="civil-service-job-competence" title="Civil servants: competence for the job">
   <qti-context-declaration identifier="SKD" cardinality="single" base-type="float"/>
   <qti-outcome-declaration identifier="SCORE" view="candidate" interpretation="Total" cardinality="single" base-type="float" normal-maximum="500"/>
-  <qti-outcome-declaration identifier="NILAI_AKHIR" view="candidate" interpretation="Nilai akhir, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" normal-maximum="100"/>
+  <qti-outcome-declaration identifier="NILAI_AKHIR" view="candidate" interpretation="Nilai akhir" cardinality="single" base-type="float" normal-maximum="100"/>
   <qti-outcome-declaration identifier="BIDANG" cardinality="single" base-type="float" normal-maximum="500"/>
   <qti-outcome-declaration identifier="SKD_STAGE" cardinality="single" base-type="float" normal-maximum="550"/>
   <qti-test-part identifier="SKB" title="Seleksi Kompetensi Bidang" navigation-mode="nonlinear" submission-mode="simultaneous">

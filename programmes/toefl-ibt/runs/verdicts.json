@@ -1,11 +1,23 @@
 {
+  "admission-closes-before-start": {
+    "verdict": "met",
+    "runs": ["browser: no start after admission closes"]
+  },
   "cancel-scores-at-end": {
     "verdict": "met",
     "runs": ["browser: cancel at end"]
   },
+  "candidate-photo-at-check-in": {
+    "verdict": "met",
+    "runs": ["browser: photo beside the waiting entry"]
+  },
   "free-movement-within-a-part": {
     "verdict": "met",
     "runs": ["scores.json"]
+  },
+  "identity-check-before-start": {
+    "verdict": "met",
+    "runs": ["browser: refused at the check"]
   },
   "kinds-of-question": {
     "verdict": "met",
@@ -39,6 +51,14 @@
     "verdict": "met",
     "runs": ["recording.json", "browser: recording plays once"]
   },
+  "remaining-time-shown": {
+    "verdict": "met",
+    "runs": ["browser: time left"]
+  },
+  "report-downloaded-by-candidate": {
+    "verdict": "met",
+    "runs": ["browser: report downloaded"]
+  },
   "scaled-score-from-a-table": {
     "verdict": "met",
     "runs": ["scores.json"]
@@ -61,7 +81,7 @@
   },
   "two-stage-adaptive": {
     "verdict": "met",
-    "runs": ["routing-upper.json", "routing-lower.json"]
+    "runs": ["routing-lower.json", "scores.json"]
   },
   "volume-control": {
     "verdict": "met",

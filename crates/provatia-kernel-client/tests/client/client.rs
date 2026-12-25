@@ -126,20 +126,8 @@ async fn an_erasure_s_event_is_read_without_an_identifier_and_with_its_attempts(
 
 #[tokio::test]
 async fn a_result_over_a_mebibyte_and_the_item_that_makes_it_so_are_read() {
-    let item = format!(
-        r#"{{ "key": "I1", "item": "itm_01m92px12tetsrnqd61a3davm3", "delivered_version": 1, "scored_version": 1,
-              "outcomes": {{}}, "responses": {{}}, "template_values": {{}},
-              "num_attempts": 1, "comment": "{}", "duration": 42.5 }}"#,
-        "x".repeat(2 * 1024 * 1024)
-    );
-    let result = format!(
-        r#"{{ "attempt": "att_01m92qk88xekcvsskd1yrmwf1d",
-              "delivery": "dlv_01m92q79rwft48nwwxbdjt2j29", "status": "final", "revision": 1,
-              "reason": "completion", "revised_at": "2026-12-05T09:31:44.102411Z",
-              "created_at": "2026-12-05T09:31:44.102411Z",
-              "test_outcomes": {{}}, "items": [{item}] }}"#
-    );
-    let kernel = StandIn::start(StatusCode::OK, "application/json", result.into_bytes()).await;
+    let result = result_of_essay(2, AWAITING);
+    let kernel = StandIn::start(StatusCode::OK, "application/json", result).await;
     let client = client_of(&kernel, "");
     let result = client.get_result(&attempt()).await.expect("a result");
     assert_eq!(result.delivery, delivery());
@@ -172,26 +160,48 @@ async fn a_result_over_a_mebibyte_and_the_item_that_makes_it_so_are_read() {
     assert_eq!(item.key, "I1");
 }
 
-/// A result of 40 MiB, whose one item holds an essay.
-fn long_result() -> String {
+/// What an item of a result says of the scores it awaits.
+const AWAITING: &str = r#""awaiting_scores": ["SCORE"],"#;
+
+/// A result whose one item holds an essay of `mebibytes`, and `awaiting`
+/// beside it.
+fn result_of_essay(mebibytes: usize, awaiting: &str) -> String {
     format!(
         r#"{{ "attempt": "att_01m92qk88xekcvsskd1yrmwf1d",
-              "delivery": "dlv_01m92q79rwft48nwwxbdjt2j29", "status": "final", "revision": 1,
-              "reason": "completion", "revised_at": "2026-12-05T09:31:44.102411Z",
+              "delivery": "dlv_01m92q79rwft48nwwxbdjt2j29", "status": "pending_external_scoring",
+              "revision": 1, "reason": "completion", "revised_at": "2026-12-05T09:31:44.102411Z",
               "created_at": "2026-12-05T09:31:44.102411Z", "test_outcomes": {{}},
               "items": [{{ "key": "I1", "item": "itm_01m92px12tetsrnqd61a3davm3",
-                           "delivered_version": 1, "scored_version": 1, "outcomes": {{}}, "template_values": {{}},
-                           "num_attempts": 1, "comment": null, "duration": 42.5,
+                           "delivered_version": 1, "scored_version": 1, "outcomes": {{}}, {awaiting}
+                           "template_values": {{}}, "num_attempts": 1, "comment": null, "duration": 42.5,
                            "responses": {{ "RESPONSE": {{ "base": {{ "string": "{}" }} }} }} }}] }}"#,
-        "x".repeat(40 * 1024 * 1024)
+        "x".repeat(mebibytes * 1024 * 1024)
     )
+}
+
+/// An item read as awaiting nothing would never come to a marker.
+#[tokio::test]
+async fn a_result_whose_item_does_not_say_what_it_awaits_is_malformed() {
+    let result = result_of_essay(0, "");
+    let kernel = StandIn::start(StatusCode::OK, "application/json", result).await;
+    let client = client_of(&kernel, "");
+    let attempt = attempt();
+    for read in [
+        client.get_result(&attempt).await.map(drop),
+        client.get_result_scores(&attempt).await.map(drop),
+    ] {
+        assert!(
+            matches!(read, Err(RequestError::MalformedBody { .. })),
+            "{read:?}"
+        );
+    }
 }
 
 /// The kernel sends the first of two results but for its last byte, and the
 /// second as far as the client takes it.
 #[tokio::test]
 async fn results_of_long_essays_read_at_once_wait_for_one_another() {
-    let result = long_result();
+    let result = result_of_essay(40, AWAITING);
     let head = format!(
         "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\n\r\n",
         result.len()
@@ -223,7 +233,7 @@ async fn results_of_long_essays_read_at_once_wait_for_one_another() {
 /// responses may take.
 #[tokio::test]
 async fn results_read_without_their_responses_may_be_of_any_length() {
-    let result = long_result();
+    let result = result_of_essay(40, AWAITING);
     let page = format!(r#"{{ "data": [{result}, {result}], "next_cursor": null }}"#);
     let kernel = StandIn::start(StatusCode::OK, "application/json", page.into_bytes()).await;
     let listed = client_of(&kernel, "")
@@ -238,19 +248,7 @@ async fn results_read_without_their_responses_may_be_of_any_length() {
         .get_result_scores(&attempt())
         .await
         .expect("a result");
-    assert_eq!(scored.items[0].key, "I1");
-
-    let item = format!(
-        r#"{{ "key": "I1", "markup": "{}", "stimuli": [], "responses": {{}}, "outcomes": {{}},
-              "awaiting_scores": ["SCORE"] }}"#,
-        "x".repeat(65 * 1024 * 1024)
-    );
-    let kernel = StandIn::start(StatusCode::OK, "application/json", item.into_bytes()).await;
-    let item = client_of(&kernel, "")
-        .get_item_scores(&attempt(), "I1")
-        .await
-        .expect("an item");
-    assert_eq!(item.awaiting_scores[0].as_str(), "SCORE");
+    assert_eq!(scored.items[0].awaiting_scores[0].as_str(), "SCORE");
 
     let kernel = StandIn::start(StatusCode::OK, "application/json", "{").await;
     let cut = client_of(&kernel, "").get_result_scores(&attempt()).await;
@@ -641,7 +639,7 @@ async fn declaring(length: usize) -> Client {
     client(Url::parse(&format!("http://{address}")).expect("a URL"))
 }
 
-/// An import, a description, and an item's scores, each longer by a byte
+/// An import, a description, and a result's scores, each longer by a byte
 /// than the client reads of it, which none of them waits for.
 #[tokio::test]
 async fn an_answer_declared_longer_than_its_bound_is_not_read() {
@@ -658,7 +656,7 @@ async fn an_answer_declared_longer_than_its_bound_is_not_read() {
             .map(drop),
         declaring(1_073_741_825)
             .await
-            .get_item_scores(&attempt(), "I1")
+            .get_result_scores(&attempt())
             .await
             .map(drop),
     ] {

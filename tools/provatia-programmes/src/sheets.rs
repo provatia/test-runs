@@ -1,9 +1,10 @@
 //! The check of the sheets of each testing programme and of the list of
 //! demands, as `specs/programmes/coverage` states it.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use std::slice;
 
 use jsonschema::Validator;
 use serde_json::Value;
@@ -51,31 +52,55 @@ impl Programme {
     /// Every testing programme of `root`: each directory but that of the
     /// schemas, in order of name.
     pub(crate) fn discover(root: &Path) -> Result<Vec<Self>> {
-        let mut directories = fs::read_dir(root)
-            .map_err(|error| format!("{}: {error}", root.display()))?
-            .map(|entry| Ok(entry?.path()))
-            .collect::<Result<Vec<PathBuf>>>()?;
-        directories.retain(|path| path.is_dir() && !path.ends_with(SCHEMAS));
-        directories.sort();
-        directories
+        let mut names = Vec::new();
+        for entry in fs::read_dir(root).map_err(|error| format!("{}: {error}", root.display()))? {
+            let path = entry?.path();
+            if path.is_dir() && !path.ends_with(SCHEMAS) {
+                let name = path.file_name().and_then(|name| name.to_str());
+                let name = name.ok_or_else(|| format!("{}: not a name", path.display()))?;
+                names.push(name.to_owned());
+            }
+        }
+        names.sort();
+        let mut sheets = BTreeMap::new();
+        for name in &names {
+            for file in [FORMAT, JOURNEY] {
+                let path = format!("{name}/{file}");
+                let sheet = parse(&root.join(&path))?;
+                sheets.insert(path, sheet);
+            }
+        }
+        names
             .into_iter()
-            .map(|directory| {
+            .map(|name| {
+                let sheet = |file| value_at(&sheets, &format!("{name}/{file}"), "", &[]);
+                let verdicts = root.join(&name).join(VERDICTS);
                 Ok(Self {
-                    name: directory
-                        .file_name()
-                        .and_then(|name| name.to_str())
-                        .ok_or_else(|| format!("{}: not a name", directory.display()))?
-                        .to_owned(),
-                    format: parse(&directory.join(FORMAT))?,
-                    journey: parse(&directory.join(JOURNEY))?,
-                    verdicts: if directory.join(VERDICTS).exists() {
-                        parse(&directory.join(VERDICTS))?
+                    format: sheet(FORMAT)?,
+                    journey: sheet(JOURNEY)?,
+                    verdicts: if verdicts.exists() {
+                        parse(&verdicts)?
                     } else {
                         Value::Object(serde_json::Map::new())
                     },
+                    name,
                 })
             })
             .collect()
+    }
+
+    /// The testing programmes below `root` of the directories `named`, or
+    /// every one when none is named.
+    pub(crate) fn named(root: &Path, named: &[String]) -> Result<Vec<Self>> {
+        let mut programmes = Self::discover(root)?;
+        if let Some(unknown) = named
+            .iter()
+            .find(|name| programmes.iter().all(|programme| programme.name != **name))
+        {
+            return Err(format!("{PROGRAMMES}/{unknown}: no such testing programme").into());
+        }
+        programmes.retain(|programme| named.is_empty() || named.contains(&programme.name));
+        Ok(programmes)
     }
 
     /// The path of its file `file`, from the repository root.
@@ -105,6 +130,60 @@ impl Programme {
             .filter_map(|(location, value)| Some((location, value["placeholder"].as_str()?)))
             .collect()
     }
+}
+
+/// The value at the JSON Pointer `pointer` of the sheet `path`, one of
+/// `sheets` by their paths in `programmes/`. Each reference in it gives way to
+/// the value it names. `through` holds the places of the references that led
+/// here.
+fn value_at(
+    sheets: &BTreeMap<String, Value>,
+    path: &str,
+    pointer: &str,
+    through: &[String],
+) -> Result<Value> {
+    let place = format!("{PROGRAMMES}/{path}: {pointer}");
+    let value = sheets
+        .get(path)
+        .and_then(|sheet| sheet.pointer(pointer))
+        .ok_or_else(|| format!("{place}: no sheet holds this value"))?;
+    let below = |name: &str| value_at(sheets, path, &member(pointer, name), through);
+    let Some(reference) = value.get("$ref") else {
+        return match value {
+            Value::Object(members) => members
+                .keys()
+                .map(|name| Ok((name.clone(), below(name)?)))
+                .collect(),
+            Value::Array(elements) => (0..elements.len())
+                .map(|index| below(&index.to_string()))
+                .collect(),
+            _ => Ok(value.clone()),
+        };
+    };
+    if through.contains(&place) {
+        return Err(format!("{place}: the reference leads back to itself").into());
+    }
+    let (path, pointer) = reference
+        .as_str()
+        .filter(|_| value.as_object().is_some_and(|members| members.len() == 1))
+        .and_then(|reference| reference.split_once('#'))
+        .and_then(|(file, pointer)| match file {
+            "" => Some((path, pointer)),
+            _ => Some((file.strip_prefix("../")?, pointer)),
+        })
+        .ok_or_else(|| {
+            format!(
+                "{place}: a reference is `#<JSON Pointer>` or `../<programme>/<sheet>#<JSON Pointer>`, with no member beside it"
+            )
+        })?;
+    let through = [through, slice::from_ref(&place)].concat();
+    value_at(sheets, path, pointer, &through).map_err(|error| format!("{place}: {error}").into())
+}
+
+/// The JSON Pointer of the member `name` of the object at `location`.
+fn member(location: &str, name: &str) -> String {
+    let name = name.replace('~', "~0").replace('/', "~1");
+    format!("{location}/{name}")
 }
 
 /// The JSON of the file at `path`, or an error naming the file.
@@ -305,9 +384,8 @@ fn values(document: &Value) -> Vec<(String, &Value)> {
                 if members.contains_key("demands") {
                     out.push((location.to_owned(), value));
                 }
-                for (name, member) in members {
-                    let name = name.replace('~', "~0").replace('/', "~1");
-                    walk(member, &format!("{location}/{name}"), out);
+                for (name, value) in members {
+                    walk(value, &member(location, name), out);
                 }
             }
             Value::Array(elements) => {
@@ -335,9 +413,135 @@ fn strings(value: &Value) -> impl Iterator<Item = &str> {
 #[cfg(test)]
 mod tests {
     use serde_json::json;
+    use tempfile::TempDir;
 
     use super::*;
     use crate::test_material::{citation, demands, programme, schemas};
+
+    /// A directory that holds each of `sheets` at its path.
+    fn directory(sheets: &Value) -> TempDir {
+        let root = tempfile::tempdir().expect("a directory");
+        for (path, sheet) in sheets.as_object().expect("the sheets") {
+            let path = root.path().join(path);
+            fs::create_dir_all(path.parent().expect("a directory")).expect("it is made");
+            fs::write(path, sheet.to_string()).expect("the sheet is written");
+        }
+        root
+    }
+
+    /// The testing programmes of a directory that holds each of `sheets` at
+    /// its path.
+    fn discovered(sheets: &Value) -> Result<Vec<Programme>> {
+        Programme::discover(directory(sheets).path())
+    }
+
+    #[test]
+    fn the_programmes_are_those_named_or_every_one() {
+        let root = directory(&json!({
+            "first/format.json": {},
+            "first/journey.json": {},
+            "second/format.json": {},
+            "second/journey.json": {},
+        }));
+        let names = |named: &[&str]| -> Result<Vec<String>> {
+            let named: Vec<String> = named.iter().map(ToString::to_string).collect();
+            let programmes = Programme::named(root.path(), &named)?;
+            Ok(programmes
+                .into_iter()
+                .map(|programme| programme.name)
+                .collect())
+        };
+        assert_eq!(names(&[]).expect("every one"), ["first", "second"]);
+        assert_eq!(names(&["second"]).expect("the one named"), ["second"]);
+        let unknown = names(&["second", "third"]).expect_err("there is no third");
+        assert_eq!(
+            unknown.to_string(),
+            "programmes/third: no such testing programme"
+        );
+    }
+
+    #[test]
+    fn a_reference_stands_for_the_value_it_names_in_its_own_sheet_or_another() {
+        let programmes = discovered(&json!({
+            "first/format.json": {
+                "scales/bands": { "maximum": 9 },
+                "parts": [{ "scale": { "$ref": "#/scales~1bands" } }, 40],
+            },
+            "first/journey.json": {},
+            "second/format.json": { "parts": { "$ref": "../first/format.json#/parts" } },
+            "second/journey.json": { "$ref": "../first/journey.json#" },
+        }))
+        .expect("the sheets are read");
+        assert_eq!(
+            programmes[1].format,
+            json!({ "parts": [{ "scale": { "maximum": 9 } }, 40] })
+        );
+        assert_eq!(programmes[1].journey, json!({}));
+    }
+
+    #[test]
+    fn a_value_of_another_sheet_is_checked_as_one_of_the_sheet_that_refers_to_it() {
+        let mut first = programme();
+        first.format["documents"]["TF"] = first.format["documents"]["HB"].clone();
+        first.format["parts"][0]["timeLimit"]["cites"] = citation("TF");
+        let mut second = programme();
+        second.format["parts"][0]["timeLimit"] =
+            json!({ "$ref": "../first/format.json#/parts/0/timeLimit" });
+        let programmes = discovered(&json!({
+            "first/format.json": first.format,
+            "first/journey.json": first.journey,
+            "second/format.json": second.format,
+            "second/journey.json": second.journey,
+        }))
+        .expect("the sheets are read");
+        assert_eq!(
+            schemas().problems(&programmes, &demands()),
+            [
+                "programmes/second/format.json: /parts/0/timeLimit: cites TF, which the documents of the format sheet do not hold"
+            ]
+        );
+    }
+
+    #[test]
+    fn a_reference_that_names_no_value_is_refused_with_its_place() {
+        const FORM: &str = "a reference is `#<JSON Pointer>` or `../<programme>/<sheet>#<JSON Pointer>`, with no member beside it";
+        const CIRCLE: &str = "the reference leads back to itself";
+        const NOTHING: &str = "no sheet holds this value";
+        for (reference, problem) in [
+            (json!({ "$ref": 9 }), FORM.to_owned()),
+            (json!({ "$ref": "../first/format.json" }), FORM.to_owned()),
+            (json!({ "$ref": "format.json#/scale" }), FORM.to_owned()),
+            (json!({ "$ref": "#/scale", "note": "" }), FORM.to_owned()),
+            (
+                json!({ "$ref": "#/scales" }),
+                format!("programmes/first/format.json: /scales: {NOTHING}"),
+            ),
+            (
+                json!({ "$ref": "../second/format.json#/scale" }),
+                format!("programmes/second/format.json: /scale: {NOTHING}"),
+            ),
+            (
+                json!({ "$ref": "#" }),
+                format!("programmes/first/format.json: /total: {CIRCLE}"),
+            ),
+            (
+                json!({ "$ref": "../first/journey.json#/total" }),
+                format!(
+                    "programmes/first/journey.json: /total: programmes/first/format.json: /total: {CIRCLE}"
+                ),
+            ),
+        ] {
+            let refused = discovered(&json!({
+                "first/format.json": { "scale": 9, "total": reference },
+                "first/journey.json": { "total": { "$ref": "../first/format.json#/total" } },
+            }))
+            .expect_err("the reference is refused");
+            assert_eq!(
+                refused.to_string(),
+                format!("programmes/first/format.json: /total: {problem}")
+            );
+        }
+    }
 
     #[test]
     fn the_sheets_of_a_programme_pass_the_check() {
