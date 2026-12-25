@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="constraint-validation-points-and-plays-item" title="The Moon and Mars" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="ANNOUNCEMENT" cardinality="single" base-type="integer"/>
+  <qti-response-declaration identifier="CRATERS" cardinality="multiple" base-type="point"/>
+  <qti-response-declaration identifier="LANDERS" cardinality="multiple" base-type="point"/>
+  <qti-item-body>
+    <qti-media-interaction response-identifier="ANNOUNCEMENT" autostart="false" min-plays="2">
+      <qti-prompt>Listen to the announcement twice.</qti-prompt>
+      <audio src="announcement.mp3" controls="controls"/>
+    </qti-media-interaction>
+    <qti-select-point-interaction response-identifier="CRATERS" min-choices="2" max-choices="3">
+      <qti-prompt>Mark at least two large craters on the Moon.</qti-prompt>
+      <img src="moon.png" width="200" height="200" alt="The near side of the Moon"/>
+    </qti-select-point-interaction>
+    <qti-position-object-stage>
+      <img src="mars.png" width="200" height="200" alt="A map of Mars"/>
+      <qti-position-object-interaction response-identifier="LANDERS" min-choices="2" max-choices="3">
+        <img src="lander.png" width="10" height="10" alt="A lander"/>
+      </qti-position-object-interaction>
+    </qti-position-object-stage>
+  </qti-item-body>
+</qti-assessment-item>

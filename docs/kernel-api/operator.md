@@ -107,12 +107,15 @@ The answer is `201 Created`, with `Location: /v1/tenants/<tenant>/credentials/<c
 { "id": "crd_01m92pkxv0e2gsdxbq5m1vj0hw", "scopes": ["content:read", "deliveries:read"], "created_at": "2026-12-05T09:00:02.744105Z", "expires_at": "2027-07-31T23:59:59Z", "revoked_at": null, "secret": "pvk_ten_01m92pkxq2ebc9va3d6mefk9v4_<64 hexadecimal digits>" }
 ```
 
-A repeat with an idempotency key returns the credential the first request issued, without its secret, and issues no second one. The credential is committed on the tenant's database before the key is recorded in the tenant directory, so a request answered with `internal_error` may have issued a credential whose secret no response held: listing the tenant's credentials shows it, and revoking it ends it. An unknown tenant is answered with `not_found`, and a request is refused with `invalid_request` when:
+A tenant has one client that starts attempts, since whoever holds a second credential with `attempts:write` starts attempts in every delivery of the tenant, those of the other client included. While one is neither revoked nor expired, another is refused with `409` and `another_starts_attempts`, whose `detail` names the first: create a tenant for the new client. To replace the credential of the client there is, add `"even_if_another_starts_attempts": true`, and revoke the old one once the client has the new.
+
+A repeat with an idempotency key returns the credential the first request issued, without its secret, and issues no second one. The credential is committed on the tenant's database before the key is recorded in the tenant directory, so a request answered with `internal_error` may have issued a credential whose secret no response held: listing the tenant's credentials shows it, as does a repeat refused with `another_starts_attempts`, and revoking it ends it. An unknown tenant is answered with `not_found`, and a request is refused with `invalid_request` when:
 
 | Condition | Names |
 |---|---|
 | `scopes` is missing or empty, names a scope that does not exist, or names one twice | `/scopes` |
 | `expires_at` is not an RFC 3339 time, or has passed | `/expires_at` |
+| `even_if_another_starts_attempts` is neither `true` nor `false` | `/even_if_another_starts_attempts` |
 
 ## Retrieving and listing API credentials
 

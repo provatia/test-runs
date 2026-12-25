@@ -1,5 +1,4 @@
 runtime/adaptive/hint-then-completion: passed
-runtime/adaptive/hint-without-attempt: passed
 runtime/adaptive-section/branch-to-pool-item: passed
 runtime/adaptive-section/item-outcomes: passed
 runtime/adaptive-section/item-outside-pool: passed
@@ -15,8 +14,7 @@ runtime/adaptive-section/waiting-excluded: passed
 runtime/additional-time/minutes: passed
 runtime/additional-time/multiplier: passed
 runtime/additional-time/unlimited: passed
-runtime/associate/match-max: passed
-runtime/associate/max-associations: passed
+runtime/associate/associations: passed
 runtime/branch-rule/exit-enclosing-section: passed
 runtime/branch-rule/exit-section: passed
 runtime/branch-rule/exit-test: passed
@@ -30,80 +28,53 @@ runtime/branch-rule/section-last-item-skipped: passed
 runtime/branch-rule/test-part: passed
 runtime/choice/multiple-selection: passed
 runtime/choice/single-selection: passed
-runtime/completion/default-never-attempted: passed
 runtime/completion/ended-by-candidate: passed
 runtime/completion/terminated: passed
 runtime/completion/test-maximum: passed
 runtime/composite/summed-mappings: passed
-runtime/constraint-validation/extended-text-pattern-mask: passed
-runtime/constraint-validation/graphic-min-choices: passed
+runtime/constraint-validation/choices: passed
+runtime/constraint-validation/directed-pairs: passed
 runtime/constraint-validation/hidden-choices: passed
-runtime/constraint-validation/match-min: passed
-runtime/constraint-validation/min-associations: passed
-runtime/constraint-validation/min-associations-by-interaction: passed
-runtime/constraint-validation/min-choices: passed
-runtime/constraint-validation/min-plays: passed
-runtime/constraint-validation/min-strings: passed
 runtime/constraint-validation/not-requested: passed
-runtime/constraint-validation/one-string: passed
-runtime/constraint-validation/order-without-min-choices: passed
-runtime/constraint-validation/pattern-mask: passed
-runtime/constraint-validation/required: passed
-runtime/constraint-validation/text-min-choices: passed
-runtime/context/declared-and-built-in: passed
-runtime/context/default-not-supplied: passed
+runtime/constraint-validation/ordered-choices: passed
+runtime/constraint-validation/pairs: passed
+runtime/constraint-validation/points-and-plays: passed
+runtime/constraint-validation/strings: passed
+runtime/context/in-a-test: passed
+runtime/context/in-an-item: passed
+runtime/context/in-template-processing: passed
 runtime/context/not-supplied: passed
-runtime/context/test-declared: passed
 runtime/drawing/canvas-format: passed
-runtime/drawing/png-on-svg: passed
-runtime/end-attempt/default-submission: passed
-runtime/end-attempt/ended-by-the-test: passed
-runtime/end-attempt/in-a-test: passed
-runtime/end-attempt/through-the-interaction: passed
-runtime/expressions/area-mapping: passed
-runtime/expressions/area-shapes: passed
+runtime/end-attempt/hint-in-a-test: passed
+runtime/end-attempt/response-variables: passed
+runtime/expressions/areas: passed
 runtime/expressions/arithmetic: passed
-runtime/expressions/arithmetic-types: passed
 runtime/expressions/comparison: passed
-runtime/expressions/container-search: passed
-runtime/expressions/container-values: passed
 runtime/expressions/containers: passed
 runtime/expressions/decimals: passed
 runtime/expressions/durations: passed
 runtime/expressions/logic: passed
-runtime/expressions/logic-with-null: passed
-runtime/expressions/math-domain: passed
-runtime/expressions/math-functions: passed
+runtime/expressions/math: passed
 runtime/expressions/mismatched-value: passed
 runtime/expressions/not-finite: passed
 runtime/expressions/null-operands: passed
 runtime/expressions/pattern-match: passed
 runtime/expressions/random: passed
-runtime/expressions/relative-tolerance: passed
 runtime/expressions/rounding: passed
-runtime/expressions/rounding-bounds: passed
 runtime/expressions/statistics: passed
-runtime/expressions/string-whitespace: passed
 runtime/expressions/strings: passed
-runtime/expressions/table-sources: passed
 runtime/expressions/tables: passed
 runtime/expressions/variable-parameters: passed
-runtime/extended-text/blank-field: passed
 runtime/extended-text/human-scored: passed
-runtime/extended-text/max-strings: passed
-runtime/extended-text/string-identifier: passed
-runtime/feedback-block/catalog: passed
-runtime/feedback-block/contained-value: passed
-runtime/feedback-block/hidden-interaction: passed
-runtime/feedback-inline/hidden-on-match: passed
+runtime/extended-text/strings: passed
+runtime/feedback/catalog: passed
+runtime/feedback/hidden-interaction: passed
+runtime/feedback/in-the-body: passed
+runtime/feedback/modal: passed
 runtime/gap-match/associations: passed
-runtime/gap-match/match-group: passed
-runtime/gap-match/max-associations: passed
-runtime/graphic-associate/lower-bound: passed
-runtime/graphic-gap-match/match-group: passed
-runtime/graphic-gap-match/repeated-pairs: passed
-runtime/graphic-order/all-hotspots: passed
-runtime/graphic-order/max-choices: passed
+runtime/graphic-associate/associations: passed
+runtime/graphic-gap-match/associations: passed
+runtime/graphic-order/choices: passed
 runtime/hotspot/max-choices: passed
 runtime/hottext/max-choices: passed
 runtime/inline-choice/single-selection: passed
@@ -123,16 +94,11 @@ runtime/item-session-control/skipping-item-without-responses: passed
 runtime/item-session-control/skipping-not-allowed: passed
 runtime/item-session-control/skipping-simultaneous: passed
 runtime/item-session-control/validation-simultaneous: passed
-runtime/match/directed-pairs: passed
-runtime/match/match-group: passed
-runtime/media/max-plays: passed
-runtime/modal-feedback/contained-value: passed
-runtime/modal-feedback/hide: passed
-runtime/modal-feedback/keyed-on-outcome: passed
+runtime/match/associations: passed
+runtime/media/plays: passed
 runtime/navigation/linear: passed
 runtime/navigation/nonlinear: passed
-runtime/order/all-choices: passed
-runtime/order/max-choices: passed
+runtime/order/choices: passed
 runtime/ordering/another-order: passed
 runtime/ordering/fixed-section: passed
 runtime/ordering/invisible-section-mixed: passed
@@ -155,9 +121,8 @@ runtime/outcome-processing/weighted: passed
 runtime/outcome-processing/weighted-tenths: passed
 runtime/outcomes-after-end/external-score: passed
 runtime/outcomes-after-end/reevaluated-item: passed
-runtime/portable-custom/base-types: passed
-runtime/portable-custom/cardinalities: passed
-runtime/position-object/overlapping-areas: passed
+runtime/portable-custom/responses: passed
+runtime/position-object/points: passed
 runtime/pre-condition/any-false: passed
 runtime/pre-condition/item-skipped: passed
 runtime/pre-condition/nonlinear-ignored: passed
@@ -175,31 +140,22 @@ runtime/presented/template-contained-value: passed
 runtime/presented/template-inline: passed
 runtime/presented/variables-in-choices: passed
 runtime/reevaluation/corrected-key: passed
-runtime/reevaluation/different-response-variable: passed
 runtime/reevaluation/external-score-kept: passed
 runtime/response-processing/common-cartridge-map-response: passed
 runtime/response-processing/common-cartridge-match: passed
-runtime/response-processing/conditional-scoring: passed
+runtime/response-processing/common-cartridge-match-basic: passed
 runtime/response-processing/empty-template: passed
-runtime/response-processing/fragment-and-exit: passed
 runtime/response-processing/map-response: passed
-runtime/response-processing/map-response-any-order: passed
-runtime/response-processing/map-response-point: passed
-runtime/response-processing/map-response-upper-bound: passed
-runtime/response-processing/mapping-rules: passed
-runtime/response-processing/match-correct: passed
-runtime/response-processing/match-correct-incorrect: passed
-runtime/response-processing/match-correct-no-response: passed
-runtime/response-processing/null-condition: passed
+runtime/response-processing/mapping: passed
+runtime/response-processing/no-response: passed
 runtime/response-processing/own-rules-before-template: passed
 runtime/response-processing/package-template: passed
-runtime/response-processing/template-location-question-path: passed
-runtime/response-processing/template-location-without-extension: passed
+runtime/response-processing/rules: passed
+runtime/response-processing/wrong-response: passed
 runtime/restore/mid-test: passed
 runtime/rubric-blocks/by-view: passed
-runtime/select-point/area-edges-and-default: passed
 runtime/select-point/area-in-percentages: passed
-runtime/select-point/area-mapped-once: passed
+runtime/select-point/points: passed
 runtime/selection/fixed-after-selection: passed
 runtime/selection/four-of-ten: passed
 runtime/selection/required-section: passed
@@ -209,11 +165,8 @@ runtime/selection/variable-of-instances-simultaneous: passed
 runtime/selection/with-replacement: passed
 runtime/shuffle/another-order: passed
 runtime/shuffle/fixed-choices: passed
-runtime/slider/float-without-step: passed
-runtime/slider/fractional-bounds: passed
-runtime/slider/integer-without-step: passed
-runtime/slider/step: passed
-runtime/solution/correct-or-null: passed
+runtime/slider/values: passed
+runtime/solution/correct-responses: passed
 runtime/submission/individual: passed
 runtime/submission/linear-move: passed
 runtime/submission/simultaneous: passed
@@ -222,10 +175,8 @@ runtime/suspension/item-duration: passed
 runtime/suspension/test-time: passed
 runtime/template/all-choices-hidden: passed
 runtime/template/constraint-never-holds: passed
-runtime/template/constraint-null: passed
 runtime/template/constraint-restarts: passed
 runtime/template/hidden-choices: passed
-runtime/template/randomised-operands: passed
 runtime/template/rules: passed
 runtime/test-feedback/at-end: passed
 runtime/test-feedback/during: passed
@@ -251,32 +202,32 @@ runtime/time-limits/minimum-test: passed
 runtime/time-limits/minimum-test-part: passed
 runtime/time-limits/section-maximum: passed
 runtime/time-limits/test-part-maximum: passed
-runtime/upload/accepted-type: passed
-passed: 254; pending: 0; failed: 0
-Basic level: passed: 33; pending: 0; failed: 0
-Advanced level beyond Basic: passed: 103; pending: 0; failed: 0
-T-4, Basic: passed: 12; pending: 0; failed: 0
+runtime/upload/accepted-types: passed
+passed: 205; pending: 0; failed: 0
+Basic level: passed: 23; pending: 0; failed: 0
+Advanced level beyond Basic: passed: 82; pending: 0; failed: 0
+T-4, Basic: passed: 11; pending: 0; failed: 0
 T-7, Basic: passed: 3; pending: 0; failed: 0
 T-14, Basic: passed: 1; pending: 0; failed: 0
 S-0, Basic: passed: 1; pending: 0; failed: 0
 S-7, Basic: passed: 8; pending: 0; failed: 0
-I-0, Basic: passed: 12; pending: 0; failed: 0
-I-1, Basic: passed: 16; pending: 0; failed: 0
-I-2, Basic: passed: 14; pending: 0; failed: 0
-I-7, Basic: passed: 7; pending: 0; failed: 0
+I-0, Basic: passed: 6; pending: 0; failed: 0
+I-1, Basic: passed: 7; pending: 0; failed: 0
+I-2, Basic: passed: 7; pending: 0; failed: 0
+I-7, Basic: passed: 2; pending: 0; failed: 0
 I-8, Basic: see the rendering fixtures
-I-9b, Basic: passed: 24; pending: 0; failed: 0
+I-9b, Basic: passed: 13; pending: 0; failed: 0
 I-19, Basic: see the rendering fixtures
 Q-2, Basic: passed: 10; pending: 0; failed: 0
-Q-5, Basic: passed: 7; pending: 0; failed: 0
+Q-5, Basic: passed: 3; pending: 0; failed: 0
 Q-20, Basic: passed: 5; pending: 0; failed: 0
 A-1, Basic: see the rendering fixtures
 P-1, Basic: see the package fixtures
 P-4, Basic: see the package fixtures
 T-1, Advanced: passed: 4; pending: 0; failed: 0
 T-2, Advanced: passed: 6; pending: 0; failed: 0
-T-5, Advanced: passed: 24; pending: 0; failed: 0
-T-9, Advanced: passed: 25; pending: 0; failed: 0
+T-5, Advanced: passed: 17; pending: 0; failed: 0
+T-9, Advanced: passed: 24; pending: 0; failed: 0
 T-12, Advanced: passed: 1; pending: 0; failed: 0
 T-13, Advanced: passed: 1; pending: 0; failed: 0
 S-1, Advanced: passed: 3; pending: 0; failed: 0
@@ -285,18 +236,18 @@ S-4, Advanced: passed: 7; pending: 0; failed: 0
 S-5, Advanced: passed: 1; pending: 0; failed: 0
 S-9, Advanced: passed: 1; pending: 0; failed: 0
 I-4, Advanced: see the package and rendering fixtures
-I-9a, Advanced: passed: 44; pending: 0; failed: 0
+I-9a, Advanced: passed: 31; pending: 0; failed: 0
 I-11, Advanced: passed: 2; pending: 0; failed: 0
 I-14, Advanced: passed: 1; pending: 0; failed: 0
-I-17, Advanced: passed: 1; pending: 0; failed: 0
+I-17, Advanced: passed: 2; pending: 0; failed: 0
 I-18, Advanced: see the rendering fixtures
 I-20, Advanced: see the rendering fixtures
-Q-6, Advanced: passed: 11; pending: 0; failed: 0
-Q-8, Advanced: passed: 6; pending: 0; failed: 0
+Q-6, Advanced: passed: 7; pending: 0; failed: 0
+Q-8, Advanced: passed: 4; pending: 0; failed: 0
 Q-10, Advanced: passed: 4; pending: 0; failed: 0
 Q-11, Advanced: passed: 4; pending: 0; failed: 0
-Q-12, Advanced: passed: 7; pending: 0; failed: 0
-Q-13, Advanced: passed: 7; pending: 0; failed: 0
+Q-12, Advanced: passed: 6; pending: 0; failed: 0
+Q-13, Advanced: passed: 5; pending: 0; failed: 0
 A-13b, Advanced: see the rendering fixtures
 A-15, Advanced: see the rendering fixtures
 A-30a, Advanced: see the rendering fixtures
@@ -323,25 +274,25 @@ T-11, elective: passed: 1; pending: 0; failed: 0
 S-2, elective: passed: 4; pending: 0; failed: 0
 S-6, elective: passed: 1; pending: 0; failed: 0
 S-8, elective: passed: 1; pending: 0; failed: 0
-I-3, elective: passed: 24; pending: 0; failed: 0
-I-5, elective: passed: 10; pending: 0; failed: 0
+I-3, elective: passed: 23; pending: 0; failed: 0
+I-5, elective: passed: 8; pending: 0; failed: 0
 I-6, elective: see the rendering fixtures
-I-10, elective: passed: 6; pending: 0; failed: 0
+I-10, elective: passed: 3; pending: 0; failed: 0
 I-12, elective: no fixture
 I-13, elective: no fixture
 I-15, elective: passed: 3; pending: 0; failed: 0
 I-16, elective: passed: 5; pending: 0; failed: 0
-Q-1, elective: passed: 8; pending: 0; failed: 0
-Q-3, elective: passed: 2; pending: 0; failed: 0
-Q-4, elective: passed: 6; pending: 0; failed: 0
-Q-7, elective: passed: 4; pending: 0; failed: 0
-Q-9, elective: passed: 4; pending: 0; failed: 0
+Q-1, elective: passed: 7; pending: 0; failed: 0
+Q-3, elective: passed: 1; pending: 0; failed: 0
+Q-4, elective: passed: 2; pending: 0; failed: 0
+Q-7, elective: passed: 3; pending: 0; failed: 0
+Q-9, elective: passed: 2; pending: 0; failed: 0
 Q-14, elective: passed: 2; pending: 0; failed: 0
-Q-15, elective: passed: 5; pending: 0; failed: 0
-Q-16, elective: passed: 2; pending: 0; failed: 0
+Q-15, elective: passed: 4; pending: 0; failed: 0
+Q-16, elective: passed: 1; pending: 0; failed: 0
 Q-17, elective: passed: 3; pending: 0; failed: 0
-Q-18, elective: passed: 6; pending: 0; failed: 0
-Q-19, elective: passed: 4; pending: 0; failed: 0
+Q-18, elective: passed: 5; pending: 0; failed: 0
+Q-19, elective: passed: 1; pending: 0; failed: 0
 Q-21, elective: passed: 1; pending: 0; failed: 0
 Q-31, elective: no fixture
 Q-32, elective: no fixture

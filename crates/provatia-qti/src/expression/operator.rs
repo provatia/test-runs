@@ -1,7 +1,7 @@
 //! The operators, which compute a value from the values of other
 //! expressions (QTI 3.0.1 information model, section 2.11.3).
 
-use crate::element::{Child, ElementType, element};
+use crate::element::{Child, ChildField, ElementType, element};
 use std::fmt;
 
 use super::Expression;
@@ -486,13 +486,14 @@ impl ElementType for CustomOperator {
             Expression::read_next(reporter, &mut children)
         });
         let operands = read::all(operands.collect());
-        let content = ExtensionElement::read_remaining(reporter, children);
+        let content = ChildField::read_from(reporter, &mut children);
+        children.finish(reporter);
         Ok(Self {
             class: class?,
             definition: definition?,
             extensions,
             operands: operands?,
-            content,
+            content: content?,
             location: Location::of(element),
         })
     }

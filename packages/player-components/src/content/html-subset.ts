@@ -63,16 +63,16 @@ const ALLOWED_ATTRIBUTES: Readonly<Record<string, readonly string[]>> = {
   table: ["summary"],
   td: CELL_ATTRIBUTES,
   th: CELL_ATTRIBUTES,
-  track: names("default kind src srclang"),
+  track: names("default kind label src srclang"),
   video: [...MEDIA_ATTRIBUTES, "height", "poster", "width"],
 };
 
 /**
  * The global attributes of the subset that a browser acts on. The XSD's
- * other global attributes, `label`, `xml:base`, and the `data-` attributes
- * that carry speech and catalog references, are not copied here: the
- * registry gives an element those that concern the supports with
- * {@link copySupportAttributes}.
+ * other global attributes are not copied here: `label`, to which HTML gives a
+ * meaning on a track alone, `xml:base`, and the `data-` attributes that carry
+ * speech and catalog references, of which the registry gives an element those
+ * that concern the supports with {@link copySupportAttributes}.
  */
 const GLOBAL_ATTRIBUTES = new Set(["class", "dir", "id", "lang", "role"]);
 
@@ -115,12 +115,12 @@ const OPERATED_ELEMENTS = new Set(
 
 /**
  * The elements of a rendering a candidate operates: the component of an
- * interaction, which names the response it is bound to, and the controls
- * the subset shows, media with the browser's controls of playback and the
+ * interaction, which names the response it is bound to, media with the
+ * browser's controls of playback, the volume beside any media, and the
  * summary of a disclosure.
  */
 const OPERATED_RENDERING =
-  "[data-response-identifier], audio[controls], video[controls], summary";
+  "[data-response-identifier], audio[controls], video[controls], provatia-volume-control, summary";
 
 /** The elements of the subset that may name a file. */
 const FILE_ELEMENTS = new Set(names("audio img object source track video"));
@@ -177,15 +177,23 @@ export function loadedUrl(url: string, base: URL): string | undefined {
     : undefined;
 }
 
+/**
+ * An image candidate of a `srcset`, as the HTML Living Standard splits them
+ * ("parse a srcset attribute"): its URL, which holds no white space and ends
+ * before the commas that end it, and otherwise its descriptors, up to a comma
+ * outside parentheses.
+ */
+const CANDIDATE = /([^\s,](?:\S*[^\s,])?)(?:,+|((?:[^,(]|\([^)]*\)?)*))/g;
+
 /** The value of `srcset` with each candidate's URL as {@link loadedUrl} gives it. */
 function resolveSrcset(srcset: string, base: URL): string | undefined {
-  const candidates = srcset.split(",").map((candidate) => {
-    const [url = "", ...descriptors] = candidate.trim().split(/\s+/);
-    const resolved = loadedUrl(url, base);
-    return resolved === undefined
-      ? undefined
-      : [resolved, ...descriptors].join(" ");
-  });
+  const candidates = Array.from(
+    srcset.matchAll(CANDIDATE),
+    ([, url = "", descriptors = ""]) => {
+      const resolved = loadedUrl(url, base);
+      return resolved && `${resolved} ${descriptors.trim()}`.trim();
+    },
+  );
   return candidates.every((candidate) => candidate !== undefined)
     ? candidates.join(", ")
     : undefined;
@@ -346,13 +354,17 @@ export function copyGlobalAttributes(source: Element, element: Element): void {
  * CORS mode, which the media element's `crossorigin` sets (HTML Living
  * Standard, "Sourcing out-of-band text tracks"). It starts muted where
  * content gives it `muted`, the default value for muting, which an element
- * a script creates does not take from the attribute it is given later. It
- * has the browser's controls only where content gives it `controls`, so
- * that a recording that starts by itself without them plays once (INT-105).
+ * a script creates does not take from the attribute it is given later. It has
+ * the browser's controls where content gives it neither `controls` nor
+ * `autoplay`, as nothing would start it otherwise, and repeats, as `loop` asks,
+ * only where it has them, which stop it: without them, media that starts by
+ * itself plays once (INT-105).
  */
 export function prepareMedia(media: HTMLMediaElement): void {
   media.setAttribute("crossorigin", "anonymous");
   media.muted = media.defaultMuted;
+  media.controls ||= !media.autoplay;
+  media.loop &&= media.controls;
 }
 
 /**
@@ -444,10 +456,8 @@ export function objectMedia(
     base,
   );
   if (media instanceof HTMLMediaElement) {
-    media.controls = true;
     prepareMedia(media);
   }
-
   media.setAttribute("src", source);
   return media;
 }

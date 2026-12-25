@@ -5,7 +5,7 @@
 
 use std::collections::BTreeSet;
 
-use super::{Content, Feature};
+use super::Feature;
 use crate::catalog::Support as CardSupport;
 use crate::content::{BodyPart, CommonAttributes, HtmlPart, TrackKind, Walk};
 use crate::item::{AssessmentItem, AssessmentStimulus};
@@ -81,7 +81,6 @@ impl AssessmentItem {
             self.companion_materials_info.is_some(),
             Feature::CompanionMaterials,
         );
-        inventory.add_if(!self.stylesheets.is_empty(), Feature::ItemStylesheet);
         if let Some(body) = &self.item_body {
             inventory.found.insert(Feature::ItemBody);
             inventory.class(body.class.as_deref(), false);
@@ -103,7 +102,6 @@ impl AssessmentStimulus {
     #[must_use]
     pub fn conformance_features(&self) -> BTreeSet<Feature> {
         let mut inventory = Inventory::new(Document::Stimulus);
-        inventory.add_if(!self.stylesheets.is_empty(), Feature::ItemStylesheet);
         inventory.attributes(&self.stimulus_body.attributes, false);
         inventory.content(self, false);
         inventory.finish()
@@ -130,8 +128,9 @@ impl AssessmentTest {
             Feature::TestOutcomeDeclaration,
         );
         inventory.add_if(self.time_limits.is_some(), Feature::TestTimeLimits);
-        inventory.add_if(!self.stylesheets.is_empty(), Feature::TestStylesheet);
+        inventory.content(&self.stylesheets, false);
         inventory.add_if(!self.rubric_blocks.is_empty(), Feature::TestRubricBlock);
+        inventory.content(&self.rubric_blocks, false);
         inventory.add_if(self.test_parts.len() > 1, Feature::MultipleTestParts);
         for part in &self.test_parts {
             inventory.class(part.class.as_deref(), false);
@@ -144,8 +143,10 @@ impl AssessmentTest {
                 Feature::TestPartTimeLimits,
             );
             inventory.add_if(!part.rubric_blocks.is_empty(), Feature::TestRubricBlock);
+            inventory.content(&part.rubric_blocks, false);
             inventory.add_if(part.sections.len() > 1, Feature::MultipleSectionsInTestPart);
             inventory.add_if(!part.test_feedbacks.is_empty(), Feature::TestPartFeedback);
+            inventory.content(&part.test_feedbacks, false);
             for section in &part.sections {
                 match section {
                     TestPartSection::Section(section) => inventory.section(section, false),
@@ -160,29 +161,8 @@ impl AssessmentTest {
             Feature::TestOutcomeProcessing,
         );
         inventory.add_if(!self.test_feedbacks.is_empty(), Feature::TestFeedback);
-        inventory.content(&OutsideSections(self), false);
-        for part in &self.test_parts {
-            for section in part.inline_sections() {
-                inventory.content(section, true);
-            }
-        }
+        inventory.content(&self.test_feedbacks, false);
         inventory.finish()
-    }
-}
-
-/// The content of a test outside its sections: the rubric blocks and test
-/// feedback of the test and its parts.
-struct OutsideSections<'t>(&'t AssessmentTest);
-
-impl Content for OutsideSections<'_> {
-    fn visit_parts<'a>(&'a self, visit: &mut impl FnMut(BodyPart<'a>)) {
-        let test = self.0;
-        test.rubric_blocks.walk(visit);
-        for part in &test.test_parts {
-            part.rubric_blocks.walk(visit);
-            part.test_feedbacks.walk(visit);
-        }
-        test.test_feedbacks.walk(visit);
     }
 }
 
@@ -194,7 +174,6 @@ impl AssessmentSection {
         let mut inventory = Inventory::new(Document::Section);
         inventory.found.insert(Feature::SectionRoot);
         inventory.section(self, false);
-        inventory.content(self, true);
         inventory.finish()
     }
 }
@@ -303,7 +282,7 @@ impl Inventory {
     }
 
     /// Adds the features of `section`, which a section holds when `nested`
-    /// is set, of its members, and of the sections inside it.
+    /// is set, of its rubric blocks, its members, and the sections inside it.
     fn section(&mut self, section: &AssessmentSection, nested: bool) {
         self.add_if(nested, Feature::NestedSection);
         self.class(section.class.as_deref(), false);
@@ -325,6 +304,7 @@ impl Inventory {
             !section.rubric_blocks.is_empty(),
             Feature::SectionRubricBlock,
         );
+        self.content(&section.rubric_blocks, true);
         let includes = section
             .members
             .iter()
@@ -352,26 +332,25 @@ impl Inventory {
         self.class(section_ref.class.as_deref(), false);
     }
 
-    /// Adds the features of the parts of `document`'s content, which a
-    /// section holds when `in_section` is set.
-    fn content(&mut self, document: &impl Content, in_section: bool) {
-        // The parts inside an interaction follow it in the walk, which meets
-        // a part before the parts inside it: `inside` counts those of the
-        // last interaction met that the walk has still to meet.
-        let mut inside = 0_usize;
-        document.visit_parts(&mut |part| {
-            let mut in_interaction = inside > 0;
-            inside = inside.saturating_sub(1);
-            if let Some(interaction) = part.interaction() {
-                self.found.insert(interaction.kind.feature());
+    /// Adds the features of the parts of `content`, which a section holds
+    /// when `in_section` is set.
+    fn content(&mut self, content: &dyn Walk, in_section: bool) {
+        self.parts(content, false, in_section);
+    }
+
+    /// Adds the features of `node` and of the parts it holds, inside an
+    /// interaction when `in_interaction` is set.
+    fn parts(&mut self, node: &dyn Walk, in_interaction: bool, in_section: bool) {
+        let mut in_interaction = in_interaction;
+        if let Some(part) = node.part() {
+            if let Some(kind) = part.interaction_kind() {
+                self.found.insert(kind.feature());
                 self.interactions += 1;
-                let mut held = 0;
-                part.visit_content(&mut |_| held += 1);
-                inside = inside.max(held);
                 in_interaction = true;
             }
             self.part(part, in_interaction, in_section);
-        });
+        }
+        node.children(&mut |child| self.parts(child, in_interaction, in_section));
     }
 
     /// Adds the features of `part`, which is or stands in an interaction

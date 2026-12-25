@@ -14,7 +14,7 @@ A delivery SHALL be created from one test version and SHALL deliver exactly that
 - **THEN** attempts in that delivery continue to use the earlier version
 
 ### Requirement: Deliverable content
-The kernel SHALL create a delivery from any valid test, whatever QTI 3.0.1 features its content uses, with three exceptions it SHALL refuse, reporting each, besides those of `specs/kernel/adaptive-delivery`: content that uses `qti-custom-interaction` or `qti-custom-operator`, with each use and its document; a `pattern-mask` or `qti-pattern-match` pattern beyond the size and complexity the runtime compiles; and a test that presents no item.
+The kernel SHALL create a delivery from any valid test, whatever QTI 3.0.1 features its content uses, with three exceptions it SHALL refuse, reporting each, besides those of `specs/kernel/adaptive-delivery`: content that holds a vendor-defined extension (`specs/qti/content-inspection` "Vendor-defined extensions are identified"), with each and its document; a `pattern-mask` or `qti-pattern-match` pattern beyond the size and complexity the runtime compiles; and a test that presents no item.
 
 #### Scenario: Test using elective features
 - **WHEN** a client creates a delivery from a test containing a portable custom interaction, a templated item, and branch rules
@@ -27,6 +27,10 @@ The kernel SHALL create a delivery from any valid test, whatever QTI 3.0.1 featu
 #### Scenario: Vendor-defined operator
 - **WHEN** a client creates a delivery from a test in which the response processing of item `q4` uses `qti-custom-operator`
 - **THEN** the kernel refuses, identifying `q4` and `qti-custom-operator`
+
+#### Scenario: Selection by a vendor's algorithm
+- **WHEN** a client creates a delivery from a test `planets` in which a section's `qti-selection` carries an attribute of a vendor's namespace
+- **THEN** the kernel refuses, identifying `planets` and `qti-selection`
 
 #### Scenario: Test without items
 - **WHEN** a client creates a delivery from a test whose only section references no item

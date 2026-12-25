@@ -350,7 +350,7 @@ async fn listing_a_test_or_a_question_set() -> LocalServer {
             "data": [{
                 "id": id, "kind": kind, "qti_identifier": "mars", "title": "Mars", "version": 1,
                 "root": "rot_00000000000000000000000001", "path": "mars.xml",
-                "created_at": "2026-12-05T09:05:37Z",
+                "created_at": "2026-12-05T09:05:37Z", "external_scored": [],
             }],
             "next_cursor": null,
         }))

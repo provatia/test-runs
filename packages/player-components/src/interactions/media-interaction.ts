@@ -428,9 +428,9 @@ class ProvatiaMediaInteraction extends InteractionElement {
   }
 
   /**
-   * The names of the caption `tracks`: each track's language in the
-   * locale's, or, for a track whose `srclang` is empty or no well-formed
-   * BCP 47 tag, the locale's word for captions with its place.
+   * The names of the caption `tracks`: each track's label, or else its
+   * language in the locale's, or, for a track whose `srclang` is empty or no
+   * well-formed BCP 47 tag, the locale's word for captions with its place.
    */
   #captionNames(tracks: readonly TextTrack[]): string[] {
     const languages = new Intl.DisplayNames([this.locale.language], {
@@ -438,10 +438,11 @@ class ProvatiaMediaInteraction extends InteractionElement {
     });
     return tracks.map(
       (track, index) =>
-        (isLanguageTag(track.language)
+        track.label ||
+        ((isLanguageTag(track.language)
           ? languages.of(track.language)
           : undefined) ??
-        `${this.locale.strings.media.captions} ${String(index + 1)}`,
+          `${this.locale.strings.media.captions} ${String(index + 1)}`),
     );
   }
 

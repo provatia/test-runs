@@ -2785,21 +2785,21 @@ qti-adaptive-selection		runtime/adaptive-section/branch-to-pool-item runtime/ada
 qti-adaptive-settings-ref		package/adaptive-section	
 qti-adaptive-settings-ref	href	package/adaptive-section	
 qti-adaptive-settings-ref	identifier	package/adaptive-section	
-qti-and		runtime/context/declared-and-built-in runtime/expressions/logic-with-null	
+qti-and		runtime/expressions/logic	
 qti-any-n		runtime/expressions/logic runtime/expressions/variable-parameters	
 qti-any-n	max	runtime/expressions/logic runtime/expressions/variable-parameters	
 qti-any-n	min	runtime/expressions/logic runtime/expressions/variable-parameters	
-qti-area-map-entry		runtime/position-object/overlapping-areas runtime/response-processing/map-response-point runtime/select-point/area-edges-and-default runtime/select-point/area-in-percentages runtime/select-point/area-mapped-once	
-qti-area-map-entry	coords	runtime/position-object/overlapping-areas runtime/response-processing/map-response-point runtime/select-point/area-edges-and-default runtime/select-point/area-in-percentages runtime/select-point/area-mapped-once	
-qti-area-map-entry	mapped-value	runtime/position-object/overlapping-areas runtime/response-processing/map-response-point runtime/select-point/area-edges-and-default runtime/select-point/area-in-percentages	
-qti-area-map-entry	shape	runtime/expressions/area-shapes runtime/position-object/overlapping-areas runtime/response-processing/map-response-point runtime/select-point/area-edges-and-default runtime/select-point/area-mapped-once	
-qti-area-mapping		runtime/position-object/overlapping-areas runtime/response-processing/map-response-point runtime/select-point/area-edges-and-default runtime/select-point/area-mapped-once	
-qti-area-mapping	default-value	runtime/expressions/area-shapes runtime/position-object/overlapping-areas runtime/response-processing/map-response-point runtime/select-point/area-edges-and-default	
-qti-area-mapping	lower-bound	runtime/expressions/area-mapping	
-qti-area-mapping	upper-bound	runtime/expressions/area-mapping	
-qti-assessment-item		runtime/choice/multiple-selection runtime/choice/single-selection runtime/item-session/lifecycle runtime/response-processing/match-correct runtime/response-processing/match-correct-incorrect runtime/response-processing/match-correct-no-response runtime/response-processing/template-location-question-path runtime/response-processing/template-location-without-extension	
-qti-assessment-item	adaptive	runtime/adaptive/hint-then-completion runtime/adaptive/hint-without-attempt runtime/item-session-control/adaptive-feedback	
-qti-assessment-item	identifier	runtime/choice/multiple-selection runtime/choice/single-selection runtime/response-processing/match-correct runtime/response-processing/match-correct-incorrect runtime/response-processing/match-correct-no-response runtime/response-processing/template-location-question-path runtime/response-processing/template-location-without-extension	
+qti-area-map-entry		runtime/expressions/areas runtime/position-object/points runtime/select-point/area-in-percentages runtime/select-point/points	
+qti-area-map-entry	coords	runtime/expressions/areas runtime/position-object/points runtime/select-point/area-in-percentages runtime/select-point/points	
+qti-area-map-entry	mapped-value	runtime/expressions/areas runtime/position-object/points runtime/select-point/area-in-percentages runtime/select-point/points	
+qti-area-map-entry	shape	runtime/expressions/areas runtime/position-object/points runtime/select-point/points	
+qti-area-mapping		runtime/expressions/areas runtime/position-object/points runtime/select-point/points	
+qti-area-mapping	default-value	runtime/expressions/areas	
+qti-area-mapping	lower-bound	runtime/expressions/areas	
+qti-area-mapping	upper-bound	runtime/expressions/areas	
+qti-assessment-item		runtime/choice/multiple-selection runtime/choice/single-selection runtime/item-session/lifecycle	
+qti-assessment-item	adaptive	runtime/adaptive/hint-then-completion runtime/item-session-control/adaptive-feedback	
+qti-assessment-item	identifier	runtime/choice/multiple-selection runtime/choice/single-selection	
 qti-assessment-item	label		Application-specific data an authoring system labels the item with (QTI 3.0.1 information model, section 4.1.3); it serves that system and changes nothing in a session
 qti-assessment-item	time-dependent	runtime/expressions/durations	
 qti-assessment-item	title		The title of the item (QTI 3.0.1 information model, section 4.1.2), of which "delivery engines may reveal the title to candidates at any time but are not required to do so"
@@ -2842,7 +2842,7 @@ qti-assessment-test	identifier	runtime/submission/individual
 qti-assessment-test	title		The title of the test (QTI 3.0.1 information model, section 4.4.2), for people who find or take it; no rule of a session reads it
 qti-assessment-test	tool-name		Identifies the tool that created the test (QTI 3.0.1 information model, section 4.4.4), a fact of its authoring that delivery does not use
 qti-assessment-test	tool-version		The version of the tool that created the test (QTI 3.0.1 information model, section 4.4.5); like the tool's name, it records authoring
-qti-associable-hotspot		rendering/graphic-associate/pair rendering/graphic-gap-match/image-on-hotspot rendering/interactions/overlapping-hotspots runtime/graphic-associate/lower-bound runtime/graphic-gap-match/repeated-pairs	
+qti-associable-hotspot		rendering/graphic-associate/pair rendering/graphic-gap-match/image-on-hotspot rendering/interactions/overlapping-hotspots runtime/graphic-associate/associations runtime/graphic-gap-match/associations	
 qti-associable-hotspot	aria-activedescendant	rendering/interactions/global-attributes	
 qti-associable-hotspot	aria-atomic	rendering/interactions/global-attributes	
 qti-associable-hotspot	aria-autocomplete	rendering/interactions/global-attributes	
@@ -2896,19 +2896,19 @@ qti-associable-hotspot	data-qti-suppress-tts	rendering/suppressed-speech/interac
 qti-associable-hotspot	dir		An area of the image, which shows no text of its own; its label reaches the candidate as the area's name, so a direction applies to nothing shown
 qti-associable-hotspot	hotspot-label	rendering/interactions/attributes	
 qti-associable-hotspot	id	rendering/interactions/global-attributes	
-qti-associable-hotspot	identifier	rendering/graphic-associate/pair runtime/graphic-associate/lower-bound runtime/graphic-gap-match/repeated-pairs	
+qti-associable-hotspot	identifier	rendering/graphic-associate/pair runtime/graphic-associate/associations runtime/graphic-gap-match/associations	
 qti-associable-hotspot	label		A label authoring systems give the element, holding application-specific data (QTI 3.0.1 information model, section 5.15.5, and the label of every other class of content); nothing of it reaches the candidate
 qti-associable-hotspot	lang	rendering/interactions/global-attributes	
-qti-associable-hotspot	match-group	runtime/graphic-gap-match/match-group	
-qti-associable-hotspot	match-max	rendering/graphic-associate/pair runtime/graphic-associate/lower-bound runtime/graphic-gap-match/repeated-pairs	
-qti-associable-hotspot	match-min	runtime/constraint-validation/match-min	
+qti-associable-hotspot	match-group	runtime/graphic-gap-match/associations	
+qti-associable-hotspot	match-max	rendering/graphic-associate/pair runtime/graphic-associate/associations runtime/graphic-gap-match/associations	
+qti-associable-hotspot	match-min	runtime/constraint-validation/pairs	
 qti-associable-hotspot	role		The component gives the control that shows the choice the role it is operated by; a role from content would announce a control the candidate cannot operate as announced
 qti-associable-hotspot	shape	rendering/graphic-associate/pair rendering/interactions/overlapping-hotspots	
 qti-associable-hotspot	show-hide	runtime/template/hidden-choices	
 qti-associable-hotspot	template-identifier	runtime/template/hidden-choices	
 qti-associable-hotspot	xml:base		Sets the base of the relative URLs in the element's scope (QTI 3.0.1 information model, section 5.20.6); every reference to a file is resolved through it in one place, which `package/xml-base` states with a `div`, whatever the element
 qti-associable-hotspot	xml:lang	rendering/interactions/global-attributes	
-qti-associate-interaction		rendering/associate/match-max rendering/associate/pair runtime/associate/match-max runtime/associate/max-associations	
+qti-associate-interaction		rendering/associate/match-max rendering/associate/pair runtime/associate/associations	
 qti-associate-interaction	aria-activedescendant	rendering/interactions/global-attributes	
 qti-associate-interaction	aria-atomic	rendering/interactions/global-attributes	
 qti-associate-interaction	aria-autocomplete	rendering/interactions/global-attributes	
@@ -2962,15 +2962,15 @@ qti-associate-interaction	dir	rendering/interactions/global-attributes
 qti-associate-interaction	id	rendering/interactions/global-attributes	
 qti-associate-interaction	label		A label authoring systems give the element, holding application-specific data (QTI 3.0.1 information model, section 5.15.5, and the label of every other class of content); nothing of it reaches the candidate
 qti-associate-interaction	lang	rendering/interactions/global-attributes	
-qti-associate-interaction	max-associations	rendering/associate/match-max runtime/associate/match-max runtime/associate/max-associations runtime/interactions/omitted-maximum	
-qti-associate-interaction	min-associations	runtime/constraint-validation/hidden-choices runtime/constraint-validation/min-associations	
-qti-associate-interaction	response-identifier	rendering/associate/pair runtime/associate/max-associations	
+qti-associate-interaction	max-associations	rendering/associate/match-max runtime/associate/associations runtime/interactions/omitted-maximum	
+qti-associate-interaction	min-associations	runtime/constraint-validation/hidden-choices runtime/constraint-validation/pairs	
+qti-associate-interaction	response-identifier	rendering/associate/pair runtime/associate/associations	
 qti-associate-interaction	role	rendering/interactions/global-attributes	
 qti-associate-interaction	shuffle	rendering/interactions/choices-in-order runtime/shuffle/another-order runtime/shuffle/fixed-choices	
 qti-associate-interaction	xml:base		Sets the base of the relative URLs in the element's scope (QTI 3.0.1 information model, section 5.20.6); every reference to a file is resolved through it in one place, which `package/xml-base` states with a `div`, whatever the element
 qti-associate-interaction	xml:lang	rendering/interactions/global-attributes	
-qti-base-value		runtime/expressions/string-whitespace runtime/pre-condition/nonlinear-ignored runtime/response-processing/conditional-scoring	
-qti-base-value	base-type	runtime/pre-condition/nonlinear-ignored runtime/response-processing/conditional-scoring	
+qti-base-value		runtime/expressions/strings runtime/pre-condition/nonlinear-ignored runtime/response-processing/rules	
+qti-base-value	base-type	runtime/pre-condition/nonlinear-ignored runtime/response-processing/rules	
 qti-branch-rule		runtime/adaptive-section/branch-to-pool-item runtime/adaptive-section/two-stages runtime/branch-rule/exit-enclosing-section runtime/branch-rule/exit-section runtime/branch-rule/exit-test runtime/branch-rule/exit-test-part runtime/branch-rule/first-that-holds runtime/branch-rule/later-item runtime/branch-rule/nonlinear-ignored runtime/branch-rule/nonlinear-test-part runtime/branch-rule/section runtime/branch-rule/section-last-item-skipped runtime/branch-rule/test-part	
 qti-branch-rule	target	runtime/adaptive-section/branch-to-pool-item runtime/branch-rule/exit-enclosing-section runtime/branch-rule/exit-section runtime/branch-rule/exit-test runtime/branch-rule/exit-test-part runtime/branch-rule/first-that-holds runtime/branch-rule/later-item runtime/branch-rule/nonlinear-ignored runtime/branch-rule/nonlinear-test-part runtime/branch-rule/section runtime/branch-rule/section-last-item-skipped runtime/branch-rule/test-part	
 qti-calculator			Part of `qti-companion-materials-info`, whose entry gives the reason
@@ -2984,9 +2984,9 @@ qti-card	xml:lang	rendering/catalog/tactile
 qti-card-entry		rendering/catalog/keyword-translation rendering/catalog/sign-language rendering/catalog/sign-language-default-entry	
 qti-card-entry	default	rendering/catalog/sign-language-default-entry	
 qti-card-entry	xml:lang	rendering/catalog/keyword-translation rendering/catalog/sign-language rendering/catalog/sign-language-default-entry	
-qti-catalog		rendering/catalog/additional-directions rendering/catalog/audio-description rendering/catalog/braille rendering/catalog/glossary-on-screen rendering/catalog/high-contrast rendering/catalog/keyboard-directions rendering/catalog/keyword-translation rendering/catalog/linguistic-guidance rendering/catalog/long-description-hidden rendering/catalog/long-description-shown rendering/catalog/sign-language rendering/catalog/sign-language-default-entry rendering/catalog/simplified-graphics rendering/catalog/simplified-language-portions rendering/catalog/spoken rendering/catalog/tactile rendering/catalog/transcript runtime/feedback-block/catalog	
-qti-catalog	id	rendering/catalog/additional-directions rendering/catalog/audio-description rendering/catalog/braille rendering/catalog/glossary-on-screen rendering/catalog/high-contrast rendering/catalog/keyboard-directions rendering/catalog/keyword-translation rendering/catalog/linguistic-guidance rendering/catalog/long-description-hidden rendering/catalog/long-description-shown rendering/catalog/sign-language rendering/catalog/sign-language-default-entry rendering/catalog/simplified-graphics rendering/catalog/simplified-language-portions rendering/catalog/spoken rendering/catalog/tactile rendering/catalog/transcript runtime/feedback-block/catalog	
-qti-catalog-info		rendering/catalog/additional-directions rendering/catalog/audio-description rendering/catalog/braille rendering/catalog/dormant rendering/catalog/glossary-on-screen rendering/catalog/high-contrast rendering/catalog/keyboard-directions rendering/catalog/keyword-translation rendering/catalog/linguistic-guidance rendering/catalog/long-description-hidden rendering/catalog/long-description-shown rendering/catalog/sign-language rendering/catalog/sign-language-default-entry rendering/catalog/simplified-graphics rendering/catalog/simplified-language-portions rendering/catalog/spoken rendering/catalog/tactile rendering/catalog/transcript runtime/feedback-block/catalog	
+qti-catalog		rendering/catalog/additional-directions rendering/catalog/audio-description rendering/catalog/braille rendering/catalog/glossary-on-screen rendering/catalog/high-contrast rendering/catalog/keyboard-directions rendering/catalog/keyword-translation rendering/catalog/linguistic-guidance rendering/catalog/long-description-hidden rendering/catalog/long-description-shown rendering/catalog/sign-language rendering/catalog/sign-language-default-entry rendering/catalog/simplified-graphics rendering/catalog/simplified-language-portions rendering/catalog/spoken rendering/catalog/tactile rendering/catalog/transcript runtime/feedback/catalog	
+qti-catalog	id	rendering/catalog/additional-directions rendering/catalog/audio-description rendering/catalog/braille rendering/catalog/glossary-on-screen rendering/catalog/high-contrast rendering/catalog/keyboard-directions rendering/catalog/keyword-translation rendering/catalog/linguistic-guidance rendering/catalog/long-description-hidden rendering/catalog/long-description-shown rendering/catalog/sign-language rendering/catalog/sign-language-default-entry rendering/catalog/simplified-graphics rendering/catalog/simplified-language-portions rendering/catalog/spoken rendering/catalog/tactile rendering/catalog/transcript runtime/feedback/catalog	
+qti-catalog-info		rendering/catalog/additional-directions rendering/catalog/audio-description rendering/catalog/braille rendering/catalog/dormant rendering/catalog/glossary-on-screen rendering/catalog/high-contrast rendering/catalog/keyboard-directions rendering/catalog/keyword-translation rendering/catalog/linguistic-guidance rendering/catalog/long-description-hidden rendering/catalog/long-description-shown rendering/catalog/sign-language rendering/catalog/sign-language-default-entry rendering/catalog/simplified-graphics rendering/catalog/simplified-language-portions rendering/catalog/spoken rendering/catalog/tactile rendering/catalog/transcript runtime/feedback/catalog	
 qti-choice-interaction		rendering/choice/max-choices runtime/choice/multiple-selection runtime/choice/single-selection	
 qti-choice-interaction	aria-activedescendant	rendering/interactions/global-attributes	
 qti-choice-interaction	aria-atomic	rendering/interactions/global-attributes	
@@ -3044,7 +3044,7 @@ qti-choice-interaction	id	rendering/interactions/global-attributes
 qti-choice-interaction	label		A label authoring systems give the element, holding application-specific data (QTI 3.0.1 information model, section 5.15.5, and the label of every other class of content); nothing of it reaches the candidate
 qti-choice-interaction	lang	rendering/interactions/global-attributes	
 qti-choice-interaction	max-choices	rendering/choice/max-choices runtime/choice/multiple-selection runtime/choice/single-selection runtime/interactions/omitted-maximum	
-qti-choice-interaction	min-choices	runtime/constraint-validation/hidden-choices runtime/constraint-validation/min-choices	
+qti-choice-interaction	min-choices	runtime/constraint-validation/choices runtime/constraint-validation/hidden-choices	
 qti-choice-interaction	orientation	rendering/interactions/hints	
 qti-choice-interaction	response-identifier	rendering/composite/choice-and-text-entry runtime/choice/multiple-selection runtime/choice/single-selection	
 qti-choice-interaction	role	rendering/interactions/global-attributes	
@@ -3053,17 +3053,17 @@ qti-choice-interaction	xml:base		Sets the base of the relative URLs in the eleme
 qti-choice-interaction	xml:lang	rendering/interactions/global-attributes	
 qti-companion-materials-info			Declares the tools a candidate may use, which the host page supplies: the player announces each tool to the host page with the elements that declare it, as XML text the host reads, and shows nothing of them itself, as `specs/player/accessibility` "Tools are supplied by the host" requires
 qti-container-size		runtime/expressions/containers runtime/expressions/null-operands	
-qti-contains		runtime/expressions/container-search runtime/expressions/containers runtime/expressions/null-operands	
-qti-content-body		rendering/modal-feedback/after-submission rendering/rubric-block/in-item runtime/item-session-control/feedback-between-attempts runtime/modal-feedback/keyed-on-outcome runtime/rubric-blocks/by-view	
-qti-context-declaration		runtime/context/declared-and-built-in runtime/context/default-not-supplied runtime/context/test-declared	
-qti-context-declaration	base-type	runtime/context/declared-and-built-in runtime/context/test-declared	
-qti-context-declaration	cardinality	runtime/context/declared-and-built-in runtime/context/test-declared	
-qti-context-declaration	identifier	runtime/context/declared-and-built-in runtime/context/test-declared	
+qti-contains		runtime/expressions/containers runtime/expressions/null-operands	
+qti-content-body		rendering/modal-feedback/after-submission rendering/rubric-block/in-item runtime/feedback/modal runtime/item-session-control/feedback-between-attempts runtime/rubric-blocks/by-view	
+qti-context-declaration		runtime/context/in-a-test runtime/context/in-an-item	
+qti-context-declaration	base-type	runtime/context/in-a-test runtime/context/in-an-item	
+qti-context-declaration	cardinality	runtime/context/in-a-test runtime/context/in-an-item	
+qti-context-declaration	identifier	runtime/context/in-a-test runtime/context/in-an-item	
 qti-context-variable		rendering/portable-custom/configuration	
 qti-context-variable	identifier	rendering/portable-custom/configuration	
-qti-correct		runtime/item-session-control/feedback-between-attempts runtime/outcome-processing/item-declarations runtime/response-processing/conditional-scoring	
-qti-correct	identifier	runtime/item-session-control/feedback-between-attempts runtime/outcome-processing/item-declarations runtime/response-processing/conditional-scoring	
-qti-correct-response		runtime/choice/multiple-selection runtime/order/all-choices runtime/order/max-choices runtime/reevaluation/corrected-key runtime/response-processing/match-correct runtime/response-processing/match-correct-incorrect runtime/response-processing/match-correct-no-response runtime/response-processing/template-location-question-path runtime/response-processing/template-location-without-extension runtime/solution/correct-or-null	
+qti-correct		runtime/item-session-control/feedback-between-attempts runtime/outcome-processing/item-declarations runtime/response-processing/rules	
+qti-correct	identifier	runtime/item-session-control/feedback-between-attempts runtime/outcome-processing/item-declarations runtime/response-processing/rules	
+qti-correct-response		runtime/choice/multiple-selection runtime/choice/single-selection runtime/order/choices	
 qti-correct-response	interpretation		A human-readable interpretation of the correct value (QTI 3.0.1 information model, section 5.35.1); scoring compares the value, never its interpretation
 qti-custom-interaction			
 qti-custom-interaction	aria-activedescendant		
@@ -3128,15 +3128,15 @@ qti-custom-operator	class		Names a sub-class of a custom operator, defined by it
 qti-custom-operator	definition		A URI that identifies where a custom operator is defined (QTI 3.0.1 information model, section 5.37.2), for content that no session runs
 qti-default		runtime/expressions/logic runtime/outcome-processing/item-declarations	
 qti-default	identifier	runtime/expressions/logic runtime/outcome-processing/item-declarations	
-qti-default-value		runtime/completion/default-never-attempted runtime/context/default-not-supplied runtime/item-session/initial-values runtime/outcome-processing/total-score runtime/response-processing/match-correct-no-response runtime/template/constraint-never-holds	
+qti-default-value		runtime/completion/ended-by-candidate runtime/context/in-an-item runtime/item-session/initial-values runtime/outcome-processing/total-score runtime/response-processing/no-response runtime/template/constraint-never-holds	
 qti-default-value	interpretation		A human-readable interpretation of the default value (QTI 3.0.1 information model, section 5.41.1), which no expression reads
-qti-delete		runtime/expressions/container-values runtime/expressions/containers runtime/expressions/null-operands	
+qti-delete		runtime/expressions/containers runtime/expressions/null-operands	
 qti-description			Part of `qti-companion-materials-info`, whose entry gives the reason
 qti-digital-material			Part of `qti-companion-materials-info`, whose entry gives the reason
 qti-digital-material	label		Part of `qti-companion-materials-info`, whose entry gives the reason
 qti-digital-material	mime-type		Part of `qti-companion-materials-info`, whose entry gives the reason
 qti-divide		runtime/expressions/arithmetic runtime/expressions/decimals runtime/expressions/not-finite runtime/expressions/null-operands	
-qti-drawing-interaction		rendering/drawing/stroke rendering/drawing/svg-canvas rendering/interactions/image-elements runtime/drawing/canvas-format runtime/drawing/png-on-svg	
+qti-drawing-interaction		rendering/drawing/stroke rendering/drawing/svg-canvas rendering/interactions/image-elements runtime/drawing/canvas-format	
 qti-drawing-interaction	aria-activedescendant	rendering/interactions/global-attributes	
 qti-drawing-interaction	aria-atomic	rendering/interactions/global-attributes	
 qti-drawing-interaction	aria-autocomplete	rendering/interactions/global-attributes	
@@ -3190,13 +3190,13 @@ qti-drawing-interaction	dir	rendering/interactions/global-attributes
 qti-drawing-interaction	id	rendering/interactions/global-attributes	
 qti-drawing-interaction	label		A label authoring systems give the element, holding application-specific data (QTI 3.0.1 information model, section 5.15.5, and the label of every other class of content); nothing of it reaches the candidate
 qti-drawing-interaction	lang	rendering/interactions/global-attributes	
-qti-drawing-interaction	response-identifier	rendering/drawing/stroke rendering/drawing/svg-canvas runtime/drawing/canvas-format runtime/drawing/png-on-svg	
+qti-drawing-interaction	response-identifier	rendering/drawing/stroke rendering/drawing/svg-canvas runtime/drawing/canvas-format	
 qti-drawing-interaction	role	rendering/interactions/global-attributes	
 qti-drawing-interaction	xml:base		Sets the base of the relative URLs in the element's scope (QTI 3.0.1 information model, section 5.20.6); every reference to a file is resolved through it in one place, which `package/xml-base` states with a `div`, whatever the element
 qti-drawing-interaction	xml:lang	rendering/interactions/global-attributes	
 qti-duration-gte		runtime/expressions/durations runtime/expressions/null-operands	
 qti-duration-lt		runtime/expressions/durations runtime/expressions/null-operands	
-qti-end-attempt-interaction		rendering/end-attempt/hint runtime/end-attempt/default-submission runtime/end-attempt/ended-by-the-test runtime/end-attempt/in-a-test runtime/end-attempt/through-the-interaction runtime/item-session/initial-values	
+qti-end-attempt-interaction		rendering/end-attempt/hint runtime/end-attempt/hint-in-a-test runtime/end-attempt/response-variables	
 qti-end-attempt-interaction	aria-activedescendant	rendering/interactions/global-attributes	
 qti-end-attempt-interaction	aria-atomic	rendering/interactions/global-attributes	
 qti-end-attempt-interaction	aria-autocomplete	rendering/interactions/global-attributes	
@@ -3244,30 +3244,30 @@ qti-end-attempt-interaction	aria-valuemin	rendering/interactions/global-attribut
 qti-end-attempt-interaction	aria-valuenow	rendering/interactions/global-attributes	
 qti-end-attempt-interaction	aria-valuetext	rendering/interactions/global-attributes	
 qti-end-attempt-interaction	class	rendering/shared-vocabulary/interaction-class	
-qti-end-attempt-interaction	count-attempt	runtime/adaptive/hint-without-attempt runtime/end-attempt/ended-by-the-test	
+qti-end-attempt-interaction	count-attempt	runtime/end-attempt/hint-in-a-test	
 qti-end-attempt-interaction	data-catalog-idref	rendering/catalog/interactions	
 qti-end-attempt-interaction	data-qti-suppress-tts	rendering/suppressed-speech/interactions	
 qti-end-attempt-interaction	dir	rendering/interactions/global-attributes	
 qti-end-attempt-interaction	id	rendering/interactions/global-attributes	
 qti-end-attempt-interaction	label		A label authoring systems give the element, holding application-specific data (QTI 3.0.1 information model, section 5.15.5, and the label of every other class of content); nothing of it reaches the candidate
 qti-end-attempt-interaction	lang	rendering/interactions/global-attributes	
-qti-end-attempt-interaction	response-identifier	rendering/end-attempt/hint runtime/end-attempt/default-submission runtime/end-attempt/ended-by-the-test runtime/end-attempt/through-the-interaction runtime/item-session/initial-values	
+qti-end-attempt-interaction	response-identifier	rendering/end-attempt/hint runtime/end-attempt/hint-in-a-test runtime/end-attempt/response-variables	
 qti-end-attempt-interaction	role	rendering/interactions/global-attributes	
-qti-end-attempt-interaction	title	rendering/end-attempt/hint runtime/item-session/initial-values	
+qti-end-attempt-interaction	title	rendering/end-attempt/hint	
 qti-end-attempt-interaction	xml:base		Sets the base of the relative URLs in the element's scope (QTI 3.0.1 information model, section 5.20.6); every reference to a file is resolved through it in one place, which `package/xml-base` states with a `div`, whatever the element
 qti-end-attempt-interaction	xml:lang	rendering/interactions/global-attributes	
-qti-equal		runtime/expressions/comparison runtime/expressions/decimals runtime/expressions/math-domain runtime/expressions/math-functions runtime/expressions/null-operands runtime/expressions/relative-tolerance runtime/expressions/statistics runtime/expressions/variable-parameters	
+qti-equal		runtime/expressions/comparison runtime/expressions/decimals runtime/expressions/null-operands runtime/expressions/variable-parameters	
 qti-equal	include-lower-bound	runtime/expressions/comparison	
 qti-equal	include-upper-bound	runtime/expressions/comparison	
-qti-equal	tolerance	runtime/expressions/comparison runtime/expressions/decimals runtime/expressions/math-domain runtime/expressions/math-functions runtime/expressions/relative-tolerance runtime/expressions/statistics runtime/expressions/variable-parameters	
-qti-equal	tolerance-mode	runtime/expressions/comparison runtime/expressions/decimals runtime/expressions/math-domain runtime/expressions/math-functions runtime/expressions/relative-tolerance runtime/expressions/statistics runtime/expressions/variable-parameters	
+qti-equal	tolerance	runtime/expressions/comparison runtime/expressions/decimals runtime/expressions/variable-parameters	
+qti-equal	tolerance-mode	runtime/expressions/comparison runtime/expressions/decimals runtime/expressions/variable-parameters	
 qti-equal-rounded		runtime/expressions/null-operands runtime/expressions/rounding	
 qti-equal-rounded	figures	runtime/expressions/null-operands runtime/expressions/rounding	
 qti-equal-rounded	rounding-mode	runtime/expressions/rounding	
-qti-exit-response		runtime/response-processing/fragment-and-exit	
+qti-exit-response		runtime/response-processing/rules	
 qti-exit-template		runtime/template/rules	
 qti-exit-test		runtime/outcome-processing/item-counts	
-qti-extended-text-interaction		rendering/extended-text/paragraphs runtime/constraint-validation/min-strings runtime/extended-text/human-scored	
+qti-extended-text-interaction		rendering/extended-text/paragraphs runtime/constraint-validation/strings runtime/extended-text/strings	
 qti-extended-text-interaction	aria-activedescendant	rendering/interactions/global-attributes	
 qti-extended-text-interaction	aria-atomic	rendering/interactions/global-attributes	
 qti-extended-text-interaction	aria-autocomplete	rendering/interactions/global-attributes	
@@ -3320,22 +3320,22 @@ qti-extended-text-interaction	data-catalog-idref	rendering/catalog/interactions
 qti-extended-text-interaction	data-patternmask-message	rendering/shared-vocabulary/messages-of-refusal	
 qti-extended-text-interaction	data-qti-suppress-tts	rendering/suppressed-speech/interactions	
 qti-extended-text-interaction	dir	rendering/interactions/global-attributes	
-qti-extended-text-interaction	expected-length	rendering/shared-vocabulary/counter-down rendering/shared-vocabulary/counter-past-expected-length runtime/constraint-validation/one-string	
-qti-extended-text-interaction	expected-lines	rendering/interactions/attributes runtime/constraint-validation/one-string	
+qti-extended-text-interaction	expected-length	rendering/shared-vocabulary/counter-down rendering/shared-vocabulary/counter-past-expected-length runtime/constraint-validation/strings	
+qti-extended-text-interaction	expected-lines	rendering/interactions/attributes runtime/constraint-validation/strings	
 qti-extended-text-interaction	format	rendering/interactions/attributes rendering/shared-vocabulary/counter-xhtml	
 qti-extended-text-interaction	id	rendering/interactions/global-attributes	
 qti-extended-text-interaction	label		A label authoring systems give the element, holding application-specific data (QTI 3.0.1 information model, section 5.15.5, and the label of every other class of content); nothing of it reaches the candidate
 qti-extended-text-interaction	lang	rendering/interactions/global-attributes	
-qti-extended-text-interaction	max-strings	runtime/extended-text/max-strings	
-qti-extended-text-interaction	min-strings	runtime/constraint-validation/min-strings runtime/constraint-validation/one-string	
-qti-extended-text-interaction	pattern-mask	runtime/constraint-validation/extended-text-pattern-mask	
+qti-extended-text-interaction	max-strings	runtime/extended-text/strings	
+qti-extended-text-interaction	min-strings	runtime/constraint-validation/strings	
+qti-extended-text-interaction	pattern-mask	runtime/constraint-validation/strings	
 qti-extended-text-interaction	placeholder-text	rendering/interactions/attributes	
-qti-extended-text-interaction	response-identifier	rendering/extended-text/paragraphs runtime/extended-text/human-scored	
+qti-extended-text-interaction	response-identifier	rendering/extended-text/paragraphs runtime/extended-text/strings	
 qti-extended-text-interaction	role	rendering/interactions/global-attributes	
-qti-extended-text-interaction	string-identifier	runtime/extended-text/string-identifier	
+qti-extended-text-interaction	string-identifier	runtime/text-entry/string-identifier	
 qti-extended-text-interaction	xml:base		Sets the base of the relative URLs in the element's scope (QTI 3.0.1 information model, section 5.20.6); every reference to a file is resolved through it in one place, which `package/xml-base` states with a `div`, whatever the element
 qti-extended-text-interaction	xml:lang	rendering/interactions/global-attributes	
-qti-feedback-block		rendering/feedback-block/in-body runtime/feedback-block/catalog runtime/feedback-block/contained-value runtime/feedback-block/hidden-interaction runtime/presented/nested-visibility	
+qti-feedback-block		rendering/feedback-block/in-body runtime/feedback/catalog runtime/feedback/hidden-interaction runtime/feedback/in-the-body runtime/presented/nested-visibility	
 qti-feedback-block	aria-activedescendant	rendering/content/global-attributes	
 qti-feedback-block	aria-atomic	rendering/content/global-attributes	
 qti-feedback-block	aria-autocomplete	rendering/content/global-attributes	
@@ -3388,15 +3388,15 @@ qti-feedback-block	data-qti-suppress-tts	rendering/suppressed-speech/content
 qti-feedback-block	data-ssml		Holds, as JSON, what an SSML processor is to be given (QTI 3.0.1 information model, section 5.20.10); read-aloud passes content's text to speech synthesis without its SSML (specs/player/accessibility, "Authored speech"), and the attribute shows nothing
 qti-feedback-block	dir	rendering/content/global-attributes	
 qti-feedback-block	id	rendering/content/global-attributes	
-qti-feedback-block	identifier	runtime/feedback-block/contained-value	
+qti-feedback-block	identifier	runtime/feedback/in-the-body	
 qti-feedback-block	label		A label authoring systems give the element, holding application-specific data (QTI 3.0.1 information model, section 5.15.5, and the label of every other class of content); nothing of it reaches the candidate
 qti-feedback-block	lang	rendering/content/global-attributes	
-qti-feedback-block	outcome-identifier	runtime/feedback-block/contained-value runtime/feedback-block/hidden-interaction	
+qti-feedback-block	outcome-identifier	runtime/feedback/hidden-interaction runtime/feedback/in-the-body	
 qti-feedback-block	role	rendering/content/global-attributes	
-qti-feedback-block	show-hide	runtime/feedback-block/contained-value runtime/feedback-block/hidden-interaction	
+qti-feedback-block	show-hide	runtime/feedback/hidden-interaction runtime/feedback/in-the-body	
 qti-feedback-block	xml:base		Sets the base of the relative URLs in the element's scope (QTI 3.0.1 information model, section 5.20.6); every reference to a file is resolved through it in one place, which `package/xml-base` states with a `div`, whatever the element
 qti-feedback-block	xml:lang	rendering/content/global-attributes	
-qti-feedback-inline		rendering/feedback-inline/at-choice runtime/feedback-inline/hidden-on-match	
+qti-feedback-inline		rendering/feedback-inline/at-choice runtime/feedback/in-the-body	
 qti-feedback-inline	aria-activedescendant	rendering/content/global-attributes	
 qti-feedback-inline	aria-atomic	rendering/content/global-attributes	
 qti-feedback-inline	aria-autocomplete	rendering/content/global-attributes	
@@ -3449,16 +3449,16 @@ qti-feedback-inline	data-qti-suppress-tts	rendering/suppressed-speech/content
 qti-feedback-inline	data-ssml		Holds, as JSON, what an SSML processor is to be given (QTI 3.0.1 information model, section 5.20.10); read-aloud passes content's text to speech synthesis without its SSML (specs/player/accessibility, "Authored speech"), and the attribute shows nothing
 qti-feedback-inline	dir	rendering/content/global-attributes	
 qti-feedback-inline	id	rendering/content/global-attributes	
-qti-feedback-inline	identifier	runtime/feedback-inline/hidden-on-match runtime/modal-feedback/contained-value	
+qti-feedback-inline	identifier	runtime/feedback/in-the-body	
 qti-feedback-inline	label		A label authoring systems give the element, holding application-specific data (QTI 3.0.1 information model, section 5.15.5, and the label of every other class of content); nothing of it reaches the candidate
 qti-feedback-inline	lang	rendering/content/global-attributes	
-qti-feedback-inline	outcome-identifier	runtime/feedback-inline/hidden-on-match runtime/modal-feedback/contained-value	
+qti-feedback-inline	outcome-identifier	runtime/feedback/in-the-body	
 qti-feedback-inline	role	rendering/content/global-attributes	
-qti-feedback-inline	show-hide	runtime/feedback-inline/hidden-on-match runtime/modal-feedback/contained-value	
+qti-feedback-inline	show-hide	runtime/feedback/in-the-body	
 qti-feedback-inline	xml:base		Sets the base of the relative URLs in the element's scope (QTI 3.0.1 information model, section 5.20.6); every reference to a file is resolved through it in one place, which `package/xml-base` states with a `div`, whatever the element
 qti-feedback-inline	xml:lang	rendering/content/global-attributes	
-qti-field-value		runtime/context/declared-and-built-in runtime/context/not-supplied runtime/context/test-declared runtime/expressions/container-values	
-qti-field-value	field-identifier	runtime/context/declared-and-built-in runtime/context/not-supplied runtime/context/test-declared runtime/expressions/container-values	
+qti-field-value		runtime/context/in-a-test runtime/context/in-an-item runtime/context/not-supplied runtime/expressions/containers	
+qti-field-value	field-identifier	runtime/context/in-a-test runtime/context/in-an-item runtime/context/not-supplied runtime/expressions/containers	
 qti-file-href		rendering/catalog/audio-description rendering/catalog/high-contrast rendering/catalog/sign-language rendering/catalog/sign-language-default-entry rendering/catalog/simplified-graphics rendering/catalog/spoken	
 qti-file-href	mime-type	rendering/catalog/audio-description rendering/catalog/high-contrast rendering/catalog/sign-language rendering/catalog/simplified-graphics rendering/catalog/spoken	
 qti-gap		rendering/gap-match/choice-in-gap runtime/gap-match/associations	
@@ -3516,14 +3516,14 @@ qti-gap	id	rendering/interactions/global-attributes
 qti-gap	identifier	rendering/gap-match/choice-in-gap runtime/gap-match/associations	
 qti-gap	label		A label authoring systems give the element, holding application-specific data (QTI 3.0.1 information model, section 5.15.5, and the label of every other class of content); nothing of it reaches the candidate
 qti-gap	lang	rendering/interactions/global-attributes	
-qti-gap	match-group	runtime/gap-match/match-group	
-qti-gap	required	runtime/constraint-validation/required	
+qti-gap	match-group	runtime/gap-match/associations	
+qti-gap	required	runtime/constraint-validation/directed-pairs	
 qti-gap	role		The component gives the control that shows the choice the role it is operated by; a role from content would announce a control the candidate cannot operate as announced
 qti-gap	show-hide	runtime/template/hidden-choices	
 qti-gap	template-identifier	runtime/template/hidden-choices	
 qti-gap	xml:base		Sets the base of the relative URLs in the element's scope (QTI 3.0.1 information model, section 5.20.6); every reference to a file is resolved through it in one place, which `package/xml-base` states with a `div`, whatever the element
 qti-gap	xml:lang	rendering/interactions/global-attributes	
-qti-gap-img		rendering/graphic-gap-match/image-on-hotspot runtime/graphic-gap-match/repeated-pairs	
+qti-gap-img		rendering/graphic-gap-match/image-on-hotspot runtime/graphic-gap-match/associations	
 qti-gap-img	aria-activedescendant	rendering/interactions/global-attributes	
 qti-gap-img	aria-atomic	rendering/interactions/global-attributes	
 qti-gap-img	aria-autocomplete	rendering/interactions/global-attributes	
@@ -3575,13 +3575,13 @@ qti-gap-img	data-catalog-idref	rendering/catalog/interactions
 qti-gap-img	data-qti-suppress-tts	rendering/suppressed-speech/interactions	
 qti-gap-img	dir	rendering/interactions/global-attributes	
 qti-gap-img	id	rendering/interactions/global-attributes	
-qti-gap-img	identifier	rendering/graphic-gap-match/image-on-hotspot runtime/graphic-gap-match/repeated-pairs	
+qti-gap-img	identifier	rendering/graphic-gap-match/image-on-hotspot runtime/graphic-gap-match/associations	
 qti-gap-img	label		A label authoring systems give the element, holding application-specific data (QTI 3.0.1 information model, section 5.15.5, and the label of every other class of content); nothing of it reaches the candidate
 qti-gap-img	lang	rendering/interactions/global-attributes	
 qti-gap-img	left		The X coordinate of the image's top left corner (QTI 3.0.1 information model, section 5.56.9); the player lists the gap images beside the image, where the candidate takes them from, and draws each placed one on its hotspot
-qti-gap-img	match-group	runtime/graphic-gap-match/match-group	
-qti-gap-img	match-max	runtime/graphic-gap-match/repeated-pairs	
-qti-gap-img	match-min	runtime/constraint-validation/match-min	
+qti-gap-img	match-group	runtime/graphic-gap-match/associations	
+qti-gap-img	match-max	runtime/graphic-gap-match/associations	
+qti-gap-img	match-min	runtime/constraint-validation/directed-pairs	
 qti-gap-img	object-label	rendering/interactions/attributes	
 qti-gap-img	role	rendering/interactions/global-attributes	
 qti-gap-img	show-hide	runtime/template/hidden-choices	
@@ -3645,8 +3645,8 @@ qti-gap-match-interaction	dir	rendering/interactions/global-attributes
 qti-gap-match-interaction	id	rendering/interactions/global-attributes	
 qti-gap-match-interaction	label		A label authoring systems give the element, holding application-specific data (QTI 3.0.1 information model, section 5.15.5, and the label of every other class of content); nothing of it reaches the candidate
 qti-gap-match-interaction	lang	rendering/interactions/global-attributes	
-qti-gap-match-interaction	max-associations	runtime/gap-match/max-associations runtime/interactions/omitted-maximum	
-qti-gap-match-interaction	min-associations	runtime/constraint-validation/min-associations-by-interaction	
+qti-gap-match-interaction	max-associations	runtime/gap-match/associations runtime/interactions/omitted-maximum	
+qti-gap-match-interaction	min-associations	runtime/constraint-validation/directed-pairs	
 qti-gap-match-interaction	response-identifier	rendering/gap-match/choice-in-gap runtime/gap-match/associations	
 qti-gap-match-interaction	role	rendering/interactions/global-attributes	
 qti-gap-match-interaction	shuffle	rendering/interactions/choices-in-order runtime/shuffle/another-order runtime/shuffle/fixed-choices	
@@ -3707,15 +3707,15 @@ qti-gap-text	id	rendering/interactions/global-attributes
 qti-gap-text	identifier	rendering/gap-match/choice-in-gap runtime/gap-match/associations	
 qti-gap-text	label		A label authoring systems give the element, holding application-specific data (QTI 3.0.1 information model, section 5.15.5, and the label of every other class of content); nothing of it reaches the candidate
 qti-gap-text	lang	rendering/interactions/global-attributes	
-qti-gap-text	match-group	runtime/gap-match/match-group	
+qti-gap-text	match-group	runtime/gap-match/associations	
 qti-gap-text	match-max	runtime/gap-match/associations	
-qti-gap-text	match-min	runtime/constraint-validation/match-min	
+qti-gap-text	match-min	runtime/constraint-validation/directed-pairs	
 qti-gap-text	role	rendering/interactions/global-attributes	
 qti-gap-text	show-hide	runtime/template/hidden-choices	
 qti-gap-text	template-identifier	runtime/template/hidden-choices	
 qti-gap-text	xml:lang	rendering/interactions/global-attributes	
-qti-gcd		runtime/expressions/arithmetic runtime/expressions/arithmetic-types runtime/expressions/null-operands	
-qti-graphic-associate-interaction		rendering/graphic-associate/pair rendering/interactions/image-elements runtime/graphic-associate/lower-bound	
+qti-gcd		runtime/expressions/arithmetic runtime/expressions/null-operands	
+qti-graphic-associate-interaction		rendering/graphic-associate/pair rendering/interactions/image-elements runtime/graphic-associate/associations	
 qti-graphic-associate-interaction	aria-activedescendant	rendering/interactions/global-attributes	
 qti-graphic-associate-interaction	aria-atomic	rendering/interactions/global-attributes	
 qti-graphic-associate-interaction	aria-autocomplete	rendering/interactions/global-attributes	
@@ -3769,13 +3769,13 @@ qti-graphic-associate-interaction	dir	rendering/interactions/global-attributes
 qti-graphic-associate-interaction	id	rendering/interactions/global-attributes	
 qti-graphic-associate-interaction	label		A label authoring systems give the element, holding application-specific data (QTI 3.0.1 information model, section 5.15.5, and the label of every other class of content); nothing of it reaches the candidate
 qti-graphic-associate-interaction	lang	rendering/interactions/global-attributes	
-qti-graphic-associate-interaction	max-associations	rendering/graphic-associate/pair runtime/graphic-associate/lower-bound runtime/interactions/omitted-maximum	
-qti-graphic-associate-interaction	min-associations	runtime/constraint-validation/min-associations-by-interaction	
-qti-graphic-associate-interaction	response-identifier	rendering/graphic-associate/pair runtime/graphic-associate/lower-bound	
+qti-graphic-associate-interaction	max-associations	rendering/graphic-associate/pair runtime/graphic-associate/associations runtime/interactions/omitted-maximum	
+qti-graphic-associate-interaction	min-associations	runtime/constraint-validation/pairs	
+qti-graphic-associate-interaction	response-identifier	rendering/graphic-associate/pair runtime/graphic-associate/associations	
 qti-graphic-associate-interaction	role	rendering/interactions/global-attributes	
 qti-graphic-associate-interaction	xml:base		Sets the base of the relative URLs in the element's scope (QTI 3.0.1 information model, section 5.20.6); every reference to a file is resolved through it in one place, which `package/xml-base` states with a `div`, whatever the element
 qti-graphic-associate-interaction	xml:lang	rendering/interactions/global-attributes	
-qti-graphic-gap-match-interaction		rendering/graphic-gap-match/image-on-hotspot rendering/interactions/image-elements runtime/graphic-gap-match/repeated-pairs	
+qti-graphic-gap-match-interaction		rendering/graphic-gap-match/image-on-hotspot rendering/interactions/image-elements runtime/graphic-gap-match/associations	
 qti-graphic-gap-match-interaction	aria-activedescendant	rendering/interactions/global-attributes	
 qti-graphic-gap-match-interaction	aria-atomic	rendering/interactions/global-attributes	
 qti-graphic-gap-match-interaction	aria-autocomplete	rendering/interactions/global-attributes	
@@ -3832,13 +3832,13 @@ qti-graphic-gap-match-interaction	dir	rendering/interactions/global-attributes
 qti-graphic-gap-match-interaction	id	rendering/interactions/global-attributes	
 qti-graphic-gap-match-interaction	label		A label authoring systems give the element, holding application-specific data (QTI 3.0.1 information model, section 5.15.5, and the label of every other class of content); nothing of it reaches the candidate
 qti-graphic-gap-match-interaction	lang	rendering/interactions/global-attributes	
-qti-graphic-gap-match-interaction	max-associations	runtime/graphic-gap-match/repeated-pairs runtime/interactions/omitted-maximum	
-qti-graphic-gap-match-interaction	min-associations	runtime/constraint-validation/min-associations-by-interaction	
-qti-graphic-gap-match-interaction	response-identifier	rendering/graphic-gap-match/image-on-hotspot runtime/graphic-gap-match/repeated-pairs	
+qti-graphic-gap-match-interaction	max-associations	runtime/graphic-gap-match/associations runtime/interactions/omitted-maximum	
+qti-graphic-gap-match-interaction	min-associations	runtime/constraint-validation/directed-pairs	
+qti-graphic-gap-match-interaction	response-identifier	rendering/graphic-gap-match/image-on-hotspot runtime/graphic-gap-match/associations	
 qti-graphic-gap-match-interaction	role	rendering/interactions/global-attributes	
 qti-graphic-gap-match-interaction	xml:base		Sets the base of the relative URLs in the element's scope (QTI 3.0.1 information model, section 5.20.6); every reference to a file is resolved through it in one place, which `package/xml-base` states with a `div`, whatever the element
 qti-graphic-gap-match-interaction	xml:lang	rendering/interactions/global-attributes	
-qti-graphic-order-interaction		rendering/graphic-order/hotspots rendering/interactions/image-elements runtime/graphic-order/all-hotspots	
+qti-graphic-order-interaction		rendering/graphic-order/hotspots rendering/interactions/image-elements runtime/graphic-order/choices	
 qti-graphic-order-interaction	aria-activedescendant	rendering/interactions/global-attributes	
 qti-graphic-order-interaction	aria-atomic	rendering/interactions/global-attributes	
 qti-graphic-order-interaction	aria-autocomplete	rendering/interactions/global-attributes	
@@ -3892,15 +3892,15 @@ qti-graphic-order-interaction	dir	rendering/interactions/global-attributes
 qti-graphic-order-interaction	id	rendering/interactions/global-attributes	
 qti-graphic-order-interaction	label		A label authoring systems give the element, holding application-specific data (QTI 3.0.1 information model, section 5.15.5, and the label of every other class of content); nothing of it reaches the candidate
 qti-graphic-order-interaction	lang	rendering/interactions/global-attributes	
-qti-graphic-order-interaction	max-choices	runtime/constraint-validation/order-without-min-choices runtime/graphic-order/max-choices	
-qti-graphic-order-interaction	min-choices	runtime/constraint-validation/graphic-min-choices runtime/constraint-validation/order-without-min-choices	
-qti-graphic-order-interaction	response-identifier	rendering/graphic-order/hotspots runtime/graphic-order/all-hotspots	
+qti-graphic-order-interaction	max-choices	runtime/constraint-validation/ordered-choices runtime/graphic-order/choices	
+qti-graphic-order-interaction	min-choices	runtime/constraint-validation/ordered-choices	
+qti-graphic-order-interaction	response-identifier	rendering/graphic-order/hotspots runtime/graphic-order/choices	
 qti-graphic-order-interaction	role	rendering/interactions/global-attributes	
 qti-graphic-order-interaction	xml:base		Sets the base of the relative URLs in the element's scope (QTI 3.0.1 information model, section 5.20.6); every reference to a file is resolved through it in one place, which `package/xml-base` states with a `div`, whatever the element
 qti-graphic-order-interaction	xml:lang	rendering/interactions/global-attributes	
-qti-gt		runtime/expressions/logic-with-null runtime/expressions/null-operands runtime/pre-condition/section-skipped runtime/template/constraint-never-holds runtime/template/constraint-null	
-qti-gte		runtime/branch-rule/later-item runtime/expressions/logic-with-null runtime/expressions/null-operands runtime/outcome-processing/total-score runtime/template/rules	
-qti-hotspot-choice		rendering/graphic-order/hotspots rendering/hotspot/single rendering/interactions/overlapping-hotspots runtime/graphic-order/all-hotspots runtime/hotspot/max-choices	
+qti-gt		runtime/expressions/comparison runtime/expressions/null-operands runtime/pre-condition/section-skipped runtime/template/constraint-never-holds	
+qti-gte		runtime/branch-rule/later-item runtime/expressions/comparison runtime/expressions/null-operands runtime/outcome-processing/total-score	
+qti-hotspot-choice		rendering/graphic-order/hotspots rendering/hotspot/single rendering/interactions/overlapping-hotspots runtime/graphic-order/choices runtime/hotspot/max-choices	
 qti-hotspot-choice	aria-activedescendant	rendering/interactions/global-attributes	
 qti-hotspot-choice	aria-atomic	rendering/interactions/global-attributes	
 qti-hotspot-choice	aria-autocomplete	rendering/interactions/global-attributes	
@@ -3954,7 +3954,7 @@ qti-hotspot-choice	data-qti-suppress-tts	rendering/suppressed-speech/interaction
 qti-hotspot-choice	dir		A hotspot shows no text whose direction it could set: the candidate reads its label as the name of the area it marks
 qti-hotspot-choice	hotspot-label	rendering/hotspot/single	
 qti-hotspot-choice	id	rendering/interactions/global-attributes	
-qti-hotspot-choice	identifier	rendering/hotspot/single runtime/graphic-order/all-hotspots runtime/hotspot/max-choices	
+qti-hotspot-choice	identifier	rendering/hotspot/single runtime/graphic-order/choices runtime/hotspot/max-choices	
 qti-hotspot-choice	label		A label authoring systems give the element, holding application-specific data (QTI 3.0.1 information model, section 5.15.5, and the label of every other class of content); nothing of it reaches the candidate
 qti-hotspot-choice	lang	rendering/interactions/global-attributes	
 qti-hotspot-choice	role		The component gives the control that shows the choice the role it is operated by; a role from content would announce a control the candidate cannot operate as announced
@@ -4020,7 +4020,7 @@ qti-hotspot-interaction	id	rendering/interactions/global-attributes
 qti-hotspot-interaction	label		A label authoring systems give the element, holding application-specific data (QTI 3.0.1 information model, section 5.15.5, and the label of every other class of content); nothing of it reaches the candidate
 qti-hotspot-interaction	lang	rendering/interactions/global-attributes	
 qti-hotspot-interaction	max-choices	rendering/hotspot/single runtime/hotspot/max-choices runtime/interactions/omitted-maximum	
-qti-hotspot-interaction	min-choices	runtime/constraint-validation/graphic-min-choices	
+qti-hotspot-interaction	min-choices	runtime/constraint-validation/choices	
 qti-hotspot-interaction	response-identifier	rendering/hotspot/single runtime/hotspot/max-choices	
 qti-hotspot-interaction	role	rendering/interactions/global-attributes	
 qti-hotspot-interaction	xml:base		Sets the base of the relative URLs in the element's scope (QTI 3.0.1 information model, section 5.20.6); every reference to a file is resolved through it in one place, which `package/xml-base` states with a `div`, whatever the element
@@ -4143,7 +4143,7 @@ qti-hottext-interaction	id	rendering/interactions/global-attributes
 qti-hottext-interaction	label		A label authoring systems give the element, holding application-specific data (QTI 3.0.1 information model, section 5.15.5, and the label of every other class of content); nothing of it reaches the candidate
 qti-hottext-interaction	lang	rendering/interactions/global-attributes	
 qti-hottext-interaction	max-choices	rendering/hottext/max-choices runtime/hottext/max-choices runtime/interactions/omitted-maximum	
-qti-hottext-interaction	min-choices	runtime/constraint-validation/text-min-choices	
+qti-hottext-interaction	min-choices	runtime/constraint-validation/choices	
 qti-hottext-interaction	response-identifier	rendering/hottext/single runtime/hottext/max-choices	
 qti-hottext-interaction	role	rendering/interactions/global-attributes	
 qti-hottext-interaction	xml:base		Sets the base of the relative URLs in the element's scope (QTI 3.0.1 information model, section 5.20.6); every reference to a file is resolved through it in one place, which `package/xml-base` states with a `div`, whatever the element
@@ -4152,8 +4152,8 @@ qti-html-content		rendering/catalog/additional-directions rendering/catalog/brai
 qti-html-content	xml:lang	rendering/catalog/simplified-language-portions	
 qti-increment-si			Part of `qti-companion-materials-info`, whose entry gives the reason
 qti-increment-us			Part of `qti-companion-materials-info`, whose entry gives the reason
-qti-index		runtime/expressions/container-values runtime/expressions/containers runtime/expressions/null-operands	
-qti-index	n	runtime/expressions/container-values runtime/expressions/containers runtime/expressions/null-operands	
+qti-index		runtime/expressions/containers runtime/expressions/null-operands	
+qti-index	n	runtime/expressions/containers runtime/expressions/null-operands	
 qti-inline-choice		rendering/inline-choice/pick runtime/inline-choice/single-selection runtime/presented/variables-in-choices	
 qti-inline-choice	aria-activedescendant	rendering/interactions/global-attributes	
 qti-inline-choice	aria-atomic	rendering/interactions/global-attributes	
@@ -4270,18 +4270,18 @@ qti-inline-choice-interaction	dir	rendering/interactions/global-attributes
 qti-inline-choice-interaction	id	rendering/interactions/global-attributes	
 qti-inline-choice-interaction	label		A label authoring systems give the element, holding application-specific data (QTI 3.0.1 information model, section 5.15.5, and the label of every other class of content); nothing of it reaches the candidate
 qti-inline-choice-interaction	lang	rendering/interactions/global-attributes	
-qti-inline-choice-interaction	min-choices	runtime/constraint-validation/text-min-choices	
-qti-inline-choice-interaction	required	runtime/constraint-validation/required	
+qti-inline-choice-interaction	min-choices	runtime/constraint-validation/choices	
+qti-inline-choice-interaction	required	runtime/constraint-validation/choices	
 qti-inline-choice-interaction	response-identifier	rendering/inline-choice/pick runtime/inline-choice/single-selection	
 qti-inline-choice-interaction	role	rendering/interactions/global-attributes	
 qti-inline-choice-interaction	shuffle	runtime/shuffle/another-order runtime/shuffle/fixed-choices	
 qti-inline-choice-interaction	xml:base		Sets the base of the relative URLs in the element's scope (QTI 3.0.1 information model, section 5.20.6); every reference to a file is resolved through it in one place, which `package/xml-base` states with a `div`, whatever the element
 qti-inline-choice-interaction	xml:lang	rendering/interactions/global-attributes	
-qti-inside		runtime/expressions/area-mapping runtime/expressions/area-shapes runtime/expressions/null-operands	
-qti-inside	coords	runtime/expressions/area-mapping runtime/expressions/area-shapes runtime/expressions/null-operands	
-qti-inside	shape	runtime/expressions/area-mapping runtime/expressions/area-shapes runtime/expressions/null-operands	
-qti-integer-divide		runtime/expressions/arithmetic runtime/expressions/arithmetic-types runtime/expressions/null-operands	
-qti-integer-modulus		runtime/expressions/arithmetic runtime/expressions/arithmetic-types runtime/expressions/null-operands	
+qti-inside		runtime/expressions/areas runtime/expressions/null-operands	
+qti-inside	coords	runtime/expressions/areas runtime/expressions/null-operands	
+qti-inside	shape	runtime/expressions/areas runtime/expressions/null-operands	
+qti-integer-divide		runtime/expressions/arithmetic runtime/expressions/null-operands	
+qti-integer-modulus		runtime/expressions/arithmetic runtime/expressions/null-operands	
 qti-integer-to-float		runtime/expressions/arithmetic runtime/expressions/mismatched-value runtime/expressions/null-operands	
 qti-interaction-markup		rendering/portable-custom/configuration	
 qti-interaction-module		package/interaction-modules	
@@ -4291,28 +4291,28 @@ qti-interaction-module	primary-path	package/interaction-modules package/undeclar
 qti-interaction-modules		package/interaction-modules	
 qti-interaction-modules	primary-configuration	package/interaction-modules	
 qti-interaction-modules	secondary-configuration	package/interaction-modules	
-qti-interpolation-table		runtime/expressions/table-sources runtime/expressions/tables	
-qti-interpolation-table	default-value	runtime/expressions/table-sources runtime/expressions/tables	
-qti-interpolation-table-entry		runtime/expressions/table-sources runtime/expressions/tables	
+qti-interpolation-table		runtime/expressions/tables	
+qti-interpolation-table	default-value	runtime/expressions/tables	
+qti-interpolation-table-entry		runtime/expressions/tables	
 qti-interpolation-table-entry	include-boundary	runtime/expressions/tables	
-qti-interpolation-table-entry	source-value	runtime/expressions/table-sources runtime/expressions/tables	
-qti-interpolation-table-entry	target-value	runtime/expressions/table-sources runtime/expressions/tables	
-qti-is-null		runtime/expressions/container-values runtime/expressions/logic runtime/expressions/null-operands	
-qti-item-body		runtime/choice/multiple-selection runtime/choice/single-selection runtime/response-processing/match-correct runtime/response-processing/match-correct-incorrect runtime/response-processing/match-correct-no-response runtime/response-processing/template-location-question-path runtime/response-processing/template-location-without-extension	
+qti-interpolation-table-entry	source-value	runtime/expressions/tables	
+qti-interpolation-table-entry	target-value	runtime/expressions/tables	
+qti-is-null		runtime/expressions/containers runtime/expressions/logic runtime/expressions/null-operands	
+qti-item-body		runtime/choice/multiple-selection runtime/choice/single-selection	
 qti-item-body	class	rendering/content/global-attributes	
 qti-item-body	data-catalog-idref	rendering/catalog/content	
 qti-item-body	dir	rendering/bidirectional/right-to-left-body	
 qti-item-body	id	rendering/content/global-attributes	
 qti-item-body	label		A label authoring systems give the element, holding application-specific data (QTI 3.0.1 information model, section 5.15.5, and the label of every other class of content); nothing of it reaches the candidate
 qti-item-body	xml:lang	rendering/content/global-attributes	
-qti-item-session-control		runtime/constraint-validation/min-choices runtime/constraint-validation/not-requested runtime/item-session-control/comment runtime/item-session-control/feedback-between-attempts runtime/item-session-control/inherited-show-solution runtime/item-session-control/max-attempts runtime/item-session-control/skipping-after-item-maximum runtime/item-session-control/skipping-default-response runtime/item-session-control/skipping-item-without-responses runtime/item-session-control/skipping-not-allowed runtime/item-session-control/skipping-simultaneous runtime/item-session-control/validation-simultaneous runtime/outcome-processing/reset-before-each-run runtime/outcome-processing/unsubmitted-response	
+qti-item-session-control		runtime/constraint-validation/choices runtime/constraint-validation/not-requested runtime/item-session-control/comment runtime/item-session-control/feedback-between-attempts runtime/item-session-control/inherited-show-solution runtime/item-session-control/max-attempts runtime/item-session-control/skipping-after-item-maximum runtime/item-session-control/skipping-default-response runtime/item-session-control/skipping-item-without-responses runtime/item-session-control/skipping-not-allowed runtime/item-session-control/skipping-simultaneous runtime/item-session-control/validation-simultaneous runtime/outcome-processing/reset-before-each-run runtime/outcome-processing/unsubmitted-response	
 qti-item-session-control	allow-comment	runtime/item-session-control/comment	
 qti-item-session-control	allow-review	rendering/review/responses-kept runtime/item-session-control/overridden-review-and-feedback runtime/item-session-control/review-and-feedback	
 qti-item-session-control	allow-skipping	runtime/item-session-control/skipping-after-item-maximum runtime/item-session-control/skipping-default-response runtime/item-session-control/skipping-item-without-responses runtime/item-session-control/skipping-not-allowed runtime/item-session-control/skipping-simultaneous	
 qti-item-session-control	max-attempts	runtime/item-session-control/feedback-between-attempts runtime/item-session-control/max-attempts runtime/outcome-processing/reset-before-each-run runtime/outcome-processing/unsubmitted-response	
 qti-item-session-control	show-feedback	runtime/item-session-control/feedback-between-attempts runtime/item-session-control/overridden-review-and-feedback runtime/item-session-control/review-and-feedback	
 qti-item-session-control	show-solution	runtime/item-session-control/inherited-show-solution	
-qti-item-session-control	validate-responses	runtime/constraint-validation/min-associations runtime/constraint-validation/min-choices runtime/constraint-validation/min-plays runtime/constraint-validation/min-strings runtime/constraint-validation/not-requested runtime/constraint-validation/pattern-mask runtime/item-session-control/validation-simultaneous	
+qti-item-session-control	validate-responses	runtime/constraint-validation/choices runtime/constraint-validation/not-requested runtime/constraint-validation/pairs runtime/constraint-validation/points-and-plays runtime/constraint-validation/strings runtime/item-session-control/validation-simultaneous	
 qti-label		rendering/interactions/global-attributes	
 qti-label	aria-activedescendant	rendering/interactions/global-attributes	
 qti-label	aria-atomic	rendering/interactions/global-attributes	
@@ -4371,27 +4371,27 @@ qti-label	lang	rendering/interactions/global-attributes
 qti-label	role	rendering/interactions/global-attributes	
 qti-label	xml:base		Sets the base of the relative URLs in the element's scope (QTI 3.0.1 information model, section 5.20.6); every reference to a file is resolved through it in one place, which `package/xml-base` states with a `div`, whatever the element
 qti-label	xml:lang	rendering/interactions/global-attributes	
-qti-lcm		runtime/expressions/arithmetic runtime/expressions/arithmetic-types runtime/expressions/null-operands	
-qti-lookup-outcome-value		runtime/expressions/table-sources runtime/expressions/tables	
-qti-lookup-outcome-value	identifier	runtime/expressions/table-sources runtime/expressions/tables	
+qti-lcm		runtime/expressions/arithmetic runtime/expressions/null-operands	
+qti-lookup-outcome-value		runtime/expressions/tables	
+qti-lookup-outcome-value	identifier	runtime/expressions/tables	
 qti-lt		runtime/expressions/comparison runtime/expressions/null-operands	
 qti-lte		runtime/expressions/comparison runtime/expressions/null-operands	
 qti-major-increment			Part of `qti-companion-materials-info`, whose entry gives the reason
 qti-major-increment	unit		Part of `qti-companion-materials-info`, whose entry gives the reason
-qti-map-entry		runtime/associate/match-max runtime/associate/max-associations runtime/pre-condition/section-skipped runtime/response-processing/map-response runtime/response-processing/mapping-rules	
+qti-map-entry		runtime/pre-condition/section-skipped runtime/response-processing/map-response runtime/response-processing/mapping	
 qti-map-entry	case-sensitive	runtime/expressions/strings	
-qti-map-entry	map-key	runtime/associate/max-associations runtime/response-processing/map-response runtime/response-processing/mapping-rules	
-qti-map-entry	mapped-value	runtime/associate/max-associations runtime/response-processing/map-response runtime/response-processing/mapping-rules	
-qti-map-response		runtime/composite/summed-mappings runtime/outcome-processing/item-declarations runtime/response-processing/map-response-any-order runtime/response-processing/mapping-rules	
-qti-map-response	identifier	runtime/composite/summed-mappings runtime/outcome-processing/item-declarations runtime/response-processing/mapping-rules	
-qti-map-response-point		runtime/expressions/area-mapping runtime/outcome-processing/mapped-point runtime/select-point/area-edges-and-default	
-qti-map-response-point	identifier	runtime/expressions/area-mapping runtime/outcome-processing/mapped-point runtime/select-point/area-edges-and-default	
-qti-mapping		runtime/associate/match-max runtime/associate/max-associations runtime/pre-condition/section-skipped runtime/response-processing/map-response runtime/response-processing/map-response-upper-bound runtime/response-processing/mapping-rules	
-qti-mapping	default-value	runtime/associate/match-max runtime/response-processing/map-response runtime/response-processing/mapping-rules	
-qti-mapping	lower-bound	runtime/graphic-associate/lower-bound runtime/response-processing/mapping-rules	
-qti-mapping	upper-bound	runtime/response-processing/map-response-upper-bound runtime/response-processing/mapping-rules	
-qti-match		runtime/context/not-supplied runtime/expressions/container-search runtime/expressions/null-operands runtime/item-session-control/feedback-between-attempts runtime/response-processing/conditional-scoring runtime/template/constraint-restarts	
-qti-match-interaction		rendering/match/max-associations runtime/match/directed-pairs	
+qti-map-entry	map-key	runtime/response-processing/map-response runtime/response-processing/mapping	
+qti-map-entry	mapped-value	runtime/response-processing/map-response runtime/response-processing/mapping	
+qti-map-response		runtime/composite/summed-mappings runtime/expressions/decimals runtime/outcome-processing/item-declarations runtime/response-processing/mapping	
+qti-map-response	identifier	runtime/composite/summed-mappings runtime/outcome-processing/item-declarations runtime/response-processing/mapping	
+qti-map-response-point		runtime/expressions/areas runtime/outcome-processing/mapped-point	
+qti-map-response-point	identifier	runtime/expressions/areas runtime/outcome-processing/mapped-point	
+qti-mapping		runtime/pre-condition/section-skipped runtime/response-processing/map-response runtime/response-processing/mapping	
+qti-mapping	default-value	runtime/response-processing/mapping	
+qti-mapping	lower-bound	runtime/response-processing/mapping	
+qti-mapping	upper-bound	runtime/response-processing/mapping	
+qti-match		runtime/expressions/containers runtime/expressions/null-operands runtime/item-session-control/feedback-between-attempts runtime/response-processing/rules runtime/template/constraint-restarts	
+qti-match-interaction		rendering/match/max-associations runtime/match/associations	
 qti-match-interaction	aria-activedescendant	rendering/interactions/global-attributes	
 qti-match-interaction	aria-atomic	rendering/interactions/global-attributes	
 qti-match-interaction	aria-autocomplete	rendering/interactions/global-attributes	
@@ -4448,9 +4448,9 @@ qti-match-interaction	dir	rendering/interactions/global-attributes
 qti-match-interaction	id	rendering/interactions/global-attributes	
 qti-match-interaction	label		A label authoring systems give the element, holding application-specific data (QTI 3.0.1 information model, section 5.15.5, and the label of every other class of content); nothing of it reaches the candidate
 qti-match-interaction	lang	rendering/interactions/global-attributes	
-qti-match-interaction	max-associations	rendering/match/max-associations runtime/interactions/omitted-maximum runtime/match/directed-pairs	
-qti-match-interaction	min-associations	runtime/constraint-validation/min-associations-by-interaction	
-qti-match-interaction	response-identifier	rendering/match/max-associations runtime/match/directed-pairs	
+qti-match-interaction	max-associations	rendering/match/max-associations runtime/interactions/omitted-maximum runtime/match/associations	
+qti-match-interaction	min-associations	runtime/constraint-validation/directed-pairs	
+qti-match-interaction	response-identifier	rendering/match/max-associations runtime/match/associations	
 qti-match-interaction	role	rendering/interactions/global-attributes	
 qti-match-interaction	shuffle	rendering/interactions/choices-in-order runtime/shuffle/another-order runtime/shuffle/fixed-choices	
 qti-match-interaction	xml:base		Sets the base of the relative URLs in the element's scope (QTI 3.0.1 information model, section 5.20.6); every reference to a file is resolved through it in one place, which `package/xml-base` states with a `div`, whatever the element
@@ -4460,12 +4460,12 @@ qti-match-table	default-value	runtime/expressions/tables
 qti-match-table-entry		runtime/expressions/tables	
 qti-match-table-entry	source-value	runtime/expressions/tables	
 qti-match-table-entry	target-value	runtime/expressions/tables	
-qti-math-constant		runtime/expressions/arithmetic	
-qti-math-constant	name	runtime/expressions/arithmetic	
-qti-math-operator		runtime/expressions/arithmetic runtime/expressions/decimals runtime/expressions/math-domain runtime/expressions/math-functions runtime/expressions/null-operands	
-qti-math-operator	name	runtime/expressions/arithmetic runtime/expressions/math-domain runtime/expressions/math-functions runtime/expressions/null-operands	
-qti-max		runtime/expressions/arithmetic runtime/expressions/arithmetic-types runtime/expressions/not-finite runtime/expressions/null-operands	
-qti-media-interaction		rendering/media/max-plays rendering/media/player-controls runtime/media/max-plays	
+qti-math-constant		runtime/expressions/math	
+qti-math-constant	name	runtime/expressions/math	
+qti-math-operator		runtime/expressions/decimals runtime/expressions/math runtime/expressions/null-operands	
+qti-math-operator	name	runtime/expressions/math runtime/expressions/null-operands	
+qti-max		runtime/expressions/arithmetic runtime/expressions/not-finite runtime/expressions/null-operands	
+qti-media-interaction		rendering/media/max-plays rendering/media/player-controls runtime/media/plays	
 qti-media-interaction	aria-activedescendant	rendering/interactions/global-attributes	
 qti-media-interaction	aria-atomic	rendering/interactions/global-attributes	
 qti-media-interaction	aria-autocomplete	rendering/interactions/global-attributes	
@@ -4522,27 +4522,27 @@ qti-media-interaction	id	rendering/interactions/global-attributes
 qti-media-interaction	label		A label authoring systems give the element, holding application-specific data (QTI 3.0.1 information model, section 5.15.5, and the label of every other class of content); nothing of it reaches the candidate
 qti-media-interaction	lang	rendering/interactions/global-attributes	
 qti-media-interaction	loop	rendering/media/loop	
-qti-media-interaction	max-plays	rendering/media/max-plays runtime/media/max-plays	
-qti-media-interaction	min-plays	runtime/constraint-validation/min-plays	
-qti-media-interaction	response-identifier	rendering/media/max-plays runtime/media/max-plays	
+qti-media-interaction	max-plays	rendering/media/max-plays runtime/media/plays	
+qti-media-interaction	min-plays	runtime/constraint-validation/points-and-plays	
+qti-media-interaction	response-identifier	rendering/media/max-plays runtime/media/plays	
 qti-media-interaction	role	rendering/interactions/global-attributes	
 qti-media-interaction	xml:base		Sets the base of the relative URLs in the element's scope (QTI 3.0.1 information model, section 5.20.6); every reference to a file is resolved through it in one place, which `package/xml-base` states with a `div`, whatever the element
 qti-media-interaction	xml:lang	rendering/interactions/global-attributes	
-qti-member		runtime/expressions/container-search runtime/expressions/null-operands runtime/response-processing/conditional-scoring	
+qti-member		runtime/expressions/containers runtime/expressions/null-operands runtime/response-processing/rules	
 qti-metadata-ref		package/adaptive-section	
 qti-metadata-ref	href	package/adaptive-section	
 qti-metadata-ref	identifier	package/adaptive-section	
-qti-min		runtime/expressions/arithmetic runtime/expressions/arithmetic-types runtime/expressions/not-finite runtime/expressions/null-operands	
+qti-min		runtime/expressions/arithmetic runtime/expressions/not-finite runtime/expressions/null-operands	
 qti-minimum-length			Part of `qti-companion-materials-info`, whose entry gives the reason
 qti-minor-increment			Part of `qti-companion-materials-info`, whose entry gives the reason
 qti-minor-increment	unit		Part of `qti-companion-materials-info`, whose entry gives the reason
-qti-modal-feedback		rendering/modal-feedback/after-submission runtime/adaptive/hint-then-completion runtime/item-session-control/feedback-between-attempts runtime/modal-feedback/hide runtime/modal-feedback/keyed-on-outcome	
-qti-modal-feedback	identifier	runtime/item-session-control/feedback-between-attempts runtime/modal-feedback/contained-value runtime/modal-feedback/hide runtime/modal-feedback/keyed-on-outcome	
-qti-modal-feedback	outcome-identifier	runtime/item-session-control/feedback-between-attempts runtime/modal-feedback/contained-value runtime/modal-feedback/hide runtime/modal-feedback/keyed-on-outcome	
-qti-modal-feedback	show-hide	runtime/item-session-control/feedback-between-attempts runtime/modal-feedback/contained-value runtime/modal-feedback/hide runtime/modal-feedback/keyed-on-outcome	
+qti-modal-feedback		rendering/modal-feedback/after-submission runtime/adaptive/hint-then-completion runtime/feedback/modal runtime/item-session-control/feedback-between-attempts	
+qti-modal-feedback	identifier	runtime/feedback/modal runtime/item-session-control/feedback-between-attempts	
+qti-modal-feedback	outcome-identifier	runtime/feedback/modal runtime/item-session-control/feedback-between-attempts	
+qti-modal-feedback	show-hide	runtime/feedback/modal runtime/item-session-control/feedback-between-attempts	
 qti-modal-feedback	title		The title of the feedback (QTI 3.0.1 information model, section 5.93.4), which "delivery engines are not required to present ... to the candidate but may do so"
-qti-multiple		runtime/expressions/arithmetic-types runtime/expressions/container-search runtime/expressions/container-values runtime/expressions/containers runtime/expressions/null-operands runtime/expressions/statistics	
-qti-not		runtime/expressions/logic-with-null runtime/expressions/null-operands runtime/response-processing/null-condition runtime/template/constraint-restarts	
+qti-multiple		runtime/expressions/arithmetic runtime/expressions/containers runtime/expressions/null-operands runtime/expressions/statistics	
+qti-not		runtime/expressions/logic runtime/expressions/null-operands runtime/response-processing/rules	
 qti-null		runtime/expressions/logic runtime/expressions/null-operands	
 qti-number-correct		runtime/outcome-processing/number-correct-without-responses runtime/outcome-processing/section-count runtime/outcome-processing/unsubmitted-response	
 qti-number-correct	exclude-category	runtime/outcome-processing/item-counts	
@@ -4564,8 +4564,8 @@ qti-number-selected		runtime/outcome-processing/item-counts
 qti-number-selected	exclude-category	runtime/outcome-processing/item-counts	
 qti-number-selected	include-category	runtime/outcome-processing/item-counts	
 qti-number-selected	section-identifier	runtime/outcome-processing/item-counts	
-qti-or		runtime/expressions/logic runtime/expressions/logic-with-null	
-qti-order-interaction		rendering/order/all-choices rendering/order/default-value rendering/order/subset runtime/order/all-choices runtime/order/max-choices	
+qti-or		runtime/expressions/logic	
+qti-order-interaction		rendering/order/all-choices rendering/order/default-value rendering/order/subset runtime/order/choices	
 qti-order-interaction	aria-activedescendant	rendering/interactions/global-attributes	
 qti-order-interaction	aria-atomic	rendering/interactions/global-attributes	
 qti-order-interaction	aria-autocomplete	rendering/interactions/global-attributes	
@@ -4622,23 +4622,23 @@ qti-order-interaction	dir	rendering/interactions/global-attributes
 qti-order-interaction	id	rendering/interactions/global-attributes	
 qti-order-interaction	label		A label authoring systems give the element, holding application-specific data (QTI 3.0.1 information model, section 5.15.5, and the label of every other class of content); nothing of it reaches the candidate
 qti-order-interaction	lang	rendering/interactions/global-attributes	
-qti-order-interaction	max-choices	rendering/order/subset runtime/constraint-validation/order-without-min-choices runtime/order/max-choices	
-qti-order-interaction	min-choices	rendering/order/subset runtime/constraint-validation/order-without-min-choices runtime/order/max-choices	
+qti-order-interaction	max-choices	rendering/order/subset runtime/constraint-validation/ordered-choices runtime/order/choices	
+qti-order-interaction	min-choices	rendering/order/subset runtime/constraint-validation/ordered-choices runtime/order/choices	
 qti-order-interaction	orientation		A hint that the ordering has an inherent vertical or horizontal interpretation (QTI 3.0.1 information model, section 5.97.4); the player lists the choices one under another, which the controls that move a choice up and down follow
-qti-order-interaction	response-identifier	rendering/order/all-choices runtime/order/all-choices	
+qti-order-interaction	response-identifier	rendering/order/all-choices runtime/order/choices	
 qti-order-interaction	role	rendering/interactions/global-attributes	
 qti-order-interaction	shuffle	rendering/interactions/choices-in-order runtime/shuffle/another-order runtime/shuffle/fixed-choices	
 qti-order-interaction	xml:base		Sets the base of the relative URLs in the element's scope (QTI 3.0.1 information model, section 5.20.6); every reference to a file is resolved through it in one place, which `package/xml-base` states with a `div`, whatever the element
 qti-order-interaction	xml:lang	rendering/interactions/global-attributes	
-qti-ordered		runtime/expressions/arithmetic-types runtime/expressions/container-search runtime/expressions/container-values runtime/expressions/containers runtime/expressions/null-operands runtime/expressions/statistics	
+qti-ordered		runtime/expressions/arithmetic runtime/expressions/containers runtime/expressions/null-operands runtime/expressions/statistics	
 qti-ordering		runtime/ordering/another-order runtime/ordering/fixed-section runtime/ordering/invisible-section-mixed runtime/ordering/shuffle-with-fixed runtime/selection/select-and-shuffle	
 qti-ordering	shuffle	runtime/ordering/another-order runtime/ordering/fixed-section runtime/ordering/invisible-section-mixed runtime/ordering/section-kept-together runtime/ordering/shuffle-with-fixed runtime/selection/select-and-shuffle	
 qti-outcome-condition		runtime/test-feedback/during	
-qti-outcome-declaration		runtime/outcome-processing/total-score runtime/response-processing/match-correct runtime/response-processing/match-correct-incorrect runtime/response-processing/match-correct-no-response runtime/response-processing/template-location-question-path runtime/response-processing/template-location-without-extension	
-qti-outcome-declaration	base-type	runtime/response-processing/match-correct runtime/response-processing/match-correct-incorrect runtime/response-processing/match-correct-no-response runtime/response-processing/template-location-question-path runtime/response-processing/template-location-without-extension	
-qti-outcome-declaration	cardinality	runtime/response-processing/match-correct runtime/response-processing/match-correct-incorrect runtime/response-processing/match-correct-no-response runtime/response-processing/template-location-question-path runtime/response-processing/template-location-without-extension	
-qti-outcome-declaration	external-scored	runtime/extended-text/human-scored runtime/outcome-processing/external-test-outcome runtime/outcomes-after-end/external-score runtime/reevaluation/external-score-kept	
-qti-outcome-declaration	identifier	runtime/outcome-processing/total-score runtime/response-processing/match-correct runtime/response-processing/match-correct-incorrect runtime/response-processing/match-correct-no-response runtime/response-processing/template-location-question-path runtime/response-processing/template-location-without-extension	
+qti-outcome-declaration		runtime/item-session/initial-values runtime/outcome-processing/total-score	
+qti-outcome-declaration	base-type	runtime/item-session/initial-values	
+qti-outcome-declaration	cardinality	runtime/item-session/initial-values	
+qti-outcome-declaration	external-scored	runtime/extended-text/human-scored runtime/outcome-processing/external-test-outcome runtime/outcomes-after-end/external-score	
+qti-outcome-declaration	identifier	runtime/item-session/initial-values runtime/outcome-processing/total-score	
 qti-outcome-declaration	interpretation		A human interpretation of the variable's value (QTI 3.0.1 information model, section 4.5.5), for people who read results
 qti-outcome-declaration	long-interpretation		A link to an extended interpretation of the variable's value (QTI 3.0.1 information model, section 4.5.6); it points readers of results to a document
 qti-outcome-declaration	mastery-value		The value of a numeric outcome above which what it measures counts as mastered (QTI 3.0.1 information model, section 4.5.9), for those who read results; no rule of processing reads it
@@ -4661,12 +4661,12 @@ qti-outcome-minimum	include-category	runtime/outcome-processing/normal-bounds
 qti-outcome-minimum	outcome-identifier	runtime/outcome-processing/normal-bounds	
 qti-outcome-minimum	section-identifier	runtime/outcome-processing/normal-bounds	
 qti-outcome-minimum	weight-identifier	runtime/outcome-processing/normal-bounds	
-qti-outcome-processing		runtime/completion/ended-by-candidate runtime/completion/terminated runtime/outcome-processing/item-counts runtime/outcome-processing/normal-bounds runtime/outcome-processing/total-score runtime/outcomes-after-end/reevaluated-item runtime/submission/individual runtime/test-structure/two-test-parts	
+qti-outcome-processing		runtime/completion/ended-by-candidate runtime/outcome-processing/item-counts runtime/outcome-processing/normal-bounds runtime/outcome-processing/total-score runtime/outcomes-after-end/reevaluated-item runtime/submission/individual runtime/test-structure/two-test-parts	
 qti-outcome-processing-fragment		runtime/outcome-processing/item-counts	
 qti-pattern-match		runtime/expressions/null-operands runtime/expressions/pattern-match runtime/reevaluation/external-score-kept	
 qti-pattern-match	pattern	runtime/expressions/null-operands runtime/expressions/pattern-match runtime/reevaluation/external-score-kept	
 qti-physical-material			Part of `qti-companion-materials-info`, whose entry gives the reason
-qti-portable-custom-interaction		rendering/portable-custom/response runtime/portable-custom/base-types runtime/portable-custom/cardinalities	
+qti-portable-custom-interaction		rendering/portable-custom/response runtime/portable-custom/responses	
 qti-portable-custom-interaction	aria-activedescendant	rendering/portable-custom/global-attributes	
 qti-portable-custom-interaction	aria-atomic	rendering/portable-custom/global-attributes	
 qti-portable-custom-interaction	aria-autocomplete	rendering/portable-custom/global-attributes	
@@ -4722,11 +4722,11 @@ qti-portable-custom-interaction	id	rendering/portable-custom/global-attributes
 qti-portable-custom-interaction	label		A label authoring systems give the element, holding application-specific data (QTI 3.0.1 information model, section 5.15.5, and the label of every other class of content); nothing of it reaches the candidate
 qti-portable-custom-interaction	lang	rendering/portable-custom/global-attributes	
 qti-portable-custom-interaction	module	package/portable-custom-interaction rendering/portable-custom/response	
-qti-portable-custom-interaction	response-identifier	rendering/portable-custom/response runtime/portable-custom/base-types runtime/portable-custom/cardinalities	
+qti-portable-custom-interaction	response-identifier	rendering/portable-custom/response runtime/portable-custom/responses	
 qti-portable-custom-interaction	role	rendering/portable-custom/global-attributes	
 qti-portable-custom-interaction	xml:base		Sets the base of the relative URLs in the element's scope (QTI 3.0.1 information model, section 5.20.6); every reference to a file is resolved through it in one place, which `package/xml-base` states with a `div`, whatever the element
 qti-portable-custom-interaction	xml:lang	rendering/portable-custom/global-attributes	
-qti-position-object-interaction		rendering/position-object/at-point rendering/position-object/several-on-a-stage runtime/position-object/overlapping-areas	
+qti-position-object-interaction		rendering/position-object/at-point rendering/position-object/several-on-a-stage runtime/position-object/points	
 qti-position-object-interaction	aria-activedescendant	rendering/interactions/global-attributes	
 qti-position-object-interaction	aria-atomic	rendering/interactions/global-attributes	
 qti-position-object-interaction	aria-autocomplete	rendering/interactions/global-attributes	
@@ -4781,12 +4781,12 @@ qti-position-object-interaction	dir	rendering/interactions/global-attributes
 qti-position-object-interaction	id	rendering/interactions/global-attributes	
 qti-position-object-interaction	label		A label authoring systems give the element, holding application-specific data (QTI 3.0.1 information model, section 5.15.5, and the label of every other class of content); nothing of it reaches the candidate
 qti-position-object-interaction	lang	rendering/interactions/global-attributes	
-qti-position-object-interaction	max-choices	rendering/position-object/max-choices runtime/interactions/omitted-maximum runtime/position-object/overlapping-areas	
-qti-position-object-interaction	min-choices	runtime/constraint-validation/graphic-min-choices	
-qti-position-object-interaction	response-identifier	rendering/position-object/at-point runtime/position-object/overlapping-areas	
+qti-position-object-interaction	max-choices	rendering/position-object/max-choices runtime/interactions/omitted-maximum runtime/position-object/points	
+qti-position-object-interaction	min-choices	runtime/constraint-validation/points-and-plays	
+qti-position-object-interaction	response-identifier	rendering/position-object/at-point runtime/position-object/points	
 qti-position-object-interaction	role	rendering/interactions/global-attributes	
 qti-position-object-interaction	xml:lang	rendering/interactions/global-attributes	
-qti-position-object-stage		rendering/interactions/image-elements rendering/position-object/at-point rendering/position-object/several-on-a-stage runtime/position-object/overlapping-areas	
+qti-position-object-stage		rendering/interactions/image-elements rendering/position-object/at-point rendering/position-object/several-on-a-stage runtime/position-object/points	
 qti-position-object-stage	id	rendering/interactions/global-attributes	
 qti-power		runtime/expressions/arithmetic runtime/expressions/decimals runtime/expressions/not-finite runtime/expressions/null-operands	
 qti-pre-condition		runtime/adaptive-section/two-stages runtime/branch-rule/section-last-item-skipped runtime/pre-condition/any-false runtime/pre-condition/item-skipped runtime/pre-condition/nonlinear-ignored runtime/pre-condition/section-skipped runtime/pre-condition/test-part	
@@ -4804,7 +4804,7 @@ qti-printed-variable	mapping-indicator	runtime/presented/printed-variable
 qti-printed-variable	power-form	runtime/presented/printed-variable	
 qti-printed-variable	xml:base		Sets the base of the relative URLs in the element's scope (QTI 3.0.1 information model, section 5.20.6); every reference to a file is resolved through it in one place, which `package/xml-base` states with a `div`, whatever the element
 qti-printed-variable	xml:lang		The player receives a printed variable as the text of its value in the item as presented (specs/qti/item-processing, "Presented content"), which takes the language of the element around it
-qti-product		runtime/expressions/arithmetic-types runtime/expressions/decimals runtime/expressions/null-operands runtime/template/constraint-never-holds	
+qti-product		runtime/expressions/arithmetic runtime/expressions/decimals runtime/expressions/null-operands	
 qti-prompt		rendering/mathml/fraction-in-prompt	
 qti-prompt	aria-activedescendant	rendering/content/global-attributes	
 qti-prompt	aria-atomic	rendering/content/global-attributes	
@@ -4863,32 +4863,32 @@ qti-prompt	role	rendering/content/global-attributes
 qti-prompt	xml:lang	rendering/content/global-attributes	
 qti-protractor			Part of `qti-companion-materials-info`, whose entry gives the reason
 qti-random		runtime/expressions/null-operands runtime/expressions/random	
-qti-random-float		runtime/template/rules	
-qti-random-float	max	runtime/template/rules	
-qti-random-float	min	runtime/template/rules	
-qti-random-integer		runtime/expressions/variable-parameters runtime/template/constraint-restarts runtime/template/randomised-operands	
-qti-random-integer	max	runtime/expressions/variable-parameters runtime/template/randomised-operands	
-qti-random-integer	min	runtime/expressions/variable-parameters runtime/template/randomised-operands	
+qti-random-float		runtime/expressions/random	
+qti-random-float	max	runtime/expressions/random	
+qti-random-float	min	runtime/expressions/random	
+qti-random-integer		runtime/expressions/variable-parameters runtime/template/constraint-restarts runtime/template/rules	
+qti-random-integer	max	runtime/expressions/variable-parameters runtime/template/rules	
+qti-random-integer	min	runtime/expressions/variable-parameters runtime/template/rules	
 qti-random-integer	step	runtime/expressions/random	
-qti-repeat		runtime/expressions/container-values runtime/expressions/containers runtime/expressions/null-operands	
-qti-repeat	number-repeats	runtime/expressions/container-values runtime/expressions/containers runtime/expressions/null-operands	
+qti-repeat		runtime/expressions/containers runtime/expressions/null-operands	
+qti-repeat	number-repeats	runtime/expressions/containers runtime/expressions/null-operands	
 qti-resource-icon			Part of `qti-companion-materials-info`, whose entry gives the reason
-qti-response-condition		runtime/item-session-control/feedback-between-attempts runtime/response-processing/conditional-scoring runtime/response-processing/null-condition runtime/template/rules	
-qti-response-declaration		runtime/choice/multiple-selection runtime/choice/single-selection runtime/response-processing/match-correct runtime/response-processing/match-correct-incorrect runtime/response-processing/match-correct-no-response runtime/response-processing/template-location-question-path runtime/response-processing/template-location-without-extension	
-qti-response-declaration	base-type	runtime/choice/multiple-selection runtime/choice/single-selection runtime/portable-custom/base-types runtime/reevaluation/different-response-variable runtime/response-processing/match-correct runtime/response-processing/match-correct-incorrect runtime/response-processing/match-correct-no-response runtime/response-processing/template-location-question-path runtime/response-processing/template-location-without-extension	
-qti-response-declaration	cardinality	runtime/choice/multiple-selection runtime/choice/single-selection runtime/portable-custom/cardinalities runtime/response-processing/match-correct runtime/response-processing/match-correct-incorrect runtime/response-processing/match-correct-no-response runtime/response-processing/template-location-question-path runtime/response-processing/template-location-without-extension	
-qti-response-declaration	identifier	runtime/choice/multiple-selection runtime/choice/single-selection runtime/response-processing/match-correct runtime/response-processing/match-correct-incorrect runtime/response-processing/match-correct-no-response runtime/response-processing/template-location-question-path runtime/response-processing/template-location-without-extension	
-qti-response-else		runtime/item-session-control/feedback-between-attempts runtime/modal-feedback/keyed-on-outcome runtime/response-processing/conditional-scoring runtime/response-processing/null-condition	
-qti-response-else-if		runtime/context/declared-and-built-in runtime/response-processing/conditional-scoring runtime/response-processing/null-condition	
-qti-response-if		runtime/item-session-control/feedback-between-attempts runtime/response-processing/conditional-scoring runtime/response-processing/null-condition runtime/template/rules	
-qti-response-processing		runtime/response-processing/conditional-scoring runtime/response-processing/match-correct runtime/response-processing/match-correct-incorrect runtime/response-processing/match-correct-no-response runtime/response-processing/template-location-question-path runtime/response-processing/template-location-without-extension	
-qti-response-processing	template	runtime/completion/ended-by-candidate runtime/completion/terminated runtime/response-processing/map-response runtime/response-processing/map-response-point runtime/response-processing/map-response-upper-bound runtime/response-processing/match-correct runtime/response-processing/match-correct-incorrect runtime/response-processing/match-correct-no-response runtime/response-processing/package-template runtime/response-processing/template-location-question-path runtime/response-processing/template-location-without-extension	
+qti-response-condition		runtime/item-session-control/feedback-between-attempts runtime/response-processing/rules	
+qti-response-declaration		runtime/choice/multiple-selection runtime/choice/single-selection	
+qti-response-declaration	base-type	runtime/choice/multiple-selection runtime/choice/single-selection runtime/portable-custom/responses	
+qti-response-declaration	cardinality	runtime/choice/multiple-selection runtime/choice/single-selection runtime/portable-custom/responses	
+qti-response-declaration	identifier	runtime/choice/multiple-selection runtime/choice/single-selection	
+qti-response-else		runtime/item-session-control/feedback-between-attempts runtime/response-processing/rules	
+qti-response-else-if		runtime/response-processing/rules	
+qti-response-if		runtime/item-session-control/feedback-between-attempts runtime/response-processing/rules	
+qti-response-processing		runtime/response-processing/no-response runtime/response-processing/rules runtime/response-processing/wrong-response	
+qti-response-processing	template	runtime/completion/ended-by-candidate runtime/response-processing/map-response runtime/response-processing/no-response runtime/response-processing/package-template runtime/response-processing/wrong-response runtime/select-point/points	
 qti-response-processing	template-location	runtime/response-processing/package-template	
-qti-response-processing-fragment		runtime/response-processing/fragment-and-exit	
-qti-round		runtime/expressions/not-finite runtime/expressions/null-operands runtime/expressions/rounding runtime/expressions/rounding-bounds	
-qti-round-to		runtime/expressions/not-finite runtime/expressions/null-operands runtime/expressions/rounding runtime/expressions/rounding-bounds runtime/expressions/variable-parameters	
-qti-round-to	figures	runtime/expressions/not-finite runtime/expressions/null-operands runtime/expressions/rounding runtime/expressions/rounding-bounds runtime/expressions/variable-parameters	
-qti-round-to	rounding-mode	runtime/expressions/not-finite runtime/expressions/null-operands runtime/expressions/rounding runtime/expressions/rounding-bounds runtime/expressions/variable-parameters	
+qti-response-processing-fragment		runtime/response-processing/rules	
+qti-round		runtime/expressions/not-finite runtime/expressions/null-operands runtime/expressions/rounding	
+qti-round-to		runtime/expressions/not-finite runtime/expressions/null-operands runtime/expressions/rounding runtime/expressions/variable-parameters	
+qti-round-to	figures	runtime/expressions/not-finite runtime/expressions/null-operands runtime/expressions/rounding runtime/expressions/variable-parameters	
+qti-round-to	rounding-mode	runtime/expressions/not-finite runtime/expressions/null-operands runtime/expressions/rounding runtime/expressions/variable-parameters	
 qti-rubric-block		rendering/rubric-block/in-item rendering/rubric-block/of-section runtime/presented/nested-visibility runtime/rubric-blocks/by-view	
 qti-rubric-block	aria-activedescendant	rendering/content/global-attributes	
 qti-rubric-block	aria-atomic	rendering/content/global-attributes	
@@ -4952,7 +4952,7 @@ qti-rubric-block	xml:lang	rendering/content/global-attributes
 qti-rule			Part of `qti-companion-materials-info`, whose entry gives the reason
 qti-rule-system-si			Part of `qti-companion-materials-info`, whose entry gives the reason
 qti-rule-system-us			Part of `qti-companion-materials-info`, whose entry gives the reason
-qti-select-point-interaction		rendering/interactions/image-elements rendering/select-point/max-choices rendering/select-point/single runtime/select-point/area-edges-and-default runtime/select-point/area-mapped-once	
+qti-select-point-interaction		rendering/interactions/image-elements rendering/select-point/max-choices rendering/select-point/single runtime/expressions/areas runtime/select-point/points	
 qti-select-point-interaction	aria-activedescendant	rendering/interactions/global-attributes	
 qti-select-point-interaction	aria-atomic	rendering/interactions/global-attributes	
 qti-select-point-interaction	aria-autocomplete	rendering/interactions/global-attributes	
@@ -5006,24 +5006,24 @@ qti-select-point-interaction	dir	rendering/interactions/global-attributes
 qti-select-point-interaction	id	rendering/interactions/global-attributes	
 qti-select-point-interaction	label		A label authoring systems give the element, holding application-specific data (QTI 3.0.1 information model, section 5.15.5, and the label of every other class of content); nothing of it reaches the candidate
 qti-select-point-interaction	lang	rendering/interactions/global-attributes	
-qti-select-point-interaction	max-choices	rendering/select-point/max-choices runtime/interactions/omitted-maximum runtime/select-point/area-edges-and-default runtime/select-point/area-mapped-once	
-qti-select-point-interaction	min-choices	runtime/constraint-validation/graphic-min-choices	
-qti-select-point-interaction	response-identifier	rendering/select-point/single runtime/select-point/area-edges-and-default runtime/select-point/area-mapped-once	
+qti-select-point-interaction	max-choices	rendering/select-point/max-choices runtime/expressions/areas runtime/interactions/omitted-maximum runtime/select-point/points	
+qti-select-point-interaction	min-choices	runtime/constraint-validation/points-and-plays	
+qti-select-point-interaction	response-identifier	rendering/select-point/single runtime/expressions/areas runtime/select-point/points	
 qti-select-point-interaction	role	rendering/interactions/global-attributes	
 qti-select-point-interaction	xml:base		Sets the base of the relative URLs in the element's scope (QTI 3.0.1 information model, section 5.20.6); every reference to a file is resolved through it in one place, which `package/xml-base` states with a `div`, whatever the element
 qti-select-point-interaction	xml:lang	rendering/interactions/global-attributes	
 qti-selection		runtime/selection/four-of-ten runtime/selection/required-section runtime/selection/select-and-shuffle runtime/selection/variable-of-instances-individual runtime/selection/variable-of-instances-simultaneous runtime/selection/with-replacement	
 qti-selection	select	runtime/selection/fixed-after-selection runtime/selection/four-of-ten runtime/selection/required-section runtime/selection/select-and-shuffle runtime/selection/variable-of-instances-individual runtime/selection/variable-of-instances-simultaneous runtime/selection/with-replacement	
 qti-selection	with-replacement	runtime/selection/variable-of-instances-individual runtime/selection/variable-of-instances-simultaneous runtime/selection/with-replacement	
-qti-set-correct-response		runtime/template/randomised-operands	
-qti-set-correct-response	identifier	runtime/template/randomised-operands	
+qti-set-correct-response		runtime/template/rules	
+qti-set-correct-response	identifier	runtime/template/rules	
 qti-set-default-value		runtime/template/rules	
 qti-set-default-value	identifier	runtime/template/rules	
-qti-set-outcome-value		runtime/outcome-processing/total-score runtime/response-processing/conditional-scoring	
-qti-set-outcome-value	identifier	runtime/response-processing/conditional-scoring	
-qti-set-template-value		runtime/template/constraint-null runtime/template/randomised-operands	
-qti-set-template-value	identifier	runtime/template/constraint-null runtime/template/randomised-operands	
-qti-simple-associable-choice		rendering/associate/pair rendering/match/max-associations runtime/associate/match-max runtime/associate/max-associations runtime/match/directed-pairs	
+qti-set-outcome-value		runtime/outcome-processing/total-score runtime/response-processing/rules	
+qti-set-outcome-value	identifier	runtime/response-processing/rules	
+qti-set-template-value		runtime/template/constraint-never-holds runtime/template/rules	
+qti-set-template-value	identifier	runtime/template/constraint-never-holds runtime/template/rules	
+qti-simple-associable-choice		rendering/associate/pair rendering/match/max-associations runtime/associate/associations runtime/match/associations	
 qti-simple-associable-choice	aria-activedescendant	rendering/interactions/global-attributes	
 qti-simple-associable-choice	aria-atomic	rendering/interactions/global-attributes	
 qti-simple-associable-choice	aria-autocomplete	rendering/interactions/global-attributes	
@@ -5076,17 +5076,17 @@ qti-simple-associable-choice	data-qti-suppress-tts	rendering/suppressed-speech/i
 qti-simple-associable-choice	dir	rendering/interactions/global-attributes	
 qti-simple-associable-choice	fixed	runtime/shuffle/fixed-choices	
 qti-simple-associable-choice	id	rendering/interactions/global-attributes	
-qti-simple-associable-choice	identifier	rendering/associate/pair runtime/associate/max-associations runtime/match/directed-pairs	
+qti-simple-associable-choice	identifier	rendering/associate/pair runtime/associate/associations runtime/match/associations	
 qti-simple-associable-choice	label		A label authoring systems give the element, holding application-specific data (QTI 3.0.1 information model, section 5.15.5, and the label of every other class of content); nothing of it reaches the candidate
 qti-simple-associable-choice	lang	rendering/interactions/global-attributes	
-qti-simple-associable-choice	match-group	runtime/match/match-group	
-qti-simple-associable-choice	match-max	rendering/associate/match-max rendering/match/max-associations runtime/associate/match-max runtime/match/directed-pairs	
-qti-simple-associable-choice	match-min	runtime/constraint-validation/match-min	
+qti-simple-associable-choice	match-group	runtime/associate/associations runtime/match/associations	
+qti-simple-associable-choice	match-max	rendering/associate/match-max rendering/match/max-associations runtime/associate/associations runtime/match/associations	
+qti-simple-associable-choice	match-min	runtime/constraint-validation/directed-pairs runtime/constraint-validation/pairs	
 qti-simple-associable-choice	role	rendering/interactions/global-attributes	
 qti-simple-associable-choice	show-hide	runtime/template/hidden-choices	
 qti-simple-associable-choice	template-identifier	runtime/template/hidden-choices	
 qti-simple-associable-choice	xml:lang	rendering/interactions/global-attributes	
-qti-simple-choice		rendering/answer-masking/choices-masked rendering/choice/max-choices rendering/line-reader/highlight-color rendering/magnification/all-content rendering/order/all-choices runtime/choice/multiple-selection runtime/choice/single-selection runtime/order/all-choices	
+qti-simple-choice		rendering/answer-masking/choices-masked rendering/choice/max-choices rendering/line-reader/highlight-color rendering/magnification/all-content rendering/order/all-choices runtime/choice/multiple-selection runtime/choice/single-selection runtime/order/choices	
 qti-simple-choice	aria-activedescendant	rendering/interactions/global-attributes	
 qti-simple-choice	aria-atomic	rendering/interactions/global-attributes	
 qti-simple-choice	aria-autocomplete	rendering/interactions/global-attributes	
@@ -5146,9 +5146,9 @@ qti-simple-choice	role	rendering/interactions/global-attributes
 qti-simple-choice	show-hide	runtime/template/all-choices-hidden runtime/template/hidden-choices	
 qti-simple-choice	template-identifier	runtime/template/all-choices-hidden runtime/template/hidden-choices	
 qti-simple-choice	xml:lang	rendering/interactions/global-attributes	
-qti-simple-match-set		rendering/match/max-associations runtime/match/directed-pairs	
+qti-simple-match-set		rendering/match/max-associations runtime/match/associations	
 qti-simple-match-set	id		The match interaction's component shows the choices of its two sets as rows and targets, and no element for a set, which could carry its id
-qti-slider-interaction		rendering/slider/step runtime/slider/float-without-step runtime/slider/integer-without-step runtime/slider/step	
+qti-slider-interaction		rendering/slider/step runtime/slider/values	
 qti-slider-interaction	aria-activedescendant	rendering/interactions/global-attributes	
 qti-slider-interaction	aria-atomic	rendering/interactions/global-attributes	
 qti-slider-interaction	aria-autocomplete	rendering/interactions/global-attributes	
@@ -5202,18 +5202,18 @@ qti-slider-interaction	dir	rendering/interactions/global-attributes
 qti-slider-interaction	id	rendering/interactions/global-attributes	
 qti-slider-interaction	label		A label authoring systems give the element, holding application-specific data (QTI 3.0.1 information model, section 5.15.5, and the label of every other class of content); nothing of it reaches the candidate
 qti-slider-interaction	lang	rendering/interactions/global-attributes	
-qti-slider-interaction	lower-bound	rendering/slider/step runtime/slider/float-without-step runtime/slider/fractional-bounds runtime/slider/step	
+qti-slider-interaction	lower-bound	rendering/slider/step runtime/slider/values	
 qti-slider-interaction	orientation	rendering/interactions/hints	
-qti-slider-interaction	response-identifier	rendering/slider/step runtime/slider/step	
+qti-slider-interaction	response-identifier	rendering/slider/step runtime/slider/values	
 qti-slider-interaction	reverse	rendering/interactions/hints	
 qti-slider-interaction	role	rendering/interactions/global-attributes	
-qti-slider-interaction	step	rendering/slider/step runtime/slider/integer-without-step runtime/slider/step	
+qti-slider-interaction	step	rendering/slider/step runtime/slider/values	
 qti-slider-interaction	step-label	rendering/interactions/hints	
-qti-slider-interaction	upper-bound	rendering/slider/step runtime/slider/float-without-step runtime/slider/fractional-bounds runtime/slider/step	
+qti-slider-interaction	upper-bound	rendering/slider/step runtime/slider/values	
 qti-slider-interaction	xml:base		Sets the base of the relative URLs in the element's scope (QTI 3.0.1 information model, section 5.20.6); every reference to a file is resolved through it in one place, which `package/xml-base` states with a `div`, whatever the element
 qti-slider-interaction	xml:lang	rendering/interactions/global-attributes	
-qti-stats-operator		runtime/expressions/arithmetic runtime/expressions/decimals runtime/expressions/null-operands runtime/expressions/statistics	
-qti-stats-operator	name	runtime/expressions/arithmetic runtime/expressions/null-operands runtime/expressions/statistics	
+qti-stats-operator		runtime/expressions/decimals runtime/expressions/null-operands runtime/expressions/statistics	
+qti-stats-operator	name	runtime/expressions/null-operands runtime/expressions/statistics	
 qti-stimulus-body		rendering/shared-stimulus/first-item rendering/shared-stimulus/second-item	
 qti-stimulus-body	aria-activedescendant	rendering/content/global-attributes	
 qti-stimulus-body	aria-atomic	rendering/content/global-attributes	
@@ -5270,8 +5270,8 @@ qti-stimulus-body	label		A label authoring systems give the element, holding app
 qti-stimulus-body	lang	rendering/content/global-attributes	
 qti-stimulus-body	role	rendering/content/global-attributes	
 qti-stimulus-body	xml:lang	rendering/content/global-attributes	
-qti-string-match		runtime/context/declared-and-built-in runtime/expressions/null-operands	
-qti-string-match	case-sensitive	runtime/context/declared-and-built-in runtime/expressions/null-operands	
+qti-string-match		runtime/expressions/null-operands	
+qti-string-match	case-sensitive	runtime/expressions/null-operands	
 qti-string-match	substring	runtime/expressions/strings	
 qti-stylesheet		rendering/stylesheet/of-a-block rendering/stylesheet/scoped	
 qti-stylesheet	href	rendering/stylesheet/scoped	
@@ -5280,8 +5280,8 @@ qti-stylesheet	title		An optional title for the stylesheet (QTI 3.0.1 informatio
 qti-stylesheet	type		The media type of the stylesheet (QTI 3.0.1 information model, section 7.36.2); a browser applies a stylesheet only when its server sends it as text/css (HTML Living Standard, 4.6.8.23 Link type "stylesheet"), whatever the content declares
 qti-substring		runtime/expressions/null-operands runtime/expressions/strings	
 qti-substring	case-sensitive	runtime/expressions/null-operands runtime/expressions/strings	
-qti-subtract		runtime/expressions/arithmetic-types runtime/expressions/decimals runtime/expressions/null-operands runtime/expressions/random	
-qti-sum		runtime/composite/summed-mappings runtime/expressions/arithmetic-types runtime/expressions/decimals runtime/expressions/not-finite runtime/expressions/null-operands runtime/outcome-processing/external-test-outcome runtime/outcome-processing/maximum-without-outcome runtime/outcome-processing/reset-before-each-run runtime/outcome-processing/total-score runtime/response-processing/map-response-any-order runtime/submission/individual runtime/template/constraint-null runtime/template/randomised-operands	
+qti-subtract		runtime/expressions/arithmetic runtime/expressions/decimals runtime/expressions/null-operands	
+qti-sum		runtime/composite/summed-mappings runtime/expressions/arithmetic runtime/expressions/decimals runtime/expressions/not-finite runtime/expressions/null-operands runtime/outcome-processing/external-test-outcome runtime/outcome-processing/maximum-without-outcome runtime/outcome-processing/reset-before-each-run runtime/outcome-processing/total-score runtime/submission/individual runtime/template/constraint-never-holds runtime/template/rules	
 qti-template-block		rendering/template/block-and-inline runtime/presented/nested-visibility runtime/presented/template-block	
 qti-template-block	aria-activedescendant	rendering/content/global-attributes	
 qti-template-block	aria-atomic	rendering/content/global-attributes	
@@ -5344,17 +5344,17 @@ qti-template-block	template-identifier	runtime/presented/template-block runtime/
 qti-template-block	xml:base		Sets the base of the relative URLs in the element's scope (QTI 3.0.1 information model, section 5.20.6); every reference to a file is resolved through it in one place, which `package/xml-base` states with a `div`, whatever the element
 qti-template-block	xml:lang	rendering/content/global-attributes	
 qti-template-condition		runtime/template/rules	
-qti-template-constraint		runtime/template/constraint-never-holds runtime/template/constraint-null runtime/template/constraint-restarts	
-qti-template-declaration		runtime/expressions/pattern-match runtime/template/randomised-operands runtime/test-structure/template-default	
-qti-template-declaration	base-type	runtime/template/randomised-operands	
-qti-template-declaration	cardinality	runtime/template/randomised-operands	
-qti-template-declaration	identifier	runtime/template/randomised-operands	
+qti-template-constraint		runtime/template/constraint-never-holds runtime/template/constraint-restarts	
+qti-template-declaration		runtime/expressions/pattern-match runtime/template/rules runtime/test-structure/template-default	
+qti-template-declaration	base-type	runtime/template/rules	
+qti-template-declaration	cardinality	runtime/template/rules	
+qti-template-declaration	identifier	runtime/template/rules	
 qti-template-declaration	math-variable	runtime/presented/math-variable	
 qti-template-declaration	param-variable	runtime/presented/param-variable	
 qti-template-default		runtime/test-structure/template-default runtime/test-structure/template-default-linear runtime/test-structure/template-default-nonlinear	
 qti-template-default	template-identifier	runtime/test-structure/template-default runtime/test-structure/template-default-linear runtime/test-structure/template-default-nonlinear	
 qti-template-else		runtime/template/rules	
-qti-template-else-if		runtime/template/hidden-choices	
+qti-template-else-if		runtime/template/rules	
 qti-template-if		runtime/template/rules	
 qti-template-inline		rendering/template/block-and-inline runtime/presented/nested-visibility runtime/presented/template-inline	
 qti-template-inline	aria-activedescendant	rendering/content/global-attributes	
@@ -5417,7 +5417,7 @@ qti-template-inline	show-hide	runtime/presented/template-contained-value runtime
 qti-template-inline	template-identifier	runtime/presented/template-contained-value runtime/presented/template-inline	
 qti-template-inline	xml:base		Sets the base of the relative URLs in the element's scope (QTI 3.0.1 information model, section 5.20.6); every reference to a file is resolved through it in one place, which `package/xml-base` states with a `div`, whatever the element
 qti-template-inline	xml:lang	rendering/content/global-attributes	
-qti-template-processing		runtime/template/constraint-null runtime/template/randomised-operands	
+qti-template-processing		runtime/template/constraint-never-holds runtime/template/rules	
 qti-template-variable		rendering/portable-custom/configuration	
 qti-template-variable	template-identifier	rendering/portable-custom/configuration	
 qti-test-feedback		rendering/test-feedback/of-test rendering/test-feedback/of-test-part runtime/test-feedback/at-end runtime/test-feedback/during runtime/test-feedback/hide	
@@ -5497,7 +5497,7 @@ qti-text-entry-interaction	format		The format of the text the candidate enters (
 qti-text-entry-interaction	id	rendering/interactions/global-attributes	
 qti-text-entry-interaction	label		A label authoring systems give the element, holding application-specific data (QTI 3.0.1 information model, section 5.15.5, and the label of every other class of content); nothing of it reaches the candidate
 qti-text-entry-interaction	lang	rendering/interactions/global-attributes	
-qti-text-entry-interaction	pattern-mask	runtime/constraint-validation/pattern-mask	
+qti-text-entry-interaction	pattern-mask	runtime/constraint-validation/strings	
 qti-text-entry-interaction	placeholder-text	rendering/interactions/attributes	
 qti-text-entry-interaction	response-identifier	rendering/composite/choice-and-text-entry runtime/text-entry/single-string	
 qti-text-entry-interaction	role	rendering/interactions/global-attributes	
@@ -5509,7 +5509,7 @@ qti-time-limits	allow-late-submission	runtime/time-limits/late-submission-allowe
 qti-time-limits	max-time	runtime/adaptive-section/waiting-excluded runtime/additional-time/minutes runtime/additional-time/multiplier runtime/additional-time/unlimited runtime/completion/test-maximum runtime/item-session-control/skipping-after-item-maximum runtime/suspension/test-time runtime/time-granted/section runtime/time-limits/late-submission-allowed runtime/time-limits/late-submission-refused runtime/time-limits/section-maximum runtime/time-limits/test-part-maximum	
 qti-time-limits	min-time	runtime/time-limits/minimum-linear runtime/time-limits/minimum-nonlinear runtime/time-limits/minimum-test runtime/time-limits/minimum-test-part	
 qti-truncate		runtime/expressions/not-finite runtime/expressions/null-operands runtime/expressions/rounding	
-qti-upload-interaction		rendering/upload/accepted-type runtime/upload/accepted-type	
+qti-upload-interaction		rendering/upload/accepted-type runtime/upload/accepted-types	
 qti-upload-interaction	aria-activedescendant	rendering/interactions/global-attributes	
 qti-upload-interaction	aria-atomic	rendering/interactions/global-attributes	
 qti-upload-interaction	aria-autocomplete	rendering/interactions/global-attributes	
@@ -5563,19 +5563,19 @@ qti-upload-interaction	dir	rendering/interactions/global-attributes
 qti-upload-interaction	id	rendering/interactions/global-attributes	
 qti-upload-interaction	label		A label authoring systems give the element, holding application-specific data (QTI 3.0.1 information model, section 5.15.5, and the label of every other class of content); nothing of it reaches the candidate
 qti-upload-interaction	lang	rendering/interactions/global-attributes	
-qti-upload-interaction	response-identifier	rendering/upload/accepted-type runtime/upload/accepted-type	
+qti-upload-interaction	response-identifier	rendering/upload/accepted-type runtime/upload/accepted-types	
 qti-upload-interaction	role	rendering/interactions/global-attributes	
-qti-upload-interaction	type	rendering/upload/accepted-type runtime/upload/accepted-type	
+qti-upload-interaction	type	rendering/upload/accepted-type runtime/upload/accepted-types	
 qti-upload-interaction	xml:base		Sets the base of the relative URLs in the element's scope (QTI 3.0.1 information model, section 5.20.6); every reference to a file is resolved through it in one place, which `package/xml-base` states with a `div`, whatever the element
 qti-upload-interaction	xml:lang	rendering/interactions/global-attributes	
 qti-usagedata-ref		package/adaptive-section	
 qti-usagedata-ref	href	package/adaptive-section	
 qti-usagedata-ref	identifier	package/adaptive-section	
-qti-value		runtime/choice/multiple-selection runtime/expressions/string-whitespace runtime/item-session/initial-values runtime/order/all-choices runtime/response-processing/match-correct runtime/response-processing/match-correct-incorrect runtime/response-processing/match-correct-no-response runtime/response-processing/template-location-question-path runtime/response-processing/template-location-without-extension	
+qti-value		runtime/choice/multiple-selection runtime/choice/single-selection runtime/expressions/strings runtime/item-session/initial-values runtime/order/choices runtime/response-processing/no-response runtime/response-processing/wrong-response	
 qti-value	base-type	runtime/expressions/containers	
 qti-value	field-identifier	runtime/expressions/containers	
-qti-variable		runtime/outcome-processing/durations runtime/pre-condition/section-skipped runtime/response-processing/conditional-scoring	
-qti-variable	identifier	runtime/outcome-processing/durations runtime/pre-condition/section-skipped runtime/response-processing/conditional-scoring	
+qti-variable		runtime/outcome-processing/durations runtime/pre-condition/section-skipped runtime/response-processing/rules	
+qti-variable	identifier	runtime/outcome-processing/durations runtime/pre-condition/section-skipped runtime/response-processing/rules	
 qti-variable	weight-identifier	runtime/outcome-processing/normal-bounds	
 qti-variable-mapping		runtime/outcome-processing/variable-mapping	
 qti-variable-mapping	source-identifier	runtime/outcome-processing/variable-mapping	

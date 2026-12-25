@@ -112,9 +112,9 @@ installation run --rm --no-deps platform staff create-administrator --organizati
 
 The last command prints an invitation link, which the operator hands to the administrator: through it they set a password and enrol in two-step verification, once, within 72 hours, and go on with the [staff guide](staff-guide.md). An email address belongs to one staff member of the installation.
 
-Give the tenant no other API credential with `attempts:write`, and this one to no other client: the kernel starts an attempt for whoever holds one, with no access code, window, or invigilator's admission, and the organisation's audit trail does not show it.
+Give this credential to no other client: the kernel starts an attempt for whoever holds one with `attempts:write`, with no access code, window, or invigilator's admission, and the organisation's audit trail does not show it. It therefore refuses the tenant a second one.
 
-Learners of a learning platform come through a [registration](lti-tool.md#learning-platforms) of it.
+Learners of a learning platform come through a [registration](lti-tool.md#learning-platforms) of it, which is given [a tenant of its own](lti-tool.md#an-organisation-that-has-the-assessment-platform-too).
 
 ## In front of the services
 

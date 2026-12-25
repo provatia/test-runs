@@ -25,6 +25,21 @@ On a valid deep linking request, the tool SHALL let the user choose an open deli
 - **WHEN** an instructor creates a link without setting an attempt limit
 - **THEN** a learner of the link can start a fourth attempt after completing three
 
+### Requirement: Tests that a person must mark
+The picker SHALL list a test of which an outcome, its own or that of an item it presents, is scored by a person (`external-scored` `human`), without letting the user choose it, and SHALL say beside it that nobody can mark it here. It SHALL refuse the choice of such a test with 422, saying the same, and create nothing. An open delivery of such a test SHALL stay a choice, since who made it through the API can have a scorer of their own.
+
+#### Scenario: Test with an essay
+- **WHEN** an instructor opens the picker of a tenant with a test whose essay a person marks, and one of choice questions
+- **THEN** the first stands without a choice, with the reason, and the second can be chosen
+
+#### Scenario: Essay added after the picker was opened
+- **WHEN** an instructor chooses a test whose latest version gained an essay since the picker was opened
+- **THEN** the tool says that nobody can mark it here, links back to the picker, and creates no delivery
+
+#### Scenario: Open delivery of a test with an essay
+- **WHEN** an instructor chooses an open delivery of a test whose essay a person marks
+- **THEN** the learning platform receives a resource link for that delivery
+
 ### Requirement: Picker of many tests
 The picker SHALL list the open deliveries and the tests a page at a time, with a link to the next page of each, and SHALL find tests by their titles, which a next page keeps to.
 

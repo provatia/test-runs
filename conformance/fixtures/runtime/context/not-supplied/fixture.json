@@ -8,39 +8,19 @@
       "quote": "QTI_CONTEXT is a built-in variable and so any references within an item or an assessment to the QTI_CONTEXT variable, or to the three built-in fields, must succeed i.e. it MUST NOT result in a null pointer exception."
     }
   ],
-  "subject": {
-    "item": "item.xml"
-  },
-  "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1
-  },
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
   "steps": [
-    {
-      "at": "2026-01-05T09:00:05Z",
-      "input": {
-        "type": "begin"
-      }
-    },
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
     {
       "at": "2026-01-05T09:00:10Z",
-      "input": {
-        "type": "submit"
-      },
+      "input": { "type": "submit" },
       "expect": {
         "item": {
           "variables": {
-            "CANDIDATE": {
-              "base": null
-            },
-            "KNOWN": {
-              "base": null
-            },
-            "AFTER": {
-              "base": {
-                "boolean": true
-              }
-            }
+            "CANDIDATE": { "base": null },
+            "KNOWN": { "base": { "boolean": false } },
+            "AFTER": { "base": { "boolean": true } }
           }
         }
       }

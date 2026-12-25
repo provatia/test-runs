@@ -7,78 +7,54 @@ import {
 } from "../content/registry.js";
 
 /**
- * The QTI element `element` of content shown as an element `tagName`
- * holding its rendered content, with the class named as the QTI element
- * and those it declares, and its `id`, language, and ARIA attributes.
+ * A `tagName` element that shows the QTI element `source`, for which HTML has
+ * none, and holds `content`: of the class named as the QTI element and those it
+ * declares, with its global attributes.
  */
 function containerOf(
   tagName: "div" | "span",
-  element: Element,
-  context: RenderContext,
+  source: Element,
+  ...content: readonly Node[]
 ): HTMLElement {
-  const rendered = document.createElement(tagName);
-  rendered.className =
-    `${element.localName} ${element.getAttribute("class") ?? ""}`.trim();
-  copyGlobalAttributes(element, rendered);
-  rendered.append(context.renderChildren(element));
-  return rendered;
+  const container = document.createElement(tagName);
+  container.className =
+    `${source.localName} ${source.getAttribute("class") ?? ""}`.trim();
+  copyGlobalAttributes(source, container);
+  container.append(...content);
+  return container;
 }
 
 /** A renderer that shows each element as {@link containerOf} does. */
 function container(tagName: "div" | "span"): Renderer {
-  return (element, context) => containerOf(tagName, element, context);
+  return (element, context) =>
+    containerOf(tagName, element, context.renderChildren(element));
 }
 
 /**
- * A hottext, as a run of its content carrying the hottext's identifier as
- * `data-choice-identifier`, which the hottext interaction's component
- * makes selectable.
+ * The span that shows `element`, a hottext or a gap, and holds `content`: it
+ * carries the element's identifier as `data-choice-identifier`, by which the
+ * interaction's component makes the hottext selectable, or fills the gap with
+ * the choice the candidate places in it.
  */
-function hottext(element: Element, context: RenderContext): HTMLElement {
-  const rendered = containerOf("span", element, context);
-  rendered.dataset["choiceIdentifier"] =
-    element.getAttribute("identifier") ?? "";
-  return rendered;
-}
-
-/**
- * A gap, empty, with the class `qti-gap` and those the gap declares, its
- * `id`, language, and ARIA attributes, and carrying the gap's identifier
- * as `data-choice-identifier`, which the gap match interaction's component
- * fills with the choice the candidate places in it.
- */
-function gap(element: Element): HTMLElement {
-  const rendered = document.createElement("span");
-  rendered.className = `qti-gap ${element.getAttribute("class") ?? ""}`.trim();
-  copyGlobalAttributes(element, rendered);
-  rendered.dataset["choiceIdentifier"] =
-    element.getAttribute("identifier") ?? "";
-  return rendered;
+function chosen(element: Element, ...content: readonly Node[]): HTMLElement {
+  const shown = containerOf("span", element, ...content);
+  shown.dataset["choiceIdentifier"] = element.getAttribute("identifier") ?? "";
+  return shown;
 }
 
 /**
  * A position object stage, as its position object interactions, each of
  * whose components shows the stage's image with the interaction's object
- * over it; the image is not shown apart from them. It carries the class
- * named as the QTI element alone, since the XSD's PositionObjectStageDType
- * declares no `class`.
+ * over it; the image is not shown apart from them.
  */
 function positionObjectStage(
   element: Element,
   context: RenderContext,
 ): HTMLElement {
-  const rendered = document.createElement("div");
-  rendered.className = element.localName;
-  copyGlobalAttributes(element, rendered);
-  rendered.append(
-    context.renderChildren(
-      element,
-      [...element.children].filter(
-        (child) => child.localName !== "qti-position-object-interaction",
-      ),
-    ),
+  const others = [...element.children].filter(
+    (child) => child.localName !== "qti-position-object-interaction",
   );
-  return rendered;
+  return containerOf("div", element, context.renderChildren(element, others));
 }
 
 /**
@@ -87,6 +63,20 @@ function positionObjectStage(
  */
 function contentBody(element: Element, context: RenderContext): Node {
   return context.renderChildren(element);
+}
+
+/** A feedback of an item or a test: its title, as a heading, and its content. */
+function feedback(element: Element, context: RenderContext): HTMLElement {
+  const section = document.createElement("section");
+  section.className = element.localName;
+  const title = element.getAttribute("title");
+  if (title !== null) {
+    const heading = document.createElement("h2");
+    heading.textContent = title;
+    section.append(heading);
+  }
+  section.append(context.renderChildren(element));
+  return section;
 }
 
 /** Imports the module of the component of portable custom interactions. */
@@ -132,25 +122,25 @@ function portableCustomInteraction(
     element,
     context,
   ) as HTMLElementTagNameMap["provatia-portable-custom-interaction"];
-  context.waitFor(
-    loadPortableCustomInteraction().then(() => {
-      customElements.upgrade(component);
-      return component.constructed;
-    }),
-  );
+  context.waitFor(async () => {
+    await loadPortableCustomInteraction();
+    customElements.upgrade(component);
+    await component.construct();
+  });
   return component;
 }
 
 /**
- * The module of the component of each interaction but the portable custom
- * and the extended text one, by the interaction's name between `qti-` and `-interaction`. Each
- * import names its module, which the bundler then makes a chunk of its own.
+ * The module of the component of each interaction but the portable custom one,
+ * by the interaction's name between `qti-` and `-interaction`. Each import
+ * names its module, which the bundler then makes a chunk of its own.
  */
 const COMPONENTS: Readonly<Record<string, () => Promise<unknown>>> = {
   associate: () => import("../interactions/associate-interaction.js"),
   choice: () => import("../interactions/choice-interaction.js"),
   drawing: () => import("../interactions/drawing-interaction.js"),
   "end-attempt": () => import("../interactions/end-attempt-interaction.js"),
+  "extended-text": () => import("../interactions/extended-text-interaction.js"),
   "gap-match": () => import("../interactions/gap-match-interaction.js"),
   "graphic-associate": () =>
     import("../interactions/graphic-associate-interaction.js"),
@@ -172,30 +162,16 @@ const COMPONENTS: Readonly<Record<string, () => Promise<unknown>>> = {
 };
 
 /**
- * An extended text interaction, whose rendering waits for the code of the
- * controls that `data-clipboard="interaction"` asks for too: its field takes
- * no typing without them, so that a failure to load them is to be told.
- */
-function extendedTextInteraction(
-  element: Element,
-  context: RenderContext,
-): Node | undefined {
-  if (element.getAttribute("data-clipboard") === "interaction") {
-    context.waitFor(import("../interactions/written-answer-editing.js"));
-  }
-  return interactionRenderer(
-    "provatia-extended-text-interaction",
-    () => import("../interactions/extended-text-interaction.js"),
-  )(element, context);
-}
-
-/**
  * The registry the item renderer uses unless it is given another: the
  * built-in renderers, each interaction's component loaded when an item
  * first uses it. The feedback, template content, and rubric blocks that
  * reach it are those the kernel presents, so each is shown.
  */
 export const defaultRegistry = new Registry();
+defaultRegistry.define("qti-item-body", container("div"));
+defaultRegistry.define("qti-stimulus-body", container("div"));
+defaultRegistry.define("qti-modal-feedback", feedback);
+defaultRegistry.define("qti-test-feedback", feedback);
 defaultRegistry.define("qti-prompt", container("div"));
 defaultRegistry.define("qti-content-body", contentBody);
 defaultRegistry.define("qti-rubric-block", container("div"));
@@ -203,16 +179,14 @@ defaultRegistry.define("qti-feedback-block", container("div"));
 defaultRegistry.define("qti-feedback-inline", container("span"));
 defaultRegistry.define("qti-template-block", container("div"));
 defaultRegistry.define("qti-template-inline", container("span"));
-defaultRegistry.define("qti-hottext", hottext);
-defaultRegistry.define("qti-gap", gap);
+defaultRegistry.define("qti-hottext", (element, context) =>
+  chosen(element, context.renderChildren(element)),
+);
+defaultRegistry.define("qti-gap", (element) => chosen(element));
 defaultRegistry.define("qti-position-object-stage", positionObjectStage);
 defaultRegistry.define(
   "qti-portable-custom-interaction",
   portableCustomInteraction,
-);
-defaultRegistry.define(
-  "qti-extended-text-interaction",
-  extendedTextInteraction,
 );
 for (const [name, load] of Object.entries(COMPONENTS)) {
   defaultRegistry.define(

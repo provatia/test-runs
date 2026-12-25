@@ -10,8 +10,8 @@ use crate::content::{CommonAttributes, ContentModel, FlowStatic, Kind, Recognize
 use crate::diagnostics::Location;
 use crate::element::read::{self, Attributes, Children, Read, Reporter};
 use crate::element::unsafe_markup::Url;
-use crate::element::write::{WriteXml, Writer, WrittenAttributes};
-use crate::element::{ElementType, NamedElement, element};
+use crate::element::write::{Writer, WrittenAttributes};
+use crate::element::{ChildField, ElementType, NamedElement, element};
 use crate::extension::ExtensionElement;
 use crate::simple_types::Identifier;
 use crate::stylesheet::Stylesheet;
@@ -75,13 +75,13 @@ impl PortableCustomInteraction {
     ///       <qti-response-declaration identifier="FUEL" cardinality="single" base-type="string"/>
     ///       <qti-item-body>
     ///         <qti-portable-custom-interaction response-identifier="FUEL" custom-interaction-type-identifier="urn:fdc:example.org:pci:fuel-gauge" module="fuelGauge"
-    ///             data-max-choices-message="Too Many" data-Unit="litres" data-qti-suppress-tts="all">
+    ///             data-max-choices-message="Too Many" data-tank-2="reserve" data-Unit="litres" data-qti-suppress-tts="all">
     ///           <qti-interaction-markup><div class="gauge"/></qti-interaction-markup>
     ///         </qti-portable-custom-interaction>
     ///       </qti-item-body>
     ///     </qti-assessment-item>"#)?;
     /// let properties = item.portable_custom_interactions()[0].properties();
-    /// let expected = [("maxChoicesMessage", "Too Many"), ("qtiSuppressTts", "all")];
+    /// let expected = [("maxChoicesMessage", "Too Many"), ("qtiSuppressTts", "all"), ("tank-2", "reserve")];
     /// assert_eq!(properties, expected.map(|(name, value)| (name.to_owned(), value.to_owned())).into());
     /// # Ok::<(), provatia_qti::DocumentError>(())
     /// ```
@@ -204,15 +204,11 @@ impl ElementType for InteractionMarkup {
                 },
             );
         }
-        let templates = children
-            .repeated("template")
-            .into_iter()
-            .map(|template| Template::read(reporter, template))
-            .collect();
+        let templates = ChildField::read_from(reporter, &mut children);
         children.finish(reporter);
         Ok(Self {
             content: read::all(content)?,
-            templates,
+            templates: templates?,
         })
     }
 
@@ -239,20 +235,7 @@ pub struct Template {
     pub content: Vec<ExtensionElement>,
 }
 
-impl Template {
-    fn read(reporter: &mut Reporter, element: &Element) -> Self {
-        Attributes::new(element).finish(reporter);
-        Self {
-            content: ExtensionElement::read_any_children(reporter, element),
-        }
-    }
-}
-
-impl WriteXml for Template {
-    fn write(&self, writer: &mut Writer) {
-        writer.children("template", WrittenAttributes::new(), &[&self.content]);
-    }
-}
+element!(Template = "template" [] { content of ANY });
 
 walk_fields!(Template { content });
 

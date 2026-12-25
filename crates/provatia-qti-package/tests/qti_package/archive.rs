@@ -1,7 +1,7 @@
 use std::error::Error;
 
 use bytes::Bytes;
-use provatia_qti_package::{Limits, Package, PackageFailure, Rejection};
+use provatia_qti_package::{Limits, Package};
 
 use crate::support;
 
@@ -32,21 +32,27 @@ fn a_directory_entry_outside_the_package_is_rejected() {
     );
 }
 
-/// qti/content-packages#Entry name with a colon
+/// What is said of an entry whose name a file system may refuse.
+const REFUSED_NAME: &str = "the entry's name holds a colon, a backslash, or a control character, or is longer than 1024 bytes, which a file system may refuse";
+
+/// qti/content-packages#Entry name with a colon or a backslash
 /// qti/content-packages#Entry name with a control character
 #[test]
 fn an_entry_whose_name_a_file_system_may_refuse_is_rejected() {
     let mut files = provatia_service_testing::content::files();
     files.push(("images/ratio 1:2.png".to_owned(), b"x".to_vec()));
+    files.push((r"images\mars.png".to_owned(), b"x".to_vec()));
     files.push(("images/a\nb.png".to_owned(), b"x".to_vec()));
     let archive = support::archive_with_directories(&files, &["images\t/"]);
+    let named = [
+        "images/ratio 1:2.png",
+        r"images\mars.png",
+        r"images/a\u{a}b.png",
+        r"images\u{9}/",
+    ];
     assert_eq!(
         support::rejections(&archive, Limits::default()),
-        [
-            "images/ratio 1:2.png: the entry's name holds a colon or a control character, or is longer than 1024 bytes, which a file system may refuse",
-            "images/a\\u{a}b.png: the entry's name holds a colon or a control character, or is longer than 1024 bytes, which a file system may refuse",
-            "images\\u{9}/: the entry's name holds a colon or a control character, or is longer than 1024 bytes, which a file system may refuse",
-        ]
+        named.map(|name| format!("{name}: {REFUSED_NAME}"))
     );
 }
 
@@ -59,10 +65,7 @@ fn an_entry_whose_name_is_too_long_is_rejected() {
     assert_eq!(name.len(), 1_025);
     assert_eq!(
         support::rejections(&support::archive(&files), Limits::default()),
-        [format!(
-            "{}…: the entry's name holds a colon or a control character, or is longer than 1024 bytes, which a file system may refuse",
-            &name[..1_024]
-        )]
+        [format!("{}…: {REFUSED_NAME}", &name[..1_024])]
     );
 }
 
@@ -85,8 +88,9 @@ fn with_header_field(bytes: &Bytes, name: &str, offset: usize, value: &[u8]) -> 
     Bytes::from(archive)
 }
 
+/// qti/content-packages#Encrypted entry
 #[test]
-fn an_entry_that_is_encrypted_or_larger_than_it_states_is_rejected() {
+fn an_entry_that_is_encrypted_or_larger_than_it_states_is_rejected_by_its_name() {
     let name = "styles/planets.css";
     let archive = support::archive(&provatia_service_testing::content::files());
     let bytes = provatia_service_testing::content::file(name);
@@ -96,10 +100,9 @@ fn an_entry_that_is_encrypted_or_larger_than_it_states_is_rejected() {
     let encrypted = with_header_field(&archive, name, 8, &[1, 0]);
     let larger = with_header_field(&archive, name, 24, &(size - 1).to_le_bytes());
     for archive in [encrypted, larger] {
-        let rejections = support::rejections(&archive, Limits::default());
-        assert!(
-            matches!(rejections.as_slice(), [rejection] if rejection.ends_with("cannot be read")),
-            "{rejections:?}"
+        assert_eq!(
+            support::rejections(&archive, Limits::default()),
+            ["styles/planets.css: the entry cannot be read"]
         );
     }
     let smaller = with_header_field(&archive, name, 24, &(size + 1).to_le_bytes());
@@ -109,6 +112,29 @@ fn an_entry_that_is_encrypted_or_larger_than_it_states_is_rejected() {
         (file.size(), file.bytes()),
         (u64::from(size), Bytes::from(bytes)),
         "the size is that of the bytes, whatever the entry states"
+    );
+}
+
+/// qti/content-packages#Directory archived in place of its content
+#[test]
+fn an_archive_without_a_manifest_at_its_root_is_rejected_naming_the_nearest() {
+    let without = support::text_archive(&[("notes.txt", "")]);
+    let directory = support::text_archive(&[
+        ("a/b/imsmanifest.xml", ""),
+        ("planets/2025/imsmanifest.xml", ""),
+        ("planets/imsmanifest.xml", ""),
+        ("planets/test.xml", ""),
+    ]);
+    let rejections =
+        [without, directory].map(|archive| support::rejections(&archive, Limits::default()));
+    assert_eq!(
+        rejections,
+        [
+            ["the package has no imsmanifest.xml at its root"],
+            [
+                "the package has no imsmanifest.xml at its root, but one at planets/imsmanifest.xml: archive what that directory holds, and not the directory"
+            ],
+        ]
     );
 }
 
@@ -188,6 +214,19 @@ fn a_file_that_expands_beyond_the_limit_stops_reading() {
     );
 }
 
+#[test]
+fn an_archive_whose_largest_file_and_entries_are_at_the_limits_is_read() {
+    let files = provatia_service_testing::content::files();
+    let largest = files.iter().map(|(_, bytes)| bytes.len()).max();
+    let limits = Limits {
+        file_bytes: u64::try_from(largest.expect("the package has files"))
+            .expect("a length fits in 64 bits"),
+        entries: files.len(),
+        ..Limits::default()
+    };
+    Package::read(&support::archive(&files), limits).expect("the archive is within the limits");
+}
+
 /// qti/content-packages#Package expanding beyond its limit
 #[test]
 fn files_that_together_expand_beyond_the_limit_stop_reading() {
@@ -201,6 +240,31 @@ fn files_that_together_expand_beyond_the_limit_stop_reading() {
     assert_eq!(
         support::rejections(&support::archive(&files), limits),
         ["c.txt: the files expand beyond the limit of 10000 bytes for a package"]
+    );
+}
+
+/// qti/content-packages#Entries of a wrong checksum expanding beyond the limit
+#[test]
+fn entries_that_prove_unreadable_count_as_far_as_they_expanded() {
+    let names = ["a.txt", "b.txt", "c.txt", "d.txt"];
+    let files: Vec<(String, Vec<u8>)> = names.map(|name| (name.to_owned(), vec![0; 4_000])).into();
+    // The checksum is a field of the header (section 4.4.7).
+    let archive = names
+        .iter()
+        .fold(support::archive(&files), |archive, name| {
+            with_header_field(&archive, name, 16, &[0; 4])
+        });
+    let limits = Limits {
+        package_bytes: 10_000,
+        ..Limits::default()
+    };
+    assert_eq!(
+        support::rejections(&archive, limits),
+        [
+            "a.txt: the entry cannot be read",
+            "b.txt: the entry cannot be read",
+            "c.txt: the files expand beyond the limit of 10000 bytes for a package",
+        ]
     );
 }
 
@@ -278,12 +342,12 @@ fn a_stored_file_is_a_slice_of_the_archive() {
 }
 
 #[test]
-fn a_file_that_compressing_made_smaller_is_expanded_anew_each_time_its_bytes_are_asked_for() {
-    // Deflate writes one byte in more than one.
-    let incompressible = "images/starfield.png";
+fn a_compressed_file_is_expanded_anew_each_time_its_bytes_are_asked_for() {
+    // DEFLATE writes one byte in three.
+    let more_than_doubled = "images/starfield.png";
     let mut files = provatia_service_testing::content::files();
     for (name, bytes) in &mut files {
-        if name == incompressible {
+        if name == more_than_doubled {
             *bytes = b"?".to_vec();
         }
     }
@@ -301,8 +365,8 @@ fn a_file_that_compressing_made_smaller_is_expanded_anew_each_time_its_bytes_are
         );
         assert_eq!(
             first.as_ptr() == second.as_ptr(),
-            name == incompressible,
-            "{name} is kept expanded if compressing it did not make it smaller"
+            name == more_than_doubled,
+            "{name} is held expanded if compressing it more than doubled it"
         );
     }
 }
@@ -310,28 +374,16 @@ fn a_file_that_compressing_made_smaller_is_expanded_anew_each_time_its_bytes_are
 #[test]
 fn a_stored_file_whose_bytes_do_not_match_its_checksum_is_rejected() {
     let files = provatia_service_testing::content::files();
-    let index = files
-        .iter()
-        .position(|(name, _)| name == "styles/planets.css")
-        .expect("the planets package holds the stylesheet");
-    let stylesheet = &files[index].1;
+    let stylesheet = provatia_service_testing::content::file("styles/planets.css");
     let mut archive = support::stored_archive(&files).to_vec();
     let at = archive
         .windows(stylesheet.len())
         .position(|window| window == stylesheet.as_slice())
         .expect("the archive stores the stylesheet as it is");
     archive[at] ^= 1;
-    let error = Package::read(&Bytes::from(archive), Limits::default())
-        .expect_err("the stylesheet's checksum does not match");
-    assert!(
-        matches!(
-            error.rejections(),
-            [Rejection {
-                file: Some(file),
-                failure: PackageFailure::UnreadableEntry { index: entry, .. },
-            }] if file == "styles/planets.css" && *entry == index
-        ),
-        "{error}"
+    assert_eq!(
+        support::rejections(&Bytes::from(archive), Limits::default()),
+        ["styles/planets.css: the entry cannot be read"]
     );
 }
 

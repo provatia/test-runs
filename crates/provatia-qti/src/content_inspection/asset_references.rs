@@ -3,11 +3,10 @@
 //! a file or a module; and, in a document as a tree, each reference to a
 //! file named from the document.
 
-use super::Content;
 use crate::catalog::FileHref;
 use crate::content::{
-    Audio, BodyPart, BodyPartMut, Img, InteractionModule, InteractionModules, MATHML,
-    MediaAttributes, Object, SSML, Source, TestRubricBlock, Track, Video, Walk,
+    Audio, BodyPartMut, Img, InteractionModule, InteractionModules, MATHML, MediaAttributes,
+    Object, SSML, Source, TestRubricBlock, Track, Video, Walk,
 };
 use crate::diagnostics::Position;
 use crate::extension::{ExtensionElement, ExtensionNode};
@@ -17,13 +16,12 @@ use crate::item::{
 };
 use crate::simple_types::srcset;
 use crate::stylesheet::Stylesheet;
-use crate::test::{AssessmentSection, AssessmentTest, TestFeedback};
+use crate::test::TestFeedback;
 use crate::xml::{self, Element, Name, Node, QTI};
 
 /// The attributes of a QTI document that hold a reference to an asset named
-/// from the document, each with the element that carries it, which
-/// [`AssessmentItem::asset_references`] lists as [`AssetKind::File`]. A
-/// `srcset` holds one in each of its image candidates.
+/// from the document, each with the element that carries it. A `srcset`
+/// holds one in each of its image candidates.
 const ASSET_ATTRIBUTES: [(&str, &str); 9] = [
     ("audio", "src"),
     ("img", "src"),
@@ -69,12 +67,9 @@ const VOCABULARY_REFERENCES: [(&str, &str, &str); 4] = [
 /// What an asset reference names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AssetKind {
-    /// A shared stimulus an item presents with itself: a document of its
-    /// own, read with the item.
-    Stimulus,
-    /// A file loaded as the reference names it: a companion material or its
-    /// icon, a stylesheet, an image, a sound, a video, a text track, an
-    /// object's data, or a file of a catalog card.
+    /// A file named from the document: a shared stimulus, a companion
+    /// material or its icon, a stylesheet, an image, a sound, a video, a text
+    /// track, an object's data, or a file of a catalog card.
     File,
     /// A location from which a portable custom interaction loads a module
     /// or a module configuration. A module may name a fallback location,
@@ -96,81 +91,23 @@ pub struct AssetHref<'a> {
 }
 
 impl AssessmentItem {
-    /// The item's asset references, in document order: the `href` of each
-    /// stimulus reference, the files and icons of its companion materials, the
-    /// `href` of each stylesheet, then each URL that loads a resource in its
-    /// body, its catalogs, and its modal feedback. In content, those are the
-    /// `src` of an image, an audio, a video, a source, and a track, the URL of
-    /// each image candidate of the `srcset` of a source, the `poster` of a
-    /// video, the `data` of an object, the `href` of a stylesheet and of a
-    /// card's file, the configurations and module paths of a portable custom
-    /// interaction, and, in the trees of MathML and SSML, the image of a
-    /// `math` and an `mglyph`, the `src` of an SSML `audio`, and the `uri`
-    /// of a `lexicon`. Content kept as written, such as a `template` of a
-    /// portable custom interaction, holds them in the same attributes.
-    #[must_use]
-    pub fn asset_references(&self) -> Vec<AssetHref<'_>> {
-        let mut references = Vec::new();
-        let mut collect = |reference| references.push(reference);
-        self.stimulus_refs.each(AssetKind::Stimulus, &mut collect);
-        self.companion_materials_info
-            .each(AssetKind::File, &mut collect);
-        self.stylesheets.each(AssetKind::File, &mut collect);
-        self.visit_parts(&mut |part| part_references(part, &mut collect));
-        references
-    }
-
-    /// Rewrites each of the item's asset references, in the order of
-    /// [`AssessmentItem::asset_references`], to what `rewrite` returns for
-    /// it, given as written with what it names: a module location is named
-    /// from the root of the package (interpretation INT-026 of the
-    /// conformance suite), and every other reference from the item.
+    /// Rewrites each of the item's asset references, in document order, to
+    /// what `rewrite` returns for it, given as written with what it names:
+    /// those [`visit_asset_references`] meets and the `href` of each stimulus
+    /// reference, named from the item; and the configurations and module paths
+    /// of a portable custom interaction, named from the root of the package
+    /// (interpretation INT-026 of the conformance suite).
     pub fn rewrite_asset_references(&mut self, mut rewrite: impl FnMut(AssetHref<'_>) -> String) {
-        self.stimulus_refs
-            .rewrite(AssetKind::Stimulus, &mut rewrite);
+        self.stimulus_refs.rewrite(AssetKind::File, &mut rewrite);
         self.companion_materials_info
             .rewrite(AssetKind::File, &mut rewrite);
-        self.stylesheets.rewrite(AssetKind::File, &mut rewrite);
-        let mut rewrite_part = |part: BodyPartMut<'_>| rewrite_part(part, &mut rewrite);
-        if let Some(body) = &mut self.item_body {
-            body.visit_mut(&mut rewrite_part);
-        }
-        self.catalog_info.walk_mut(&mut rewrite_part);
-        self.modal_feedbacks.walk_mut(&mut rewrite_part);
+        self.walk_mut(&mut |part| rewrite_part(part, &mut rewrite));
     }
 }
 
 impl AssessmentStimulus {
-    /// The stimulus's asset references, in document order: the `href` of
-    /// each stylesheet, then each URL that loads a resource in its body and
-    /// its catalogs, as [`AssessmentItem::asset_references`] lists those of
-    /// an item.
-    ///
-    /// ```
-    /// use provatia_qti::AssessmentStimulus;
-    ///
-    /// let stimulus = AssessmentStimulus::read(r#"
-    ///     <qti-assessment-stimulus xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
-    ///         identifier="passage" title="The red planet">
-    ///       <qti-stylesheet href="styles/passage.css" type="text/css"/>
-    ///       <qti-stimulus-body><p><img src="images/mars.png" alt="Mars"/></p></qti-stimulus-body>
-    ///     </qti-assessment-stimulus>"#)?;
-    /// let hrefs: Vec<&str> = stimulus.asset_references().iter().map(|asset| asset.href).collect();
-    /// assert_eq!(hrefs, ["styles/passage.css", "images/mars.png"]);
-    /// # Ok::<(), provatia_qti::DocumentError>(())
-    /// ```
-    #[must_use]
-    pub fn asset_references(&self) -> Vec<AssetHref<'_>> {
-        let mut references = Vec::new();
-        let mut collect = |reference| references.push(reference);
-        self.stylesheets.each(AssetKind::File, &mut collect);
-        self.visit_parts(&mut |part| part_references(part, &mut collect));
-        references
-    }
-
-    /// Rewrites each of the stimulus's asset references, in the order of
-    /// [`AssessmentStimulus::asset_references`], to what `rewrite` returns
-    /// for it.
+    /// Rewrites each of the stimulus's asset references, as
+    /// [`AssessmentItem::rewrite_asset_references`] does those of an item.
     ///
     /// ```
     /// use provatia_qti::AssessmentStimulus;
@@ -182,67 +119,20 @@ impl AssessmentStimulus {
     ///       <qti-stimulus-body><p><img src="../images/mars.png" alt="Mars"/></p></qti-stimulus-body>
     ///     </qti-assessment-stimulus>"#)?;
     /// stimulus.rewrite_asset_references(|reference| reference.href.replacen("../", "/assets/", 1));
-    /// let hrefs: Vec<&str> = stimulus.asset_references().iter().map(|asset| asset.href).collect();
-    /// assert_eq!(hrefs, ["/assets/styles/passage.css", "/assets/images/mars.png"]);
+    /// let xml = stimulus.to_xml();
+    /// assert!(xml.contains(r#"href="/assets/styles/passage.css""#), "{xml}");
+    /// assert!(xml.contains(r#"src="/assets/images/mars.png""#), "{xml}");
     /// # Ok::<(), provatia_qti::DocumentError>(())
     /// ```
     pub fn rewrite_asset_references(&mut self, mut rewrite: impl FnMut(AssetHref<'_>) -> String) {
-        self.stylesheets.rewrite(AssetKind::File, &mut rewrite);
-        let mut rewrite_part = |part: BodyPartMut<'_>| rewrite_part(part, &mut rewrite);
-        self.stimulus_body.content.walk_mut(&mut rewrite_part);
-        self.catalog_info.walk_mut(&mut rewrite_part);
-    }
-}
-
-impl AssessmentTest {
-    /// The test's asset references, in document order: the `href` of each
-    /// stylesheet, then each URL that loads a resource in the content of its
-    /// rubric blocks and feedback, those of the sections its parts define
-    /// included, as [`AssessmentItem::asset_references`] lists those of an
-    /// item.
-    ///
-    /// ```
-    /// use provatia_qti::AssessmentTest;
-    ///
-    /// # let text = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/doc/planets-test.xml"));
-    /// let text = text.replace(
-    ///     "<qti-test-part ",
-    ///     r#"<qti-rubric-block view="candidate"><qti-content-body><p><img src="images/solar-system.png" alt="The solar system"/></p></qti-content-body></qti-rubric-block><qti-test-part "#,
-    /// );
-    /// let test = AssessmentTest::read(&text)?;
-    /// let hrefs: Vec<&str> = test.asset_references().iter().map(|asset| asset.href).collect();
-    /// assert_eq!(hrefs, ["images/solar-system.png"]);
-    /// # Ok::<(), provatia_qti::DocumentError>(())
-    /// ```
-    #[must_use]
-    pub fn asset_references(&self) -> Vec<AssetHref<'_>> {
-        let mut references = Vec::new();
-        let mut collect = |reference| references.push(reference);
-        self.stylesheets.each(AssetKind::File, &mut collect);
-        self.visit_parts(&mut |part| part_references(part, &mut collect));
-        references
-    }
-}
-
-impl AssessmentSection {
-    /// The section document's asset references, in document order: each
-    /// URL that loads a resource in the content of the rubric blocks of the
-    /// section and of the sections inside it, as
-    /// [`AssessmentItem::asset_references`] lists those of an item.
-    #[must_use]
-    pub fn asset_references(&self) -> Vec<AssetHref<'_>> {
-        let mut references = Vec::new();
-        let mut collect = |reference| references.push(reference);
-        self.visit_parts(&mut |part| part_references(part, &mut collect));
-        references
+        self.walk_mut(&mut |part| rewrite_part(part, &mut rewrite));
     }
 }
 
 impl TestRubricBlock {
-    /// Rewrites each asset reference of the rubric block, the `href` of each
-    /// of its stylesheets and each URL that loads a resource in its content
-    /// and its catalog, as [`AssessmentItem::asset_references`] lists those
-    /// of an item, to what `rewrite` returns for it.
+    /// Rewrites each asset reference of the rubric block, of its stylesheets,
+    /// its content, and its catalog, as
+    /// [`AssessmentItem::rewrite_asset_references`] does those of an item.
     ///
     /// ```
     /// use provatia_qti::AssessmentSection;
@@ -269,10 +159,9 @@ impl TestRubricBlock {
 }
 
 impl TestFeedback {
-    /// Rewrites each asset reference of the feedback, the `href` of each of
-    /// its stylesheets and each URL that loads a resource in its content and
-    /// its catalog, as [`AssessmentItem::asset_references`] lists those of
-    /// an item, to what `rewrite` returns for it.
+    /// Rewrites each asset reference of the feedback, of its stylesheets, its
+    /// content, and its catalog, as
+    /// [`AssessmentItem::rewrite_asset_references`] does those of an item.
     ///
     /// ```
     /// use provatia_qti::AssessmentTest;
@@ -302,12 +191,11 @@ impl TestFeedback {
 /// document as a tree, so that whoever moves it to another document, as an
 /// inclusion does, can name from there the files it names; the elements
 /// inside it are kept. The references of a document are those
-/// [`AssessmentItem::asset_references`] lists as [`AssetKind::File`] or
-/// [`AssetKind::Stimulus`], each URL of a `srcset` on its own; the `href` of
-/// each item and section reference and of the settings, usage data, and
-/// metadata of an adaptive section; and the `template-location` of response
-/// processing. A module location is named from the root of the package, as
-/// interpretation INT-026 of the conformance suite reads it, and is kept.
+/// [`visit_asset_references`] meets; the `href` of each stimulus, item, and
+/// section reference and of the settings, usage data, and metadata of an
+/// adaptive section; and the `template-location` of response processing. A
+/// module location is named from the root of the package, as interpretation
+/// INT-026 of the conformance suite reads it, and is kept.
 pub fn rewrite_file_references(element: &mut Element, mut rewrite: impl FnMut(&str) -> String) {
     let Element {
         name,
@@ -331,10 +219,7 @@ pub fn rewrite_file_references(element: &mut Element, mut rewrite: impl FnMut(&s
             rewrite_reference(&attribute.value, &mut rewrite)
         };
     }
-    if !TEXT_REFERENCES
-        .iter()
-        .any(|&local| name.is(Some(QTI), local))
-    {
+    if !holds_text_reference(name.namespace.as_deref(), &name.local) {
         return;
     }
     for node in content {
@@ -346,8 +231,27 @@ pub fn rewrite_file_references(element: &mut Element, mut rewrite: impl FnMut(&s
 
 /// Passes to `visit`, in document order, each reference to an asset that
 /// `element`, an element of a QTI document as a tree, and the elements
-/// inside it hold, with where it is written: those
-/// [`AssessmentItem::asset_references`] lists as [`AssetKind::File`].
+/// inside it hold, with where it is written: the files and icons of companion
+/// materials; the `href` of a stylesheet and of a card's file; the `src` of an
+/// image, an audio, a video, a source, and a track, the URL of each image
+/// candidate of the `srcset` of a source, the `poster` of a video, and the
+/// `data` of an object; and in MathML and SSML the image of a `math` and an
+/// `mglyph`, the `src` of an `audio`, and the `uri` of a `lexicon`.
+///
+/// ```
+/// use provatia_qti::{visit_asset_references, xml};
+///
+/// let stimulus = xml::parse(r#"
+///     <qti-assessment-stimulus xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
+///         identifier="passage" title="The red planet">
+///       <qti-stylesheet href="styles/passage.css" type="text/css"/>
+///       <qti-stimulus-body><p><img src="images/mars.png" alt="Mars"/></p></qti-stimulus-body>
+///     </qti-assessment-stimulus>"#)?;
+/// let mut hrefs = Vec::new();
+/// visit_asset_references(&stimulus, &mut |_, href| hrefs.push(href));
+/// assert_eq!(hrefs, ["styles/passage.css", "images/mars.png"]);
+/// # Ok::<(), provatia_qti::DocumentError>(())
+/// ```
 pub fn visit_asset_references<'e>(element: &'e Element, visit: &mut impl FnMut(Position, &'e str)) {
     let Element {
         name,
@@ -370,9 +274,7 @@ pub fn visit_asset_references<'e>(element: &'e Element, visit: &mut impl FnMut(P
             }
         }
     }
-    let is_text = TEXT_REFERENCES
-        .iter()
-        .any(|&local| name.is(Some(QTI), local));
+    let is_text = holds_text_reference(name.namespace.as_deref(), &name.local);
     for node in content {
         match node {
             Node::Text { text, position } if is_text => {
@@ -384,24 +286,14 @@ pub fn visit_asset_references<'e>(element: &'e Element, visit: &mut impl FnMut(P
     }
 }
 
-/// A part of a model that holds asset references, in document order.
+/// A part of a model that holds asset references.
 trait References {
-    /// Passes each reference to `collect`, as naming `kind`.
-    fn each<'a>(&'a self, kind: AssetKind, collect: &mut impl FnMut(AssetHref<'a>));
-
-    /// Replaces each reference, as naming `kind`, with what `rewrite`
-    /// returns for it.
+    /// Replaces each reference, in document order and as naming `kind`, with
+    /// what `rewrite` returns for it.
     fn rewrite(&mut self, kind: AssetKind, rewrite: &mut impl FnMut(AssetHref<'_>) -> String);
 }
 
 impl References for String {
-    fn each<'a>(&'a self, kind: AssetKind, collect: &mut impl FnMut(AssetHref<'a>)) {
-        collect(AssetHref {
-            href: self.trim_matches(xml::is_whitespace),
-            kind,
-        });
-    }
-
     fn rewrite(&mut self, kind: AssetKind, rewrite: &mut impl FnMut(AssetHref<'_>) -> String) {
         *self = rewrite_reference(self, |href| rewrite(AssetHref { href, kind }));
     }
@@ -420,12 +312,6 @@ fn rewrite_reference(written: &str, rewrite: impl FnOnce(&str) -> String) -> Str
 }
 
 impl<T: References> References for Option<T> {
-    fn each<'a>(&'a self, kind: AssetKind, collect: &mut impl FnMut(AssetHref<'a>)) {
-        if let Some(value) = self {
-            value.each(kind, collect);
-        }
-    }
-
     fn rewrite(&mut self, kind: AssetKind, rewrite: &mut impl FnMut(AssetHref<'_>) -> String) {
         if let Some(value) = self {
             value.rewrite(kind, rewrite);
@@ -434,12 +320,6 @@ impl<T: References> References for Option<T> {
 }
 
 impl<T: References> References for Vec<T> {
-    fn each<'a>(&'a self, kind: AssetKind, collect: &mut impl FnMut(AssetHref<'a>)) {
-        for value in self {
-            value.each(kind, collect);
-        }
-    }
-
     fn rewrite(&mut self, kind: AssetKind, rewrite: &mut impl FnMut(AssetHref<'_>) -> String) {
         for value in self {
             value.rewrite(kind, rewrite);
@@ -447,15 +327,11 @@ impl<T: References> References for Vec<T> {
     }
 }
 
-/// Implements [`References`] for each struct named, by the fields named,
-/// in document order.
+/// Implements [`References`] for each struct named, by the fields named, in
+/// document order.
 macro_rules! references {
     ($($type:ident { $($field:ident),+ })+) => {
         $(impl References for $type {
-            fn each<'a>(&'a self, kind: AssetKind, collect: &mut impl FnMut(AssetHref<'a>)) {
-                $(self.$field.each(kind, collect);)+
-            }
-
             fn rewrite(
                 &mut self,
                 kind: AssetKind,
@@ -485,13 +361,6 @@ references! {
 }
 
 impl References for Source {
-    fn each<'a>(&'a self, kind: AssetKind, collect: &mut impl FnMut(AssetHref<'a>)) {
-        self.src.each(kind, collect);
-        for href in self.srcset.iter().flat_map(|srcset| srcset::urls(srcset)) {
-            collect(AssetHref { href, kind });
-        }
-    }
-
     fn rewrite(&mut self, kind: AssetKind, rewrite: &mut impl FnMut(AssetHref<'_>) -> String) {
         self.src.rewrite(kind, rewrite);
         if let Some(srcset) = &mut self.srcset {
@@ -500,27 +369,9 @@ impl References for Source {
     }
 }
 
-/// The references an element kept as written holds in its own attributes,
-/// those of the elements inside it left out.
+/// The references an element kept as written holds in its own attributes and
+/// text, those of the elements inside it left out.
 impl References for ExtensionElement {
-    fn each<'a>(&'a self, kind: AssetKind, collect: &mut impl FnMut(AssetHref<'a>)) {
-        let namespace = self.namespace.as_deref();
-        for attribute in &self.attributes {
-            if attribute.namespace.is_some()
-                || !holds_reference(namespace, &self.name, &attribute.name)
-            {
-                continue;
-            }
-            if attribute.name == "srcset" {
-                for href in srcset::urls(&attribute.value) {
-                    collect(AssetHref { href, kind });
-                }
-            } else {
-                attribute.value.each(kind, collect);
-            }
-        }
-    }
-
     fn rewrite(&mut self, kind: AssetKind, rewrite: &mut impl FnMut(AssetHref<'_>) -> String) {
         let namespace = self.namespace.as_deref();
         for attribute in &mut self.attributes {
@@ -537,22 +388,19 @@ impl References for ExtensionElement {
                 attribute.value.rewrite(kind, rewrite);
             }
         }
-    }
-}
-
-/// Passes each reference of `tree`, a tree of MathML or SSML, to `collect`:
-/// a walk of the content meets the root of such a tree alone.
-fn tree_references<'a>(tree: &'a ExtensionElement, collect: &mut impl FnMut(AssetHref<'a>)) {
-    tree.each(AssetKind::File, collect);
-    for node in &tree.content {
-        if let ExtensionNode::Element(element) = node {
-            tree_references(element, collect);
+        if holds_text_reference(namespace, &self.name) {
+            for node in &mut self.content {
+                if let ExtensionNode::Text(text) = node {
+                    text.rewrite(kind, rewrite);
+                }
+            }
         }
     }
 }
 
 /// Replaces each reference of `tree`, a tree of MathML or SSML, with what
-/// `rewrite` returns for it.
+/// `rewrite` returns for it: a walk of the content meets the root of such a
+/// tree alone.
 fn rewrite_tree_references(
     tree: &mut ExtensionElement,
     rewrite: &mut impl FnMut(AssetHref<'_>) -> String,
@@ -565,46 +413,25 @@ fn rewrite_tree_references(
     }
 }
 
-/// Defines [`part_references`] and [`rewrite_part`] over the parts of a
-/// body that hold asset references, each with the kind its references
-/// name. Every other part holds none: the parts inside it are met as parts
+/// Replaces each asset reference `part` holds with what `rewrite` returns for
+/// it. A part of another kind holds none: the parts inside it are met as parts
 /// of their own.
-macro_rules! asset_parts {
-    ($($part:ident: $kind:ident,)+) => {
-        /// Passes each asset reference `part` holds to `collect`.
-        fn part_references<'a>(part: BodyPart<'a>, collect: &mut impl FnMut(AssetHref<'a>)) {
-            match part {
-                $(BodyPart::$part(part) => part.each(AssetKind::$kind, collect),)+
-                BodyPart::Math(tree) | BodyPart::Ssml(tree) => tree_references(tree, collect),
-                _ => {}
-            }
-        }
-
-        /// Replaces each asset reference `part` holds with what `rewrite`
-        /// returns for it.
-        fn rewrite_part(part: BodyPartMut<'_>, rewrite: &mut impl FnMut(AssetHref<'_>) -> String) {
-            match part {
-                $(BodyPartMut::$part(part) => part.rewrite(AssetKind::$kind, rewrite),)+
-                BodyPartMut::Math(tree) | BodyPartMut::Ssml(tree) => {
-                    rewrite_tree_references(tree, rewrite);
-                }
-                _ => {}
-            }
-        }
-    };
-}
-
-asset_parts! {
-    Audio: File,
-    ExtensionElement: File,
-    FileHref: File,
-    Img: File,
-    InteractionModules: Module,
-    Object: File,
-    Source: File,
-    Stylesheet: File,
-    Track: File,
-    Video: File,
+fn rewrite_part(part: BodyPartMut<'_>, rewrite: &mut impl FnMut(AssetHref<'_>) -> String) {
+    let file = AssetKind::File;
+    match part {
+        BodyPartMut::Audio(audio) => audio.rewrite(file, rewrite),
+        BodyPartMut::ExtensionElement(element) => element.rewrite(file, rewrite),
+        BodyPartMut::FileHref(card) => card.rewrite(file, rewrite),
+        BodyPartMut::Img(image) => image.rewrite(file, rewrite),
+        BodyPartMut::InteractionModules(modules) => modules.rewrite(AssetKind::Module, rewrite),
+        BodyPartMut::Math(tree) | BodyPartMut::Ssml(tree) => rewrite_tree_references(tree, rewrite),
+        BodyPartMut::Object(object) => object.rewrite(file, rewrite),
+        BodyPartMut::Source(source) => source.rewrite(file, rewrite),
+        BodyPartMut::Stylesheet(stylesheet) => stylesheet.rewrite(file, rewrite),
+        BodyPartMut::Track(track) => track.rewrite(file, rewrite),
+        BodyPartMut::Video(video) => video.rewrite(file, rewrite),
+        _ => {}
+    }
 }
 
 /// Whether the element `element` may hold a reference to a file named from
@@ -633,11 +460,15 @@ fn holds_asset(namespace: Option<&str>, local: &str, attribute: &str) -> bool {
     }
 }
 
+/// Whether the text of the element `local` in `namespace` is a reference to
+/// a file named from the document.
+fn holds_text_reference(namespace: Option<&str>, local: &str) -> bool {
+    namespace == Some(QTI) && TEXT_REFERENCES.contains(&local)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    use crate::test::{SectionAssembly, SectionMember};
 
     /// An item that holds each reference to a file named from it once, but
     /// for an image, and a module location, which is not one.
@@ -722,59 +553,45 @@ mod tests {
         references
     }
 
-    /// The references of `section`, and of the sections inside it, to an
-    /// item, a section, or a file of an adaptive section.
-    fn member_references<'s>(section: &'s AssessmentSection, references: &mut Vec<&'s str>) {
-        if let SectionAssembly::Adaptive(selection) = &section.assembly {
-            let files = [
-                &selection.adaptive_settings_ref,
-                &selection.usagedata_ref,
-                &selection.metadata_ref,
-            ];
-            references.extend(files.into_iter().flatten().map(|file| file.href.as_str()));
-        }
-        for member in &section.members {
-            match member {
-                SectionMember::ItemRef(item_ref) => references.push(&item_ref.href),
-                SectionMember::SectionRef(section_ref) => references.push(&section_ref.href),
-                SectionMember::Section(inner) => member_references(inner, references),
-                SectionMember::Include(_) => {}
-            }
-        }
-    }
-
     #[test]
     fn the_file_references_of_an_item_tree_are_those_of_the_model() {
-        let item = AssessmentItem::read(ITEM).expect("the item reads");
-        let mut modeled: Vec<&str> = item
-            .asset_references()
-            .iter()
-            .filter(|reference| reference.kind != AssetKind::Module)
-            .map(|reference| reference.href)
-            .collect();
-        let processing = item.response_processing.as_ref();
-        modeled.extend(processing.and_then(|processing| processing.template_location.as_deref()));
+        let mut item = AssessmentItem::read(ITEM).expect("the item reads");
+        let mut modeled = Vec::new();
+        item.rewrite_asset_references(|reference| {
+            if reference.kind == AssetKind::File {
+                modeled.push(reference.href.to_owned());
+            }
+            reference.href.to_owned()
+        });
+        let processing = item.response_processing;
+        modeled.extend(processing.and_then(|processing| processing.template_location));
         modeled.sort_unstable();
         assert_eq!(found(ITEM), modeled);
         assert!(
-            modeled.contains(&"images/phobos-1280.png"),
+            modeled.contains(&"images/phobos-1280.png".to_owned()),
             "each image candidate is a reference"
         );
     }
 
     #[test]
-    fn the_file_references_of_a_section_tree_are_those_of_the_model() {
-        for text in [SECTION, ADAPTIVE_SECTION] {
-            let section = AssessmentSection::read(text).expect("the section reads");
-            let mut modeled: Vec<&str> = section
-                .asset_references()
-                .iter()
-                .map(|reference| reference.href)
-                .collect();
-            member_references(&section, &mut modeled);
-            modeled.sort_unstable();
-            assert_eq!(found(text), modeled);
-        }
+    fn the_file_references_of_a_section_tree_are_its_images_members_and_adaptive_files() {
+        assert_eq!(
+            found(SECTION),
+            [
+                "images/moons.png",
+                "items/phobos.xml",
+                "sections/deimos.xml"
+            ]
+        );
+        assert_eq!(
+            found(ADAPTIVE_SECTION),
+            [
+                "cat/metadata.xml",
+                "cat/settings.json",
+                "cat/usage.xml",
+                "items/titan.xml"
+            ]
+        );
     }
 
     #[test]
@@ -790,13 +607,12 @@ mod tests {
           </qti-catalog-info>
         </qti-assessment-item>"#;
         let mut item = AssessmentItem::read(text).expect("the item reads");
-        let listed: Vec<String> = item
-            .asset_references()
-            .iter()
-            .map(|reference| reference.href.to_owned())
-            .collect();
+        let mut listed = Vec::new();
+        item.rewrite_asset_references(|reference| {
+            listed.push(reference.href.to_owned());
+            format!("mars/{}", reference.href)
+        });
         assert_eq!(listed, ["images/mars.png", "braille/mars.brf"]);
-        item.rewrite_asset_references(|reference| format!("mars/{}", reference.href));
         let mut tree = xml::parse(text).expect("the item is well-formed");
         let mut met = Vec::new();
         rewrite_tree(&mut tree, &mut |reference| {
@@ -812,12 +628,6 @@ mod tests {
             .expect("the paragraph holds an image");
         let src = img.attribute(None, "src").map(|src| src.value.as_str());
         assert_eq!(src, Some(" mars/images/mars.png "));
-        let hrefs: Vec<String> = item
-            .asset_references()
-            .iter()
-            .map(|reference| reference.href.to_owned())
-            .collect();
-        assert_eq!(hrefs, ["mars/images/mars.png", "mars/braille/mars.brf"]);
         assert!(
             item.to_xml().contains("src=\" mars/images/mars.png \""),
             "the whitespace written around the reference is kept"

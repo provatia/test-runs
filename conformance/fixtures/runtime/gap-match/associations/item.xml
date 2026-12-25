@@ -1,21 +1,34 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
-    identifier="associations" title="Inner planets" adaptive="false" time-dependent="false">
+    identifier="gap-match-associations" title="Planets" adaptive="false" time-dependent="false">
   <qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="directedPair">
     <qti-correct-response>
-      <qti-value>Mercury G1</qti-value>
-      <qti-value>Venus G2</qti-value>
+      <qti-value>Jupiter First</qti-value>
+      <qti-value>Saturn Second</qti-value>
     </qti-correct-response>
   </qti-response-declaration>
+  <qti-response-declaration identifier="KINDS" cardinality="multiple" base-type="directedPair"/>
+  <qti-response-declaration identifier="SMALLEST" cardinality="single" base-type="directedPair"/>
   <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
   <qti-item-body>
     <qti-gap-match-interaction response-identifier="RESPONSE" max-associations="2">
+      <qti-prompt>Fill two of the gaps.</qti-prompt>
+      <qti-gap-text identifier="Jupiter" match-max="1">Jupiter</qti-gap-text>
+      <qti-gap-text identifier="Saturn" match-max="1">Saturn</qti-gap-text>
+      <qti-gap-text identifier="Uranus" match-max="1">Uranus</qti-gap-text>
+      <p>Beyond the asteroid belt lie <qti-gap identifier="First"/>, then <qti-gap identifier="Second"/>, then <qti-gap identifier="Third"/>.</p>
+    </qti-gap-match-interaction>
+    <qti-gap-match-interaction response-identifier="KINDS" max-associations="0">
       <qti-prompt>Complete the sentence.</qti-prompt>
+      <qti-gap-text identifier="Mars" match-max="0">Mars</qti-gap-text>
+      <qti-gap-text identifier="Neptune" match-max="0" match-group="Ice">Neptune</qti-gap-text>
+      <p>A rocky planet is <qti-gap identifier="Rocky"/>, the red planet is <qti-gap identifier="Red"/>, and an ice giant is <qti-gap identifier="Ice" match-group="Neptune"/>.</p>
+    </qti-gap-match-interaction>
+    <qti-gap-match-interaction response-identifier="SMALLEST" max-associations="1">
       <qti-gap-text identifier="Mercury" match-max="1">Mercury</qti-gap-text>
       <qti-gap-text identifier="Venus" match-max="1">Venus</qti-gap-text>
-      <qti-gap-text identifier="Earth" match-max="1">Earth</qti-gap-text>
-      <p>The planet nearest the Sun is <qti-gap identifier="G1"/>, and the next is <qti-gap identifier="G2"/>.</p>
+      <p>The smallest planet is <qti-gap identifier="Gap"/>.</p>
     </qti-gap-match-interaction>
   </qti-item-body>
   <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/>

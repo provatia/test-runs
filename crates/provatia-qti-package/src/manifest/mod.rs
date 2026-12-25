@@ -78,13 +78,16 @@ impl Manifest {
         let root = xml::parse_within(text, MAX_MANIFEST_NODES)?;
         let mut problems = CappedList::new(MAX_DIAGNOSTICS_REPORTED);
         if !root.name.is(Some(MANIFEST_NAMESPACE), "manifest") {
-            problems.push(Diagnostic::new(
-                root.position,
-                format!(
+            let message = match earlier_qti(&root) {
+                Some(version) => format!(
+                    "this is a QTI {version} package, and Provatia reads QTI 3: convert it to QTI 3 first"
+                ),
+                None => format!(
                     "the root element is {}; expected manifest in the namespace {MANIFEST_NAMESPACE}",
                     root.qualified
                 ),
-            ));
+            };
+            problems.push(Diagnostic::new(root.position, message));
             return Err(DocumentError::new(problems));
         }
         // `xsi:schemaLocation` addresses a validator, and the manifest is
@@ -153,6 +156,25 @@ impl Manifest {
             });
         })
     }
+}
+
+/// The version of QTI 1 or 2 of the package whose manifest is `root`: that
+/// of the first of its resources whose type is one of QTI, such as
+/// `imsqti_item_xmlv2p1`, or `imsqti_xmlv1p2/imscc_xmlv1p1/assessment` in a
+/// Common Cartridge. The namespace does not tell it, since QTI 2 shares that
+/// with every other use of content packaging.
+fn earlier_qti(root: &Element) -> Option<&'static str> {
+    let of_type = |resource: &Element| {
+        let written = &resource.attribute(None, "type")?.value;
+        let (_, version) = written.strip_prefix("imsqti_")?.split_once("xmlv")?;
+        ["1.0", "1.1", "1.2", "2.0", "2.1", "2.2"]
+            .into_iter()
+            .find(|earlier| version.starts_with(&earlier.replace('.', "p")))
+    };
+    root.elements()
+        .filter(|child| child.name.local == "resources")
+        .flat_map(Element::elements)
+        .find_map(of_type)
 }
 
 /// The identifier of a package, which its manifest declares: an `NCName`.
@@ -576,6 +598,45 @@ mod tests {
     fn a_document_of_another_namespace_is_not_a_manifest() {
         assert_eq!(
             diagnostics(r#"<manifest xmlns="urn:other" identifier="m"/>"#),
+            [format!(
+                "1:1: the root element is manifest; expected manifest in the namespace {MANIFEST_NAMESPACE}"
+            )]
+        );
+    }
+
+    /// qti/content-packages#Package of QTI 2.1
+    #[test]
+    fn a_manifest_of_an_earlier_qti_is_refused_by_its_version() {
+        let imscp = "http://www.imsglobal.org/xsd/imscp_v1p1";
+        let cartridge = "http://www.imsglobal.org/xsd/imsccv1p1/imscp_v1p1";
+        for (namespace, types, version) in [
+            (imscp, "webcontent imsqti_item_xmlv2p1", "2.1"),
+            (imscp, "imsqti_questestinterop_xmlv1p2", "1.2"),
+            (
+                cartridge,
+                "imsdt_xmlv1p1 imsqti_xmlv1p2/imscc_xmlv1p1/assessment",
+                "1.2",
+            ),
+        ] {
+            let resources = types
+                .split(' ')
+                .map(|written| format!(r#"<resource type="{written}"/>"#))
+                .collect::<Vec<_>>()
+                .concat();
+            assert_eq!(
+                diagnostics(&format!(
+                    r#"<manifest xmlns="{namespace}"><metadata/><resources>{resources}</resources></manifest>"#
+                )),
+                [format!(
+                    "1:1: this is a QTI {version} package, and Provatia reads QTI 3: convert it to QTI 3 first"
+                )]
+            );
+        }
+        let of_something_else = format!(
+            r#"<manifest xmlns="{cartridge}"><resources><resource type="imsdt_xmlv1p1"/></resources></manifest>"#
+        );
+        assert_eq!(
+            diagnostics(&of_something_else),
             [format!(
                 "1:1: the root element is manifest; expected manifest in the namespace {MANIFEST_NAMESPACE}"
             )]

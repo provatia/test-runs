@@ -59,6 +59,8 @@ interface Arguments {
    * selector through one shadow root, if any.
    */
   readonly pressed: string | undefined;
+  /** Whether the time spent on the item counts for its score. */
+  readonly timeCounts: boolean;
   /** Whether the code of the item's choice interaction does not load. */
   readonly isUnloaded: boolean;
   /** Whether the first option the candidate confirms is final. */
@@ -126,6 +128,9 @@ function render(story: Arguments): HTMLElement {
     story.body,
     RESPONSE_DECLARATION,
     story.modalFeedback,
+  ).replace(
+    'time-dependent="false"',
+    `time-dependent="${String(story.timeCounts)}"`,
   );
   item.stimuli = story.stimuli.map((markup, index) => ({
     identifier: `stimulus-${String(index)}`,
@@ -207,6 +212,7 @@ const META: Meta<Arguments> = {
     catalogCards: [],
     focused: undefined,
     pressed: undefined,
+    timeCounts: false,
     isUnloaded: false,
     finalOnceChosen: false,
     answered: false,
@@ -390,6 +396,11 @@ export const FinalBesideRecording: Story = {
       ["RESPONSE" as ResponseId]: { base: { identifier: "ChoiceB" } },
     },
   },
+};
+
+/** The time spent on the item counts for its score, which a sentence says. */
+export const TimeCounts: Story = {
+  args: { body: PLANETS, timeCounts: true },
 };
 
 /**

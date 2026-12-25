@@ -197,11 +197,8 @@ fn an_outcome_declaration_resource_is_read_and_written_with_its_metadata() {
         ("testoutcome01.xml", "SCORE")
     );
 
-    let written = Package::read(
-        &package.write().expect("the package is written"),
-        Limits::default(),
-    )
-    .expect("the written package reads");
+    let written =
+        Package::read(&package.write(), Limits::default()).expect("the written package reads");
     let [resource] = written.manifest().resources.as_slice() else {
         panic!("the written manifest declares one resource")
     };

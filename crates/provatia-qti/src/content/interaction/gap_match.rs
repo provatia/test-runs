@@ -45,7 +45,7 @@ element!(GapMatchInteraction at location = "qti-gap-match-interaction" [
     response_identifier, shuffle, min_associations, max_associations,
     data_min_selections_message, data_max_selections_message, data_choices_container_width,
     ..attributes
-] { prompt, #[non_empty] choices, #[non_empty] content });
+] { prompt, #[non_empty] choices, #[non_empty] content of BLOCK_STATIC });
 
 impl GapMatchInteraction {
     /// The number of associations the candidate may make, 0 meaning no

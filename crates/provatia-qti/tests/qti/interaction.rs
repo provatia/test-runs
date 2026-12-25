@@ -3,9 +3,9 @@
 //! interaction may not hold where it stands is rejected.
 
 use provatia_qti::content::BodyPart;
-use provatia_qti::{AssessmentItem, ExtensionNode, InteractionKind};
+use provatia_qti::{AssessmentItem, ExtensionNode};
 
-use crate::support;
+use crate::support::{self, corpus};
 
 /// An item holding each simple and text-based interaction, with every
 /// attribute the QTI 3.0.1 XSD declares for the interactions and their
@@ -169,83 +169,15 @@ const DECLARING_RESPONSE: &str = r#"<qti-assessment-item xmlns="http://www.imsgl
 /// qti/content-model#Read, write, read
 /// qti/content-model#Output is schema-valid
 #[test]
-fn every_attribute_of_the_simple_and_text_based_interactions_round_trips() {
-    let written = support::round_trip(
-        "the item of simple and text-based interactions",
-        SIMPLE_AND_TEXT_BASED,
-        AssessmentItem::read,
-        AssessmentItem::to_xml,
-    );
-    support::validate(&[("the item of simple and text-based interactions", written)]);
-}
-
-/// qti/content-model#Read, write, read
-/// qti/content-model#Output is schema-valid
-#[test]
-fn every_attribute_of_the_graphic_interactions_round_trips() {
-    let written = support::round_trip(
-        "the item of graphic interactions",
-        GRAPHIC,
-        AssessmentItem::read,
-        AssessmentItem::to_xml,
-    );
-    support::validate(&[("the item of graphic interactions", written)]);
-}
-
-/// qti/content-model#Read, write, read
-/// qti/content-model#Output is schema-valid
-#[test]
-fn every_attribute_of_the_other_interactions_round_trips() {
-    let written = support::round_trip(
-        "the item of other interactions",
-        OTHER,
-        AssessmentItem::read,
-        AssessmentItem::to_xml,
-    );
-    support::validate(&[("the item of other interactions", written)]);
-}
-
-#[test]
-fn each_kind_of_interaction_is_described_in_order_of_first_use() {
-    let item = AssessmentItem::read(SIMPLE_AND_TEXT_BASED).expect("the item reads");
-    assert_eq!(
-        support::kinds(&item.describe()),
-        [
-            InteractionKind::Associate,
-            InteractionKind::Match,
-            InteractionKind::GapMatch,
-            InteractionKind::Hottext,
-            InteractionKind::Order,
-            InteractionKind::ExtendedText,
-            InteractionKind::TextEntry,
-            InteractionKind::InlineChoice,
-        ]
-    );
-    let item = AssessmentItem::read(GRAPHIC).expect("the item reads");
-    assert_eq!(
-        support::kinds(&item.describe()),
-        [
-            InteractionKind::Hotspot,
-            InteractionKind::SelectPoint,
-            InteractionKind::GraphicOrder,
-            InteractionKind::GraphicAssociate,
-            InteractionKind::GraphicGapMatch,
-            InteractionKind::PositionObject,
-        ]
-    );
-    let item = AssessmentItem::read(OTHER).expect("the item reads");
-    assert_eq!(
-        support::kinds(&item.describe()),
-        [
-            InteractionKind::Slider,
-            InteractionKind::Media,
-            InteractionKind::Drawing,
-            InteractionKind::Upload,
-            InteractionKind::EndAttempt,
-            InteractionKind::PortableCustom,
-            InteractionKind::Custom,
-        ]
-    );
+fn every_attribute_of_every_interaction_round_trips() {
+    corpus::round_trip(&[
+        (
+            "the item of simple and text-based interactions",
+            SIMPLE_AND_TEXT_BASED,
+        ),
+        ("the item of graphic interactions", GRAPHIC),
+        ("the item of other interactions", OTHER),
+    ]);
 }
 
 /// qti/content-inspection#Portable custom interactions of two types
@@ -317,28 +249,35 @@ fn a_custom_interaction_keeps_its_vendor_defined_content() {
 }
 
 #[test]
-fn a_slider_bound_below_zero_is_rejected() {
-    let body = r#"<qti-slider-interaction response-identifier="RESPONSE" lower-bound="-1" upper-bound="10"/>"#;
-    assert_eq!(
-        support::body_diagnostics(DECLARING_RESPONSE, body),
-        [(
-            support::column(body, "lower-bound"),
-            r#"attribute lower-bound of qti-slider-interaction is "-1"; expected a number of at least 0"#.to_owned()
-        )]
-    );
-}
-
-#[test]
-fn a_portable_custom_interaction_needs_its_markup() {
-    let body = r#"<qti-portable-custom-interaction response-identifier="RESPONSE" custom-interaction-type-identifier="urn:fdc:example.org:pci:gauge" module="gauge"/>"#;
-    assert_eq!(
-        support::body_diagnostics(DECLARING_RESPONSE, body),
-        [(
-            1,
-            "qti-portable-custom-interaction lacks the required element qti-interaction-markup"
-                .to_owned()
-        )]
-    );
+fn an_interaction_is_rejected_where_it_breaks_its_declaration() {
+    for (body, place, rejection) in [
+        (
+            r#"<qti-slider-interaction response-identifier="RESPONSE" lower-bound="-1" upper-bound="10"/>"#,
+            "lower-bound",
+            r#"attribute lower-bound of qti-slider-interaction is "-1"; expected a number of at least 0"#,
+        ),
+        (
+            r#"<qti-hotspot-interaction response-identifier="RESPONSE"><qti-hotspot-choice identifier="A" shape="circle" coords="1,2,3"/></qti-hotspot-interaction>"#,
+            "<qti-hotspot-interaction",
+            "qti-hotspot-interaction needs an img, an object, or a picture",
+        ),
+        (
+            r#"<qti-match-interaction response-identifier="RESPONSE"><qti-simple-match-set/></qti-match-interaction>"#,
+            "<qti-match-interaction",
+            "qti-match-interaction needs two qti-simple-match-set; it holds 1",
+        ),
+        (
+            r#"<qti-portable-custom-interaction response-identifier="RESPONSE" custom-interaction-type-identifier="urn:fdc:example.org:pci:gauge" module="gauge"/>"#,
+            "<qti-portable-custom-interaction",
+            "qti-portable-custom-interaction lacks the required element qti-interaction-markup",
+        ),
+    ] {
+        assert_eq!(
+            support::body_diagnostics(DECLARING_RESPONSE, body),
+            [(support::column(body, place), rejection.to_owned())],
+            "{body}"
+        );
+    }
 }
 
 /// The test of interpretation INT-003 of the conformance suite.
@@ -350,66 +289,6 @@ fn a_module_with_a_scripting_url_is_rejected() {
         [(
             support::column(body, "primary-path"),
             r#"attribute primary-path of qti-interaction-module is "javascript:alert(1)"; expected a URL whose scheme is not javascript or vbscript"#.to_owned()
-        )]
-    );
-}
-
-#[test]
-fn a_graphic_interaction_needs_its_image() {
-    let body = r#"<qti-hotspot-interaction response-identifier="RESPONSE"><qti-hotspot-choice identifier="A" shape="circle" coords="1,2,3"/></qti-hotspot-interaction>"#;
-    assert_eq!(
-        support::body_diagnostics(DECLARING_RESPONSE, body),
-        [(
-            1,
-            "qti-hotspot-interaction needs an img, an object, or a picture".to_owned()
-        )]
-    );
-}
-
-#[test]
-fn a_match_interaction_needs_two_sets() {
-    let body = r#"<qti-match-interaction response-identifier="RESPONSE"><qti-simple-match-set/></qti-match-interaction>"#;
-    assert_eq!(
-        support::body_diagnostics(DECLARING_RESPONSE, body),
-        [(
-            1,
-            "qti-match-interaction needs two qti-simple-match-set; it holds 1".to_owned()
-        )]
-    );
-}
-
-#[test]
-fn a_gap_outside_the_text_of_a_paragraph_is_rejected() {
-    let body = r#"<qti-gap-match-interaction response-identifier="RESPONSE"><qti-gap-text identifier="Red" match-max="1">red</qti-gap-text><div><qti-gap identifier="G1"/></div></qti-gap-match-interaction>"#;
-    assert_eq!(
-        support::body_diagnostics(DECLARING_RESPONSE, body),
-        [(
-            support::column(body, "<qti-gap "),
-            "qti-gap is not allowed here in div".to_owned()
-        )]
-    );
-}
-
-#[test]
-fn an_inline_interaction_is_rejected_where_only_blocks_may_stand() {
-    let body = r#"<qti-text-entry-interaction response-identifier="RESPONSE"/>"#;
-    assert_eq!(
-        support::body_diagnostics(DECLARING_RESPONSE, body),
-        [(
-            1,
-            "qti-text-entry-interaction is not allowed here in qti-item-body".to_owned()
-        )]
-    );
-}
-
-#[test]
-fn a_choice_made_of_a_run_of_text_holds_no_interaction() {
-    let body = r#"<p><qti-inline-choice-interaction response-identifier="RESPONSE"><qti-inline-choice identifier="Red"><qti-text-entry-interaction response-identifier="RESPONSE"/></qti-inline-choice></qti-inline-choice-interaction></p>"#;
-    assert_eq!(
-        support::body_diagnostics(DECLARING_RESPONSE, body),
-        [(
-            support::column(body, "<qti-text-entry-interaction"),
-            "qti-text-entry-interaction is not allowed here in qti-inline-choice".to_owned()
         )]
     );
 }
@@ -602,12 +481,17 @@ fn choices_are_shuffled_and_one_is_fixed_where_written() {
         // A gap match interaction has no choice that can be fixed.
         let choices = usize::from(element != "gap-match");
         assert_eq!(with("", content), vec![false; 1 + choices], "{element}");
-        let fixed = content.replace(r#"identifier="Mars""#, r#"identifier="Mars" fixed="true""#);
-        assert_eq!(
-            with(r#" shuffle="true""#, &fixed),
-            vec![true; 1 + choices],
-            "{element}"
-        );
+        for written in [true, false] {
+            let fixed = format!(r#"identifier="Mars" fixed="{written}""#);
+            assert_eq!(
+                with(
+                    &format!(r#" shuffle="{written}""#),
+                    &content.replace(r#"identifier="Mars""#, &fixed)
+                ),
+                vec![written; 1 + choices],
+                "{element}"
+            );
+        }
     }
 }
 

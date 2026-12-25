@@ -9,7 +9,6 @@ use provatia_qti::Identifier;
 use provatia_qti_runtime::{StageOutcomes, StageRequest};
 use serde_json::json;
 use time::OffsetDateTime;
-use uuid::Uuid;
 
 use super::completion;
 use super::session::{AttemptSession, Restore};
@@ -46,7 +45,7 @@ pub(super) async fn request(
         "SELECT engine_session, session_state FROM attempt_engine_sessions
          WHERE attempt_id = $1 AND section = $2",
     )
-    .bind(attempt.uuid())
+    .bind(attempt)
     .bind(section.as_str())
     .fetch_optional(&mut **transaction)
     .await?;
@@ -171,7 +170,7 @@ pub(crate) async fn apply(
         // further request, End Session included (CAT 1.0 implementation
         // guide, section 4.2; interpretation INT-070).
         sqlx::query("DELETE FROM attempt_engine_sessions WHERE attempt_id = $1 AND section = $2")
-            .bind(attempt.record.id.uuid())
+            .bind(attempt.record.id)
             .bind(section.as_str())
             .execute(&mut **transaction)
             .await?;
@@ -182,8 +181,8 @@ pub(crate) async fn apply(
              ON CONFLICT (tenant_id, attempt_id, section)
              DO UPDATE SET engine_session = excluded.engine_session, session_state = excluded.session_state",
         )
-        .bind(lease.tenant.uuid())
-        .bind(attempt.record.id.uuid())
+        .bind(lease.tenant)
+        .bind(attempt.record.id)
         .bind(section.as_str())
         .bind(&engine_session)
         .bind(&stage.session_state)
@@ -250,27 +249,6 @@ pub(crate) async fn cut_short(
     completion::write(transaction, &mut attempt, EventActor::Kernel, change).await
 }
 
-/// Locks the record of the attempt `attempt` in `transaction`, and returns
-/// its tenant.
-///
-/// # Errors
-///
-/// Returns `not_found` for an attempt no request retrieves.
-pub(crate) async fn lock_record(
-    transaction: &mut Transaction,
-    attempt: AttemptId,
-) -> Result<TenantId, ApiError> {
-    let tenant: Option<Uuid> = sqlx::query_scalar(
-        "SELECT tenant_id FROM retrievable_attempts WHERE attempt_id = $1 FOR UPDATE",
-    )
-    .bind(attempt.uuid())
-    .fetch_optional(&mut **transaction)
-    .await?;
-    tenant
-        .map(TenantId::from)
-        .ok_or_else(|| super::not_found(attempt))
-}
-
 /// Records on the trail of the attempt `attempt`, as the kernel at `at`,
 /// that a call to the engine of its adaptive section `section` brought no
 /// stage it can take, locking the attempt's record first.
@@ -282,7 +260,7 @@ pub(crate) async fn record_failure(
     let section: Identifier = section.parse().map_err(|_| {
         ApiError::unusable_stored("CAT engine call", "a section is not an identifier")
     })?;
-    let tenant = lock_record(transaction, attempt).await?;
+    let tenant = super::lock(transaction, attempt).await?;
     trail::insert(
         transaction,
         tenant,
@@ -323,7 +301,6 @@ pub(super) async fn end_sessions(
     attempts: &[AttemptId],
     sections: Option<&[Identifier]>,
 ) -> Result<(), sqlx::Error> {
-    let attempts: Vec<Uuid> = attempts.iter().map(|attempt| attempt.uuid()).collect();
     let sections: Option<Vec<&str>> =
         sections.map(|sections| sections.iter().map(Identifier::as_str).collect());
     let ended: Vec<EndedSession> = sqlx::query_as(
@@ -337,13 +314,16 @@ pub(super) async fn end_sessions(
                AND e.engine = x.engine
          RETURNING a.delivery_id, x.engine, e.credentials, x.engine_section, s.engine_session",
     )
-    .bind(&attempts)
+    .bind(attempts)
     .bind(sections)
     .fetch_all(&mut **transaction)
     .await?;
     for session in &ended {
-        let delivery = DeliveryId::from(session.delivery_id);
-        let call = NewCall::end_session(delivery, &session.access, &session.engine_session);
+        let call = NewCall::end_session(
+            session.delivery_id,
+            &session.access,
+            &session.engine_session,
+        );
         calls::insert(transaction, tenant, call).await?;
     }
     Ok(())
@@ -353,21 +333,8 @@ pub(super) async fn end_sessions(
 /// and what a call to its engine is sent with.
 #[derive(sqlx::FromRow)]
 struct EndedSession {
-    delivery_id: Uuid,
+    delivery_id: DeliveryId,
     #[sqlx(flatten)]
     access: EngineAccess,
     engine_session: String,
-}
-
-/// Deletes the engine sessions of `attempts`.
-pub(super) async fn delete(
-    transaction: &mut Transaction,
-    attempts: &[AttemptId],
-) -> Result<(), sqlx::Error> {
-    let attempts: Vec<Uuid> = attempts.iter().map(|attempt| attempt.uuid()).collect();
-    sqlx::query("DELETE FROM attempt_engine_sessions WHERE attempt_id = ANY ($1)")
-        .bind(&attempts)
-        .execute(&mut **transaction)
-        .await?;
-    Ok(())
 }

@@ -9,9 +9,9 @@ use provatia_lti_tool::id::RegistrationId;
 use provatia_lti_tool::links::{self, Link};
 use provatia_lti_tool_testing::{DEPLOYMENT_ID, DeepLinking, Installation};
 use provatia_test_learning_platform::{
-    Browser, CreatedLink, LaunchRequest, Role, TestLearningPlatform,
+    Browser, CreatedLink, LaunchRequest, Page, Role, Submission, TestLearningPlatform,
 };
-use reqwest::{Method, StatusCode};
+use reqwest::{Method, StatusCode, Url};
 use serde_json::{Value, json};
 
 /// The resource link the tests launch.
@@ -116,13 +116,51 @@ pub(crate) async fn launch_learner_on(
     launch: &LaunchRequest,
     kernel_url: &str,
 ) -> String {
+    let page = open(platform, launch).await;
+    assert_eq!(player_attribute(&page.body, "base-url"), kernel_url);
+    player_attribute(&page.body, "token").to_owned()
+}
+
+/// The page the tool shows for `launch`.
+pub(crate) async fn open(platform: &TestLearningPlatform, launch: &LaunchRequest) -> Page {
     let page = Browser::new()
         .open(platform.launch_url(launch))
         .await
         .expect("a page");
     assert_eq!(page.status, StatusCode::OK, "{}", page.body);
-    assert_eq!(player_attribute(&page.body, "base-url"), kernel_url);
-    player_attribute(&page.body, "token").to_owned()
+    page
+}
+
+/// The page that follows the button `name` of `asking`, the page of a learner
+/// who has completed an attempt.
+pub(crate) async fn press(asking: &Page, name: &str) -> Page {
+    assert!(
+        asking.body.contains(&format!(" name=\"{name}\">")),
+        "no {name} on {}",
+        asking.body
+    );
+    let action = asking
+        .body
+        .split_once("<form method=\"post\" action=\"")
+        .and_then(|(_, form)| form.split_once('"'))
+        .expect("a form")
+        .0;
+    let submission = Submission {
+        action: Url::parse(action).expect("an address"),
+        fields: vec![(name.to_owned(), String::new())],
+    };
+    Browser::new().submit(&submission).await.expect("a page")
+}
+
+/// The candidate session token of the further attempt that the learner of
+/// `launch`, who has completed one, chooses.
+pub(crate) async fn launch_again(
+    platform: &TestLearningPlatform,
+    launch: &LaunchRequest,
+) -> String {
+    let player = press(&open(platform, launch).await, "again").await;
+    assert_eq!(player.status, StatusCode::OK, "{}", player.body);
+    player_attribute(&player.body, "token").to_owned()
 }
 
 /// The attempt the candidate session token `token` is for, and its state.

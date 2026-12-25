@@ -12,6 +12,7 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
+use super::description::ExternalScored;
 use super::{interactions, topics};
 use crate::api::pagination;
 use crate::api::problem::{ApiCredentialProblems, ApiError, Problem};
@@ -50,6 +51,12 @@ pub(crate) struct ContentSummary {
     #[schema(nullable = false)]
     #[serde(skip_serializing_if = "Option::is_none")]
     maximum_score: Option<f64>,
+    /// Who, other than processing, scores an outcome of its latest version or
+    /// of an item that version pins, each once, and nobody where processing
+    /// scores them all; present for a test.
+    #[schema(required = false, nullable = false, value_type = Vec<ExternalScored>)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    external_scored: Option<Vec<String>>,
     /// The topic of an item that has one.
     #[schema(nullable = false)]
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -273,6 +280,7 @@ pub(crate) async fn list(
             version: row.version,
             interactions: row.interactions,
             maximum_score: row.maximum_score,
+            external_scored: row.external_scored,
             topic: row.topic,
             created_at: row.created_at,
         })
@@ -304,6 +312,7 @@ struct ListedContent {
     version: i32,
     interactions: Option<Vec<String>>,
     maximum_score: Option<f64>,
+    external_scored: Option<Vec<String>>,
     topic: Option<String>,
     created_at: OffsetDateTime,
 }

@@ -871,6 +871,20 @@ fn the_constructs_of_an_item_are_inventoried() {
 }
 
 #[test]
+fn text_isolated_from_its_direction_is_bidirectional() {
+    for text in ["<bdi>Mars</bdi>", r#"<bdo dir="rtl">Mars</bdo>"#] {
+        let used = item_features(&item("", &format!("<p>{text}</p>"), ""));
+        assert!(used.contains(&Feature::BidirectionalText), "{text}");
+    }
+}
+
+#[test]
+fn an_inclusion_among_the_rules_of_an_item_is_one_of_the_item() {
+    let rules = r#"<qti-response-processing><xi:include href="score.xml"/><qti-exit-response/></qti-response-processing>"#;
+    assert!(item_features(&item("", "<p>Mars</p>", rules)).contains(&Feature::ItemInclude));
+}
+
+#[test]
 fn a_qti_class_is_interaction_vocabulary_inside_an_interaction_and_a_shared_class_after_it() {
     let interaction = |within: &str, after: &str| {
         let body = format!(

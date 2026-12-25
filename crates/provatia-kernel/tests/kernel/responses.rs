@@ -1,7 +1,7 @@
 //! Recording a candidate's responses to each family of interaction, as
 //! the runtime validates them: the text, association, pairing, point,
 //! slider, and media interactions, and the candidate's comments. The
-//! choice interaction's responses are in `candidate.rs`.
+//! choice interaction's responses are in `saves.rs`.
 
 use reqwest::StatusCode;
 use serde_json::{Value, json};

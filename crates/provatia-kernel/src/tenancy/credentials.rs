@@ -25,8 +25,9 @@ use provatia_api::member;
 use crate::api::body::Members;
 use crate::api::idempotency::{Claim, IdempotencyKey};
 use crate::api::problem::{
-    ApiCredentialProblems, ApiError, Invalid, OperatorCredentialProblems, Problem,
+    ApiCredentialProblems, ApiError, Code, Invalid, OperatorCredentialProblems, Problem,
 };
+use crate::database::locks::{LockKey, LockMode, lock};
 use crate::database::{Database, directory_transaction, tenant_transaction, uninterrupted};
 use crate::id::{CredentialId, TenantId};
 use crate::secret;
@@ -152,16 +153,39 @@ pub fn read_expiry_time(text: &str) -> Result<OffsetDateTime, time::error::Parse
 ///
 /// # Errors
 ///
-/// Fails when `expires_at` has passed, or the database fails.
+/// Fails when `expires_at` has passed; when `scopes` start attempts, as a
+/// credential of the tenant that still authenticates does, unless
+/// `even_if_another_starts_attempts`; or when the database fails.
 pub async fn issue(
     database: &Database,
     tenant: TenantId,
     id: CredentialId,
     scopes: &[Scope],
     expires_at: Option<OffsetDateTime>,
+    even_if_another_starts_attempts: bool,
 ) -> Result<(ApiCredential, String), CredentialError> {
     let secret = secret::new_credential(tenant);
     let mut transaction = tenant_transaction(database, tenant).await?;
+    if scopes.contains(&Scope::AttemptsWrite) && !even_if_another_starts_attempts {
+        lock(
+            &mut transaction,
+            &[LockKey::StartingCredentials(tenant)],
+            LockMode::Exclusive,
+        )
+        .await?;
+        let another: Option<Uuid> = sqlx::query_scalar(
+            "SELECT credential_id FROM api_credentials
+             WHERE $1 = ANY(scopes) AND revoked_at IS NULL
+               AND (expires_at IS NULL OR expires_at > now())
+             ORDER BY credential_id LIMIT 1",
+        )
+        .bind(Scope::AttemptsWrite.name())
+        .fetch_optional(&mut *transaction)
+        .await?;
+        if let Some(another) = another {
+            return Err(CredentialError::AnotherStartsAttempts(another.into()));
+        }
+    }
     let credential = sqlx::query_as(concat!(
         "INSERT INTO api_credentials (tenant_id, credential_id, secret_digest, scopes, expires_at)
          SELECT $1, $2, $3, $4, $5 WHERE $5::timestamptz IS NULL OR $5 > now() RETURNING ",
@@ -267,6 +291,10 @@ struct IssueCredential {
     /// not passed; it authenticates until revoked when omitted.
     #[schema(nullable = false)]
     expires_at: Option<OffsetDateTime>,
+    /// Whether the credential is issued although another of the tenant starts
+    /// attempts already, as to replace that one; `false` when omitted.
+    #[schema(required = false, default = false)]
+    even_if_another_starts_attempts: bool,
 }
 
 impl IssueCredential {
@@ -274,7 +302,13 @@ impl IssueCredential {
         let mut members = body?;
         let scopes = members.required("scopes", member::enumerated_set);
         let expires_at = members.optional("expires_at", member::rfc3339_time);
-        members.finish(scopes.map(|scopes| Self { scopes, expires_at }))
+        let even_if_another_starts_attempts =
+            members.optional("even_if_another_starts_attempts", member::boolean);
+        members.finish(scopes.map(|scopes| Self {
+            scopes,
+            expires_at,
+            even_if_another_starts_attempts: even_if_another_starts_attempts.unwrap_or(false),
+        }))
     }
 }
 
@@ -298,7 +332,9 @@ struct IssuedCredential {
     tag = "operator",
     summary = "Issue an API credential",
     description = "Issues the tenant an API credential with the scopes given, which authenticates until it is revoked \
-                   or reaches its expiry time. Only this response holds its secret. The credential is committed before \
+                   or reaches its expiry time. A second one that starts attempts is refused unless the body says that \
+                   two are wanted, since whoever holds it starts attempts in every delivery of the tenant, those of \
+                   the other client included. Only this response holds its secret. The credential is committed before \
                    the idempotency key, so a request answered with `internal_error` may have issued a credential whose \
                    secret no response held, which the tenant's list of credentials shows.",
     params(
@@ -315,6 +351,7 @@ struct IssuedCredential {
         ),
         (status = 400, description = "The path or the body cannot be decoded: `malformed_request`", body = Problem, content_type = "application/problem+json"),
         (status = 404, description = "No such tenant, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "Another API credential of the tenant starts attempts already, which `detail` names: `another_starts_attempts`", body = Problem, content_type = "application/problem+json"),
         (status = 413, description = "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`", body = Problem, content_type = "application/problem+json"),
         (status = 415, description = "The body is not `application/json`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
         (status = 422, description = "Members of the body or the idempotency key are invalid, or the expiry time has passed: `invalid_request`, `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
@@ -486,6 +523,9 @@ pub enum CredentialError {
     /// The expiry time given has passed.
     #[error("the expiry time has passed")]
     ExpiryPassed,
+    /// This credential of the tenant starts attempts already.
+    #[error("{}", another_starts_attempts(*.0, "--even-if-another-starts-attempts"))]
+    AnotherStartsAttempts(CredentialId),
     /// The tenant's database cannot be found.
     #[error("the tenant's database cannot be found")]
     Lookup(#[source] TenantLookupError),
@@ -525,6 +565,9 @@ async fn issue_once(
                 .expires_at
                 .map_or_else(String::new, |time| time.unix_timestamp_nanos().to_string())
                 .as_bytes(),
+            json!(request.even_if_another_starts_attempts)
+                .to_string()
+                .as_bytes(),
         ],
     );
     let id = CredentialId::generate();
@@ -533,10 +576,16 @@ async fn issue_once(
         .await?
     {
         Claim::New => {
-            let (credential, secret) =
-                issue(&database, tenant, id, &request.scopes, request.expires_at)
-                    .await
-                    .map_err(problem)?;
+            let (credential, secret) = issue(
+                &database,
+                tenant,
+                id,
+                &request.scopes,
+                request.expires_at,
+                request.even_if_another_starts_attempts,
+            )
+            .await
+            .map_err(problem)?;
             IssuedCredential {
                 credential,
                 secret: Some(secret),
@@ -553,6 +602,16 @@ async fn issue_once(
     Ok(issued)
 }
 
+/// Why a second credential that starts attempts is refused beside
+/// `credential`, where `both` says in a request that two are wanted.
+fn another_starts_attempts(credential: CredentialId, both: &str) -> String {
+    format!(
+        "the credential {credential} of this tenant starts attempts already. Whoever holds a second \
+         one starts attempts in every delivery of the tenant, those of the other client included. \
+         Create a tenant for the new client. To replace the old credential, add {both}."
+    )
+}
+
 /// The problem a failure of the operator endpoints is answered with.
 fn problem(error: CredentialError) -> ApiError {
     match error {
@@ -563,6 +622,10 @@ fn problem(error: CredentialError) -> ApiError {
         CredentialError::ExpiryPassed => {
             ApiError::invalid_request(vec![Invalid::field("/expires_at", "has passed")])
         }
+        CredentialError::AnotherStartsAttempts(credential) => ApiError::new(
+            Code::AnotherStartsAttempts,
+            another_starts_attempts(credential, r#""even_if_another_starts_attempts": true"#),
+        ),
         CredentialError::Lookup(error) => error.into(),
         CredentialError::Database(error) => error.into(),
     }

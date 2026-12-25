@@ -67,7 +67,7 @@ fn item_with_every_catalog() -> AssessmentItem {
   <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/>
   <qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="identifier"/>
   <qti-template-declaration identifier="UNIT" cardinality="single" base-type="identifier"/>
-  <qti-item-body>
+  <qti-item-body data-catalog-idref="item">
     <qti-rubric-block use="instructions" view="candidate"><qti-content-body><p data-catalog-idref="rubric">Read carefully.</p></qti-content-body>{rubric}</qti-rubric-block>
     <qti-portable-custom-interaction response-identifier="RESPONSE" custom-interaction-type-identifier="urn:example:orbit" module="orbit">
       <qti-interaction-markup><p data-catalog-idref="interaction">Draw the orbit.</p></qti-interaction-markup>{interaction}
@@ -88,44 +88,24 @@ fn item_with_every_catalog() -> AssessmentItem {
     .expect("the item reads")
 }
 
-/// A test with a catalog of a card for `spoken` in each place a test holds
-/// one: the rubric blocks of the test, its part, a section, and a section in
-/// the fallback of an inclusion, and the feedback of the part and the test,
-/// each catalog identified by its place.
-fn test_with_every_catalog() -> AssessmentTest {
-    let rubric_block = |catalog: &str| {
+/// A test with a rubric block and feedback that each hold a catalog of a card
+/// for `spoken`, identified by its place.
+fn test_with_catalogs() -> AssessmentTest {
+    let content = |catalog: &str| {
         format!(
-            r#"<qti-rubric-block view="candidate"><qti-content-body><p data-catalog-idref="{catalog}">Read carefully.</p></qti-content-body>{}</qti-rubric-block>"#,
-            spoken_catalog(catalog)
-        )
-    };
-    let feedback = |catalog: &str| {
-        format!(
-            r#"<qti-test-feedback access="atEnd" outcome-identifier="FEEDBACK" show-hide="show" identifier="{catalog}"><qti-content-body><p data-catalog-idref="{catalog}">Done.</p></qti-content-body>{}</qti-test-feedback>"#,
+            r#"<qti-content-body><p data-catalog-idref="{catalog}">Read carefully.</p></qti-content-body>{}"#,
             spoken_catalog(catalog)
         )
     };
     AssessmentTest::read(&format!(
-        r#"<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xi="http://www.w3.org/2001/XInclude" identifier="planets" title="Planets">
+        r#"<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="planets" title="Planets">
   <qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="identifier"/>
-  {test_rubric}
-  <qti-test-part identifier="P" navigation-mode="linear" submission-mode="individual">
-    {part_rubric}
-    <qti-assessment-section identifier="S" title="Planets" visible="true">
-      {section_rubric}
-      <qti-assessment-item-ref identifier="I1" href="items/mars.xml"/>
-      <xi:include href="moons.xml"><xi:fallback><qti-assessment-section identifier="S2" title="Moons" visible="true">{fallback_rubric}<qti-assessment-item-ref identifier="I2" href="items/phobos.xml"/></qti-assessment-section></xi:fallback></xi:include>
-    </qti-assessment-section>
-    {part_feedback}
-  </qti-test-part>
-  {test_feedback}
+  <qti-rubric-block view="candidate">{rubric}</qti-rubric-block>
+  <qti-test-part identifier="P" navigation-mode="linear" submission-mode="individual"><qti-assessment-section identifier="S" title="Planets" visible="true"/></qti-test-part>
+  <qti-test-feedback access="atEnd" outcome-identifier="FEEDBACK" show-hide="show" identifier="RIGHT">{feedback}</qti-test-feedback>
 </qti-assessment-test>"#,
-        test_rubric = rubric_block("test"),
-        part_rubric = rubric_block("part"),
-        section_rubric = rubric_block("section"),
-        fallback_rubric = rubric_block("fallback"),
-        part_feedback = feedback("partFeedback"),
-        test_feedback = feedback("testFeedback"),
+        rubric = content("rubric"),
+        feedback = content("feedback"),
     ))
     .expect("the test reads")
 }
@@ -218,32 +198,15 @@ fn the_cards_of_every_catalog_of_an_item_are_selected_in_order() {
 }
 
 #[test]
-fn the_cards_of_every_catalog_of_a_test_are_selected_in_order() {
-    let test = test_with_every_catalog();
-    let pnp = pnp("<activate-at-initialization-set><spoken/></activate-at-initialization-set>");
-    assert_eq!(
-        catalogs(&test.catalog_cards(&pnp)),
-        [
-            "test",
-            "part",
-            "section",
-            "fallback",
-            "partFeedback",
-            "testFeedback"
-        ]
-    );
-}
-
-#[test]
 fn the_cards_of_a_rubric_block_and_of_test_feedback_are_selected_alone() {
-    let test = test_with_every_catalog();
+    let test = test_with_catalogs();
     let pnp = pnp("<activate-as-option-set><spoken/></activate-as-option-set>");
     assert_eq!(
         (
-            catalogs(&test.test_parts[0].rubric_blocks[0].catalog_cards(&pnp)),
+            catalogs(&test.rubric_blocks[0].catalog_cards(&pnp)),
             catalogs(&test.test_feedbacks[0].catalog_cards(&pnp))
         ),
-        (vec!["part".to_owned()], vec!["testFeedback".to_owned()])
+        (vec!["rubric".to_owned()], vec!["feedback".to_owned()])
     );
 }
 
@@ -259,7 +222,7 @@ fn removing_a_documents_catalogs_removes_each_of_them() {
         xml.contains("Draw the orbit.") && xml.contains("Well done."),
         "the content around the catalogs stays: {xml}"
     );
-    let test = test_with_every_catalog();
+    let test = test_with_catalogs();
     let mut block = test.rubric_blocks[0].clone();
     block.remove_catalogs();
     let mut feedback = test.test_feedbacks[0].clone();

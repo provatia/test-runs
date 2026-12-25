@@ -1,5 +1,5 @@
 {
-  "title": "qti-pattern-match matches the whole string against a regular expression of XML Schema, its class subtraction and category escapes among them, and by the pattern a template variable holds",
+  "title": "qti-pattern-match matches the whole string, in its case, against a regular expression of XML Schema, whose class subtraction, category escapes, dot, and literal anchors it knows, and by the pattern a template variable holds",
   "features": ["I-9a", "I-3"],
   "sources": [
     {
@@ -14,74 +14,26 @@
     }
   ],
   "interpretations": ["INT-052"],
-  "subject": {
-    "item": "item.xml"
-  },
-  "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1
-  },
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
   "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
     {
-      "at": "2026-01-05T09:00:05Z",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
-      "at": "2026-01-05T09:00:15Z",
-      "input": {
-        "type": "submit"
-      },
+      "at": "2026-01-05T09:00:10Z",
+      "input": { "type": "submit" },
       "expect": {
         "item": {
-          "state": "closed",
           "variables": {
-            "WHOLE": {
-              "base": {
-                "boolean": true
-              }
-            },
-            "PART": {
-              "base": {
-                "boolean": false
-              }
-            },
-            "CASE": {
-              "base": {
-                "boolean": false
-              }
-            },
-            "SUBTRACTED": {
-              "base": {
-                "boolean": false
-              }
-            },
-            "OUTSIDE_SUBTRACTED": {
-              "base": {
-                "boolean": true
-              }
-            },
-            "CATEGORY": {
-              "base": {
-                "boolean": true
-              }
-            },
-            "CARET": {
-              "base": {
-                "boolean": true
-              }
-            },
-            "FROM_VARIABLE": {
-              "base": {
-                "boolean": true
-              }
-            },
-            "EITHER": {
-              "base": {
-                "boolean": true
-              }
-            }
+            "WHOLE": { "base": { "boolean": true } },
+            "PART": { "base": { "boolean": false } },
+            "CASE": { "base": { "boolean": false } },
+            "EITHER": { "base": { "boolean": true } },
+            "SUBTRACTED": { "base": { "boolean": false } },
+            "OUTSIDE_SUBTRACTED": { "base": { "boolean": true } },
+            "CATEGORY": { "base": { "boolean": true } },
+            "ANCHORS_AS_LETTERS": { "base": { "boolean": true } },
+            "DOT_AND_LINE_FEED": { "base": { "boolean": false } },
+            "FROM_VARIABLE": { "base": { "boolean": true } }
           }
         }
       }

@@ -1,16 +1,10 @@
 {
   "title": "A session the delivery system terminates at the second item, with a response held for it, processes that response, closes every item session, and computes the test outcomes",
-  "features": ["T-9", "I-9b"],
   "sources": [
     {
       "document": "QTI 3.0.1 information model",
       "section": "2.2.2.2 Response Variable",
       "quote": "it is important that the system is confident that the candidate intended to submit this value ... This is especially true if the candidate's attempt ended due to some external event, such as running out of time."
-    },
-    {
-      "document": "QTI 3.0.1 information model",
-      "section": "2.5.1 Response Processing Templates",
-      "quote": "Note that this template always sets a value for SCORE, even if no RESPONSE was given."
     },
     {
       "document": "QTI 3.0.1 information model",
@@ -20,129 +14,59 @@
   ],
   "interpretations": ["INT-104"],
   "scenarios": ["qti/test-processing#Test terminated by the caller"],
-  "subject": {
-    "test": "test.xml"
-  },
-  "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1
-  },
+  "subject": { "test": "test.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
   "steps": [
-    {
-      "at": "2026-01-05T09:00:05Z",
-      "input": {
-        "type": "begin"
-      }
-    },
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
     {
       "at": "2026-01-05T09:00:10Z",
       "input": {
         "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "B"
-            }
-          }
-        }
+        "responses": { "RESPONSE": { "base": { "identifier": "B" } } }
       }
     },
     {
       "at": "2026-01-05T09:00:15Z",
-      "input": {
-        "type": "submit"
-      },
+      "input": { "type": "submit" },
       "expect": {
-        "test": {
-          "variables": {
-            "SCORE": {
-              "base": {
-                "float": 1
-              }
-            }
-          }
-        }
+        "test": { "variables": { "SCORE": { "base": { "float": 1 } } } }
       }
     },
     {
       "at": "2026-01-05T09:00:20Z",
-      "input": {
-        "type": "navigate",
-        "target": {
-          "item": "I2"
-        }
-      }
+      "input": { "type": "navigate", "target": { "item": "I2" } }
     },
-    {
-      "at": "2026-01-05T09:00:25Z",
-      "input": {
-        "type": "begin"
-      }
-    },
+    { "at": "2026-01-05T09:00:25Z", "input": { "type": "begin" } },
     {
       "at": "2026-01-05T09:00:30Z",
       "input": {
         "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "B"
-            }
-          }
-        }
+        "responses": { "RESPONSE": { "base": { "identifier": "B" } } }
       }
     },
     {
-      "at": "2026-01-05T09:00:40Z",
-      "input": {
-        "type": "terminate"
-      },
+      "at": "2026-01-05T09:00:35Z",
+      "input": { "type": "terminate" },
       "expect": {
         "test": {
           "state": "closed",
           "position": null,
-          "variables": {
-            "SCORE": {
-              "base": {
-                "float": 2
-              }
-            }
-          },
+          "variables": { "SCORE": { "base": { "float": 2 } } },
           "items": {
             "I1": {
               "state": "closed",
-              "variables": {
-                "SCORE": {
-                  "base": {
-                    "float": 1
-                  }
-                }
-              }
+              "variables": { "SCORE": { "base": { "float": 1 } } }
             },
             "I2": {
               "state": "closed",
               "variables": {
-                "RESPONSE": {
-                  "base": {
-                    "identifier": "B"
-                  }
-                },
-                "SCORE": {
-                  "base": {
-                    "float": 1
-                  }
-                }
+                "RESPONSE": { "base": { "identifier": "B" } },
+                "SCORE": { "base": { "float": 1 } }
               }
             },
             "I3": {
               "state": "closed",
-              "variables": {
-                "SCORE": {
-                  "base": {
-                    "float": 0
-                  }
-                }
-              }
+              "variables": { "SCORE": { "base": { "float": 0 } } }
             }
           }
         }

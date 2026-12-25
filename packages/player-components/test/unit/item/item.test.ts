@@ -1,6 +1,9 @@
 import type { HighlightId } from "@provatia/attempt-controller";
 import { nextEvent } from "@provatia/browser-testing/events";
-import { allThroughShadowRoots } from "@provatia/browser-testing/shadow-roots";
+import {
+  allThroughShadowRoots,
+  findThroughShadowRoots,
+} from "@provatia/browser-testing/shadow-roots";
 import type { ItemKey, QtiValue } from "@provatia/kernel-client";
 import { expect, onTestFinished, test } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -19,7 +22,8 @@ import {
   RenderingFailedEvent,
   ResponseChangedEvent,
 } from "../../../src/index.ts";
-import { ENGLISH } from "../../../src/locales/index.ts";
+import { ENGLISH, INDONESIAN } from "../../../src/locales/index.ts";
+import { accessibleNodes } from "../../accessibility-tree.ts";
 import {
   bodyRoot,
   partOf,
@@ -169,8 +173,8 @@ test("an object of an image, audio, or video type is shown as an image, audio, o
   expect(shown(body)).toBe(
     [
       '<p><img alt="An orbit" width="320" src="https://kernel.example/v1/assets/grant/root/images/orbit.png"></p>',
-      '<p><audio aria-label="The orbit, narrated" controls="" crossorigin="anonymous" src="https://kernel.example/v1/assets/grant/root/audio/orbit.mp3"></audio><provatia-volume-control></provatia-volume-control></p>',
-      '<p><video aria-label="The orbit, filmed" height="180" controls="" crossorigin="anonymous" src="https://kernel.example/v1/assets/grant/root/video/orbit.mp4"></video><provatia-volume-control></provatia-volume-control></p>',
+      '<p><audio aria-label="The orbit, narrated" crossorigin="anonymous" controls="" src="https://kernel.example/v1/assets/grant/root/audio/orbit.mp3"></audio><provatia-volume-control></provatia-volume-control></p>',
+      '<p><video aria-label="The orbit, filmed" height="180" crossorigin="anonymous" controls="" src="https://kernel.example/v1/assets/grant/root/video/orbit.mp4"></video><provatia-volume-control></provatia-volume-control></p>',
     ].join(""),
   );
 });
@@ -338,8 +342,9 @@ test("a module that fails to load after the markup was replaced is not reported"
 
 /**
  * player/rendering#Video with captions
+ * player/rendering#Recording that names no way to start it
  */
-test("audio and video offer the browser's controls of playback where content asks for them, are followed by the control of their volume, and request their media and caption tracks in CORS mode", async () => {
+test("audio and video offer the browser's controls of playback, also where content names no way to start them, are followed by the control of their volume, and request their media and caption tracks in CORS mode", async () => {
   const { body } = await renderBody(
     itemMarkup(
       '<p><audio src="/v1/assets/grant/root/audio/orbit.mp3" controls="controls"/></p><video src="/v1/assets/grant/root/video/orbit.mp4" crossorigin="use-credentials"><track kind="captions" src="/v1/assets/grant/root/video/orbit.vtt" srclang="en"/></video>',
@@ -348,7 +353,7 @@ test("audio and video offer the browser's controls of playback where content ask
   expect(shown(body)).toBe(
     [
       '<p><audio src="https://kernel.example/v1/assets/grant/root/audio/orbit.mp3" controls="" crossorigin="anonymous"></audio><provatia-volume-control></provatia-volume-control></p>',
-      '<video src="https://kernel.example/v1/assets/grant/root/video/orbit.mp4" crossorigin="anonymous">',
+      '<video src="https://kernel.example/v1/assets/grant/root/video/orbit.mp4" crossorigin="anonymous" controls="">',
       '<track kind="captions" src="https://kernel.example/v1/assets/grant/root/video/orbit.vtt" srclang="en"></video><provatia-volume-control></provatia-volume-control>',
     ].join(""),
   );
@@ -357,13 +362,13 @@ test("audio and video offer the browser's controls of playback where content ask
 test("a boolean attribute that is true is carried over empty, and one that is false is not carried over", async () => {
   const { body } = await renderBody(
     itemMarkup(
-      '<video autoplay="autoplay" loop="true" muted="false"><track kind="captions" src="/v1/assets/grant/root/video/orbit.vtt" srclang="en" default="false"/></video><details open="1"><summary>Phases</summary></details><details open="0"><summary>Tides</summary></details>',
+      '<video controls="controls" loop="true" muted="false"><track kind="captions" src="/v1/assets/grant/root/video/orbit.vtt" srclang="en" default="false"/></video><details open="1"><summary>Phases</summary></details><details open="0"><summary>Tides</summary></details>',
     ),
   );
   expect(shown(body)).toBe(
     [
-      '<video autoplay="" loop="" crossorigin="anonymous">',
-      '<track kind="captions" src="https://kernel.example/v1/assets/grant/root/video/orbit.vtt" srclang="en"></video><provatia-volume-control></provatia-volume-control><provatia-media-start></provatia-media-start>',
+      '<video controls="" loop="" crossorigin="anonymous">',
+      '<track kind="captions" src="https://kernel.example/v1/assets/grant/root/video/orbit.vtt" srclang="en"></video><provatia-volume-control></provatia-volume-control>',
       '<details open=""><summary>Phases</summary></details>',
       "<details><summary>Tides</summary></details>",
     ].join(""),
@@ -458,7 +463,7 @@ test("a shared stimulus is shown before the item, labelled by its title, in its 
 
 /** player/rendering#Recording that plays on */
 /** player/rendering#Stimulus left */
-test("a stimulus the next item references stays in place and its recording plays on, and leaves, its recording stopped, at an item that does not", async () => {
+test("a stimulus the next items reference stays and its recording plays on, also after another stimulus, and leaves, its recording stopped, at an item that does not", async () => {
   const listening = (grant: string) => ({
     identifier: "listening-1",
     markup: stimulusMarkup(
@@ -484,12 +489,24 @@ test("a stimulus the next item references stays in place and its recording plays
   for (const type of ["pause", "emptied", "abort"]) {
     audio.addEventListener(type, () => breaks.push(type));
   }
+  const regions = () => [
+    ...(item.shadowRoot?.querySelectorAll('[part="stimulus"]') ?? []),
+  ];
+  item.itemKey = "ITEM-2" as ItemKey;
+  item.markup = itemMarkup("<p>Question 2</p>");
+  item.stimuli = [
+    { identifier: "map", markup: stimulusMarkup("<p>Map</p>") },
+    listening("grant-2"),
+  ];
+  await item.updateComplete;
+  expect(regions()).toHaveLength(2);
+  expect(regions()[1]).toBe(region);
   item.itemKey = "ITEM-3" as ItemKey;
   item.markup = itemMarkup("<p>Question 3</p>");
-  item.stimuli = [listening("grant-2")];
+  item.stimuli = [listening("grant-3")];
   await item.updateComplete;
   expect(bodyRoot(item).textContent.trim()).toBe("Question 3");
-  expect(item.shadowRoot?.querySelector('[part="stimulus"]')).toBe(region);
+  expect(regions()).toEqual([region]);
   // A pause on leaving the document would follow at a stable state.
   await new Promise(requestAnimationFrame);
   expect(audio.paused).toBe(false);
@@ -500,6 +517,146 @@ test("a stimulus the next item references stays in place and its recording plays
   await item.updateComplete;
   expect(item.shadowRoot?.querySelector('[part="stimulus"]')).toBeNull();
   await expect.poll(() => audio.paused).toBe(true);
+});
+
+/** player/rendering#Return to a recording that plays once */
+test("a recording that plays once goes on from where it stopped as the candidate returns to it, and plays no more once it has ended", async () => {
+  const recording = (name: string, grant: string) => ({
+    identifier: name,
+    markup: stimulusMarkup(
+      `<img src="/v1/assets/${grant}/root/${name}.png" alt="A map"/><audio autoplay="true"><source src="/v1/assets/${grant}/root/${name}.wav"/></audio>`,
+    ),
+  });
+  const item = placeItem(itemMarkup("<p>Question 1</p>"));
+  await item.updateComplete;
+  // Pressed in, the page may start media by itself.
+  await userEvent.click(item);
+  const show = async (stimulus: ReturnType<typeof recording>) => {
+    item.markup = itemMarkup(`<p>On ${stimulus.identifier}</p>`);
+    item.stimuli = [stimulus];
+    await item.updateComplete;
+    const audio = item.shadowRoot
+      ?.querySelector('[part="stimulus"]')
+      ?.shadowRoot?.querySelector("audio");
+    if (!audio) {
+      throw new Error("the stimulus shows no audio");
+    }
+    return audio;
+  };
+  const talk = await show(recording("talk", "grant-1"));
+  // The file is not served; silence stands in.
+  talk.src = silence(1);
+  await expect.poll(() => talk.currentTime).toBeGreaterThan(0.2);
+  await show(recording("lecture", "grant-1"));
+  await expect.poll(() => talk.paused).toBe(true);
+  const reached = talk.currentTime;
+  const events: string[] = [];
+  for (const type of ["playing", "emptied"]) {
+    talk.addEventListener(type, () => events.push(type));
+  }
+
+  expect(await show(recording("talk", "grant-2"))).toBe(talk);
+  const control = talk.parentElement?.querySelector("provatia-media-start");
+  expect(control?.shadowRoot?.querySelector("button")).toBeNull();
+  expect(talk.currentTime).toBe(reached);
+  await expect.poll(() => talk.ended).toBe(true);
+  await show(recording("lecture", "grant-3"));
+  expect(await show(recording("talk", "grant-3"))).toBe(talk);
+  await expect
+    .poll(() => talk.parentElement?.querySelector("img")?.src)
+    .toBe("https://kernel.example/v1/assets/grant-3/root/talk.png");
+  // Loaded by the address it was given as it went on, and not once it ended.
+  expect(events).toEqual(["emptied", "playing"]);
+  expect(talk.ended).toBe(true);
+
+  // Another attempt, before which the item renderer has no item.
+  item.markup = undefined;
+  await item.updateComplete;
+  expect(await show(recording("talk", "grant-3"))).not.toBe(talk);
+});
+
+/** player/rendering#Directions that are heard */
+test("a rubric block that the next item shows too stays, and its recording plays on", async () => {
+  const directions =
+    '<qti-rubric-block xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" view="candidate" use="instructions"><qti-content-body><audio src="/directions.wav" autoplay="true"/></qti-content-body></qti-rubric-block>';
+  const item = placeItem(itemMarkup("<p>Question 1</p>"));
+  item.rubricBlocks = [directions];
+  await item.updateComplete;
+  const recording = () =>
+    item.shadowRoot
+      ?.querySelector('[part="rubric-blocks"] > div')
+      ?.shadowRoot?.querySelector("audio");
+  const audio = recording();
+  if (!audio) {
+    throw new Error("the rubric block shows no audio");
+  }
+
+  item.markup = itemMarkup("<p>Question 2</p>");
+  item.rubricBlocks = [directions];
+  await item.updateComplete;
+
+  expect(recording()).toBe(audio);
+});
+
+test("the cards of a stimulus that stands after another in the next item are its own", async () => {
+  const moon = {
+    identifier: "moon",
+    markup: stimulusMarkup('<p data-catalog-idref="C1">Moon</p>'),
+  };
+  const map = {
+    identifier: "map",
+    markup: stimulusMarkup('<p data-catalog-idref="C1">Map</p>'),
+  };
+  const guidance = (index: number, text: string) => ({
+    document: { kind: "stimulus" as const, index },
+    catalog: "C1",
+    card: `<qti-card xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" support="linguistic-guidance"><qti-html-content>${text}</qti-html-content></qti-card>`,
+  });
+  const item = placeItem(itemMarkup("<p>Question 1</p>"));
+  // Another PNP document would have every stimulus rendered anew.
+  const supports = turnedOn(["linguistic-guidance"]);
+  item.supports = { ...supports, names: new Set() };
+  item.stimuli = [moon];
+  item.catalogCards = [guidance(0, "A satellite")];
+  await item.updateComplete;
+  item.markup = itemMarkup("<p>Question 2</p>");
+  item.stimuli = [map, moon];
+  item.catalogCards = [guidance(0, "A drawing"), guidance(1, "A satellite")];
+  await item.updateComplete;
+  item.supports = supports;
+  await item.updateComplete;
+  expect(
+    [...(item.shadowRoot?.querySelectorAll('[part="stimulus"]') ?? [])].map(
+      ({ shadowRoot }) =>
+        shadowRoot?.querySelector("[data-provatia-card]")?.textContent.trim(),
+    ),
+  ).toEqual(["A drawing", "A satellite"]);
+});
+
+test("the cards of a stimulus that the host gives after it are shown with it", async () => {
+  const item = placeItem(itemMarkup("<p>Question 1</p>"));
+  item.supports = turnedOn(["linguistic-guidance"]);
+  item.stimuli = [
+    {
+      identifier: "moon",
+      markup: stimulusMarkup('<p data-catalog-idref="C1">Moon</p>'),
+    },
+  ];
+  await item.updateComplete;
+  item.catalogCards = [
+    {
+      document: { kind: "stimulus", index: 0 },
+      catalog: "C1",
+      card: '<qti-card xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" support="linguistic-guidance"><qti-html-content>A satellite</qti-html-content></qti-card>',
+    },
+  ];
+  await item.updateComplete;
+  expect(
+    item.shadowRoot
+      ?.querySelector('[part="stimulus"]')
+      ?.shadowRoot?.querySelector("[data-provatia-card]")
+      ?.textContent.trim(),
+  ).toBe("A satellite");
 });
 
 test("a stimulus is shown anew where another item references another stimulus at its place, or in another language", async () => {
@@ -525,6 +682,7 @@ test("the rubric blocks the kernel returns are shown above the item, in their or
   item.rubricBlocks = [
     '<qti-rubric-block xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" view="candidate" use="instructions"><qti-content-body><p>Answer every question.</p></qti-content-body></qti-rubric-block>',
     '<qti-rubric-block xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" view="candidate" use="instructions"><qti-content-body><p>Use a pencil</p></qti-content-body></qti-rubric-block>',
+    '<qti-rubric-block xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" view="candidate" use="instructions"><qti-content-body><p>Answer every question.</p></qti-content-body></qti-rubric-block>',
   ];
   await item.updateComplete;
   const blocks = item.shadowRoot?.querySelector('[part="rubric-blocks"]');
@@ -532,7 +690,11 @@ test("the rubric blocks the kernel returns are shown above the item, in their or
     [...(blocks?.children ?? [])].map((block) =>
       block.shadowRoot?.textContent.trim(),
     ),
-  ).toEqual(["Answer every question.", "Use a pencil"]);
+  ).toEqual([
+    "Answer every question.",
+    "Use a pencil",
+    "Answer every question.",
+  ]);
   const layout = item.shadowRoot?.querySelector(".layout");
   expect(
     layout !== null &&
@@ -734,6 +896,42 @@ test("the item renderer gives the title of the item it shows", async () => {
   expect(item.itemTitle).toBe("Item");
 });
 
+/** player/rendering#Question whose time counts */
+test("an item whose time counts for its score says so above the question for as long as it can be answered", async () => {
+  const timed = itemMarkup("<p>Which is nearest?</p>").replace(
+    'time-dependent="false"',
+    'time-dependent="1"',
+  );
+  const item = placeItem(timed);
+  await item.updateComplete;
+  const said = async () =>
+    (await accessibleNodes())
+      .filter(({ role }) => role === "StaticText")
+      .map(({ name }) => name);
+  expect(await said()).toEqual([
+    "The time you spend on this question counts towards its score.",
+    "Which is nearest?",
+  ]);
+  for (const [closed, open] of [
+    [{ status: "closed" }, { status: "interacting" }],
+    [{ readOnly: true }, { readOnly: false }],
+  ] as const) {
+    Object.assign(item, closed);
+    await item.updateComplete;
+    expect(await said()).toEqual(["Which is nearest?"]);
+    Object.assign(item, open);
+  }
+  item.locale = INDONESIAN;
+  await item.updateComplete;
+  expect(await said()).toEqual([
+    "Waktu yang Anda pakai untuk soal ini ikut menentukan nilainya.",
+    "Which is nearest?",
+  ]);
+  item.markup = itemMarkup("<p>Which is nearest?</p>");
+  await item.updateComplete;
+  expect(await said()).toEqual(["Which is nearest?"]);
+});
+
 test("a read-only item takes no response, keeps its controls focusable, and shows its modal feedback after its body", async () => {
   const item = placeItem(
     itemMarkup(
@@ -762,6 +960,32 @@ test("a read-only item takes no response, keeps its controls focusable, and show
   expect(feedback?.firstElementChild?.shadowRoot?.textContent).toContain(
     "Review the units of your answer",
   );
+});
+
+/** player/rendering#Return to a closed question */
+test("a closed item shows the answers it holds, and takes no other", async () => {
+  const item = placeItem(
+    itemMarkup(
+      '<qti-choice-interaction response-identifier="RESPONSE"><qti-simple-choice identifier="A">A</qti-simple-choice><qti-simple-choice identifier="B">B</qti-simple-choice></qti-choice-interaction><p>The <qti-text-entry-interaction response-identifier="WORD"/> planet</p>',
+      `${RESPONSE_DECLARATION}<qti-response-declaration identifier="WORD" cardinality="single" base-type="string"/>`,
+    ),
+  );
+  item.status = "closed";
+  item.responses = { RESPONSE: { base: { identifier: "A" } } } as never;
+  const reported: unknown[] = [];
+  item.addEventListener(ResponseChangedEvent.type, (event) => {
+    reported.push(event.value);
+  });
+  await item.updateComplete;
+  const [chosen, other] = allThroughShadowRoots(
+    bodyRoot(item),
+    'input[type="radio"]',
+  ) as HTMLInputElement[];
+  other?.click();
+  expect([chosen?.checked, other?.checked]).toEqual([true, false]);
+  const field = findThroughShadowRoots(item, 'input:not([type="radio"])');
+  expect((field as HTMLInputElement).readOnly).toBe(true);
+  expect(reported).toEqual([]);
 });
 
 test("feedback blocks and inline feedback are shown where the item places them", async () => {
@@ -805,13 +1029,22 @@ test("an item of another key is rendered again, though its markup is the same", 
 });
 
 /** player/rendering#Asset URLs renewed while the candidate types */
-test("an item given again with renewed asset URLs keeps the focus and what the candidate is typing, and media to play takes the new URLs", async () => {
+test("an item given again with renewed asset URLs keeps the focus and what the candidate is typing, and media to play and files to download take the new URLs", async () => {
   const markup = (grant: string) =>
     itemMarkup(
-      `<p><img src="/v1/assets/${grant}/rot_1/mars.png" alt="Mars"/><audio src="/v1/assets/${grant}/rot_1/mars.mp3"/></p><qti-extended-text-interaction response-identifier="RESPONSE"/>`,
+      `<p data-catalog-idref="map"><img src="/v1/assets/${grant}/rot_1/mars.png" alt="Mars"/><audio src="/v1/assets/${grant}/rot_1/mars.mp3"/></p><qti-extended-text-interaction response-identifier="RESPONSE"/>`,
       '<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/>',
     );
+  const cards = (grant: string) => [
+    {
+      document: { kind: "item" as const },
+      catalog: "map",
+      card: `<qti-card xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" support="braille"><qti-file-href mime-type="application/x-brf">/v1/assets/${grant}/rot_1/mars.brf</qti-file-href></qti-card>`,
+    },
+  ];
   const item = placeItem(markup("grant-1"));
+  item.catalogCards = cards("grant-1");
+  item.supports = turnedOn(["braille"]);
   await item.updateComplete;
   const field = bodyRoot(item)
     .querySelector("provatia-extended-text-interaction")
@@ -819,6 +1052,7 @@ test("an item given again with renewed asset URLs keeps the focus and what the c
   await userEvent.click(field ?? item);
   await userEvent.keyboard("Phobos");
   item.markup = markup("grant-2");
+  item.catalogCards = cards("grant-2");
   await item.updateComplete;
   await userEvent.keyboard(" and Deimos");
   expect(
@@ -827,14 +1061,22 @@ test("an item given again with renewed asset URLs keeps the focus and what the c
       ?.shadowRoot?.querySelector("textarea")?.value,
   ).toBe("Phobos and Deimos");
   await expect
-    .poll(() => bodyRoot(item).querySelector("audio")?.src)
-    .toBe("https://kernel.example/v1/assets/grant-2/rot_1/mars.mp3");
+    .poll(() => [
+      bodyRoot(item).querySelector("audio")?.src,
+      bodyRoot(item)
+        .querySelector("[data-download]")
+        ?.getAttribute("data-download"),
+    ])
+    .toEqual([
+      "https://kernel.example/v1/assets/grant-2/rot_1/mars.mp3",
+      "https://kernel.example/v1/assets/grant-2/rot_1/mars.brf",
+    ]);
 });
 
 test("a recording that started by itself and that the candidate paused stays paused at its place as its URL is renewed", async () => {
   const markup = (grant: string) =>
     itemMarkup(
-      `<audio src="/v1/assets/${grant}/rot_1/mars.mp3" controls="true" autoplay="true"/>`,
+      `<audio controls="true" autoplay="true"><source src="/v1/assets/${grant}/rot_1/mars.mp3"/></audio>`,
     );
   const item = placeItem(markup("grant-1"));
   await item.updateComplete;
@@ -842,8 +1084,7 @@ test("a recording that started by itself and that the candidate paused stays pau
   if (audio === null) {
     throw new Error("the item shows no audio");
   }
-  // The file is not served; ten seconds of silence stand in, by a URL that
-  // holds no grant and so stays.
+  // The file is not served; ten seconds of silence stand in for it.
   audio.src = silence(10);
   await expect.poll(() => audio.currentTime).toBeGreaterThan(0);
   audio.pause();
@@ -878,6 +1119,73 @@ test("an image of a picture that has not loaded takes the new grant with its sou
       "https://kernel.example/v1/assets/grant-2/rot_1/mars.webp",
       "https://kernel.example/v1/assets/grant-2/rot_1/mars.png",
     ]);
+});
+
+test("the catalog cards of an item show once a part of it that did not load has come", async () => {
+  let isOffline = true;
+  const registry = new Registry(defaultRegistry);
+  registry.define(
+    "qti-choice-interaction",
+    interactionRenderer("provatia-choice-interaction", () =>
+      isOffline
+        ? Promise.reject(new TypeError("Failed to fetch"))
+        : import("../../../src/interactions/choice-interaction.ts"),
+    ),
+  );
+  const item = placeItem(
+    itemMarkup(
+      `<p data-catalog-idref="moon">Moon</p>${CHOICE_INTERACTION}`,
+      RESPONSE_DECLARATION,
+    ),
+    registry,
+  );
+  item.catalogCards = [
+    {
+      document: { kind: "item" },
+      catalog: "moon",
+      card: '<qti-card xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" support="linguistic-guidance"><qti-html-content>A satellite</qti-html-content></qti-card>',
+    },
+  ];
+  item.supports = turnedOn(["linguistic-guidance"]);
+  await item.updateComplete.catch(() => undefined);
+  isOffline = false;
+  item.loadAgain();
+  await item.updateComplete;
+  expect(
+    bodyRoot(item).querySelector("[data-provatia-card]")?.textContent,
+  ).toContain("A satellite");
+});
+
+test("an interaction that loads after the asset URLs were renewed shows its images by the new ones", async () => {
+  let isOffline = true;
+  const registry = new Registry(defaultRegistry);
+  registry.define(
+    "qti-choice-interaction",
+    interactionRenderer("provatia-choice-interaction", () =>
+      isOffline
+        ? Promise.reject(new TypeError("Failed to fetch"))
+        : import("../../../src/interactions/choice-interaction.ts"),
+    ),
+  );
+  const markup = (grant: string) =>
+    itemMarkup(
+      CHOICE_INTERACTION.replace(
+        "<qti-simple-choice",
+        `<qti-prompt><img src="/v1/assets/${grant}/rot_1/mars.png" alt="Mars"/></qti-prompt><qti-simple-choice`,
+      ),
+      RESPONSE_DECLARATION,
+    );
+  const item = placeItem(markup("grant-1"), registry);
+  await item.updateComplete.catch(() => undefined);
+  item.markup = markup("grant-2");
+  await item.updateComplete.catch(() => undefined);
+  isOffline = false;
+  item.loadAgain();
+  await expect
+    .poll(() =>
+      allThroughShadowRoots(bodyRoot(item), "img")[0]?.getAttribute("src"),
+    )
+    .toBe("https://kernel.example/v1/assets/grant-2/rot_1/mars.png");
 });
 
 /** player/rendering#Image asked for again */

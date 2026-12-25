@@ -74,7 +74,8 @@ pub(super) struct Timers(Vec<UnitTimer>);
 impl Timers {
     /// The timers of `session` of `content` at `at`. The timers of the
     /// test, its part, and its sections run while the candidate takes the
-    /// test, and the item's while its attempt is open.
+    /// test, a scheduled part's also while a stage is awaited, and the
+    /// item's while its attempt is open.
     pub(super) fn of<P: Plan>(
         session: &TestSession<P>,
         content: &TestContent,
@@ -84,9 +85,14 @@ impl Timers {
             return Self(Vec::new());
         }
         let taking = matches!(session.state(), TestState::Initial | TestState::Interacting);
+        // While a stage is awaited, the only maximum time that elapses is
+        // that of a scheduled part.
+        let part_running = taking
+            || session.state() == TestState::AwaitingStage
+                && session.next_expiry(content).is_some();
         let now = timestamp(at);
-        let position = session.position(content);
-        let item_running = position
+        let item_running = session
+            .position(content)
             .and_then(|position| session.item_session(content, position.key))
             .is_some_and(|item| item.state() == ItemState::Interacting);
         let timers = session
@@ -94,9 +100,11 @@ impl Timers {
             .into_iter()
             .filter_map(|unit| {
                 let left = unit.remaining?;
-                let item =
-                    position.is_some_and(|position| position.key.reference == unit.identifier);
-                let running = if item { item_running } else { taking };
+                let running = match unit.kind {
+                    TimedUnitKind::Test | TimedUnitKind::Section => taking,
+                    TimedUnitKind::TestPart => part_running,
+                    TimedUnitKind::Item => item_running,
+                };
                 let timer = if running {
                     Timer::Running {
                         elapses_at: after(now, left),

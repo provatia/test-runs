@@ -7,11 +7,13 @@ use provatia_lti_tool::score_publication;
 use provatia_lti_tool::state::ToolState;
 use provatia_lti_tool_testing::Installation;
 use provatia_service_testing::LogCapture;
+use provatia_test_learning_platform::LaunchRequest;
 use serde_json::{Value, json};
 
 use crate::support::{
     answer_and_end, answer_with_and_end, attempt_of, bound_tool, complete_attempt, deep_link,
-    launch_learner, launch_of, recorded_scores, recorded_scores_of, registered_tool,
+    launch_again, launch_learner, launch_of, learner, open, recorded_scores, recorded_scores_of,
+    registered_tool,
 };
 
 /// The scopes of the tool's API credential, and that of importing a test.
@@ -25,6 +27,47 @@ const SCOPES: [&str; 8] = [
     "events:read",
     "results:read",
 ];
+
+/// lti/launches#Finished quiz opened again
+/// lti/launches#Score to be replaced
+#[tokio::test]
+async fn a_finished_quiz_opened_again_leaves_its_score_in_the_gradebook() {
+    let tool = bound_tool().await;
+    let state = ToolState::load(tool.database.pool.clone(), tool.configuration.clone())
+        .await
+        .expect("the signing key");
+    let publishing = score_publication::spawn(state);
+    complete_attempt(&tool.platform, "learner-1").await;
+    recorded_scores(&tool.platform, 1).await;
+    for line_item in [true, false] {
+        let launch = LaunchRequest {
+            line_item,
+            ..learner()
+        };
+        let page = open(&tool.platform, &launch).await.body;
+        assert!(
+            page.contains("<p>You have completed this once.</p>"),
+            "{page}"
+        );
+        let replaces = page.contains("the new score replaces the one in the gradebook");
+        assert_eq!(replaces, line_item, "{page}");
+    }
+    // Its score follows any that the launches had published.
+    complete_attempt(&tool.platform, "learner-2").await;
+    let recorded = recorded_scores(&tool.platform, 2).await;
+    let given: Vec<(&Value, &Value)> = recorded
+        .iter()
+        .map(|score| (&score["userId"], &score["scoreGiven"]))
+        .collect();
+    let [first, second] = [json!("learner-1"), json!("learner-2")];
+    assert_eq!(given, [(&first, &json!(1.0)), (&second, &json!(1.0))]);
+    let attempts: i64 = sqlx::query_scalar("SELECT count(*) FROM attempts")
+        .fetch_one(&tool.database.pool)
+        .await
+        .expect("the attempts");
+    assert_eq!(attempts, 2);
+    publishing.abort();
+}
 
 /// lti/score-publication#Machine-scored attempt completes
 #[tokio::test]
@@ -117,9 +160,10 @@ async fn a_result_a_rescoring_revises_is_published_again() {
 }
 
 /// A teacher deletes an activity and adds it again with the same delivery, or
-/// places it twice: the learner is shown the completed attempt through both
-/// links in turn.
+/// places it twice: the learner, who has completed an attempt, is asked at
+/// each launch of either link, and chooses nothing.
 ///
+/// lti/launches#Launch through a second link
 /// lti/score-publication#Completed attempt launched through a new link
 /// lti/score-publication#Launches through two links in turn
 /// lti/score-publication#Result revised after launches through two links
@@ -127,7 +171,7 @@ async fn a_result_a_rescoring_revises_is_published_again() {
 async fn the_line_items_of_two_links_each_receive_the_score_once_and_its_revision() {
     let (tool, _) = registered_tool().await;
     let delivery = provatia_kernel_testing::deliver_planets().await;
-    let choice = [("delivery", delivery.as_str()), ("attempt_limit", "1")];
+    let choice = [("delivery", delivery.as_str()), ("attempt_limit", "2")];
     let first = deep_link(&tool, &choice).await;
     let second = deep_link(&tool, &choice).await;
     let state = ToolState::load(tool.database.pool.clone(), tool.configuration.clone())
@@ -139,7 +183,7 @@ async fn the_line_items_of_two_links_each_receive_the_score_once_and_its_revisio
     recorded_scores_of(&tool.platform, &first.id, 1).await;
 
     for link in [&second, &first, &second, &first] {
-        launch_learner(&tool.platform, &launch_of(link, "learner-1")).await;
+        open(&tool.platform, &launch_of(link, "learner-1")).await;
     }
     // Its event ends the wait of the read under way, after which the scores
     // that wait are published.
@@ -177,16 +221,16 @@ async fn the_gradebook_keeps_the_score_of_the_latest_attempt_after_a_rescoring()
         .await
         .expect("the signing key");
     let publishing = score_publication::spawn(state);
-    let mut attempts = Vec::new();
-    for (choice, count) in [("ChoiceA", 1), ("ChoiceC", 2)] {
-        let token = launch_learner(&tool.platform, &launch_of(&link, "learner-1")).await;
-        attempts.push(attempt_of(&token).await.0);
-        answer_with_and_end(&token, choice).await;
-        recorded_scores_of(&tool.platform, &link.id, count).await;
-    }
+    let launch = launch_of(&link, "learner-1");
+    let first = launch_learner(&tool.platform, &launch).await;
+    answer_with_and_end(&first, "ChoiceA").await;
+    recorded_scores_of(&tool.platform, &link.id, 1).await;
+    let second = launch_again(&tool.platform, &launch).await;
+    answer_with_and_end(&second, "ChoiceC").await;
+    recorded_scores_of(&tool.platform, &link.id, 2).await;
 
     provatia_kernel_testing::rescore_planets(&delivery, "ChoiceA").await;
-    provatia_kernel_testing::wait_for_revision(&attempts[0]).await;
+    provatia_kernel_testing::wait_for_revision(&attempt_of(&first).await.0).await;
     // Its score follows those of the rescoring, which come before it in the
     // event log.
     let token = launch_learner(&tool.platform, &launch_of(&link, "learner-2")).await;

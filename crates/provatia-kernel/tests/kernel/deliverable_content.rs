@@ -244,13 +244,13 @@ async fn a_test_whose_items_use_custom_interactions_is_refused_naming_each_use()
                 "file": "items/item-2.xml",
                 "line": 6,
                 "column": 5,
-                "detail": "the item q2 uses qti-custom-interaction, whose behaviour QTI leaves to a vendor"
+                "detail": "the item q2 uses a qti-custom-interaction whose behaviour a vendor defines"
             },
             {
                 "file": "items/item-3.xml",
                 "line": 6,
                 "column": 5,
-                "detail": "the item q7 uses qti-custom-interaction, whose behaviour QTI leaves to a vendor"
+                "detail": "the item q7 uses a qti-custom-interaction whose behaviour a vendor defines"
             }
         ])
     );
@@ -270,7 +270,7 @@ async fn a_test_whose_item_scores_by_a_custom_operator_is_refused_naming_the_use
             "file": "items/item-2.xml",
             "line": 12,
             "column": 7,
-            "detail": "the item q4 uses qti-custom-operator, whose behaviour QTI leaves to a vendor"
+            "detail": "the item q4 uses a qti-custom-operator whose behaviour a vendor defines"
         }])
     );
 }
@@ -313,7 +313,56 @@ async fn a_test_whose_section_document_uses_a_custom_operator_is_refused_naming_
             "file": "sections/moons.xml",
             "line": 2,
             "column": 22,
-            "detail": "the section M uses qti-custom-operator, whose behaviour QTI leaves to a vendor"
+            "detail": "the section M uses a qti-custom-operator whose behaviour a vendor defines"
+        }])
+    );
+}
+
+/// kernel/deliveries#Selection by a vendor's algorithm
+#[tokio::test]
+async fn a_test_that_selects_by_a_vendors_algorithm_is_refused_naming_the_selection() {
+    let members = format!(
+        r#"<qti-selection select="1" xmlns:v="urn:example:vendor" v:strategy="balanced"/>
+      {}{}"#,
+        item_ref("q1", "items/q1.xml"),
+        item_ref("q2", "items/q2.xml")
+    );
+    let (tenant, test) = imported(&package(&[
+        (TEST_TYPE, "test.xml".to_owned(), test("planets", &members)),
+        (
+            ITEM_TYPE,
+            "items/q1.xml".to_owned(),
+            item("q1", "Red planet", None),
+        ),
+        (
+            ITEM_TYPE,
+            "items/q2.xml".to_owned(),
+            item("q2", "Moons", None),
+        ),
+    ]))
+    .await;
+    let response = tenant
+        .client
+        .post_json(
+            "/v1/deliveries",
+            &json!({ "test": test, "test_version": 1 }),
+            None,
+        )
+        .await;
+    assert_eq!(
+        (response.status, response.code()),
+        (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            json!("content_not_deliverable")
+        )
+    );
+    assert_eq!(
+        response.json()["errors"],
+        json!([{
+            "file": "test.xml",
+            "line": 4,
+            "column": 7,
+            "detail": "the test planets uses a qti-selection whose behaviour a vendor defines"
         }])
     );
 }

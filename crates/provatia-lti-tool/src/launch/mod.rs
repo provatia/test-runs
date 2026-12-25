@@ -1,26 +1,32 @@
 //! Logins and launches: the third-party-initiated login, the launch it ends
 //! in, and the attempt a learner's launch shows. `pending_logins` keeps a
-//! login until its launch, `admission` chooses the attempt, `starts` keeps
-//! the launch until its attempt is recorded, and `attempts` records the
-//! attempts launched.
+//! login until its launch, `admission` chooses the attempt, or that the
+//! learner is asked, `choices` keeps what they are asked until they choose,
+//! `starts` keeps the launch until its attempt is recorded, and `attempts`
+//! records the attempts launched.
 
-mod admission;
+pub(crate) mod admission;
 pub(crate) mod attempts;
+pub(crate) mod choices;
 pub(crate) mod pending_logins;
 pub(crate) mod starts;
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
-use axum::extract::{Form, Query, State};
+use axum::extract::{Form, Path, Query, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use opentelemetry::context::FutureExt;
-use provatia_kernel_client::{AttemptId, CandidateId, Client, ProblemCode, RequestError};
+use provatia_kernel_client::{
+    AttemptId, CandidateId, Client, EarlierTokens, ProblemCode, RequestError, ResultStatus,
+};
 use provatia_lti::{
     AuthenticationResponse, GradeServices, Launch, LaunchError, LoginInitiation, Message,
-    PendingLogin, ResourceLink, SCORE_SCOPE, VerificationError,
+    PendingLogin, ResourceLink, SCORE_SCOPE, VerificationError, random_hex,
 };
-use provatia_service::{frame_scripts, log};
+use provatia_service::frame_scripts::{self, FrameScriptHashes};
+use provatia_service::log;
 use reqwest::Url;
 use serde::Deserialize;
 use serde_json::json;
@@ -28,7 +34,7 @@ use sha2::{Digest, Sha256};
 use sqlx::PgPool;
 use thiserror::Error;
 
-use self::admission::Admitted;
+use self::admission::{Admitted, Shown};
 use self::attempts::{Insertion, LaunchedAttempt};
 use crate::binding::Binding;
 use crate::configuration::PublicUrls;
@@ -370,13 +376,13 @@ fn reject(
     }
 }
 
-/// The page of a launch of `resource_link`: for a learner, the player with
-/// the attempt `admission` chooses in the delivery the link is bound to,
-/// recorded with the line item of the launch's `grade_services`; for any
-/// other user, the link's delivery and attempt limit; or the page that
-/// refuses the launch. A link whose `custom` parameters name a deep link is
-/// first bound to what it chose, unless it was bound later, and refused when
-/// the tool does not hold that deep link.
+/// The page of a launch of `resource_link`: for a learner, what `admission`
+/// chooses in the delivery the link is bound to, its attempt recorded with
+/// the line item of the launch's `grade_services`; for any other user, the
+/// link's delivery and attempt limit; or the page that refuses the launch. A
+/// link whose `custom` parameters name a deep link is first bound to what it
+/// chose, unless it was bound later, and refused when the tool does not hold
+/// that deep link.
 async fn show_link(
     state: &ToolState,
     pages: Pages<'_>,
@@ -410,32 +416,134 @@ async fn show_link(
         .subject
         .as_ref()
         .ok_or_else(|| refuse(StatusCode::FORBIDDEN, Text::AnonymousLaunch))?;
+    let candidate = candidate_identifier(&launch.issuer, subject);
+    let launch = LearnerLaunch {
+        registration_id,
+        binding,
+        launched: LaunchedAttempt {
+            deployment_id: launch.deployment_id.clone(),
+            subject: subject.clone(),
+            line_item: score_line_item(grade_services),
+        },
+    };
+    show_learner(state, pages, kernel, (launch, candidate), None).await
+}
+
+/// The button that a learner who has completed an attempt pressed.
+#[derive(Debug, Deserialize)]
+pub(crate) struct ChoiceForm {
+    /// Given by the one that asks for a further attempt, and not by the one
+    /// that asks for the answers of the latest.
+    again: Option<String>,
+}
+
+/// Shows the learner of the choice `id` the attempt they chose.
+pub(crate) async fn choose(
+    State(state): State<ToolState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    Form(form): Form<ChoiceForm>,
+) -> Response {
+    let pages = Pages::new(&state.configuration.public_urls, &headers);
+    show_choice(&state, pages, id, form.again.is_some())
+        .await
+        .unwrap_or_else(|refusal| refusal)
+}
+
+/// The page of the choice `id`: the latest attempt for review, or, when
+/// `is_again`, the one that the choice started before, or starts now; or the
+/// page of `pages` that refuses the choice.
+async fn show_choice(
+    state: &ToolState,
+    pages: Pages<'_>,
+    id: String,
+    is_again: bool,
+) -> Result<Response, Response> {
+    let fail = |context: &str, error: &(dyn std::error::Error + 'static)| {
+        pages.failure(Step::Launch, context, error)
+    };
+    let expired =
+        |pages: Pages<'_>| pages.refusal(Step::Launch, StatusCode::NOT_FOUND, Text::ChoiceExpired);
+    let choice = choices::load(&state.pool, &id)
+        .await
+        .map_err(|error| fail("a learner's choice cannot be read", &error))?
+        .ok_or_else(|| expired(pages))?;
+    let registration = state
+        .registration(choice.launch.registration_id)
+        .await
+        .map_err(|error| fail("a learning platform cannot be read", &error))?
+        .ok_or_else(|| expired(pages))?;
+    let pages = Pages {
+        locale: choice.locale,
+        ..pages
+    };
+    let refuse = |error: RequestError| {
+        let unanswered = Text::AssessmentNotStarted;
+        pages.kernel_failure(Step::Launch, &error, Text::ChoiceExpired, unanswered)
+    };
+    let candidate = candidate_identifier(
+        &registration.platform.issuer,
+        &choice.launch.launched.subject,
+    );
+    let kernel = state.kernel(registration.api_credential);
+    let chosen = if is_again {
+        choice.started.as_ref()
+    } else {
+        Some(&choice.attempt)
+    };
+    let Some(attempt) = chosen else {
+        // An erased learner has no attempt left, and a start would give them
+        // one.
+        if !is_held(&kernel, &choice.attempt).await.map_err(refuse)? {
+            return Err(expired(pages));
+        }
+        return show_learner(state, pages, kernel, (choice.launch, candidate), Some(id)).await;
+    };
+    let frame_scripts = read_frame_scripts(state, pages).await?;
+    let token = kernel
+        .issue_candidate_session_token(attempt, EarlierTokens::Kept)
+        .await
+        .map_err(refuse)?;
+    let kernel_url = state.configuration.kernel_url.as_url();
+    Ok(pages.player(kernel_url, &token.token, &frame_scripts))
+}
+
+/// A learner's launch, as the start of an attempt needs it, and the choice of
+/// a further one keeps it.
+#[derive(Debug, Clone)]
+struct LearnerLaunch {
+    registration_id: RegistrationId,
+    /// What its link is bound to.
+    binding: Binding,
+    launched: LaunchedAttempt,
+}
+
+/// The page of what `admission` admits `candidate`, the learner of `launch`,
+/// to, who has chosen a further attempt by `choice`, if they were asked: the
+/// player, or how they stand, with the choice of a further attempt where one
+/// is left; or the page that refuses the launch.
+async fn show_learner(
+    state: &ToolState,
+    pages: Pages<'_>,
+    kernel: Client,
+    (launch, candidate): (LearnerLaunch, CandidateId),
+    choice: Option<String>,
+) -> Result<Response, Response> {
+    let fail = |context: &str, error: &(dyn std::error::Error + 'static)| {
+        pages.failure(Step::Launch, context, error)
+    };
     // Read before the attempt starts, so that a bundle without them leaves
     // no attempt started for a page that cannot be shown.
-    let frame_scripts = frame_scripts::read(&state.configuration.player_directory)
-        .await
-        .map_err(|error| {
-            fail(
-                "the player bundle's frame script hashes cannot be read",
-                &error,
-            )
-        })?;
-    let candidate = candidate_identifier(&launch.issuer, subject);
-    let launched = LaunchedAttempt {
-        deployment_id: launch.deployment_id.clone(),
-        subject: subject.clone(),
-        line_item: score_line_item(grade_services),
-    };
-    let delivery = binding.delivery.clone();
-    let learner = (binding, candidate);
+    let frame_scripts = read_frame_scripts(state, pages).await?;
+    let kernel = Arc::new(kernel);
     // In a task of its own, since the server drops the handler of a
     // connection the browser closes, as when the learner reloads the page.
     let starting = start(
         state.pool.clone(),
-        kernel,
-        registration_id,
-        learner,
-        launched,
+        Arc::clone(&kernel),
+        launch.clone(),
+        candidate,
+        choice,
     );
     let admitted = tokio::spawn(starting.with_current_context())
         .await
@@ -443,22 +551,48 @@ async fn show_link(
         .unwrap_or_else(|error| std::panic::resume_unwind(error.into_panic()))
         .map_err(|error| match error {
             StartError::Database(error) => fail("an attempt cannot be recorded", &error),
-            StartError::Kernel(error) => {
-                log::error(
-                    "an attempt cannot be started or resumed",
-                    [
-                        ("delivery", json!(delivery.as_str())),
-                        ("error", json!(log::chain(&error))),
-                    ],
-                );
-                refuse(StatusCode::BAD_GATEWAY, Text::AssessmentNotStarted)
-            }
+            StartError::Kernel(error) => kernel_failure(pages, &error, Text::AssessmentNotStarted),
         })?;
-    Ok(pages.player(
-        state.configuration.kernel_url.as_url(),
-        &admitted.token.token,
-        &frame_scripts,
-    ))
+    let standing = match admitted.shown {
+        Shown::Player(token) => {
+            let kernel_url = state.configuration.kernel_url.as_url();
+            return Ok(pages.player(kernel_url, &token.token, &frame_scripts));
+        }
+        Shown::Standing(standing) if !standing.may_take_again() => {
+            return Ok(pages.standing(&standing, None));
+        }
+        Shown::Standing(standing) => standing,
+    };
+    let score = match launch.launched.line_item {
+        Some(_) => {
+            let result = kernel.get_result_scores(&admitted.attempt).await;
+            let result = result
+                .map_err(|error| kernel_failure(pages, &error, Text::AssessmentNotStarted))?;
+            Some(if result.status == ResultStatus::Final {
+                Text::ScoreReplaced
+            } else {
+                Text::ScoreAwaited
+            })
+        }
+        None => None,
+    };
+    let id = random_hex();
+    choices::insert(&state.pool, &id, &launch, &admitted.attempt, pages.locale)
+        .await
+        .map_err(|error| fail("a learner's choice cannot be kept", &error))?;
+    Ok(pages.standing(&standing, Some((&id, score))))
+}
+
+/// The hashes of the scripts that the player's page runs in frames, or the
+/// page of a failure to read them.
+async fn read_frame_scripts(
+    state: &ToolState,
+    pages: Pages<'_>,
+) -> Result<FrameScriptHashes, Response> {
+    let context = "the player bundle's frame script hashes cannot be read";
+    frame_scripts::read(&state.configuration.player_directory)
+        .await
+        .map_err(|error| pages.failure(Step::Launch, context, &error))
 }
 
 /// Why a learner's launch has no attempt to show.
@@ -472,22 +606,27 @@ enum StartError {
     Kernel(#[from] RequestError),
 }
 
-/// The attempt `admission` chooses for `candidate` in the delivery of
-/// `binding`, recorded as `launched` through the learning platform of
-/// `registration_id`. The launch is kept in `starts` from before the first
-/// request to the kernel until the attempt is recorded, or refused.
+/// What `admission` admits `candidate`, the learner of `launch`, to, its
+/// attempt recorded, and kept with the choice `choice`, if they chose a
+/// further attempt by one. The launch is kept in `starts` from before the
+/// first request to the kernel until the attempt is recorded, or refused.
 async fn start(
     pool: PgPool,
-    kernel: Client,
-    registration_id: RegistrationId,
-    (binding, candidate): (Binding, CandidateId),
-    launched: LaunchedAttempt,
+    kernel: Arc<Client>,
+    launch: LearnerLaunch,
+    candidate: CandidateId,
+    choice: Option<String>,
 ) -> Result<Admitted, StartError> {
+    let LearnerLaunch {
+        registration_id,
+        binding,
+        launched,
+    } = launch;
     let learner = (&binding.delivery, &candidate);
     let mut launching = starts::insert(&pool, registration_id, learner, &launched).await?;
+    let has_chosen = choice.is_some();
     let given = async {
-        let (delivery, limit) = (&binding.delivery, binding.attempt_limit);
-        let mut admitted = admission::admit(&kernel, delivery, &candidate, limit).await?;
+        let mut admitted = admission::admit(&kernel, &binding, &candidate, has_chosen).await?;
         loop {
             let attempt = &admitted.attempt;
             let started = (attempt, admitted.created_at);
@@ -504,7 +643,7 @@ async fn start(
                 }
             }
             if !is_held(&kernel, attempt).await? {
-                admitted = admission::admit(&kernel, delivery, &candidate, limit).await?;
+                admitted = admission::admit(&kernel, &binding, &candidate, has_chosen).await?;
             }
         }
     }
@@ -517,7 +656,11 @@ async fn start(
         starts::end(&mut transaction, launching.start).await?;
         transaction.commit().await?;
     }
-    given
+    let admitted = given?;
+    if let (Some(choice), Shown::Player(_)) = (&choice, &admitted.shown) {
+        choices::update_started(&pool, choice, registration_id, &admitted.attempt).await?;
+    }
+    Ok(admitted)
 }
 
 /// Whether `kernel` holds `attempt`, which an erasure may have removed.
@@ -540,21 +683,14 @@ async fn show_details(
     let delivery = kernel
         .get_delivery(&binding.delivery)
         .await
-        .map_err(|error| {
-            log::error(
-                "a delivery cannot be read",
-                [
-                    ("delivery", json!(binding.delivery.as_str())),
-                    ("error", json!(log::chain(&error))),
-                ],
-            );
-            pages.refusal(
-                Step::Launch,
-                StatusCode::BAD_GATEWAY,
-                Text::AssessmentNotRead,
-            )
-        })?;
+        .map_err(|error| kernel_failure(pages, &error, Text::AssessmentNotRead))?;
     Ok(pages.link_details(&delivery, binding.attempt_limit))
+}
+
+/// The page for the kernel's refusal of a launch, or its failure, which
+/// `unanswered` tells.
+fn kernel_failure(pages: Pages<'_>, error: &RequestError, unanswered: Text) -> Response {
+    pages.kernel_failure(Step::Launch, error, Text::ChoiceNotHeld, unanswered)
 }
 
 /// The deep link the `custom` parameters of a launch name, when they name

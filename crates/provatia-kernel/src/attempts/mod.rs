@@ -62,11 +62,10 @@ pub(crate) mod trail;
 use provatia_api::member;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
-use uuid::Uuid;
 
 use crate::api::problem::ApiError;
 use crate::database::Transaction;
-use crate::id::AttemptId;
+use crate::id::{AttemptId, TenantId};
 
 /// Where an attempt stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
@@ -85,14 +84,20 @@ enum AttemptState {
 
 impl member::Enumeration for AttemptState {}
 
-/// Deletes the records of `attempts`, whose other rows are deleted.
-async fn delete(transaction: &mut Transaction, attempts: &[AttemptId]) -> Result<(), sqlx::Error> {
-    let attempts: Vec<Uuid> = attempts.iter().map(|attempt| attempt.uuid()).collect();
-    sqlx::query("DELETE FROM attempts WHERE attempt_id = ANY ($1)")
-        .bind(&attempts)
-        .execute(&mut **transaction)
-        .await?;
-    Ok(())
+/// Locks the record of the attempt `id` until `transaction` ends, as every
+/// change to an attempt does first, and returns its tenant.
+///
+/// # Errors
+///
+/// Returns `not_found` for an attempt no request retrieves.
+async fn lock(transaction: &mut Transaction, id: AttemptId) -> Result<TenantId, ApiError> {
+    let tenant = sqlx::query_scalar(
+        "SELECT tenant_id FROM retrievable_attempts WHERE attempt_id = $1 FOR UPDATE",
+    )
+    .bind(id)
+    .fetch_optional(&mut **transaction)
+    .await?;
+    tenant.ok_or_else(|| not_found(id))
 }
 
 /// The problem of an attempt identifier that names no attempt.

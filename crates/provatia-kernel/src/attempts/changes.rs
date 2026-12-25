@@ -5,6 +5,8 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use axum::extract::Path;
+use axum::extract::rejection::PathRejection;
 use provatia_qti::Identifier;
 use provatia_qti_runtime::{HeldKeys, ItemKey};
 use serde::{Deserialize, Serialize};
@@ -29,14 +31,31 @@ use provatia_api::QtiValue;
 /// The path of an item of an attempt.
 #[derive(Debug, Deserialize)]
 pub(crate) struct ItemPath {
-    pub(super) attempt: String,
-    pub(super) item_key: String,
+    attempt: String,
+    item_key: String,
 }
 
-/// The item key a path names, refusing text that cannot name an item.
-pub(super) fn path_item_key(item: &str) -> Result<ItemKey, ApiError> {
-    item.parse()
-        .map_err(|_| ApiError::not_found("the path names no item"))
+impl ItemPath {
+    /// Verifies the token of `candidate`, in the transaction it gives back,
+    /// for the attempt that `path` names, and reads the item it names.
+    ///
+    /// # Errors
+    ///
+    /// Refuses a request as [`Candidate::verify`] does, and as not found
+    /// the path of another attempt or of text that cannot name an item.
+    pub(super) async fn verify<'a>(
+        path: Result<Path<Self>, PathRejection>,
+        candidate: &'a Candidate,
+        cache: &Arc<ContentCache>,
+    ) -> Result<(Opening<'a>, AttemptId, ItemKey), ApiError> {
+        let Path(Self { attempt, item_key }) = path?;
+        let verified = candidate.verify(cache).await?;
+        let id = verified.attempt(&attempt)?;
+        let item = item_key
+            .parse()
+            .map_err(|_| ApiError::not_found("the path names no item"))?;
+        Ok((verified.opening, id, item))
+    }
 }
 
 /// The plan index of the item of `item`.
@@ -112,24 +131,20 @@ pub(super) async fn record(
     change: Change<'_>,
     input: impl FnOnce(&mut AttemptSession<HeldKeys>, &ItemKey, OffsetDateTime) -> Result<(), ApiError>,
 ) -> Result<(SavedResponses, bool), ApiError> {
-    let (transaction, attempt) =
+    let restored =
         AttemptSession::begin_item(opening, cache, (candidate.tenant, id), &item).await?;
-    let (transaction, _, acknowledgment, applied) =
-        record_in(candidate, (transaction, attempt), item, change, input).await?;
-    transaction.commit().await?;
-    Ok((acknowledgment, applied))
+    record_in(candidate, restored, item, change, input).await
 }
 
 /// Records the change `change` to the item of the key `item` of the `attempt`
-/// restored in `transaction`, as [`record`] does, and gives back the
-/// transaction, not yet committed, with the attempt.
+/// restored in `transaction`, as [`record`] does.
 pub(super) async fn record_in<P: Following>(
     candidate: &Candidate,
     (mut transaction, mut attempt): (Transaction, AttemptSession<P>),
     item: ItemKey,
     change: Change<'_>,
     input: impl FnOnce(&mut AttemptSession<P>, &ItemKey, OffsetDateTime) -> Result<(), ApiError>,
-) -> Result<(Transaction, AttemptSession<P>, SavedResponses, bool), ApiError> {
+) -> Result<(SavedResponses, bool), ApiError> {
     let (id, now) = (attempt.record.id, attempt.record.now);
     let (index, applied) = applies(
         &mut transaction,
@@ -152,7 +167,7 @@ pub(super) async fn record_in<P: Following>(
             files::insert(&mut transaction, candidate.tenant, id, file).await?;
         }
         let revision = change.revision + 1;
-        attempt.write_record(&mut transaction).await?;
+        attempt.update_record(&mut transaction).await?;
         attempt
             .update_item(&mut transaction, index, revision)
             .await?;
@@ -181,7 +196,8 @@ pub(super) async fn record_in<P: Following>(
         item: item.to_string(),
         revision,
     };
-    Ok((transaction, attempt, acknowledgment, applied))
+    transaction.commit().await?;
+    Ok((acknowledgment, applied))
 }
 
 /// The plan index of the item of `item` in `attempt`, and whether the change

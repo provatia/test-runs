@@ -137,6 +137,11 @@ function choiceContent(
  * revealed choice stays revealed.
  */
 class ProvatiaChoiceInteraction extends InteractionElement {
+  static override properties = {
+    ...InteractionElement.properties,
+    finalOnceChosen: { attribute: false },
+  };
+
   static override styles = [
     INTERACTION_STYLES,
     BUTTON,
@@ -290,17 +295,18 @@ class ProvatiaChoiceInteraction extends InteractionElement {
     `,
   ];
 
-  /**
-   * Whether the chosen option is the final answer, which leaves every other
-   * option unavailable; whoever sets it updates the component.
-   */
-  isFinal = false;
+  declare finalOnceChosen: boolean;
 
   #choices: readonly Choice[] = [];
   /** The choices the candidate revealed while answer masking is on. */
   #revealed = new Set<string>();
   #layout: ChoiceLayout = { columns: 1, byColumn: false };
   readonly #selection: ChoiceSelection = new ChoiceSelection(this);
+
+  constructor() {
+    super();
+    this.finalOnceChosen = false;
+  }
 
   /**
    * Renders the interaction's prompt and the content of its choices as
@@ -412,7 +418,11 @@ class ProvatiaChoiceInteraction extends InteractionElement {
           name="choice"
           data-choice-identifier=${choice.identifier}
           .checked=${checked}
-          aria-disabled=${(isFull || this.isFinal) && !checked ? "true" : nothing}
+          aria-disabled=${
+            (isFull || (this.finalOnceChosen && this.readOnly)) && !checked
+              ? "true"
+              : nothing
+          }
           aria-readonly=${
             this.readOnly && rules.allowsMultiple ? "true" : nothing
           }

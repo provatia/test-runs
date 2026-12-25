@@ -5,14 +5,17 @@ use std::ops::Deref;
 use std::sync::Arc;
 use std::time::Duration;
 
-use reqwest::{Method, RequestBuilder, StatusCode};
+use reqwest::{Method, RequestBuilder, StatusCode, Url};
 use serde_json::{Value, json};
+use sqlx::PgPool;
+use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+use tokio::net::TcpStream;
 use uuid::Uuid;
 
 use super::api::with_idempotency_key;
 use super::documents::item_package;
 use super::operations::EVERY_SCOPE;
-use super::{Checked, Tenant, TenantClient, reads_attempt_state};
+use super::{Checked, Tenant, TenantClient, attempt_uuid, poll, reads_attempt_state};
 
 /// The candidate of every attempt started by [`CandidateAttempt::start`].
 pub(crate) const CANDIDATE: &str = "candidate-7f3a";
@@ -390,29 +393,74 @@ impl<S: Clone + Deref<Target: Starter>> CandidateAttempt<S> {
         (name, media_type): (&str, &str),
         file: &[u8],
     ) -> Checked {
-        let url = self
-            .upload_request(item, (save, revision), name)
-            .build()
-            .expect("the request is valid")
-            .url()
-            .clone();
+        let (url, fields) = self.streamed(item, (save, revision), (name, media_type));
         let path = format!("{}?{}", url.path(), url.query().unwrap_or_default());
-        let fields = format!(
-            "Authorization: Bearer {}\r\nContent-Type: {media_type}\r\nTransfer-Encoding: chunked\r\n",
-            self.token
-        );
-        let mut body = Vec::new();
-        for chunk in file.chunks(1024 * 1024) {
-            body.extend_from_slice(format!("{:x}\r\n", chunk.len()).as_bytes());
-            body.extend_from_slice(chunk);
-            body.extend_from_slice(b"\r\n");
-        }
-        body.extend_from_slice(b"0\r\n\r\n");
+        let mut body: Vec<u8> = file.chunks(1024 * 1024).flat_map(chunk).collect();
+        body.extend(chunk(b""));
         self.tenant
             .client()
             .api
             .send_raw(&Method::POST, &path, &fields, body)
             .await
+    }
+
+    /// Begins to upload a file as [`Self::upload_streamed`] does, of which
+    /// `begun` is the first chunk, and returns once the kernel has marked
+    /// the attempt in `database`, its last write there before it stores the
+    /// file.
+    pub(crate) async fn begin_upload(
+        &self,
+        database: &PgPool,
+        item: &str,
+        (save, revision): (&str, i64),
+        (name, media_type): (&str, &str),
+        begun: &[u8],
+    ) -> OpenUpload {
+        let (url, fields) = self.streamed(item, (save, revision), (name, media_type));
+        let address = url.socket_addrs(|| None).expect("the kernel's address")[0];
+        let mut upload = TcpStream::connect(address)
+            .await
+            .expect("the kernel accepts the connection");
+        let mut sent = format!(
+            "POST {}?{} HTTP/1.1\r\nHost: {address}\r\n{fields}Connection: close\r\n\r\n",
+            url.path(),
+            url.query().unwrap_or_default()
+        )
+        .into_bytes();
+        sent.extend(chunk(begun));
+        upload.write_all(&sent).await.expect("the upload begins");
+        let marked = poll(
+            async || {
+                sqlx::query_scalar("SELECT uploaded FROM attempts WHERE attempt_id = $1")
+                    .bind(attempt_uuid(&self.id))
+                    .fetch_one(database)
+                    .await
+                    .expect("the attempt is read")
+            },
+            |uploaded| *uploaded,
+        )
+        .await;
+        assert!(marked, "the upload is under way");
+        OpenUpload(upload)
+    }
+
+    /// The URL and the header lines of an upload whose body is sent in
+    /// chunks.
+    fn streamed(
+        &self,
+        item: &str,
+        save: (&str, i64),
+        (name, media_type): (&str, &str),
+    ) -> (Url, String) {
+        let request = self
+            .upload_request(item, save, name)
+            .build()
+            .expect("the request is valid");
+        let fields = format!(
+            "Authorization: Bearer {}\r\nContent-Type: {media_type}\r\nTransfer-Encoding: chunked\r\n",
+            self.token
+        );
+        (request.url().clone(), fields)
     }
 
     /// The request that uploads a file named `name` as the response
@@ -581,6 +629,30 @@ impl<S: Clone + Deref<Target: Starter>> CandidateAttempt<S> {
             )
             .await
     }
+}
+
+/// An upload whose file has not all been sent.
+pub(crate) struct OpenUpload(TcpStream);
+
+impl OpenUpload {
+    /// Sends `rest`, the rest of the file, and returns the answer as it is
+    /// received.
+    pub(crate) async fn finish(mut self, rest: &[u8]) -> String {
+        let rest = [chunk(rest), chunk(b"")].concat();
+        self.0.write_all(&rest).await.expect("the rest is sent");
+        let mut answer = String::new();
+        self.0
+            .read_to_string(&mut answer)
+            .await
+            .expect("the kernel answers");
+        answer
+    }
+}
+
+/// `bytes` as a chunk of a body (RFC 9112, section 7.1), which without any
+/// is the last.
+fn chunk(bytes: &[u8]) -> Vec<u8> {
+    [format!("{:x}\r\n", bytes.len()).as_bytes(), bytes, b"\r\n"].concat()
 }
 
 /// The answer to the intervention `action`, such as `suspension`, in the

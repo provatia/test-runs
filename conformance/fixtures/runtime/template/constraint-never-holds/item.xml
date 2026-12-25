@@ -1,38 +1,21 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
-    identifier="template-constraint-never-holds" title="Double it" adaptive="false" time-dependent="false">
-  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="integer"/>
-  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
+    identifier="template-constraint-never-holds" title="Constraint" adaptive="false" time-dependent="false">
   <qti-template-declaration identifier="A" cardinality="single" base-type="integer">
-    <qti-default-value>
-      <qti-value>3</qti-value>
-    </qti-default-value>
+    <qti-default-value><qti-value>3</qti-value></qti-default-value>
   </qti-template-declaration>
   <qti-template-declaration identifier="B" cardinality="single" base-type="integer"/>
   <qti-template-processing>
-    <qti-set-template-value identifier="A">
-      <qti-random-integer min="1" max="5"/>
-    </qti-set-template-value>
+    <qti-set-template-value identifier="A"><qti-random-integer min="4" max="9"/></qti-set-template-value>
     <qti-template-constraint>
-      <qti-gt>
-        <qti-variable identifier="A"/>
-        <qti-base-value base-type="integer">10</qti-base-value>
-      </qti-gt>
+      <qti-gt><qti-variable identifier="A"/><qti-null/></qti-gt>
     </qti-template-constraint>
     <qti-set-template-value identifier="B">
-      <qti-product>
-        <qti-variable identifier="A"/>
-        <qti-base-value base-type="integer">2</qti-base-value>
-      </qti-product>
+      <qti-sum><qti-variable identifier="A"/><qti-base-value base-type="integer">1</qti-base-value></qti-sum>
     </qti-set-template-value>
-    <qti-set-correct-response identifier="RESPONSE">
-      <qti-variable identifier="B"/>
-    </qti-set-correct-response>
   </qti-template-processing>
   <qti-item-body>
-    <p id="question">What is twice <qti-printed-variable identifier="A"/>?
-      <qti-text-entry-interaction response-identifier="RESPONSE" expected-length="2"/></p>
+    <p id="number">The number is <qti-printed-variable identifier="A"/>.</p>
   </qti-item-body>
-  <qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/>
 </qti-assessment-item>

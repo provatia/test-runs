@@ -195,6 +195,8 @@ mod tests {
 
     const SCORE: &str = "  <qti-outcome-declaration identifier=\"SCORE\" cardinality=\"single\" base-type=\"float\"/>";
 
+    const EMPTY: &str = "  <qti-outcome-declaration identifier=\"EMPTY\" cardinality=\"single\" base-type=\"boolean\"/>";
+
     const MATCH_CORRECT: &str = "  <qti-response-processing template=\"https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct\"/>";
 
     /// An item that declares `RESPONSE` and `SCORE` on lines 3 and 4, and
@@ -221,11 +223,11 @@ mod tests {
     /// qti/content-model#Expression not allowed in response processing
     #[test]
     fn an_outcome_minimum_in_response_processing_names_its_assertion() {
-        let rules = "    <qti-set-outcome-value identifier=\"SCORE\"><qti-outcome-minimum outcome-identifier=\"SCORE\"/></qti-set-outcome-value>";
+        let rules = "    <qti-set-outcome-value identifier=\"SCORE\"><qti-sum><qti-outcome-minimum outcome-identifier=\"SCORE\"/></qti-sum></qti-set-outcome-value>";
         assert_eq!(
             diagnostics(AssessmentItem::read, &processing("", rules)),
             [
-                "10:47: qti-outcome-minimum must not be used in response processing, only in a test's outcome processing (RULE GENERAL 1a: Assertion 1)"
+                "10:56: qti-outcome-minimum must not be used in response processing, only in a test's outcome processing (RULE GENERAL 1a: Assertion 1)"
             ]
         );
     }
@@ -279,7 +281,7 @@ mod tests {
             ),
         ] {
             let rules = format!(
-                "    <qti-set-outcome-value identifier=\"SCORE\"><qti-sum><{element}{attributes}/></qti-sum></qti-set-outcome-value>"
+                "    <qti-set-outcome-value identifier=\"SCORE\"><qti-sum><{element}{attributes}/><qti-base-value base-type=\"float\">0</qti-base-value></qti-sum></qti-set-outcome-value>"
             );
             assert_eq!(
                 diagnostics(AssessmentItem::read, &processing("", &rules)),
@@ -299,8 +301,9 @@ mod tests {
 
     #[test]
     fn a_time_dependent_item_reads_its_duration_and_template_processing_no_item_subset() {
-        let rules = "    <qti-set-outcome-value identifier=\"SCORE\"><qti-variable identifier=\"duration\"/></qti-set-outcome-value>";
-        let text = processing("", rules);
+        let rules = "    <qti-set-outcome-value identifier=\"SPENT\"><qti-variable identifier=\"duration\"/></qti-set-outcome-value>";
+        let spent = "  <qti-outcome-declaration identifier=\"SPENT\" cardinality=\"single\" base-type=\"duration\"/>";
+        let text = processing(spent, rules);
         AssessmentItem::read(&text.replace("time-dependent=\"false\"", "time-dependent=\"true\""))
             .expect("the item is time-dependent");
         let declarations = "  <qti-template-declaration identifier=\"T\" cardinality=\"single\" base-type=\"integer\"/>\n  <qti-template-processing><qti-set-template-value identifier=\"T\"><qti-number-selected/></qti-set-template-value></qti-template-processing>";
@@ -333,12 +336,12 @@ mod tests {
         for expression in cases {
             let name = expression[1..].split(' ').next().expect("it has a name");
             let rules = format!(
-                "    <qti-set-outcome-value identifier=\"SCORE\">{expression}</qti-set-outcome-value>"
+                "    <qti-set-outcome-value identifier=\"EMPTY\"><qti-is-null>{expression}</qti-is-null></qti-set-outcome-value>"
             );
             assert_eq!(
-                diagnostics(AssessmentItem::read, &processing("", &rules)),
+                diagnostics(AssessmentItem::read, &processing(EMPTY, &rules)),
                 [format!(
-                    "10:47: {name} names NONE, which the item does not declare"
+                    "10:60: {name} names NONE, which the item does not declare"
                 )]
             );
         }
@@ -414,12 +417,14 @@ mod tests {
     /// qti/content-model#Pattern that names an outcome variable
     #[test]
     fn a_pattern_is_a_regular_expression_of_xml_schema_or_names_a_template_variable() {
-        let declarations = "  <qti-template-declaration identifier=\"MASK\" cardinality=\"single\" base-type=\"string\"/>";
+        let declarations = format!(
+            "{EMPTY}<qti-template-declaration identifier=\"MASK\" cardinality=\"single\" base-type=\"string\"/>"
+        );
         let pattern_match = |pattern: &str| {
             format!("<qti-pattern-match pattern=\"{pattern}\"><qti-null/></qti-pattern-match>")
         };
         let rules = format!(
-            "    <qti-set-outcome-value identifier=\"SCORE\"><qti-and>{}{}</qti-and></qti-set-outcome-value>\n    <qti-set-outcome-value identifier=\"SCORE\"><qti-and>{}{}{}</qti-and></qti-set-outcome-value>",
+            "    <qti-set-outcome-value identifier=\"EMPTY\"><qti-and>{}{}</qti-and></qti-set-outcome-value>\n    <qti-set-outcome-value identifier=\"EMPTY\"><qti-and>{}{}{}</qti-and></qti-set-outcome-value>",
             pattern_match("[0-9]{4}"),
             pattern_match("{MASK}"),
             pattern_match("a{3,2}"),
@@ -427,7 +432,7 @@ mod tests {
             pattern_match("{NAME}"),
         );
         assert_eq!(
-            diagnostics(AssessmentItem::read, &processing(declarations, &rules)),
+            diagnostics(AssessmentItem::read, &processing(&declarations, &rules)),
             [
                 "11:56: qti-pattern-match has the pattern \"a{3,2}\": the pattern breaks the syntax of XML Schema regular expressions at character offset 1",
                 "11:123: qti-pattern-match names SCORE, an outcome variable; it must name a template variable",
@@ -439,12 +444,14 @@ mod tests {
     /// qti/content-model#Tolerance of an absolute comparison
     #[test]
     fn the_tolerance_of_a_comparison_within_a_range_is_one_or_two_positive_numbers_or_variables() {
-        let declarations = "  <qti-template-declaration identifier=\"T\" cardinality=\"single\" base-type=\"float\"/>";
+        let declarations = format!(
+            "{EMPTY}<qti-template-declaration identifier=\"T\" cardinality=\"single\" base-type=\"float\"/>"
+        );
         let equal = |attributes: &str| {
             format!("<qti-equal {attributes}><qti-null/><qti-null/></qti-equal>")
         };
         let rules = format!(
-            "    <qti-set-outcome-value identifier=\"SCORE\"><qti-and>{}{}{}</qti-and></qti-set-outcome-value>\n    <qti-set-outcome-value identifier=\"SCORE\"><qti-and>{}{}{}{}</qti-and></qti-set-outcome-value>",
+            "    <qti-set-outcome-value identifier=\"EMPTY\"><qti-and>{}{}{}</qti-and></qti-set-outcome-value>\n    <qti-set-outcome-value identifier=\"EMPTY\"><qti-and>{}{}{}{}</qti-and></qti-set-outcome-value>",
             equal(r#"tolerance-mode="absolute" tolerance="0.5 T""#),
             equal(r#"tolerance-mode="relative" tolerance="10""#),
             equal(r#"tolerance="NOPE""#),
@@ -458,9 +465,9 @@ mod tests {
             diagnostics(
                 AssessmentItem::read,
                 &processing(
-                    "",
+                    EMPTY,
                     &format!(
-                        "    <qti-set-outcome-value identifier=\"SCORE\">{neither}</qti-set-outcome-value>"
+                        "    <qti-set-outcome-value identifier=\"EMPTY\">{neither}</qti-set-outcome-value>"
                     )
                 )
             ),
@@ -469,7 +476,7 @@ mod tests {
             ]
         );
         assert_eq!(
-            diagnostics(AssessmentItem::read, &processing(declarations, &rules)),
+            diagnostics(AssessmentItem::read, &processing(&declarations, &rules)),
             [
                 "11:56: qti-equal in the absolute mode needs a tolerance of one or two values",
                 "11:127: qti-equal in the absolute mode needs a tolerance of one or two values",

@@ -1,6 +1,5 @@
 {
-  "title": "Re-evaluating a closed session keeps the value supplied for an externally scored outcome and yields the other outcomes of the new version",
-  "features": ["I-2"],
+  "title": "A closed session takes the value it awaits for an externally scored outcome, and re-evaluating it keeps that value and yields the other outcomes of the new version",
   "sources": [
     {
       "document": "QTI 3.0.1 information model",
@@ -14,23 +13,16 @@
     }
   ],
   "interpretations": ["INT-044"],
-  "scenarios": ["qti/item-processing#Externally scored outcome"],
-  "subject": {
-    "item": "item.xml"
-  },
-  "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1
-  },
+  "scenarios": [
+    "qti/item-processing#External score supplied",
+    "qti/item-processing#Externally scored outcome"
+  ],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
   "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
     {
-      "at": "2026-01-05T09:00:05Z",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
-      "at": "2026-01-05T09:10:00Z",
+      "at": "2026-01-05T09:00:10Z",
       "input": {
         "type": "respond",
         "responses": {
@@ -43,80 +35,41 @@
       }
     },
     {
-      "at": "2026-01-05T09:10:10Z",
-      "input": {
-        "type": "submit"
-      },
+      "at": "2026-01-05T09:00:15Z",
+      "input": { "type": "submit" },
       "expect": {
         "item": {
-          "state": "closed",
           "variables": {
-            "MENTIONS": {
-              "base": {
-                "boolean": true
-              }
-            },
-            "SCORE": {
-              "base": {
-                "float": 0
-              }
-            }
-          },
-          "awaitingExternalScore": [
-            {
-              "outcome": "SCORE",
-              "kind": "human"
-            }
-          ]
+            "MENTIONS": { "base": { "boolean": true } },
+            "SCORE": { "base": { "float": 0 } }
+          }
         }
       }
     },
     {
-      "at": "2026-01-05T11:00:00Z",
+      "at": "2026-01-05T09:00:20Z",
       "input": {
         "type": "externalScore",
         "outcome": "SCORE",
-        "value": {
-          "base": {
-            "float": 4
-          }
-        }
+        "value": { "base": { "float": 4 } }
       },
       "expect": {
         "item": {
-          "variables": {
-            "SCORE": {
-              "base": {
-                "float": 4
-              }
-            }
-          },
+          "state": "closed",
+          "variables": { "SCORE": { "base": { "float": 4 } } },
           "awaitingExternalScore": []
         }
       }
     },
     {
-      "at": "2026-01-05T12:00:00Z",
-      "input": {
-        "type": "reevaluate",
-        "document": "item-snow.xml"
-      },
+      "at": "2026-01-05T10:00:00Z",
+      "input": { "type": "reevaluate", "document": "item-snow.xml" },
       "expect": {
         "item": {
-          "state": "closed",
           "variables": {
-            "SCORE": {
-              "base": {
-                "float": 4
-              }
-            },
-            "MENTIONS": {
-              "base": {
-                "boolean": false
-              }
-            }
-          },
-          "awaitingExternalScore": []
+            "SCORE": { "base": { "float": 4 } },
+            "MENTIONS": { "base": { "boolean": false } }
+          }
         }
       }
     }

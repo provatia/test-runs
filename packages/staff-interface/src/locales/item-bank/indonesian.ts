@@ -129,6 +129,8 @@ export const INDONESIAN: typeof ENGLISH = {
     extensions: {
       "qti-custom-interaction": "Sebuah soal",
       "qti-custom-operator": "Sebuah langkah penskoran",
+      "qti-ordering": "Urutan soal sebuah subbagian",
+      "qti-selection": "Pemilihan soal sebuah subbagian",
     },
     misfitRules:
       "Aturan berikut tidak pernah memberi nilai pada variabelnya. Ubah nilainya ke tipe yang dinyatakan variabel, atau nyatakan variabel dengan tipe nilainya:",

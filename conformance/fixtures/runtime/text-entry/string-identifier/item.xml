@@ -1,35 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
-    identifier="text-entry-string-identifier" title="Moons of Mars" adaptive="false" time-dependent="false">
-  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="integer">
-    <qti-correct-response>
-      <qti-value>2</qti-value>
-    </qti-correct-response>
-  </qti-response-declaration>
-  <qti-response-declaration identifier="TYPED" cardinality="single" base-type="string"/>
-  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
-  <qti-outcome-declaration identifier="LEADING_ZERO" cardinality="single" base-type="boolean"/>
+    identifier="text-entry-string-identifier" title="Moons and minutes" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="MOONS" cardinality="single" base-type="integer"/>
+  <qti-response-declaration identifier="MOONS_TYPED" cardinality="single" base-type="string"/>
+  <qti-response-declaration identifier="MINUTES" cardinality="single" base-type="float"/>
+  <qti-response-declaration identifier="MINUTES_TYPED" cardinality="single" base-type="string"/>
   <qti-item-body>
-    <p>Mars has <qti-text-entry-interaction response-identifier="RESPONSE" string-identifier="TYPED"/> moons.</p>
+    <p>Mars has <qti-text-entry-interaction response-identifier="MOONS" string-identifier="MOONS_TYPED"/> moons.</p>
+    <qti-extended-text-interaction response-identifier="MINUTES" string-identifier="MINUTES_TYPED">
+      <qti-prompt>How many minutes does light from the Sun take to reach the Earth, to one decimal place?</qti-prompt>
+    </qti-extended-text-interaction>
   </qti-item-body>
-  <qti-response-processing>
-    <qti-response-condition>
-      <qti-response-if>
-        <qti-match>
-          <qti-variable identifier="RESPONSE"/>
-          <qti-correct identifier="RESPONSE"/>
-        </qti-match>
-        <qti-set-outcome-value identifier="SCORE">
-          <qti-base-value base-type="float">1</qti-base-value>
-        </qti-set-outcome-value>
-      </qti-response-if>
-    </qti-response-condition>
-    <qti-set-outcome-value identifier="LEADING_ZERO">
-      <qti-string-match case-sensitive="true">
-        <qti-variable identifier="TYPED"/>
-        <qti-base-value base-type="string">02</qti-base-value>
-      </qti-string-match>
-    </qti-set-outcome-value>
-  </qti-response-processing>
 </qti-assessment-item>

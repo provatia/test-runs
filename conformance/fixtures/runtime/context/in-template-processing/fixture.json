@@ -1,0 +1,36 @@
+{
+  "title": "Template processing reads the candidate identifier of QTI_CONTEXT and the value supplied for a declared context variable",
+  "features": ["I-15", "I-3", "I-5"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "4.4.7 \"qti-context-declaration\" Attribute Description",
+      "quote": "These variable can be used within template processing, response processing and outcomes processing."
+    }
+  ],
+  "subject": { "item": "item.xml" },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "context": {
+      "candidateIdentifier": "candidate-0417",
+      "environmentIdentifier": "lab-3",
+      "testIdentifier": "geography-2026",
+      "variables": { "LEVEL": { "base": { "string": "advanced" } } }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": { "type": "begin" },
+      "expect": {
+        "item": {
+          "variables": {
+            "CANDIDATE": { "base": { "string": "candidate-0417" } },
+            "LEVEL_SEEN": { "base": { "string": "advanced" } }
+          }
+        }
+      }
+    }
+  ]
+}

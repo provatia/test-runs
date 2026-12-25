@@ -1,5 +1,5 @@
-//! Logins and launches that the tool refuses before it reaches the kernel,
-//! and launches by users who take no attempt.
+//! Logins and launches that the tool refuses, before it reaches the kernel or
+//! since the kernel refuses it, and launches by users who take no attempt.
 
 use std::time::{Duration, Instant};
 
@@ -483,6 +483,48 @@ async fn a_launch_without_a_subject_starts_no_attempt() {
     assert_eq!(recorded_attempts(&tool).await, 0);
 }
 
+/// Only what the tool's operator has to mend is logged as an error.
+///
+/// lti/launches#Credential revoked
+/// lti/launches#Kernel out of reach
+/// lti/launches#Assessment closed before the first attempt
+/// lti/launches#Assessment deleted
+#[tokio::test]
+async fn a_launch_the_kernel_refuses_says_whom_to_ask_or_to_launch_again() {
+    let detail = "the stand-in refuses this launch";
+    let administrator = "Tell your school's administrator.";
+    for (refused, code, answered, said, errors) in [
+        (401, "unauthenticated", 502, administrator, 1),
+        (403, "tenant_suspended", 502, administrator, 0),
+        (503, "unavailable", 502, "Launch again in a moment.", 1),
+        (409, "delivery_closed", 409, "Ask your teacher if", 0),
+        (404, "not_found", 404, "A teacher can choose it again", 0),
+    ] {
+        let problem = json!({ "status": refused, "code": code, "detail": detail });
+        let status = StatusCode::from_u16(refused).expect("a status");
+        let body = problem.to_string();
+        let kernel = StandIn::start(status, "application/problem+json", body).await;
+        let tool = bound_tool(&kernel).await;
+        for role in [Role::Learner, Role::Instructor] {
+            let logs = LogCapture::start();
+            let page = Browser::new()
+                .open(tool.platform.launch_url(&launch_request(role)))
+                .await
+                .expect("a page");
+            assert_eq!(page.status.as_u16(), answered, "{code}: {}", page.body);
+            for shown in ["<h1>The assessment cannot be opened</h1>", said] {
+                assert!(page.body.contains(shown), "{code}: {}", page.body);
+            }
+            let logged = logs.records(|record| {
+                record["message"] == "the kernel refused a request, or failed"
+                    && record["error"].to_string().contains(detail)
+            });
+            assert_eq!(logged.len(), errors, "{code}: {logged:?}");
+        }
+        assert_eq!(recorded_attempts(&tool).await, 0);
+    }
+}
+
 /// lti/messages#Too many logins waiting
 #[tokio::test]
 async fn a_login_is_refused_while_100000_logins_of_its_learning_platform_wait() {
@@ -667,7 +709,7 @@ async fn a_login_offering_postmessage_storage_keeps_its_state_there_and_the_laun
     // The refusal the script shows, when the storage does not answer, is
     // announced as it appears (WCAG 2.2, 4.1.3), with the title and the
     // heading of every other refusal of a launch (2.4.2).
-    let refusal = "<div id=\"refusal\" role=\"alert\" data-title=\"Launch refused\" hidden>\n<h1>";
+    let refusal = "<div id=\"refusal\" role=\"alert\" data-title=\"The assessment cannot be opened\" hidden>\n<h1>";
     assert!(reading.body.contains(refusal), "{}", reading.body);
     assert_eq!(
         attribute(&reading.body, "data-key"),

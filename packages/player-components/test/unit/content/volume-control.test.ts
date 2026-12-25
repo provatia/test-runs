@@ -123,6 +123,26 @@ test("audio in the content has its volume beside the browser's controls, and a v
   expect(next.media.volume).toBe(0.3);
 });
 
+/** player/rendering#Recording that its content mutes */
+test("the volume of a recording that its content mutes is at 0%, and has it heard once it is set", async () => {
+  const item = placeItem(
+    itemMarkup('<audio src="/tone.wav" controls="controls" muted="muted"/>'),
+  );
+  await item.updateComplete;
+  const media = bodyRoot(item).querySelector("audio");
+  const control = bodyRoot(item).querySelector("provatia-volume-control");
+  if (media === null || control === null) {
+    throw new Error("the item shows no audio or no volume");
+  }
+  expect(media.muted).toBe(true);
+  expect(rangeOf(control).getAttribute("aria-valuetext")).toBe("0%");
+  rangeOf(control).focus();
+  await userEvent.keyboard("{ArrowUp>3/}");
+  await control.updateComplete;
+  expect([media.muted, media.volume]).toEqual([false, 0.3]);
+  expect(rangeOf(control).getAttribute("aria-valuetext")).toBe("30%");
+});
+
 /**
  * Has the browser answer for the pseudo-class of a locked volume as WebKit
  * does on an iPhone, or, unless `isKnown`, as a browser that lacks it.

@@ -8,17 +8,12 @@ use provatia_qti_runtime::{
     StageOutcomes, TestContent, TestInputError, TestSession,
 };
 
-use crate::support::{self, at, integer, variable};
+use crate::support::{self, SUM, at, integer, variable};
 
 #[test]
 fn re_evaluation_runs_the_template_processing_of_the_version_from_the_sessions_seed() {
-    let corrected = support::item("template/randomised-operands");
-    let mistaken = support::item_with("template/randomised-operands", |text| {
-        text.replace(
-            "<qti-variable identifier=\"B\"/>\n      </qti-sum>",
-            "<qti-variable identifier=\"B\"/>\n        <qti-base-value base-type=\"integer\">1</qti-base-value>\n      </qti-sum>",
-        )
-    });
+    let corrected = support::item_from(SUM);
+    let mistaken = sum(mistaken);
     let mut session = ItemSession::new(&mistaken, 7);
     let drawn = variable(&session, "A");
     let operand = |name| match variable(&session, name) {
@@ -66,10 +61,9 @@ fn re_evaluation_runs_the_template_processing_of_the_version_from_the_sessions_s
 /// come out otherwise in most.
 const SEEDS: std::ops::Range<u64> = 0..200;
 
-/// The sum of two numbers the fixture `template/randomised-operands` draws
-/// from 1 to 9 and prints, with `edit` applied to its text.
+/// The item [`SUM`] with `edit` applied to its text.
 fn sum(edit: impl Fn(&str) -> String) -> ItemContent {
-    support::item_with("template/randomised-operands", |item| edit(&item))
+    support::item_from(&edit(SUM))
 }
 
 /// `item`, a [`sum`], whose operands are drawn from 1 to 12.
@@ -90,8 +84,8 @@ fn one_more_drawn(item: &str) -> String {
 /// `item`, a [`sum`], whose answer key is one more than the sum.
 fn mistaken(item: &str) -> String {
     item.replace(
-        "<qti-variable identifier=\"B\"/>\n      </qti-sum>",
-        "<qti-variable identifier=\"B\"/>\n        <qti-base-value base-type=\"integer\">1</qti-base-value>\n      </qti-sum>",
+        "</qti-sum>",
+        r#"<qti-base-value base-type="integer">1</qti-base-value></qti-sum>"#,
     )
 }
 

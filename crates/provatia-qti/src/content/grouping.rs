@@ -3,14 +3,10 @@
 
 use crate::content::html::mixed_element;
 use crate::content::text::{HtmlText, PhrasingElement};
-use crate::content::walk::walk_fields;
-use crate::content::{self, CommonAttributes, ContentModel, FlowStatic};
-use crate::element::read::{Attributes, Children, Read, Reporter};
+use crate::content::{CommonAttributes, FlowStatic};
 use crate::element::unsafe_markup::Url;
-use crate::element::write::{self, Writer, WrittenAttributes};
-use crate::element::{AttributeGroup, ElementType, element, elements};
+use crate::element::{element, elements};
 use crate::simple_types::Lexical;
-use crate::xml::Element;
 
 mixed_element! {
     /// A `div`: a block without meaning of its own.
@@ -89,38 +85,7 @@ pub struct Details {
     pub content: Vec<FlowStatic>,
 }
 
-impl ElementType for Details {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let open = attributes.optional(reporter, "open");
-        let common = CommonAttributes::read(reporter, &mut attributes);
-        let mut children = Children::new(reporter, element);
-        let summary = match children.optional("summary") {
-            Some(summary) => PhrasingElement::read(reporter, summary),
-            None => reporter.reject(
-                element.position,
-                format!("{} needs a summary first", element.qualified),
-            ),
-        };
-        let content = content::read_remaining(reporter, children, element, ContentModel::GROUPING);
-        Ok(Self {
-            open: open?,
-            attributes: common?,
-            summary: summary?,
-            content: content?,
-        })
-    }
-
-    fn write_as(&self, writer: &mut Writer, name: &str) {
-        let attributes = WrittenAttributes::new().with_optional("open", self.open.as_ref());
-        writer.elements(name, self.attributes.written(attributes), |writer| {
-            self.summary.write_as(writer, "summary");
-            write::each(writer, &self.content);
-        });
-    }
-}
-
-walk_fields!(part Details { summary, content });
+element!(part Details [open, ..attributes] { summary = "summary", content of GROUPING });
 
 mixed_element! {
     /// A `figure`: self-contained content, such as an illustration, with

@@ -62,7 +62,7 @@ impl Expression {
             }),
             Model::Null => Expression::Null,
             Model::Unary(operator, operand) => unary(*operator, one(operand)?),
-            Model::Binary(operator, operands) => binary(*operator, two(operands)?),
+            Model::Binary(operator, operands, _) => binary(*operator, two(operands)?),
             Model::Container(operator, operands) => Expression::Container(
                 ContainerOperation::Collection(Collection::of(*operator), all(operands)?),
             ),

@@ -111,9 +111,10 @@ impl AttributeGroup for CommonAttributes {
 }
 
 impl CommonAttributes {
-    /// Its `data-` attributes in no namespace, each by name with its value
-    /// as written: `data-catalog-idref`, `data-qti-suppress-tts`, and
-    /// `data-ssml`, then those kept among its further attributes.
+    /// Its `data-` attributes, each by name with its value as written:
+    /// `data-catalog-idref`, `data-qti-suppress-tts`, and `data-ssml`, then
+    /// its further attributes, which have no other name (interpretation
+    /// INT-013).
     pub(crate) fn data_attributes(&self) -> Vec<(&str, String)> {
         let declared = [
             (
@@ -130,9 +131,6 @@ impl CommonAttributes {
         let further = self
             .extensions
             .iter()
-            .filter(|attribute| {
-                attribute.namespace.is_none() && attribute.name.starts_with("data-")
-            })
             .map(|attribute| (attribute.name.as_str(), attribute.value.clone()));
         declared
             .into_iter()

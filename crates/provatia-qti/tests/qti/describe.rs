@@ -132,7 +132,7 @@ fn a_section_that_selects_is_described_with_what_it_holds_and_presents() {
     ))
     .expect("the section document reads");
     let test = test(
-        r#"<qti-assessment-section-ref identifier="R1" href="pm.xml"/><qti-assessment-section-ref identifier="R2" href="pm.xml"/><qti-assessment-section-ref identifier="R3" href="missing.xml"/>"#,
+        r#"<qti-assessment-section-ref identifier="R1" href="pm.xml"/><qti-assessment-section-ref identifier="R2" href="missing.xml"/>"#,
     );
     let description = test.describe(
         |_, _| None,
@@ -151,8 +151,8 @@ fn a_section_that_selects_is_described_with_what_it_holds_and_presents() {
     };
     assert_eq!(
         structure(&description).parts[0].sections,
-        [described.clone(), untimed("INNER", 1, (1, 2)), described],
-        "a section document met again is given without its sections, and one not given is left out"
+        [described, untimed("INNER", 1, (1, 2))],
+        "a section document that is not given is left out"
     );
 }
 
@@ -471,6 +471,11 @@ fn a_document_that_several_references_name_is_described_once() {
             unresolved_sections: vec!["missing.xml".to_owned()],
             questions: BTreeMap::new(),
         }
+    );
+    assert_eq!(
+        structure(&description).parts[0].sections.len(),
+        1,
+        "the section document stands in the place of the first reference to it"
     );
 }
 

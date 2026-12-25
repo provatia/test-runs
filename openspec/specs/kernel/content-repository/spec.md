@@ -89,7 +89,7 @@ The kernel SHALL refuse to store a test whose adaptive section, inline or in a s
 - **THEN** the kernel refuses it, naming the document's file and the settings, and stores nothing
 
 ### Requirement: Content description
-The kernel SHALL return, for any content version, the root and path that hold it and what `specs/qti/content-inspection` defines of it: its document description, for a test its structure, the conformance features it uses, the vendor-defined extensions it contains, and the rules that give their variable no value. For a test version it SHALL also return the QTI identifier of each item it pins.
+The kernel SHALL return, for any content version, the root and path that hold it and what `specs/qti/content-inspection` defines of it: its document description, for a test its structure, the conformance features it uses, and the vendor-defined extensions it contains. For a test version it SHALL also return the QTI identifier of each item it pins.
 
 #### Scenario: Client reads a test's score range
 - **WHEN** a client requests the description of a test version that declares a `SCORE` outcome with a maximum of 40
@@ -181,6 +181,17 @@ The list of content SHALL give each item the maximum that its latest version dec
 #### Scenario: Item without a maximum
 - **WHEN** a client lists an item whose `SCORE` declares no maximum
 - **THEN** the item is listed without one
+
+### Requirement: Who scores a listed test
+The list of content SHALL give each test who, other than processing, scores an outcome of its latest version or of an item it pins: a person, a machine, both, or nobody.
+
+#### Scenario: Test that gains an essay
+- **WHEN** a client lists a test of choice questions, and again after its second version pins an essay whose `SCORE` a person gives
+- **THEN** the first answer names nobody, and the second a person
+
+#### Scenario: Test scored by a machine
+- **WHEN** a client lists a test that declares an outcome which a machine gives, and whose items processing scores
+- **THEN** the answer names a machine alone
 
 ### Requirement: What refers to a content object
 The kernel SHALL return to a client holding `content:read` the latest version of each content object that refers to a version of a content object, with the version it refers to, in pages: the tests and sections that refer to an item or a section, and the items and tests that refer to a stimulus.

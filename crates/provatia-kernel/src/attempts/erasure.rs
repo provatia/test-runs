@@ -108,7 +108,7 @@ pub(crate) async fn erase(
     }
     // Each record is locked, as every change to an attempt locks it first,
     // in order of identifier, so that two erasures wait for each other.
-    let attempts: Vec<(Uuid, bool, Uuid)> = sqlx::query_as(
+    let attempts: Vec<(AttemptId, bool, DeliveryId)> = sqlx::query_as(
         "SELECT attempt_id, preview, delivery_id FROM attempts WHERE candidate = $1 AND removal IS NULL
          ORDER BY attempt_id FOR UPDATE",
     )
@@ -116,23 +116,20 @@ pub(crate) async fn erase(
     .fetch_all(&mut *transaction)
     .await?;
     let preview = !attempts.is_empty() && attempts.iter().all(|(_, preview, _)| *preview);
-    let deliveries: BTreeSet<DeliveryId> = attempts
-        .iter()
-        .map(|(_, _, delivery)| DeliveryId::from(*delivery))
-        .collect();
+    let deliveries: BTreeSet<DeliveryId> =
+        attempts.iter().map(|(_, _, delivery)| *delivery).collect();
     let erased: Vec<AttemptId> = attempts
         .into_iter()
-        .map(|(attempt, _, _)| AttemptId::from(attempt))
+        .map(|(attempt, _, _)| attempt)
         .collect();
     let removes = Job::Erasure {
         attempts: erased.as_slice(),
         preview,
     };
     jobs::insert(&mut transaction, tenant, erasure.uuid(), removes).await?;
-    let uuids: Vec<Uuid> = erased.iter().map(|attempt| attempt.uuid()).collect();
     sqlx::query("UPDATE attempts SET removal = $2 WHERE attempt_id = ANY ($1)")
-        .bind(&uuids)
-        .bind(erasure.uuid())
+        .bind(&erased)
+        .bind(erasure)
         .execute(&mut *transaction)
         .await?;
     // The candidate's tokens go at once, so that no request of the candidate

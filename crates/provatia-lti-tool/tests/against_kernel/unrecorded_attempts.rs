@@ -289,11 +289,7 @@ async fn the_score_of_an_attempt_taken_over_after_its_result_was_read_is_publish
     launching.launch(async |answer| answer.release()).await;
     pass_over_result(tool).await;
 
-    // The relaunch shows the completed attempt.
-    sqlx::query("UPDATE links SET attempt_limit = 1")
-        .execute(&tool.database.pool)
-        .await
-        .expect("a limit of one attempt");
+    // The relaunch records the completed attempt before it asks.
     let page = Browser::new()
         .open(tool.platform.launch_url(&launch_of("learner-1")))
         .await
@@ -535,6 +531,6 @@ async fn a_launch_recorded_or_refused_an_attempt_is_no_longer_under_way() {
         .open(tool.platform.launch_url(&launch_of("learner-1")))
         .await
         .expect("a page");
-    assert_eq!(page.status, StatusCode::BAD_GATEWAY, "{}", page.body);
+    assert_eq!(page.status, StatusCode::NOT_FOUND, "{}", page.body);
     assert_eq!(under_way(tool).await, 0, "refused");
 }

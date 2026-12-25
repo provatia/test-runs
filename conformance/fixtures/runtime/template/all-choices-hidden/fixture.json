@@ -14,28 +14,17 @@
     }
   ],
   "interpretations": ["INT-087"],
-  "subject": {
-    "item": "item.xml"
-  },
-  "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1
-  },
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
   "steps": [
     {
       "at": "2026-01-05T09:00:05Z",
-      "input": {
-        "type": "begin"
-      },
+      "input": { "type": "begin" },
       "expect": {
         "item": {
           "presented": {
-            "venus": {
-              "text": "Venus"
-            },
-            "mars": {
-              "text": "Mars"
-            }
+            "venus": { "text": "Venus" },
+            "mars": { "text": "Mars" }
           }
         }
       }
@@ -44,23 +33,11 @@
       "at": "2026-01-05T09:00:10Z",
       "input": {
         "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "identifier": "Mars"
-            }
-          }
-        }
+        "responses": { "RESPONSE": { "base": { "identifier": "Mars" } } }
       },
       "expect": {
         "item": {
-          "variables": {
-            "RESPONSE": {
-              "base": {
-                "identifier": "Mars"
-              }
-            }
-          }
+          "variables": { "RESPONSE": { "base": { "identifier": "Mars" } } }
         }
       }
     }

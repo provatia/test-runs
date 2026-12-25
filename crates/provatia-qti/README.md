@@ -39,10 +39,10 @@ fn main() -> Result<(), DocumentError> {
 
 | Document | Type | Read from | Beside `to_xml`, it gives |
 |---|---|---|---|
-| Item | `AssessmentItem` | Text, tree | `view`, `describe`, `conformance_features`, `vendor_extensions`, `misfit_rules`, `asset_references`, `catalog_cards`, `portable_custom_interactions` |
-| Shared stimulus | `AssessmentStimulus` | Text, tree | `describe`, `conformance_features`, `asset_references`, `catalog_cards` |
-| Test | `AssessmentTest` | Text; a tree with its section documents, and with the `DeclaredVariables` of its items | `describe`, `conformance_features`, `vendor_extensions`, `misfit_rules`, `asset_references`, `catalog_cards`, `item_refs`, `section_refs`, `rubric_blocks_at` |
-| Section document | `AssessmentSection` | Text, tree | `describe`, `conformance_features`, `vendor_extensions`, `asset_references`, `catalog_cards`, `item_refs`, `section_refs` |
+| Item | `AssessmentItem` | Text, tree | `view`, `describe`, `conformance_features`, `vendor_extensions`, `misfit_rules`, `rewrite_asset_references`, `catalog_cards`, `portable_custom_interactions` |
+| Shared stimulus | `AssessmentStimulus` | Text, tree | `describe`, `conformance_features`, `rewrite_asset_references`, `catalog_cards` |
+| Test | `AssessmentTest` | Text; a tree with its section documents, and with the `DeclaredVariables` of its items | `describe`, `conformance_features`, `vendor_extensions`, `misfit_rules`, `item_refs`, `section_refs`, `rubric_blocks_at` |
+| Section document | `AssessmentSection` | Text, tree | `describe`, `conformance_features`, `vendor_extensions`, `item_refs`, `section_refs` |
 | Response processing template | `ResponseProcessing` | Text, tree | `standard_template` |
 | Outcome declaration | `OutcomeDeclaration` | Tree | |
 | PNP document | `pnp::PnpDocument` | Text | `named_supports`, `interface_languages`, `conformance_features` |
@@ -166,10 +166,10 @@ The library resolves no file. `describe`, and reading a test with its documents,
 | `write` | Reading every document of the runtime fixtures; the round trip of the items of the choice and response processing fixtures, of the first item and the test of the total-score fixture, of the planets package's items and test, and of the `qti-examples` item whose custom operator carries vendor attributes; and writing content nested to `xml::MAX_DEPTH` |
 | `item` | The model read from the choice fixtures of the conformance suite and the first item of the planets package, the rejection of an interaction nested in a choice interaction's prompt or choice, a document with more violations than `MAX_DIAGNOSTICS_REPORTED`, and the cut of each value a violation quotes |
 | `test`, `stimulus`, `content`, `interaction`, `catalog`, `companion`, `include` | Reading and the round trip of each construct, in documents written for one check |
-| `catalog_cards` | The catalog cards a PNP document selects, and the catalogs of an item and a test they are found in |
+| `catalog_cards` | The catalog cards a PNP document selects, and the catalogs of an item, a rubric block, and the feedback of a test they are found in |
 | `features` | The feature identifiers of documents of the corpus and the conformance fixtures, and the construct of each feature in a document written to hold it |
-| `vendor_extensions` | The custom interactions and custom operators of items, tests, and section documents, each with its position |
-| `misfit_rules` | The rules whose expression gives no value their variable holds, the type of each expression, and that `qti-examples` has two such rules |
+| `vendor_extensions` | The custom interactions and custom operators of items, tests, and section documents, and the selections and orderings a vendor extends, each with its position |
+| `value_types` | The rejection of a rule whose expression gives no value its variable holds and of a comparison of values of two types, each with what to write, and the type of each expression |
 | `unsafe_markup` | The rejection of markup that would run script |
 | `element_ids` | The IDs of a document, and the references to them |
 | `asset_references` | The files a document names, and their references rewritten |

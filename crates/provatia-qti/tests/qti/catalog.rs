@@ -3,7 +3,7 @@
 
 use provatia_qti::AssessmentItem;
 
-use crate::support;
+use crate::support::{self, corpus};
 
 /// An item with a catalog of each form of card: resources, entries, and
 /// none, each with its attributes, a card of a custom support, and
@@ -48,13 +48,7 @@ pub(crate) const CATALOG: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 /// qti/content-model#Output is schema-valid
 #[test]
 fn an_item_with_each_form_of_card_round_trips() {
-    let written = support::round_trip(
-        "the item of catalogs",
-        CATALOG,
-        AssessmentItem::read,
-        AssessmentItem::to_xml,
-    );
-    support::validate(&[("the item of catalogs", written)]);
+    corpus::round_trip(&[("the item of catalogs", CATALOG)]);
 }
 
 #[test]

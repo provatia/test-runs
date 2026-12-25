@@ -1,17 +1,18 @@
-//! The references of expressions and processing rules: the variables they
-//! read and set, and in a test the sections they name. A weight needs no
+//! The references of expressions and processing rules, the variables they
+//! read and set and in a test the sections they name, and the type of the
+//! value a rule sets. A weight needs no
 //! declaration: one that no item reference declares weighs 1 (QTI 3.0.1
 //! information model, section 7.47.2).
 
-use super::{AreaMappingTable, Report, Variable, VariableKind};
+use super::{AreaMappingTable, Report, Variable, VariableKind, differ, misfit, value_type};
 use crate::diagnostics::{Location, excerpt};
 use crate::expression::{
-    Equal, Expression, Index, Inside, OutcomeBound, PatternMatch, Repeat, RoundingMode,
-    TestVariables, ToleranceMode, ToleranceValue,
+    BinaryOperator, Equal, Expression, Index, Inside, OutcomeBound, PatternMatch, Repeat,
+    RoundingMode, TestVariables, ToleranceMode, ToleranceValue,
 };
-use crate::processing::{Rule, SetElement, each_rule};
+use crate::processing::{Rule, SetElement, SetValue, each_rule};
 use crate::simple_types::{Identifier, IntOrIdentifier, NumberOrVariable, Shape};
-use crate::variables::{BaseType, Cardinality};
+use crate::variables::{BaseType, Cardinality, ValueType};
 
 /// What a reference to a variable must name.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -276,6 +277,9 @@ pub(super) fn expression(scope: &impl Scope, report: &mut Report<'_>, expression
             location,
             ..
         }) => reference(identifier, Wanted::Any, location),
+        Expression::Binary(operator, operands, location) => {
+            comparison(scope, report, *operator, operands, location);
+        }
         Expression::Equal(equal) => self::equal(scope, report, equal),
         Expression::PatternMatch(pattern_match) => {
             self::pattern_match(scope, report, pattern_match);
@@ -462,7 +466,7 @@ fn pattern_match(scope: &impl Scope, report: &mut Report<'_>, pattern_match: &Pa
 }
 
 /// Checks the references of `rules`, and of the rules and expressions they
-/// hold.
+/// hold, and that each rule can give the variable it sets a value.
 pub(super) fn rules<R: Rule>(scope: &impl Scope, report: &mut Report<'_>, rules: &[R]) {
     each_rule(rules, &mut |rule| {
         if let Some((element, set)) = rule.set() {
@@ -475,11 +479,107 @@ pub(super) fn rules<R: Rule>(scope: &impl Scope, report: &mut Report<'_>, rules:
             };
             let (identifier, location) = (&set.identifier, &set.location);
             variable(scope, report, element.token(), identifier, wanted, location);
+            // The lookup table, and not the expression, gives the value of a
+            // qti-lookup-outcome-value.
+            if element != SetElement::LookupOutcomeValue {
+                value_set(scope, report, element, set);
+            }
         }
         for held in rule.expressions() {
             expression(scope, report, held);
         }
     });
+}
+
+/// Reports `set`, by which `element` sets a variable, where every value of
+/// its expression is of another cardinality or base type than the variable,
+/// which holds none of them (interpretation INT-109): "The expression which
+/// must have an effective base-type and cardinality that matches the base-type
+/// and cardinality of the outcome variable being set" (QTI 3.0.1 information
+/// model, section 5.130.2).
+fn value_set(scope: &impl Scope, report: &mut Report<'_>, element: SetElement, set: &SetValue) {
+    let identifier = &set.identifier;
+    let Some(declared) = declared_type(scope, identifier) else {
+        return;
+    };
+    let given = value_type(&set.expression, &|read| declared_type(scope, read));
+    if !misfit(declared, given) {
+        return;
+    }
+    let remedy = match (declared.cardinality, declared.base_type, given.base_type) {
+        (Some(Cardinality::Multiple), ..) if declared.cardinality != given.cardinality => {
+            "put qti-multiple around it"
+        }
+        (Some(Cardinality::Ordered), ..) if declared.cardinality != given.cardinality => {
+            "put qti-ordered around it"
+        }
+        (_, Some(BaseType::Float), Some(BaseType::Integer)) => {
+            "write it with base-type=\"float\", or put qti-integer-to-float around it"
+        }
+        (_, Some(BaseType::Integer), Some(BaseType::Float)) => {
+            "write it with base-type=\"integer\", or put qti-round or qti-truncate around it"
+        }
+        _ => "the two must be the same",
+    };
+    report.at(
+        &set.location,
+        format!(
+            "{element} gives {identifier} a value of type {given}, and {identifier} is of type \
+             {declared}; {remedy}"
+        ),
+    );
+}
+
+/// The type of the variable that `identifier` names in `scope`, if it names
+/// one.
+fn declared_type(scope: &impl Scope, identifier: &Identifier) -> Option<ValueType> {
+    match scope.resolve(identifier) {
+        Resolution::Declared(variable) => Some(variable.value_type()),
+        _ => None,
+    }
+}
+
+/// Reports `operator`, read from `location`, where it never compares a value
+/// of the one of `operands` with one of the other: `qti-contains`,
+/// `qti-delete`, `qti-match`, and `qti-member` are NULL then, whatever the
+/// candidate answers (QTI 3.0.1 information model, sections 2.11.3.17,
+/// 2.11.3.18, 2.11.3.28, and 2.11.3.29).
+fn comparison(
+    scope: &impl Scope,
+    report: &mut Report<'_>,
+    operator: BinaryOperator,
+    operands: &[Expression; 2],
+    location: &Location,
+) {
+    let [first, second] = operands
+        .each_ref()
+        .map(|operand| value_type(operand, &|read| declared_type(scope, read)));
+    let (Some(one), Some(other)) = (first.cardinality, second.cardinality) else {
+        return;
+    };
+    let is_container =
+        |cardinality| matches!(cardinality, Cardinality::Multiple | Cardinality::Ordered);
+    let (fits, wanted) = match operator {
+        BinaryOperator::Match => (one == other, "both must be of one type"),
+        BinaryOperator::Contains => (
+            one == other && is_container(one),
+            "both must be multiple, or both ordered, and of one base type",
+        ),
+        BinaryOperator::Member | BinaryOperator::Delete => (
+            one == Cardinality::Single && is_container(other),
+            "the first must be single, the second multiple or ordered, and both of one base type",
+        ),
+        _ => return,
+    };
+    if !fits || differ(first.base_type, second.base_type) {
+        report.at(
+            location,
+            format!(
+                "{} compares a value of type {first} with one of type {second}; {wanted}",
+                operator.token()
+            ),
+        );
+    }
 }
 
 /// Checks, with `reference`, the variable an attribute of an expression at

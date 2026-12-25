@@ -8,6 +8,7 @@
 
 use crate::element::read::{self, Attributes, Children, Read, Reporter};
 use crate::element::write::{WriteXml, Writer, WrittenAttributes};
+use crate::element::{Child, ChildField, ElementType, NamedElement, element};
 use crate::simple_types::{Language, Lexical};
 use crate::xml::Element;
 
@@ -15,7 +16,7 @@ use super::braille::Braille;
 use super::spoken::Spoken;
 use super::text_appearance::TextAppearance;
 use super::vocabulary::{CalculatorType, Extensible, Hazard, HexColor, InputRequirement};
-use super::{empty, empty_content, pnp_local, unordered, write_value};
+use super::{SettingValue, choice, empty, pnp_local, unordered};
 
 crate::enumeration! {
     /// An access mode a support replaces, whose token is the name of its
@@ -44,6 +45,38 @@ crate::enumeration! {
         Textual = "replace-access-mode-textual",
         /// Information that requires sight.
         Visual = "replace-access-mode-visual",
+    }
+}
+
+/// The `replace-access-mode-*` elements that open the content of a support,
+/// each at most once.
+impl ChildField for Vec<AccessMode> {
+    fn read_from(reporter: &mut Reporter, children: &mut Children<'_>) -> Read<Self> {
+        let parent = children.parent();
+        let mut modes = Vec::new();
+        while let Some((child, mode)) =
+            children.next_with(|name| pnp_local(name).and_then(AccessMode::from_token))
+        {
+            empty(reporter, child);
+            if modes.contains(&mode) {
+                reporter.report(
+                    child.position,
+                    format!(
+                        "{} allows at most one {}",
+                        parent.qualified, child.qualified
+                    ),
+                );
+            } else {
+                modes.push(mode);
+            }
+        }
+        Ok(modes)
+    }
+}
+
+impl WriteXml for AccessMode {
+    fn write(&self, writer: &mut Writer) {
+        writer.empty(self.token(), WrittenAttributes::new());
     }
 }
 
@@ -187,21 +220,21 @@ impl SupportName {
             Self::InputRequirements => "input-requirements",
             Self::Language(support) => support.token(),
             Self::Simple(support) => support.token(),
-            Self::AdditionalTestingTime => "additional-testing-time",
-            Self::LineReader => "line-reader",
-            Self::InvertDisplayPolarity => "invert-display-polarity",
-            Self::Magnification => "magnification",
-            Self::Spoken => "spoken",
-            Self::Braille => "braille",
-            Self::LongDescription => "long-description",
-            Self::TextAppearance => "text-appearance",
-            Self::CalculatorOnScreen => "calculator-on-screen",
+            Self::AdditionalTestingTime => AdditionalTestingTime::NAME,
+            Self::LineReader => LineReader::NAME,
+            Self::InvertDisplayPolarity => InvertDisplayPolarity::NAME,
+            Self::Magnification => Magnification::NAME,
+            Self::Spoken => Spoken::NAME,
+            Self::Braille => Braille::NAME,
+            Self::LongDescription => LongDescription::NAME,
+            Self::TextAppearance => TextAppearance::NAME,
+            Self::CalculatorOnScreen => CalculatorOnScreen::NAME,
             Self::OnScreenTool(tool) => tool.token(),
         }
     }
 
     /// The support whose element is named `token`, if one is.
-    pub(super) fn from_token(token: &str) -> Option<Self> {
+    pub(crate) fn from_token(token: &str) -> Option<Self> {
         LanguageSupport::from_token(token)
             .map(Self::Language)
             .or_else(|| SimpleSupport::from_token(token).map(Self::Simple))
@@ -271,52 +304,45 @@ impl Support {
         })
     }
 
-    /// Reads the support the element `local` of the profile is, or returns
-    /// `None` when the profile names no support so.
-    pub(super) fn read(
-        reporter: &mut Reporter,
-        element: &Element,
-        local: &str,
-    ) -> Option<Read<Self>> {
-        let name = match local {
-            "hazard-avoidance" => {
-                return Some(read::simple_value(reporter, element).map(Self::HazardAvoidance));
-            }
-            "environment" => {
-                return Some(Environment::read(reporter, element).map(Self::Environment));
-            }
-            _ => SupportName::from_token(local)?,
-        };
-        Some(match name {
+    /// Reads the support that `element` is, or returns `None` when the
+    /// profile names no support so.
+    pub(super) fn read(reporter: &mut Reporter, element: &Element) -> Option<Read<Self>> {
+        let local = pnp_local(&element.name)?;
+        if local == "hazard-avoidance" {
+            return Some(read::simple_value(reporter, element).map(Self::HazardAvoidance));
+        }
+        if local == Environment::NAME {
+            return Some(ElementType::read(reporter, element).map(Self::Environment));
+        }
+        Some(match SupportName::from_token(local)? {
             SupportName::InputRequirements => {
                 read::simple_value(reporter, element).map(Self::InputRequirements)
             }
             SupportName::Language(support) => {
-                LanguageMode::read(reporter, element).map(|mode| Self::Language(support, mode))
+                ElementType::read(reporter, element).map(|mode| Self::Language(support, mode))
             }
-            SupportName::Simple(support) => {
-                Ok(Self::Simple(support, access_modes_only(reporter, element)))
-            }
+            SupportName::Simple(support) => ElementType::read(reporter, element)
+                .map(|Replacing { replaces }| Self::Simple(support, replaces)),
             SupportName::AdditionalTestingTime => {
-                AdditionalTestingTime::read(reporter, element).map(Self::AdditionalTestingTime)
+                ElementType::read(reporter, element).map(Self::AdditionalTestingTime)
             }
-            SupportName::LineReader => LineReader::read(reporter, element).map(Self::LineReader),
+            SupportName::LineReader => ElementType::read(reporter, element).map(Self::LineReader),
             SupportName::InvertDisplayPolarity => {
-                InvertDisplayPolarity::read(reporter, element).map(Self::InvertDisplayPolarity)
+                ElementType::read(reporter, element).map(Self::InvertDisplayPolarity)
             }
             SupportName::Magnification => {
-                Magnification::read(reporter, element).map(Self::Magnification)
+                ElementType::read(reporter, element).map(Self::Magnification)
             }
-            SupportName::Spoken => Spoken::read(reporter, element).map(Self::Spoken),
-            SupportName::Braille => Braille::read(reporter, element).map(Self::Braille),
+            SupportName::Spoken => ElementType::read(reporter, element).map(Self::Spoken),
+            SupportName::Braille => ElementType::read(reporter, element).map(Self::Braille),
             SupportName::LongDescription => {
-                LongDescription::read(reporter, element).map(Self::LongDescription)
+                ElementType::read(reporter, element).map(Self::LongDescription)
             }
             SupportName::TextAppearance => {
-                TextAppearance::read(reporter, element).map(Self::TextAppearance)
+                ElementType::read(reporter, element).map(Self::TextAppearance)
             }
             SupportName::CalculatorOnScreen => {
-                CalculatorOnScreen::read(reporter, element).map(Self::CalculatorOnScreen)
+                ElementType::read(reporter, element).map(Self::CalculatorOnScreen)
             }
             SupportName::OnScreenTool(tool) => {
                 empty(reporter, element);
@@ -329,13 +355,11 @@ impl Support {
 impl WriteXml for Support {
     fn write(&self, writer: &mut Writer) {
         match self {
-            Self::HazardAvoidance(hazard) => write_value(writer, "hazard-avoidance", hazard),
-            Self::InputRequirements(input) => write_value(writer, "input-requirements", input),
+            Self::HazardAvoidance(hazard) => hazard.write_as(writer, "hazard-avoidance"),
+            Self::InputRequirements(input) => input.write_as(writer, "input-requirements"),
             Self::Language(support, mode) => mode.write_as(writer, support.token()),
-            Self::Simple(support, modes) => {
-                writer.elements(support.token(), WrittenAttributes::new(), |writer| {
-                    write_access_modes(writer, modes);
-                });
+            Self::Simple(support, replaces) => {
+                writer.children(support.token(), WrittenAttributes::new(), &[replaces]);
             }
             Self::AdditionalTestingTime(time) => time.write(writer),
             Self::LineReader(line_reader) => line_reader.write(writer),
@@ -352,6 +376,13 @@ impl WriteXml for Support {
     }
 }
 
+/// The element of a [`SimpleSupport`].
+struct Replacing {
+    replaces: Vec<AccessMode>,
+}
+
+element!(Replacing [] { replaces });
+
 /// The parameters of a support in a language.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LanguageMode {
@@ -361,25 +392,7 @@ pub struct LanguageMode {
     pub xml_lang: Language,
 }
 
-impl LanguageMode {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let xml_lang = attributes.required(reporter, "xml:lang");
-        attributes.finish(reporter);
-        let replaces = access_modes_only(reporter, element);
-        Ok(Self {
-            replaces,
-            xml_lang: xml_lang?,
-        })
-    }
-
-    fn write_as(&self, writer: &mut Writer, name: &str) {
-        let attributes = WrittenAttributes::new().with("xml:lang", &self.xml_lang);
-        writer.elements(name, attributes, |writer| {
-            write_access_modes(writer, &self.replaces);
-        });
-    }
-}
+element!(LanguageMode [xml_lang = "xml:lang"] { replaces });
 
 /// `additional-testing-time`: more time than a test's limits give.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -390,63 +403,7 @@ pub struct AdditionalTestingTime {
     pub time: DeclaredTime,
 }
 
-impl AdditionalTestingTime {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        Attributes::new(element).finish(reporter);
-        let mut children = Children::new(reporter, element);
-        let replaces = read_access_modes(reporter, element, &mut children);
-        let time = match children.next_element() {
-            Some(child) => match pnp_local(&child.name) {
-                Some("time-multiplier") => {
-                    read::simple_value(reporter, child).map(DeclaredTime::Multiplier)
-                }
-                Some("fixed-minutes") => {
-                    read::simple_value(reporter, child).map(DeclaredTime::FixedMinutes)
-                }
-                Some("unlimited") => {
-                    empty(reporter, child);
-                    Ok(DeclaredTime::Unlimited)
-                }
-                _ => read::not_allowed(reporter, child, element),
-            },
-            None => reporter.reject(
-                element.position,
-                format!(
-                    "{} needs one of time-multiplier, fixed-minutes, or unlimited",
-                    element.qualified
-                ),
-            ),
-        };
-        children.finish(reporter);
-        Ok(Self {
-            replaces,
-            time: time?,
-        })
-    }
-}
-
-impl WriteXml for AdditionalTestingTime {
-    fn write(&self, writer: &mut Writer) {
-        writer.elements(
-            "additional-testing-time",
-            WrittenAttributes::new(),
-            |writer| {
-                write_access_modes(writer, &self.replaces);
-                match &self.time {
-                    DeclaredTime::Multiplier(multiplier) => {
-                        write_value(writer, "time-multiplier", multiplier);
-                    }
-                    DeclaredTime::FixedMinutes(minutes) => {
-                        write_value(writer, "fixed-minutes", minutes);
-                    }
-                    DeclaredTime::Unlimited => {
-                        writer.empty("unlimited", WrittenAttributes::new());
-                    }
-                }
-            },
-        );
-    }
-}
+element!(AdditionalTestingTime = "additional-testing-time" [] { replaces, time });
 
 /// How much more time `additional-testing-time` gives.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -459,6 +416,22 @@ pub enum DeclaredTime {
     Unlimited,
 }
 
+choice!(DeclaredTime {
+    Multiplier(multiplier) = "time-multiplier",
+    FixedMinutes(minutes) = "fixed-minutes",
+    Unlimited = "unlimited",
+});
+
+impl Child for DeclaredTime {
+    const NAMES: &'static str = "one of time-multiplier, fixed-minutes, or unlimited";
+
+    fn read_next(reporter: &mut Reporter, children: &mut Children<'_>) -> Option<Read<Self>> {
+        let time = Self::read(reporter, children.peek()?)?;
+        children.next_element();
+        Some(time)
+    }
+}
+
 /// `line-reader`: a guide that follows the line being read.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LineReader {
@@ -468,28 +441,7 @@ pub struct LineReader {
     pub highlight_color: Option<HexColor>,
 }
 
-impl LineReader {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let highlight_color = attributes.optional(reporter, "highlight-color");
-        attributes.finish(reporter);
-        let replaces = access_modes_only(reporter, element);
-        Ok(Self {
-            replaces,
-            highlight_color: highlight_color?,
-        })
-    }
-}
-
-impl WriteXml for LineReader {
-    fn write(&self, writer: &mut Writer) {
-        let attributes = WrittenAttributes::new()
-            .with_optional("highlight-color", self.highlight_color.as_ref());
-        writer.elements("line-reader", attributes, |writer| {
-            write_access_modes(writer, &self.replaces);
-        });
-    }
-}
+element!(LineReader = "line-reader" [highlight_color] { replaces });
 
 /// `invert-display-polarity`: the colours of text and its background.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -502,31 +454,7 @@ pub struct InvertDisplayPolarity {
     pub background: Option<HexColor>,
 }
 
-impl InvertDisplayPolarity {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let foreground = attributes.optional(reporter, "foreground");
-        let background = attributes.optional(reporter, "background");
-        attributes.finish(reporter);
-        let replaces = access_modes_only(reporter, element);
-        Ok(Self {
-            replaces,
-            foreground: foreground?,
-            background: background?,
-        })
-    }
-}
-
-impl WriteXml for InvertDisplayPolarity {
-    fn write(&self, writer: &mut Writer) {
-        let attributes = WrittenAttributes::new()
-            .with_optional("foreground", self.foreground.as_ref())
-            .with_optional("background", self.background.as_ref());
-        writer.elements("invert-display-polarity", attributes, |writer| {
-            write_access_modes(writer, &self.replaces);
-        });
-    }
-}
+element!(InvertDisplayPolarity = "invert-display-polarity" [foreground, background] { replaces });
 
 /// `magnification`: content enlarged on screen by a factor, alike or
 /// separately for text and other content.
@@ -538,51 +466,7 @@ pub struct Magnification {
     pub scope: MagnificationScope,
 }
 
-impl Magnification {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        Attributes::new(element).finish(reporter);
-        let mut children = Children::new(reporter, element);
-        let replaces = read_access_modes(reporter, element, &mut children);
-        let mut zoom = |local: &str, reporter: &mut Reporter| {
-            children
-                .next_if(|name| pnp_local(name) == Some(local))
-                .map(|child| ZoomAmount::read(reporter, child))
-        };
-        let scope = if let Some(all_content) = zoom("all-content", reporter) {
-            all_content.map(MagnificationScope::AllContent)
-        } else {
-            let text = zoom("text", reporter).transpose();
-            let non_text = zoom("non-text", reporter).transpose();
-            text.and_then(|text| {
-                non_text.map(|non_text| MagnificationScope::Separately { text, non_text })
-            })
-        };
-        children.finish(reporter);
-        Ok(Self {
-            replaces,
-            scope: scope?,
-        })
-    }
-}
-
-impl WriteXml for Magnification {
-    fn write(&self, writer: &mut Writer) {
-        writer.elements("magnification", WrittenAttributes::new(), |writer| {
-            write_access_modes(writer, &self.replaces);
-            match &self.scope {
-                MagnificationScope::AllContent(zoom) => zoom.write_as(writer, "all-content"),
-                MagnificationScope::Separately { text, non_text } => {
-                    if let Some(text) = text {
-                        text.write_as(writer, "text");
-                    }
-                    if let Some(non_text) = non_text {
-                        non_text.write_as(writer, "non-text");
-                    }
-                }
-            }
-        });
-    }
-}
+element!(Magnification = "magnification" [] { replaces, scope });
 
 /// What `magnification` magnifies.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -599,6 +483,41 @@ pub enum MagnificationScope {
     },
 }
 
+impl ChildField for MagnificationScope {
+    fn read_from(reporter: &mut Reporter, children: &mut Children<'_>) -> Read<Self> {
+        let mut zoom = |local: &str| {
+            children
+                .next_if(|name| pnp_local(name) == Some(local))
+                .map(|child| ZoomAmount::read(reporter, child))
+                .transpose()
+        };
+        if let Some(all_content) = zoom("all-content")? {
+            return Ok(Self::AllContent(all_content));
+        }
+        let text = zoom("text");
+        let non_text = zoom("non-text");
+        Ok(Self::Separately {
+            text: text?,
+            non_text: non_text?,
+        })
+    }
+}
+
+impl WriteXml for MagnificationScope {
+    fn write(&self, writer: &mut Writer) {
+        match self {
+            Self::AllContent(zoom) => zoom.write_as(writer, "all-content"),
+            Self::Separately { text, non_text } => {
+                for (zoom, name) in [(text, "text"), (non_text, "non-text")] {
+                    if let Some(zoom) = zoom {
+                        zoom.write_as(writer, name);
+                    }
+                }
+            }
+        }
+    }
+}
+
 /// An amount of magnification.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ZoomAmount {
@@ -606,12 +525,12 @@ pub struct ZoomAmount {
     pub zoom_amount: Option<Lexical<f64>>,
 }
 
-impl ZoomAmount {
+impl ElementType for ZoomAmount {
     fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
         let mut attributes = Attributes::new(element);
         let zoom_amount = attributes.optional(reporter, "zoom-amount");
         attributes.finish(reporter);
-        empty_content(reporter, element);
+        read::empty_content(reporter, element);
         Ok(Self {
             zoom_amount: zoom_amount?,
         })
@@ -635,28 +554,7 @@ pub struct LongDescription {
     pub hide_visually: Option<Lexical<bool>>,
 }
 
-impl LongDescription {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let hide_visually = attributes.optional(reporter, "hide-visually");
-        attributes.finish(reporter);
-        let replaces = access_modes_only(reporter, element);
-        Ok(Self {
-            replaces,
-            hide_visually: hide_visually?,
-        })
-    }
-}
-
-impl WriteXml for LongDescription {
-    fn write(&self, writer: &mut Writer) {
-        let attributes =
-            WrittenAttributes::new().with_optional("hide-visually", self.hide_visually.as_ref());
-        writer.elements("long-description", attributes, |writer| {
-            write_access_modes(writer, &self.replaces);
-        });
-    }
-}
+element!(LongDescription = "long-description" [hide_visually] { replaces });
 
 /// `environment`: the physical space the candidate occupies, described for
 /// the people who prepare it.
@@ -668,48 +566,7 @@ pub struct Environment {
     pub details: Vec<EnvironmentDetail>,
 }
 
-impl Environment {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        Attributes::new(element).finish(reporter);
-        let mut children = Children::new(reporter, element);
-        let replaces = read_access_modes(reporter, element, &mut children);
-        let details = unordered(reporter, element, children, &[], &[], |reporter, child| {
-            Some(match pnp_local(&child.name)? {
-                "description" => {
-                    read::simple_value(reporter, child).map(EnvironmentDetail::Description)
-                }
-                "medical" => read::simple_value(reporter, child).map(EnvironmentDetail::Medical),
-                "software" => read::simple_value(reporter, child).map(EnvironmentDetail::Software),
-                "hardware" => read::simple_value(reporter, child).map(EnvironmentDetail::Hardware),
-                "breaks" => read::simple_value(reporter, child).map(EnvironmentDetail::Breaks),
-                _ => return None,
-            })
-        });
-        Ok(Self {
-            replaces,
-            details: details?,
-        })
-    }
-}
-
-impl WriteXml for Environment {
-    fn write(&self, writer: &mut Writer) {
-        writer.elements("environment", WrittenAttributes::new(), |writer| {
-            write_access_modes(writer, &self.replaces);
-            for detail in &self.details {
-                match detail {
-                    EnvironmentDetail::Description(text) => {
-                        write_value(writer, "description", text);
-                    }
-                    EnvironmentDetail::Medical(text) => write_value(writer, "medical", text),
-                    EnvironmentDetail::Software(text) => write_value(writer, "software", text),
-                    EnvironmentDetail::Hardware(text) => write_value(writer, "hardware", text),
-                    EnvironmentDetail::Breaks(breaks) => write_value(writer, "breaks", breaks),
-                }
-            }
-        });
-    }
-}
+element!(Environment = "environment" [] { replaces, details });
 
 /// A detail of `environment`, each text written for a person to read.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -726,6 +583,20 @@ pub enum EnvironmentDetail {
     Breaks(Lexical<bool>),
 }
 
+choice!(EnvironmentDetail {
+    Description(text) = "description",
+    Medical(text) = "medical",
+    Software(text) = "software",
+    Hardware(text) = "hardware",
+    Breaks(breaks) = "breaks",
+});
+
+impl ChildField for Vec<EnvironmentDetail> {
+    fn read_from(reporter: &mut Reporter, children: &mut Children<'_>) -> Read<Self> {
+        unordered(reporter, children, &[], &[], EnvironmentDetail::read)
+    }
+}
+
 /// `calculator-on-screen`: a calculator made available on screen.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CalculatorOnScreen {
@@ -733,64 +604,24 @@ pub struct CalculatorOnScreen {
     pub calculator_type: Option<Extensible<CalculatorType>>,
 }
 
-impl CalculatorOnScreen {
+impl ElementType for CalculatorOnScreen {
     fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
         let mut attributes = Attributes::new(element);
         let calculator_type = attributes.optional(reporter, "calculator-type");
         attributes.finish(reporter);
-        empty_content(reporter, element);
+        read::empty_content(reporter, element);
         Ok(Self {
             calculator_type: calculator_type?,
         })
     }
-}
 
-impl WriteXml for CalculatorOnScreen {
-    fn write(&self, writer: &mut Writer) {
+    fn write_as(&self, writer: &mut Writer, name: &str) {
         let attributes = WrittenAttributes::new()
             .with_optional("calculator-type", self.calculator_type.as_ref());
-        writer.empty("calculator-on-screen", attributes);
+        writer.empty(name, attributes);
     }
 }
 
-/// Reads the `replace-access-mode-*` children that open the content of
-/// `parent`, each at most once.
-pub(super) fn read_access_modes(
-    reporter: &mut Reporter,
-    parent: &Element,
-    children: &mut Children<'_>,
-) -> Vec<AccessMode> {
-    let mut modes = Vec::new();
-    while let Some((child, mode)) =
-        children.next_with(|name| pnp_local(name).and_then(AccessMode::from_token))
-    {
-        empty(reporter, child);
-        if modes.contains(&mode) {
-            reporter.report(
-                child.position,
-                format!(
-                    "{} allows at most one {}",
-                    parent.qualified, child.qualified
-                ),
-            );
-        } else {
-            modes.push(mode);
-        }
-    }
-    modes
-}
-
-/// Reads an element whose content is the access modes it replaces and
-/// nothing else.
-fn access_modes_only(reporter: &mut Reporter, element: &Element) -> Vec<AccessMode> {
-    let mut children = Children::new(reporter, element);
-    let modes = read_access_modes(reporter, element, &mut children);
-    children.finish(reporter);
-    modes
-}
-
-pub(super) fn write_access_modes(writer: &mut Writer, modes: &[AccessMode]) {
-    for mode in modes {
-        writer.empty(mode.token(), WrittenAttributes::new());
-    }
+impl NamedElement for CalculatorOnScreen {
+    const NAME: &'static str = "calculator-on-screen";
 }

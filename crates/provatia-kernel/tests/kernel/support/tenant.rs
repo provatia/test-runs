@@ -220,7 +220,7 @@ impl Tenant {
     pub(crate) async fn client_with(&self, scopes: &[&str]) -> TenantClient {
         let credential = self
             .installation
-            .issue_credential(self.client.tenant(), scopes);
+            .issue_another_credential(self.client.tenant(), scopes);
         TenantClient::new(self.server.url(), credential).await
     }
 

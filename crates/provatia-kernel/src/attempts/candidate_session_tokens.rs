@@ -11,10 +11,6 @@ use serde::Serialize;
 use serde_json::json;
 use time::Duration;
 use utoipa::ToSchema;
-use uuid::Uuid;
-
-use super::not_found;
-use super::observation::load;
 
 use crate::api::body::Members;
 use crate::api::idempotency::IdempotencyKey;
@@ -96,9 +92,7 @@ pub(crate) async fn issue(
     let id: AttemptId = provatia_api::from_path(&attempt?.0)?;
     let IssueCandidateSessionToken { revoke_earlier } = IssueCandidateSessionToken::read(body)?;
     let mut transaction = tenant_transaction(&credential.database, credential.tenant).await?;
-    load(&mut transaction, id)
-        .await?
-        .ok_or_else(|| not_found(id))?;
+    super::lock(&mut transaction, id).await?;
     // A repeated key issues a new token, as the API description states, so
     // the claim's outcome is ignored; the claim still refuses a key reused
     // for another request.
@@ -150,9 +144,7 @@ pub(crate) async fn revoke(
     credential.require(Scope::AttemptsWrite)?;
     let id: AttemptId = provatia_api::from_path(&attempt?.0)?;
     let mut transaction = tenant_transaction(&credential.database, credential.tenant).await?;
-    load(&mut transaction, id)
-        .await?
-        .ok_or_else(|| not_found(id))?;
+    super::lock(&mut transaction, id).await?;
     delete(&mut transaction, &[id]).await?;
     transaction.commit().await?;
     Ok(StatusCode::NO_CONTENT)
@@ -169,9 +161,9 @@ pub(super) async fn insert(
         "INSERT INTO candidate_session_tokens (tenant_id, token_digest, attempt_id, expires_at)
          VALUES ($1, $2, $3, now() + $4)",
     )
-    .bind(tenant.uuid())
+    .bind(tenant)
     .bind(provatia_api::secret_digest(&token))
-    .bind(id.uuid())
+    .bind(id)
     .bind(CANDIDATE_SESSION_TOKEN_LIFETIME)
     .execute(&mut **transaction)
     .await?;
@@ -184,9 +176,8 @@ pub(super) async fn delete(
     transaction: &mut Transaction,
     attempts: &[AttemptId],
 ) -> Result<(), sqlx::Error> {
-    let attempts: Vec<Uuid> = attempts.iter().map(|attempt| attempt.uuid()).collect();
     sqlx::query("DELETE FROM candidate_session_tokens WHERE attempt_id = ANY ($1)")
-        .bind(&attempts)
+        .bind(attempts)
         .execute(&mut **transaction)
         .await?;
     Ok(())

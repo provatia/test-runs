@@ -10,10 +10,17 @@ import type { ItemKey } from "@provatia/kernel-client";
 import { expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
 
-import { itemMarkup } from "../../../samples/items.ts";
-import { RenderingFailedEvent } from "../../../src/index.ts";
+import {
+  CHOICE_INTERACTION,
+  itemMarkup,
+  RESPONSE_DECLARATION,
+} from "../../../samples/items.ts";
+import {
+  RenderingFailedEvent,
+  ResponseChangedEvent,
+} from "../../../src/index.ts";
 import "../../../src/shell/later-components.ts";
-import { ENGLISH } from "../../../src/locales/index.ts";
+import { ENGLISH, INDONESIAN } from "../../../src/locales/index.ts";
 import { withoutModule } from "../../blocked-modules.ts";
 import { bodyRoot, placeItem } from "../../placed-item.ts";
 import { silence } from "../../silence.ts";
@@ -104,28 +111,93 @@ test("a formula in the question, a stimulus, a rubric block, or feedback that do
   }
 });
 
-test("a stimulus whose recording plays stays as it is where another part of it is asked for again", async () => {
+/** The item view's stimulus of an audio, `src`, which plays by itself if at all. */
+function listening(src: string): { identifier: string; markup: string } {
+  return {
+    identifier: "listening",
+    markup: `<qti-assessment-stimulus xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="listening" title="Listening"><qti-stimulus-body><audio src="${src}"/></qti-stimulus-body></qti-assessment-stimulus>`,
+  };
+}
+
+/** player/rendering#Part that comes while the candidate is at work */
+test("the volume of a recording that did not load comes beside it as it plays on, while the candidate types, also in the next question", async () => {
   const unblock = await withoutModule("/src/content/volume-control");
-  const item = placeItem(itemMarkup("<p>Question 1</p>"));
-  item.stimuli = [
-    {
-      identifier: "listening",
-      markup:
-        '<qti-assessment-stimulus xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="listening" title="Listening"><qti-stimulus-body><audio src="/listening.wav"/></qti-stimulus-body></qti-assessment-stimulus>',
-    },
-  ];
+  const written = itemMarkup(
+    '<qti-extended-text-interaction response-identifier="RESPONSE"/>',
+    '<qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/>',
+  );
+  const item = placeItem(written);
+  item.itemKey = "I1" as ItemKey;
+  item.stimuli = [listening("/listening.wav")];
   await expect.poll(() => notice(item)?.role).toBe("alert");
   const audio = findThroughShadowRoots(item, "audio") as HTMLAudioElement;
   audio.src = silence(10);
+  const field = () =>
+    findThroughShadowRoots(item, "textarea") as HTMLTextAreaElement;
+  await expect.poll(field).toBeDefined();
   // A browser plays once a person has pressed in the page.
-  await userEvent.click(item);
+  await userEvent.click(field());
   await audio.play();
+
+  // The next question refers to the same stimulus, and tells of it as well.
+  item.itemKey = "I2" as ItemKey;
+  item.markup = written.replace("<qti-item-body>", "<qti-item-body><p>2</p>");
+  await expect.poll(() => bodyRoot(item).textContent).toContain("2");
+  await expect.poll(() => notice(item)?.role).toBe("alert");
+  await expect.poll(field).toBeDefined();
+  const typedIn = field();
+  await userEvent.click(typedIn);
+  await userEvent.keyboard("Phobos");
+
   await unblock();
   item.loadAgain();
   await item.updateComplete;
+  expect(notice(item)).toBeNull();
+  expect(
+    findThroughShadowRoots(item, "provatia-volume-control")?.shadowRoot,
+  ).not.toBeNull();
   expect(findThroughShadowRoots(item, "audio")).toBe(audio);
   expect(audio.paused).toBe(false);
+  await userEvent.keyboard(" and Deimos");
+  expect(field()).toBe(typedIn);
+  expect(typedIn.value).toBe("Phobos and Deimos");
+});
+
+/** player/rendering#Part of an interaction's own content that does not load */
+test("the control that starts a recording in a prompt is told each time it does not load, and comes the third time", async () => {
+  const unblock = await withoutModule("/src/content/media-start");
+  const item = placeItem(
+    itemMarkup(
+      CHOICE_INTERACTION.replace(
+        "<qti-simple-choice",
+        '<qti-prompt><audio src="/missing.wav" autoplay="true"/></qti-prompt><qti-simple-choice',
+      ),
+      RESPONSE_DECLARATION,
+    ),
+  );
+  const told: string[] = [];
+  item.addEventListener(RenderingFailedEvent.type, ({ error }) => {
+    told.push(error.name);
+  });
+  const retry = () => notice(item)?.querySelector("button");
+  await expect.poll(retry).toBeDefined();
+  expect(told).toHaveLength(1);
+  await userEvent.click(retry() as Element);
+  await expect.poll(() => told.length).toBe(2);
+  await expect.poll(() => item.shadowRoot?.activeElement).toBe(retry());
+
+  await unblock();
+  await userEvent.click(retry() as Element);
+  await expect.poll(() => document.activeElement).toBe(item);
   expect(notice(item)).toBeNull();
+  await expect
+    .poll(() =>
+      findThroughShadowRoots(item, "provatia-media-start")
+        ?.shadowRoot?.querySelector("button")
+        ?.textContent.trim(),
+    )
+    .toBe(ENGLISH.strings.media.play);
+  expect(told).toHaveLength(2);
 });
 
 /** player/rendering#Question whose code does not load */
@@ -147,3 +219,37 @@ test("a written answer kept in its box whose controls do not load is told, and t
   expect(notice(item)).toBeNull();
   await expect.poll(() => field()?.readOnly).toBe(false);
 });
+
+/** player/rendering#Question whose code does not load */
+test.each([
+  ["the code", "/src/item/final-answer", ENGLISH],
+  ["the words", "/src/locales/final-answer-indonesian", INDONESIAN],
+])(
+  "an option is no final answer until %s of its confirmation can be loaded, which the item tells",
+  async (_, module, locale) => {
+    const unblock = await withoutModule(module);
+    const item = placeItem(
+      itemMarkup(CHOICE_INTERACTION, RESPONSE_DECLARATION),
+    );
+    item.locale = locale;
+    item.finalOnceChosen = true;
+    const given: unknown[] = [];
+    item.addEventListener(ResponseChangedEvent.type, (event) => {
+      given.push(event.value);
+    });
+    await expect.poll(() => notice(item)?.role).toBe("alert");
+    const choose = () => findThroughShadowRoots(item, "input")?.click();
+    choose();
+    expect(given).toEqual([]);
+    await unblock();
+    item.loadAgain();
+    await item.updateComplete;
+    expect(notice(item)).toBeNull();
+    choose();
+    await item.updateComplete;
+    expect(
+      findThroughShadowRoots(item, '[part="final-answer"] button'),
+    ).toBeDefined();
+    expect(given).toEqual([]);
+  },
+);

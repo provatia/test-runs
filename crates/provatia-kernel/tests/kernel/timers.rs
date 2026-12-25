@@ -2,17 +2,28 @@
 //! response to the candidate reports, and the time limits applied when the
 //! attempt is next accessed.
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use provatia_qti_runtime::{ItemSession, ItemState};
+use provatia_service_testing::content::edited;
+use provatia_service_testing::wait_for_locks;
+use provatia_test_cat_engine::{Operation, TestCatEngine};
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 use time::OffsetDateTime;
+use time::format_description::well_known::Rfc3339;
 
 use crate::candidate::stored_session;
+use crate::support::adaptive::{
+    CAT_ENGINE_VARIABLES, adaptive_package, adaptive_section, answer_and_move, engine_credentials,
+    presented,
+};
 use crate::support::documents::{timed_planets, timed_section_planets};
+use crate::support::operations::EVERY_SCOPE;
 use crate::support::{
-    CandidateAttempt, Checked, SCOPES, Tenant, attempt_uuid, choice, poll, seconds_left,
+    CANDIDATE, CandidateAttempt, Checked, SCOPES, Tenant, attempt_uuid, choice, lock_table, poll,
+    seconds_left,
 };
 
 /// The time limit of a test that acts before it elapses: 6 seconds, of
@@ -128,6 +139,71 @@ async fn every_response_reports_the_time_left_in_each_timed_unit() {
     }
 }
 
+/// The time left in `unit` once `attempt`, followed again and again, reports
+/// less than `earlier`, or as last reported.
+async fn left_below(attempt: &CandidateAttempt, unit: &str, earlier: f64) -> f64 {
+    let state = poll(
+        async || attempt.follow(None, 0).await,
+        |state| seconds_left(state, unit) < earlier,
+    )
+    .await;
+    seconds_left(&state, unit)
+}
+
+/// kernel/candidate-session#Test named as one of its items
+#[tokio::test]
+async fn the_time_of_a_test_named_as_its_item_runs_on_once_the_item_is_closed() {
+    let limited = r#"<qti-assessment-item-ref identifier="planets" href="items/item-1.xml"/>"#;
+    let mut files = timed_planets(r#"<qti-time-limits max-time="1800"/>"#, "");
+    for (_, bytes) in files.iter_mut().filter(|(name, _)| name == "test.xml") {
+        *bytes = String::from_utf8_lossy(bytes)
+            .replace(
+                r#"<qti-assessment-item-ref identifier="I1" href="items/item-1.xml"/>"#,
+                limited,
+            )
+            .into_bytes();
+    }
+    let attempt = CandidateAttempt::start_of_package(&files).await;
+    attempt.view().await;
+    let submitted = attempt.submit("planets", 0).await;
+    assert_eq!(submitted.status, StatusCode::OK, "{}", submitted.text());
+    let at_the_submission = seconds_left(&submitted.json(), "planets");
+    let left = left_below(&attempt, "planets", at_the_submission).await;
+    assert!(left < at_the_submission, "{left} s left");
+}
+
+/// kernel/candidate-session#Time until the close while a stage is awaited
+#[tokio::test]
+async fn the_time_until_a_part_closes_runs_on_while_a_stage_is_awaited() {
+    let engine = TestCatEngine::start().await;
+    let url = engine.url().as_str();
+    let tenant = Tenant::with_variables(&EVERY_SCOPE, &CAT_ENGINE_VARIABLES).await;
+    let written = |time: OffsetDateTime| time.format(&Rfc3339).expect("the time is written");
+    let opens_at = OffsetDateTime::now_utc();
+    let (_, delivery) = tenant
+        .client
+        .deliver_with(
+            &adaptive_package(&[adaptive_section("S1", url, &["Q1", "Q2"])]),
+            &json!({
+                "cat_engine_credentials": [engine_credentials(url, &engine)],
+                "part_schedule": [{
+                    "test_part": "P1",
+                    "opens_at": written(opens_at),
+                    "closes_at": written(opens_at + Duration::from_mins(10)),
+                }],
+            }),
+        )
+        .await;
+    let attempt = CandidateAttempt::start_through(Arc::new(tenant), &delivery, CANDIDATE).await;
+    presented(&attempt, None).await;
+    engine.hold(Operation::SubmitResults);
+    let moved = answer_and_move(&attempt, "Q1").await;
+    assert_eq!(moved["awaiting_stage"], true, "{moved}");
+    let at_the_move = seconds_left(&moved, "P1");
+    let left = left_below(&attempt, "P1", at_the_move).await;
+    assert!(left < at_the_move, "{left} s until the close");
+}
+
 /// The planets package, whose test allows 20 minutes and whose section `S1`,
 /// titled "Warm-up" and visible as `visible` says, allows 10.
 fn warm_up(visible: bool) -> Vec<(String, Vec<u8>)> {
@@ -208,6 +284,40 @@ async fn a_response_after_the_sections_maximum_time_is_refused() {
         attempt.item().await.json()["responses"],
         json!({ "RESPONSE": { "base": null } }),
         "the response is not recorded"
+    );
+}
+
+/// kernel/candidate-session#Response that waited past the limit
+///
+/// The trail is locked, so that the move holds the attempt's record, and the
+/// save waits for it, until the item's second has passed.
+#[tokio::test]
+async fn a_save_that_waited_for_the_move_to_its_item_past_the_items_time_is_refused() {
+    let attempt = CandidateAttempt::start_of_package(&edited(
+        "test.xml",
+        r#"href="items/item-2.xml"/>"#,
+        r#"href="items/item-2.xml"><qti-time-limits max-time="1"/></qti-assessment-item-ref>"#,
+    ))
+    .await;
+    attempt.view().await;
+    let database = attempt.tenant.database();
+    let trail = lock_table(&database, "attempt_trail").await;
+    let (moved, saved, ()) = tokio::join!(
+        attempt.move_from("I1", "next"),
+        async {
+            wait_for_locks(&database, 1).await;
+            attempt.save("I2", "save-1", 0, "ChoiceB").await
+        },
+        async {
+            wait_for_locks(&database, 2).await;
+            tokio::time::sleep(Duration::from_millis(1_100)).await;
+            trail.rollback().await.expect("the trail is released");
+        }
+    );
+    assert_eq!(moved.status, StatusCode::OK, "{}", moved.text());
+    assert_eq!(
+        (saved.status, saved.code()),
+        (StatusCode::CONFLICT, json!("item_not_open"))
     );
 }
 

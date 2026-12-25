@@ -14,81 +14,38 @@
     }
   ],
   "interpretations": ["INT-085"],
-  "subject": {
-    "test": "test.xml"
-  },
-  "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1
-  },
+  "subject": { "test": "test.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
   "steps": [
-    {
-      "at": "2026-01-05T09:00:05Z",
-      "input": {
-        "type": "begin"
-      }
-    },
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
     {
       "at": "2026-01-05T09:00:10Z",
       "input": {
         "type": "respond",
         "responses": {
-          "METALS": {
-            "list": {
-              "identifier": ["Iron"]
-            }
-          },
-          "PAIRS": {
-            "list": {
-              "pair": [["Bell", "Telephone"]]
-            }
-          }
+          "METALS": { "list": { "identifier": ["Iron"] } },
+          "PAIRS": { "list": { "pair": [["Bell", "Telephone"]] } }
         }
       }
     },
     {
       "at": "2026-01-05T09:00:15Z",
-      "input": {
-        "type": "submit"
-      },
-      "expect": {
-        "rejected": true,
-        "test": {
-          "items": {
-            "I1": {
-              "state": "interacting"
-            }
-          }
-        }
-      }
+      "input": { "type": "submit" },
+      "expect": { "rejected": true }
     },
     {
       "at": "2026-01-05T09:00:20Z",
       "input": {
         "type": "respond",
         "responses": {
-          "METALS": {
-            "list": {
-              "identifier": ["Iron", "Copper"]
-            }
-          }
+          "METALS": { "list": { "identifier": ["Iron", "Copper"] } }
         }
       }
     },
     {
       "at": "2026-01-05T09:00:25Z",
-      "input": {
-        "type": "submit"
-      },
-      "expect": {
-        "test": {
-          "items": {
-            "I1": {
-              "state": "closed"
-            }
-          }
-        }
-      }
+      "input": { "type": "submit" },
+      "expect": { "test": { "items": { "I1": { "state": "closed" } } } }
     }
   ]
 }

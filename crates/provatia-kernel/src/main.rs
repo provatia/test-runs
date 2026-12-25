@@ -150,6 +150,10 @@ enum CredentialCommand {
         /// it authenticates until revoked when omitted.
         #[arg(long, value_parser = credentials::read_expiry_time)]
         expires_at: Option<OffsetDateTime>,
+        /// Issue it although another credential of the tenant starts attempts
+        /// already, as to replace that one.
+        #[arg(long)]
+        even_if_another_starts_attempts: bool,
     },
     /// Print each API credential of a tenant, without its secret, as a JSON
     /// object on a line of its own.
@@ -336,6 +340,7 @@ async fn manage_credential(
             tenant,
             scopes,
             expires_at,
+            even_if_another_starts_attempts,
         } => {
             let database = credentials::tenant_database(&directory, tenant)
                 .await
@@ -346,6 +351,7 @@ async fn manage_credential(
                 CredentialId::generate(),
                 &scopes,
                 expires_at,
+                even_if_another_starts_attempts,
             )
             .await
             .map_err(credential_failure)?;

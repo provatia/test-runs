@@ -43,11 +43,15 @@ The tool SHALL refuse a user name or a password in every address it is given but
 - **THEN** the command exits with status 2, and no learning platform is registered
 
 ### Requirement: Scopes of a registration's API credential
-The commands that register a learning platform and that change a registration's API credential SHALL ask the kernel for the credential, and SHALL refuse one that the kernel does not return with each of `content:read`, `deliveries:read`, `deliveries:write`, `attempts:read`, `attempts:write`, `events:read`, and `results:read`, naming every one it lacks and changing nothing.
+The commands that register a learning platform and that change a registration's API credential SHALL ask the kernel for the credential, and SHALL refuse one that the kernel does not return with each of `content:read`, `deliveries:read`, `deliveries:write`, `attempts:read`, `attempts:write`, `events:read`, and `results:read`, naming every one it lacks and changing nothing. They SHALL refuse one with any other scope too, saying that it is another client's.
 
 #### Scenario: Credential without a scope the tool uses
 - **WHEN** an operator registers a learning platform with an API credential that carries every scope the tool uses but `events:read` and `results:read`
 - **THEN** the command fails naming `events:read` and `results:read`, and the learning platform is not registered
+
+#### Scenario: Credential of the assessment platform
+- **WHEN** an operator registers a learning platform with an API credential that carries every scope the tool uses, and `content:write` and `results:score` too
+- **THEN** the command fails naming these two, says that the credential is another client's and that the tool needs one of a tenant that holds no examinations, and the learning platform is not registered
 
 ### Requirement: Changing and removing a registration
 Through commands of its executable, the tool SHALL let an operator change a registration's deployment identifiers, key set URL, authorisation and token endpoints, audience of client assertions, and API credential, refusing an API credential of another tenant than the registration's and deleting the resource links of a deployment the change leaves out, and remove a registration, deleting everything the tool stores about the learning platform and refusing its messages afterwards.

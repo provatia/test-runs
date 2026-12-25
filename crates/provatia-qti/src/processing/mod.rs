@@ -158,7 +158,7 @@ macro_rules! processing_rules {
                     }
                     Some($exit_name) => {
                         Attributes::new(element).finish(reporter);
-                        Children::new(reporter, element).finish(reporter);
+                        read::empty_content(reporter, element);
                         Ok($name::$exit)
                     }
                     Some("qti-lookup-outcome-value") => {

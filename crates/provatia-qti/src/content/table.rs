@@ -3,16 +3,14 @@
 use std::collections::HashSet;
 
 use crate::content::grouping::FlowElement;
-use crate::content::walk::{walk_fields, walk_variants};
+use crate::content::walk::{prune_non_empty, walk_variants};
 use crate::content::{BodyPart, CommonAttributes, Flow};
 use crate::diagnostics::excerpt;
-use crate::element::read::{self, Attributes, Children, Read, Reporter};
-use crate::element::write::{WriteXml, Writer, WrittenAttributes};
-use crate::element::{
-    AttributeGroup, ChildField, ElementType, Named, NamedChildren, element, elements,
-};
+use crate::element::read::{self, Children, Read, Reporter};
+use crate::element::write::{WriteXml, Writer};
+use crate::element::{ChildField, NamedChildren, element, elements};
 use crate::simple_types::{self, Identifiers, Lexical, qti_enumeration};
-use crate::xml::Element;
+use crate::xml::{Element, QTI};
 
 qti_enumeration! {
     /// The cells a header cell applies to.
@@ -80,49 +78,9 @@ pub struct Table {
     pub foot: Option<TableSection>,
 }
 
-impl ElementType for Table {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        reject_col_beside_colgroup(reporter, element);
-        reject_unknown_headers(reporter, element);
-        let mut attributes = Attributes::new(element);
-        let summary = attributes.optional(reporter, "summary");
-        let common = CommonAttributes::read(reporter, &mut attributes);
-        let mut children = Children::new(reporter, element);
-        let caption = NamedChildren::read_named(reporter, &mut children, "caption");
-        let cols = NamedChildren::read_named(reporter, &mut children, "col");
-        let colgroups = NamedChildren::read_named(reporter, &mut children, "colgroup");
-        let head = NamedChildren::read_named(reporter, &mut children, "thead");
-        let body = ChildField::read_from(reporter, &mut children);
-        let foot = NamedChildren::read_named(reporter, &mut children, "tfoot");
-        children.finish(reporter);
-        Ok(Self {
-            summary: summary?,
-            attributes: common?,
-            caption: caption?,
-            cols: cols?,
-            colgroups: colgroups?,
-            head: head?,
-            body: body?,
-            foot: foot?,
-        })
-    }
-
-    fn write_as(&self, writer: &mut Writer, name: &str) {
-        let attributes = WrittenAttributes::new().with_optional("summary", self.summary.as_ref());
-        writer.children(
-            name,
-            self.attributes.written(attributes),
-            &[
-                &Named("caption", &self.caption),
-                &Named("col", &self.cols),
-                &Named("colgroup", &self.colgroups),
-                &Named("thead", &self.head),
-                &self.body,
-                &Named("tfoot", &self.foot),
-            ],
-        );
-    }
-}
+element!(part Table [summary, ..attributes] {
+    caption = "caption", cols, colgroups, head = "thead", body, foot = "tfoot"
+} checked by reject_col_beside_colgroup, reject_unknown_headers);
 
 /// Reports the first `col` of a `table` that holds a `colgroup` too, whose
 /// columns HTML would leave without a group.
@@ -130,7 +88,7 @@ fn reject_col_beside_colgroup(reporter: &mut Reporter, table: &Element) {
     let named = |local| {
         table
             .elements()
-            .find(|child| read::qti_local(&child.name) == Some(local))
+            .find(|child| child.name.is(Some(QTI), local))
     };
     if let (Some(col), Some(_)) = (named("col"), named("colgroup")) {
         reporter.report(
@@ -158,7 +116,7 @@ fn reject_unknown_headers(reporter: &mut Reporter, table: &Element) {
     }
     let ids: HashSet<&str> = cells
         .iter()
-        .filter(|cell| read::qti_local(&cell.name) == Some("th"))
+        .filter(|cell| cell.name.is(Some(QTI), "th"))
         .filter_map(|cell| cell.attribute(None, "id"))
         .map(|id| simple_types::trimmed(&id.value))
         .collect();
@@ -180,15 +138,6 @@ fn reject_unknown_headers(reporter: &mut Reporter, table: &Element) {
         }
     }
 }
-
-walk_fields!(part Table {
-    caption,
-    cols,
-    colgroups,
-    head,
-    body,
-    foot
-});
 
 /// The body of a table: `tbody` elements, or rows directly in the table.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -229,7 +178,7 @@ walk_variants!(TableBody { Sections, Rows } with {
             TableBody::Sections(sections) => sections.prune(keep),
             // Rows without a section are a list the XSD requires to hold
             // one or more.
-            TableBody::Rows(rows) => rows.prune_non_empty(keep),
+            TableBody::Rows(rows) => prune_non_empty(rows, keep),
         }
     }
 });

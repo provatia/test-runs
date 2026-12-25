@@ -122,9 +122,9 @@ stop_candidates() {
   tail -n 1 "$work/candidates"
 }
 
-# Prints the commands of a shell block of the operator's guide, which is
-# docs/installing.md and docs/operating.md: the second argument is its number
-# under the heading of the first.
+# Prints the commands of a shell block of the operator's guides, which are
+# docs/installing.md, docs/operating.md, and docs/lti-tool.md: the second
+# argument is its number under the heading of the first.
 commands_of() {
   awk -v heading="$1" -v block="$2" '
     /^#+ / { here = $0 == heading }
@@ -132,7 +132,7 @@ commands_of() {
     here && inside && count == block { print; found = 1 }
     here && /^ *```sh$/ { inside = 1; count++ }
     END { if (!found) { print "the guide gives no block " block " of " heading > "/dev/stderr"; exit 1 } }
-  ' "$root/docs/installing.md" "$root/docs/operating.md"
+  ' "$root/docs/installing.md" "$root/docs/operating.md" "$root/docs/lti-tool.md"
 }
 
 # Runs the commands of a shell block of the guide, given by its heading and
@@ -160,12 +160,13 @@ install_services() {
   delivery=$(deliver_package content/planets "$kernel" "$credential" "$work" test.xml)
 }
 
-# A learner's launch from the test learning platform shows the player, whose
-# bundle and stylesheets the tool serves.
+# A learner's launch from the test learning platform, which is registered with
+# a tenant of its own, shows the player, whose bundle and stylesheets the tool
+# serves.
 #
 # services/operations#LTI tool run from its image
 launch_learner() {
-  local issuer form player file
+  local issuer quiz form player file
   cargo build --locked --package provatia-test-learning-platform
   target/debug/provatia-test-learning-platform --listen 127.0.0.1:0 --client-id provatia-tool \
     --deployment-id deployment-1 --login-url "${tool}login" --launch-url "${tool}launch" \
@@ -173,11 +174,13 @@ launch_learner() {
   learning_platform_pid=$!
   wait_for 30 grep --quiet '^token URL' "$work/learning-platform"
   issuer=$(sed -n 's/^issuer: //p' "$work/learning-platform")
+  bounded "$BLOCK_SECONDS" follow "### An organisation that has the assessment platform too" 1 </dev/null
   run_image --interactive lti-tool platform register --issuer "$issuer" --client-id provatia-tool \
     --deployment-id deployment-1 --key-set-url "$issuer/jwks" --authorization-url "$issuer/authorize" \
-    --token-url "$issuer/token" <<<"$credential"
+    --token-url "$issuer/token" <"$work/credential.txt"
+  quiz=$(deliver_package content/planets "$kernel" "$(<"$work/courses.txt")" "$work" test.xml)
   run_image lti-tool link bind --issuer "$issuer" --deployment-id deployment-1 --resource-link-id link-1 \
-    --delivery-id "$delivery" </dev/null
+    --delivery-id "$quiz" </dev/null
   wait_for 60 probe --fail "${tool}configuration"
 
   # As a browser makes it: the redirects to the learning platform's form, and

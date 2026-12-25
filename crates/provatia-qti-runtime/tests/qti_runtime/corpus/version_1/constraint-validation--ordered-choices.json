@@ -1,0 +1,248 @@
+{
+  "fixture": "constraint-validation/ordered-choices",
+  "states": [
+    {
+      "saved": {
+        "items": {
+          "0": {
+            "instance": {
+              "state": {
+                "sections": [
+                  "S1"
+                ],
+                "seed": 13757245211066428519
+              },
+              "version": 1
+            },
+            "reference": "I1",
+            "session": {
+              "state": {
+                "choiceOrders": {
+                  "HIGHEST": [
+                    "Kilimanjaro",
+                    "Elbrus",
+                    "Everest"
+                  ],
+                  "RIVERS": [
+                    "Amazon",
+                    "Danube",
+                    "Nile"
+                  ]
+                },
+                "completionStatus": "unknown",
+                "durationMilliseconds": 0,
+                "given": [
+                  "HIGHEST",
+                  "NEAREST",
+                  "PLANETS",
+                  "RIVERS"
+                ],
+                "interactingSince": 1767603605000,
+                "maxAttempts": 1,
+                "numAttempts": 1,
+                "qtiContext": "null",
+                "randomState": 13757245211066428519,
+                "responses": {
+                  "HIGHEST": {
+                    "ordered": [
+                      {
+                        "identifier": "Everest"
+                      },
+                      {
+                        "identifier": "Kilimanjaro"
+                      }
+                    ]
+                  },
+                  "NEAREST": {
+                    "ordered": [
+                      {
+                        "identifier": "Venus"
+                      },
+                      {
+                        "identifier": "Jupiter"
+                      }
+                    ]
+                  },
+                  "PLANETS": {
+                    "ordered": [
+                      {
+                        "identifier": "Earth"
+                      }
+                    ]
+                  },
+                  "RIVERS": {
+                    "ordered": [
+                      {
+                        "identifier": "Nile"
+                      },
+                      {
+                        "identifier": "Amazon"
+                      },
+                      {
+                        "identifier": "Danube"
+                      }
+                    ]
+                  }
+                },
+                "seed": 13757245211066428519,
+                "state": "interacting",
+                "validateResponses": true
+              },
+              "version": 1
+            }
+          }
+        },
+        "test": {
+          "state": {
+            "clock": 1767603620000,
+            "durationMilliseconds": {
+              "P1": 20000,
+              "S1": 20000
+            },
+            "given": [
+              [
+                0,
+                1
+              ]
+            ],
+            "planLength": 1,
+            "position": 0,
+            "processed": false,
+            "random": 10451216379200822465,
+            "state": "interacting",
+            "suspended": false,
+            "testDurationMilliseconds": 20000,
+            "testGrantedMilliseconds": 0,
+            "testPart": "P1"
+          },
+          "version": 1
+        }
+      },
+      "steps": 5,
+      "versions": {}
+    },
+    {
+      "saved": {
+        "items": {
+          "0": {
+            "instance": {
+              "state": {
+                "sections": [
+                  "S1"
+                ],
+                "seed": 13757245211066428519
+              },
+              "version": 1
+            },
+            "reference": "I1",
+            "session": {
+              "state": {
+                "choiceOrders": {
+                  "HIGHEST": [
+                    "Kilimanjaro",
+                    "Elbrus",
+                    "Everest"
+                  ],
+                  "RIVERS": [
+                    "Amazon",
+                    "Danube",
+                    "Nile"
+                  ]
+                },
+                "completionStatus": "unknown",
+                "durationMilliseconds": 50000,
+                "given": [
+                  "HIGHEST",
+                  "NEAREST",
+                  "PLANETS",
+                  "RIVERS"
+                ],
+                "maxAttempts": 1,
+                "numAttempts": 1,
+                "qtiContext": "null",
+                "randomState": 13757245211066428519,
+                "responses": {
+                  "HIGHEST": {
+                    "ordered": [
+                      {
+                        "identifier": "Everest"
+                      },
+                      {
+                        "identifier": "Kilimanjaro"
+                      }
+                    ]
+                  },
+                  "NEAREST": {
+                    "ordered": [
+                      {
+                        "identifier": "Venus"
+                      },
+                      {
+                        "identifier": "Jupiter"
+                      }
+                    ]
+                  },
+                  "PLANETS": {
+                    "ordered": [
+                      {
+                        "identifier": "Earth"
+                      },
+                      {
+                        "identifier": "Saturn"
+                      }
+                    ]
+                  },
+                  "RIVERS": {
+                    "ordered": [
+                      {
+                        "identifier": "Nile"
+                      },
+                      {
+                        "identifier": "Amazon"
+                      },
+                      {
+                        "identifier": "Danube"
+                      }
+                    ]
+                  }
+                },
+                "seed": 13757245211066428519,
+                "state": "closed",
+                "stoppedInteracting": 1767603655000,
+                "validateResponses": true
+              },
+              "version": 1
+            }
+          }
+        },
+        "test": {
+          "state": {
+            "clock": 1767603655000,
+            "durationMilliseconds": {
+              "P1": 55000,
+              "S1": 55000
+            },
+            "given": [
+              [
+                0,
+                1
+              ]
+            ],
+            "planLength": 1,
+            "position": 0,
+            "processed": true,
+            "random": 10451216379200822465,
+            "state": "interacting",
+            "suspended": false,
+            "testDurationMilliseconds": 55000,
+            "testGrantedMilliseconds": 0,
+            "testPart": "P1"
+          },
+          "version": 1
+        }
+      },
+      "steps": 11,
+      "versions": {}
+    }
+  ]
+}

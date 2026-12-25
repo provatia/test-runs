@@ -26,7 +26,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-Building one from documents and the files they refer to gives a package to write:
+Building one from documents and the files they refer to gives its archive, once that has been read:
 
 ```rust
 use bytes::Bytes;
@@ -45,7 +45,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     builder
         .typed_file(path("mars.xml"), ResourceType::Item, item.to_xml().into())
         .typed_file(path("mars.svg"), ResourceType::WebContent, image);
-    let archive = builder.build(Limits::default())?.write()?;
+    let archive = builder.build(Limits::default())?;
 
     let written = Package::read(&archive, Limits::default())?;
     assert_eq!(written.item("mars.xml"), Some(item));
@@ -57,19 +57,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 | Export | Holds |
 |---|---|
-| `Package`, `PackagedTest`, `PackagedSection`, `PackagedItem`, `PackagedStimulus`, `PackagedTemplate`, `PackagedOutcomeDeclaration`, `DocumentSource`, `AssetReference` | A package read whole: its manifest, its QTI documents, each with the resource and the path it is read from and the references between them resolved, an item or a stimulus read again when it is asked for, and the files its resources declare (interpretation INT-078); `Package::write` writes it |
-| `PackagedMetadata`, `PackagedLtiLink` | The external metadata of a package, with the resources it describes, and its LTI resource links |
+| `Package` | A package read whole: its manifest, its QTI documents, each with the resource and the path it is read from and the references between them resolved, an item or a stimulus read again when it is asked for, its external metadata, its LTI resource links, and the files its resources declare (interpretation INT-078) |
 | `PackageBuilder` | A package built from files, each a document or what one refers to, and from resources as a manifest declares them, with a manifest that declares each, its metadata and the package's, the QTI metadata that the document of an item states, and the dependencies between them |
-| `included_files`, `resolve_inclusions` | The files the inclusions of a document name, and the document with its inclusions replaced by what they include among files given, as reading a package replaces them |
-| `PackagedFile` | A file of a package, whose bytes are expanded when they are asked for |
-| `reading_bytes` | The memory that reading a document takes at most, as `Limits` counts it, for documents read outside a package |
-| `Limits` | The maximum size of one file and of the whole package, uncompressed, the maximum number of entries in the archive, and the maximum memory for the documents |
-| `PackageError`, `Rejection`, `PackageFailure`, `InclusionFailure`, `MAX_REJECTIONS_REPORTED` | Why a package is rejected: its first problems, each naming the file it is in, and the count of the rest |
-| `WriteError` | Why a package could not be written |
-| `Manifest`, `ManifestIdentifier`, `Resource`, `ResourceIdentifier`, `ResourceType`, `ResourceFile`, `Variant`, `VariantIdentifier`, `MANIFEST`, `MAX_MANIFEST_NODES` | The manifest, the files of its resources, and the variants of its resources |
-| `ManifestMetadata`, `PackageSchema`, `ResourceMetadata`, `FileMetadata`, `QtiMetadata`, `InteractionType`, `FeedbackType`, `ScoringMode`, `PortableCustomInteractionContext` | The metadata of the package, of each resource, and of each file: what the package holds and the QTI metadata of a resource, read into their fields, and other metadata, such as LOM, kept as written |
-| `ModuleLocations`, `ModuleLocation`, `ModuleResolution` | The files of the package a module of an item's portable custom interactions is loaded from, each with the seconds to wait for it, and the resolution of the modules of an item kept outside a package among the files beside it, as reading a package resolves them |
-| `PackagePath`, `package_path`, `resolve_href` | Package paths, and the resolution of a reference against one |
+| `Manifest`, `Resource`, `ResourceMetadata`, `QtiMetadata` | The manifest: the package's metadata, and the files, the dependencies, the variants, and the metadata of each resource, of which QTI metadata is read into fields and the rest, such as LOM, kept as written |
+| `Limits`, `reading_bytes` | How far a package may expand and what its documents may take of memory, and what a document read outside a package takes |
+| `PackageError`, `PackageFailure` | Why a package is rejected: its first problems, each naming the file it is in, and the count of the rest |
+| `included_files`, `resolve_inclusions`, `ModuleResolution`, `require_asset_files` | For a document kept outside a package: the files its inclusions name, the document with them replaced, the files its modules are loaded from, and whether an asset of it is a URL of another host, each as reading a package finds it |
+| `name_moved_documents`, `names_other_files` | For a test or a section document that is written where its neighbours stand elsewhere: its text with each reference to an item or a section that moved, and whether it names any other file |
+| `package_path`, `resolve_href` | A package path, and the resolution of a reference against one |
 
 ## How it works
 
@@ -80,8 +75,8 @@ flowchart LR
   manifest --> inclusions["Inclusions replaced<br/>by what they include"]
   inclusions --> documents["QTI documents,<br/>read with provatia-qti"]
   documents -- "resolve references" --> package["Package"]
-  builder["PackageBuilder:<br/>documents and files"] -- "read as written" --> package
-  package -- "write" --> written["ZIP archive"]
+  builder["PackageBuilder:<br/>documents and files"] -- "write" --> archive
+  package -- "write" --> archive
   archive & files & manifest & inclusions & documents -. "every problem" .-> rejections["Rejections"]
 ```
 
@@ -136,7 +131,7 @@ An `xi:include` is replaced by what it includes before its document is read, sin
 | A file several documents refer to | One resource, on which the resource of each document depends |
 | A resource added whole | Its type, its files, and its metadata, with its identifier unless a resource before it has that identifier |
 
-A built package is read from its files as an archive is, so that building rejects what reading would, such as a test without an item it refers to.
+Building reads the archive it has written, within the limits it is given, so that it rejects what reading would, such as a test without an item it refers to.
 
 ## Tests
 

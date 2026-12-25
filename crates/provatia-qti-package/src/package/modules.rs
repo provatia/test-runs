@@ -11,10 +11,11 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use bytes::Bytes;
 use provatia_qti::content::PortableCustomInteraction;
-use provatia_qti::{AssessmentItem, Identifier, excerpt, is_scripting_url};
+use provatia_qti::{AssessmentItem, Identifier, excerpt};
 use serde::Deserialize;
 
 use super::memory::{Memory, held_by_resolution_file};
+use super::text_of;
 use crate::archive::{Limits, PackagedFile};
 use crate::manifest::MANIFEST;
 use crate::path::{self, PackagePath};
@@ -152,10 +153,9 @@ impl ModuleResolution {
     ///
     /// # Errors
     ///
-    /// Rejects a module resolution file that is none, and a location it
-    /// gives with a scripting scheme, naming the file; and rejects the item
-    /// for each module that has no location, naming the module and its
-    /// locations written as absolute URLs.
+    /// Rejects a module resolution file that is none, naming the file, and
+    /// the item for each module that has no location, naming the module and
+    /// its locations written as absolute URLs.
     pub fn resolve(
         mut self,
         path: &PackagePath,
@@ -407,9 +407,8 @@ struct ResolutionFile {
 }
 
 impl ResolutionFile {
-    /// The resolution file `bytes` hold, the file at `path`, without the
-    /// locations whose scheme runs script; `None` when it is no resolution
-    /// file. Rejects the file when it is none, and for each such location.
+    /// The resolution file `bytes` hold, the file at `path`; `None`, which
+    /// rejects the file, when it is none.
     fn read(
         path: &PackagePath,
         bytes: &Bytes,
@@ -423,32 +422,18 @@ impl ResolutionFile {
             }
             return None;
         }
-        let mut resolution: Self = match serde_json::from_slice(bytes) {
-            Ok(resolution) => resolution,
-            Err(error) => {
-                rejections.push(
-                    Some(path.as_str()),
-                    PackageFailure::InvalidModuleResolution {
-                        cause: Box::new(error),
-                    },
-                );
-                return None;
-            }
-        };
-        resolution.paths.retain(|module, location| {
-            let scripting = is_scripting_url(location);
-            if scripting {
-                rejections.push(
-                    Some(path.as_str()),
-                    PackageFailure::ScriptingModuleLocation {
-                        module: excerpt(module),
-                        location: excerpt(location),
-                    },
-                );
-            }
-            !scripting
+        let resolution = text_of(bytes).and_then(|text| {
+            serde_json::from_str(text).map_err(|error| PackageFailure::InvalidModuleResolution {
+                cause: Box::new(error),
+            })
         });
-        Some(resolution)
+        match resolution {
+            Ok(resolution) => Some(resolution),
+            Err(failure) => {
+                rejections.push(Some(path.as_str()), failure);
+                None
+            }
+        }
     }
 }
 

@@ -366,6 +366,16 @@ impl<'e> Children<'e> {
         }
     }
 
+    /// The children of `parent`, whose type is empty: none.
+    pub(crate) fn none(reporter: &mut Reporter, parent: &'e Element) -> Self {
+        empty_content(reporter, parent);
+        Self {
+            parent,
+            elements: Vec::new(),
+            next: 0,
+        }
+    }
+
     /// The element whose children these are.
     pub(crate) fn parent(&self) -> &'e Element {
         self.parent
@@ -393,6 +403,20 @@ impl<'e> Children<'e> {
             self.parent.position,
             format!("{} {wrong}", self.parent.qualified),
         )
+    }
+
+    /// `read`, a list of the children named `names`, of which the content
+    /// model requires at least one: its absence is reported.
+    pub(crate) fn non_empty<T>(
+        &self,
+        reporter: &mut Reporter,
+        read: Vec<T>,
+        names: &str,
+    ) -> Read<Vec<T>> {
+        if read.is_empty() {
+            return self.reject_parent(reporter, &format!("needs at least one {names}"));
+        }
+        Ok(read)
     }
 
     /// The next child, if it is the QTI element named `local`.
@@ -427,11 +451,6 @@ impl<'e> Children<'e> {
             .transpose()
     }
 
-    /// The consecutive children that are the QTI element named `local`.
-    pub(crate) fn repeated(&mut self, local: &str) -> Vec<&'e Element> {
-        std::iter::from_fn(|| self.optional(local)).collect()
-    }
-
     /// The consecutive children that are the QTI element named `local`, each
     /// read with `read`.
     pub(crate) fn each<T>(
@@ -440,12 +459,8 @@ impl<'e> Children<'e> {
         local: &str,
         read: impl Fn(&mut Reporter, &'e Element) -> Read<T>,
     ) -> Read<Vec<T>> {
-        let read: Vec<Read<T>> = self
-            .repeated(local)
-            .into_iter()
-            .map(|child| read(reporter, child))
-            .collect();
-        all(read)
+        let children = std::iter::from_fn(|| self.optional(local));
+        all(children.map(|child| read(reporter, child)).collect())
     }
 
     /// The consecutive children that are the QTI element named `local`, each
@@ -458,10 +473,7 @@ impl<'e> Children<'e> {
         read: impl Fn(&mut Reporter, &'e Element) -> Read<T>,
     ) -> Read<Vec<T>> {
         let read = self.each(reporter, local, read)?;
-        if read.is_empty() {
-            return self.reject_parent(reporter, &format!("needs at least one {local}"));
-        }
-        Ok(read)
+        self.non_empty(reporter, read, local)
     }
 
     /// The next child, if its name satisfies `accepts`.
@@ -495,6 +507,17 @@ impl<'e> Children<'e> {
         for element in &self.elements[self.next..] {
             report_not_allowed(reporter, element, self.parent);
         }
+    }
+}
+
+/// Reports the content of an element whose type admits none, whitespace
+/// included, as XML Schema's empty content type does.
+pub(crate) fn empty_content(reporter: &mut Reporter, element: &Element) {
+    if !element.content.is_empty() {
+        reporter.report(
+            element.position,
+            format!("{} allows no content", element.qualified),
+        );
     }
 }
 

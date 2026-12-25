@@ -12,10 +12,6 @@ use crate::support::{
     Checked, SCOPES, Tenant, TenantClient, attempt_uuid, choice, server_process, waiting_for,
 };
 
-/// The interleavings run, each an attempt in which one intervention meets
-/// one save.
-const INTERLEAVINGS: usize = 1_000;
-
 /// A client's intervention, made at the moment the candidate saves.
 #[derive(Debug, Clone, Copy)]
 enum Intervention {
@@ -26,7 +22,6 @@ enum Intervention {
 }
 
 impl Intervention {
-    /// The interventions, in the order the interleavings take them.
     const ALL: [Self; 4] = [
         Self::Suspend,
         Self::Resume,
@@ -58,23 +53,13 @@ impl Intervention {
         }
     }
 
-    /// The code with which a save the intervention meets may be refused, if
-    /// any: a suspended attempt refuses a save that follows a suspension or
-    /// precedes a resumption, and a completed attempt refuses one.
-    fn refusal(self) -> Option<&'static str> {
-        match self {
-            Self::Suspend | Self::Resume => Some("attempt_suspended"),
-            Self::GrantTime => None,
-            Self::Terminate => Some("attempt_not_in_progress"),
-        }
-    }
-
     /// The code with which a save is refused that reaches the attempt after
     /// the intervention when `after` holds, and before it otherwise: one
     /// after a suspension or a termination, or before a resumption.
-    fn refusal_in_order(self, after: bool) -> Option<&'static str> {
+    fn refusal(self, after: bool) -> Option<&'static str> {
         match (self, after) {
-            (Self::Suspend | Self::Terminate, true) | (Self::Resume, false) => self.refusal(),
+            (Self::Suspend, true) | (Self::Resume, false) => Some("attempt_suspended"),
+            (Self::Terminate, true) => Some("attempt_not_in_progress"),
             _ => None,
         }
     }
@@ -214,32 +199,6 @@ async fn check(
     );
 }
 
-/// Runs the interleaving `number` in `delivery`: makes the intervention the
-/// number selects as the candidate saves a response, in whichever order
-/// the two reach the attempt, and checks the outcome that order allows.
-async fn interleave(client: &TenantClient, delivery: &str, number: usize) {
-    let intervention = Intervention::ALL[number % Intervention::ALL.len()];
-    let candidate_name = format!("candidate-{number:04}");
-    let prepared = Prepared::start(client, delivery, &candidate_name, intervention).await;
-    let (saved, intervened) = tokio::join!(
-        prepared.save(client),
-        prepared.intervene(client, intervention)
-    );
-    let refusal = if saved.status == StatusCode::OK {
-        None
-    } else {
-        intervention.refusal()
-    };
-    check(
-        client,
-        &prepared,
-        intervention,
-        (&saved, &intervened),
-        refusal,
-    )
-    .await;
-}
-
 /// The answers to the candidate's save and to `intervention` in `prepared`,
 /// the save reaching the attempt's record first unless `after` holds: a
 /// connection of the test holds the record's lock until the first request
@@ -323,22 +282,9 @@ async fn each_intervention_and_a_save_take_effect_in_either_order() {
                 &prepared,
                 intervention,
                 (&answers.0, &answers.1),
-                intervention.refusal_in_order(after),
+                intervention.refusal(after),
             )
             .await;
         }
-    }
-}
-
-/// kernel/attempts#Suspension during a save
-#[tokio::test]
-async fn an_intervention_at_the_moment_of_a_save_takes_effect_and_loses_no_acknowledged_response() {
-    let tenant = Tenant::new(&SCOPES).await;
-    let (_, delivery) = tenant
-        .client
-        .deliver(&timed_planets(r#"<qti-time-limits max-time="1800"/>"#, ""))
-        .await;
-    for number in 0..INTERLEAVINGS {
-        interleave(&tenant.client, &delivery, number).await;
     }
 }

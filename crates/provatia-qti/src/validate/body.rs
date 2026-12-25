@@ -1,26 +1,26 @@
-//! The checks of an item's content: the walk of its body, its modal
-//! feedback, and its catalogs, which checks each interaction it meets, and
-//! the variables that feedback, template content, choices, and printed
-//! variables name.
+//! The checks of an item's content: each part of its body, its modal
+//! feedback, and its catalogs, by what it is and by what stands around it,
+//! and the variables that feedback, template content, choices, and printed
+//! variables name, as they do in a shared stimulus.
 
 use std::collections::HashMap;
+use std::{iter, mem};
 
 use super::Report;
-use super::expressions::{self, Scope, Wanted};
+use super::choice::{Choice, Choices};
+use super::expressions::{self, Resolution, Scope, Wanted};
 use super::interaction::interaction;
 use super::item::ItemVariables;
-use super::nesting::nested_interactions;
-use crate::content::{BodyPart, FeedbackBlock, PrintedVariable, Walk};
-use crate::diagnostics::Location;
-use crate::item::AssessmentItem;
+use crate::content::interaction::InteractionKind;
+use crate::content::{BodyPart, PrintedVariable, Walk};
+use crate::diagnostics::{Location, Position};
+use crate::element::read::Reporter;
+use crate::item::{AssessmentItem, AssessmentStimulus};
 use crate::simple_types::{Identifier, NumberOrVariable};
+use crate::xml::QTI;
 
 /// Checks the body, the modal feedback, and the catalogs of `item`.
-pub(super) fn check<'m>(
-    report: &mut Report<'_>,
-    item: &'m AssessmentItem,
-    variables: &ItemVariables<'_>,
-) {
+pub(super) fn check(report: &mut Report<'_>, item: &AssessmentItem, variables: &ItemVariables<'_>) {
     for feedback in &item.modal_feedbacks {
         let (identifier, location) = (&feedback.outcome_identifier, &feedback.location);
         let element = "qti-modal-feedback";
@@ -33,125 +33,163 @@ pub(super) fn check<'m>(
             location,
         );
     }
-    let mut bound = HashMap::new();
-    // The interactions nested in one met but not yet visited: `visit` meets
-    // a part before the parts inside it, so each nested one is reported
-    // once, by the outermost.
-    let mut interactions_ahead = 0_usize;
-    // The feedback blocks inside one met but not yet visited, whose
-    // interactions the outermost reported.
-    let mut feedback_ahead = 0_usize;
-    let mut parts_ahead = PartsAhead::default();
-    let mut visit = |part: BodyPart<'m>| {
-        parts_ahead.meet(report, part);
-        if let BodyPart::FeedbackBlock(feedback) = part
-            && !item.is_adaptive()
-        {
-            interactions_in_feedback(report, feedback, &mut feedback_ahead);
-        }
-        if let Some(found) = part.interaction() {
-            interaction(report, variables, &mut bound, part, found);
-            if interactions_ahead > 0 {
-                interactions_ahead -= 1;
-            } else {
-                interactions_ahead = nested_interactions(report, part, found);
-            }
-        }
-        references(report, variables, part);
+    let mut content = Content {
+        report,
+        variables,
+        is_adaptive: item.is_adaptive(),
+        bound: HashMap::new(),
+        choices: Choices::default(),
     };
     if let Some(body) = &item.item_body {
-        body.visit(&mut visit);
+        content.check(&body.content, None);
     }
-    item.modal_feedbacks.walk(&mut visit);
-    item.catalog_info.walk(&mut visit);
+    content.check(&item.modal_feedbacks, None);
+    content.check(&item.catalog_info, None);
 }
 
-/// The gaps and hottexts inside an interaction of their kind that the walk
-/// has met but not yet visited. The walk meets an interaction before its
-/// content, so a gap or a hottext met while none is ahead stands outside.
-#[derive(Default)]
-struct PartsAhead {
-    gaps: usize,
-    hottexts: usize,
+/// The content of an item while it is checked.
+struct Content<'r, 'd, 'm> {
+    report: &'r mut Report<'d>,
+    variables: &'r ItemVariables<'r>,
+    is_adaptive: bool,
+    /// The interaction met first that is bound to each response variable.
+    bound: HashMap<&'m str, (InteractionKind, Location)>,
+    /// The choices met of the interaction around the part being checked.
+    choices: Choices<'m>,
 }
 
-impl PartsAhead {
-    /// Reports `part`, the next of the walk, when it is a gap or a hottext
-    /// outside its interaction. A gap "must only appear within a
-    /// 'gapMatchInteraction'" (QTI 3.0.1 information model, section 5.55); a
-    /// hottext "is used within the content of an hotTextInteraction"
-    /// (section 5.65).
-    fn meet(&mut self, report: &mut Report<'_>, part: BodyPart<'_>) {
-        match part {
-            BodyPart::GapMatchInteraction(_) => {
-                self.gaps = count(part, |inner| matches!(inner, BodyPart::Gap(_)));
-            }
-            BodyPart::HottextInteraction(_) => {
-                self.hottexts = count(part, |inner| matches!(inner, BodyPart::Hottext(_)));
-            }
-            BodyPart::Gap(gap) if self.gaps == 0 => report.at(
-                &gap.location,
-                "qti-gap must be inside a qti-gap-match-interaction",
-            ),
-            BodyPart::Gap(_) => self.gaps -= 1,
+/// A part of the content, inside the part `outer`.
+struct Placed<'o, 'm> {
+    part: BodyPart<'m>,
+    outer: Option<&'o Placed<'o, 'm>>,
+}
+
+impl<'m> Placed<'_, 'm> {
+    /// The parts around this one, from the innermost.
+    fn around(&self) -> impl Iterator<Item = BodyPart<'m>> {
+        iter::successors(self.outer, |placed| placed.outer).map(|placed| placed.part)
+    }
+}
+
+impl<'m> Content<'_, '_, 'm> {
+    /// Checks `node`, inside the part `outer`, and all it holds.
+    fn check(&mut self, node: &'m dyn Walk, outer: Option<&Placed<'_, 'm>>) {
+        let Some(part) = node.part() else {
+            node.children(&mut |child| self.check(child, outer));
+            return;
+        };
+        let placed = Placed { part, outer };
+        self.place(&placed);
+        if let Some(choice) = Choice::of(part) {
+            choice.check(self.report, self.variables, &mut self.choices);
+        }
+        references(self.report, self.variables, part);
+        let Some(found) = part.interaction() else {
+            node.children(&mut |child| self.check(child, Some(&placed)));
+            return;
+        };
+        interaction(self.report, self.variables, &mut self.bound, part, found);
+        let choices_around = mem::take(&mut self.choices);
+        node.children(&mut |child| self.check(child, Some(&placed)));
+        self.choices = choices_around;
+    }
+
+    /// Reports the part `placed` where it may not stand: a gap, which "must
+    /// only appear within a 'gapMatchInteraction'" (QTI 3.0.1 information
+    /// model, section 5.55), and a hottext, which "is used within the content
+    /// of an hotTextInteraction" (section 5.65), outside; and an interaction
+    /// inside another (interpretation INT-014), or in feedback: "A feedback
+    /// element that forms part of a Non-adaptive Item must not contain an
+    /// interaction object, either directly or indirectly" (section 5.49).
+    fn place(&mut self, placed: &Placed<'_, 'm>) {
+        let held = match placed.part {
+            BodyPart::Gap(gap) => Some(("qti-gap", gap.location, InteractionKind::GapMatch)),
             BodyPart::Hottext(hottext) => {
-                if self.hottexts == 0 {
-                    report.at(
-                        &hottext.location,
-                        "qti-hottext must be inside a qti-hottext-interaction",
-                    );
-                } else {
-                    self.hottexts -= 1;
-                }
+                Some(("qti-hottext", hottext.location, InteractionKind::Hottext))
             }
-            _ => {}
+            _ => None,
+        };
+        if let Some((element, location, holder)) = held
+            && placed
+                .around()
+                .all(|part| part.interaction_kind() != Some(holder))
+        {
+            self.report
+                .at(&location, format!("{element} must be inside a {holder}"));
         }
-    }
-}
-
-/// The number of parts inside `part` that `counts` is true of.
-fn count(part: BodyPart<'_>, counts: impl Fn(BodyPart<'_>) -> bool) -> usize {
-    let mut found = 0;
-    part.visit_content(&mut |inner| found += usize::from(counts(inner)));
-    found
-}
-
-/// Reports each interaction inside `feedback`, of an item that is not
-/// adaptive, unless a feedback block around it did: "A feedback element
-/// that forms part of a Non-adaptive Item must not contain an interaction
-/// object, either directly or indirectly" (QTI 3.0.1 information model,
-/// section 5.49). `ahead` counts the feedback blocks inside one met but not
-/// yet visited. Feedback of the other kinds holds no interaction by the XSD.
-fn interactions_in_feedback(report: &mut Report<'_>, feedback: &FeedbackBlock, ahead: &mut usize) {
-    if *ahead > 0 {
-        *ahead -= 1;
-        return;
-    }
-    let block = report.position(&feedback.location);
-    BodyPart::FeedbackBlock(feedback).visit_content(&mut |inner| {
-        if matches!(inner, BodyPart::FeedbackBlock(_)) {
-            *ahead += 1;
-        }
-        if let Some(found) = inner.interaction() {
-            report.at(
-                &found.location,
+        let Some((kind, location)) = interaction_of(placed.part) else {
+            return;
+        };
+        let feedback = placed.around().filter_map(|part| match part {
+            BodyPart::FeedbackBlock(feedback) => Some(feedback),
+            _ => None,
+        });
+        if !self.is_adaptive
+            && let Some(outermost) = feedback.last()
+        {
+            let block = self.report.position(&outermost.location);
+            self.report.at(
+                &location,
                 format!(
-                    "{} is inside the qti-feedback-block at {block}; feedback of an item that is \
-                     not adaptive must not contain an interaction",
-                    found.kind
+                    "{kind} is inside the qti-feedback-block at {block}; feedback of an item that \
+                     is not adaptive must not contain an interaction"
                 ),
             );
         }
-    });
+        if let Some(outermost) = placed.around().filter_map(BodyPart::interaction).last() {
+            let at = self.report.position(&outermost.location);
+            self.report.at(
+                &location,
+                format!(
+                    "{kind} is inside the {} at {at}; an interaction must not contain an \
+                     interaction (RULE_SET_INTERACTION_01A to RULE_SET_INTERACTION_20A)",
+                    outermost.kind
+                ),
+            );
+        }
+    }
+}
+
+/// The kind of the interaction that `part` is, as the model or a custom
+/// interaction's content kept as written holds it, and where it was read
+/// from.
+fn interaction_of(part: BodyPart<'_>) -> Option<(InteractionKind, Location)> {
+    if let BodyPart::ExtensionElement(element) = part {
+        return InteractionKind::from_token(&element.name)
+            .filter(|_| element.namespace.as_deref() == Some(QTI))
+            .map(|kind| (kind, element.location));
+    }
+    part.interaction().map(|found| (found.kind, found.location))
+}
+
+/// Checks a shared stimulus whose model could be built, whatever reading
+/// reported: its content names no variable (interpretation INT-131).
+pub(crate) fn stimulus(reporter: &mut Reporter, stimulus: &AssessmentStimulus, root: Position) {
+    let mut report = Report::new(reporter, root);
+    stimulus.walk(&mut |part| references(&mut report, &NoVariables, part));
+}
+
+/// What the content of a shared stimulus may name: nothing, since a
+/// stimulus declares no variable.
+struct NoVariables;
+
+impl Scope for NoVariables {
+    const DOCUMENT: &'static str = "stimulus";
+
+    fn resolve(&self, _: &Identifier) -> Resolution<'_> {
+        Resolution::Undeclared
+    }
+
+    fn anchored(&self, _: &Identifier) -> bool {
+        false
+    }
+
+    fn section(&self, _: &mut Report<'_>, _: &str, _: &Identifier, _: &Location) {}
 }
 
 /// Checks the printed variable `printed`: it names an outcome or a template
 /// variable, as do the attributes that give its base and index.
-pub(super) fn printed_variable(
-    report: &mut Report<'_>,
-    scope: &impl Scope,
-    printed: &PrintedVariable,
-) {
+fn printed_variable(report: &mut Report<'_>, scope: &impl Scope, printed: &PrintedVariable) {
     let (element, location) = ("qti-printed-variable", &printed.location);
     let wanted = Wanted::TemplateOrOutcome;
     expressions::variable(
@@ -173,7 +211,7 @@ pub(super) fn printed_variable(
 /// template content and a choice that template content shows or hides a
 /// template variable, and a printed variable an outcome or a template
 /// variable.
-fn references(report: &mut Report<'_>, variables: &ItemVariables<'_>, part: BodyPart<'_>) {
+pub(super) fn references(report: &mut Report<'_>, variables: &impl Scope, part: BodyPart<'_>) {
     let (element, identifier, location, wanted) = match part {
         BodyPart::FeedbackBlock(feedback) => (
             "qti-feedback-block",
@@ -203,118 +241,25 @@ fn references(report: &mut Report<'_>, variables: &ItemVariables<'_>, part: Body
             inline.location,
             Wanted::TemplateThatShows,
         ),
-        _ => match shown_by_template(part) {
-            Some((element, identifier, location)) => {
-                (element, identifier, location, Wanted::TemplateThatShows)
-            }
-            None => return,
-        },
+        _ => {
+            let Some(choice) = Choice::of(part) else {
+                return;
+            };
+            let Some(identifier) = &choice.attributes.template_identifier else {
+                return;
+            };
+            let wanted = Wanted::TemplateThatShows;
+            (choice.element, identifier, choice.location, wanted)
+        }
     };
     expressions::variable(variables, report, element, identifier, wanted, &location);
-}
-
-/// The element of the choice `part`, the template variable that shows or
-/// hides it, and where it was read from, if a template variable does.
-fn shown_by_template(part: BodyPart<'_>) -> Option<(&'static str, &Identifier, Location)> {
-    let (element, choice, location) = match part {
-        BodyPart::AssociableHotspot(part) => {
-            ("qti-associable-hotspot", &part.choice, part.location)
-        }
-        BodyPart::Gap(part) => ("qti-gap", &part.choice, part.location),
-        BodyPart::GapImg(part) => ("qti-gap-img", &part.choice, part.location),
-        BodyPart::GapText(part) => ("qti-gap-text", &part.choice, part.location),
-        BodyPart::HotspotChoice(part) => ("qti-hotspot-choice", &part.choice, part.location),
-        BodyPart::Hottext(part) => ("qti-hottext", &part.choice, part.location),
-        BodyPart::InlineChoice(part) => ("qti-inline-choice", &part.choice, part.location),
-        BodyPart::SimpleAssociableChoice(part) => {
-            ("qti-simple-associable-choice", &part.choice, part.location)
-        }
-        BodyPart::SimpleChoice(part) => ("qti-simple-choice", &part.choice, part.location),
-        _ => return None,
-    };
-    Some((element, choice.template_identifier.as_ref()?, location))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::test_support::diagnostics;
-    use crate::validate::tests::{RESPONSE, item_document};
-
-    #[test]
-    fn each_kind_of_choice_names_the_template_variable_that_shows_it() {
-        let gap_match = |choice: &str, gap: &str| {
-            format!(
-                "<qti-gap-match-interaction response-identifier=\"PAIRS\">{choice}<p><qti-gap identifier=\"G\"{gap}/></p></qti-gap-match-interaction>"
-            )
-        };
-        let shown = " template-identifier=\"NONE\"";
-        let image = "<img src=\"m.png\" alt=\"m\"/>";
-        let area = "shape=\"circle\" coords=\"1,1,1\"";
-        let text = "<qti-gap-text identifier=\"A\" match-max=\"1\">a</qti-gap-text>";
-        let cases = [
-            (
-                "qti-gap-img",
-                gap_match(
-                    &format!(
-                        "<qti-gap-img identifier=\"A\" match-max=\"1\"{shown}>{image}</qti-gap-img>"
-                    ),
-                    "",
-                ),
-            ),
-            (
-                "qti-gap-text",
-                gap_match(
-                    &format!(
-                        "<qti-gap-text identifier=\"A\" match-max=\"1\"{shown}>a</qti-gap-text>"
-                    ),
-                    "",
-                ),
-            ),
-            ("qti-gap", gap_match(text, shown)),
-            (
-                "qti-associable-hotspot",
-                format!(
-                    "<qti-graphic-gap-match-interaction response-identifier=\"PAIRS\">{image}{text}<qti-associable-hotspot identifier=\"H\" {area} match-max=\"1\"{shown}/></qti-graphic-gap-match-interaction>"
-                ),
-            ),
-            (
-                "qti-hotspot-choice",
-                format!(
-                    "<qti-hotspot-interaction response-identifier=\"RESPONSE\">{image}<qti-hotspot-choice identifier=\"H\" {area}{shown}/></qti-hotspot-interaction>"
-                ),
-            ),
-            (
-                "qti-hottext",
-                format!(
-                    "<qti-hottext-interaction response-identifier=\"RESPONSE\"><p><qti-hottext identifier=\"A\"{shown}>a</qti-hottext></p></qti-hottext-interaction>"
-                ),
-            ),
-            (
-                "qti-inline-choice",
-                format!(
-                    "<p><qti-inline-choice-interaction response-identifier=\"RESPONSE\"><qti-inline-choice identifier=\"A\"{shown}>a</qti-inline-choice></qti-inline-choice-interaction></p>"
-                ),
-            ),
-            (
-                "qti-simple-associable-choice",
-                format!(
-                    "<qti-match-interaction response-identifier=\"PAIRS\"><qti-simple-match-set><qti-simple-associable-choice identifier=\"A\" match-max=\"1\"{shown}>a</qti-simple-associable-choice></qti-simple-match-set><qti-simple-match-set/></qti-match-interaction>"
-                ),
-            ),
-        ];
-        let declaration = "  <qti-response-declaration identifier=\"PAIRS\" cardinality=\"multiple\" base-type=\"directedPair\"/>";
-        for (element, body) in cases {
-            let rejections = diagnostics(
-                AssessmentItem::read,
-                &item_document(&format!("{RESPONSE}\n{declaration}"), &body, ""),
-            );
-            assert!(
-                matches!(&rejections[..], [only] if only.ends_with(&format!(": {element} names NONE, which the item does not declare"))),
-                "{element}: {rejections:?}"
-            );
-        }
-    }
+    use crate::validate::tests::{RESPONSE, body_diagnostics, item_document};
 
     #[test]
     fn the_index_of_a_printed_variable_and_the_variables_of_a_card_are_declared() {
@@ -349,6 +294,29 @@ mod tests {
                 "10:103: qti-printed-variable names RESPONSE, a response variable; it must name a template or an outcome variable",
             ]
         );
+    }
+
+    /// The test of interpretation INT-131 of the conformance suite.
+    /// qti/content-model#Feedback in a shared stimulus
+    #[test]
+    fn a_shared_stimulus_names_no_variable() {
+        let names = "<p><qti-feedback-inline outcome-identifier=\"FEEDBACK\" identifier=\"A\">a</qti-feedback-inline></p>\n<p><qti-template-inline template-identifier=\"UNIT\" identifier=\"A\">b</qti-template-inline></p>\n<p><qti-printed-variable identifier=\"SCORE\" index=\"NEXT\"/></p>";
+        let stimulus = format!(
+            "<qti-assessment-stimulus xmlns=\"http://www.imsglobal.org/xsd/imsqtiasi_v3p0\" identifier=\"s\" title=\"t\"><qti-stimulus-body>\n{names}</qti-stimulus-body><qti-catalog-info><qti-catalog id=\"c\"><qti-card support=\"spoken\"><qti-html-content>\n{names}</qti-html-content></qti-card></qti-catalog></qti-catalog-info></qti-assessment-stimulus>"
+        );
+        let expected: Vec<String> = [2, 5]
+            .into_iter()
+            .flat_map(|line| {
+                [
+                    (line, "qti-feedback-inline names FEEDBACK"),
+                    (line + 1, "qti-template-inline names UNIT"),
+                    (line + 2, "qti-printed-variable names SCORE"),
+                    (line + 2, "qti-printed-variable names NEXT"),
+                ]
+            })
+            .map(|(line, names)| format!("{line}:4: {names}, which the stimulus does not declare"))
+            .collect();
+        assert_eq!(diagnostics(AssessmentStimulus::read, &stimulus), expected);
     }
 
     /// qti/content-model#Feedback shown by a number
@@ -430,6 +398,69 @@ mod tests {
             [
                 "7:4: qti-gap must be inside a qti-gap-match-interaction",
                 "9:4: qti-hottext must be inside a qti-hottext-interaction",
+            ]
+        );
+    }
+
+    /// The test of interpretation INT-014 of the conformance suite.
+    /// qti/content-model#Interaction nested in the prompt
+    #[test]
+    fn a_text_entry_interaction_nested_in_a_prompt_is_located() {
+        let declarations = "  <qti-response-declaration identifier=\"WORD\" cardinality=\"single\" base-type=\"string\"/>";
+        let body = "    <qti-choice-interaction response-identifier=\"RESPONSE\">\n      <qti-prompt><div><qti-text-entry-interaction response-identifier=\"WORD\"/></div></qti-prompt>\n      <qti-simple-choice identifier=\"A\">a</qti-simple-choice>\n    </qti-choice-interaction>";
+        assert_eq!(
+            body_diagnostics(declarations, body),
+            [
+                "7:24: qti-text-entry-interaction is inside the qti-choice-interaction at 6:5; an interaction must not contain an interaction (RULE_SET_INTERACTION_01A to RULE_SET_INTERACTION_20A)"
+            ]
+        );
+    }
+
+    /// qti/content-model#Interaction nested in a choice
+    #[test]
+    fn an_interaction_nested_in_a_choice_is_located() {
+        let declarations = "  <qti-response-declaration identifier=\"INNER\" cardinality=\"single\" base-type=\"identifier\"/>";
+        let body = "    <qti-choice-interaction response-identifier=\"RESPONSE\">\n      <qti-simple-choice identifier=\"A\">\n        <div><qti-choice-interaction response-identifier=\"INNER\"><qti-simple-choice identifier=\"B\">b</qti-simple-choice></qti-choice-interaction></div>\n      </qti-simple-choice>\n    </qti-choice-interaction>";
+        assert_eq!(
+            body_diagnostics(declarations, body),
+            [
+                "8:14: qti-choice-interaction is inside the qti-choice-interaction at 6:5; an interaction must not contain an interaction (RULE_SET_INTERACTION_01A to RULE_SET_INTERACTION_20A)"
+            ]
+        );
+    }
+
+    #[test]
+    fn an_interaction_nested_twice_is_reported_once() {
+        let declarations = "  <qti-response-declaration identifier=\"B\" cardinality=\"single\" base-type=\"identifier\"/>\n  <qti-response-declaration identifier=\"C\" cardinality=\"single\" base-type=\"identifier\"/>";
+        let body = "    <qti-choice-interaction response-identifier=\"RESPONSE\">\n      <qti-simple-choice identifier=\"A\"><div><qti-choice-interaction response-identifier=\"B\">\n        <qti-simple-choice identifier=\"B1\"><div><qti-choice-interaction response-identifier=\"C\">\n          <qti-simple-choice identifier=\"C1\">c</qti-simple-choice>\n        </qti-choice-interaction></div></qti-simple-choice>\n      </qti-choice-interaction></div></qti-simple-choice>\n    </qti-choice-interaction>";
+        assert_eq!(
+            body_diagnostics(declarations, body),
+            [
+                "8:46: qti-choice-interaction is inside the qti-choice-interaction at 7:5; an interaction must not contain an interaction (RULE_SET_INTERACTION_01A to RULE_SET_INTERACTION_20A)",
+                "9:49: qti-choice-interaction is inside the qti-choice-interaction at 7:5; an interaction must not contain an interaction (RULE_SET_INTERACTION_01A to RULE_SET_INTERACTION_20A)",
+            ]
+        );
+    }
+
+    /// A vendor's own element is no interaction, whatever its name.
+    ///
+    /// The test of interpretation INT-014 of the conformance suite.
+    /// qti/content-model#Interaction in the content of a custom interaction
+    #[test]
+    fn an_interaction_in_content_a_custom_interaction_keeps_as_written_is_reported() {
+        let declarations = "  <qti-response-declaration identifier=\"R\" cardinality=\"single\" base-type=\"string\"/>";
+        let body = "    <qti-custom-interaction response-identifier=\"R\" xmlns:v=\"urn:example:vendor\"><v:panel><qti-slider-interaction response-identifier=\"S\" lower-bound=\"0\" upper-bound=\"1\"/><v:qti-slider-interaction/></v:panel></qti-custom-interaction>";
+        assert_eq!(
+            body_diagnostics(declarations, body),
+            [
+                "6:91: qti-slider-interaction is inside the qti-custom-interaction at 6:5; an interaction must not contain an interaction (RULE_SET_INTERACTION_01A to RULE_SET_INTERACTION_20A)"
+            ]
+        );
+        let template = "    <qti-portable-custom-interaction response-identifier=\"R\" module=\"dial\" custom-interaction-type-identifier=\"urn:example:dial\"><qti-interaction-markup>\n      <template><qti-slider-interaction response-identifier=\"S\" lower-bound=\"0\" upper-bound=\"1\"/></template>\n    </qti-interaction-markup></qti-portable-custom-interaction>";
+        assert_eq!(
+            body_diagnostics(declarations, template),
+            [
+                "7:17: qti-slider-interaction is inside the qti-portable-custom-interaction at 6:5; an interaction must not contain an interaction (RULE_SET_INTERACTION_01A to RULE_SET_INTERACTION_20A)"
             ]
         );
     }

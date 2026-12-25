@@ -47,7 +47,7 @@ Each can be repeated. But for `tenant delete`, which has no endpoint, they act a
 | `tenant suspend --tenant <tenant>`, `tenant reinstate --tenant <tenant>` | Suspends a tenant, whose requests every instance then refuses within 5 seconds, or ends its suspension, and prints it |
 | `tenant usage --tenant <tenant> --month <month>` | Prints how many attempts of a tenant started in a month, such as `2026-11`, and how many bytes it stores now ([Reading the use of a tenant](kernel-api/operator.md#reading-the-use-of-a-tenant)) |
 | `tenant delete --tenant <tenant> [--even-if-open]` | [Deletes a tenant](kernel.md#deleting-a-tenant) with everything the kernel holds of it, and logs how much |
-| `credential issue --tenant <tenant> --scope <scope>... [--expires-at <time>]` | Issues an API credential, and prints its secret, which is shown only then |
+| `credential issue --tenant <tenant> --scope <scope>... [--expires-at <time>] [--even-if-another-starts-attempts]` | Issues an API credential, and prints its secret, which is shown only then. A second one with `attempts:write` is [refused](kernel-api/operator.md#issuing-an-api-credential), unless the last option says that it replaces the first |
 | `credential list --tenant <tenant>`, `credential get --tenant <tenant> --credential <credential>` | Prints each API credential, or one, without its secret |
 | `credential revoke --tenant <tenant> --credential <credential>` | Revokes an API credential, and prints it |
 
@@ -82,7 +82,7 @@ An organisation is bound to one tenant of the kernel, and a tenant to one organi
 | Command | Refuses, changing nothing | Then |
 |---|---|---|
 | `create` | A credential the kernel does not return or that lacks a scope, and a tenant that has an organisation, which it names | The credential is stored sealed |
-| `replace-credential` | The same, and a credential of another tenant | The next request to the kernel carries the new one, so the old one may be revoked |
+| `replace-credential` | The same, and a credential of another tenant | The next request to the kernel carries the new one, issued with `--even-if-another-starts-attempts`, so the old one may be revoked |
 | `remove` | An organisation with a published examination, which it names, unless given `--even-if-published` | Every row of the organisation is gone, its audit trail included; the kernel keeps the tenant's content, deliveries, attempts, and results |
 
 ### What an organisation uses
@@ -216,7 +216,7 @@ A database restored to an earlier moment than the others, as after an [upgrade](
 |---|---|
 | That of the assessment platform | The kernel holds attempts that no entry names, which no one can mark, release, or find by a name |
 | That of the LTI tool | It reads the events since again: it deletes the attempts erased since, and sends again the scores of the attempts it knows. The score of an attempt first launched since is published only when the learner launches it again before the tool reads its result, or the result is revised after that. Registrations, links, choices in the picker, new credentials, and rotations of the key made since are gone, and are made again. A link whose choice was made since answers 404 until an instructor chooses again, or `link bind` binds it |
-| That of the kernel | Entries and links name attempts and deliveries the kernel does not hold: a launch of such a link answers 502, and the score of such an attempt is deleted. Both services miss the kernel's new events unless its positions were moved on, as above |
+| That of the kernel | Entries and links name attempts and deliveries the kernel does not hold: a launch of such a link answers 404, and the score of such an attempt is deleted. Both services miss the kernel's new events unless its positions were moved on, as above |
 
 ### Other servers
 
@@ -345,9 +345,9 @@ A secret sealed under a lost key opens under no other. The service goes on witho
 | Service | Sealed under the lost key | Until it is replaced | Replaced by |
 |---|---|---|---|
 | Kernel | A delivery's credentials of its CAT engines | An attempt that needs the next stage of an adaptive section waits for it without end, its time standing still | The client, which ends the attempts that wait, and creates another delivery |
-| LTI tool | A registration's API credential | Its launches fail, and its scores wait | The operator, with `platform update --api-credential` |
+| LTI tool | A registration's API credential | Its launches fail, and its scores wait | The operator, who revokes it, issues another, and gives that with `platform update --api-credential` |
 | | The signing keys | Nothing: the command deletes them | The tool, which makes one as it starts |
-| Assessment platform | An organisation's API credential | Every request of the organisation to the kernel fails, a candidate's start included | The operator, with `organization replace-credential` |
+| Assessment platform | An organisation's API credential | Every request of the organisation to the kernel fails, a candidate's start included | The operator, who revokes it, issues another, and gives that with `organization replace-credential` |
 | | A staff member's two-step verification secret | The staff member cannot sign in | The operator, with `staff reset` for one administrator of each organisation, who resets the others |
 | | An entry's access code | The code admits no one, and cannot be shown | An invigilator, who [replaces](platform-api/examinations.md#access-codes) it |
 | | An organisation's report key | No report of the organisation is issued; those issued still verify, since the key set holds public parts alone | The operator, with `organization rotate-report-key` |

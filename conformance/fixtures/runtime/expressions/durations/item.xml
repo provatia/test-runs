@@ -1,53 +1,31 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
-    identifier="expressions-durations" title="Quick sum" adaptive="false" time-dependent="true">
-  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="integer"/>
+    identifier="expressions-durations" title="Expressions" adaptive="false" time-dependent="true">
   <qti-outcome-declaration identifier="AT_LEAST_TWENTY" cardinality="single" base-type="boolean"/>
   <qti-outcome-declaration identifier="AT_LEAST_THIRTY" cardinality="single" base-type="boolean"/>
   <qti-outcome-declaration identifier="AT_LEAST_SIXTY" cardinality="single" base-type="boolean"/>
   <qti-outcome-declaration identifier="UNDER_TWENTY" cardinality="single" base-type="boolean"/>
   <qti-outcome-declaration identifier="UNDER_THIRTY" cardinality="single" base-type="boolean"/>
   <qti-outcome-declaration identifier="UNDER_SIXTY" cardinality="single" base-type="boolean"/>
-  <qti-item-body>
-    <p>Seven and five make <qti-text-entry-interaction response-identifier="RESPONSE"/>.</p>
-  </qti-item-body>
   <qti-response-processing>
     <qti-set-outcome-value identifier="AT_LEAST_TWENTY">
-      <qti-duration-gte>
-        <qti-variable identifier="duration"/>
-        <qti-base-value base-type="duration">20</qti-base-value>
-      </qti-duration-gte>
+      <qti-duration-gte><qti-variable identifier="duration"/><qti-base-value base-type="duration">20</qti-base-value></qti-duration-gte>
     </qti-set-outcome-value>
     <qti-set-outcome-value identifier="AT_LEAST_THIRTY">
-      <qti-duration-gte>
-        <qti-variable identifier="duration"/>
-        <qti-base-value base-type="duration">30</qti-base-value>
-      </qti-duration-gte>
+      <qti-duration-gte><qti-variable identifier="duration"/><qti-base-value base-type="duration">30</qti-base-value></qti-duration-gte>
     </qti-set-outcome-value>
     <qti-set-outcome-value identifier="AT_LEAST_SIXTY">
-      <qti-duration-gte>
-        <qti-variable identifier="duration"/>
-        <qti-base-value base-type="duration">60</qti-base-value>
-      </qti-duration-gte>
+      <qti-duration-gte><qti-variable identifier="duration"/><qti-base-value base-type="duration">60</qti-base-value></qti-duration-gte>
     </qti-set-outcome-value>
     <qti-set-outcome-value identifier="UNDER_TWENTY">
-      <qti-duration-lt>
-        <qti-variable identifier="duration"/>
-        <qti-base-value base-type="duration">20</qti-base-value>
-      </qti-duration-lt>
+      <qti-duration-lt><qti-variable identifier="duration"/><qti-base-value base-type="duration">20</qti-base-value></qti-duration-lt>
     </qti-set-outcome-value>
     <qti-set-outcome-value identifier="UNDER_THIRTY">
-      <qti-duration-lt>
-        <qti-variable identifier="duration"/>
-        <qti-base-value base-type="duration">30</qti-base-value>
-      </qti-duration-lt>
+      <qti-duration-lt><qti-variable identifier="duration"/><qti-base-value base-type="duration">30</qti-base-value></qti-duration-lt>
     </qti-set-outcome-value>
     <qti-set-outcome-value identifier="UNDER_SIXTY">
-      <qti-duration-lt>
-        <qti-variable identifier="duration"/>
-        <qti-base-value base-type="duration">60</qti-base-value>
-      </qti-duration-lt>
+      <qti-duration-lt><qti-variable identifier="duration"/><qti-base-value base-type="duration">60</qti-base-value></qti-duration-lt>
     </qti-set-outcome-value>
   </qti-response-processing>
 </qti-assessment-item>

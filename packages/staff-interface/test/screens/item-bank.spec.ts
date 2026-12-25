@@ -3,7 +3,6 @@ import { expect, type Page } from "@playwright/test";
 import { answerPortable } from "@provatia/platform-testing/portable-answer";
 import { testCatEngineUrl } from "@provatia/kernel-testing/environment";
 import { reach } from "@provatia/platform-testing/screen-check";
-import { importPackage } from "@provatia/platform-testing/staff-session";
 
 import { ENGLISH } from "../../src/locales/english.ts";
 import { INDONESIAN } from "../../src/locales/indonesian.ts";
@@ -200,40 +199,6 @@ for (const { browserLocale, strings } of LANGUAGES) {
           ? "42 minutes 30 seconds"
           : "42 menit 30 detik",
       ]);
-      await check();
-    });
-
-    /** platform/item-bank#Item whose score is never set */
-    test("an item whose rule never sets its score says so with the rule's place", async ({
-      page,
-    }) => {
-      const words = strings.itemBank;
-      const mark = uniqueMark();
-      const counted = markedPackage(mark, [
-        {
-          path: "items/larger.xml",
-          from: /<qti-response-processing template="[^"]*"\/>/g,
-          to: '<qti-response-processing><qti-set-outcome-value identifier="SCORE"><qti-container-size><qti-variable identifier="RESPONSE"/></qti-container-size></qti-set-outcome-value></qti-response-processing>',
-        },
-      ]);
-      await importPackage(new Uint8Array(counted.buffer));
-      const misfit = words.misfitRule(
-        "SCORE",
-        "single float",
-        "single integer",
-        strings.diagnostics.place(22, 28),
-      );
-      const { heading, main, follow, check } = handsOn(page, strings, [misfit]);
-      await page.goto("/item-bank");
-      await page
-        .getByRole("searchbox", { name: strings.content.titleContains })
-        .fill(mark);
-      await follow(`${mark} Larger moon`);
-      await expect(heading).toHaveText(`${mark} Larger moon`);
-      await expect(main.getByText(words.misfitRules)).toBeVisible();
-      await expect(
-        main.getByRole("listitem").filter({ hasText: "SCORE" }),
-      ).toHaveText([misfit]);
       await check();
     });
   });

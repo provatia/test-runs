@@ -1,77 +1,75 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
-    identifier="expressions-random" title="Counting in threes" adaptive="false" time-dependent="false">
-  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="integer"/>
-  <qti-outcome-declaration identifier="STEP_REMAINDER" cardinality="single" base-type="integer">
-    <qti-default-value>
-      <qti-value>-1</qti-value>
-    </qti-default-value>
-  </qti-outcome-declaration>
-  <qti-outcome-declaration identifier="PICKED" cardinality="single" base-type="integer"/>
-  <qti-template-declaration identifier="START" cardinality="single" base-type="integer"/>
-  <qti-template-declaration identifier="SECOND" cardinality="single" base-type="integer"/>
-  <qti-template-declaration identifier="THIRD" cardinality="single" base-type="integer"/>
-  <qti-template-declaration identifier="FOURTH" cardinality="single" base-type="integer"/>
-  <qti-template-processing>
-    <qti-set-template-value identifier="START">
-      <qti-random-integer min="2" max="11" step="3"/>
-    </qti-set-template-value>
-    <qti-set-template-value identifier="SECOND">
-      <qti-random-integer min="2" max="11" step="3"/>
-    </qti-set-template-value>
-    <qti-set-template-value identifier="THIRD">
-      <qti-random-integer min="2" max="11" step="3"/>
-    </qti-set-template-value>
-    <qti-set-template-value identifier="FOURTH">
-      <qti-random-integer min="2" max="11" step="3"/>
-    </qti-set-template-value>
-  </qti-template-processing>
-  <qti-item-body>
-    <p>Counting up in threes from <qti-printed-variable identifier="START"/>, the next number is
-      <qti-text-entry-interaction response-identifier="RESPONSE"/>.</p>
-  </qti-item-body>
+    identifier="expressions-random" title="Expressions" adaptive="false" time-dependent="false">
+  <qti-outcome-declaration identifier="INTEGERS" cardinality="ordered" base-type="integer"/>
+  <qti-outcome-declaration identifier="NO_OTHER_INTEGER" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="EACH_INTEGER" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="PICKS" cardinality="ordered" base-type="integer"/>
+  <qti-outcome-declaration identifier="NO_OTHER_PICK" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="EACH_PICK" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="FLOATS" cardinality="ordered" base-type="float"/>
+  <qti-outcome-declaration identifier="LEAST_FLOAT" cardinality="single" base-type="float"/>
+  <qti-outcome-declaration identifier="GREATEST_FLOAT" cardinality="single" base-type="float"/>
   <qti-response-processing>
-    <qti-set-outcome-value identifier="STEP_REMAINDER">
-      <qti-max>
-        <qti-integer-modulus>
-          <qti-subtract>
-            <qti-variable identifier="START"/>
-            <qti-base-value base-type="integer">2</qti-base-value>
-          </qti-subtract>
-          <qti-base-value base-type="integer">3</qti-base-value>
-        </qti-integer-modulus>
-        <qti-integer-modulus>
-          <qti-subtract>
-            <qti-variable identifier="SECOND"/>
-            <qti-base-value base-type="integer">2</qti-base-value>
-          </qti-subtract>
-          <qti-base-value base-type="integer">3</qti-base-value>
-        </qti-integer-modulus>
-        <qti-integer-modulus>
-          <qti-subtract>
-            <qti-variable identifier="THIRD"/>
-            <qti-base-value base-type="integer">2</qti-base-value>
-          </qti-subtract>
-          <qti-base-value base-type="integer">3</qti-base-value>
-        </qti-integer-modulus>
-        <qti-integer-modulus>
-          <qti-subtract>
-            <qti-variable identifier="FOURTH"/>
-            <qti-base-value base-type="integer">2</qti-base-value>
-          </qti-subtract>
-          <qti-base-value base-type="integer">3</qti-base-value>
-        </qti-integer-modulus>
-      </qti-max>
+    <qti-set-outcome-value identifier="INTEGERS">
+      <qti-repeat number-repeats="100"><qti-random-integer min="2" max="11" step="3"/></qti-repeat>
     </qti-set-outcome-value>
-    <qti-set-outcome-value identifier="PICKED">
-      <qti-random>
-        <qti-multiple>
-          <qti-base-value base-type="integer">4</qti-base-value>
-          <qti-base-value base-type="integer">5</qti-base-value>
+    <qti-set-outcome-value identifier="NO_OTHER_INTEGER">
+      <qti-is-null>
+        <qti-delete>
+          <qti-base-value base-type="integer">11</qti-base-value>
+          <qti-delete>
+            <qti-base-value base-type="integer">8</qti-base-value>
+            <qti-delete>
+              <qti-base-value base-type="integer">5</qti-base-value>
+              <qti-delete><qti-base-value base-type="integer">2</qti-base-value><qti-variable identifier="INTEGERS"/></qti-delete>
+            </qti-delete>
+          </qti-delete>
+        </qti-delete>
+      </qti-is-null>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="EACH_INTEGER">
+      <qti-and>
+        <qti-member><qti-base-value base-type="integer">2</qti-base-value><qti-variable identifier="INTEGERS"/></qti-member>
+        <qti-member><qti-base-value base-type="integer">5</qti-base-value><qti-variable identifier="INTEGERS"/></qti-member>
+        <qti-member><qti-base-value base-type="integer">8</qti-base-value><qti-variable identifier="INTEGERS"/></qti-member>
+        <qti-member><qti-base-value base-type="integer">11</qti-base-value><qti-variable identifier="INTEGERS"/></qti-member>
+      </qti-and>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="PICKS">
+      <qti-repeat number-repeats="100">
+        <qti-random>
+          <qti-multiple>
+            <qti-base-value base-type="integer">4</qti-base-value>
+            <qti-base-value base-type="integer">5</qti-base-value>
+            <qti-base-value base-type="integer">6</qti-base-value>
+          </qti-multiple>
+        </qti-random>
+      </qti-repeat>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="NO_OTHER_PICK">
+      <qti-is-null>
+        <qti-delete>
           <qti-base-value base-type="integer">6</qti-base-value>
-        </qti-multiple>
-      </qti-random>
+          <qti-delete>
+            <qti-base-value base-type="integer">5</qti-base-value>
+            <qti-delete><qti-base-value base-type="integer">4</qti-base-value><qti-variable identifier="PICKS"/></qti-delete>
+          </qti-delete>
+        </qti-delete>
+      </qti-is-null>
     </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="EACH_PICK">
+      <qti-and>
+        <qti-member><qti-base-value base-type="integer">4</qti-base-value><qti-variable identifier="PICKS"/></qti-member>
+        <qti-member><qti-base-value base-type="integer">5</qti-base-value><qti-variable identifier="PICKS"/></qti-member>
+        <qti-member><qti-base-value base-type="integer">6</qti-base-value><qti-variable identifier="PICKS"/></qti-member>
+      </qti-and>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="FLOATS">
+      <qti-repeat number-repeats="100"><qti-random-float min="1" max="2"/></qti-repeat>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="LEAST_FLOAT"><qti-min><qti-variable identifier="FLOATS"/></qti-min></qti-set-outcome-value>
+    <qti-set-outcome-value identifier="GREATEST_FLOAT"><qti-max><qti-variable identifier="FLOATS"/></qti-max></qti-set-outcome-value>
   </qti-response-processing>
 </qti-assessment-item>

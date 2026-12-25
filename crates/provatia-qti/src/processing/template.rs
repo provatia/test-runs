@@ -62,7 +62,7 @@ impl Child for TemplateRule {
             }
             Some("qti-exit-template") => {
                 Attributes::new(element).finish(reporter);
-                Children::new(reporter, element).finish(reporter);
+                read::empty_content(reporter, element);
                 Ok(TemplateRule::ExitTemplate)
             }
             Some("qti-template-constraint") => {

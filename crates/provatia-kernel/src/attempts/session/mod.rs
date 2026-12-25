@@ -5,6 +5,7 @@
 
 use std::borrow::Cow;
 use std::collections::BTreeMap;
+use std::future;
 use std::sync::Arc;
 
 use provatia_qti::{Identifier, NavigationMode};
@@ -22,7 +23,7 @@ mod writes;
 use stored::{RecordLock, RestoredItems, StoredAttempt, stored_sections};
 pub(super) use stored::{Restore, begin_reading};
 use writes::FollowedState;
-pub(super) use writes::{ItemWrite, delete};
+pub(super) use writes::ItemWrite;
 
 use super::AttemptState;
 use super::breaks::Breaks;
@@ -31,11 +32,12 @@ use super::following::{AttemptStatus, NamedTestPart, PositionChange};
 use super::interaction_states::InteractionStates;
 use super::interventions::{self, Effect};
 use super::plan::DeliveredItem;
+use super::rejections::{awaiting_opening, awaiting_stage, completed, suspended};
 use super::rescoring::{LeftOut, Refused};
 use super::responded::{ChosenLabels, ItemSet, QuestionsAnswered};
 use super::timers::Timers;
 use super::trail::{Action, SuspensionReason, TrailKind};
-use crate::api::problem::{ApiError, Code};
+use crate::api::problem::ApiError;
 use crate::content::cache::ContentCache;
 use crate::content::cached_test::CachedTest;
 use crate::content::test_content::{self, Replacements};
@@ -60,22 +62,43 @@ pub(super) struct Stages {
 
 /// What an attempt follows of the adaptive sections of its session, by what
 /// the session knows of its plan.
-pub(super) trait Following: Plan {
+pub(super) trait Following: Plan + Sized {
     /// What a write of the record compares with the session's adaptive
     /// sections.
     type Stages;
+
+    /// Follows the adaptive sections of the session of `attempt`, whose
+    /// record `transaction` has just written.
+    fn follow_sections(
+        attempt: &mut AttemptSession<Self>,
+        transaction: &mut Transaction,
+    ) -> impl Future<Output = Result<(), ApiError>> + Send;
 }
 
 /// A session with its whole plan takes the inputs that ask a CAT engine
 /// for a stage, take one up, or leave an adaptive section.
 impl Following for WholePlan {
     type Stages = Stages;
+
+    fn follow_sections(
+        attempt: &mut AttemptSession,
+        transaction: &mut Transaction,
+    ) -> impl Future<Output = Result<(), ApiError>> + Send {
+        attempt.follow_sections(transaction)
+    }
 }
 
 /// A session restored with only its items takes no input that changes its
 /// adaptive sections.
 impl Following for HeldKeys {
     type Stages = ();
+
+    fn follow_sections(
+        _: &mut AttemptSession<Self>,
+        _: &mut Transaction,
+    ) -> impl Future<Output = Result<(), ApiError>> + Send {
+        future::ready(Ok(()))
+    }
 }
 
 /// An attempt apart from its items: its identity, its record as restored
@@ -270,29 +293,23 @@ impl AttemptSession {
         stored: StoredAttempt,
         restore: Restore<'_>,
     ) -> Result<Self, ApiError> {
-        let now = stored.now;
-        let ended = stored
+        let record = &stored.record;
+        let now = record.now;
+        let ended = record
             .ends_at
-            .filter(|ends_at| *ends_at <= now && stored.state != AttemptState::Completed);
+            .filter(|ends_at| *ends_at <= now && record.state != AttemptState::Completed);
         let (restore, now) = match ended {
             Some(ends_at) => (Restore::All, ends_at),
             // Ending a timed unit reads every item.
-            None if stored.deadline.is_some_and(|deadline| deadline <= now) => (Restore::All, now),
+            None if record.due_at.is_some_and(|due| due <= now) => (Restore::All, now),
             None => (restore, now),
         };
-        let limit = stored
+        let limit = record
             .breaks
             .limit_reached_at()
             .filter(|limit| *limit < now || (*limit == now && ended.is_none()));
-        let id = stored.id;
-        let (restored, elapsed) = RestoredItems::for_change(
-            transaction,
-            id,
-            (&stored.content, &stored.test_session),
-            (restore, stored.position),
-            now,
-        )
-        .await?;
+        let (restored, elapsed) =
+            RestoredItems::for_change(transaction, &stored, restore, now).await?;
         let stages = Stages {
             awaited: restored.session.stage_request(&stored.content),
             running: restored.session.running_adaptive_sections(),
@@ -524,7 +541,7 @@ impl AttemptSession<HeldKeys> {
     ) -> Result<(Transaction, Restored), ApiError> {
         let (mut transaction, stored) =
             StoredAttempt::begin(opening, cache, attempt, RecordLock::Exclusive).await?;
-        let final_once_chosen = stored.answers_final_when_chosen
+        let final_once_chosen = stored.record.answers_final_when_chosen
             && stored
                 .content
                 .item(&key.reference)
@@ -566,14 +583,8 @@ impl AttemptSession<HeldKeys> {
         stored: StoredAttempt,
         key: &ItemKey,
     ) -> Result<Self, ApiError> {
-        let now = stored.now;
-        let restored = RestoredItems::of_item(
-            transaction,
-            stored.id,
-            (&stored.content, &stored.test_session),
-            (key, stored.position),
-        )
-        .await?;
+        let now = stored.record.now;
+        let restored = RestoredItems::of_item(transaction, &stored, key).await?;
         Self::restored(stored, restored, (), now)
     }
 }
@@ -592,51 +603,60 @@ impl<P: Following> AttemptSession<P> {
             plan,
             rows,
         } = restored;
+        let StoredAttempt {
+            tenant,
+            id,
+            record,
+            replacements,
+            left_out,
+            content,
+            cache,
+        } = stored;
         let stored_state = FollowedState::of(
-            (stored.state, stored.breaks.is_running()),
+            (record.state, record.breaks.is_running()),
             &session,
-            &stored.content,
+            &content,
             &plan,
         )?;
-        let deadline = next_deadline(&session, &stored.content, &stored.breaks);
+        let deadline = next_deadline(&session, &content, &record.breaks);
         Ok(Self {
             record: AttemptRecord {
-                tenant: stored.tenant,
-                id: stored.id,
-                delivery: stored.delivery,
-                test: stored.test,
-                candidate: stored.candidate,
-                preview: stored.preview,
-                pnp_document: stored.pnp_document,
-                state: stored.state,
-                content: stored.content,
-                version: stored.version,
+                tenant,
+                id,
+                delivery: record.delivery_id,
+                test: (record.test_id, record.test_version),
+                candidate: record.candidate,
+                preview: record.preview,
+                pnp_document: record.pnp_document,
+                state: record.state,
+                content,
+                version: record.version,
                 stored_state,
                 limits_changed: false,
-                position_change: stored.position_change,
+                position_change: record.position_change,
                 change: PositionChange::TimeLimitElapsed,
                 deadline,
-                sections_cut_short: stored_sections(&stored.sections_cut_short)?,
-                test_parts_closed_before_start: stored.test_parts_closed_before_start,
-                items_presented: stored.items_presented,
-                responded: stored.responded,
-                closed_unanswered: stored.closed_unanswered,
-                chosen_labels: stored.chosen_labels,
-                questions_answered: stored.questions_answered,
-                response_bytes: stored.response_bytes,
+                sections_cut_short: stored_sections(&record.sections_cut_short)?,
+                test_parts_closed_before_start: record.test_parts_closed_before_start.0,
+                items_presented: record.items_presented,
+                responded: record.responded,
+                closed_unanswered: record.closed_unanswered,
+                chosen_labels: record.chosen_labels,
+                questions_answered: record.questions_answered,
+                response_bytes: record.response_bytes,
                 now,
-                ends_at: stored.ends_at,
-                end_waits_for_answers: stored.end_waits_for_answers,
-                answers_final_when_chosen: stored.answers_final_when_chosen,
-                time_warning_minutes: stored.time_warning_minutes,
-                breaks: stored.breaks,
-                review_policy: stored.review_policy,
-                pinned_rescoring: stored.pinned_rescoring,
-                scored_rescoring: stored.scored_rescoring,
-                refused_rescorings: stored.refused_rescorings,
-                replacements: stored.replacements,
-                left_out: stored.left_out,
-                cache: stored.cache,
+                ends_at: record.ends_at,
+                end_waits_for_answers: record.end_waits_for_answers,
+                answers_final_when_chosen: record.answers_final_when_chosen,
+                time_warning_minutes: record.time_warning_minutes,
+                breaks: record.breaks,
+                review_policy: record.review_policy,
+                pinned_rescoring: record.pinned_rescoring,
+                scored_rescoring: record.scored_rescoring,
+                refused_rescorings: record.refused_rescorings,
+                replacements,
+                left_out,
+                cache,
             },
             plan,
             session,
@@ -645,8 +665,8 @@ impl<P: Following> AttemptSession<P> {
         })
     }
 
-    /// The next moment a maximum time of the attempt elapses or a break of it
-    /// reaches its limit, which its deadline in the queue is to hold.
+    /// The next moment at which time alone changes the attempt, which its
+    /// deadline in the queue is to hold.
     pub(super) fn deadline(&self) -> Option<OffsetDateTime> {
         next_deadline(&self.session, &self.record.content, &self.record.breaks)
     }
@@ -850,9 +870,9 @@ impl<P: Following> AttemptSession<P> {
     }
 }
 
-/// The next moment a maximum time of `session`, a session of `content`,
-/// elapses, or the one of `breaks` that runs reaches its limit; `None` while
-/// neither runs.
+/// The next moment at which a maximum time of `session`, a session of
+/// `content`, elapses, a scheduled test part of it opens or closes, or the
+/// one of `breaks` that runs reaches its limit.
 fn next_deadline<P: Plan>(
     session: &TestSession<P>,
     content: &TestContent,
@@ -869,45 +889,9 @@ struct ItemRow {
     interaction_states: InteractionStates,
 }
 
-/// The problem of a change to a completed attempt.
-fn completed() -> ApiError {
-    ApiError::new(Code::AttemptNotInProgress, "the attempt is completed")
-}
-
-/// The problem of a request for the item of an attempt that awaits a stage.
-pub(super) fn awaiting_stage() -> ApiError {
-    ApiError::new(
-        Code::AwaitingStage,
-        "the attempt awaits the next stage of an adaptive section, so it presents no item until the stage arrives",
-    )
-}
-
-/// The problem of a request for the item of an attempt that awaits the
-/// opening of a test part.
-pub(super) fn awaiting_opening() -> ApiError {
-    ApiError::new(
-        Code::AwaitingOpening,
-        "the attempt awaits the opening of a test part, so it presents no item until the part opens",
-    )
-}
-
-/// The problem of a change to a suspended attempt.
-pub(super) fn suspended() -> ApiError {
-    ApiError::new(
-        Code::AttemptSuspended,
-        "the attempt is suspended, so it accepts no change until it is resumed",
-    )
-}
-
 /// The plan index of the item of `key` among the items of `plan`.
 fn index_in(plan: &BTreeMap<usize, DeliveredItem>, key: &ItemKey) -> Option<usize> {
     plan.iter()
         .find(|(_, item)| item.key == *key)
         .map(|(index, _)| *index)
-}
-
-/// The plan index `index` as the database stores it.
-pub(super) fn stored_index(index: usize) -> Result<i32, ApiError> {
-    i32::try_from(index)
-        .map_err(|_| ApiError::unusable_stored("attempt", "a plan index exceeds the stored range"))
 }

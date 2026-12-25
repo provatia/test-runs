@@ -246,7 +246,7 @@ pub(crate) async fn get(
     let exists: bool = sqlx::query_scalar(
         "SELECT EXISTS (SELECT FROM retrievable_attempts WHERE attempt_id = $1)",
     )
-    .bind(id.uuid())
+    .bind(id)
     .fetch_one(&mut *transaction)
     .await?;
     if !exists {
@@ -258,7 +258,7 @@ pub(crate) async fn get(
          WHERE attempt_id = $1 AND ($2::bigint IS NULL OR sequence > $2)
          ORDER BY sequence LIMIT $3",
     )
-    .bind(id.uuid())
+    .bind(id)
     .bind(page.after_sequence())
     .bind(page.rows_to_fetch())
     .fetch_all(&mut *transaction)
@@ -310,8 +310,8 @@ pub(super) async fn insert(
          SELECT $1, $2, coalesce(max(sequence), 0) + 1, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12
          FROM attempt_trail WHERE attempt_id = $2",
     )
-    .bind(tenant.uuid())
-    .bind(attempt.uuid())
+    .bind(tenant)
+    .bind(attempt)
     .bind(action.kind)
     .bind(actor)
     .bind(credential)
@@ -340,25 +340,12 @@ pub(super) async fn holds(
                         WHERE attempt_id = $1 AND save = $2 AND kind = $3
                           AND ($4::text IS NULL OR item = $4))",
     )
-    .bind(attempt.uuid())
+    .bind(attempt)
     .bind(save)
     .bind(kind)
     .bind(item.map(ItemKey::to_string))
     .fetch_one(&mut **transaction)
     .await
-}
-
-/// Deletes the trails of `attempts`.
-pub(super) async fn delete(
-    transaction: &mut Transaction,
-    attempts: &[AttemptId],
-) -> Result<(), sqlx::Error> {
-    let attempts: Vec<Uuid> = attempts.iter().map(|attempt| attempt.uuid()).collect();
-    sqlx::query("DELETE FROM attempt_trail WHERE attempt_id = ANY ($1)")
-        .bind(&attempts)
-        .execute(&mut **transaction)
-        .await?;
-    Ok(())
 }
 
 /// An entry of the trail as stored, its item key as text.

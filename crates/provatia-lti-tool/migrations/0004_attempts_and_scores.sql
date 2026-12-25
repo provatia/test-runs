@@ -1,6 +1,6 @@
 -- Attempts and scores: the attempts learners launched, the launches under
--- way, the line items their scores go to, and the scores waiting to be
--- published.
+-- way, the choices of a further attempt, the line items the scores go to,
+-- and the scores waiting to be published.
 
 -- An attempt launched, with nothing about the user but the subject claim,
 -- which its scores name. An attempt is the kernel's, of the tenant tenant_id:
@@ -113,6 +113,45 @@ CALL provatia_lti_isolate('launch_starts');
 GRANT SELECT, INSERT, DELETE,
     UPDATE (deployment_id, line_item, launches, started_at, erasures)
     ON launch_starts TO provatia_lti_registration;
+
+-- What a launch asks a learner who has completed an attempt, under the random
+-- identifier its page posts to: whether to take the assessment again, or to
+-- see the answers of attempt_id, the latest they completed, whose row holds
+-- their subject claim; with what the start of another attempt needs, as
+-- launch_starts holds it, and the language of the page. The tool deletes the
+-- expired rows as it looks for new registrations.
+--
+-- started_attempt_id: the attempt that the choice started, which it shows
+-- when it is posted again.
+CREATE TABLE launch_choices (
+    choice_id          text        PRIMARY KEY,
+    registration_id    bigint      NOT NULL REFERENCES registrations (registration_id) ON DELETE CASCADE,
+    attempt_id         text        NOT NULL REFERENCES attempts (attempt_id) ON DELETE CASCADE,
+    delivery_id        text        NOT NULL,
+    attempt_limit      integer     CHECK (attempt_limit >= 1),
+    deployment_id      text        NOT NULL,
+    line_item          text,
+    locale             text        NOT NULL CHECK (locale IN ('en', 'id')),
+    started_attempt_id text,
+    created_at         timestamptz NOT NULL DEFAULT now()
+);
+
+-- The expired choices are deleted by their age.
+CREATE INDEX launch_choices_created ON launch_choices (created_at);
+CREATE INDEX launch_choices_registration ON launch_choices (registration_id);
+CREATE INDEX launch_choices_attempt ON launch_choices (attempt_id);
+
+CALL provatia_lti_isolate('launch_choices');
+
+-- A choice is found by its identifier, a secret, before its registration is
+-- known; the directory also deletes the expired ones, of every registration.
+CREATE POLICY directory_lookup ON launch_choices FOR SELECT TO provatia_lti_directory
+    USING (true);
+CREATE POLICY directory_deletion ON launch_choices FOR DELETE TO provatia_lti_directory
+    USING (true);
+
+GRANT SELECT (choice_id, registration_id, created_at), DELETE ON launch_choices TO provatia_lti_directory;
+GRANT SELECT, INSERT, UPDATE (started_attempt_id) ON launch_choices TO provatia_lti_registration;
 
 -- For each learning platform, the position in its tenant's event log after
 -- which the tool reads next.

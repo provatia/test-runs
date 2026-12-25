@@ -13,14 +13,12 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use provatia_kernel_client::{
     Client, ContentDescription, CreateDelivery, Cursor, Delivery, DeliveryId, DeliveryQuery,
-    DeliveryState, ProblemCode, RequestError, ReviewPolicy, TestId, TestQuery,
+    DeliveryState, ExternalScored, ProblemCode, RequestError, ReviewPolicy, TestId, TestQuery,
 };
 use provatia_lti::{
     DeepLinkingResponse, DeepLinkingSettings, Launch, LineItem, ResourceLinkItem, random_hex,
 };
-use provatia_service::log;
 use serde::Deserialize;
-use serde_json::json;
 
 use self::sessions::Session;
 use crate::binding::Binding;
@@ -71,11 +69,11 @@ pub(crate) async fn begin(
     settings: &DeepLinkingSettings,
 ) -> Response {
     if launch.is_learner() {
-        return pages.refusal(Step::Launch, StatusCode::FORBIDDEN, Text::LearnerLinks);
+        return pages.refusal(Step::Choice, StatusCode::FORBIDDEN, Text::LearnerLinks);
     }
     if !settings.accepts_resource_links() {
         return pages.refusal(
-            Step::Launch,
+            Step::Choice,
             StatusCode::BAD_REQUEST,
             Text::NoResourceLinkAccepted,
         );
@@ -90,11 +88,7 @@ pub(crate) async fn begin(
         deep_link: None,
     };
     if let Err(error) = sessions::insert(&state.pool, &id, &session).await {
-        return pages.failure(
-            Step::Launch,
-            "a deep linking request cannot be kept",
-            &error,
-        );
+        return fail(pages, "a deep linking request cannot be kept", &error);
     }
     Redirect::to(pages.urls.picker(&id).as_str()).into_response()
 }
@@ -264,8 +258,8 @@ async fn open_delivery(
 
 /// A new delivery of the latest version of `test` with `review_policy`,
 /// created once for the deep linking session `session_id`; or the page that
-/// refuses it, when the test has adaptive sections, whose CAT engine
-/// credentials only the API takes.
+/// refuses it, when a person must mark the test, which nobody can here, or
+/// it has adaptive sections, whose CAT engine credentials only the API takes.
 async fn create_delivery(
     pages: Pages<'_>,
     kernel: &Client,
@@ -273,20 +267,30 @@ async fn create_delivery(
     review_policy: ReviewPolicy,
     session_id: &str,
 ) -> Result<Delivery, Response> {
+    let refuse = |status: StatusCode, reason: Text| pages.refusal(Step::Choice, status, reason);
+    let query = TestQuery {
+        ids: &[test.as_str()],
+        ..TestQuery::default()
+    };
     let test = kernel
-        .get_content(test)
+        .list_tests(&query)
         .await
-        .map_err(|error| kernel_failure(pages, &error))?;
+        .map_err(|error| kernel_failure(pages, &error))?
+        .data
+        .pop()
+        .ok_or_else(|| refuse(StatusCode::NOT_FOUND, Text::NotFound))?;
+    if test.external_scored.contains(&ExternalScored::Human) {
+        return Err(refuse(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Text::TestNeedsMarker,
+        ));
+    }
     let description = kernel
         .describe_content_version(&test.id, test.version)
         .await
         .map_err(|error| kernel_failure(pages, &error))?;
     if !description.adaptive_sections.is_empty() {
-        return Err(pages.refusal(
-            Step::Choice,
-            StatusCode::UNPROCESSABLE_ENTITY,
-            Text::AdaptiveTest,
-        ));
+        return Err(refuse(StatusCode::UNPROCESSABLE_ENTITY, Text::AdaptiveTest));
     }
     let request = CreateDelivery {
         test: &test.id,
@@ -412,21 +416,14 @@ fn expired(pages: Pages<'_>) -> Response {
     pages.refusal(Step::Choice, StatusCode::NOT_FOUND, Text::ChoiceExpired)
 }
 
-/// The page for the kernel's refusal of a request, or its failure, which
-/// is logged.
+/// The page for the kernel's refusal of a request of the picker, or its
+/// failure.
 fn kernel_failure(pages: Pages<'_>, error: &RequestError) -> Response {
-    let refusal = |status, reason| pages.refusal(Step::Choice, status, reason);
-    if error.is_refused_with(&ProblemCode::NotFound) {
-        return refusal(StatusCode::NOT_FOUND, Text::NotFound);
-    }
     if error.is_refused_with(&ProblemCode::InvalidRequest) {
-        return refusal(StatusCode::UNPROCESSABLE_ENTITY, Text::NoSuchPage);
+        let status = StatusCode::UNPROCESSABLE_ENTITY;
+        return pages.refusal(Step::Choice, status, Text::NoSuchPage);
     }
-    log::error(
-        "the kernel refused a request of the picker, or failed",
-        [("error", json!(log::chain(error)))],
-    );
-    refusal(StatusCode::BAD_GATEWAY, Text::ChoicesNotRead)
+    pages.kernel_failure(Step::Choice, error, Text::NotFound, Text::ChoicesNotRead)
 }
 
 #[cfg(test)]

@@ -57,6 +57,6 @@ fn a_stimulus_body_holds_at_least_one_block() {
         AssessmentStimulus::read(stimulus)
             .expect_err("the body is empty")
             .to_string(),
-        "1:103: qti-stimulus-body needs at least one element"
+        "1:103: qti-stimulus-body needs at least one block of content"
     );
 }

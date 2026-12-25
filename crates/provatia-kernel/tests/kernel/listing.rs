@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 use crate::support::Tenant;
 use crate::support::documents::{
-    ITEM_TYPE, item, item_of, item_ref, package, section, stimulus, test,
+    ESSAY, ITEM_TYPE, essays, item, item_of, item_ref, package, section, stimulus, test,
 };
 
 /// The kind and the QTI identifier of each content object `/v1/content`
@@ -367,6 +367,70 @@ async fn objects_are_listed_by_their_identifiers_an_item_with_its_greatest_score
         listed(&tenant, &format!("ids={}", id(1))).await,
         [json!(["item", "q2"])]
     );
+}
+
+/// The essay has a second version, which processing scores, when the test has
+/// a third.
+///
+/// kernel/content-repository#Test that gains an essay
+/// kernel/content-repository#Test scored by a machine
+#[tokio::test]
+async fn a_test_is_listed_with_who_scores_it_beside_processing() {
+    let tenant = Tenant::new(&["content:read", "content:write"]).await;
+    let client = &tenant.client;
+    let scorers = async || -> Vec<Value> {
+        let listed = client.get("/v1/content").await.json();
+        let listed = listed["data"].as_array().expect("a page").iter();
+        listed
+            .filter_map(|object| Some(json!([object["title"], object.get("external_scored")?])))
+            .collect()
+    };
+    let root = client.create_root().await;
+    let choice = item_ref("I1", "q1.xml");
+    let both = [choice.as_str(), &item_ref("I2", "essay.xml")].concat();
+    let documents = [
+        ("q1.xml", item("q1", "Red planet", None)),
+        ("essay.xml", ESSAY.to_owned()),
+        ("test.xml", test("planets", &choice)),
+    ];
+    let ids = client.create_each(&root, documents).await;
+    assert_eq!(scorers().await, [json!(["Planets", []])]);
+
+    let short_answer = ESSAY.replace(r#" external-scored="human""#, "");
+    let by_machine = test("planets", &both).replace(
+        "<qti-test-part",
+        r#"<qti-outcome-declaration identifier="LEVEL" cardinality="single" base-type="float" external-scored="externalMachine"/>
+  <qti-test-part"#,
+    );
+    for (id, path, document, expected) in [
+        (
+            &ids[2],
+            "test.xml",
+            test("planets", &both),
+            json!(["human"]),
+        ),
+        (&ids[1], "essay.xml", short_answer, json!(["human"])),
+        (&ids[2], "test.xml", by_machine, json!(["externalMachine"])),
+    ] {
+        let stored = client
+            .create_version(id, &root, path, &document, None)
+            .await;
+        assert_eq!(stored.status, StatusCode::CREATED, "{}", stored.text());
+        assert_eq!(scorers().await, [json!(["Planets", expected])], "{path}");
+    }
+}
+
+/// The package holds the test beside the items it pins.
+///
+/// kernel/content-repository#Test that gains an essay
+#[tokio::test]
+async fn an_imported_test_is_listed_with_who_scores_the_items_imported_with_it() {
+    let tenant = Tenant::new(&["content:read", "content:write"]).await;
+    let client = &tenant.client;
+    let imported = client.import(&essays(ESSAY, 2)).await;
+    assert_eq!(imported.status, StatusCode::CREATED, "{}", imported.text());
+    let listed = client.get("/v1/content?kind=test").await.json();
+    assert_eq!(listed["data"][0]["external_scored"], json!(["human"]));
 }
 
 /// kernel/content-repository#Custom interactions of two types

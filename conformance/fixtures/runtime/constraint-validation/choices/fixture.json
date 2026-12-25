@@ -1,0 +1,131 @@
+{
+  "title": "Under validate-responses an attempt stays open while a choice, hotspot, hottext, or inline choice interaction holds fewer choices than its min-choices, or none where one is required, and ends once each holds enough",
+  "features": ["Q-2", "Q-10", "Q-11", "Q-12", "T-5"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.19.7 \"validate-responses\" Characteristic Description",
+      "quote": "When validate-responses is turned on (true) then the candidates are not allowed to submit the item until they have provided valid responses for all interactions."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.30.3 \"min-choices\" Characteristic Description",
+      "quote": "The minimum number of choices that the candidate is required to select to form a valid response."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.68.1 \"min-choices\" Characteristic Description",
+      "quote": "The minimum number of choices that the candidate is required to select to form a valid response."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.66.2 \"min-choices\" Characteristic Description",
+      "quote": "The minimum number of choices that the candidate is required to select to form a valid response."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.74.3 \"min-choices\" Characteristic Description",
+      "quote": "The minimum number of choices that the candidate is required to select to form a valid response."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.74.2 \"required\" Characteristic Description",
+      "quote": "If 'true' then a choice must be selected by the candidate in order to form a valid response to the interaction."
+    }
+  ],
+  "subject": { "test": "test.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "COLOURS": { "list": { "identifier": ["Red"] } },
+          "ROCKY": { "list": { "identifier": ["Mars", "Mercury"] } },
+          "GIANTS": { "list": { "identifier": ["Jupiter", "Saturn"] } },
+          "HOTTEST": { "base": { "identifier": "Venus" } },
+          "BELT": { "base": { "identifier": "Ceres" } }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": { "type": "submit" },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "COLOURS": { "list": { "identifier": ["Red", "Blue"] } },
+          "ROCKY": { "list": { "identifier": ["Mars"] } }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": { "type": "submit" },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "ROCKY": { "list": { "identifier": ["Mars", "Mercury"] } },
+          "GIANTS": { "list": { "identifier": ["Jupiter"] } }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:35Z",
+      "input": { "type": "submit" },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:40Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "GIANTS": { "list": { "identifier": ["Jupiter", "Saturn"] } },
+          "HOTTEST": { "base": null }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:45Z",
+      "input": { "type": "submit" },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:50Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "HOTTEST": { "base": { "identifier": "Venus" } },
+          "BELT": { "base": null }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:55Z",
+      "input": { "type": "submit" },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:01:00Z",
+      "input": {
+        "type": "respond",
+        "responses": { "BELT": { "base": { "identifier": "Ceres" } } }
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:05Z",
+      "input": { "type": "submit" },
+      "expect": { "test": { "items": { "I1": { "state": "closed" } } } }
+    }
+  ]
+}

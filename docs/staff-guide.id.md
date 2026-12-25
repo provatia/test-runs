@@ -281,7 +281,7 @@ Di halaman soal, **Lainnya** › **Buat soal lain seperti ini** membuka soal bar
 ### Mengimpor paket
 
 1. Di **Soal**, tekan **Lainnya** › **Impor paket**, atau **Impor paket** jika belum ada isinya.
-2. Tekan **Pilih berkas**, lalu pilih paket QTI 3: berkas ZIP, paling besar 128 MiB.
+2. Tekan **Pilih berkas**, lalu pilih paket QTI 3: berkas ZIP, paling besar 128 MiB. Paket QTI 1.2 atau 2 ditolak: ubah dulu menjadi QTI 3.
 3. Tekan **Impor**. Paket besar perlu beberapa menit: biarkan halamannya terbuka.
 4. "… isi sudah diimpor." mencantumkan **Isi paketnya**. Atau tidak ada yang disimpan, dan **Yang perlu diperbaiki di paketnya** menyebut **Berkas**, **Baris**, **Kolom**, dan **Yang salah** dari setiap kesalahan. Perbaiki paketnya di tempat paket itu dibuat, lalu impor lagi.
 

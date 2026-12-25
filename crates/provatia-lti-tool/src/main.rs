@@ -424,7 +424,7 @@ async fn manage_key(
 }
 
 /// `credential`, once the kernel at `kernel_url` returns it with every scope
-/// of [`REQUIRED_SCOPES`].
+/// of [`REQUIRED_SCOPES`] and no other, which another client's would have.
 async fn checked(
     kernel_url: &KernelUrl,
     credential: ApiCredential,
@@ -434,15 +434,23 @@ async fn checked(
         .await
         .map_err(|error| kernel_failure("the kernel does not return the API credential", &error))?;
     let lacking = read.lacking(&REQUIRED_SCOPES);
-    if lacking.is_empty() {
-        Ok(credential)
-    } else {
-        Err(RefusalError::new(format!(
+    if !lacking.is_empty() {
+        return Err(RefusalError::new(format!(
             "the API credential lacks the scopes {}",
             lacking.join(", ")
         ))
-        .into())
+        .into());
     }
+    let beyond = read.beyond(&REQUIRED_SCOPES);
+    if !beyond.is_empty() {
+        return Err(RefusalError::new(format!(
+            "this credential is another client's: it has the scopes {}, which the LTI tool does \
+             not use. Issue one for the tool, in a tenant that holds no examinations.",
+            beyond.join(" and ")
+        ))
+        .into());
+    }
+    Ok(credential)
 }
 
 /// The API credential on the first line of standard input.

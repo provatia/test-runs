@@ -1,0 +1,291 @@
+{
+  "fixture": "context/in-a-test",
+  "states": [
+    {
+      "saved": {
+        "items": {
+          "0": {
+            "instance": {
+              "state": {
+                "sections": [
+                  "S1"
+                ],
+                "seed": 13757245211066428519
+              },
+              "version": 1
+            },
+            "reference": "I1",
+            "session": {
+              "state": {
+                "completionStatus": "unknown",
+                "durationMilliseconds": 0,
+                "interactingSince": 1767603605000,
+                "maxAttempts": 1,
+                "numAttempts": 1,
+                "outcomes": {
+                  "CANDIDATE": "null",
+                  "ENVIRONMENT": "null",
+                  "TEST": "null"
+                },
+                "qtiContext": {
+                  "record": [
+                    [
+                      "testIdentifier",
+                      {
+                        "string": "geography-2026"
+                      }
+                    ],
+                    [
+                      "candidateIdentifier",
+                      {
+                        "string": "candidate-0417"
+                      }
+                    ],
+                    [
+                      "environmentIdentifier",
+                      {
+                        "string": "lab-3"
+                      }
+                    ]
+                  ]
+                },
+                "randomState": 13757245211066428519,
+                "seed": 13757245211066428519,
+                "state": "interacting",
+                "validateResponses": false
+              },
+              "version": 1
+            }
+          }
+        },
+        "test": {
+          "state": {
+            "clock": 1767603605000,
+            "context": {
+              "qtiContext": {
+                "record": [
+                  [
+                    "testIdentifier",
+                    {
+                      "string": "geography-2026"
+                    }
+                  ],
+                  [
+                    "candidateIdentifier",
+                    {
+                      "string": "candidate-0417"
+                    }
+                  ],
+                  [
+                    "environmentIdentifier",
+                    {
+                      "string": "lab-3"
+                    }
+                  ]
+                ]
+              },
+              "values": {
+                "LEVEL": {
+                  "single": {
+                    "string": "advanced"
+                  }
+                }
+              }
+            },
+            "durationMilliseconds": {
+              "P1": 5000,
+              "S1": 5000
+            },
+            "given": [
+              [
+                0,
+                1
+              ]
+            ],
+            "outcomes": {
+              "CANDIDATE": "null",
+              "ENVIRONMENT": "null",
+              "GROUP_SEEN": {
+                "single": {
+                  "string": "Unset"
+                }
+              },
+              "LEVEL_SEEN": "null",
+              "REGION_SEEN": "null",
+              "TEST": "null"
+            },
+            "planLength": 1,
+            "position": 0,
+            "processed": false,
+            "random": 10451216379200822465,
+            "state": "interacting",
+            "suspended": false,
+            "testDurationMilliseconds": 5000,
+            "testGrantedMilliseconds": 0,
+            "testPart": "P1"
+          },
+          "version": 1
+        }
+      },
+      "steps": 1,
+      "versions": {}
+    },
+    {
+      "saved": {
+        "items": {
+          "0": {
+            "instance": {
+              "state": {
+                "sections": [
+                  "S1"
+                ],
+                "seed": 13757245211066428519
+              },
+              "version": 1
+            },
+            "reference": "I1",
+            "session": {
+              "state": {
+                "completionStatus": "unknown",
+                "durationMilliseconds": 5000,
+                "maxAttempts": 1,
+                "numAttempts": 1,
+                "outcomes": {
+                  "CANDIDATE": {
+                    "single": {
+                      "string": "candidate-0417"
+                    }
+                  },
+                  "ENVIRONMENT": {
+                    "single": {
+                      "string": "lab-3"
+                    }
+                  },
+                  "TEST": {
+                    "single": {
+                      "string": "geography-2026"
+                    }
+                  }
+                },
+                "qtiContext": {
+                  "record": [
+                    [
+                      "testIdentifier",
+                      {
+                        "string": "geography-2026"
+                      }
+                    ],
+                    [
+                      "candidateIdentifier",
+                      {
+                        "string": "candidate-0417"
+                      }
+                    ],
+                    [
+                      "environmentIdentifier",
+                      {
+                        "string": "lab-3"
+                      }
+                    ]
+                  ]
+                },
+                "randomState": 13757245211066428519,
+                "seed": 13757245211066428519,
+                "state": "closed",
+                "stoppedInteracting": 1767603610000,
+                "validateResponses": false
+              },
+              "version": 1
+            }
+          }
+        },
+        "test": {
+          "state": {
+            "clock": 1767603610000,
+            "context": {
+              "qtiContext": {
+                "record": [
+                  [
+                    "testIdentifier",
+                    {
+                      "string": "geography-2026"
+                    }
+                  ],
+                  [
+                    "candidateIdentifier",
+                    {
+                      "string": "candidate-0417"
+                    }
+                  ],
+                  [
+                    "environmentIdentifier",
+                    {
+                      "string": "lab-3"
+                    }
+                  ]
+                ]
+              },
+              "values": {
+                "LEVEL": {
+                  "single": {
+                    "string": "advanced"
+                  }
+                }
+              }
+            },
+            "durationMilliseconds": {
+              "P1": 10000,
+              "S1": 10000
+            },
+            "given": [
+              [
+                0,
+                1
+              ]
+            ],
+            "outcomes": {
+              "CANDIDATE": {
+                "single": {
+                  "string": "candidate-0417"
+                }
+              },
+              "ENVIRONMENT": {
+                "single": {
+                  "string": "lab-3"
+                }
+              },
+              "GROUP_SEEN": "null",
+              "LEVEL_SEEN": {
+                "single": {
+                  "string": "advanced"
+                }
+              },
+              "REGION_SEEN": {
+                "single": {
+                  "string": "EU"
+                }
+              },
+              "TEST": {
+                "single": {
+                  "string": "geography-2026"
+                }
+              }
+            },
+            "planLength": 1,
+            "position": 0,
+            "processed": true,
+            "random": 10451216379200822465,
+            "state": "interacting",
+            "suspended": false,
+            "testDurationMilliseconds": 10000,
+            "testGrantedMilliseconds": 0,
+            "testPart": "P1"
+          },
+          "version": 1
+        }
+      },
+      "steps": 2,
+      "versions": {}
+    }
+  ]
+}

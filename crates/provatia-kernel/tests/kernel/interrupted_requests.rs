@@ -11,6 +11,7 @@ use serde_json::json;
 
 use crate::attempt_model::{Destination, Intervention};
 use crate::attempt_sequences::{EventLog, Sequence, Step, import};
+use crate::files::upload_package;
 use crate::support::documents::{ESSAY, essays};
 use crate::support::operations::EVERY_SCOPE;
 use crate::support::{
@@ -25,7 +26,7 @@ struct Interrupted {
     client: TenantClient,
     _kernel: LocalServer,
     proxy: CuttingProxy,
-    _installation: Installation,
+    installation: Installation,
 }
 
 impl Interrupted {
@@ -40,7 +41,7 @@ impl Interrupted {
             client: TenantClient::new(kernel.url(), installation.credential(&EVERY_SCOPE)).await,
             _kernel: kernel,
             proxy,
-            _installation: installation,
+            installation,
         }
     }
 }
@@ -138,6 +139,40 @@ async fn a_clients_request_interrupted_at_any_write_is_done_whole_or_not_and_can
         (&ANSWERED, Step::Close),
     ])
     .await;
+}
+
+/// kernel/candidate-session#Acknowledgement lost
+#[tokio::test]
+async fn an_uploaded_file_is_kept_when_the_answer_to_its_commit_is_lost() {
+    let interrupted = Interrupted::new().await;
+    let client = &interrupted.client;
+    let (_, delivery) = client.deliver(&upload_package(None)).await;
+    let attempt = CandidateAttempt::start_through(client, &delivery, CANDIDATE).await;
+    attempt.view().await;
+    let database = interrupted.installation.pool(&DatabaseName::main());
+    let (save, named) = (("upload-1", 0), ("mars.txt", "text/plain"));
+    let upload = attempt
+        .begin_upload(&database, "I1", save, named, b"Mars is ")
+        .await;
+    interrupted.proxy.cut(Cut::AfterCommit);
+    let answer = upload.finish(b"red.").await;
+    assert!(answer.starts_with("HTTP/1.1 5"), "{answer}");
+    assert!(interrupted.proxy.stop(), "the upload commits");
+
+    let again = attempt
+        .upload("I1", save, named, b"Mars is red.".to_vec())
+        .await;
+    assert_eq!(again.status, StatusCode::OK, "{}", again.text());
+    let file = again.json()["responses"]["RESPONSE"]["base"]["file"]["id"]
+        .as_str()
+        .expect("the file has an identifier")
+        .to_owned();
+    let path = format!("/v1/attempts/{}/files/{file}", attempt.id);
+    let kept = attempt.get(&path, &attempt.token).await;
+    assert_eq!(
+        (kept.status, kept.body()),
+        (StatusCode::OK, &b"Mars is red."[..])
+    );
 }
 
 /// kernel/results#Last missing external score

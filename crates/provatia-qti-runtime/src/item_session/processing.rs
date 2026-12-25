@@ -207,6 +207,7 @@ fn standard_rules(template: StandardTemplate) -> Vec<ResponseRule> {
         Model::Binary(
             BinaryOperator::Match,
             Box::new([variable("RESPONSE"), Model::Correct(reference())]),
+            Location::NOWHERE,
         )
     };
     let mapped = |mapping| {
@@ -395,8 +396,9 @@ mod tests {
     fn a_value_of_another_type_than_the_outcome_sets_it_to_null() {
         let item = r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="typed" title="Typed" time-dependent="false">
              <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
+             <qti-outcome-declaration identifier="FIELDS" cardinality="record"><qti-default-value><qti-value field-identifier="N" base-type="integer">3</qti-value></qti-default-value></qti-outcome-declaration>
              <qti-response-processing>
-               <qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="integer">3</qti-base-value></qti-set-outcome-value>
+               <qti-set-outcome-value identifier="SCORE"><qti-field-value field-identifier="N"><qti-variable identifier="FIELDS"/></qti-field-value></qti-set-outcome-value>
              </qti-response-processing>
            </qti-assessment-item>"#;
         assert_eq!(scored(item, &[]), VariableValue::Null);

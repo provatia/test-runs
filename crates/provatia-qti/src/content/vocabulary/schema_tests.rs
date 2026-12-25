@@ -6,8 +6,10 @@
 
 use std::collections::BTreeSet;
 use std::fs;
+use std::num::NonZero;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::thread;
 
 use super::{global_element, mathml, ssml, validation};
 use crate::element::read::Reporter;
@@ -110,6 +112,7 @@ fn a_declaration_admits_what_its_schema_admits() {
         let bare = format!("<{}/>", element.name);
         probes.push(format!(r#"<s:sub alias="a"><x:x>{bare}</x:x></s:sub>"#));
         probes.push(bare);
+        probes.push(element.holding(&format!("{} ", element.content)));
         probes.push(element.holding(&format!("{} x", element.content)));
         for child in &elements {
             probes.push(element.holding(&child.element(child.content)));
@@ -159,10 +162,17 @@ fn a_declaration_admits_what_its_schema_admits() {
                 .map(|element| element.carrying(attribute, value)),
         );
     }
-    let expected = valid_to_xmllint(&probes);
-    for (probe, valid) in probes.iter().zip(expected) {
-        assert_eq!(is_valid(probe), valid, "{probe}");
-    }
+    // On every processor: these are by far the most that a test here reads.
+    let processors = thread::available_parallelism().map_or(1, NonZero::get);
+    thread::scope(|scope| {
+        for probes in probes.chunks(probes.len().div_ceil(processors)) {
+            scope.spawn(|| {
+                for (probe, valid) in probes.iter().zip(valid_to_xmllint(probes)) {
+                    assert_eq!(is_valid(probe), valid, "{probe}");
+                }
+            });
+        }
+    });
 }
 
 /// An element that is valid here, if one of [`SURROUNDINGS`] and one of

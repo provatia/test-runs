@@ -1,0 +1,144 @@
+{
+  "title": "Under validate-responses an attempt stays open while an extended text interaction holds fewer strings than its min-strings, or a text one that its pattern-mask does not match, and ends whatever expected-length and expected-lines are, and whatever the mask where nothing is entered or a number keeps no text",
+  "features": ["Q-5", "Q-20", "T-5"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.19.7 \"validate-responses\" Characteristic Description",
+      "quote": "When validate-responses is turned on (true) then the candidates are not allowed to submit the item until they have provided valid responses for all interactions."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.48.7 \"min-strings\" Characteristic Description",
+      "quote": "The min-strings attribute specifies the minimum number separate (non-empty) strings required from the candidate to form a valid response."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.48.7 \"min-strings\" Characteristic Description",
+      "quote": "If the interaction is not bound to a container then there is a special case in which min-strings may be 1. In this case the candidate must enter a non-empty string to form a valid response."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.48.8 \"expected-lines\" Characteristic Description",
+      "quote": "A Delivery Engine should use the value of this attribute to set the size of the response box, where applicable. This is not a validity constraint."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.48.4 \"pattern-mask\" Characteristic Description",
+      "quote": "If given, the pattern-mask specifies a regular expression that the candidate's response must match in order to be considered valid."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.162.5 \"pattern-mask\" Characteristic Description",
+      "quote": "If given, the pattern-mask specifies a regular expression that the candidate's response must match in order to be considered valid."
+    }
+  ],
+  "interpretations": ["INT-042"],
+  "subject": { "test": "test.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "REASONS": { "list": { "string": ["Less daylight"] } },
+          "WHY": {
+            "base": {
+              "string": "The leaves stop making chlorophyll, which breaks down,\nand the yellow that it had covered shows."
+            }
+          },
+          "LAUNCHES": { "list": { "string": ["1977", "1977"] } },
+          "YEAR": { "base": { "string": "1989" } },
+          "PRICE_TEXT": { "base": { "string": "2.50" } },
+          "PRICE": { "base": { "float": 2.5 } },
+          "HEIGHT": { "base": { "integer": 8849 } }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": { "type": "submit" },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "REASONS": {
+            "list": { "string": ["Less daylight", "Chlorophyll breaks down"] }
+          },
+          "WHY": { "base": { "string": "" } }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": { "type": "submit" },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "WHY": {
+            "base": {
+              "string": "The leaves stop making chlorophyll, which breaks down,\nand the yellow that it had covered shows."
+            }
+          },
+          "LAUNCHES": { "list": { "string": ["1977", "late 1977"] } }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:35Z",
+      "input": { "type": "submit" },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:40Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "LAUNCHES": { "list": { "string": ["1977", "1977"] } },
+          "YEAR": { "base": { "string": "89" } }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:45Z",
+      "input": { "type": "submit" },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:50Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "YEAR": { "base": { "string": "1989" } },
+          "PRICE_TEXT": { "base": { "string": "2.5" } }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:55Z",
+      "input": { "type": "submit" },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:01:00Z",
+      "input": {
+        "type": "respond",
+        "responses": { "PRICE_TEXT": { "base": { "string": "2.50" } } }
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:05Z",
+      "input": { "type": "submit" },
+      "expect": { "test": { "items": { "I1": { "state": "closed" } } } }
+    }
+  ]
+}

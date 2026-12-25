@@ -64,41 +64,21 @@
       "quote": "Default = \"0\"."
     }
   ],
-  "subject": {
-    "item": "item.xml"
-  },
-  "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1
-  },
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
   "steps": [
-    {
-      "at": "2026-01-05T09:00:05Z",
-      "input": {
-        "type": "begin"
-      }
-    },
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
     {
       "at": "2026-01-05T09:00:10Z",
       "input": {
         "type": "respond",
         "responses": {
-          "CHOICE": {
-            "list": {
-              "identifier": ["North", "South"]
-            }
-          }
+          "CHOICE": { "list": { "identifier": ["North", "South"] } }
         }
       },
       "expect": {
         "rejected": true,
-        "item": {
-          "variables": {
-            "CHOICE": {
-              "list": null
-            }
-          }
-        }
+        "item": { "variables": { "CHOICE": { "list": null } } }
       }
     },
     {
@@ -106,22 +86,12 @@
       "input": {
         "type": "respond",
         "responses": {
-          "HOTTEXT": {
-            "list": {
-              "identifier": ["North", "South"]
-            }
-          }
+          "HOTTEXT": { "list": { "identifier": ["Upper", "Lower"] } }
         }
       },
       "expect": {
         "rejected": true,
-        "item": {
-          "variables": {
-            "HOTTEXT": {
-              "list": null
-            }
-          }
-        }
+        "item": { "variables": { "HOTTEXT": { "list": null } } }
       }
     },
     {
@@ -129,22 +99,12 @@
       "input": {
         "type": "respond",
         "responses": {
-          "HOTSPOT": {
-            "list": {
-              "identifier": ["North", "South"]
-            }
-          }
+          "HOTSPOT": { "list": { "identifier": ["West", "East"] } }
         }
       },
       "expect": {
         "rejected": true,
-        "item": {
-          "variables": {
-            "HOTSPOT": {
-              "list": null
-            }
-          }
-        }
+        "item": { "variables": { "HOTSPOT": { "list": null } } }
       }
     },
     {
@@ -164,13 +124,7 @@
       },
       "expect": {
         "rejected": true,
-        "item": {
-          "variables": {
-            "POSITION": {
-              "list": null
-            }
-          }
-        }
+        "item": { "variables": { "POSITION": { "list": null } } }
       }
     },
     {
@@ -181,8 +135,8 @@
           "ASSOCIATE": {
             "list": {
               "pair": [
-                ["North", "South"],
-                ["North", "East"]
+                ["Como", "Garda"],
+                ["Como", "Iseo"]
               ]
             }
           }
@@ -190,13 +144,7 @@
       },
       "expect": {
         "rejected": true,
-        "item": {
-          "variables": {
-            "ASSOCIATE": {
-              "list": null
-            }
-          }
-        }
+        "item": { "variables": { "ASSOCIATE": { "list": null } } }
       }
     },
     {
@@ -207,8 +155,8 @@
           "MATCH": {
             "list": {
               "directedPair": [
-                ["North", "Deep"],
-                ["South", "Shallow"]
+                ["Baikal", "Deep"],
+                ["Erie", "Shallow"]
               ]
             }
           }
@@ -216,13 +164,7 @@
       },
       "expect": {
         "rejected": true,
-        "item": {
-          "variables": {
-            "MATCH": {
-              "list": null
-            }
-          }
-        }
+        "item": { "variables": { "MATCH": { "list": null } } }
       }
     },
     {
@@ -233,8 +175,8 @@
           "GAP": {
             "list": {
               "directedPair": [
-                ["North", "Deep"],
-                ["South", "Shallow"]
+                ["Tanganyika", "Deeper"],
+                ["Chad", "Shallower"]
               ]
             }
           }
@@ -242,13 +184,7 @@
       },
       "expect": {
         "rejected": true,
-        "item": {
-          "variables": {
-            "GAP": {
-              "list": null
-            }
-          }
-        }
+        "item": { "variables": { "GAP": { "list": null } } }
       }
     },
     {
@@ -259,8 +195,8 @@
           "GRAPHIC_ASSOCIATE": {
             "list": {
               "pair": [
-                ["North", "South"],
-                ["North", "East"]
+                ["Huron", "Michigan"],
+                ["Huron", "Superior"]
               ]
             }
           }
@@ -268,13 +204,7 @@
       },
       "expect": {
         "rejected": true,
-        "item": {
-          "variables": {
-            "GRAPHIC_ASSOCIATE": {
-              "list": null
-            }
-          }
-        }
+        "item": { "variables": { "GRAPHIC_ASSOCIATE": { "list": null } } }
       }
     },
     {
@@ -285,8 +215,8 @@
           "GRAPHIC_GAP": {
             "list": {
               "directedPair": [
-                ["Deep", "North"],
-                ["Shallow", "South"]
+                ["Fresh", "Left"],
+                ["Salt", "Right"]
               ]
             }
           }
@@ -294,13 +224,7 @@
       },
       "expect": {
         "rejected": true,
-        "item": {
-          "variables": {
-            "GRAPHIC_GAP": {
-              "list": null
-            }
-          }
-        }
+        "item": { "variables": { "GRAPHIC_GAP": { "list": null } } }
       }
     },
     {
@@ -308,51 +232,15 @@
       "input": {
         "type": "respond",
         "responses": {
-          "CHOICE": {
-            "list": {
-              "identifier": ["North"]
-            }
-          },
-          "HOTTEXT": {
-            "list": {
-              "identifier": ["North"]
-            }
-          },
-          "HOTSPOT": {
-            "list": {
-              "identifier": ["North"]
-            }
-          },
-          "POSITION": {
-            "list": {
-              "point": [[50, 50]]
-            }
-          },
-          "ASSOCIATE": {
-            "list": {
-              "pair": [["North", "South"]]
-            }
-          },
-          "MATCH": {
-            "list": {
-              "directedPair": [["North", "Deep"]]
-            }
-          },
-          "GAP": {
-            "list": {
-              "directedPair": [["North", "Deep"]]
-            }
-          },
-          "GRAPHIC_ASSOCIATE": {
-            "list": {
-              "pair": [["North", "South"]]
-            }
-          },
-          "GRAPHIC_GAP": {
-            "list": {
-              "directedPair": [["Deep", "North"]]
-            }
-          },
+          "CHOICE": { "list": { "identifier": ["North"] } },
+          "HOTTEXT": { "list": { "identifier": ["Upper"] } },
+          "HOTSPOT": { "list": { "identifier": ["West"] } },
+          "POSITION": { "list": { "point": [[50, 50]] } },
+          "ASSOCIATE": { "list": { "pair": [["Como", "Garda"]] } },
+          "MATCH": { "list": { "directedPair": [["Baikal", "Deep"]] } },
+          "GAP": { "list": { "directedPair": [["Tanganyika", "Deeper"]] } },
+          "GRAPHIC_ASSOCIATE": { "list": { "pair": [["Huron", "Michigan"]] } },
+          "GRAPHIC_GAP": { "list": { "directedPair": [["Fresh", "Left"]] } },
           "POINTS": {
             "list": {
               "point": [
@@ -367,51 +255,17 @@
       "expect": {
         "item": {
           "variables": {
-            "CHOICE": {
-              "list": {
-                "identifier": ["North"]
-              }
-            },
-            "HOTTEXT": {
-              "list": {
-                "identifier": ["North"]
-              }
-            },
-            "HOTSPOT": {
-              "list": {
-                "identifier": ["North"]
-              }
-            },
-            "POSITION": {
-              "list": {
-                "point": [[50, 50]]
-              }
-            },
-            "ASSOCIATE": {
-              "list": {
-                "pair": [["North", "South"]]
-              }
-            },
-            "MATCH": {
-              "list": {
-                "directedPair": [["North", "Deep"]]
-              }
-            },
-            "GAP": {
-              "list": {
-                "directedPair": [["North", "Deep"]]
-              }
-            },
+            "CHOICE": { "list": { "identifier": ["North"] } },
+            "HOTTEXT": { "list": { "identifier": ["Upper"] } },
+            "HOTSPOT": { "list": { "identifier": ["West"] } },
+            "POSITION": { "list": { "point": [[50, 50]] } },
+            "ASSOCIATE": { "list": { "pair": [["Como", "Garda"]] } },
+            "MATCH": { "list": { "directedPair": [["Baikal", "Deep"]] } },
+            "GAP": { "list": { "directedPair": [["Tanganyika", "Deeper"]] } },
             "GRAPHIC_ASSOCIATE": {
-              "list": {
-                "pair": [["North", "South"]]
-              }
+              "list": { "pair": [["Huron", "Michigan"]] }
             },
-            "GRAPHIC_GAP": {
-              "list": {
-                "directedPair": [["Deep", "North"]]
-              }
-            },
+            "GRAPHIC_GAP": { "list": { "directedPair": [["Fresh", "Left"]] } },
             "POINTS": {
               "list": {
                 "point": [

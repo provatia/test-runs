@@ -354,4 +354,4 @@ pub struct ItemBody {
 
 element!(ItemBody = "qti-item-body" [
     id, class, xml_lang = "xml:lang", label, dir, data_catalog_idref
-] { #[non_empty] content });
+] { #[non_empty] content of ITEM_BODY });

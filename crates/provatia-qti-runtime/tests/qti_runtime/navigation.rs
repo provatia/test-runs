@@ -712,10 +712,14 @@ fn moving_on_in_a_linear_part_with_simultaneous_submission_leaves_the_item_unsub
 /// qti/test-processing#Moving on with a response that breaks a validated constraint
 #[test]
 fn a_move_on_that_submits_a_response_breaking_a_validated_constraint_is_rejected() {
-    let content = test_with("constraint-validation/min-choices", |test| {
+    let content = test_with("constraint-validation/not-requested", |test| {
         test.replace(
             r#"navigation-mode="nonlinear""#,
             r#"navigation-mode="linear""#,
+        )
+        .replace(
+            r#"validate-responses="false""#,
+            r#"validate-responses="true""#,
         )
     });
     let mut session = TestSession::new(&content, at(0), 1);

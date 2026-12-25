@@ -480,6 +480,7 @@ fn submitted_version(submitted: &Submitted) -> NewVersion<'_> {
             Document::Item(item) => Some(ItemSummary::of(item)),
             Document::Test(_) | Document::Section(_) | Document::Stimulus(_) => None,
         },
+        scorers: versions::scorers(submitted.document.outcomes()),
         document: &submitted.text,
         references: submitted
             .document
@@ -516,5 +517,6 @@ async fn pin(
         .map(|pinned| (version, pinned))
         .collect();
     pins::insert_documents(transaction, tenant, &documents).await?;
+    pins::update_scorers(transaction, &[version], &items).await?;
     section_files::refuse_unsendable_files(transaction, &adaptive).await
 }

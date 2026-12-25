@@ -9,6 +9,7 @@ use provatia_qti::xml::{self, Element, Node, XSI};
 use provatia_qti::{Diagnostic, IncludeParse, Position, excerpt, rewrite_file_references};
 
 use super::memory::{DOCUMENT_NODE, Memory};
+use super::text_of;
 use crate::archive::{Limits, PackagedFile};
 use crate::path::{self, Base, PackagePath};
 use crate::rejection::{InclusionFailure, PackageError, PackageFailure, Rejections};
@@ -76,7 +77,7 @@ pub(super) struct Fragments<'p> {
     /// The bytes of the package's files.
     unpacked: u64,
     /// The bytes reading the package has expanded again so far.
-    pub(super) expanded_again: u64,
+    expanded_again: u64,
     /// Whether what reading expanded again has passed the limit on a
     /// package, which is reported once.
     package_passed: bool,
@@ -440,10 +441,12 @@ impl Resolution<'_, '_> {
             }
         }
         let bytes = found.bytes();
-        // A text that is not UTF-8 has no position to report beyond its file.
-        let Ok(text) = std::str::from_utf8(&bytes) else {
-            self.reject(target, PackageFailure::NotUtf8);
-            return Vec::new();
+        let text = match text_of(&bytes) {
+            Ok(text) => text,
+            Err(failure) => {
+                self.reject(target, failure);
+                return Vec::new();
+            }
         };
         if let Err(passed) = self.fragments.memory.include(text, DOCUMENT_NODE) {
             self.resolved = false;

@@ -212,8 +212,9 @@ async fn copy_item(tenant: &Tenant, count: i32) {
              jsonb_build_object('content_id', gen_random_uuid(), 'qti_identifier', 'copy-' || number)) AS copy
          WHERE copied.qti_identifier = 'q1'",
         "INSERT INTO content_versions
+             (tenant_id, content_id, version, root_id, path, title, document, external_scored, imported)
          SELECT object.tenant_id, object.content_id, 1, version.root_id,
-                'copies/' || object.qti_identifier, object.title, version.document, false
+                'copies/' || object.qti_identifier, object.title, version.document, '{}', false
          FROM content_objects AS object CROSS JOIN content_versions AS version
          WHERE object.qti_identifier LIKE 'copy-%' AND version.path = 'q1.xml' AND $1 > 0",
     ] {
@@ -234,12 +235,13 @@ const PAGES: [&str; 5] = [
     "/v1/topics?limit=10",
 ];
 
-/// A page reads eleven rows of each table at most, and so does a change of a
-/// topic, though the tenant holds 3,000 items, 1,000 of them of a topic each
-/// and the others of one. Whether another item has the topic left is read in
-/// the order of the table, up to the first that has.
+/// A page reads eleven rows of each table at most, and so do a change of a
+/// topic and the creation of a test, though the tenant holds 3,000 items,
+/// 1,000 of them of a topic each and the others of one. Whether another item
+/// has the topic left is read in the order of the table, up to the first that
+/// has.
 #[tokio::test]
-async fn a_list_and_a_change_of_a_topic_read_no_more_of_3000_items_than_they_answer_with() {
+async fn a_list_and_a_change_of_content_read_no_more_of_3000_items_than_they_need() {
     let tenant = Tenant::logging_plans(&SCOPES).await;
     let root = tenant.client.create_root().await;
     let created = tenant
@@ -294,4 +296,15 @@ async fn a_list_and_a_change_of_a_topic_read_no_more_of_3000_items_than_they_ans
         let passed = rows_passed_over(&statements, 11);
         assert!(passed.is_empty(), "{topic}: {}", passed.join("\n\n"));
     }
+    let of_one = test("planets", &item_ref("I1", "q1.xml"));
+    let (created, statements) = tenant
+        .statements_of(
+            tenant
+                .client
+                .create_content(&root, "test.xml", &of_one, None),
+        )
+        .await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.text());
+    let passed = rows_passed_over(&statements, 11);
+    assert!(passed.is_empty(), "a test: {}", passed.join("\n\n"));
 }

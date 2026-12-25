@@ -1,9 +1,11 @@
 /**
- * Prepares the launches: delivers the planets test and the test of the
- * player guide's portable custom interaction in the kernel that
+ * Prepares the launches: delivers the planets test, once without its review
+ * and once with it, and the test of the player guide's portable custom
+ * interaction in the kernel that
  * `PROVATIA_URL` names, starts the test learning platform, registers it
  * with the LTI tool on the migrated database `PROVATIA_LTI_DATABASE_URL`
- * names, binds a resource link to each delivery, and starts the tool. The
+ * names by an API credential issued for the tool, binds a resource link to
+ * each delivery, and starts the tool. The
  * executables are those `cargo build` writes to `target/debug`. Both listen
  * on ports free when the run starts, so that runs share a machine, and the
  * learning platform's URL reaches the test through
@@ -21,21 +23,34 @@ import {
   waitUntilAnswering,
 } from "@provatia/browser-testing/services";
 import {
-  apiCredential,
   kernelUrl,
+  operatorCredential,
   requiredEnvironmentVariable,
 } from "@provatia/kernel-testing/environment";
-import { deliverPackage } from "@provatia/kernel-testing/management";
+import { deliverPackage, manage } from "@provatia/kernel-testing/management";
+import { sendToKernel } from "@provatia/kernel-testing/requests";
 import { MOONS, PLANETS } from "@provatia/kernel-testing/test-packages";
 
 import {
   LEARNING_PLATFORM_URL_VARIABLE,
   PORTABLE_RESOURCE_LINK,
   RESOURCE_LINK,
+  REVIEWED_RESOURCE_LINK,
 } from "./addresses.ts";
 
 /** The deployment the test learning platform launches from. */
 const DEPLOYMENT_ID = "deployment-1";
+
+/** Every scope of the LTI tool's API credential, which takes no other. */
+const TOOL_SCOPES = [
+  "content:read",
+  "deliveries:read",
+  "deliveries:write",
+  "attempts:read",
+  "attempts:write",
+  "events:read",
+  "results:read",
+];
 
 /** Timeout of a command of the LTI tool. */
 const COMMAND_TIMEOUT_MILLISECONDS = 30_000;
@@ -47,8 +62,23 @@ function executable(name: string): string {
   );
 }
 
+/**
+ * Issues the LTI tool an API credential of the run's tenant, beside the one
+ * the run itself starts attempts with.
+ */
+async function issueToolCredential(): Promise<string> {
+  const { tenant } = await manage("GET", "/v1/credential");
+  const { secret } = await sendToKernel(
+    kernelUrl(),
+    operatorCredential(),
+    "POST",
+    `/v1/tenants/${String(tenant)}/credentials`,
+    { scopes: TOOL_SCOPES, even_if_another_starts_attempts: true },
+  );
+  return String(secret);
+}
+
 export default async function setup(): Promise<() => Promise<void>> {
-  const credential = apiCredential();
   // The tool is told its public URL before it starts, so its port is
   // chosen first.
   const toolUrl = `http://127.0.0.1:${await freePort()}`;
@@ -77,6 +107,9 @@ export default async function setup(): Promise<() => Promise<void>> {
   };
 
   const delivery = await deliverPackage(PLANETS);
+  const reviewedDelivery = await deliverPackage(PLANETS, {
+    review_policy: "responses",
+  });
   const portableDelivery = await deliverPackage(MOONS);
   // A client identifier of the run's own, so that runs on one database
   // register the learning platform afresh.
@@ -126,11 +159,12 @@ export default async function setup(): Promise<() => Promise<void>> {
         ["--authorization-url", `${learningPlatformUrl}/authorize`],
         ["--token-url", `${learningPlatformUrl}/token`],
       ].flat(),
-      credential,
+      await issueToolCredential(),
     );
     registeredIssuer = learningPlatformUrl;
     for (const [link, bound] of [
       [RESOURCE_LINK, delivery],
+      [REVIEWED_RESOURCE_LINK, reviewedDelivery],
       [PORTABLE_RESOURCE_LINK, portableDelivery],
     ] as const) {
       runTool(

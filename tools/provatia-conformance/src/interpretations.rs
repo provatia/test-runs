@@ -128,12 +128,10 @@ mod tests {
         let fixture = fixtures
             .iter()
             .find(|fixture| {
-                fixture
-                    .id
-                    .as_str()
-                    .ends_with("/template-location-without-extension")
+                crate::read(&fixture.directory.join("item.xml"))
+                    .is_ok_and(|item| item.contains(r#"/rptemplates/match_correct""#))
             })
-            .expect("the fixture exists");
+            .expect("a fixture names the template so");
         assert_eq!(fixture.interpretations(), ["INT-001"]);
         let text = crate::read(&root.join(crate::INTERPRETATIONS)).expect("the record is read");
         let (_, rest) = text

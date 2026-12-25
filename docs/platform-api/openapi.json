@@ -34019,7 +34019,7 @@
           },
           "kind": {
             "type": "string",
-            "description": "The element's name: `qti-custom-interaction` or\n`qti-custom-operator`."
+            "description": "The element's name: `qti-custom-interaction`, `qti-custom-operator`,\n`qti-selection`, or `qti-ordering`."
           },
           "line": {
             "type": "integer",

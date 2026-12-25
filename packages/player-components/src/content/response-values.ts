@@ -72,7 +72,6 @@ export function isSame(first: unknown, second: unknown): boolean {
   }
   const members = Object.entries(first);
   return (
-    Array.isArray(first) === Array.isArray(second) &&
     members.length === Object.keys(second).length &&
     members.every(([name, member]) =>
       isSame(member, (second as Record<string, unknown>)[name]),

@@ -1,0 +1,76 @@
+{
+  "title": "In a test, an attempt ended through an end-attempt interaction that does not count attempts is processed, and the test with it, and leaves the item open to a further one; and the attempt that the end of the test closes is processed with the variable false and the outcomes at their defaults again",
+  "features": ["Q-4"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.45 EndAttemptInteraction Class Description",
+      "quote": "If the candidate invokes response processing using an endAttemptInteraction then the associated response variable is set to 'true'. If response processing is invoked in any other way, either through a different endAttemptInteraction or through the default method for the delivery engine, then the associated response variable is set to 'false'."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.45.3 \"count-attempt\" Characteristic Description",
+      "quote": "Defines the number of attempts that a user can make using the 'endAttemptInteraction' mechanism (this can be used to limit the number of hints, etc.)."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.5 Response Processing",
+      "quote": "For a Non-adaptive Item the values of the outcome variables are reset to their default values (or NULL if no default is given) before each invocation of response processing."
+    }
+  ],
+  "interpretations": ["INT-046", "INT-104"],
+  "scenarios": [
+    "qti/item-processing#Hint without using an attempt",
+    "qti/item-processing#Attempt closed by its test after a hint"
+  ],
+  "subject": { "test": "test.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": { "type": "submit", "endAttemptInteraction": "HINT" },
+      "expect": {
+        "test": {
+          "variables": { "SCORE": { "base": { "float": 0.25 } } },
+          "items": {
+            "I1": {
+              "state": "interacting",
+              "variables": {
+                "HINT": { "base": { "boolean": true } },
+                "numAttempts": { "base": { "integer": 1 } },
+                "ADVICE": { "base": { "identifier": "Rust" } }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "string": "Mars" } } }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": { "type": "endTest" },
+      "expect": {
+        "test": {
+          "variables": { "SCORE": { "base": { "float": 1 } } },
+          "items": {
+            "I1": {
+              "state": "closed",
+              "variables": {
+                "HINT": { "base": { "boolean": false } },
+                "numAttempts": { "base": { "integer": 1 } },
+                "ADVICE": { "base": null }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

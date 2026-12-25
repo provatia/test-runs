@@ -148,18 +148,14 @@ fn an_adaptive_item_stays_open_with_its_outcomes_until_response_processing_compl
 
 #[test]
 fn a_play_and_the_end_of_an_attempt_begin_the_next_attempt() {
-    let item = support::item_with("media/max-plays", |text| {
-        text.replace(
-            "<qti-assessment-item ",
-            r#"<qti-assessment-item adaptive="true" "#,
-        )
-        .replace(r#" adaptive="false""#, "")
+    let item = support::item_with("media/plays", |text| {
+        text.replace(r#"adaptive="false""#, r#"adaptive="true""#)
     });
     let mut session = ItemSession::new(&item, 1);
     session.begin(&item, at(0)).expect("the attempt begins");
     session.submit(&item, at(1_000)).expect("the attempt ends");
     session
-        .play(&item, &Identifier::from_static("RESPONSE"))
+        .play(&item, &Identifier::from_static("LISTENING"))
         .expect("the media plays");
     assert_eq!(session.num_attempts(), 2);
     assert!(!session.between_attempts());
@@ -173,7 +169,7 @@ fn a_play_and_the_end_of_an_attempt_begin_the_next_attempt() {
 /// qti/item-processing#Hint without using an attempt
 #[test]
 fn an_attempt_ended_through_an_end_attempt_interaction_that_does_not_count_it_is_not_counted() {
-    let item = support::item("adaptive/hint-without-attempt");
+    let item = support::item("end-attempt/hint-in-a-test");
     let hint = Identifier::from_static("HINT");
     let response = Identifier::from_static("RESPONSE");
     let mut session = ItemSession::new(&item, 1);
@@ -201,15 +197,12 @@ fn an_attempt_ended_through_an_end_attempt_interaction_that_does_not_count_it_is
         variable(&session, "HINT"),
         Some(VariableValue::Single(Single::Boolean(true)))
     );
-    assert_eq!(variable(&session, "FEEDBACK"), Some(identifier("hint")));
+    assert_eq!(variable(&session, "ADVICE"), Some(identifier("Rust")));
     session
         .begin(&item, at(3_000))
         .expect("the next attempt begins");
     assert_eq!(session.num_attempts(), 1);
 
-    session
-        .respond(&item, choice("Mars"))
-        .expect("the response is recorded");
     session.submit(&item, at(5_000)).expect("the attempt ends");
     assert_eq!(
         variable(&session, "HINT"),
@@ -219,21 +212,28 @@ fn an_attempt_ended_through_an_end_attempt_interaction_that_does_not_count_it_is
     assert_eq!(session.state(), ItemState::Closed);
 }
 
+/// `item`, the text of the fixture `end-attempt/response-variables`, no longer
+/// adaptive, and its `HINT` not counting the attempt it ends.
+fn hint_not_counted(item: &str) -> String {
+    item.replace(r#"adaptive="true""#, r#"adaptive="false""#)
+        .replace(r#"title="Hint""#, r#"title="Hint" count-attempt="false""#)
+}
+
 /// The test of interpretation INT-046 of the conformance suite.
 #[test]
 fn an_item_that_is_not_adaptive_allows_a_further_attempt_only_after_one_not_counted() {
-    let uncounted = support::item_with("end-attempt/through-the-interaction", |text| {
-        text.replace(r#"title="Skip""#, r#"title="Skip" count-attempt="false""#)
+    let uncounted = support::item_with("end-attempt/response-variables", |text| {
+        hint_not_counted(&text)
     });
-    let skip = Identifier::from_static("SKIP");
+    let hint = Identifier::from_static("HINT");
     let unsure = Identifier::from_static("UNSURE");
     let mut session = ItemSession::new(&uncounted, 1);
     session
         .begin(&uncounted, at(0))
         .expect("the attempt begins");
     session
-        .end_attempt(&uncounted, at(1_000), &skip)
-        .expect("the attempt ends through Skip");
+        .end_attempt(&uncounted, at(1_000), &hint)
+        .expect("the attempt ends through Hint");
     assert_eq!(session.state(), ItemState::Interacting);
     session
         .end_attempt(&uncounted, at(2_000), &unsure)
@@ -278,9 +278,11 @@ fn each_attempt_at_an_item_that_is_not_adaptive_starts_from_the_default_outcomes
 /// The test of interpretation INT-028 of the conformance suite.
 #[test]
 fn validate_responses_checks_an_attempt_end_that_counts_and_not_one_that_does_not() {
-    let item = support::item_with("end-attempt/through-the-interaction", |text| {
-        text.replace(r#"title="Skip""#, r#"title="Skip" count-attempt="false""#)
-            .replace(r#"max-choices="1">"#, r#"max-choices="1" min-choices="1">"#)
+    let item = support::item_with("end-attempt/response-variables", |text| {
+        hint_not_counted(&text).replace(
+            r#"<p>The red planet is <qti-text-entry-interaction response-identifier="RESPONSE"/>.</p>"#,
+            r#"<qti-extended-text-interaction response-identifier="RESPONSE" min-strings="1"/>"#,
+        )
     });
     let mut session = ItemSession::with_setup(
         &item,
@@ -292,12 +294,12 @@ fn validate_responses_checks_an_attempt_end_that_counts_and_not_one_that_does_no
     .expect("the setup is the item's");
     session.begin(&item, at(0)).expect("the attempt begins");
     session
-        .end_attempt(&item, at(1_000), &Identifier::from_static("SKIP"))
+        .end_attempt(&item, at(1_000), &Identifier::from_static("HINT"))
         .expect("an attempt not counted is no submission to validate");
     let before = session.clone();
     let violation = Err(ItemInputError::Constraints(vec![BrokenConstraint {
         variable: Identifier::from_static("RESPONSE"),
-        violation: Violation::TooFewChoices(1),
+        violation: Violation::TooFewStrings(1),
     }]));
     assert_eq!(
         session.end_attempt(&item, at(2_000), &Identifier::from_static("UNSURE")),
@@ -312,63 +314,45 @@ fn validate_responses_checks_an_attempt_end_that_counts_and_not_one_that_does_no
 /// The test of interpretation INT-083 of the conformance suite.
 #[test]
 fn an_end_attempt_interaction_left_unchosen_is_no_response() {
-    let item = support::item("end-attempt/default-submission");
+    let item = support::item("end-attempt/response-variables");
     let mut session = ItemSession::new(&item, 3);
     session.begin(&item, at(0)).expect("the attempt begins");
     session.submit(&item, at(1_000)).expect("the attempt ends");
     assert_eq!(
-        session.variable(&Identifier::from_static("SKIP")),
+        session.variable(&Identifier::from_static("HINT")),
         Some(VariableValue::Single(Single::Boolean(false)))
     );
-    assert!(!session.responded(&item), "no choice and no button");
+    assert!(!session.responded(&item), "no text and no button");
 }
 
 /// The test of interpretation INT-100 of the conformance suite.
 #[test]
 fn a_play_answers_an_item_only_where_it_asks_nothing_else() {
-    let listened = support::item("media/max-plays");
-    let asked = support::item_with("media/max-plays", |text| {
+    let listened = support::item("media/plays");
+    let asked = support::item_with("media/plays", |text| {
         text.replace(
-            r#"base-type="integer"/>"#,
-            r#"base-type="integer"/>
-  <qti-response-declaration identifier="CHOICE" cardinality="single" base-type="identifier"/>"#,
-        )
-        .replace(
-            "</qti-item-body>",
-            r#"<qti-choice-interaction response-identifier="CHOICE" max-choices="1">
+            "  <qti-item-body>",
+            r#"  <qti-response-declaration identifier="CHOICE" cardinality="single" base-type="identifier"/>
+  <qti-item-body>
+    <qti-choice-interaction response-identifier="CHOICE" max-choices="1">
       <qti-simple-choice identifier="A">A</qti-simple-choice>
       <qti-simple-choice identifier="B">B</qti-simple-choice>
-    </qti-choice-interaction>
-  </qti-item-body>"#,
+    </qti-choice-interaction>"#,
         )
     });
-    let listened_to_both = support::item_with("media/max-plays", |text| {
-        text.replace(
-            r#"base-type="integer"/>"#,
-            r#"base-type="integer"/>
-  <qti-response-declaration identifier="SECOND" cardinality="single" base-type="integer"/>"#,
-        )
-        .replace(
-            "</qti-item-body>",
-            r#"<qti-media-interaction response-identifier="SECOND" autostart="false">
-      <audio src="second.mp3"/>
-    </qti-media-interaction>
-  </qti-item-body>"#,
-        )
-    });
-    let response = Identifier::from_static("RESPONSE");
+    let listening = Identifier::from_static("LISTENING");
     let mut answers = Vec::new();
-    for item in [&listened, &listened_to_both, &asked] {
+    for item in [&listened, &asked] {
         let mut session = ItemSession::new(item, 3);
         session.begin(item, at(0)).expect("the attempt begins");
-        session.play(item, &response).expect("the play is counted");
+        session.play(item, &listening).expect("the play is counted");
         answers.push((session.responded(item), session.answered(item)));
     }
-    assert_eq!(answers, [(true, true), (true, true), (true, false)]);
+    assert_eq!(answers, [(true, true), (true, false)]);
     let mut session = ItemSession::new(&asked, 3);
     session.begin(&asked, at(0)).expect("the attempt begins");
     session
-        .play(&asked, &response)
+        .play(&asked, &listening)
         .expect("the play is counted");
     session
         .respond(
@@ -456,14 +440,7 @@ fn as_many_questions_are_answered_as_values_are_given_and_no_more_than_the_item_
 /// information model, section 5.45).
 #[test]
 fn the_default_of_an_end_attempt_interactions_variable_is_ignored() {
-    let item = support::item_with("adaptive/hint-without-attempt", |text| {
-        text.replace(
-            r#"<qti-response-declaration identifier="HINT" cardinality="single" base-type="boolean"/>"#,
-            r#"<qti-response-declaration identifier="HINT" cardinality="single" base-type="boolean">
-                 <qti-default-value><qti-value>true</qti-value></qti-default-value>
-               </qti-response-declaration>"#,
-        )
-    });
+    let item = support::item("end-attempt/response-variables");
     let mut session = ItemSession::new(&item, 1);
     session.begin(&item, at(0)).expect("the attempt begins");
     assert_eq!(variable(&session, "HINT"), Some(VariableValue::Null));

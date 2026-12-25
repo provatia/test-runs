@@ -70,13 +70,11 @@ pub fn resolve_href(base: &str, href: &str) -> Option<PackagePath> {
 }
 
 /// The package path a name denotes, with `.` segments and empty segments
-/// removed, or `None` for a name that is absolute, uses `\`, climbs above
-/// the root with `..`, holds a `:` or an ASCII control character, or is
-/// longer than 1,024 bytes. The first three would let a file extracted from
-/// the package lie outside it ("Unsafe archives are rejected",
-/// `qti/content-packages`), a `\` where a Windows file system reads it as a
-/// separator; a file system may refuse the others ("Entry names a file
-/// system may refuse").
+/// removed, or `None` for a name that is absolute or climbs above the root
+/// with `..`, by which a file extracted from the package would lie outside
+/// it ("Unsafe archives are rejected", `qti/content-packages`), or that holds
+/// a `:`, a `\`, or an ASCII control character, or is longer than 1,024
+/// bytes ("Entry names a file system may refuse").
 #[must_use]
 pub fn package_path(name: &str) -> Option<PackagePath> {
     path_of(&entry_path(name)?)
@@ -153,36 +151,43 @@ impl Base {
 
 /// Whether a file system may refuse `name` ("Entry names a file system may
 /// refuse", `qti/content-packages`): it is longer than [`MAX_PATH_BYTES`], as
-/// written or in Normalization Form C, or holds a `:` or a control character
-/// of ASCII, C0 or DEL. A Windows file system reads a `:` as a drive or a
-/// stream of another file, and refuses a name holding a C0 control.
+/// written or in Normalization Form C, or holds a `:`, a `\`, or a control
+/// character of ASCII, C0 or DEL. A Windows file system reads a `:` as a
+/// drive or a stream of another file, and a `\` as a separator, which ZIP
+/// writes `/` (PKWARE APPNOTE, section 4.4.17.1), and refuses a name holding
+/// a C0 control.
 pub(crate) fn is_unportable(name: &str) -> bool {
     name.len() > MAX_PATH_BYTES
         || name.nfc().map(char::len_utf8).sum::<usize>() > MAX_PATH_BYTES
         || name
             .chars()
-            .any(|character| character == ':' || character.is_ascii_control())
+            .any(|character| matches!(character, ':' | '\\') || character.is_ascii_control())
 }
 
-/// Whether `reference` begins with a URI scheme, as `https:` does (RFC
-/// 3986, section 3.1).
-pub(crate) fn has_scheme(reference: &str) -> bool {
-    reference.split_once(':').is_some_and(|(scheme, _)| {
-        let mut characters = scheme.chars();
-        characters
-            .next()
-            .is_some_and(|first| first.is_ascii_alphabetic())
-            && characters.all(|character| {
+/// `url` as the basic URL parser of the WHATWG URL Standard reads it:
+/// without the C0 controls and spaces around it, and the tabs and newlines
+/// wherever they are, and with a `/` for each `\`.
+pub(crate) fn as_browsers_read(url: &str) -> String {
+    url.trim_matches(|character: char| character <= ' ')
+        .chars()
+        .filter(|character| !matches!(character, '\t' | '\n' | '\r'))
+        .map(|character| if character == '\\' { '/' } else { character })
+        .collect()
+}
+
+/// Whether a browser reads `reference` as an absolute URL, one that begins
+/// with a scheme, as `https:` is (RFC 3986, section 3.1), or as a reference
+/// to another host, which begins with `//` (section 4.2), so that it names no
+/// file of the package.
+pub(crate) fn is_absolute_url(reference: &str) -> bool {
+    let reference = as_browsers_read(reference);
+    let has_scheme = reference.split_once(':').is_some_and(|(scheme, _)| {
+        scheme.starts_with(|first: char| first.is_ascii_alphabetic())
+            && scheme.chars().all(|character| {
                 character.is_ascii_alphanumeric() || matches!(character, '+' | '-' | '.')
             })
-    })
-}
-
-/// Whether `reference` is an absolute URL, one with a scheme, or a
-/// reference to another host, which begins with `//` (RFC 3986, section
-/// 4.2), so that it names no file of the package.
-pub(crate) fn is_absolute_url(reference: &str) -> bool {
-    has_scheme(reference) || reference.starts_with("//")
+    });
+    has_scheme || reference.starts_with("//")
 }
 
 /// Checks that `document`, a QTI document as a tree, names each of its
@@ -216,8 +221,7 @@ pub(crate) fn is_absolute_url(reference: &str) -> bool {
 pub fn require_asset_files(document: &Element) -> Result<(), DocumentError> {
     let mut external = CappedList::new(MAX_DIAGNOSTICS_REPORTED);
     visit_asset_references(document, &mut |position, reference| {
-        // A browser reads a backslash of an http URL as a slash.
-        if is_absolute_url(&reference.replace('\\', "/")) {
+        if is_absolute_url(reference) {
             let url = excerpt(reference);
             external.push(Diagnostic::new(
                 position,
@@ -268,7 +272,7 @@ fn encoded(segment: &str) -> String {
 /// The path an entry's `name` denotes, empty for the root, or `None` for a
 /// name that [`package_path`] refuses.
 fn entry_path(name: &str) -> Option<String> {
-    if name.starts_with('/') || name.contains('\\') || is_unportable(name) {
+    if name.starts_with('/') || is_unportable(name) {
         return None;
     }
     joined(
@@ -286,16 +290,16 @@ fn relative_path(reference: &str) -> Option<&str> {
 }
 
 /// A segment of an `href` with its percent-encoded octets decoded, or
-/// `None` when an escape is malformed or the result is not UTF-8 or holds a
-/// separator, a `:`, or an ASCII control character, which no archive entry's
-/// segment does.
+/// `None` when an escape is malformed or the result is not UTF-8 or holds
+/// what no archive entry's segment does, a `/` or what [`is_unportable`]
+/// names.
 fn decoded(segment: &str) -> Option<Cow<'_, str>> {
     let text = if segment.contains('%') {
         Cow::Owned(percent_decoded(segment)?)
     } else {
         Cow::Borrowed(segment)
     };
-    (!text.contains(['/', '\\']) && !is_unportable(&text)).then_some(text)
+    (!text.contains('/') && !is_unportable(&text)).then_some(text)
 }
 
 /// `segment` with its percent-encoded octets decoded, or `None` when an
@@ -364,6 +368,13 @@ mod tests {
 
     fn path(name: &str) -> Option<String> {
         package_path(name).map(|path| path.0)
+    }
+
+    #[test]
+    fn a_reference_whose_colon_ends_no_scheme_is_no_absolute_url() {
+        for reference in ["1:a.png", "mars (1):a.png", "images/a:b.png", "#a:b"] {
+            assert!(!is_absolute_url(reference), "{reference}");
+        }
     }
 
     fn resolved(base: &str, href: &str) -> Option<String> {

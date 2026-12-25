@@ -88,8 +88,8 @@ struct Proxy {
 /// The request the proxy holds back.
 #[derive(Debug)]
 struct Hold {
-    /// Its method, or `None` for any.
-    method: Option<Method>,
+    /// Whether only a request that changes something is held, and no `GET`.
+    changes: bool,
     /// The end of its path.
     path_end: String,
     held: Held,
@@ -224,7 +224,7 @@ impl Proxy {
             .take_if(|hold| {
                 hold.answered == answered
                     && path.ends_with(&hold.path_end)
-                    && hold.method.as_ref().is_none_or(|held| held == method)
+                    && !(hold.changes && method == Method::GET)
             })
             .map(|hold| hold.held)
     }
@@ -389,32 +389,32 @@ impl RecordingProxy {
     /// Holds back the next request whose path ends in `path_end`.
     #[must_use]
     pub fn hold(&self, path_end: &str) -> Held {
-        self.hold_back(None, path_end, false)
+        self.hold_back(false, path_end, false)
     }
 
-    /// Holds back the next change, a `PATCH`, whose path ends in `path_end`.
+    /// Holds back the next change whose path ends in `path_end`.
     #[must_use]
     pub fn hold_change(&self, path_end: &str) -> Held {
-        self.hold_back(Some(Method::PATCH), path_end, false)
+        self.hold_back(true, path_end, false)
     }
 
-    /// Holds back the kernel's answer to the next request whose path ends in
+    /// Holds back the kernel's answer to the next change whose path ends in
     /// `path_end`, as one that a later event of the kernel overtakes.
     #[must_use]
     pub fn hold_answer(&self, path_end: &str) -> Held {
-        self.hold_back(None, path_end, true)
+        self.hold_back(true, path_end, true)
     }
 
-    /// Holds back the next request, of `method` if given, whose path ends in
-    /// `path_end`, or, once it is `answered`, its answer.
-    fn hold_back(&self, method: Option<Method>, path_end: &str, answered: bool) -> Held {
+    /// Holds back the next request, or only one that `changes` something,
+    /// whose path ends in `path_end`, or, once it is `answered`, its answer.
+    fn hold_back(&self, changes: bool, path_end: &str, answered: bool) -> Held {
         let held = Held {
             arrived: Arc::new(Semaphore::new(0)),
             released: Arc::new(Semaphore::new(0)),
             refusal: Arc::new(Mutex::new(None)),
         };
         *self.hold.lock().unwrap_or_else(PoisonError::into_inner) = Some(Hold {
-            method,
+            changes,
             path_end: path_end.to_owned(),
             held: held.clone(),
             answered,

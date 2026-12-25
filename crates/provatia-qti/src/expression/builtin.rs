@@ -2,7 +2,7 @@
 //! (QTI 3.0.1 information model, section 2.11.1).
 
 use crate::diagnostics::Location;
-use crate::element::read::{self, Attributes, Children, Read, Reporter};
+use crate::element::read::{self, Attributes, Read, Reporter};
 use crate::element::write::{Writer, WrittenAttributes};
 use crate::element::{ElementType, element};
 use crate::simple_types::{Identifier, qti_enumeration};
@@ -70,7 +70,7 @@ impl ElementType for MathConstant {
         let mut attributes = Attributes::new(element);
         let constant = attributes.required(reporter, "name");
         attributes.finish(reporter);
-        Children::new(reporter, element).finish(reporter);
+        read::empty_content(reporter, element);
         constant
     }
 

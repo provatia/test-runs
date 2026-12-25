@@ -12,6 +12,7 @@ use crate::id::RegistrationId;
 use crate::score_publication::queue::{self, ResultRevision};
 
 /// A launched attempt: its learner and the line item their scores go to.
+#[derive(Debug, Clone)]
 pub(super) struct LaunchedAttempt {
     /// The deployment of the latest launch.
     pub(super) deployment_id: String,

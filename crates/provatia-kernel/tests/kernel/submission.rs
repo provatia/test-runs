@@ -117,6 +117,37 @@ async fn the_item_view_states_the_item_session_closed_once_its_last_attempt_ends
     assert_eq!(attempt.item().await.json()["item_state"], "closed");
 }
 
+/// kernel/candidate-session#Item submitted from a tab left behind
+#[tokio::test]
+async fn an_item_the_candidate_has_left_is_submitted_and_stays_open_for_its_next_attempt() {
+    let two_attempts = test(
+        "planets",
+        &format!(
+            r#"<qti-item-session-control max-attempts="2"/>{}{}"#,
+            item_ref("I1", "items/item.xml"),
+            item_ref("I2", "items/item.xml")
+        ),
+    );
+    let attempt = presented(two_attempts, planets(1)).await;
+    choose(&attempt, 0, &["Mars"]).await;
+    let moved = attempt.move_from("I1", "next").await;
+    assert_eq!(moved.status, StatusCode::OK, "{}", moved.text());
+    for _ in 0..2 {
+        let submitted = attempt.submit_as("submission-0001", "I1", 1).await;
+        assert_eq!(submitted.status, StatusCode::OK, "{}", submitted.text());
+        let submitted = submitted.json();
+        assert_eq!(
+            (
+                &submitted["item"],
+                &submitted["item_state"],
+                &submitted["revision"],
+                &submitted["position"],
+            ),
+            (&json!("I1"), &json!("interacting"), &json!(2), &json!("I2"))
+        );
+    }
+}
+
 /// kernel/candidate-session#Attempts exhausted
 #[tokio::test]
 async fn a_second_submission_is_refused_when_one_attempt_is_allowed() {

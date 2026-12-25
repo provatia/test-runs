@@ -1,73 +1,73 @@
-import type { ItemView } from "@provatia/kernel-client";
+import type { CatalogCard, ItemView } from "@provatia/kernel-client";
 import { LitElement } from "lit";
 
-import type { CardRoot } from "../accessibility/card-documents.js";
+import { type CardDocument, cardsOf } from "../accessibility/card-documents.js";
 import { renewAssets, withoutGrants } from "../content/content-changes.js";
-import { isolated, qtiElement } from "../content/content-document.js";
-import { contentStylesheets } from "../content/content-stylesheets.js";
-import { feedbackSection } from "../content/feedback-section.js";
+import { childrenNamed, qtiElement } from "../content/content-document.js";
 import {
-  copyGlobalAttributes,
-  copyLanguage,
-  copySupportAttributes,
-} from "../content/html-subset.js";
+  type ContentPart,
+  contentPart,
+  type ContentSetting,
+} from "../content/content-part.js";
+import { copyLanguage } from "../content/html-subset.js";
+import { responseDeclarations } from "../content/response-declaration.js";
+import { booleanAttribute } from "../interactions/boolean-attribute.js";
 import type {
   InteractionComponent,
   PortableCustomInteractionComponent,
 } from "../interactions/renderer.js";
-import type { Locale } from "../locales/locale.js";
-import type { Registry } from "../content/registry.js";
-import { responseDeclarations } from "../content/response-declaration.js";
 
-/** The part showing an item's modal feedback, as {@link feedbackPart} builds it. */
+/** A part of what the item renderer shows, and the document it is of. */
+export interface ItemPart extends ContentPart {
+  readonly document: CardDocument;
+}
+
+/** The part showing an item's modal feedback, a section for each. */
 export interface FeedbackPart {
-  readonly part: HTMLElement;
-  /** The root of each feedback it holds. */
-  readonly roots: readonly ShadowRoot[];
-  /** Settles once each of its stylesheets has loaded or failed to. */
-  readonly styled: Promise<unknown>;
-  /** Settles once the modules it waits for have loaded, or one fails to. */
-  readonly loaded: Promise<unknown>;
+  readonly host: HTMLElement;
+  readonly sections: readonly ItemPart[];
 }
 
 /**
- * The region of a shared stimulus, which an item that references the same
- * stimulus at the same place keeps, as it plays.
+ * A stimulus or a rubric block of the test, which every item that shows it
+ * takes as the candidate left it.
  */
-export interface StimulusRegion {
-  /** The stimulus's markup without the grants of its asset URLs. */
+export interface SharedPart extends ItemPart {
+  /** The document, by its place among those of the item that shows it. */
+  readonly document: {
+    readonly kind: "stimulus" | "rubric_block";
+    index: number;
+  };
+  /** Its markup and its catalog cards, without the grants of asset URLs. */
   readonly content: string;
-  /** A section with a shadow root of its own. */
-  readonly region: HTMLElement;
-  /** That shadow root. */
-  readonly root: ShadowRoot;
-  /** Settles once each of its stylesheets has loaded or failed to. */
-  readonly styled: Promise<unknown>;
-  /** Settles once the modules it waits for have loaded, or one fails to. */
-  readonly loaded: Promise<unknown>;
-  /** Whether a module it waits for has failed to load. */
-  readonly isUnloaded: () => boolean;
+}
+
+/** What an item view gives the item renderer to show. */
+export interface ItemContent {
+  readonly markup: string;
+  readonly stimuli: ItemView["stimuli"];
+  readonly rubricBlocks: readonly string[];
+  readonly catalogCards: readonly CatalogCard[];
 }
 
 /** What the item renderer shows. */
 export interface ItemRendering {
-  /**
-   * The section of the item's body, with a shadow root of its own, as
-   * {@link bodySection} builds it.
-   */
-  readonly body: HTMLElement | undefined;
+  /** The region of the item's body. */
+  readonly body: ItemPart | undefined;
   /** The language of the item's body, as the body or the item declares it. */
   readonly language: string | undefined;
   /** The item's title, by which the candidate knows it. */
   readonly title: string | undefined;
+  /** Whether the time spent on the item counts for its score. */
+  readonly isTimeDependent: boolean;
   /** The regions of the shared stimuli. */
-  readonly stimuli: readonly StimulusRegion[];
-  /** The rubric blocks, each with a shadow root of its own. */
-  readonly rubricBlocks: readonly HTMLElement[];
+  readonly stimuli: readonly SharedPart[];
+  readonly rubricBlocks: readonly SharedPart[];
   /**
    * Whether the item as presented holds modal feedback, and the part
    * `feedback` that shows it, built at the first call to `part`: only a
-   * read-only item shows it itself, after its body. `shown` is the part once built.
+   * read-only item shows it itself, after its body. `shown` is the part once
+   * built.
    */
   readonly modalFeedback: {
     readonly isHeld: boolean;
@@ -76,17 +76,8 @@ export interface ItemRendering {
   };
   /** The components of the item's interactions. */
   readonly interactions: readonly InteractionComponent[];
-  /**
-   * Settles once the modules that the renderers of the item, its stimuli, and
-   * its rubric blocks wait for have loaded,
-   * rejecting with the error of the first that fails to.
-   */
-  readonly loaded: Promise<unknown>;
-  /**
-   * Settles once every stylesheet of the item, its stimuli, and its rubric
-   * blocks has loaded or failed to.
-   */
-  readonly styled: Promise<unknown>;
+  /** Why the markup cannot be shown, where it cannot. */
+  readonly refusal?: Error;
 }
 
 /** What the item renderer shows before it has markup and a base URL. */
@@ -94,6 +85,7 @@ export const NOTHING_SHOWN: ItemRendering = {
   body: undefined,
   language: undefined,
   title: undefined,
+  isTimeDependent: false,
   stimuli: [],
   rubricBlocks: [],
   modalFeedback: {
@@ -104,283 +96,186 @@ export const NOTHING_SHOWN: ItemRendering = {
     shown: () => undefined,
   },
   interactions: [],
-  loaded: Promise.resolve(),
-  styled: Promise.resolve(),
 };
 
 /**
- * The region of the stimulus whose markup is `markup`, rendered by
- * `registry` with `base` for its URLs: a section labelled by the
- * stimulus's title, in the language it declares, whose stylesheets apply
- * to it alone, holding the stimulus body with the classes, `id`,
- * language, and ARIA attributes the body declares.
+ * The region of the part `part` for the content of `holder`, an item or a
+ * stimulus, whose title names it, in the language that `holder` declares.
  */
-function stimulusRegion(
-  markup: string,
-  registry: Registry,
-  base: URL,
-  locale: Locale,
-): StimulusRegion {
+function regionOf(part: string, holder: Element): HTMLElement {
+  const region = document.createElement("section");
+  region.setAttribute("part", part);
+  region.setAttribute("aria-label", holder.getAttribute("title") ?? "");
+  copyLanguage(holder, region);
+  return region;
+}
+
+/** The region of the stimulus whose markup is `markup`. */
+function stimulusPart(markup: string, setting: ContentSetting): ContentPart {
   const stimulus = qtiElement(
     markup,
     "qti-assessment-stimulus",
     "a stimulus's markup",
   );
-  const body = [...stimulus.children].find(
-    (child) => child.localName === "qti-stimulus-body",
-  );
-  const { links, applied } = contentStylesheets([stimulus], base);
-  const region = document.createElement("section");
-  region.setAttribute("part", "stimulus");
-  region.setAttribute("aria-label", stimulus.getAttribute("title") ?? "");
-  copyLanguage(stimulus, region);
-  const content = document.createElement("div");
-  content.className =
-    `qti-stimulus-body ${body?.getAttribute("class") ?? ""}`.trim();
-  let loaded = Promise.resolve();
-  if (body !== undefined) {
-    copyGlobalAttributes(body, content);
-    copySupportAttributes(body, content);
-    const rendering = registry.render(body.childNodes, base, new Map(), locale);
-    content.append(rendering.content);
-    ({ loaded } = rendering);
-  }
-  const root = isolated(region, links, content);
-  let isUnloaded = false;
-  loaded.catch(() => {
-    isUnloaded = true;
-  });
-  return {
-    content: withoutGrants(markup),
-    region,
-    root,
-    styled: applied,
-    loaded,
-    isUnloaded: () => isUnloaded,
-  };
-}
-
-/**
- * Whether `shown`, a region of the same stimulus, stays: unless something of
- * it did not load, which rendering it again asks for, but not where its
- * recording has begun, which would begin again.
- */
-function stays({ isUnloaded, root }: StimulusRegion): boolean {
-  return (
-    !isUnloaded() ||
-    [...root.querySelectorAll<HTMLMediaElement>("audio, video")].some(
-      ({ currentTime, paused }) => currentTime > 0 || !paused,
-    )
+  return contentPart(
+    regionOf("stimulus", stimulus),
+    childrenNamed(stimulus, "qti-stimulus-body"),
+    [stimulus],
+    setting,
   );
 }
 
 /**
- * The rubric block whose markup is `markup`, rendered by `registry` with
- * `base` for its URLs and `locale` for the strings its components show, in
- * a shadow root of its own, which the stylesheets it declares style: the
- * rubric blocks the kernel returns are those of the test around the item,
- * which the item's stylesheets do not style.
+ * The rubric block whose markup is `markup`, styled by the stylesheets it
+ * declares: the rubric blocks the kernel returns are those of the test around
+ * the item, which the item's stylesheets do not style.
  */
-function rubricBlock(
-  markup: string,
-  registry: Registry,
-  base: URL,
-  locale: Locale,
-): { region: HTMLElement; styled: Promise<unknown>; loaded: Promise<unknown> } {
+function rubricBlockPart(markup: string, setting: ContentSetting): ContentPart {
   const block = qtiElement(
     markup,
     "qti-rubric-block",
     "a rubric block's markup",
   );
-  const { links, applied } = contentStylesheets([block], base);
-  const region = document.createElement("div");
-  const { content, loaded } = registry.render([block], base, new Map(), locale);
-  isolated(region, links, content);
-  return { region, styled: applied, loaded };
+  return contentPart(document.createElement("div"), [block], [block], setting);
 }
 
 /**
- * The section showing `rendered`, the rendering of `body`, the
- * `qti-item-body` of `item`: a region labelled by the item's title, in the
- * item's language, whose shadow root holds the item's stylesheets `links`
- * and the body, with the classes, `id`, language, direction, ARIA
- * attributes, and support attributes the body declares, as a stimulus
- * body has. The item's stylesheets then apply to its content and not to
- * the item renderer's own controls.
- */
-function bodySection(
-  item: Element,
-  body: Element,
-  rendered: DocumentFragment,
-  links: readonly HTMLLinkElement[],
-): HTMLElement {
-  const section = document.createElement("section");
-  section.setAttribute("part", "body");
-  const language = item.getAttribute("xml:lang");
-  if (language !== null) {
-    section.lang = language;
-  }
-  const title = item.getAttribute("title");
-  if (title !== null) {
-    section.setAttribute("aria-label", title);
-  }
-  const content = document.createElement("div");
-  content.className =
-    `qti-item-body ${body.getAttribute("class") ?? ""}`.trim();
-  copyGlobalAttributes(body, content);
-  content.append(rendered);
-  copySupportAttributes(body, content);
-  isolated(section, links, content);
-  return section;
-}
-
-/**
- * The part `feedback` showing `feedback`, the `qti-modal-feedback`
- * elements of `item`, rendered by `registry` with `base` for its URLs.
+ * The part `feedback` showing `feedback`, the modal feedback of `item`, each
+ * styled by the item's stylesheets and after them by those it declares itself.
  */
 function feedbackPart(
   item: Element,
   feedback: readonly Element[],
-  registry: Registry,
-  base: URL,
-  locale: Locale,
+  setting: ContentSetting,
 ): FeedbackPart {
-  const sections = feedback.map((shown) =>
-    feedbackSection(shown, registry, base, locale, item),
-  );
-  const part = document.createElement("div");
-  part.setAttribute("part", "feedback");
-  copyLanguage(item, part);
-  part.append(...sections.map(({ host }) => host));
-  return {
-    part,
-    roots: sections.map(({ root }) => root),
-    styled: Promise.all(sections.map(({ styled }) => styled)),
-    loaded: Promise.all(sections.map(({ loaded }) => loaded)),
-  };
+  const sections = feedback.map((shown) => ({
+    ...contentPart(
+      document.createElement("div"),
+      [shown],
+      [item, shown],
+      setting,
+    ),
+    document: { kind: "item" as const },
+  }));
+  const host = document.createElement("div");
+  host.setAttribute("part", "feedback");
+  copyLanguage(item, host);
+  host.append(...sections.map((section) => section.host));
+  return { host, sections };
 }
 
 /**
- * The rendering of the item `markup` with its `stimuli` and
- * `rubricBlocks`, by `registry` with `base` for its URLs. A region of
- * `kept`, which the same registry, URL, and locale rendered, {@link stays} where
- * the item references the same stimulus at its place, with the grant of
- * `stimuli` for what it has still to load, so that its media plays on.
+ * The rendering in `setting` of the item `markup` with its `stimuli` and
+ * `rubricBlocks`. A part of `shared`, rendered in the same setting for an item
+ * before, serves again where this one shows the same with the same cards, with
+ * the grant of its markup for what it has still to load, so that its media goes
+ * on; what of it did not load is asked for again. Each part that is new joins
+ * `shared`.
  * Throws an `InvalidItemMarkupError` for markup it cannot show.
  */
 export function renderItem(
-  markup: string,
-  stimuli: ItemView["stimuli"],
-  rubricBlocks: readonly string[],
-  registry: Registry,
-  base: URL,
-  locale: Locale,
-  kept: readonly StimulusRegion[],
+  { markup, stimuli, rubricBlocks, catalogCards }: ItemContent,
+  setting: ContentSetting,
+  shared: Set<SharedPart>,
 ): ItemRendering {
   const item = qtiElement(markup, "qti-assessment-item", "the markup");
-  const declarations = responseDeclarations(item);
-  const stylesheets = contentStylesheets([item], base);
-  const regions = stimuli.map((stimulus, index) => {
-    const shown = kept[index];
-    if (shown?.content !== withoutGrants(stimulus.markup) || !stays(shown)) {
-      return stimulusRegion(stimulus.markup, registry, base, locale);
-    }
-    renewAssets(shown.root, stimulus.markup);
-    return shown;
-  });
-  const blocks = rubricBlocks.map((block) =>
-    rubricBlock(block, registry, base, locale),
-  );
-  const feedback = [...item.children].filter(
-    (child) => child.localName === "qti-modal-feedback",
-  );
+  const [body] = childrenNamed(item, "qti-item-body");
+  const shown =
+    body === undefined
+      ? undefined
+      : {
+          ...contentPart(
+            regionOf("body", item),
+            [body],
+            [item],
+            setting,
+            responseDeclarations(item),
+          ),
+          document: { kind: "item" as const },
+        };
+  const feedback = childrenNamed(item, "qti-modal-feedback");
   let feedbackShown: FeedbackPart | undefined;
-  const shown = {
-    title: item.getAttribute("title") ?? undefined,
-    stimuli: regions,
-    rubricBlocks: blocks.map((block) => block.region),
-    modalFeedback: {
-      isHeld: feedback.length > 0,
-      part: () =>
-        (feedbackShown ??= feedbackPart(
-          item,
-          feedback,
-          registry,
-          base,
-          locale,
-        )),
-      shown: () => feedbackShown,
-    },
-    styled: Promise.all([
-      stylesheets.applied,
-      ...[...regions, ...blocks].map((region) => region.styled),
-    ]),
-    loaded: Promise.all(
-      [...regions.filter(({ isUnloaded }) => !isUnloaded()), ...blocks].map(
-        ({ loaded }) => loaded,
-      ),
-    ),
+  // An item that references a stimulus twice shows it twice.
+  const taken = new Set<SharedPart>();
+  const sharedPart = (
+    kind: SharedPart["document"]["kind"],
+    markup: string,
+    index: number,
+    render: typeof stimulusPart,
+  ): SharedPart => {
+    const cards = cardsOf(catalogCards, { kind, index });
+    const content = withoutGrants(
+      JSON.stringify([
+        markup,
+        ...cards.map((card) => [card.catalog, card.card]),
+      ]),
+    );
+    let part = [...shared].find(
+      (part) =>
+        part.document.kind === kind &&
+        part.content === content &&
+        !taken.has(part),
+    );
+    if (part === undefined) {
+      part = { ...render(markup, setting), document: { kind, index }, content };
+      shared.add(part);
+    } else {
+      part.document.index = index;
+      renewAssets(part.root, markup);
+      part.rendering.loadAgain();
+    }
+    taken.add(part);
+    return part;
   };
-  const body = [...item.children].find(
-    (child) => child.localName === "qti-item-body",
-  );
-  if (body === undefined) {
-    return { ...NOTHING_SHOWN, ...shown };
-  }
-  const { content, loaded } = registry.render(
-    body.childNodes,
-    base,
-    declarations,
-    locale,
-  );
-  const interactions = [
-    ...content.querySelectorAll<InteractionComponent>(
-      "[data-response-identifier]",
-    ),
-  ];
   return {
-    ...shown,
-    body: bodySection(item, body, content, stylesheets.links),
+    body: shown,
     language:
-      body.getAttribute("xml:lang") ??
-      body.getAttribute("lang") ??
+      body?.getAttribute("xml:lang") ??
+      body?.getAttribute("lang") ??
       item.getAttribute("xml:lang") ??
       undefined,
-    interactions,
-    loaded: Promise.all([shown.loaded, loaded]),
+    title: item.getAttribute("title") ?? undefined,
+    isTimeDependent: booleanAttribute(item, "time-dependent"),
+    stimuli: stimuli.map(({ markup }, index) =>
+      sharedPart("stimulus", markup, index, stimulusPart),
+    ),
+    rubricBlocks: rubricBlocks.map((markup, index) =>
+      sharedPart("rubric_block", markup, index, rubricBlockPart),
+    ),
+    modalFeedback: {
+      isHeld: feedback.length > 0,
+      part: () => (feedbackShown ??= feedbackPart(item, feedback, setting)),
+      shown: () => feedbackShown,
+    },
+    interactions: [
+      ...(shown?.root.querySelectorAll<InteractionComponent>(
+        "[data-response-identifier]",
+      ) ?? []),
+    ],
   };
 }
 
 /**
- * The roots of the item's body and modal feedback, of each stimulus, and
- * of each rubric block `rendering` shows, with their documents.
+ * The parts `rendering` shows: the item's body and modal feedback, each
+ * stimulus, and each rubric block.
  */
-export function cardDocuments(rendering: ItemRendering): CardRoot[] {
+export function partsOf({
+  body,
+  modalFeedback,
+  stimuli,
+  rubricBlocks,
+}: ItemRendering): ItemPart[] {
   return [
-    [rendering.body?.shadowRoot, { kind: "item" }],
-    ...(rendering.modalFeedback.shown()?.roots ?? []).map((root): CardRoot => [
-      root,
-      { kind: "item" },
-    ]),
-    ...rendering.stimuli.map(({ root }, index): CardRoot => [
-      root,
-      { kind: "stimulus", index },
-    ]),
-    ...rendering.rubricBlocks.map((block, index): CardRoot => [
-      block.shadowRoot,
-      { kind: "rubric_block", index },
-    ]),
+    ...(body === undefined ? [] : [body]),
+    ...(modalFeedback.shown()?.sections ?? []),
+    ...stimuli,
+    ...rubricBlocks,
   ];
 }
 
-/**
- * The shadow roots of the body, modal feedback, stimuli, and rubric blocks
- * `rendering` shows, each of which holds content of its own.
- */
+/** The shadow root of each part `rendering` shows. */
 export function contentRoots(rendering: ItemRendering): ShadowRoot[] {
-  return cardDocuments(rendering)
-    .map(([root]) => root)
-    .filter((root) => root instanceof ShadowRoot);
+  return partsOf(rendering).map(({ root }) => root);
 }
 
 /**
@@ -399,6 +294,21 @@ export async function componentsRendered(
       }
     }),
   );
+}
+
+/**
+ * Resolves once `rendering` holds all its content, what the components of its
+ * interactions render included, and rejects with the error of the first thing
+ * it waits for that does not load.
+ */
+export async function contentLoaded(rendering: ItemRendering): Promise<void> {
+  const settled = async () => {
+    await Promise.all(partsOf(rendering).map((part) => part.rendering.loaded));
+    await componentsRendered(rendering);
+  };
+  await settled();
+  // What the components rendered may have waited for more.
+  await settled();
 }
 
 /**

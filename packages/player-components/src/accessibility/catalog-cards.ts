@@ -4,13 +4,14 @@ import { BUTTON } from "@provatia/tokens/parts/button";
 import { FOCUS } from "@provatia/tokens/parts/focus";
 import { css } from "lit";
 
-import { adoptable, qtiElement } from "../content/content-document.js";
+import { childrenNamed, qtiElement } from "../content/content-document.js";
+import { adoptable } from "../content/content-styles.js";
 import { RenderingFailedEvent } from "../events.js";
 import { loadedUrl, prepareMedia } from "../content/html-subset.js";
 import type { Locale, SupportStrings } from "../locales/locale.js";
 import { shippedWords } from "../locales/selection.js";
 import { SUPPORT_WORDS } from "../locales/supports-words.js";
-import { type Registry, withMediaControls } from "../content/registry.js";
+import { withMediaControls } from "../content/registry.js";
 import { type ActiveSupports, isAppliedSupport } from "./active-supports.js";
 import { declaredLanguage, isLanguage, languageOf } from "./languages.js";
 import type { CardHost } from "./card-documents.js";
@@ -66,8 +67,8 @@ function guarded(...nodes: (Node | string)[]): HTMLElement {
 
 /** What presenting the cards of a document needs besides the cards. */
 export interface CardContext {
-  /** The renderers of the content of the cards. */
-  readonly registry: Registry;
+  /** Renders the content of a card, whose URLs resolve against `base`. */
+  readonly render: (content: Iterable<Node>, base: URL) => Node;
   /** The kernel's base URL, against which the URLs of a card resolve. */
   readonly base: URL;
   /** The locale of the strings shown with the cards. */
@@ -79,17 +80,18 @@ export interface CardContext {
 }
 
 /**
- * What presenting the cards of `host` needs, once the names of the supports
- * have loaded; nothing without a base URL.
+ * What presenting the cards of `host` with `render` needs, once the names of
+ * the supports have loaded; nothing without a base URL.
  */
 export async function cardContext(
   host: CardHost,
+  render: CardContext["render"],
 ): Promise<CardContext | undefined> {
-  const { base, locale, registry, supports } = host;
+  const { base, locale, supports } = host;
   return base === undefined
     ? undefined
     : {
-        registry,
+        render,
         base: new URL(base),
         locale,
         document: supports.document,
@@ -104,11 +106,6 @@ export async function cardContext(
 export interface CardPresentation {
   /** Shows the card while `supports` turns its support on, else hides it. */
   show(supports: ActiveSupports): void;
-}
-
-/** The children of `element` whose local name is `name`. */
-function childrenNamed(element: Element, name: string): Element[] {
-  return [...element.children].filter((child) => child.localName === name);
 }
 
 /**
@@ -267,13 +264,13 @@ function filesOf(
   for (const kind of ["video", "audio"] as const) {
     const playing = hrefs.filter((href) => kindOf(href) === kind);
     if (playing.length > 0) {
-      const [shown, loading] = withMediaControls(
+      const [shown, load] = withMediaControls(
         mediaOf(kind, playing, context.base),
         context.locale,
       );
       // A control whose module does not load stays empty, and the card's
       // media plays at the browser's own volume.
-      void loading.catch(() => undefined);
+      void load().catch(() => undefined);
       return shown;
     }
   }
@@ -329,16 +326,7 @@ function contentOf(
     container.lang = language;
   }
   if (html !== undefined) {
-    const { content, loaded } = context.registry.render(
-      html.childNodes,
-      context.base,
-      new Map(),
-      context.locale,
-    );
-    container.append(content);
-    loaded.catch((error: unknown) => {
-      container.dispatchEvent(new RenderingFailedEvent(asError(error)));
-    });
+    container.append(context.render(html.childNodes, context.base));
   }
   const files = filesOf(
     childrenNamed(resources, "qti-file-href"),
@@ -488,6 +476,11 @@ export function presentCards(
   if (cards.length === 0) {
     return [];
   }
+  // A malformed card is refused before any is inserted.
+  const parsed = cards.map(({ catalog, card }) => ({
+    catalog,
+    card: qtiElement(card, "qti-card", "a catalog card"),
+  }));
   // The last card node inserted after each element that cards follow.
   const lastAfter = new Map<HTMLElement, HTMLElement>();
   return [
@@ -500,15 +493,10 @@ export function presentCards(
           (lastAfter.get(followed) ?? followed).after(node);
           lastAfter.set(followed, node);
         };
-    return cards
-      .filter((card) => card.catalog === shown.dataset["catalogIdref"])
-      .flatMap((card) => {
-        const presentation = presentCard(
-          qtiElement(card.card, "qti-card", "a catalog card"),
-          shown,
-          insert,
-          context,
-        );
+    return parsed
+      .filter(({ catalog }) => catalog === shown.dataset["catalogIdref"])
+      .flatMap(({ card }) => {
+        const presentation = presentCard(card, shown, insert, context);
         return presentation === undefined ? [] : [presentation];
       });
   });

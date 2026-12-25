@@ -323,7 +323,7 @@ class ProvatiaPortableCustomInteraction
    * Settles once the interaction has called onready, and rejects with an
    * `InteractionConstructionError` when it cannot be constructed.
    */
-  readonly constructed: Promise<void>;
+  constructed: Promise<void>;
 
   /** Settles {@link constructed}. */
   #construction:
@@ -332,6 +332,8 @@ class ProvatiaPortableCustomInteraction
         readonly reject: (reason: unknown) => void;
       }
     | undefined;
+  /** Whether {@link constructed} has rejected. */
+  #hasFailed = false;
   /** The interaction's frame, once the component has its data. */
   #frame: Frame | undefined;
   /** The response and the state the interaction has. */
@@ -379,9 +381,21 @@ class ProvatiaPortableCustomInteraction
     this.portable = undefined;
     this.state = undefined;
     this.status = "interacting";
-    this.constructed = new Promise((resolve, reject) => {
-      this.#construction = { resolve, reject };
-    });
+    this.constructed = this.#awaitConstruction();
+  }
+
+  /**
+   * Has the interaction constructed again where it could not be, and gives
+   * {@link constructed}.
+   */
+  construct(): Promise<void> {
+    if (this.#hasFailed) {
+      this.#hasFailed = false;
+      this.constructed = this.#awaitConstruction();
+      // Moved in the page, if only to its own place, it is constructed again.
+      this.replaceWith(this);
+    }
+    return this.constructed;
   }
 
   /**
@@ -501,7 +515,7 @@ class ProvatiaPortableCustomInteraction
           state: this.state,
         });
       } catch (error) {
-        this.#construction?.reject(error);
+        this.#fail(error);
       }
     }
   }
@@ -614,8 +628,15 @@ class ProvatiaPortableCustomInteraction
     this.requestUpdate();
   }
 
+  #awaitConstruction(): Promise<void> {
+    return new Promise((resolve, reject) => {
+      this.#construction = { resolve, reject };
+    });
+  }
+
   /** Tells those who wait for the interaction that it is not constructed. */
   #fail(error: unknown): void {
+    this.#hasFailed = true;
     this.#stopWaiting();
     this.#construction?.reject(error);
   }

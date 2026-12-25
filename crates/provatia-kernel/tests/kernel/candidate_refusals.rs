@@ -5,12 +5,12 @@
 
 use provatia_test_cat_engine::{Operation, TestCatEngine};
 use reqwest::StatusCode;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::schedules::scheduled;
 use crate::support::adaptive::{adaptive_section, awaiting_second_stage};
 use crate::support::documents::{PDF, item_package};
-use crate::support::{CandidateAttempt, Checked, choice, intervene};
+use crate::support::{CandidateAttempt, Checked, attempt_uuid, choice, intervene};
 
 /// What a candidate sends about `item`, whose last known revision is
 /// `revision` and which asks the choice `asked`, and the answer to each.
@@ -63,18 +63,35 @@ fn all_conflict(answers: &[(&str, Checked)], code: &str) {
     }
 }
 
+/// The rows of the item sessions of `attempt`, which no answer to the
+/// candidate shows while the attempt waits or is suspended.
+async fn stored_rows(attempt: &CandidateAttempt) -> Vec<Value> {
+    sqlx::query_scalar(
+        "SELECT to_jsonb(item_sessions) FROM item_sessions
+         WHERE attempt_id = $1 ORDER BY plan_index",
+    )
+    .bind(attempt_uuid(&attempt.id))
+    .fetch_all(&attempt.tenant.database())
+    .await
+    .expect("the item sessions are read")
+}
+
 /// Fails unless everything the candidate of `attempt` can send about `item`,
-/// as [`of_the_item`] takes it, or from it, is a conflict with `code`.
+/// as [`of_the_item`] takes it, or from it, is a conflict with `code` that
+/// changes no item session.
 async fn everything_conflicts(attempt: &CandidateAttempt, item: (&str, i64, &str), code: &str) {
+    let before = stored_rows(attempt).await;
     all_conflict(&of_the_item(attempt, item).await, code);
     let (item, ..) = item;
     all_conflict(
         &[
+            ("a view", attempt.item().await),
             ("a move", attempt.move_from(item, "next").await),
             ("the end", attempt.end().await),
         ],
         code,
     );
+    assert_eq!(stored_rows(attempt).await, before);
 }
 
 /// An attempt at an item that plays a recording, asks a choice, and takes a

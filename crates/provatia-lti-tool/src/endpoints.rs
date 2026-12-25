@@ -44,6 +44,7 @@ pub(crate) fn router(state: ToolState) -> Router {
             get(launch::login_by_get).post(launch::login_by_post),
         )
         .route(&format!("/{LAUNCH}"), post(launch::launch))
+        .route(&format!("/{LAUNCH}/{{choice}}"), post(launch::choose))
         .route(
             &format!("/{DEEP_LINKING}/{{session}}"),
             get(deep_linking::picker).post(deep_linking::choose),

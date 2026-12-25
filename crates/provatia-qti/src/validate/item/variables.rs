@@ -168,11 +168,7 @@ impl DeclaredVariables {
     /// The type of the variable `identifier`, or `None` for none of the
     /// item's.
     pub(crate) fn value_type(&self, identifier: &Identifier) -> Option<ValueType> {
-        let variable = self.get(identifier.as_str())?;
-        Some(ValueType {
-            cardinality: Some(variable.cardinality),
-            base_type: variable.base_type,
-        })
+        self.get(identifier.as_str()).map(Variable::value_type)
     }
 
     /// What `name` names among the item's variables.
@@ -254,6 +250,7 @@ mod tests {
     use crate::test_support::diagnostics;
     use crate::validate::tests::item_document;
 
+    /// qti/content-model#Item outcome named completionStatus
     #[test]
     fn a_built_in_session_variable_is_not_declared() {
         let declarations = "  <qti-outcome-declaration identifier=\"completionStatus\" cardinality=\"single\" base-type=\"identifier\"/>";

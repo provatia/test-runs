@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="media-plays" title="Announcement" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="LISTENING" cardinality="single" base-type="integer"/>
+  <qti-response-declaration identifier="WATCHING" cardinality="single" base-type="integer"/>
+  <qti-item-body>
+    <qti-media-interaction response-identifier="LISTENING" autostart="false" max-plays="2">
+      <qti-prompt>Listen to the announcement. You can play it twice.</qti-prompt>
+      <audio src="announcement.mp3"/>
+    </qti-media-interaction>
+    <qti-media-interaction response-identifier="WATCHING" autostart="false">
+      <qti-prompt>Watch the train arrive as often as you like.</qti-prompt>
+      <video src="arrival.mp4" width="320" height="180"/>
+    </qti-media-interaction>
+  </qti-item-body>
+</qti-assessment-item>

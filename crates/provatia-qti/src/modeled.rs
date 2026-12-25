@@ -75,7 +75,7 @@ pub fn modeled(root: &Element) -> Vec<ModeledElement<'_>> {
             <AssessmentStimulus as ElementType>::read(&mut reporter, root).map(drop)
         }
         _ if root.name.is(Some(pnp::NAMESPACE), "access-for-all-pnp") => {
-            PnpDocument::read_element(&mut reporter, root).map(drop)
+            <PnpDocument as ElementType>::read(&mut reporter, root).map(drop)
         }
         _ => return Vec::new(),
     };

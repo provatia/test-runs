@@ -222,6 +222,43 @@ async fn a_package_with_an_undeclared_response_is_refused_at_the_interaction() {
     assert_eq!(content["data"], json!([]), "the item bank is unchanged");
 }
 
+/// platform/item-bank#Items whose score is never set
+#[tokio::test]
+async fn a_package_is_refused_for_each_rule_that_never_sets_the_score() {
+    let (instance, session, _) = signed_in(&[Role::Author]).await;
+    let template = r#"<qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/>"#;
+    let counted = r#"<qti-response-processing><qti-set-outcome-value identifier="SCORE"><qti-container-size><qti-variable identifier="RESPONSE"/></qti-container-size></qti-set-outcome-value></qti-response-processing>"#;
+    let mut files = provatia_service_testing::content::files();
+    for (path, bytes) in &mut files {
+        if path.starts_with("items/") {
+            let item = std::str::from_utf8(bytes).expect("an item is text");
+            *bytes = item.replace(template, counted).into_bytes();
+        }
+    }
+
+    let refused = import_package(&instance, &session, &files).await;
+
+    assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let told = |file, line| {
+        json!({
+            "file": file,
+            "line": line,
+            "column": 28,
+            "detail": "qti-set-outcome-value gives SCORE a value of type single integer, and SCORE is of type single float; write it with base-type=\"float\", or put qti-integer-to-float around it",
+        })
+    };
+    assert_eq!(
+        refused.json::<Value>()["errors"],
+        json!([
+            told("items/item-1.xml", 23),
+            told("items/item-2.xml", 22),
+            told("items/item-3.xml", 22),
+        ])
+    );
+    let content = instance.read("/v1/content", &session).await;
+    assert_eq!(content["data"], json!([]), "the item bank is unchanged");
+}
+
 /// platform/item-bank#Tests only
 #[tokio::test]
 async fn content_of_the_kind_test_lists_the_tests_with_their_versions() {
@@ -346,44 +383,6 @@ async fn an_essay_items_description_lists_its_score_as_scored_by_a_person() {
         json!([{ "identifier": "SCORE", "minimum": 0.0, "maximum": 5.0, "external_scored": "human" }])
     );
     assert_eq!(description["question_kinds"], json!(["essay"]));
-}
-
-/// platform/item-bank#Item whose score is never set
-#[tokio::test]
-async fn a_description_names_the_rule_that_never_sets_its_items_score() {
-    let (instance, session, _) = signed_in(&[Role::Author]).await;
-    let files = provatia_service_testing::content::edited(
-        "items/item-1.xml",
-        r#"<qti-response-processing template="https://purl.imsglobal.org/spec/qti/v3p0/rptemplates/match_correct.xml"/>"#,
-        r#"<qti-response-processing><qti-set-outcome-value identifier="SCORE"><qti-container-size><qti-variable identifier="RESPONSE"/></qti-container-size></qti-set-outcome-value></qti-response-processing>"#,
-    );
-    let imported = import_package(&instance, &session, &files).await;
-    assert_eq!(
-        imported.status(),
-        StatusCode::CREATED,
-        "{}",
-        imported.text()
-    );
-    let items = instance
-        .read("/v1/content?kind=item&title=red", &session)
-        .await;
-    let item = items["data"][0]["id"].as_str().expect("the item");
-    let description = instance
-        .read(
-            &format!("/v1/content/{item}/versions/1/description"),
-            &session,
-        )
-        .await;
-    assert_eq!(
-        description["misfit_rules"],
-        json!([{
-            "variable": "SCORE",
-            "declared": "single float",
-            "given": "single integer",
-            "line": 23,
-            "column": 28,
-        }])
-    );
 }
 
 #[tokio::test]

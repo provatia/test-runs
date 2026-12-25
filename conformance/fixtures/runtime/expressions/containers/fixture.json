@@ -1,15 +1,11 @@
 {
-  "title": "Multiple and ordered containers are built, measured, searched, indexed, and repeated, qti-delete removes a value from them, and qti-field-value reads a field of a record whose default value names its fields",
+  "title": "Containers are built from values and from the values of containers, measured, searched, indexed, and repeated; a value repeated counts, an ordered container holds another as a run of its values, a NaN matches nothing, and what leaves a container empty is NULL",
   "features": ["I-9a"],
   "sources": [
     {
-      "document": "QTI 3 Conformance Certification Guide",
-      "section": "A.3 QTI 3.0 Items, I-9a Response Processing: Full"
-    },
-    {
       "document": "QTI 3.0.1 information model",
       "section": "2.11.3.8 Multiple Expression",
-      "quote": "The result is a container with multiple cardinality containing the values of the sub-expressions, sub-expressions with multiple cardinality have their individual values added to the result: containers cannot contain other containers. For example, when applied to A, B and {C,D} the multiple operator results in {A,B,C,D}. All sub-expressions with NULL values are ignored. If no sub-expressions are given (or all are NULL) then the result is NULL."
+      "quote": "The result is a container with multiple cardinality containing the values of the sub-expressions, sub-expressions with multiple cardinality have their individual values added to the result: containers cannot contain other containers."
     },
     {
       "document": "QTI 3.0.1 information model",
@@ -19,12 +15,27 @@
     {
       "document": "QTI 3.0.1 information model",
       "section": "2.11.3.32 ContainerSize Expression",
-      "quote": "The result is an integer giving the number of values in the sub-expression, in other words, the size of the container. If the sub-expression is NULL the result is 0."
+      "quote": "The result is an integer giving the number of values in the sub-expression, in other words, the size of the container."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.29 Member Expression",
+      "quote": "The result is a single boolean with a value of true if the value given by the first sub-expression is in the container defined by the second sub-expression."
     },
     {
       "document": "QTI 3.0.1 information model",
       "section": "2.11.3.17 Contains Expression",
-      "quote": "For unordered containers the values are compared without regard for ordering, for example, [A,B,C] contains [C,A]. Note that [A,B,C] does not contain [B,B] but that [A,B,B,C] does. For ordered containers the second sub-expression must be a strict sub-sequence within the first. In other words, [A,B,C] does not contain [C,A] but it does contain [B,C]."
+      "quote": "For unordered containers the values are compared without regard for ordering, for example, [A,B,C] contains [C,A]. Note that [A,B,C] does not contain [B,B] but that [A,B,B,C] does."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.17 Contains Expression",
+      "quote": "For ordered containers the second sub-expression must be a strict sub-sequence within the first. In other words, [A,B,C] does not contain [C,A] but it does contain [B,C]."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.28 Match Expression",
+      "quote": "The result is a single boolean with a value of true if the two expressions represent the same value and false if they do not."
     },
     {
       "document": "QTI 3.0.1 information model",
@@ -34,154 +45,73 @@
     {
       "document": "QTI 3.0.1 information model",
       "section": "2.11.3.6 Index Expression",
-      "quote": "The result is the nth value of the container. The result has the same base-type as the sub-expression but single cardinality. The first value of a container has index 1, the second 2 and so on. n must be a positive integer. If n exceeds the number of values in the container (or the sub-expression is NULL) then the result of the index operator is NULL."
+      "quote": "The first value of a container has index 1, the second 2 and so on."
     },
     {
       "document": "QTI 3.0.1 information model",
-      "section": "5.72.1 \"n\" Characteristic Description",
-      "quote": "Identification of the index ordinal value required."
+      "section": "2.11.3.6 Index Expression",
+      "quote": "If n is an identifier, it is the value of n at runtime that is used."
     },
     {
       "document": "QTI 3.0.1 information model",
       "section": "2.11.3.42 Repeat Expression",
-      "quote": "The result is an ordered container having the same base-type as its sub-expressions. The container is filled sequentially by evaluating each sub-expression in turn and adding the resulting single values to the container, iterating this process qti-number-repeats times in total."
-    },
-    {
-      "document": "QTI 3.0.1 information model",
-      "section": "5.113.1 \"number-repeats\" Characteristic Description",
-      "quote": "Defines the number of iterations applied to the processing of the contents."
-    },
-    {
-      "document": "QTI 3.0.1 information model",
-      "section": "7.46.1 \"field-identifier\" Characteristic Description",
-      "quote": "This characterisic is only used for specifying the field identifier for a value that forms part of a record."
-    },
-    {
-      "document": "QTI 3.0.1 information model",
-      "section": "7.46.2 \"base-type\" Characteristic Description",
-      "quote": "This characteristic is only used for specifying the base-type of a value that forms part of a record."
+      "quote": "If qti-number-repeats refers to a variable whose value is less than 1, the value of the whole expression is NULL. Any sub-expressions evaluating to NULL are ignored."
     },
     {
       "document": "QTI 3.0.1 information model",
       "section": "2.11.3.5 Field Value Expression",
-      "quote": "The result is the value of the field with the specified field-identifier."
+      "quote": "If there is no field with that identifier then the result of the operator is NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.2.2 Item Variables",
+      "quote": "Empty containers and empty strings are always treated as NULL values."
     }
   ],
-  "subject": {
-    "item": "item.xml"
-  },
-  "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1
-  },
+  "interpretations": ["INT-041", "INT-116"],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
   "steps": [
-    {
-      "at": "2026-01-05T09:00:05Z",
-      "input": {
-        "type": "begin"
-      }
-    },
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
     {
       "at": "2026-01-05T09:00:10Z",
-      "input": {
-        "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "list": {
-              "identifier": ["Red", "Blue"]
-            }
-          }
-        }
-      }
-    },
-    {
-      "at": "2026-01-05T09:00:35Z",
-      "input": {
-        "type": "submit"
-      },
+      "input": { "type": "submit" },
       "expect": {
         "item": {
-          "state": "closed",
           "variables": {
-            "COLLECTED": {
-              "list": {
-                "identifier": ["A", "B", "C", "D"]
-              }
-            },
-            "SEQUENCE": {
-              "list": {
-                "identifier": ["A", "B", "C", "D"]
-              }
-            },
-            "SELECTED": {
-              "base": {
-                "integer": 2
-              }
-            },
-            "NONE_SELECTED": {
-              "base": {
-                "integer": 0
-              }
-            },
-            "CONTAINS_ANY_ORDER": {
-              "base": {
-                "boolean": true
-              }
-            },
-            "CONTAINS_REPEATED": {
-              "base": {
-                "boolean": false
-              }
-            },
-            "CONTAINS_RUN": {
-              "base": {
-                "boolean": true
-              }
-            },
-            "CONTAINS_REVERSED": {
-              "base": {
-                "boolean": false
-              }
-            },
-            "REMAINING": {
-              "list": {
-                "identifier": ["B", "C"]
-              }
-            },
-            "SECOND": {
-              "base": {
-                "identifier": "A"
-              }
-            },
-            "FOURTH": {
-              "base": null
-            },
+            "COLLECTED": { "list": { "identifier": ["A", "B", "B", "C"] } },
+            "SEQUENCE": { "list": { "identifier": ["A", "B", "C", "D"] } },
+            "SIZE": { "base": { "integer": 3 } },
+            "MEMBER": { "base": { "boolean": true } },
+            "NOT_MEMBER": { "base": { "boolean": false } },
+            "CONTAINS_ANY_ORDER": { "base": { "boolean": true } },
+            "CONTAINS_ONE_OF_TWO": { "base": { "boolean": false } },
+            "CONTAINS_BOTH": { "base": { "boolean": true } },
+            "CONTAINS_RUN": { "base": { "boolean": true } },
+            "CONTAINS_WHOLE": { "base": { "boolean": true } },
+            "CONTAINS_REVERSED": { "base": { "boolean": false } },
+            "CONTAINS_WITH_GAP": { "base": { "boolean": false } },
+            "BESIDE_NAN": { "base": { "boolean": true } },
+            "MEMBER_BESIDE_NAN": { "base": { "boolean": true } },
+            "NAN_IN_NAN": { "base": { "boolean": false } },
+            "MATCH_ANY_ORDER": { "base": { "boolean": true } },
+            "MATCH_COUNTS": { "base": { "boolean": false } },
+            "MATCH_ORDERED": { "base": { "boolean": false } },
+            "MATCH_PAIR": { "base": { "boolean": true } },
+            "MATCH_DIRECTED_PAIR": { "base": { "boolean": false } },
+            "MATCH_CASE": { "base": { "boolean": false } },
+            "REMAINING": { "list": { "identifier": ["B", "C"] } },
+            "NONE_REMAINING": { "base": { "boolean": true } },
+            "PLACE": { "base": { "integer": 2 } },
+            "SECOND": { "base": { "identifier": "A" } },
+            "FOURTH": { "base": { "boolean": true } },
             "REPEATED": {
-              "list": {
-                "identifier": ["A", "B", "A", "B"]
-              }
+              "list": { "identifier": ["A", "B", "C", "A", "B", "C"] }
             },
-            "PALETTE": {
-              "record": [
-                {
-                  "name": "count",
-                  "base": {
-                    "integer": 3
-                  }
-                },
-                {
-                  "name": "name",
-                  "base": {
-                    "string": "primary"
-                  }
-                }
-              ]
-            },
-            "PALETTE_COUNT": {
-              "base": {
-                "integer": 3
-              }
-            }
+            "ROUNDS": { "base": { "integer": 0 } },
+            "NO_ROUND": { "base": { "boolean": true } },
+            "FIELD": { "base": { "integer": 3 } },
+            "MISSING_FIELD": { "base": { "boolean": true } }
           }
         }
       }

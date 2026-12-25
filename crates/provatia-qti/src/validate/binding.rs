@@ -602,6 +602,11 @@ mod tests {
     #[test]
     fn an_interaction_is_bound_to_a_variable_of_a_cardinality_it_sets() {
         for (body, cardinalities, base_type, _) in BINDINGS {
+            let assertion = if body.contains("qti-inline-choice-interaction") {
+                " (RULE 1 SPECIFIC CLASS RESPONSEDEC: Assertion 1)"
+            } else {
+                ""
+            };
             for cardinality in ["single", "multiple", "ordered", "record"] {
                 let base_type = if cardinality == "record" {
                     String::new()
@@ -617,7 +622,7 @@ mod tests {
                 if let Err(error) = read {
                     let rejection = error.to_string();
                     assert!(
-                        rejection.contains(&format!("cardinality; R has {cardinality}")),
+                        rejection.contains(&format!("cardinality; R has {cardinality}{assertion}")),
                         "{rejection}"
                     );
                 }
@@ -625,7 +630,7 @@ mod tests {
         }
     }
 
-    // qti/content-model#Response variable of two interactions
+    /// qti/content-model#Response variable of two interactions
     #[test]
     fn an_interaction_is_bound_to_a_response_variable_no_other_interaction_is_bound_to() {
         let declarations = "  <qti-outcome-declaration identifier=\"TOTAL\" cardinality=\"single\" base-type=\"identifier\"/>";

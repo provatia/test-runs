@@ -1,0 +1,84 @@
+{
+  "title": "Modal feedback is shown only once response processing has run, and then where its outcome is or contains its identifier when show-hide is show, and where it does not when show-hide is hide",
+  "features": ["I-10"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.93.2 \"show-hide\" Characteristic Description",
+      "quote": "If set to 'show' then the feedback is hidden by default and shown only if the associated outcome variable matches, or contains, the value of the identifier attribute. If set to 'hide' then the feedback is shown by default and hidden if the associated outcome variable matches, or contains, the value of the identifier characteristic."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.6 Modal Feedback",
+      "quote": "Modal feedback is shown to the candidate directly following response processing."
+    }
+  ],
+  "scenarios": ["qti/item-processing#Feedback keyed on an outcome"],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": { "type": "begin" },
+      "expect": {
+        "item": {
+          "feedback": [],
+          "presented": {
+            "incorrect-show": null,
+            "correct-show": null,
+            "incorrect-hide": null,
+            "correct-hide": null,
+            "jupiter-show": null,
+            "mars-hide": null
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": { "list": { "identifier": ["Jupiter", "Mars"] } }
+        }
+      },
+      "expect": { "item": { "feedback": [] } }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": { "type": "submit" },
+      "expect": {
+        "item": {
+          "feedback": [
+            {
+              "element": "qti-modal-feedback",
+              "outcome": "FEEDBACK",
+              "identifier": "incorrect",
+              "showHide": "show"
+            },
+            {
+              "element": "qti-modal-feedback",
+              "outcome": "FEEDBACK",
+              "identifier": "correct",
+              "showHide": "hide"
+            },
+            {
+              "element": "qti-modal-feedback",
+              "outcome": "CHOSEN",
+              "identifier": "Jupiter",
+              "showHide": "show"
+            }
+          ],
+          "presented": {
+            "incorrect-show": { "text": "Not quite." },
+            "correct-show": null,
+            "incorrect-hide": null,
+            "correct-hide": { "text": "There are two." },
+            "jupiter-show": { "text": "Jupiter is a gas giant." },
+            "mars-hide": null
+          }
+        }
+      }
+    }
+  ]
+}

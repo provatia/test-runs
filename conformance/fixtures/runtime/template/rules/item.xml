@@ -1,56 +1,80 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
-    identifier="template-rules" title="Crowd" adaptive="false" time-dependent="false">
-  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"/>
-  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
-  <qti-template-declaration identifier="N" cardinality="single" base-type="integer"/>
-  <qti-template-declaration identifier="RATE" cardinality="single" base-type="float"/>
+    identifier="template-rules" title="Sum of two numbers" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="integer"/>
+  <qti-response-declaration identifier="GIVEN" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="KEY_IS_SUM" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="BONUS" cardinality="single" base-type="integer"/>
+  <qti-template-declaration identifier="A" cardinality="single" base-type="integer"/>
+  <qti-template-declaration identifier="B" cardinality="single" base-type="integer"/>
+  <qti-template-declaration identifier="AFTER_NULL" cardinality="single" base-type="identifier"/>
+  <qti-template-declaration identifier="OTHERWISE" cardinality="single" base-type="identifier"/>
+  <qti-template-declaration identifier="AFTER_EXIT" cardinality="single" base-type="identifier"/>
   <qti-template-processing>
-    <qti-set-template-value identifier="N">
-      <qti-random-integer min="3" max="5"/>
-    </qti-set-template-value>
-    <qti-set-template-value identifier="RATE">
-      <qti-random-float min="0" max="1"/>
-    </qti-set-template-value>
+    <qti-set-template-value identifier="A"><qti-random-integer min="1" max="9"/></qti-set-template-value>
+    <qti-set-template-value identifier="B"><qti-random-integer min="1" max="9"/></qti-set-template-value>
+    <qti-set-correct-response identifier="RESPONSE">
+      <qti-sum><qti-variable identifier="A"/><qti-variable identifier="B"/></qti-sum>
+    </qti-set-correct-response>
+    <qti-set-default-value identifier="GIVEN"><qti-base-value base-type="integer">7</qti-base-value></qti-set-default-value>
+    <qti-set-default-value identifier="BONUS"><qti-base-value base-type="integer">-1</qti-base-value></qti-set-default-value>
     <qti-template-condition>
       <qti-template-if>
-        <qti-gte>
-          <qti-variable identifier="N"/>
-          <qti-base-value base-type="integer">3</qti-base-value>
-        </qti-gte>
-        <qti-set-correct-response identifier="RESPONSE">
-          <qti-base-value base-type="identifier">Many</qti-base-value>
-        </qti-set-correct-response>
+        <qti-null/>
+        <qti-set-template-value identifier="AFTER_NULL">
+          <qti-base-value base-type="identifier">First</qti-base-value>
+        </qti-set-template-value>
       </qti-template-if>
+      <qti-template-else-if>
+        <qti-base-value base-type="boolean">false</qti-base-value>
+        <qti-set-template-value identifier="AFTER_NULL">
+          <qti-base-value base-type="identifier">Second</qti-base-value>
+        </qti-set-template-value>
+      </qti-template-else-if>
+      <qti-template-else-if>
+        <qti-base-value base-type="boolean">true</qti-base-value>
+        <qti-set-template-value identifier="AFTER_NULL">
+          <qti-base-value base-type="identifier">Third</qti-base-value>
+        </qti-set-template-value>
+      </qti-template-else-if>
+      <qti-template-else-if>
+        <qti-base-value base-type="boolean">true</qti-base-value>
+        <qti-set-template-value identifier="AFTER_NULL">
+          <qti-base-value base-type="identifier">Fourth</qti-base-value>
+        </qti-set-template-value>
+      </qti-template-else-if>
       <qti-template-else>
-        <qti-set-correct-response identifier="RESPONSE">
-          <qti-base-value base-type="identifier">Few</qti-base-value>
-        </qti-set-correct-response>
+        <qti-set-template-value identifier="AFTER_NULL">
+          <qti-base-value base-type="identifier">Last</qti-base-value>
+        </qti-set-template-value>
       </qti-template-else>
     </qti-template-condition>
-    <qti-set-default-value identifier="SCORE">
-      <qti-base-value base-type="float">-1</qti-base-value>
-    </qti-set-default-value>
-    <qti-exit-template/>
-    <qti-set-template-value identifier="N">
-      <qti-base-value base-type="integer">100</qti-base-value>
-    </qti-set-template-value>
+    <qti-template-condition>
+      <qti-template-if>
+        <qti-null/>
+        <qti-set-template-value identifier="OTHERWISE">
+          <qti-base-value base-type="identifier">First</qti-base-value>
+        </qti-set-template-value>
+      </qti-template-if>
+      <qti-template-else>
+        <qti-set-template-value identifier="OTHERWISE"><qti-base-value base-type="identifier">Last</qti-base-value></qti-set-template-value>
+      </qti-template-else>
+    </qti-template-condition>
+    <qti-template-condition>
+      <qti-template-if>
+        <qti-base-value base-type="boolean">true</qti-base-value>
+        <qti-exit-template/>
+      </qti-template-if>
+    </qti-template-condition>
+    <qti-set-template-value identifier="AFTER_EXIT"><qti-base-value base-type="identifier">reached</qti-base-value></qti-set-template-value>
   </qti-template-processing>
-  <qti-item-body>
-    <p><qti-printed-variable identifier="N"/> people stand in a room.</p>
-    <qti-choice-interaction response-identifier="RESPONSE" max-choices="1">
-      <qti-prompt>Are there few or many?</qti-prompt>
-      <qti-simple-choice identifier="Few">Few, fewer than three</qti-simple-choice>
-      <qti-simple-choice identifier="Many">Many, three or more</qti-simple-choice>
-    </qti-choice-interaction>
-  </qti-item-body>
   <qti-response-processing>
-    <qti-response-condition>
-      <qti-response-if>
-        <qti-match><qti-variable identifier="RESPONSE"/><qti-correct identifier="RESPONSE"/></qti-match>
-        <qti-set-outcome-value identifier="SCORE"><qti-base-value base-type="float">1</qti-base-value></qti-set-outcome-value>
-      </qti-response-if>
-    </qti-response-condition>
+    <qti-set-outcome-value identifier="KEY_IS_SUM">
+      <qti-match>
+        <qti-correct identifier="RESPONSE"/>
+        <qti-sum><qti-variable identifier="A"/><qti-variable identifier="B"/></qti-sum>
+      </qti-match>
+    </qti-set-outcome-value>
   </qti-response-processing>
 </qti-assessment-item>

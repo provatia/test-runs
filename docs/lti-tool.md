@@ -26,6 +26,7 @@ The tool takes resource link launches and deep linking requests of LTI 1.3, and 
 | Endpoint | Serves |
 |---|---|
 | `/login`, `/launch` | The login initiation; every launch and deep linking request |
+| `/launch/<choice>` | What a learner who has completed an attempt chooses |
 | `/deep-linking/<session>` | The picker, and the choice made in it |
 | `/configuration`, `/jwks` | The values a learning platform registers the tool with, and the tool's key set |
 | `/player/`, `/pages.css`, `/submit.js`, `/platform-storage.js`, `/session-end.js` | The player bundle, and the files of the tool's own pages |
@@ -39,7 +40,7 @@ installation run --rm --no-deps --no-TTY lti-tool platform register --issuer htt
   --authorization-url https://platform.example/authorize --token-url https://platform.example/token < credential.txt
 ```
 
-A registration binds a learning platform to one tenant of the kernel by an API credential, with the scopes `content:read`, `deliveries:read`, `deliveries:write`, `attempts:read`, `attempts:write`, `events:read`, and `results:read`. The command reads the credential from the first line of standard input, so that it enters neither the shell's history nor the process list, and asks the kernel for it: a credential that lacks one of these scopes is refused, with each it lacks named. The tool sends it with each request, and stores it sealed under `PROVATIA_LTI_SECRET_KEY` for that registration and tenant alone.
+A registration binds a learning platform to one tenant of the kernel by an API credential, with the scopes `content:read`, `deliveries:read`, `deliveries:write`, `attempts:read`, `attempts:write`, `events:read`, and `results:read`. The command reads the credential from the first line of standard input, so that it enters neither the shell's history nor the process list, and asks the kernel for it: a credential that lacks one of these scopes is refused, with each it lacks named, and so is one with any other, which is another client's. The tool sends it with each request, and stores it sealed under `PROVATIA_LTI_SECRET_KEY` for that registration and tenant alone.
 
 | Option of `platform register` | Value, which the learning platform's administrator gives |
 |---|---|
@@ -58,8 +59,33 @@ Every other command names a registration by `--issuer`, and by `--client-id` whe
 
 | Command | Effect |
 |---|---|
-| `platform update` | Replaces each value given and keeps the others. A deployment left out goes with its links. `--api-credential` reads a new credential and checks its scopes as `register` does. It must be of the same tenant, since the links, the attempts, and the position in the event log are. It applies to the next launch, and within about a minute and a half to the scores |
+| `platform update` | Replaces each value given and keeps the others. A deployment left out goes with its links. `--api-credential` reads a new credential, issued with `--even-if-another-starts-attempts` while the old one is valid, and checks its scopes as `register` does. It must be of the same tenant, since the links, the attempts, and the position in the event log are. It applies to the next launch, and within about a minute and a half to the scores |
 | `platform remove` | Deletes everything the tool stores of the learning platform; scores that wait are never published. The kernel keeps its deliveries, attempts, and results, and the credential until `provatia-kernel credential revoke` |
+
+### An organisation that has the assessment platform too
+
+The tool shows teachers every test and open delivery of its tenant, and starts an attempt for each learner they send, with no access code and no invigilator. So the tests of courses stand in a tenant of their own, beside the one that holds the examinations. The operator creates it, with a credential for the tool and one to store tests with:
+
+```sh
+courses=$(installation run --rm --no-deps kernel tenant create --name "Example School, courses")
+installation run --rm --no-deps kernel credential issue --tenant "$courses" --scope content:read \
+  --scope deliveries:read --scope deliveries:write --scope attempts:read --scope attempts:write \
+  --scope events:read --scope results:read > credential.txt
+installation run --rm --no-deps kernel credential issue --tenant "$courses" --scope content:read \
+  --scope content:write --scope deliveries:read --scope deliveries:write > courses.txt
+```
+
+Then, for each test that courses are to have:
+
+1. An author downloads it in the staff interface, by **More** › **Export**. The file holds the right answers: hand it over as an answer key is.
+2. The operator stores it, and the picker shows it from then on:
+
+   ```sh
+   curl --fail-with-body "$PROVATIA_KERNEL_PUBLIC_URL/v1/packages" --header "Authorization: Bearer $(cat courses.txt)" \
+     --header "Content-Type: application/zip" --data-binary @test.zip
+   ```
+
+3. After a correction, both do the same again, which stores a next version of the test and of each of its questions, for whoever chooses the test from then on. `GET /v1/deliveries?test=<test>` lists the deliveries made before: one [rescoring](kernel-api/deliveries.md#rescoring-a-delivery) of each, for each question that was corrected, brings the new scores to the gradebooks.
 
 ### Moodle
 
@@ -98,7 +124,7 @@ The placement and its line item, the issuers with their URLs, and the token URL 
 
 ## Resource links
 
-A launch starts an attempt in the delivery its resource link is bound to, by deep linking or by the command, whichever is later. The picker and every other page call a delivery an assessment, the word a teacher knows:
+A launch leads to the delivery its resource link is bound to, by deep linking or by the command, whichever is later. The picker and every other page call a delivery an assessment, the word a teacher knows:
 
 ```mermaid
 flowchart TD
@@ -117,6 +143,7 @@ provatia-lti-tool link bind --issuer https://platform.example --deployment-id de
 
 - `--attempt-limit` sets how many attempts a learner may complete. Without it, a link bound before keeps its limit.
 - A delivery of a test with adaptive sections needs the credentials of its CAT engine, so it is created through the [kernel's API](kernel-api/deliveries.md) and then chosen in the picker.
+- A test with an outcome that a person scores, as an essay's, stands in the picker with no choice, since nobody can mark it there. Who marks through the [kernel's API](kernel-api/results.md) creates its delivery there too, which can then be chosen in the picker.
 - The picker's URL holds a secret, valid for an hour, and takes one choice. One posted again, as by a second click, returns the first one's link. "Cancel" returns to the learning platform without a link.
 
 ## Launches
@@ -134,7 +161,7 @@ sequenceDiagram
   browser->>tool: POST /launch, with the state the browser kept
   tool->>tool: take the login out, once, and validate the ID token
   tool->>tool: store the launch as under way
-  tool->>kernel: a start, which returns the open attempt or a new one; first the learner's<br/>attempts, when the link has a limit
+  tool->>kernel: the learner's attempts, and a token for the open one, or a start of the first
   tool->>tool: record the attempt in the launch's place
   tool-->>browser: the player, with the candidate session token
   browser->>kernel: the candidate's requests
@@ -143,10 +170,13 @@ sequenceDiagram
 | The launch is of | It shows |
 |---|---|
 | A learner with an open attempt | That attempt, where they left it |
-| A learner who has completed as many as the link allows | The latest completed attempt, for review |
-| Any other learner | A new attempt. The kernel keeps one open attempt for a candidate in a delivery, so two launches at once start one |
+| A learner who has completed none | A new attempt. The kernel keeps one open attempt for a candidate in a delivery, so two launches at once start one |
+| A learner who has completed one, and may complete another | How many they have completed and may still, what another does to their score in the gradebook, and the choice between another and the answers of the latest, where the delivery's review policy shows them |
+| A learner who has completed as many as the link allows, or one of a closed delivery | The latest completed attempt, for review; or, where the review policy is `none`, how many they have completed, and that none is left or the assessment is closed |
 | A learner without a subject claim | That an anonymous launch cannot take the assessment |
 | Anyone else, such as an instructor | The delivery's title and review policy, and the link's attempt limit |
+
+A learner has 10 minutes to choose, and one choice starts one attempt, however often it is sent. Its page posts to an address that holds a secret and that no `GET` answers, so the history of a shared computer opens nobody's answers.
 
 Attempts are counted in the delivery, through whichever link they were launched. The kernel knows the learner by the SHA-256 digest of the issuer and the subject claim, which reveals neither.
 
@@ -160,9 +190,10 @@ Attempts are counted in the delivery, through whichever link they were launched.
 | 400, or 422 when posted | The parameters of a login or a launch cannot be read, such as the name of a storage frame of more than 255 bytes. The answer is plain text |
 | 401 | The browser does not hold the state, no login waits for it, or the ID token is not valid. The page says no more; the log says why |
 | 403 | The learning platform is not registered, the learner is anonymous, or a learner opens the picker |
-| 404 | The link is bound to no delivery, or names a choice of the picker that the tool does not hold |
+| 404 | The link is bound to no delivery, names a choice of the picker that the tool does not hold, or leads to a delivery that the kernel does not hold; or a learner chose more than 10 minutes after the launch |
+| 409 | The launch would start an attempt in a delivery that is closed |
 | 500 | The tool failed otherwise. The log says why |
-| 502 | The learning platform's key set, or the kernel, cannot be reached, or the tenant is suspended. Launching again may succeed |
+| 502 | The learning platform's key set, or the kernel, cannot be reached, and launching again may succeed; or the kernel refuses the registration's API credential, or its tenant is suspended, and the page says to tell the administrator |
 | 503 | 100,000 logins of the learning platform wait, or the tool's database does not answer. Launching again may succeed |
 
 The page that runs the player holds a token, which is [valid for 12 hours](kernel-api/conventions.md#secrets-and-scopes). A learner who comes back to it later reads, in the player's place, to launch again: the browser keeps the answers it could not send, and the player of the next launch sends them. Nothing stores the page, and its content security policy lets it reach the tool and the kernel alone, with what [portable custom interactions](player.md#portable-custom-interactions) need.

@@ -1,13 +1,13 @@
 //! Embedded content: images, pictures, objects, sounds, and videos.
 
-use crate::content::walk::{walk_fields, walk_variants};
-use crate::content::{CommonAttributes, FlowStatic, Length};
-use crate::element::read::{self, Attributes, Children, Read, Reporter};
+use crate::content::walk::walk_variants;
+use crate::content::{CommonAttributes, ContentModel, FlowStatic, Kind, Length, Mixed, Recognized};
+use crate::element::read::{self, Reporter};
 use crate::element::unsafe_markup::{Srcset, Url};
-use crate::element::write::{WriteXml, Writer, WrittenAttributes};
-use crate::element::{AttributeGroup, ElementType, Named, attribute_group, element};
+use crate::element::write::{WriteXml, Writer};
+use crate::element::{ElementType, attribute_group, element};
 use crate::simple_types::{Lexical, MimeType, qti_enumeration};
-use crate::xml::{Element, Node};
+use crate::xml::{Element, QTI};
 
 qti_enumeration! {
     /// Whether a media resource is fetched with credentials, by the CORS
@@ -32,56 +32,48 @@ qti_enumeration! {
     }
 }
 
-qti_enumeration! {
-    /// Whether a media resource plays as soon as it can: `autoplay` or
-    /// `true` for yes.
-    Autoplay {
-        /// It plays.
-        True = "true",
-        /// It does not.
-        False = "false",
-        /// It plays, written as the attribute's name.
-        Autoplay = "autoplay",
-    }
+/// Defines the values of an attribute that is a boolean in HTML: the XSD has
+/// it say `true`, `false`, or its own name, which means `true` (INT-063).
+macro_rules! boolean_attribute {
+    ($(#[$documentation:meta])* $type:ident { $name:ident = $token:literal }) => {
+        qti_enumeration! {
+            $(#[$documentation])*
+            $type {
+                /// Yes.
+                True = "true",
+                /// No.
+                False = "false",
+                /// Yes, written as the attribute's name.
+                $name = $token,
+            }
+        }
+    };
 }
 
-qti_enumeration! {
-    /// Whether a media resource starts again when it ends: `loop` or `true`
-    /// for yes.
-    Loop {
-        /// It starts again.
-        True = "true",
-        /// It does not.
-        False = "false",
-        /// It starts again, written as the attribute's name.
-        Loop = "loop",
-    }
+boolean_attribute! {
+    /// Whether a media resource plays as soon as it can.
+    Autoplay { Autoplay = "autoplay" }
 }
 
-qti_enumeration! {
-    /// Whether a media resource's sound is muted at first: `muted` or `true`
-    /// for yes.
-    Muted {
-        /// It is muted.
-        True = "true",
-        /// It is not.
-        False = "false",
-        /// It is muted, written as the attribute's name.
-        Muted = "muted",
-    }
+boolean_attribute! {
+    /// Whether a media resource starts again when it ends.
+    Loop { Loop = "loop" }
 }
 
-qti_enumeration! {
-    /// Whether the browser shows its controls for a media resource:
-    /// `controls` or `true` for yes.
-    Controls {
-        /// It shows them.
-        True = "true",
-        /// It does not.
-        False = "false",
-        /// It shows them, written as the attribute's name.
-        Controls = "controls",
-    }
+boolean_attribute! {
+    /// Whether a media resource's sound is muted at first.
+    Muted { Muted = "muted" }
+}
+
+boolean_attribute! {
+    /// Whether the browser shows its controls for a media resource.
+    Controls { Controls = "controls" }
+}
+
+boolean_attribute! {
+    /// Whether a timed text track is enabled when no preference selects
+    /// another.
+    TrackDefault { Default = "default" }
 }
 
 qti_enumeration! {
@@ -97,19 +89,6 @@ qti_enumeration! {
         Chapters = "chapters",
         /// Data for scripts.
         Metadata = "metadata",
-    }
-}
-
-qti_enumeration! {
-    /// Whether a timed text track is enabled when no preference selects
-    /// another: `default` or `true` for yes.
-    TrackDefault {
-        /// It is enabled.
-        True = "true",
-        /// It is not.
-        False = "false",
-        /// It is enabled, written as the attribute's name.
-        Default = "default",
     }
 }
 
@@ -140,7 +119,7 @@ pub struct Img {
     pub attributes: CommonAttributes,
 }
 
-element!(part Img [src as Url, alt, longdesc as Url, height, width, ..attributes] {});
+element!(part Img = "img" [src as Url, alt, longdesc as Url, height, width, ..attributes] {});
 
 /// A `picture`: an image with alternative sources, from which the browser
 /// chooses.
@@ -154,38 +133,26 @@ pub struct Picture {
     pub img: Img,
 }
 
-impl ElementType for Picture {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let attributes = CommonAttributes::read(reporter, &mut Attributes::new(element));
-        let mut children = Children::new(reporter, element);
-        let sources = children.at_least_one(reporter, "source", |reporter, element| {
-            read_source(reporter, element, "picture", "srcset")
-        });
-        let img = match children.optional("img") {
-            Some(img) => Img::read(reporter, img),
-            None => reporter.reject(
-                element.position,
-                format!("{} needs an img after its sources", element.qualified),
-            ),
-        };
-        children.finish(reporter);
-        Ok(Self {
-            attributes: attributes?,
-            sources: sources?,
-            img: img?,
-        })
-    }
+element!(part Picture [..attributes] {
+    #[non_empty] sources, img
+} checked by reject_source_of_nothing);
 
-    fn write_as(&self, writer: &mut Writer, name: &str) {
-        writer.children(
-            name,
-            self.attributes.written(WrittenAttributes::new()),
-            &[&Named("source", &self.sources), &Named("img", &self.img)],
-        );
+/// Reports each `source` of `parent` without the attribute that names its
+/// resource there: `srcset`, which "is required when 'source' is used in
+/// 'picture'", or `src`, which "must be present" (QTI 3.0.1 information
+/// model, Tables 5.135.3 and 5.135.1).
+fn reject_source_of_nothing(reporter: &mut Reporter, parent: &Element) {
+    let holder = &parent.name.local;
+    let required = if holder == "picture" { "srcset" } else { "src" };
+    for source in parent.elements() {
+        if source.name.is(Some(QTI), "source") && source.attribute(None, required).is_none() {
+            reporter.report(
+                source.position,
+                format!("source of {holder} needs the attribute {required}"),
+            );
+        }
     }
 }
-
-walk_fields!(part Picture { #[non_empty] sources, img });
 
 /// A `source`: one of the alternative resources of a `picture`, an `audio`,
 /// or a `video`.
@@ -205,28 +172,9 @@ pub struct Source {
     pub attributes: CommonAttributes,
 }
 
-element!(part Source [
+element!(part Source = "source" [
     src as Url, mime_type = "type", srcset as Srcset, media, sizes, ..attributes
 ] {});
-
-/// Reads a `source` of `parent`, whose resource its attribute `required`
-/// names: "This characteristic must be present" of `src`, and `srcset` "is
-/// required when 'source' is used in 'picture'" (QTI 3.0.1 information
-/// model, Tables 5.135.1 and 5.135.3).
-fn read_source(
-    reporter: &mut Reporter,
-    source: &Element,
-    parent: &str,
-    required: &str,
-) -> Read<Source> {
-    if source.attribute(None, required).is_none() {
-        reporter.report(
-            source.position,
-            format!("source of {parent} needs the attribute {required}"),
-        );
-    }
-    Source::read(reporter, source)
-}
 
 /// An `object`: an external resource, with the content shown in its place
 /// when the resource cannot be.
@@ -313,26 +261,9 @@ pub struct Audio {
     pub content: Vec<MediaContent>,
 }
 
-impl ElementType for Audio {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let media = MediaAttributes::read(reporter, &mut attributes);
-        let common = CommonAttributes::read(reporter, &mut attributes);
-        let content = read_media_content(reporter, element);
-        Ok(Self {
-            media: media?,
-            attributes: common?,
-            content: content?,
-        })
-    }
-
-    fn write_as(&self, writer: &mut Writer, name: &str) {
-        let attributes = self.media.written(WrittenAttributes::new());
-        writer.mixed(name, self.attributes.written(attributes), &self.content);
-    }
-}
-
-walk_fields!(part Audio { content });
+element!(part Audio [..media, ..attributes] mixed {
+    content in MEDIA_CONTENT
+} checked by reject_source_after_track, reject_source_of_nothing);
 
 /// A `video`: moving pictures, with an image that may stand in until they
 /// play.
@@ -352,39 +283,20 @@ pub struct Video {
     pub content: Vec<MediaContent>,
 }
 
-impl ElementType for Video {
-    fn read(reporter: &mut Reporter, element: &Element) -> Read<Self> {
-        let mut attributes = Attributes::new(element);
-        let media = MediaAttributes::read(reporter, &mut attributes);
-        let poster = attributes
-            .optional(reporter, "poster")
-            .map(|poster| poster.map(|Url(poster)| poster));
-        let width = attributes.optional(reporter, "width");
-        let height = attributes.optional(reporter, "height");
-        let common = CommonAttributes::read(reporter, &mut attributes);
-        let content = read_media_content(reporter, element);
-        Ok(Self {
-            media: media?,
-            poster: poster?,
-            width: width?,
-            height: height?,
-            attributes: common?,
-            content: content?,
-        })
-    }
+element!(part Video [..media, poster as Url, width, height, ..attributes] mixed {
+    content in MEDIA_CONTENT
+} checked by reject_source_after_track, reject_source_of_nothing);
 
-    fn write_as(&self, writer: &mut Writer, name: &str) {
-        let attributes = self
-            .media
-            .written(WrittenAttributes::new())
-            .with_optional("poster", self.poster.as_ref())
-            .with_optional("width", self.width.as_ref())
-            .with_optional("height", self.height.as_ref());
-        writer.mixed(name, self.attributes.written(attributes), &self.content);
+/// Reports each `source` that follows a `track` of `media`.
+fn reject_source_after_track(reporter: &mut Reporter, media: &Element) {
+    let sources = media
+        .elements()
+        .skip_while(|child| !child.name.is(Some(QTI), "track"))
+        .filter(|child| child.name.is(Some(QTI), "source"));
+    for source in sources {
+        read::report_not_allowed(reporter, source, media);
     }
 }
-
-walk_fields!(part Video { content });
 
 /// A `track`: a timed text track of an `audio` or a `video`, such as its
 /// captions.
@@ -402,13 +314,14 @@ pub struct Track {
     pub attributes: CommonAttributes,
 }
 
-element!(part Track [kind, src as Url, srclang, default, ..attributes] {});
+element!(part Track = "track" [
+    kind, src as Url, srclang, default, ..attributes
+] {} checked by reject_subtitles_without_language);
 
-/// Reads a `track`, whose `srclang` "must be present if the tag's kind
-/// attribute is in the subtitles state" (QTI 3.0.1 information model, Table
-/// 5.163.3).
-fn read_track(reporter: &mut Reporter, track: &Element) -> Read<Track> {
-    let read = Track::read(reporter, track);
+/// Reports a `track` without `srclang`, which "must be present if the tag's
+/// kind attribute is in the subtitles state" (QTI 3.0.1 information model,
+/// Table 5.163.3).
+fn reject_subtitles_without_language(reporter: &mut Reporter, track: &Element) {
     let holds_subtitles = track
         .attribute(None, "kind")
         .is_some_and(|kind| kind.value == TrackKind::Subtitles.token());
@@ -418,7 +331,6 @@ fn read_track(reporter: &mut Reporter, track: &Element) -> Read<Track> {
             "track of the kind subtitles needs the attribute srclang",
         );
     }
-    read
 }
 
 walk_variants!(MediaContent { Source, Track } else { Text });
@@ -427,33 +339,28 @@ impl WriteXml for MediaContent {
     fn write(&self, writer: &mut Writer) {
         match self {
             MediaContent::Text(text) => writer.text(text),
-            MediaContent::Source(source) => source.write_as(writer, "source"),
-            MediaContent::Track(track) => track.write_as(writer, "track"),
+            MediaContent::Source(source) => source.write(writer),
+            MediaContent::Track(track) => track.write(writer),
         }
     }
 }
 
-/// Reads the content of an `audio` or a `video`: `source` elements, then
-/// `track` elements, with text among them.
-fn read_media_content(reporter: &mut Reporter, parent: &Element) -> Read<Vec<MediaContent>> {
-    let mut tracks_begun = false;
-    let content = parent
-        .content
-        .iter()
-        .map(|node| match node {
-            Node::Text { text, .. } => Ok(MediaContent::Text(text.clone())),
-            Node::Element(element) => match read::qti_local(&element.name) {
-                Some("source") if !tracks_begun => {
-                    read_source(reporter, element, &parent.name.local, "src")
-                        .map(MediaContent::Source)
-                }
-                Some("track") => {
-                    tracks_begun = true;
-                    read_track(reporter, element).map(MediaContent::Track)
-                }
-                _ => read::not_allowed(reporter, element, parent),
-            },
+impl Kind for MediaContent {
+    fn recognize(
+        reporter: &mut Reporter,
+        element: &Element,
+        _model: ContentModel,
+    ) -> Recognized<Self> {
+        Recognized::Read(match read::qti_local(&element.name) {
+            Some("source") => Source::read(reporter, element).map(MediaContent::Source),
+            Some("track") => Track::read(reporter, element).map(MediaContent::Track),
+            _ => return Recognized::Other,
         })
-        .collect();
-    read::all(content)
+    }
+}
+
+impl Mixed for MediaContent {
+    fn text(text: String) -> Self {
+        MediaContent::Text(text)
+    }
 }

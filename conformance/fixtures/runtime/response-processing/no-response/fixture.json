@@ -1,0 +1,32 @@
+{
+  "title": "match_correct, named without the extension of its file, sets SCORE to 0 where no response was given, though SCORE starts at 1",
+  "features": ["I-9b"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.5.1 Response Processing Templates",
+      "quote": "Note that this template always sets a value for SCORE, even if no RESPONSE was given."
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "3.2.2 Choice Interaction"
+    },
+    {
+      "document": "QTI 3 standard response processing templates",
+      "section": "match_correct.xml"
+    }
+  ],
+  "interpretations": ["INT-001"],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": { "type": "submit" },
+      "expect": {
+        "item": { "variables": { "SCORE": { "base": { "float": 0 } } } }
+      }
+    }
+  ]
+}

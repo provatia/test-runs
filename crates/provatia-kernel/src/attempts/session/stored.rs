@@ -12,16 +12,15 @@ use provatia_qti_runtime::{
 use provatia_service::log;
 use serde_json::Value;
 use time::{Duration, OffsetDateTime};
-use uuid::Uuid;
 
 use super::super::breaks::Breaks;
 use super::super::following::{NamedTestPart, PositionChange};
 use super::super::interaction_states::InteractionStates;
-use super::super::plan::{self, DeliveredItem, Rows};
+use super::super::plan::{self, DeliveredItem, Rows, stored_index};
 use super::super::rescoring::{LeftOut, Refused};
 use super::super::responded::{ChosenLabels, ItemSet, QuestionsAnswered};
 use super::super::{AttemptState, not_found, rescoring};
-use super::{AttemptSession, ItemRow, stored_index};
+use super::{AttemptSession, ItemRow};
 use crate::api::problem::ApiError;
 use crate::content::cache::ContentCache;
 use crate::content::cached_test::CachedTest;
@@ -123,52 +122,11 @@ pub(super) enum RecordLock {
 
 /// An attempt's record, with the content the attempt is restored with.
 pub(super) struct StoredAttempt {
-    /// The kernel's time when the record was read.
-    pub(super) now: OffsetDateTime,
     pub(super) tenant: TenantId,
     pub(super) id: AttemptId,
-    pub(super) delivery: DeliveryId,
-    /// The test version the delivery delivers.
-    pub(super) test: (TestId, i32),
-    pub(super) candidate: String,
-    pub(super) preview: bool,
-    pub(super) pnp_document: Option<String>,
-    pub(super) state: AttemptState,
-    pub(super) version: i32,
-    /// The plan index of the candidate's position.
-    pub(super) position: Option<usize>,
-    pub(super) position_change: PositionChange,
-    /// The test-level part of the session.
-    pub(super) test_session: Value,
-    pub(super) deadline: Option<OffsetDateTime>,
-    pub(super) items_presented: i32,
-    pub(super) responded: ItemSet,
-    pub(super) closed_unanswered: ItemSet,
-    pub(super) chosen_labels: ChosenLabels,
-    pub(super) questions_answered: QuestionsAnswered,
-    pub(super) response_bytes: i64,
-    pub(super) pinned_rescoring: i32,
-    pub(super) scored_rescoring: i32,
-    pub(super) refused_rescorings: Refused,
-    pub(super) sections_cut_short: Vec<String>,
-    /// The scheduled test parts that closed before the attempt started.
-    pub(super) test_parts_closed_before_start: Vec<NamedTestPart>,
+    pub(super) record: StoredRecord,
     pub(super) replacements: Replacements,
     pub(super) left_out: Vec<(ItemId, LeftOut)>,
-    /// The end of the attempt's delivery, if it has one.
-    pub(super) ends_at: Option<OffsetDateTime>,
-    /// Whether a candidate's end waits for every answer.
-    pub(super) end_waits_for_answers: bool,
-    /// Whether the first option chosen in a question of one choice is the
-    /// final answer.
-    pub(super) answers_final_when_chosen: bool,
-    /// The minutes before the end of a time limit at which its candidate is
-    /// warned.
-    pub(super) time_warning_minutes: i32,
-    /// The breaks of its candidate.
-    pub(super) breaks: Breaks,
-    /// The attempt's own review policy, or its delivery's where it has none.
-    pub(super) review_policy: ReviewPolicy,
     /// The content the delivery's test version pins, with the replacements.
     pub(super) content: Arc<CachedTest>,
     pub(super) cache: Arc<ContentCache>,
@@ -222,7 +180,7 @@ impl StoredAttempt {
             transaction = tenant_snapshot(database, tenant).await?;
             stored = Self::read(&mut transaction, cache, attempt, RecordLock::None).await?;
         }
-        Ok((stored.state == AttemptState::Completed).then_some((transaction, stored)))
+        Ok((stored.record.state == AttemptState::Completed).then_some((transaction, stored)))
     }
 
     /// Reads the record of the attempt `id` of `tenant`, locked as `lock`
@@ -238,7 +196,7 @@ impl StoredAttempt {
             RecordLock::None => select_record!(),
         };
         let record: StoredRecord = sqlx::query_as(query)
-            .bind(id.uuid())
+            .bind(id)
             .fetch_optional(&mut **transaction)
             .await?
             .ok_or_else(|| not_found(id))?;
@@ -253,39 +211,11 @@ impl StoredAttempt {
         let content =
             test_content::replaced(transaction, cache, tenant, test, &replacements).await?;
         Ok(Self {
-            now: record.now,
             tenant,
             id,
-            delivery: record.delivery_id,
-            test,
-            candidate: record.candidate,
-            preview: record.preview,
-            pnp_document: record.pnp_document,
-            state: record.state,
-            version: record.version,
-            position: stored_position(record.position)?,
-            position_change: record.position_change,
-            test_session: record.test_session,
-            deadline: record.due_at,
-            items_presented: record.items_presented,
-            responded: record.responded,
-            closed_unanswered: record.closed_unanswered,
-            chosen_labels: record.chosen_labels,
-            questions_answered: record.questions_answered,
-            response_bytes: record.response_bytes,
-            pinned_rescoring: record.pinned_rescoring,
-            scored_rescoring: record.scored_rescoring,
-            refused_rescorings: record.refused_rescorings,
-            sections_cut_short: record.sections_cut_short,
-            test_parts_closed_before_start: record.test_parts_closed_before_start.0,
+            record,
             replacements,
             left_out,
-            ends_at: record.ends_at,
-            end_waits_for_answers: record.end_waits_for_answers,
-            answers_final_when_chosen: record.answers_final_when_chosen,
-            time_warning_minutes: record.time_warning_minutes,
-            breaks: record.breaks,
-            review_policy: record.review_policy,
             content,
             cache: Arc::clone(cache),
         })
@@ -294,12 +224,22 @@ impl StoredAttempt {
     /// Whether a time limit of the open attempt has elapsed, a break has
     /// reached its limit, or its delivery has ended.
     fn is_due(&self) -> bool {
-        self.state != AttemptState::Completed
-            && self
-                .deadline
+        let record = &self.record;
+        record.state != AttemptState::Completed
+            && record
+                .due_at
                 .into_iter()
-                .chain(self.ends_at)
-                .any(|due| due <= self.now)
+                .chain(record.ends_at)
+                .any(|due| due <= record.now)
+    }
+
+    /// The plan index of the candidate's position.
+    fn position(&self) -> Result<Option<usize>, ApiError> {
+        self.record
+            .position
+            .map(usize::try_from)
+            .transpose()
+            .map_err(|_| ApiError::unusable_stored("attempt", "a position is negative"))
     }
 }
 
@@ -321,7 +261,7 @@ pub(in crate::attempts) async fn begin_reading(
          LEFT JOIN attempt_deadlines deadline USING (tenant_id, attempt_id)
          WHERE attempt.attempt_id = $1 AND attempt.state <> 'completed'",
     )
-    .bind(id.uuid())
+    .bind(id)
     .fetch_optional(&mut *transaction)
     .await?;
     let left = read.and_then(|(due, now)| Some(due? - now));
@@ -347,29 +287,28 @@ pub(super) struct RestoredItems<P: Plan> {
 }
 
 impl RestoredItems<WholePlan> {
-    /// The session of `content` whose test-level part is `test`, restored
-    /// with the items `restore` names when the candidate is at the plan
-    /// index `position`, and with every other, each row read once, where the
-    /// runtime finds that the change needs them all or a maximum time has
-    /// elapsed by `now`, which the second member says.
+    /// The session of the attempt `stored`, restored with the items `restore`
+    /// names, and with every other, each row read once, where the runtime
+    /// finds that the change needs them all or a maximum time has elapsed by
+    /// `now`, which the second member says.
     pub(super) async fn for_change(
         transaction: &mut Transaction,
-        id: AttemptId,
-        (content, test): (&TestContent, &Value),
-        (restore, position): (Restore<'_>, Option<usize>),
+        stored: &StoredAttempt,
+        restore: Restore<'_>,
         now: OffsetDateTime,
     ) -> Result<(Self, bool), ApiError> {
+        let (id, content): (_, &TestContent) = (stored.id, &stored.content);
         let elapsed = |session: &TestSession| {
             session
                 .next_expiry(content)
                 .is_some_and(|moment| moment <= timestamp(now))
         };
-        let mut items = StoredItems::of(test);
+        let mut items = StoredItems::of(&stored.record.test_session);
         let keys = match restore {
             Restore::All => Vec::new(),
             _ => plan::keys(transaction, id).await?,
         };
-        let Some(indexes) = restore.indexes(&keys, position) else {
+        let Some(indexes) = restore.indexes(&keys, stored.position()?) else {
             items.read(transaction, id, content, Rows::Every).await?;
             let session =
                 items.session(|saved| TestSession::restore(content, saved, Restored::All))?;
@@ -405,22 +344,17 @@ impl RestoredItems<WholePlan> {
 }
 
 impl RestoredItems<HeldKeys> {
-    /// The session of `content` whose test-level part is `test`, restored
-    /// without its plan with the item of `key` and, when the candidate is at
-    /// the plan index `position`, the item there: their plan rows, read by
-    /// index and by key, and item sessions.
+    /// The session of the attempt `stored`, restored without its plan with
+    /// the item of `key` and the item the candidate is at: their plan rows,
+    /// read by key and by index, and item sessions.
     pub(super) async fn of_item(
         transaction: &mut Transaction,
-        id: AttemptId,
-        (content, test): (&TestContent, &Value),
-        (key, position): (&ItemKey, Option<usize>),
+        stored: &StoredAttempt,
+        key: &ItemKey,
     ) -> Result<Self, ApiError> {
-        let indexes: Vec<i32> = position
-            .map(stored_index)
-            .transpose()?
-            .into_iter()
-            .collect();
-        let mut items = StoredItems::of(test);
+        let (id, content): (_, &TestContent) = (stored.id, &stored.content);
+        let indexes = stored_indexes(stored.position()?)?;
+        let mut items = StoredItems::of(&stored.record.test_session);
         items
             .read(transaction, id, content, Rows::AtAndKey(&indexes, key))
             .await?;
@@ -452,7 +386,7 @@ impl StoredItems {
 
     /// Adds the plan rows `rows` names of the attempt `id`, a session of
     /// `content`, and the item sessions at their indexes.
-    pub(super) async fn read(
+    async fn read(
         &mut self,
         transaction: &mut Transaction,
         id: AttemptId,
@@ -467,7 +401,7 @@ impl StoredItems {
                     "SELECT plan_index, session, revision, interaction_states
                      FROM item_sessions WHERE attempt_id = $1",
                 )
-                .bind(id.uuid())
+                .bind(id)
                 .fetch_all(&mut **transaction)
                 .await?
             }
@@ -476,7 +410,7 @@ impl StoredItems {
                     "SELECT plan_index, session, revision, interaction_states
                      FROM item_sessions WHERE attempt_id = $1 AND plan_index <> ALL ($2)",
                 )
-                .bind(id.uuid())
+                .bind(id)
                 .bind(indexes)
                 .fetch_all(&mut **transaction)
                 .await?
@@ -488,7 +422,7 @@ impl StoredItems {
                     "SELECT plan_index, session, revision, interaction_states
                      FROM item_sessions WHERE attempt_id = $1 AND plan_index = ANY ($2)",
                 )
-                .bind(id.uuid())
+                .bind(id)
                 .bind(indexes)
                 .fetch_all(&mut **transaction)
                 .await?
@@ -549,53 +483,45 @@ impl StoredItems {
     }
 }
 
-/// The position an attempt record holds, as the runtime counts it.
-pub(super) fn stored_position(position: Option<i32>) -> Result<Option<usize>, ApiError> {
-    position
-        .map(usize::try_from)
-        .transpose()
-        .map_err(|_| ApiError::unusable_stored("attempt", "a position is negative"))
-}
-
 /// An attempt's record with the fields of its delivery and its next
-/// deadline, as the query `select_record!` reads them.
+/// deadline, as the query `select_record!` reads them. What each holds
+/// stands at [`AttemptRecord`](super::AttemptRecord).
 #[derive(sqlx::FromRow)]
-struct StoredRecord {
-    now: OffsetDateTime,
-    #[sqlx(try_from = "Uuid")]
-    delivery_id: DeliveryId,
-    #[sqlx(try_from = "Uuid")]
-    test_id: TestId,
-    test_version: i32,
-    ends_at: Option<OffsetDateTime>,
-    end_waits_for_answers: bool,
-    answers_final_when_chosen: bool,
-    time_warning_minutes: i32,
+pub(super) struct StoredRecord {
+    /// The kernel's time when the record was read.
+    pub(super) now: OffsetDateTime,
+    pub(super) delivery_id: DeliveryId,
+    pub(super) test_id: TestId,
+    pub(super) test_version: i32,
+    pub(super) ends_at: Option<OffsetDateTime>,
+    pub(super) end_waits_for_answers: bool,
+    pub(super) answers_final_when_chosen: bool,
+    pub(super) time_warning_minutes: i32,
     #[sqlx(flatten)]
-    breaks: Breaks,
-    review_policy: ReviewPolicy,
-    candidate: String,
-    preview: bool,
-    pnp_document: Option<String>,
-    state: AttemptState,
-    version: i32,
-    position: Option<i32>,
-    position_change: PositionChange,
-    test_session: Value,
-    due_at: Option<OffsetDateTime>,
-    items_presented: i32,
-    responded: ItemSet,
-    closed_unanswered: ItemSet,
+    pub(super) breaks: Breaks,
+    pub(super) review_policy: ReviewPolicy,
+    pub(super) candidate: String,
+    pub(super) preview: bool,
+    pub(super) pnp_document: Option<String>,
+    pub(super) state: AttemptState,
+    pub(super) version: i32,
+    pub(super) position: Option<i32>,
+    pub(super) position_change: PositionChange,
+    pub(super) test_session: Value,
+    pub(super) due_at: Option<OffsetDateTime>,
+    pub(super) items_presented: i32,
+    pub(super) responded: ItemSet,
+    pub(super) closed_unanswered: ItemSet,
     #[sqlx(try_from = "Vec<Option<String>>")]
-    chosen_labels: ChosenLabels,
-    questions_answered: QuestionsAnswered,
-    response_bytes: i64,
-    pinned_rescoring: i32,
-    scored_rescoring: i32,
+    pub(super) chosen_labels: ChosenLabels,
+    pub(super) questions_answered: QuestionsAnswered,
+    pub(super) response_bytes: i64,
+    pub(super) pinned_rescoring: i32,
+    pub(super) scored_rescoring: i32,
     #[sqlx(json)]
-    refused_rescorings: Refused,
-    sections_cut_short: Vec<String>,
-    test_parts_closed_before_start: sqlx::types::Json<Vec<NamedTestPart>>,
+    pub(super) refused_rescorings: Refused,
+    pub(super) sections_cut_short: Vec<String>,
+    pub(super) test_parts_closed_before_start: sqlx::types::Json<Vec<NamedTestPart>>,
 }
 
 /// An item session's row: its plan index, its session, its revision, and
@@ -615,8 +541,6 @@ pub(super) fn stored_sections(stored: &[String]) -> Result<Vec<Identifier>, ApiE
 }
 
 /// The plan indexes `indexes` as the database stores them.
-pub(super) fn stored_indexes(
-    indexes: impl IntoIterator<Item = usize>,
-) -> Result<Vec<i32>, ApiError> {
+fn stored_indexes(indexes: impl IntoIterator<Item = usize>) -> Result<Vec<i32>, ApiError> {
     indexes.into_iter().map(stored_index).collect()
 }

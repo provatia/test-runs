@@ -1,16 +1,17 @@
 //! Asset references: every URL by which an item loads a file or a module is
 //! listed and rewritten, wherever the item holds it.
 
-use provatia_qti::{AssessmentItem, AssetHref, AssetKind};
+use provatia_qti::{AssessmentItem, AssetKind};
 
 use crate::catalog::CATALOG;
 use crate::content::FEEDBACK;
 
 /// An item that refers to a resource through each field that names one: a
-/// stimulus, companion materials, a stylesheet, an audio with a source and
-/// a track, a picture, a media interaction's video, a graphic interaction's
-/// object, a portable custom interaction's modules, a catalog card's file,
-/// and an image of modal feedback.
+/// stimulus, companion materials, a vendor's element among them, a
+/// stylesheet, an audio with a source and a track, a picture, a media
+/// interaction's video, a graphic interaction's object, a portable custom
+/// interaction's modules, a catalog card's file, and an image of modal
+/// feedback.
 const ASSETS: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="assets" title="Mars" time-dependent="false">
   <qti-response-declaration identifier="BRIEFING" cardinality="single" base-type="integer"/>
@@ -25,6 +26,7 @@ const ASSETS: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
       <qti-calculator-info><qti-file-href>tools/calculator.html</qti-file-href></qti-calculator-info>
     </qti-calculator>
     <qti-digital-material><qti-file-href>maps/mars.png</qti-file-href><qti-resource-icon>maps/icon.svg</qti-resource-icon></qti-digital-material>
+    <v:globe xmlns:v="urn:example:vendor"><img src="maps/globe.png" alt="A globe"/><qti-file-href>maps/globe.glb</qti-file-href></v:globe>
   </qti-companion-materials-info>
   <qti-stylesheet href="styles/item.css" type="text/css"/>
   <qti-item-body>
@@ -55,72 +57,52 @@ const ASSETS: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 </qti-assessment-item>
 "#;
 
+/// Each asset reference of `item` with what it names, in order.
+fn references(item: &AssessmentItem) -> Vec<(String, AssetKind)> {
+    let mut met = Vec::new();
+    item.clone().rewrite_asset_references(|reference| {
+        met.push((reference.href.to_owned(), reference.kind));
+        reference.href.to_owned()
+    });
+    met
+}
+
 /// The URL of each asset reference of `item`, in order.
-fn hrefs(item: &AssessmentItem) -> Vec<&str> {
-    item.asset_references()
-        .iter()
-        .map(|reference| reference.href)
-        .collect()
+fn hrefs(item: &AssessmentItem) -> Vec<String> {
+    references(item).into_iter().map(|(href, _)| href).collect()
 }
 
 #[test]
 fn every_field_that_loads_a_resource_is_an_asset_reference() {
     let mut item = AssessmentItem::read(ASSETS).expect("the item reads");
-    let file = |href| AssetHref {
-        href,
-        kind: AssetKind::File,
-    };
-    let module = |href| AssetHref {
-        href,
-        kind: AssetKind::Module,
-    };
-    assert_eq!(
-        item.asset_references(),
-        [
-            AssetHref {
-                href: "passages/mars.xml",
-                kind: AssetKind::Stimulus,
-            },
-            file("tools/calculator.html"),
-            file("maps/mars.png"),
-            file("maps/icon.svg"),
-            file("styles/item.css"),
-            file("audio/intro.mp3"),
-            file("audio/intro.ogg"),
-            file("audio/intro.vtt"),
-            file("images/mars-large.png"),
-            file("images/mars.png"),
-            file("images/briefing.png"),
-            file("video/briefing.mp4"),
-            file("images/moons.svg"),
-            module("modules/module_resolution.js"),
-            module("modules/fuel-gauge.js"),
-            module("https://example.org/fuel-gauge"),
-            file("audio/mars.mp3"),
-            file("images/well-done.png"),
-        ]
-    );
-    let written: Vec<String> = hrefs(&item).into_iter().map(str::to_owned).collect();
-    let kinds: Vec<AssetKind> = item
-        .asset_references()
-        .iter()
-        .map(|reference| reference.kind)
-        .collect();
-    let mut given = Vec::new();
-    item.rewrite_asset_references(|reference| {
-        given.push((reference.href.to_owned(), reference.kind));
-        format!("/assets/{}", reference.href)
-    });
-    let rewritten: Vec<String> = written
-        .iter()
-        .map(|reference| format!("/assets/{reference}"))
-        .collect();
-    assert_eq!(hrefs(&item), rewritten);
-    assert_eq!(
-        given,
-        written.into_iter().zip(kinds).collect::<Vec<_>>(),
-        "each reference is given with what it names"
-    );
+    let file = |href: &str| (href.to_owned(), AssetKind::File);
+    let module = |href: &str| (href.to_owned(), AssetKind::Module);
+    let written = [
+        file("passages/mars.xml"),
+        file("tools/calculator.html"),
+        file("maps/mars.png"),
+        file("maps/icon.svg"),
+        file("maps/globe.png"),
+        file("maps/globe.glb"),
+        file("styles/item.css"),
+        file("audio/intro.mp3"),
+        file("audio/intro.ogg"),
+        file("audio/intro.vtt"),
+        file("images/mars-large.png"),
+        file("images/mars.png"),
+        file("images/briefing.png"),
+        file("video/briefing.mp4"),
+        file("images/moons.svg"),
+        module("modules/module_resolution.js"),
+        module("modules/fuel-gauge.js"),
+        module("https://example.org/fuel-gauge"),
+        file("audio/mars.mp3"),
+        file("images/well-done.png"),
+    ];
+    assert_eq!(references(&item), written);
+    item.rewrite_asset_references(|reference| format!("/assets/{}", reference.href));
+    let rewritten = written.map(|(href, kind)| (format!("/assets/{href}"), kind));
+    assert_eq!(references(&item), rewritten);
 }
 
 #[test]

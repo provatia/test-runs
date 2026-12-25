@@ -65,6 +65,10 @@ In a delivery that states `break_seconds`, the kernel SHALL resume an attempt on
 - **WHEN** a delivery states `break_seconds` 600, and a candidate takes breaks of 4 and 5 minutes
 - **THEN** both are allowed, and a third ends after 60 seconds
 
+#### Scenario: File read after the limit
+- **WHEN** a candidate downloads a file they uploaded in an attempt whose break reached its limit 1 second before
+- **THEN** the kernel returns the file, as of an attempt in progress
+
 ### Requirement: Break and a client's intervention
 A client's resumption SHALL end a break. A client's suspension of an attempt on a break SHALL end the break and leave the attempt suspended by the client, the time from then on counting as no break. A termination SHALL complete the attempt with the responses recorded.
 

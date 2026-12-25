@@ -19,6 +19,7 @@ pub use operator::{
 pub use outcome::{ItemSubset, OutcomeBound, TestVariables};
 pub use random::{RandomFloat, RandomInteger};
 
+use crate::diagnostics::Location;
 use crate::element::read::{self, Attributes, Children, Read, Reporter};
 use crate::element::write::{self, WriteXml, Writer, WrittenAttributes};
 use crate::element::{Child, ChildField, ElementType, at_least_one};
@@ -103,8 +104,9 @@ pub enum Expression {
     /// `qti-multiple` or `qti-ordered`: a container of the values of any
     /// number of operands.
     Container(ContainerOperator, Vec<Expression>),
-    /// An operator of two operands and no attribute.
-    Binary(BinaryOperator, Box<[Expression; 2]>),
+    /// An operator of two operands and no attribute, and where it was read
+    /// from.
+    Binary(BinaryOperator, Box<[Expression; 2]>, Location),
     /// An operator of one operand and no attribute.
     Unary(UnaryOperator, Box<Expression>),
     /// `qti-any-n`: whether a number of its boolean operands within bounds
@@ -184,7 +186,7 @@ impl Expression {
             | Expression::Container(_, operands)
             | Expression::MathOperator(_, operands)
             | Expression::Sum(operands) => operands,
-            Expression::Binary(_, operands) => &operands[..],
+            Expression::Binary(_, operands, _) => &operands[..],
             Expression::Unary(_, operand) | Expression::StatsOperator(_, operand) => {
                 std::slice::from_ref(operand)
             }
@@ -233,7 +235,7 @@ macro_rules! expressions {
                     Expression::Null => "qti-null",
                     Expression::Variadic(operator, _) => operator.token(),
                     Expression::Container(operator, _) => operator.token(),
-                    Expression::Binary(operator, _) => operator.token(),
+                    Expression::Binary(operator, ..) => operator.token(),
                     Expression::Unary(operator, _) => operator.token(),
                     Expression::MathOperator(..) => "qti-math-operator",
                     Expression::StatsOperator(..) => "qti-stats-operator",
@@ -275,7 +277,7 @@ macro_rules! expressions {
                     Expression::Variadic(_, operands)
                     | Expression::Container(_, operands)
                     | Expression::Sum(operands) => writer.children(name, none, &[operands]),
-                    Expression::Binary(_, operands) => writer.children(name, none, &[operands]),
+                    Expression::Binary(_, operands, _) => writer.children(name, none, &[operands]),
                     Expression::Unary(_, operand) => writer.children(name, none, &[operand]),
                     Expression::MathOperator(function, operands) => {
                         writer.children(name, none.with("name", function), &[operands]);
@@ -337,13 +339,17 @@ fn read_untyped(
             .map(|operands| Expression::Container(operator, operands))
     } else if let Some(operator) = BinaryOperator::from_token(name) {
         operands(reporter, attributes, ChildField::read_from)
-            .map(|operands| Expression::Binary(operator, operands))
+            .map(|operands| Expression::Binary(operator, operands, Location::of(element)))
     } else if let Some(operator) = UnaryOperator::from_token(name) {
         operands(reporter, attributes, ChildField::read_from)
             .map(|operand| Expression::Unary(operator, operand))
     } else {
         match name {
-            "qti-null" => operands(reporter, attributes, |_, _| Ok(Expression::Null)),
+            "qti-null" => {
+                attributes.finish(reporter);
+                read::empty_content(reporter, attributes.element());
+                Ok(Expression::Null)
+            }
             "qti-math-operator" => {
                 let function = attributes.required(reporter, "name");
                 let operands = operands(reporter, attributes, at_least_one);
@@ -454,13 +460,13 @@ mod tests {
     use super::*;
     use crate::{AssessmentItem, test_support};
 
-    /// The diagnostics of an item whose response processing sets `SCORE` to
-    /// `expression`, which starts on line 4.
+    /// The diagnostics of an item whose response processing asks whether
+    /// `expression`, which starts on line 4, is NULL.
     fn diagnostics(expression: &str) -> Vec<String> {
         test_support::diagnostics(
             AssessmentItem::read,
             &format!(
-                "<qti-assessment-item xmlns=\"http://www.imsglobal.org/xsd/imsqtiasi_v3p0\" identifier=\"i\" title=\"t\" time-dependent=\"false\"><qti-outcome-declaration identifier=\"SCORE\" cardinality=\"single\" base-type=\"float\"/>\n  <qti-response-processing>\n    <qti-set-outcome-value identifier=\"SCORE\">\n{expression}\n    </qti-set-outcome-value>\n  </qti-response-processing>\n</qti-assessment-item>"
+                "<qti-assessment-item xmlns=\"http://www.imsglobal.org/xsd/imsqtiasi_v3p0\" identifier=\"i\" title=\"t\" time-dependent=\"false\"><qti-outcome-declaration identifier=\"EMPTY\" cardinality=\"single\" base-type=\"boolean\"/>\n  <qti-response-processing>\n    <qti-set-outcome-value identifier=\"EMPTY\"><qti-is-null>\n{expression}\n    </qti-is-null></qti-set-outcome-value>\n  </qti-response-processing>\n</qti-assessment-item>"
             ),
         )
     }
@@ -489,7 +495,7 @@ mod tests {
     fn a_container_takes_any_number_of_operands() {
         assert_eq!(
             diagnostics("<qti-multiple/><qti-ordered><qti-null/></qti-ordered>"),
-            ["4:16: qti-ordered is not allowed here in qti-set-outcome-value"]
+            ["4:16: qti-ordered is not allowed here in qti-is-null"]
         );
     }
 
@@ -590,7 +596,7 @@ mod tests {
     fn an_element_that_is_no_expression_is_not_allowed() {
         assert_eq!(
             diagnostics("<qti-exit-response/>"),
-            ["4:1: qti-exit-response is not allowed here in qti-set-outcome-value"]
+            ["4:1: qti-exit-response is not allowed here in qti-is-null"]
         );
     }
 }

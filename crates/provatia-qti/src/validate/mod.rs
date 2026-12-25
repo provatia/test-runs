@@ -12,15 +12,19 @@
 
 mod binding;
 mod body;
+mod choice;
 mod expressions;
 mod interaction;
 mod item;
-mod nesting;
 mod test;
+mod value_types;
 
+pub(crate) use body::stimulus;
 pub use item::DeclaredVariables;
 pub(crate) use item::{item, outcome_declaration};
 pub(crate) use test::{section, test};
+use value_types::differ;
+pub(crate) use value_types::{misfit, value_type};
 
 use std::collections::HashMap;
 
@@ -31,7 +35,7 @@ use crate::simple_types::{Identifier, Shape};
 use crate::test::AssessmentSectionRef;
 use crate::variables::{
     AreaMapping, BaseType, Cardinality, ContextDeclaration, OutcomeDeclaration,
-    ResponseDeclaration, TemplateDeclaration,
+    ResponseDeclaration, TemplateDeclaration, ValueType,
 };
 
 /// The kind of a variable.
@@ -142,6 +146,14 @@ impl Variable {
             tables: Tables::NONE,
             built_in: false,
             location,
+        }
+    }
+
+    /// The type of its values.
+    const fn value_type(&self) -> ValueType {
+        ValueType {
+            cardinality: Some(self.cardinality),
+            base_type: self.base_type,
         }
     }
 

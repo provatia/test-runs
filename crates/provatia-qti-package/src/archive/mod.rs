@@ -1,5 +1,5 @@
 //! The ZIP archive of a package: its entries read as files by package path,
-//! within limits on how far they expand.
+//! within limits on how far they expand, and files written as its entries.
 
 mod file;
 
@@ -7,18 +7,22 @@ pub use file::PackagedFile;
 
 use std::collections::BTreeMap;
 use std::error::Error;
-use std::io::Cursor;
+use std::io::{Cursor, Write};
 
 use bytes::Bytes;
-use zip::ZipArchive;
+use zip::result::ZipResult;
+use zip::write::SimpleFileOptions;
+use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
-use crate::manifest::MANIFEST;
 use crate::path::{self, PackagePath};
 use crate::rejection::{PackageFailure, Rejections};
 
 /// The signature that begins the central directory header of an entry
 /// (PKWARE APPNOTE, version 6.3.10, section 4.3.12).
 const ENTRY_SIGNATURE: &[u8; 4] = b"PK\x01\x02";
+
+/// The bytes of a file that [`pack`] writes at a time.
+const WRITTEN_CHUNK_BYTES: usize = 64 * 1024;
 
 /// How far a package may expand when it is read. The limit on one file
 /// bounds the memory that expanding it takes, the limit on a package the
@@ -109,71 +113,62 @@ pub(crate) fn unpack(
     {
         return Err(unreadable("two of its entries share data".into()));
     }
-    // Each file holds the archive, of which an entry read borrows `zip`.
-    let shared = zip.clone();
+    // An entry that is read borrows `zip`. A clone shares its list of entries.
+    let listed = zip.clone();
     let mut files = BTreeMap::new();
-    let mut names: BTreeMap<PackagePath, String> = BTreeMap::new();
+    let mut names = BTreeMap::new();
     let mut rejections = Rejections::new();
     let mut expanded: u64 = 0;
-    for index in 0..zip.len() {
-        let unreadable =
-            |cause: Box<dyn Error + Send + Sync>| PackageFailure::UnreadableEntry { index, cause };
+    for (index, name) in listed.file_names().enumerate() {
+        let name = name.map_err(|error| unreadable(Box::new(error)))?;
         let mut entry = match zip.by_index(index) {
             Ok(entry) => entry,
             Err(error) => {
-                rejections.push(None, unreadable(Box::new(error)));
-                continue;
-            }
-        };
-        let name = match entry.name() {
-            Ok(name) => name.into_owned(),
-            Err(error) => {
-                rejections.push(None, unreadable(Box::new(error)));
+                rejections.push(Some(&name), unreadable_entry(error));
                 continue;
             }
         };
         if entry.is_symlink() {
-            rejections.push(Some(name.as_str()), PackageFailure::SymbolicLink);
+            rejections.push(Some(&name), PackageFailure::SymbolicLink);
             continue;
         }
         if path::is_unportable(&name) {
-            rejections.push(Some(name.as_str()), PackageFailure::UnportableName);
+            rejections.push(Some(&name), PackageFailure::UnportableName);
             continue;
         }
         if entry.is_dir() {
             if !path::is_inside_package(&name) {
-                rejections.push(Some(name.as_str()), PackageFailure::OutsidePackage);
+                rejections.push(Some(&name), PackageFailure::OutsidePackage);
             }
             continue;
         }
         let Some(path) = path::package_path(&name) else {
-            rejections.push(Some(name.as_str()), PackageFailure::OutsidePackage);
+            rejections.push(Some(&name), PackageFailure::OutsidePackage);
             continue;
         };
         if let Some(earlier) = names.get(&path) {
             rejections.push(
-                Some(name.as_str()),
+                Some(&name),
                 PackageFailure::DuplicatePath {
-                    earlier: earlier.clone(),
+                    earlier: String::clone(earlier),
                 },
             );
             continue;
         }
         let remaining = limits.package_bytes.saturating_sub(expanded);
         let limit = limits.file_bytes.min(remaining);
-        let file = match file::read((&shared, archive), index, &mut entry, limit) {
+        let file = match file::read(archive, &mut entry, limit, &mut expanded) {
             Ok(Some(file)) => file,
             Ok(None) => {
-                rejections.push(Some(name.as_str()), beyond(limits, remaining));
+                rejections.push(Some(&name), beyond(limits, remaining));
                 return Err(rejections);
             }
             Err(error) => {
-                rejections.push(Some(name.as_str()), unreadable(Box::new(error)));
+                rejections.push(Some(&name), unreadable_entry(error));
                 continue;
             }
         };
-        expanded += file.size();
-        names.insert(path.clone(), name);
+        names.insert(path.clone(), name.into_owned());
         files.insert(path, file);
     }
     if rejections.is_empty() {
@@ -183,42 +178,9 @@ pub(crate) fn unpack(
     }
 }
 
-/// Checks that `files` and `manifest`, the files and the manifest of a
-/// package built, would be read within `limits`: no more files than entries,
-/// none larger than one file may be, and together, with the `expanded_again`
-/// bytes that reading the package expands again, no larger than a package
-/// may be, rejecting each file beyond a limit.
-pub(crate) fn check(
-    files: &BTreeMap<PackagePath, PackagedFile>,
-    manifest: &str,
-    expanded_again: u64,
-    limits: Limits,
-) -> Result<(), Rejections> {
-    let mut rejections = Rejections::new();
-    if files.len().saturating_add(1) > limits.entries {
-        rejections.push(
-            None,
-            PackageFailure::TooManyEntries {
-                limit: limits.entries,
-            },
-        );
-    }
-    let manifest = std::iter::once((MANIFEST, u64::try_from(manifest.len()).unwrap_or(u64::MAX)));
-    let sizes = files
-        .iter()
-        .map(|(path, file)| (path.as_str(), file.size()));
-    let mut expanded = expanded_again;
-    for (file, size) in manifest.chain(sizes) {
-        let remaining = limits.package_bytes.saturating_sub(expanded);
-        if size > limits.file_bytes.min(remaining) {
-            rejections.push(Some(file), beyond(limits, remaining));
-        }
-        expanded = expanded.saturating_add(size);
-    }
-    if rejections.is_empty() {
-        Ok(())
-    } else {
-        Err(rejections)
+fn unreadable_entry(cause: impl Error + Send + Sync + 'static) -> PackageFailure {
+    PackageFailure::UnreadableEntry {
+        cause: Box::new(cause),
     }
 }
 
@@ -234,4 +196,22 @@ fn beyond(limits: Limits, remaining: u64) -> PackageFailure {
             limit_bytes: limits.package_bytes,
         }
     }
+}
+
+/// The ZIP archive of `files`, each a package path and the file there, in
+/// their order. A file is written a part at a time, so that writing holds no
+/// more of it than reading did.
+pub(crate) fn pack<'f>(
+    files: impl IntoIterator<Item = (&'f str, &'f PackagedFile)>,
+) -> ZipResult<Bytes> {
+    let deflated = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
+    let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
+    for (path, file) in files {
+        let large = u32::try_from(file.size()).is_err();
+        writer.start_file(path, deflated.large_file(large))?;
+        for chunk in file.chunks(WRITTEN_CHUNK_BYTES) {
+            writer.write_all(&chunk)?;
+        }
+    }
+    Ok(Bytes::from(writer.finish()?.into_inner()))
 }

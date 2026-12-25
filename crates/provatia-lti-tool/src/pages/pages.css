@@ -29,6 +29,18 @@ label.choice {
   min-height: var(--provatia-semantic-size-target);
   cursor: pointer;
 }
+label.choice:has(:disabled) {
+  color: var(--provatia-semantic-color-text-muted);
+  cursor: default;
+}
+/* Why it cannot be chosen, under its title. */
+label.choice + p {
+  margin-block-end: var(--provatia-semantic-space-gap-small);
+  padding-inline-start: calc(
+    var(--provatia-component-check-size) +
+      var(--provatia-semantic-space-inset-control)
+  );
+}
 dt {
   color: var(--provatia-semantic-color-text-muted);
 }

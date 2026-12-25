@@ -520,7 +520,7 @@ fn floats_that_are_not_finite_survive_saving() {
 
 #[test]
 fn a_file_is_saved_by_its_reference_media_type_and_name() {
-    let item = support::item("upload/accepted-type");
+    let item = support::item("upload/accepted-types");
     let mut session = ItemSession::new(&item, 3);
     session.begin(&item, at(0)).expect("the attempt begins");
     let essay = VariableValue::Single(Single::File(File {
@@ -529,11 +529,11 @@ fn a_file_is_saved_by_its_reference_media_type_and_name() {
         name: Some("essay.pdf".to_owned()),
     }));
     session
-        .respond(&item, [(Identifier::from_static("RESPONSE"), essay)].into())
+        .respond(&item, [(Identifier::from_static("ESSAY"), essay)].into())
         .expect("the file is recorded");
     let saved = session.save();
     assert_eq!(
-        saved["state"]["responses"]["RESPONSE"],
+        saved["state"]["responses"]["ESSAY"],
         json!({ "single": { "file": {
             "reference": "uploads/essay",
             "mediaType": "application/pdf",

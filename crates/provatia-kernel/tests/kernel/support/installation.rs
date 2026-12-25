@@ -307,10 +307,14 @@ impl Installation {
     /// Issues `tenant` an API credential with `scopes`, returning the
     /// credential.
     pub(crate) fn issue_credential(&self, tenant: &str, scopes: &[&str]) -> String {
-        let mut arguments = vec!["credential", "issue", "--tenant", tenant];
-        for scope in scopes {
-            arguments.extend(["--scope", scope]);
-        }
+        self.run(&issue_arguments(tenant, scopes))
+    }
+
+    /// Issues `tenant` an API credential with `scopes`, whether or not
+    /// another starts attempts already, returning the credential.
+    pub(crate) fn issue_another_credential(&self, tenant: &str, scopes: &[&str]) -> String {
+        let mut arguments = issue_arguments(tenant, scopes);
+        arguments.push("--even-if-another-starts-attempts");
         self.run(&arguments)
     }
 
@@ -725,6 +729,16 @@ impl Drop for KernelProcess {
             }
         }
     }
+}
+
+/// The arguments of the command that issues `tenant` an API credential with
+/// `scopes`.
+fn issue_arguments<'a>(tenant: &'a str, scopes: &[&'a str]) -> Vec<&'a str> {
+    let mut arguments = vec!["credential", "issue", "--tenant", tenant];
+    for scope in scopes {
+        arguments.extend(["--scope", scope]);
+    }
+    arguments
 }
 
 /// The kernel's binary run with `arguments`, in an environment holding no

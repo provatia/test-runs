@@ -558,6 +558,7 @@ fn reaches(identifier: Identifier, least: f64) -> Expression {
     Expression::Binary(
         BinaryOperator::Gte,
         Box::new([variable(identifier), number(least)]),
+        Location::NOWHERE,
     )
 }
 
@@ -609,7 +610,11 @@ fn out_of_100(points: Expression) -> Expression {
     })]);
     let hundredfold =
         Expression::Variadic(VariadicOperator::Product, vec![number(FULL_SCORE), points]);
-    let share = Expression::Binary(BinaryOperator::Divide, Box::new([hundredfold, most]));
+    let share = Expression::Binary(
+        BinaryOperator::Divide,
+        Box::new([hundredfold, most]),
+        Location::NOWHERE,
+    );
     let rounded = Expression::RoundTo(RoundTo {
         rounding_mode: RoundingMode::DecimalPlaces,
         figures: NumberOrVariable::Number(Lexical::new(2)),
@@ -656,11 +661,13 @@ pub(in crate::content) fn section(
                 with_replacement: None,
                 extensions: Vec::new(),
                 content: Vec::new(),
+                location: Location::NOWHERE,
             }),
             ordering: stated.shuffle.then(|| Ordering {
                 shuffle: Some(Lexical::new(true)),
                 extensions: Vec::new(),
                 content: Vec::new(),
+                location: Location::NOWHERE,
             }),
         },
         rubric_blocks: instructions(stated.instructions.as_deref()),

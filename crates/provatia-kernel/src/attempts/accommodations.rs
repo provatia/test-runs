@@ -19,8 +19,8 @@ use crate::api::problem::{ApiError, Code, Invalid};
 use crate::database::Transaction;
 use crate::id::AttemptId;
 
-/// The longest PNP document an attempt is started with, in bytes of UTF-8:
-/// 64 KiB, so that a page of 100 attempts holds at most 6.25 MiB of them.
+/// The longest PNP document an attempt is started with, in bytes of UTF-8.
+/// Chosen, not measured: each result of the attempt carries the document.
 pub(super) const MAX_PNP_DOCUMENT_BYTES: usize = 65_536;
 
 /// The JSON pointer of the member of a start that holds the PNP document.
@@ -156,7 +156,7 @@ pub(super) async fn load_pnp_document(
     attempt: AttemptId,
 ) -> Result<Option<String>, sqlx::Error> {
     sqlx::query_scalar("SELECT pnp_document FROM attempts WHERE attempt_id = $1")
-        .bind(attempt.uuid())
+        .bind(attempt)
         .fetch_one(&mut **transaction)
         .await
 }

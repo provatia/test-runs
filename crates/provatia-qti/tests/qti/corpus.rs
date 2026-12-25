@@ -35,16 +35,16 @@ fn violations(diagnostics: Vec<String>) -> Vec<String> {
 fn every_document_of_the_corpus_not_excluded_round_trips() {
     let excluded = corpus::exclusions();
     let corpus = corpus::documents();
-    let written: Vec<(&str, String)> = corpus
+    let read: Vec<(&str, &str)> = corpus
         .iter()
         .filter(|(path, ..)| !excluded.contains_key(path))
-        .map(|(path, text, kind)| (path.as_str(), kind.round_trip(path, text)))
+        .map(|(path, text, _)| (path.as_str(), text.as_str()))
         .collect();
     assert!(
-        written.len() > excluded.len(),
+        read.len() > excluded.len(),
         "the corpus holds QTI 3 documents"
     );
-    support::validate(&written);
+    corpus::round_trip(&read);
 }
 
 #[test]

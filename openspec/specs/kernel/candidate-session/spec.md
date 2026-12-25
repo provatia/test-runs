@@ -399,6 +399,10 @@ In a test part with individual submission, the kernel SHALL end the current atte
 - **WHEN** a candidate submits a choice item whose interaction has `min-choices="2"` with one choice selected, and the effective `validate-responses` is true
 - **THEN** the kernel refuses the submission and the item remains open with its response unchanged
 
+#### Scenario: Item submitted from a tab left behind
+- **WHEN** a candidate moves in one tab to another item of a nonlinear part, and submits the item they left, which allows a second attempt, from another tab, twice with the same identifier
+- **THEN** the kernel answers each time with the item's one submission and the item open for its next attempt, and the candidate stays where they moved
+
 #### Scenario: Adaptive item
 - **WHEN** a candidate submits an adaptive item whose response processing leaves it incomplete
 - **THEN** the item remains open for a further attempt at the item and its feedback is returned
@@ -536,7 +540,7 @@ When an item is submitted, the kernel SHALL return any test feedback with access
 - **THEN** the kernel returns that test feedback with the response to the submission
 
 ### Requirement: Kernel-enforced time
-The kernel SHALL measure every time limit by its own clock, which runs while the candidate is disconnected and stops only while the attempt is suspended or waits for a stage from a CAT engine, and SHALL report the time remaining in each active timed unit. A timed unit is the test, a test part, a section, or an item reference whose time limits `specs/qti/test-processing` "Maximum time limits" enforces; a client names one by its QTI identifier.
+The kernel SHALL measure every time limit by its own clock, which runs while the candidate is disconnected and stops only while the attempt is suspended, awaits a stage from a CAT engine, or awaits the opening of a test part, and SHALL report the time remaining in each active timed unit. The time until a scheduled test part closes SHALL run on while a stage is awaited. A timed unit is the test, a test part, a section, or an item reference whose time limits `specs/qti/test-processing` "Maximum time limits" enforces; a client names one by its QTI identifier.
 
 #### Scenario: Time while disconnected
 - **WHEN** a candidate with 20 minutes remaining in the test disconnects for 5 minutes and reconnects
@@ -549,6 +553,10 @@ The kernel SHALL measure every time limit by its own clock, which runs while the
 #### Scenario: Time left in each timed unit
 - **WHEN** a candidate is in a section that allows 10 minutes, of a test that allows 20, and retrieves the item, saves a response, and follows the attempt
 - **THEN** each answer reports the time left in the test and in the section, and none in the test part or the item, which have no maximum time
+
+#### Scenario: Test named as one of its items
+- **WHEN** a test that allows 30 minutes has the identifier of the item reference the candidate is at, and the candidate submits that item for the last time
+- **THEN** the time left in the test runs on
 
 ### Requirement: One clock for every instance
 The kernel's clock SHALL be that of its database, which every instance reads, so that an attempt has one time whichever instance answers.
@@ -585,6 +593,10 @@ The kernel SHALL refuse a response given after the maximum time of a timed unit 
 #### Scenario: Late submission allowed
 - **WHEN** a candidate submits a response 1 second after the section's maximum time elapsed, in a section whose time limits set `allow-late-submission` to true
 - **THEN** the kernel records the response
+
+#### Scenario: Response that waited past the limit
+- **WHEN** a candidate's save reaches the kernel while it still applies their move to the item, which allows 1 second, and the kernel comes to the save after that second
+- **THEN** the kernel refuses with 409 and the code `item_not_open`
 
 ### Requirement: Elapsed timed units are ended
 The kernel SHALL end a timed unit whose maximum time has elapsed, and complete the attempt when that timed unit is the test, whether or not the candidate is connected, and whatever became of the time limits of other attempts. A request that the attempt's state after an elapsed limit refuses SHALL leave that limit applied.
@@ -854,6 +866,10 @@ In a delivery with a `part_schedule`, the remaining times SHALL carry the test p
 #### Scenario: Time until the close
 - **WHEN** a candidate is in the part `math`, which closes at 02:25:00Z, at 02:15:00Z
 - **THEN** the remaining times carry `math` with 600 seconds
+
+#### Scenario: Time until the close while a stage is awaited
+- **WHEN** a candidate awaits a stage of an adaptive section of the part `math`, which closes at 02:25:00Z, from 02:15:00Z to 02:20:00Z
+- **THEN** the remaining times carry `math` with 600 seconds at first and with 300 at the end
 
 ### Requirement: Attempt started after a test part opened
 In a delivery with a `part_schedule`, an attempt started after a test part opened SHALL begin in the part whose times hold the start, or await the next part's opening, and every part that closed before the start SHALL be ended without a response, its items closed as `specs/qti/test-processing` "Session of an item never reached" states, with no time added; the reason for the attempt's first position SHALL name those parts.

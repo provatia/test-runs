@@ -3,7 +3,7 @@
 //! that breaks it, as a validator of XML Schema would find it, with the
 //! reading of QTI content in such a tree that interpretation INT-079 gives.
 
-use super::grammar::{self, Attributes, Content, Declaration, Namespaces, Particle, Process, Rest};
+use super::grammar::{self, Attributes, Content, Declaration, Particle, Process, Rest};
 use super::simple_type::{SimpleType, series};
 use super::{mathml, ssml};
 use crate::content::{self, HtmlInline, Kind, Recognized};
@@ -24,6 +24,7 @@ pub(super) fn element(
 ) {
     attributes(reporter, element, declaration);
     match declaration.content {
+        Content::Empty => read::empty_content(reporter, element),
         Content::Elements(model) => children(reporter, element, model, false),
         Content::Mixed(model) => children(reporter, element, model, true),
         Content::Text(value) => {
@@ -289,7 +290,6 @@ fn admits(particle: &'static Particle, namespace: Option<&str>, child: &Name) ->
 /// What the particles of `admitted` admit, completing "expected ...".
 fn expected(admitted: &[(&Particle, Rest)]) -> String {
     let mut names = Vec::new();
-    let mut wildcards = Vec::new();
     for (particle, _) in admitted {
         match particle {
             Particle::Element(name) => names.push(*name),
@@ -300,18 +300,12 @@ fn expected(admitted: &[(&Particle, Rest)]) -> String {
                     .filter(|(_, (member, _))| member == group)
                     .map(|(name, _)| name),
             ),
-            Particle::Any(Namespaces::Any) => wildcards.push("any element".to_owned()),
-            Particle::Any(Namespaces::Other(_)) => {
-                wildcards.push("an element of another namespace".to_owned());
-            }
+            Particle::Any(_) => names.push("any element"),
             _ => {}
         }
     }
-    let mut parts = if names.len() > MAX_NAMED_EXPECTED {
-        vec![format!("one of {} elements", names.len())]
-    } else {
-        names.into_iter().map(str::to_owned).collect()
-    };
-    parts.extend(wildcards);
-    series(&parts)
+    if names.len() > MAX_NAMED_EXPECTED {
+        return format!("one of {} elements", names.len());
+    }
+    series(&names)
 }

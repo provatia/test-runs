@@ -32,7 +32,7 @@ The library SHALL reject the creation of a session of a test that presents no it
 - **THEN** the library rejects it, reporting that the test presents no item, and no session exists
 
 ### Requirement: Selection and ordering
-The library SHALL apply the selection and ordering rules of each non-adaptive section when a test session is created, deriving every random choice from the supplied seed and honouring `required`, `fixed`, `with-replacement`, `visible`, and `keep-together`.
+The library SHALL apply the selection and ordering rules of each non-adaptive section when a test session is created, deriving every random choice from the supplied seed and honouring `required`, `fixed`, `with-replacement`, `visible`, and `keep-together`. It SHALL refuse a test with a rule of a vendor's algorithm (`specs/qti/content-inspection` "Vendor-defined extensions are identified"), and name the section.
 
 #### Scenario: Four of ten selected
 - **WHEN** a section with ten item references declares selection of four, with one reference marked `required`
@@ -45,6 +45,10 @@ The library SHALL apply the selection and ordering rules of each non-adaptive se
 #### Scenario: Invisible section shuffled with its parent
 - **WHEN** a shuffled section contains a section with `visible="false"` and `keep-together="false"`
 - **THEN** the inner section's items are mixed with the outer section's items
+
+#### Scenario: Ordering by a vendor's algorithm
+- **WHEN** the content of a test is built whose section `S2` declares a `qti-ordering` that holds an element of a vendor's namespace
+- **THEN** the library refuses the test, naming `S2` and `qti-ordering`
 
 #### Scenario: Same seed, same assembly
 - **WHEN** two sessions of the same test are created with the same seed

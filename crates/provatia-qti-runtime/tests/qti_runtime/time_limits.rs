@@ -824,7 +824,7 @@ fn a_part_that_a_late_section_ends_ends_once() {
 
 #[test]
 fn an_attempt_the_candidate_ends_late_through_its_interaction_ends_the_test() {
-    let content = test_with("end-attempt/in-a-test", |test| {
+    let content = test_with("end-attempt/hint-in-a-test", |test| {
         test.replace(
             "<qti-test-part",
             r#"<qti-time-limits max-time="60" allow-late-submission="true"/><qti-test-part"#,

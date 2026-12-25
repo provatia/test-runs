@@ -1,71 +1,37 @@
 //! A file of a package, and how its bytes are held.
 
 use std::io::{self, Cursor, Read};
+use std::iter;
 
 use bytes::Bytes;
+use flate2::bufread::DeflateDecoder;
+use zip::CompressionMethod;
 use zip::read::ZipFile;
-use zip::{CompressionMethod, ZipArchive};
 
-/// A file of a package. One that compressing made smaller stays compressed
-/// in memory, as the package's archive holds it, and is expanded each time
-/// its bytes are asked for, so that a package takes the memory of its
-/// archive and not of every file it expands to.
+/// A file of a package, held as the package's archive holds it: one that is
+/// compressed there is expanded each time its bytes are asked for, so that a
+/// package takes the memory of its archive and not of every file it expands
+/// to.
 #[derive(Debug, Clone)]
-pub struct PackagedFile(Held);
-
-/// How the bytes of a [`PackagedFile`] are held.
-#[derive(Debug, Clone)]
-enum Held {
-    /// As they are, or as a slice of the archive that stores them so.
-    Expanded(Bytes),
-    /// As the entry at `index` of `archive`, which expands to `size` bytes.
-    /// A clone of an archive shares its bytes and the list of its entries.
-    Compressed {
-        archive: ZipArchive<Cursor<Bytes>>,
-        index: usize,
-        size: u64,
-    },
+pub struct PackagedFile {
+    /// The bytes of the file, or what DEFLATE made of them.
+    held: Bytes,
+    /// The number of the file's bytes, if `held` is what DEFLATE made.
+    expands_to: Option<u64>,
 }
 
 impl PackagedFile {
     /// The bytes of the file, those of a compressed one expanded anew at
     /// each call.
-    ///
-    /// # Panics
-    ///
-    /// Never: reading the package expanded the entry, whose bytes have not
-    /// changed since.
     #[must_use]
     pub fn bytes(&self) -> Bytes {
-        match &self.0 {
-            Held::Expanded(bytes) => bytes.clone(),
-            Held::Compressed {
-                archive,
-                index,
-                size,
-            } => {
-                let mut expanded = Vec::with_capacity(usize::try_from(*size).unwrap_or_default());
-                archive
-                    .clone()
-                    .by_index(*index)
-                    .map_err(io::Error::from)
-                    .and_then(|mut entry| entry.read_to_end(&mut expanded))
-                    .expect("an entry that was read once is read again");
-                Bytes::from(expanded)
-            }
-        }
+        self.head(usize::try_from(self.size()).unwrap_or(usize::MAX))
     }
 
     /// The first `length` bytes of the file, or all it has.
     #[must_use]
     pub fn head(&self, length: usize) -> Bytes {
-        let mut head = Bytes::new();
-        // The error of the first chunk ends the reading.
-        let _ = self.read_chunks(length, |chunk| {
-            head = chunk;
-            Err(io::ErrorKind::Interrupted.into())
-        });
-        head
+        self.chunks(length).next().unwrap_or_default()
     }
 
     /// Gives `each` the bytes of the file in order, `length` at a time, which
@@ -78,91 +44,90 @@ impl PackagedFile {
     pub fn read_chunks(
         &self,
         length: usize,
-        mut each: impl FnMut(Bytes) -> io::Result<()>,
+        each: impl FnMut(Bytes) -> io::Result<()>,
     ) -> io::Result<()> {
-        match &self.0 {
-            Held::Expanded(bytes) => {
-                let mut rest = bytes.clone();
-                while !rest.is_empty() {
-                    each(rest.split_to(length.min(rest.len())))?;
-                }
-                Ok(())
-            }
-            Held::Compressed { archive, index, .. } => {
-                let mut archive = archive.clone();
-                let mut entry = archive.by_index(*index).map_err(io::Error::from)?;
-                let limit = u64::try_from(length).unwrap_or(u64::MAX);
-                loop {
-                    let mut chunk = Vec::with_capacity(length);
-                    entry.by_ref().take(limit).read_to_end(&mut chunk)?;
-                    if chunk.is_empty() {
-                        return Ok(());
-                    }
-                    each(Bytes::from(chunk))?;
-                }
-            }
-        }
+        self.chunks(length).try_for_each(each)
+    }
+
+    /// The bytes of the file in order, `length` at a time, expanded as they
+    /// are asked for.
+    pub(super) fn chunks(&self, length: usize) -> impl Iterator<Item = Bytes> {
+        let mut rest = self.held.clone();
+        let mut expanding = self.expands_to.map(|size| {
+            let most = usize::try_from(size).map_or(length, |size| length.min(size));
+            (DeflateDecoder::new(self.held.as_ref()), most)
+        });
+        iter::from_fn(move || {
+            let chunk = if let Some((decoder, most)) = &mut expanding {
+                let mut chunk = Vec::with_capacity(*most);
+                decoder
+                    .take(u64::try_from(*most).unwrap_or(u64::MAX))
+                    .read_to_end(&mut chunk)
+                    .expect("a file that was expanded once expands again");
+                Bytes::from(chunk)
+            } else {
+                rest.split_to(length.min(rest.len()))
+            };
+            (!chunk.is_empty()).then_some(chunk)
+        })
     }
 
     /// The length of the file's bytes, of which none is expanded.
     #[must_use]
     pub fn size(&self) -> u64 {
-        match &self.0 {
-            // A length beyond `u64` cannot be held in memory.
-            Held::Expanded(bytes) => u64::try_from(bytes.len()).unwrap_or(u64::MAX),
-            Held::Compressed { size, .. } => *size,
-        }
+        // A length beyond `u64` cannot be held in memory.
+        self.expands_to
+            .unwrap_or_else(|| u64::try_from(self.held.len()).unwrap_or(u64::MAX))
     }
 }
 
 impl From<Bytes> for PackagedFile {
     fn from(bytes: Bytes) -> Self {
-        Self(Held::Expanded(bytes))
+        Self {
+            held: bytes,
+            expands_to: None,
+        }
     }
 }
 
-/// The file that `entry` holds, the entry at `index` of `archive`, whose
-/// bytes are `bytes`, or `None` when it expands beyond `limit` bytes. The
-/// entry is expanded once, and what it expands to is dropped, to learn its
-/// size and to check it against its CRC-32. One that its compressed form is
-/// no smaller than is held expanded, so that what its bytes cost each time
-/// they are asked for never passes their number.
+/// The file that `entry` of `archive` holds, or `None` when it expands beyond
+/// `limit` bytes. The entry is expanded once, and what it expands to is
+/// dropped, to learn its size and to check it against its CRC-32, and counted
+/// in `expanded`, whether it can be read or not.
 pub(super) fn read(
-    (archive, bytes): (&ZipArchive<Cursor<Bytes>>, &Bytes),
-    index: usize,
+    archive: &Bytes,
     entry: &mut ZipFile<'_, Cursor<Bytes>>,
     limit: u64,
+    expanded: &mut u64,
 ) -> io::Result<Option<PackagedFile>> {
     // One byte past the limit shows that the entry exceeds it without
     // expanding any further.
-    let size = io::copy(
-        &mut entry.by_ref().take(limit.saturating_add(1)),
-        &mut io::sink(),
-    )?;
+    let most = limit.saturating_add(1);
+    let mut within = entry.by_ref().take(most);
+    let read = io::copy(&mut within, &mut io::sink());
+    *expanded = expanded.saturating_add(most - within.limit());
+    let size = read?;
     if size > limit {
         return Ok(None);
     }
-    let stored_at = entry
-        .data_start()
-        .filter(|_| entry.compression() == CompressionMethod::Stored);
-    let Some(start) = stored_at else {
-        let file = PackagedFile(Held::Compressed {
-            archive: archive.clone(),
-            index,
-            size,
-        });
-        return Ok(Some(if entry.compressed_size() >= size {
-            PackagedFile::from(file.bytes())
-        } else {
-            file
-        }));
-    };
-    // An offset or size beyond `usize` lies outside the archive in memory,
-    // the error returned below.
-    usize::try_from(start)
+    let start = entry.data_start().unwrap_or(u64::MAX);
+    let end = start.saturating_add(entry.compressed_size());
+    let held = usize::try_from(start)
         .ok()
-        .zip(usize::try_from(size).ok())
-        .and_then(|(start, size)| bytes.get(start..start.checked_add(size)?))
-        .map(|data| Some(PackagedFile::from(bytes.slice_ref(data))))
-        .ok_or_else(|| io::Error::other("the entry's data lies outside the archive"))
+        .zip(usize::try_from(end).ok())
+        .and_then(|(start, end)| archive.get(start..end))
+        .map(|data| archive.slice_ref(data))
+        .ok_or_else(|| io::Error::other("the entry's data lies outside the archive"))?;
+    let file = PackagedFile {
+        held,
+        expands_to: match entry.compression() {
+            CompressionMethod::Stored => None,
+            CompressionMethod::Deflated => Some(size),
+            _ => return Err(io::ErrorKind::Unsupported.into()),
+        },
+    };
+    // Each inclusion of a file expands it again and counts the bytes it
+    // expands to, so reading its compressed form may not cost many times more.
+    let costly = entry.compressed_size() > size.saturating_mul(2);
+    Ok(Some(if costly { file.bytes().into() } else { file }))
 }

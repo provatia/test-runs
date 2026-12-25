@@ -3,15 +3,6 @@
   "features": ["I-17", "I-9a"],
   "sources": [
     {
-      "document": "QTI 3 Conformance Certification Guide",
-      "section": "A.3 QTI 3.0 Items, I-17 Composite Items",
-      "quote": "Support for multiple interactions within a single item."
-    },
-    {
-      "document": "QTI 3 Conformance Certification Guide",
-      "section": "A.3 QTI 3.0 Items, I-9a Response Processing: Full"
-    },
-    {
       "document": "QTI 3 Best Practices and Implementation Guide",
       "section": "3.3 Composite Items",
       "quote": "Composite items are items that contain more than one interaction."
@@ -23,54 +14,25 @@
     }
   ],
   "scenarios": ["qti/item-processing#Composite item"],
-  "subject": {
-    "item": "item.xml"
-  },
-  "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1
-  },
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
   "steps": [
-    {
-      "at": "2026-01-05T09:00:05Z",
-      "input": {
-        "type": "begin"
-      }
-    },
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
     {
       "at": "2026-01-05T09:00:10Z",
       "input": {
         "type": "respond",
         "responses": {
-          "PLANET": {
-            "base": {
-              "identifier": "Jupiter"
-            }
-          },
-          "MOONS": {
-            "base": {
-              "integer": 4
-            }
-          }
+          "PLANET": { "base": { "identifier": "Jupiter" } },
+          "MOONS": { "base": { "integer": 4 } }
         }
       }
     },
     {
       "at": "2026-01-05T09:00:15Z",
-      "input": {
-        "type": "submit"
-      },
+      "input": { "type": "submit" },
       "expect": {
-        "item": {
-          "state": "closed",
-          "variables": {
-            "SCORE": {
-              "base": {
-                "float": 3
-              }
-            }
-          }
-        }
+        "item": { "variables": { "SCORE": { "base": { "float": 3 } } } }
       }
     }
   ]

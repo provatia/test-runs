@@ -1,0 +1,60 @@
+{
+  "title": "Of a response condition the first branch whose expression is true runs and no later one, and one that is NULL is passed over as a false one is; the rules of a fragment run where it stands; and qti-exit-response, inside a branch too, ends processing",
+  "features": ["I-9a"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.29 Member Expression",
+      "quote": "The result is a single boolean with a value of true if the value given by the first sub-expression is in the container defined by the second sub-expression."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.114.1 \"qti-response-if\" Attribute Description",
+      "quote": "If the expression is true then the sub-rules are processed, otherwise they are skipped (including if the expression is NULL)"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.114.2 \"qti-response-else-if\" Attribute Description",
+      "quote": "If the expression is true then the sub-rules are processed, otherwise they are skipped (including if the expression is NULL)"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.118 ResponseProcessingFragment Class Description",
+      "quote": "A responseProcessingFragment is a simple group of responseRules which are grouped together in order to allow them to be managed as a separate resource."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "6.39.5 \"qti-exit-response\" Attribute Description",
+      "quote": "The exit response rule terminates response processing immediately (for this invocation)."
+    }
+  ],
+  "scenarios": ["qti/item-processing#Conditional scoring"],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "base": { "string": "The red planet" } } }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": { "type": "submit" },
+      "expect": {
+        "item": {
+          "variables": {
+            "SCORE": { "base": { "float": 1 } },
+            "AFTER_NULLS": { "base": { "identifier": "Third" } },
+            "OTHERWISE": { "base": { "identifier": "Last" } },
+            "FRAGMENT": { "base": { "integer": 1 } },
+            "AFTER_FRAGMENT": { "base": { "integer": 2 } },
+            "AFTER_EXIT": { "base": null }
+          }
+        }
+      }
+    }
+  ]
+}

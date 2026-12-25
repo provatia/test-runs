@@ -22,7 +22,7 @@ getrandom.workspace = true
 hmac.workspace = true
 object_store.workspace = true
 opentelemetry = { workspace = true, features = ["metrics"] }
-provatia-api.workspace = true
+provatia-api = { workspace = true, features = ["sqlx"] }
 provatia-qti.workspace = true
 provatia-qti-package.workspace = true
 provatia-qti-runtime.workspace = true

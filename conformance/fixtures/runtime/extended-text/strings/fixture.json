@@ -1,0 +1,69 @@
+{
+  "title": "An extended text interaction bound to a container takes up to max-strings strings and records none that is empty",
+  "features": ["Q-5", "I-9b"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.48.6 \"max-strings\" Characteristic Description",
+      "quote": "A Delivery Engine must use the value of this attribute to control the maximum number of separate strings accepted from the candidate."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.2.2 Item Variables",
+      "quote": "Empty containers and empty strings are always treated as NULL values."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.1.5 Map Response Exprssion",
+      "quote": "If the response variable has multiple or ordered cardinality then the value returned is the sum of the mapped target values."
+    }
+  ],
+  "interpretations": ["INT-128"],
+  "scenarios": ["qti/item-processing#Field left blank"],
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
+  "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": { "list": { "string": ["Pluto", "Ceres", "Eris"] } }
+        }
+      },
+      "expect": { "rejected": true }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "respond",
+        "responses": { "RESPONSE": { "list": { "string": ["", ""] } } }
+      },
+      "expect": { "item": { "variables": { "RESPONSE": { "list": null } } } }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": { "list": { "string": ["Pluto", "", "Ceres"] } }
+        }
+      },
+      "expect": {
+        "item": {
+          "variables": {
+            "RESPONSE": { "list": { "string": ["Pluto", "Ceres"] } }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": { "type": "submit" },
+      "expect": {
+        "item": { "variables": { "SCORE": { "base": { "float": 2 } } } }
+      }
+    }
+  ]
+}

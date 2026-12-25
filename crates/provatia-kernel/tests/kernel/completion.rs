@@ -300,19 +300,13 @@ async fn an_end_waits_for_no_item_whose_section_ended_before_its_answer() {
 /// kernel/candidate-session#Last item of a part whose end waits
 #[tokio::test]
 async fn a_move_that_ends_a_linear_test_waits_for_the_answer_to_its_last_item() {
-    let mut files = planets(false, None);
-    for (name, bytes) in &mut files {
-        if name == "test.xml" {
-            *bytes = String::from_utf8_lossy(bytes)
-                .replace(
-                    r#"navigation-mode="nonlinear""#,
-                    r#"navigation-mode="linear""#,
-                )
-                .into_bytes();
-        }
-    }
+    let linear = provatia_service_testing::content::edited(
+        "test.xml",
+        r#"navigation-mode="nonlinear""#,
+        r#"navigation-mode="linear""#,
+    );
     let attempt = CandidateAttempt::start_of_package_delivered_with(
-        &files,
+        &linear,
         &json!({ "end_waits_for_answers": true }),
     )
     .await;

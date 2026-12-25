@@ -14,6 +14,12 @@ export const LEARNING_PLATFORM_URL_VARIABLE = "PROVATIA_TEST_PLATFORM_URL";
 export const RESOURCE_LINK = "link-1";
 
 /**
+ * The resource link bound to a delivery of the planets test that shows a
+ * completed attempt's answers.
+ */
+export const REVIEWED_RESOURCE_LINK = "link-reviewed";
+
+/**
  * The resource link bound to a delivery of the player guide's portable
  * custom interaction, `content/moons/`.
  */

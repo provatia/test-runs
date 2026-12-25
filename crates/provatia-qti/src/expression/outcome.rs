@@ -2,7 +2,7 @@
 //! sessions of a test (QTI 3.0.1 information model, section 2.11.2).
 
 use crate::diagnostics::Location;
-use crate::element::read::{Attributes, Children, Read, Reporter};
+use crate::element::read::{self, Attributes, Read, Reporter};
 use crate::element::write::{Writer, WrittenAttributes};
 use crate::element::{AttributeGroup, ElementType, attribute_group, element};
 use crate::simple_types::{Identifier, Identifiers};
@@ -35,7 +35,7 @@ impl ElementType for ItemSubset {
         let mut attributes = Attributes::new(element);
         let subset = AttributeGroup::read(reporter, &mut attributes);
         attributes.finish(reporter);
-        Children::new(reporter, element).finish(reporter);
+        read::empty_content(reporter, element);
         subset
     }
 

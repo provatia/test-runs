@@ -62,7 +62,7 @@ fn determinism_items() -> Vec<(ItemContent, Vec<VariableValue>)> {
             identifiers(&["ChoiceA", "ChoiceB", "ChoiceC", "ChoiceD", "Pluto"]),
         ),
         (
-            support::item("response-processing/conditional-scoring"),
+            support::item("response-processing/rules"),
             strings(&["Mars", "The red planet", "Venus"]),
         ),
         (

@@ -3,6 +3,7 @@
 
 use std::collections::{BTreeMap, HashSet};
 use std::fmt::{self, Display, Formatter};
+use std::hash::Hash;
 use std::vec::IntoIter;
 
 use crate::content::BodyPart;
@@ -77,8 +78,9 @@ pub struct PartStructure {
     pub submission_mode: SubmissionMode,
     /// Its own time limits.
     pub time_limits: TimeLimitsDescription,
-    /// Its sections, inline or by a reference whose section document was
-    /// given, in document order, each section a section holds after it.
+    /// Its sections, inline or by the first reference to a section document
+    /// that was given, in document order, each section a section holds
+    /// after it.
     pub sections: Vec<SectionStructure>,
 }
 
@@ -149,7 +151,7 @@ pub struct SectionsDescription {
 /// An interaction that a document uses, by what tells it from another. It is
 /// written as the name of its element, followed for a portable custom
 /// interaction by a colon and its type.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct UsedInteraction {
     /// Its kind.
     pub kind: InteractionKind,
@@ -250,25 +252,19 @@ impl AssessmentItem {
     /// What the item declares and uses.
     #[must_use]
     pub fn describe(&self) -> Description {
-        let mut interactions = Vec::new();
+        let mut interactions = Listed::default();
         if let Some(body) = &self.item_body {
-            body.visit(|part| {
-                if let Some(used) = UsedInteraction::of(part)
-                    && !interactions.contains(&used)
-                {
-                    interactions.push(used);
-                }
-            });
+            body.visit(|part| interactions.add(UsedInteraction::of(part)));
         }
-        let mut context_variables = ContextVariables::default();
+        let mut context_variables = Listed::default();
         context_variables.add(self.context_declarations.iter().map(variable));
         Description {
             kind: DocumentKind::Item(self.questions()),
             identifier: self.identifier.clone(),
             title: self.title.clone(),
             outcomes: outcomes(&self.outcome_declarations),
-            interactions,
-            context_variables: context_variables.listed,
+            interactions: interactions.things,
+            context_variables: context_variables.things,
         }
     }
 }
@@ -308,8 +304,8 @@ impl AssessmentSection {
             identifier: self.identifier.clone(),
             title: self.title.clone(),
             outcomes: Vec::new(),
-            interactions: walk.interactions,
-            context_variables: walk.context_variables.listed,
+            interactions: walk.interactions.things,
+            context_variables: walk.context_variables.things,
         }
     }
 }
@@ -404,8 +400,8 @@ impl AssessmentTest {
                         TestPartSection::Section(section) => walk.section(None, section),
                         TestPartSection::SectionRef(section_ref) => walk
                             .section_ref(None, &section_ref.href)
-                            .map_or_else(Vec::new, |(name, section, again)| {
-                                walk.referenced(name, section, again)
+                            .map_or_else(Vec::new, |(name, section)| {
+                                walk.section(Some(name), section)
                             }),
                     })
                     .collect(),
@@ -420,8 +416,8 @@ impl AssessmentTest {
             identifier: self.identifier.clone(),
             title: self.title.clone(),
             outcomes: outcomes(&self.outcome_declarations),
-            interactions: walk.interactions,
-            context_variables: walk.context_variables.listed,
+            interactions: walk.interactions.things,
+            context_variables: walk.context_variables.things,
         }
     }
 }
@@ -435,20 +431,27 @@ fn variable(declaration: &ContextDeclaration) -> ContextVariable {
     }
 }
 
-/// The context variables of a description, each listed once.
-#[derive(Default)]
-struct ContextVariables {
-    listed: Vec<ContextVariable>,
-    seen: HashSet<ContextVariable>,
+/// What a description lists, each thing once, in the order first met.
+struct Listed<T> {
+    things: Vec<T>,
+    met: HashSet<T>,
 }
 
-impl ContextVariables {
-    /// Lists each of `variables` that is not listed with the same
-    /// cardinality and base type, in order.
-    fn add(&mut self, variables: impl IntoIterator<Item = ContextVariable>) {
-        for variable in variables {
-            if self.seen.insert(variable.clone()) {
-                self.listed.push(variable);
+impl<T> Default for Listed<T> {
+    fn default() -> Self {
+        Self {
+            things: Vec::new(),
+            met: HashSet::new(),
+        }
+    }
+}
+
+impl<T: Clone + Eq + Hash> Listed<T> {
+    /// Lists each of `things` that is not listed.
+    fn add(&mut self, things: impl IntoIterator<Item = T>) {
+        for thing in things {
+            if self.met.insert(thing.clone()) {
+                self.things.push(thing);
             }
         }
     }
@@ -473,8 +476,8 @@ struct SectionWalk<'s, I, S> {
     /// once, so a section document that refers to itself ends the walk of
     /// that reference.
     met_sections: HashSet<&'s str>,
-    interactions: Vec<UsedInteraction>,
-    context_variables: ContextVariables,
+    interactions: Listed<UsedInteraction>,
+    context_variables: Listed<ContextVariable>,
     described: SectionsDescription,
 }
 
@@ -518,8 +521,8 @@ where
             met_items: HashSet::new(),
             met_section_refs: HashSet::new(),
             met_sections: HashSet::new(),
-            interactions: Vec::new(),
-            context_variables: ContextVariables::default(),
+            interactions: Listed::default(),
+            context_variables: Listed::default(),
             described: SectionsDescription {
                 adaptive_sections: Vec::new(),
                 unresolved_items: Vec::new(),
@@ -563,38 +566,15 @@ where
                     open.push((document, members));
                 }
                 Some(Member::SectionRef(section_ref)) => {
-                    match self.section_ref(document, &section_ref.href) {
-                        Some((name, section, false)) => {
-                            let members = self.enter(section, depth, &mut structure);
-                            open.push((Some(name), members));
-                        }
-                        Some((_, section, true)) => structure.push(structure_of(
-                            section,
-                            &section.members_with_fallbacks(),
-                            depth,
-                        )),
-                        None => {}
+                    let named = self.section_ref(document, &section_ref.href);
+                    if let Some((name, section)) = named {
+                        let members = self.enter(section, depth, &mut structure);
+                        open.push((Some(name), members));
                     }
                 }
             }
         }
         structure
-    }
-
-    /// The structure of the section document `section`, named `name`, which
-    /// a reference of a test part names: described whole unless a
-    /// reference met it `again`, and then without the sections it holds.
-    fn referenced(
-        &mut self,
-        name: &'s str,
-        section: &'s AssessmentSection,
-        again: bool,
-    ) -> Vec<SectionStructure> {
-        if again {
-            vec![structure_of(section, &section.members_with_fallbacks(), 0)]
-        } else {
-            self.section(Some(name), section)
-        }
     }
 
     /// The members of `section`, whose CAT engine is described where it has
@@ -621,8 +601,8 @@ where
     /// its questions where it does not stand for one.
     fn item_ref(&mut self, document: Option<&'s str>, item_ref: &AssessmentItemRef) {
         let href = item_ref.href.as_str();
-        if let Some(DocumentKind::Item(questions)) =
-            (self.items)(document, href).map(|item| &item.kind)
+        let item = (self.items)(document, href);
+        if let Some(DocumentKind::Item(questions)) = item.map(|item| &item.kind)
             && *questions != 1
         {
             self.described
@@ -632,13 +612,9 @@ where
         if !self.met_items.insert((document, href.to_owned())) {
             return;
         }
-        match (self.items)(document, href) {
+        match item {
             Some(item) => {
-                for used in &item.interactions {
-                    if !self.interactions.contains(used) {
-                        self.interactions.push(used.clone());
-                    }
-                }
+                self.interactions.add(item.interactions.iter().cloned());
                 self.context_variables
                     .add(item.context_variables.iter().cloned());
             }
@@ -647,18 +623,20 @@ where
     }
 
     /// The section document that the reference `href` of `document` names,
-    /// with its name and whether it was met before, through this reference
-    /// or another; one not given is reported once for each reference.
+    /// with its name, unless a reference to it was met; one not given is
+    /// reported once for each document that refers to it.
     fn section_ref(
         &mut self,
         document: Option<&'s str>,
         href: &str,
-    ) -> Option<(&'s str, &'s AssessmentSection, bool)> {
-        let first = self.met_section_refs.insert((document, href.to_owned()));
+    ) -> Option<(&'s str, &'s AssessmentSection)> {
+        if !self.met_section_refs.insert((document, href.to_owned())) {
+            return None;
+        }
         let named = (self.sections)(document, href);
-        if named.is_none() && first {
+        if named.is_none() {
             self.described.unresolved_sections.push(href.to_owned());
         }
-        named.map(|(name, section)| (name, section, !self.met_sections.insert(name)))
+        named.filter(|(name, _)| self.met_sections.insert(name))
     }
 }

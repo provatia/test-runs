@@ -3,7 +3,7 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::catalog::Catalog;
-use crate::content::{BodyPart, ModalFeedback, Walk};
+use crate::content::{BodyPart, BodyPartMut, ModalFeedback, Walk};
 use crate::extension::ExtensionElement;
 use crate::item::AssessmentItem;
 use crate::simple_types::{self, Identifier, View};
@@ -11,9 +11,10 @@ use crate::xml::QTI;
 
 /// The QTI elements besides rubric blocks that no candidate view holds,
 /// where an element kept as written holds them: nothing says when such
-/// feedback is shown.
-const WITHHELD_FROM_CANDIDATES: [&str; 14] = [
+/// feedback is shown, or to whom the cards of such a catalog.
+const WITHHELD_FROM_CANDIDATES: [&str; 15] = [
     "qti-area-mapping",
+    "qti-catalog-info",
     "qti-context-declaration",
     "qti-correct-response",
     "qti-feedback-block",
@@ -39,9 +40,9 @@ impl AssessmentItem {
     /// and modal feedback. Its content still names the variables it shows
     /// or binds, whose declarations it omits, so a candidate view with such
     /// content does not read back as an item, and neither does one with a
-    /// gap match or hottext interaction that held nothing but feedback. The
-    /// catalogs that only what is omitted refers to are omitted with it, as
-    /// [`AssessmentItem::retain`] removes them.
+    /// gap match or hottext interaction that held nothing but feedback. Of
+    /// the item's catalogs it holds those that [`AssessmentItem::retain`]
+    /// keeps.
     #[must_use]
     pub fn view(&self, view: View) -> AssessmentItem {
         self.seen(view, view != View::Candidate)
@@ -81,14 +82,14 @@ impl AssessmentItem {
         item
     }
 
-    /// Removes each modal feedback that `keep_modal` refuses, each part of
-    /// the body, of the modal feedback left, of the vendor's elements of the
-    /// companion materials, and of the cards of the item's own catalogs that
-    /// `keep` refuses, as
-    /// [`ItemBody::retain`](crate::ItemBody::retain) does, and each of those
-    /// catalogs that something referred to and that what is left does not,
-    /// itself or through the cards of a catalog it refers to, since its
-    /// cards give the content removed in another form.
+    /// Removes each modal feedback that `keep_modal` refuses, then each part
+    /// of the item's content that `keep` refuses, as
+    /// [`ItemBody::retain`](crate::ItemBody::retain) does: of its body, its
+    /// modal feedback, the vendor's elements of its companion materials, and
+    /// the cards of its catalogs. Of the catalogs, wherever they stand, those
+    /// are left that what is left refers to, itself or through a card of
+    /// another catalog left: the cards of the others give what is removed in
+    /// another form.
     ///
     /// ```
     /// use provatia_qti::AssessmentItem;
@@ -117,89 +118,70 @@ impl AssessmentItem {
         mut keep: impl FnMut(BodyPart<'_>) -> bool,
         keep_modal: impl FnMut(&ModalFeedback) -> bool,
     ) {
-        let has_catalogs = self.catalog_info.is_some();
-        let mut referred = HashSet::new();
-        if has_catalogs {
-            referred.extend(self.catalogs_shown_with_content());
-            referred.extend(catalogs_named_in(&self.catalog_info));
-        }
         self.modal_feedbacks.retain(keep_modal);
-        self.modal_feedbacks.prune(&mut keep);
-        if let Some(body) = &mut self.item_body {
-            body.content.prune(&mut keep);
-        }
-        if let Some(materials) = &mut self.companion_materials_info {
-            materials.extensions.prune(&mut keep);
-        }
-        if has_catalogs {
-            self.catalog_info.prune(&mut keep);
-            self.remove_catalogs_out_of_reach(&referred);
-        }
+        self.prune(&mut keep);
+        self.remove_catalogs_out_of_reach();
     }
 
-    /// Removes each of the item's own catalogs that `referred` names and
-    /// that neither the item's content nor a catalog left refers to.
-    fn remove_catalogs_out_of_reach(&mut self, referred: &HashSet<Identifier>) {
-        let mut reached = self.catalogs_shown_with_content();
-        let Some(info) = &mut self.catalog_info else {
-            return;
-        };
-        let by_id: HashMap<&Identifier, &Catalog> = info
-            .catalogs
-            .iter()
-            .map(|catalog| (&catalog.id, catalog))
-            .collect();
-        reached.extend(
-            by_id
-                .keys()
-                .filter(|id| !referred.contains(**id))
-                .map(|id| (*id).clone()),
-        );
+    /// Removes each catalog, wherever it stands, that neither content outside
+    /// the catalogs refers to nor a card of a catalog left.
+    fn remove_catalogs_out_of_reach(&mut self) {
+        let mut found = Found::default();
+        found.within(self);
+        let on_body = self.item_body.as_ref();
+        found
+            .named
+            .extend(on_body.and_then(|body| body.data_catalog_idref.clone()));
         let mut left = HashSet::new();
-        while let Some(id) = reached.pop() {
-            if let Some(catalog) = by_id.get(&id)
+        while let Some(id) = found.named.pop() {
+            if let Some(catalog) = found.catalogs.get(&id).copied()
                 && left.insert(id)
             {
-                reached.extend(catalogs_named_in(*catalog));
+                found.within(catalog);
             }
         }
-        info.catalogs.retain(|catalog| left.contains(&catalog.id));
-        if info.catalogs.is_empty() {
-            self.catalog_info = None;
-        }
-    }
-
-    /// The identifiers by which the item's body and modal feedback refer to
-    /// catalogs.
-    fn catalogs_shown_with_content(&self) -> Vec<Identifier> {
-        let mut named = catalogs_named_in(&self.modal_feedbacks);
-        if let Some(body) = &self.item_body {
-            named.extend(catalogs_named_in(&body.content));
-            named.extend(body.data_catalog_idref.clone());
-        }
-        named
+        self.walk_mut(&mut |part| {
+            if let BodyPartMut::CatalogInfo(info) = part {
+                info.catalogs.retain(|catalog| left.contains(&catalog.id));
+            }
+        });
+        self.prune(
+            &mut |part| !matches!(part, BodyPart::CatalogInfo(info) if info.catalogs.is_empty()),
+        );
     }
 }
 
-/// The identifiers by which `content` refers to catalogs, those in MathML,
-/// SSML, and other elements kept as written included.
-fn catalogs_named_in(content: &impl Walk) -> Vec<Identifier> {
-    let mut named = Vec::new();
-    content.walk(&mut |part| match part {
-        BodyPart::ExtensionElement(element) => named.extend(catalog_named_by(element)),
-        BodyPart::Math(tree) | BodyPart::Ssml(tree) => {
-            tree.walk(&mut |part| {
-                if let BodyPart::ExtensionElement(element) = part {
-                    named.extend(catalog_named_by(element));
-                }
-            });
+/// The catalogs of an item, and the references to them met so far.
+#[derive(Default)]
+struct Found<'a> {
+    catalogs: HashMap<&'a Identifier, &'a Catalog>,
+    named: Vec<Identifier>,
+}
+
+impl<'a> Found<'a> {
+    /// Adds the catalogs inside `node`, and the references of `node` and of
+    /// what it holds beside them, those in MathML, SSML, and other elements
+    /// kept as written included.
+    fn within(&mut self, node: &'a dyn Walk) {
+        match node.part() {
+            Some(BodyPart::CatalogInfo(info)) => {
+                let catalogs = info.catalogs.iter();
+                self.catalogs
+                    .extend(catalogs.map(|catalog| (&catalog.id, catalog)));
+                return;
+            }
+            Some(BodyPart::Math(tree) | BodyPart::Ssml(tree)) => self.within(tree),
+            Some(BodyPart::ExtensionElement(element)) => {
+                self.named.extend(catalog_named_by(element));
+            }
+            Some(part) => self.named.extend(
+                part.attributes()
+                    .and_then(|attributes| attributes.data_catalog_idref.clone()),
+            ),
+            None => {}
         }
-        _ => named.extend(
-            part.attributes()
-                .and_then(|attributes| attributes.data_catalog_idref.clone()),
-        ),
-    });
-    named
+        node.children(&mut |child| self.within(child));
+    }
 }
 
 /// The catalog that `element`, an element kept as written, refers to, if any.

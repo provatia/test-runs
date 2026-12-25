@@ -36,7 +36,7 @@ pub struct HottextInteraction {
 element!(HottextInteraction at location = "qti-hottext-interaction" [
     response_identifier, max_choices, min_choices, data_min_selections_message,
     data_max_selections_message, ..attributes
-] { prompt, #[non_empty] content });
+] { prompt, #[non_empty] content of BLOCK_STATIC });
 
 impl HottextInteraction {
     /// The number of runs the candidate may select, 0 meaning no limit.

@@ -18,41 +18,19 @@
       "quote": "The template applies to responses of any base-type and cardinality though bear in mind the limitations of matching more complex data types."
     }
   ],
-  "subject": {
-    "item": "item.xml"
-  },
-  "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1
-  },
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
   "steps": [
-    {
-      "at": "2026-01-05T09:00:05Z",
-      "input": {
-        "type": "begin"
-      }
-    },
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
     {
       "at": "2026-01-05T09:00:15Z",
       "input": {
         "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "integer": 2
-            }
-          }
-        }
+        "responses": { "RESPONSE": { "base": { "integer": 2 } } }
       },
       "expect": {
         "rejected": true,
-        "item": {
-          "variables": {
-            "RESPONSE": {
-              "base": null
-            }
-          }
-        }
+        "item": { "variables": { "RESPONSE": { "base": null } } }
       }
     },
     {
@@ -60,45 +38,23 @@
       "input": {
         "type": "respond",
         "responses": {
-          "RESPONSE": {
-            "list": {
-              "string": ["Phobos", "Deimos"]
-            }
-          }
+          "RESPONSE": { "list": { "string": ["Phobos", "Deimos"] } }
         }
       },
       "expect": {
         "rejected": true,
-        "item": {
-          "variables": {
-            "RESPONSE": {
-              "base": null
-            }
-          }
-        }
+        "item": { "variables": { "RESPONSE": { "base": null } } }
       }
     },
     {
       "at": "2026-01-05T09:00:25Z",
       "input": {
         "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "string": "Deimos"
-            }
-          }
-        }
+        "responses": { "RESPONSE": { "base": { "string": "Deimos" } } }
       },
       "expect": {
         "item": {
-          "variables": {
-            "RESPONSE": {
-              "base": {
-                "string": "Deimos"
-              }
-            }
-          }
+          "variables": { "RESPONSE": { "base": { "string": "Deimos" } } }
         }
       }
     },
@@ -106,34 +62,18 @@
       "at": "2026-01-05T09:00:30Z",
       "input": {
         "type": "respond",
-        "responses": {
-          "RESPONSE": {
-            "base": {
-              "string": "Phobos"
-            }
-          }
-        }
+        "responses": { "RESPONSE": { "base": { "string": "Phobos" } } }
       }
     },
     {
       "at": "2026-01-05T09:00:35Z",
-      "input": {
-        "type": "submit"
-      },
+      "input": { "type": "submit" },
       "expect": {
         "item": {
           "state": "closed",
           "variables": {
-            "RESPONSE": {
-              "base": {
-                "string": "Phobos"
-              }
-            },
-            "SCORE": {
-              "base": {
-                "float": 1
-              }
-            }
+            "RESPONSE": { "base": { "string": "Phobos" } },
+            "SCORE": { "base": { "float": 1 } }
           }
         }
       }

@@ -7,7 +7,7 @@ Defines what a launch from a learning platform leads to: a learner's attempt and
 ## Requirements
 
 ### Requirement: Learner launch
-On a valid resource link launch by a learner, a user whose roles include the context role `http://purl.imsglobal.org/vocab/lis/v2/membership#Learner`, its simple name `Learner`, or a sub-role `http://purl.imsglobal.org/vocab/lis/v2/membership/Learner#{sub-rolename}` (LTI 1.3 Core, appendices A.2.3 and A.2.3.1), the tool SHALL start or resume the learner's attempt in the delivery bound to the link, within the link's attempt limit, and SHALL present the player.
+On a valid resource link launch by a learner, a user whose roles include the context role `http://purl.imsglobal.org/vocab/lis/v2/membership#Learner`, its simple name `Learner`, or a sub-role `http://purl.imsglobal.org/vocab/lis/v2/membership/Learner#{sub-rolename}` (LTI 1.3 Core, appendices A.2.3 and A.2.3.1), the tool SHALL resume the learner's open attempt in the delivery bound to the link, or start their first, and SHALL present the player.
 
 #### Scenario: First launch
 - **WHEN** a learner launches a resource link for the first time
@@ -21,12 +21,69 @@ On a valid resource link launch by a learner, a user whose roles include the con
 - **WHEN** a user whose only role is `http://purl.imsglobal.org/vocab/lis/v2/membership/Learner#NonCreditLearner`, or the simple name `Learner`, launches a resource link
 - **THEN** the tool treats the user as a learner
 
+### Requirement: Launch after a completed attempt
+When a learner who has completed an attempt, and has none open, launches a link that lets them complete another, the tool SHALL start none by itself. It SHALL say how many they have completed and, where the link has a limit, how many are left, and SHALL offer to start another, and to see the answers of the latest where the delivery's review policy shows them.
+
+#### Scenario: Finished quiz opened again
+- **WHEN** a learner who completed an attempt with a score of 1 launches its link, which has no limit, and closes the page
+- **THEN** the kernel holds one attempt of theirs, and the gradebook keeps the 1
+
+#### Scenario: Answers seen again
+- **WHEN** that learner chooses to see their answers, in a delivery whose review policy is `responses`
+- **THEN** the tool shows the completed attempt in the player's review mode, and starts none
+
+#### Scenario: Another attempt
+- **WHEN** they choose to take it again, and press twice
+- **THEN** the kernel starts one attempt, and the tool shows it at both
+
+#### Scenario: Answers not shown
+- **WHEN** a learner who has completed 1 of 3 attempts launches a link to a delivery whose review policy is `none`
+- **THEN** the page says that they have completed it once and may take it 2 more times, and offers to take it again, and nothing else
+
+#### Scenario: Launch through a second link
+- **WHEN** a learner who completed an attempt launches a second link of its delivery, with a line item of its own, and is asked
+- **THEN** the second line item receives the score of the completed attempt, whatever they choose
+
+### Requirement: Score of a further attempt
+Where a launch that asks before a further attempt names a line item its score goes to, the page SHALL say that the new score replaces the one in the gradebook, even a higher one, or, while the latest attempt awaits a mark, that only the new one goes there.
+
+#### Scenario: Score to be replaced
+- **WHEN** a learner is asked after an attempt with a final score, once by a launch with a line item and once by one without
+- **THEN** the first page says that the new score replaces the one in the gradebook, even if it is lower, and the second says nothing of a gradebook
+
+#### Scenario: Latest attempt not yet marked
+- **WHEN** the result of the latest attempt awaits the mark of an essay, and the launch names a line item
+- **THEN** the page says that the answers are still being marked, and that only the new score goes to the gradebook
+
+### Requirement: Life of the choice of a further attempt
+The tool SHALL keep the choice for 10 minutes, as long as a login, under a random identifier of 256 bits in the address that the page posts to, and SHALL start one attempt at most by it. After that, or once the latest attempt is erased (`specs/lti/personal-data` "Erasure of a candidate's attempts"), it SHALL start nothing, and SHALL say to open the assessment again from the learning platform.
+
+#### Scenario: Page left open
+- **WHEN** a learner chooses to take it again 11 minutes after the launch
+- **THEN** the tool refuses with 404, says to open it again from the learning platform, and starts no attempt
+
+#### Scenario: Learner erased meanwhile
+- **WHEN** the kernel erases a learner after the launch that asked them, and they choose to take it again
+- **THEN** the tool refuses as after 10 minutes, and the kernel starts no attempt
+
+#### Scenario: Pressed again after the attempt
+- **WHEN** a learner chooses to take it again, completes that attempt within the 10 minutes, and their browser posts the choice once more
+- **THEN** the tool shows the attempt they completed, and starts none
+
 ### Requirement: Attempt limit of a link
-Once a learner has completed as many attempts as the link's attempt limit, the tool SHALL start none at a launch and SHALL show the latest completed attempt for review.
+Once a learner has completed as many attempts as the link's attempt limit, or has completed one and the delivery is closed, the tool SHALL start none at a launch. It SHALL show the latest completed attempt for review, or, where the delivery's review policy is `none`, say how many they have completed, and that none is left or that the assessment is closed.
 
 #### Scenario: Attempt limit reached
 - **WHEN** a learner who has completed as many attempts as the link's limit launches the link
 - **THEN** the tool starts no attempt and shows the latest completed attempt in the player's review mode
+
+#### Scenario: Nothing left and nothing to see
+- **WHEN** a learner who has completed 3 attempts launches a link with a limit of 3 to a delivery whose review policy is `none`
+- **THEN** the page says that they have completed it 3 times and that no attempt is left, and offers nothing
+
+#### Scenario: Assessment closed after an attempt
+- **WHEN** a learner who has completed an attempt launches a link without a limit to its delivery, which was closed since
+- **THEN** the tool starts no attempt and shows the completed one in the player's review mode, or, where the review policy is `none`, says that the assessment is closed
 
 ### Requirement: Candidate identifier from the launch
 The tool SHALL give the kernel, for a learner, a candidate identifier that is the same at every launch by the same issuer and subject claim, differs for another issuer or subject claim, and contains neither the issuer nor the subject claim.
@@ -106,11 +163,27 @@ A resource link returned by deep linking SHALL name its choice by an identifier 
 - **THEN** its launch opens that delivery
 
 ### Requirement: Refusals say what to do next
-A page of the tool that refuses a login, a launch, a deep linking request, or a choice SHALL say what the person can do next, or whom to ask, since they stand in the learning platform's page with no other way on.
+A page of the tool that refuses a login, a launch, a deep linking request, or a choice SHALL say what the person can do next, or whom to ask, since they stand in the learning platform's page with no other way on. It SHALL ask nobody to try again where only somebody else can mend the cause.
 
 #### Scenario: Link that leads to no assessment
 - **WHEN** a learner follows a resource link bound to no delivery
 - **THEN** the page says that a teacher can choose an assessment in the learning platform
+
+#### Scenario: Credential revoked
+- **WHEN** a learner launches a link whose registration's API credential the kernel refuses, or whose tenant is suspended
+- **THEN** the tool refuses with 502, and the page says that the tool may no longer open the school's assessments, and to tell the school's administrator
+
+#### Scenario: Kernel out of reach
+- **WHEN** a learner launches a link while the kernel does not answer
+- **THEN** the tool refuses with 502, and the page says to launch again in a moment
+
+#### Scenario: Assessment closed before the first attempt
+- **WHEN** a learner without an attempt launches a link to a closed delivery
+- **THEN** the tool refuses with 409, and the page says that the assessment is closed, and to ask the teacher
+
+#### Scenario: Assessment deleted
+- **WHEN** a learner launches a link whose delivery the kernel no longer holds
+- **THEN** the tool refuses with 404, and the page says that a teacher can choose it again
 
 #### Scenario: Picker of a tenant without tests
 - **WHEN** an instructor opens the picker of a tenant that holds no test, and then searches for a title

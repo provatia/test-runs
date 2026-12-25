@@ -214,212 +214,75 @@
     }
   ],
   "scenarios": ["qti/item-processing#NULL operand"],
-  "subject": {
-    "item": "item.xml"
-  },
-  "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1
-  },
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
   "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
     {
-      "at": "2026-01-05T09:00:05Z",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
-      "at": "2026-01-05T09:00:15Z",
-      "input": {
-        "type": "submit"
-      },
+      "at": "2026-01-05T09:00:10Z",
+      "input": { "type": "submit" },
       "expect": {
         "item": {
-          "state": "closed",
           "variables": {
-            "EQUAL_FIRST": {
-              "base": null
-            },
-            "EQUAL_SECOND": {
-              "base": null
-            },
-            "GT_FIRST": {
-              "base": null
-            },
-            "GT_SECOND": {
-              "base": null
-            },
-            "GTE_FIRST": {
-              "base": null
-            },
-            "GTE_SECOND": {
-              "base": null
-            },
-            "LT_FIRST": {
-              "base": null
-            },
-            "LT_SECOND": {
-              "base": null
-            },
-            "LTE_FIRST": {
-              "base": null
-            },
-            "LTE_SECOND": {
-              "base": null
-            },
-            "MATCH_FIRST": {
-              "base": null
-            },
-            "MATCH_SECOND": {
-              "base": null
-            },
-            "DURATION_GTE_FIRST": {
-              "base": null
-            },
-            "DURATION_GTE_SECOND": {
-              "base": null
-            },
-            "DURATION_LT_FIRST": {
-              "base": null
-            },
-            "DURATION_LT_SECOND": {
-              "base": null
-            },
-            "SUBTRACT_FIRST": {
-              "base": null
-            },
-            "SUBTRACT_SECOND": {
-              "base": null
-            },
-            "DIVIDE_FIRST": {
-              "base": null
-            },
-            "DIVIDE_SECOND": {
-              "base": null
-            },
-            "POWER_FIRST": {
-              "base": null
-            },
-            "POWER_SECOND": {
-              "base": null
-            },
-            "INTEGER_DIVIDE_FIRST": {
-              "base": null
-            },
-            "INTEGER_DIVIDE_SECOND": {
-              "base": null
-            },
-            "INTEGER_MODULUS_FIRST": {
-              "base": null
-            },
-            "INTEGER_MODULUS_SECOND": {
-              "base": null
-            },
-            "EQUAL_ROUNDED": {
-              "base": null
-            },
-            "STRING_MATCH": {
-              "base": null
-            },
-            "SUBSTRING": {
-              "base": null
-            },
-            "PATTERN_MATCH": {
-              "base": null
-            },
-            "CONTAINS_FIRST": {
-              "base": null
-            },
-            "CONTAINS_SECOND": {
-              "base": null
-            },
-            "MEMBER_VALUE": {
-              "base": null
-            },
-            "MEMBER_CONTAINER": {
-              "base": null
-            },
-            "INSIDE": {
-              "base": null
-            },
-            "NOT": {
-              "base": null
-            },
-            "SUM": {
-              "base": null
-            },
-            "PRODUCT": {
-              "base": null
-            },
-            "MIN": {
-              "base": null
-            },
-            "MAX": {
-              "base": null
-            },
-            "GCD": {
-              "base": null
-            },
-            "LCM": {
-              "base": null
-            },
-            "ROUND": {
-              "base": null
-            },
-            "TRUNCATE": {
-              "base": null
-            },
-            "INTEGER_TO_FLOAT": {
-              "base": null
-            },
-            "ROUND_TO": {
-              "base": null
-            },
-            "ABSOLUTE": {
-              "base": null
-            },
-            "MEAN": {
-              "base": null
-            },
-            "RANDOM": {
-              "base": null
-            },
-            "INDEX": {
-              "base": null
-            },
-            "REPEAT_IS_NULL": {
-              "base": {
-                "boolean": true
-              }
-            },
-            "MULTIPLE_IS_NULL": {
-              "base": {
-                "boolean": true
-              }
-            },
-            "ORDERED_IS_NULL": {
-              "base": {
-                "boolean": true
-              }
-            },
-            "DELETE_IS_NULL": {
-              "base": {
-                "boolean": true
-              }
-            },
-            "EMPTY_STRING_IS_NULL": {
-              "base": {
-                "boolean": true
-              }
-            },
-            "EMPTY_STRINGS_MATCH": {
-              "base": null
-            },
-            "SIZE_OF_NULL": {
-              "base": {
-                "integer": 0
-              }
-            }
+            "EQUAL_FIRST": { "base": { "boolean": true } },
+            "EQUAL_SECOND": { "base": { "boolean": true } },
+            "GT_FIRST": { "base": { "boolean": true } },
+            "GT_SECOND": { "base": { "boolean": true } },
+            "GTE_FIRST": { "base": { "boolean": true } },
+            "GTE_SECOND": { "base": { "boolean": true } },
+            "LT_FIRST": { "base": { "boolean": true } },
+            "LT_SECOND": { "base": { "boolean": true } },
+            "LTE_FIRST": { "base": { "boolean": true } },
+            "LTE_SECOND": { "base": { "boolean": true } },
+            "MATCH_FIRST": { "base": { "boolean": true } },
+            "MATCH_SECOND": { "base": { "boolean": true } },
+            "DURATION_GTE_FIRST": { "base": { "boolean": true } },
+            "DURATION_GTE_SECOND": { "base": { "boolean": true } },
+            "DURATION_LT_FIRST": { "base": { "boolean": true } },
+            "DURATION_LT_SECOND": { "base": { "boolean": true } },
+            "SUBTRACT_FIRST": { "base": { "boolean": true } },
+            "SUBTRACT_SECOND": { "base": { "boolean": true } },
+            "DIVIDE_FIRST": { "base": { "boolean": true } },
+            "DIVIDE_SECOND": { "base": { "boolean": true } },
+            "POWER_FIRST": { "base": { "boolean": true } },
+            "POWER_SECOND": { "base": { "boolean": true } },
+            "INTEGER_DIVIDE_FIRST": { "base": { "boolean": true } },
+            "INTEGER_DIVIDE_SECOND": { "base": { "boolean": true } },
+            "INTEGER_MODULUS_FIRST": { "base": { "boolean": true } },
+            "INTEGER_MODULUS_SECOND": { "base": { "boolean": true } },
+            "EQUAL_ROUNDED": { "base": { "boolean": true } },
+            "STRING_MATCH": { "base": { "boolean": true } },
+            "SUBSTRING": { "base": { "boolean": true } },
+            "PATTERN_MATCH": { "base": { "boolean": true } },
+            "CONTAINS_FIRST": { "base": { "boolean": true } },
+            "CONTAINS_SECOND": { "base": { "boolean": true } },
+            "MEMBER_VALUE": { "base": { "boolean": true } },
+            "MEMBER_CONTAINER": { "base": { "boolean": true } },
+            "INSIDE": { "base": { "boolean": true } },
+            "NOT": { "base": { "boolean": true } },
+            "SUM": { "base": { "boolean": true } },
+            "PRODUCT": { "base": { "boolean": true } },
+            "MIN": { "base": { "boolean": true } },
+            "MAX": { "base": { "boolean": true } },
+            "GCD": { "base": { "boolean": true } },
+            "LCM": { "base": { "boolean": true } },
+            "ROUND": { "base": { "boolean": true } },
+            "TRUNCATE": { "base": { "boolean": true } },
+            "INTEGER_TO_FLOAT": { "base": { "boolean": true } },
+            "ROUND_TO": { "base": { "boolean": true } },
+            "ABSOLUTE": { "base": { "boolean": true } },
+            "ANGLE": { "base": { "boolean": true } },
+            "MEAN": { "base": { "boolean": true } },
+            "RANDOM": { "base": { "boolean": true } },
+            "INDEX": { "base": { "boolean": true } },
+            "REPEAT": { "base": { "boolean": true } },
+            "DELETE_VALUE": { "base": { "boolean": true } },
+            "DELETE_CONTAINER": { "base": { "boolean": true } },
+            "MULTIPLE": { "base": { "boolean": true } },
+            "ORDERED": { "base": { "boolean": true } },
+            "EMPTY_STRING": { "base": { "boolean": true } },
+            "EMPTY_STRINGS_MATCH": { "base": { "boolean": true } },
+            "SIZE_OF_NULL": { "base": { "integer": 0 } }
           }
         }
       }

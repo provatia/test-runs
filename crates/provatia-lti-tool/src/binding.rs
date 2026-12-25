@@ -6,7 +6,7 @@ use std::num::NonZeroU32;
 use provatia_kernel_client::DeliveryId;
 
 /// What a resource link is bound to.
-#[derive(Debug, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Binding {
     /// The delivery a learner's launch starts an attempt in.
     pub delivery: DeliveryId,

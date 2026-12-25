@@ -3,7 +3,7 @@
     xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
     identifier="select-point-area-in-percentages" title="Centre" adaptive="false" time-dependent="false">
   <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="point">
-    <qti-area-mapping default-value="0">
+    <qti-area-mapping>
       <qti-area-map-entry shape="circle" coords="50%,50%,10%" mapped-value="1"/>
       <qti-area-map-entry shape="circle" coords="50%,50%,15%" mapped-value="0.25"/>
     </qti-area-mapping>

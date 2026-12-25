@@ -325,6 +325,14 @@ Instances hold no state, so they are added until one database primary is the lim
 
 *Alternative: a schema or a database per tenant.* Migrations and connection pools would grow with the tenants, where this adds a database when load requires it.
 
+#### A tenant has one client that starts attempts
+
+The kernel starts an attempt for whoever holds an API credential with `attempts:write`, and leaves admission to that client. A second client undoes the admission of the first: the learners of a learning platform whose LTI tool shares the tenant of an organisation's examinations would open tomorrow's. So the kernel refuses the second credential at the moment it is asked for (`specs/kernel/access` "One client that starts attempts"), and the LTI tool one with scopes it does not use, as the assessment platform's has (`specs/lti/registrations` "Scopes of a registration's API credential"). The request can say that both are wanted, since a client whose credential is revoked before it holds the next is refused in the middle of examinations.
+
+*Alternative: a sentence in each guide.* An operator who adds a learning platform reads the guide of the tool, and not that of the platform it endangers.
+
+*Alternative: a mark on each credential of the client it is for.* Whoever shares a tenant would type the same mark twice.
+
 #### A package stays compressed until a file of it is needed
 
 Reading a package expands each entry once, to check its size and its CRC-32, and keeps its place in the archive; whoever needs a file's bytes expands it anew, so an import holds the archive and the files it works on. An instance holds 256 MiB of packages at once, two of the greatest size, exports included; one beyond that waits 10 seconds for that room and 10 for its turn, and is then refused with the time after which to ask again, before Provatia's client gives up at 30 seconds. A document sent alone takes a turn of its own, since an import keeps its turn while it stores assets.
@@ -706,6 +714,28 @@ Highlighting is open to every candidate (`specs/player/accessibility` "Supports 
 The launch and the scores take the paths `docs/lti-tool.md` draws under "Launches" and "Scores". The score is published on the scale of the test's `SCORE` maximum, whatever maximum the line item has. A login's state reaches its launch through a cookie, or through the learning platform's postMessage storage when the login initiation offers it, since a learning platform such as Canvas frames the tool and a browser may refuse the cookies of a frame of another site (`specs/lti/messages` "Launch bound to its browser"). The picker is a page the tool renders, its fields and buttons HTML styled by the tokens. Publication claims the score it publishes and commits before it sends it, so no transaction spans a request to the learning platform. A delivery with adaptive sections needs CAT engine credentials an instructor lacks, so it is made through the API and chosen in the picker.
 
 *Alternative: `openidconnect` for the message layer.* It validates an ID token. What LTI adds, its claims, Deep Linking, the score service, and the client assertion that asks for an access token, would still be written here, with `jsonwebtoken` to sign it.
+
+#### A test that a person must mark cannot be chosen in the picker
+
+Nobody can mark in the tool, so each score of a delivery created there of a test with an essay would wait for ever. The picker lists such a test, since the teacher who wrote it looks for it, and says why it cannot be chosen (`specs/lti/deep-linking` "Tests that a person must mark"). Whoever has a scorer of their own creates the delivery through the API and links it, and a machine that follows the event log can score what the picker creates. The kernel keeps beside each test who scores it, so that a page of the picker is one request.
+
+*Alternative: a warning, and the choice left open.* Every use of it ends in a score that nobody can give.
+
+*Alternative: the description of each test on the page.* Up to 100 requests, each of which reads the test and every item it pins.
+
+#### A refused launch says who can mend it
+
+What a page says follows the code with which the kernel refuses: a revoked credential and a suspended tenant concern the administrator, a closed or a deleted delivery the teacher, and only a kernel that does not answer is worth another launch (`specs/lti/launches` "Refusals say what to do next").
+
+*Alternative: one sentence for every failure.* It would send a learner to the administrator over a kernel that restarts, or have them launch a closed assessment again and again.
+
+#### A learner is asked before a further attempt
+
+A learner opens a finished quiz to look at it. An attempt started by that look runs out empty, and its score replaces the one they earned. So a launch after a completed attempt starts none, and says what another would do (`specs/lti/launches` "Launch after a completed attempt" and "Score of a further attempt"). It answers with the page itself, whose two buttons post to one address, told apart by their names. The launch records the latest attempt before it asks, so that a second link's column of the gradebook receives its score whatever the learner chooses, and the choice names that attempt, whose row alone holds the subject claim: an erasure deletes both. The attempt that a choice started is kept with it, so a press repeated after that attempt has ended starts no other.
+
+*Alternative: an attempt limit of 1 as the picker's default.* A teacher who allows three attempts would still have the second started by a look.
+
+*Alternative: a redirect to the page of the choice, as the picker has one.* Its address would stand in the history of a shared computer, and show the answers to whoever opens it within the 10 minutes. As it is, a page loaded again refuses the launch, as that of the player does.
 
 #### A learning platform that does not answer is held as a whole
 
@@ -1625,7 +1655,7 @@ What threatens an examination or a person's data stands in `docs/threat-model.md
 | Capacity above what the test hardware runs is calculated | From the measurements `docs/kernel.md` "Capacity" cites |
 | QTI is ambiguous in places | Fixtures cite their passage, and the interpretation record states each reading |
 | CAT 1.0 or PNP 3.0 is revised | CAT is confined to the runtime's stage inputs and the client, PNP to one model type |
-| Admission is a client's | The kernel keeps one open attempt per candidate per delivery; an organisation's tenant should hold no other API credential with `attempts:write`, which `docs/installing.md` states |
+| Admission is a client's | The kernel keeps one open attempt per candidate per delivery, and refuses a tenant a second client that starts attempts (`specs/kernel/access` "One client that starts attempts") |
 | A second public API to keep compatible | Both follow `specs/services/api-conventions`, share `provatia-api`, and are generated and checked alike |
 | The two databases restored to different moments | `docs/operating.md` backs up and restores every database of an installation as of one moment, and its object store after them |
 | The sealing key of the assessment platform or of the LTI tool is lost | A command of each records another; `docs/operating.md` says how each secret is replaced, and that the quit password of a published examination is not |

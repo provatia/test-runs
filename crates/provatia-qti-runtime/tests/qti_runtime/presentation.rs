@@ -8,7 +8,7 @@ use provatia_qti_runtime::{
     Feedback, InvalidResponse, ItemContent, ItemInputError, ItemSession, RefusedResponse,
 };
 
-use crate::support::{at, choice, choices, item, item_from};
+use crate::support::{SUM, at, choice, choices, item_from};
 
 /// An item whose template processing sets `MOON` to `Phobos` and `SIZE` to
 /// 22.5, whose body holds `body`, and whose response processing sets
@@ -43,7 +43,7 @@ fn markup(session: &ItemSession, content: &ItemContent) -> String {
 /// qti/item-processing#Printed template variable
 #[test]
 fn a_printed_template_variable_shows_the_value_of_the_session() {
-    let item = item("template/randomised-operands");
+    let item = item_from(SUM);
     let session = ItemSession::new(&item, 1);
     let value = |name| match session.variable(&Identifier::from_static(name)) {
         Some(VariableValue::Single(Single::Integer(value))) => value,

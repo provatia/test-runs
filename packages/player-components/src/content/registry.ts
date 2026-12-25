@@ -10,6 +10,7 @@ import {
   objectMedia,
   withSpokenAnnotations,
 } from "./html-subset.js";
+import { Loads } from "./loads.js";
 import type { ResponseDeclaration } from "./response-declaration.js";
 
 /**
@@ -27,10 +28,8 @@ let mathml: typeof import("./mathml.js") | undefined;
 let mathmlLoad: Promise<void> | undefined;
 
 /**
- * Loads the rendering of MathML. Whoever asks while it loads is given the one
- * promise, so that an interaction's prompt, rendered after the item asked,
- * shows its mathematics by the time the item is told of it. A load that
- * failed is begun again.
+ * Loads the rendering of MathML, once for all who ask while it loads. A load
+ * that failed is begun again.
  */
 function loadMathml(): Promise<void> {
   mathmlLoad ??= import("./mathml.js")
@@ -59,8 +58,8 @@ function holdsMathml(nodes: Iterable<Node>): boolean {
  * What a renderer is given besides the QTI element it renders: the base URL
  * asset URLs resolve against, the responses the item declares, the locale
  * of the interface strings, the rendering of the element's content or of
- * another element, and a way to hold the item's rendering incomplete until
- * a module it needs has loaded.
+ * another element, and a way to wait for what the element needs, such as the
+ * module of its component.
  *
  * @example
  * ```ts
@@ -77,7 +76,7 @@ function holdsMathml(nodes: Iterable<Node>): boolean {
  * // Shows a text entry interaction as <school-text-entry>, told the base
  * // type of the response the interaction is bound to.
  * function textEntry(element: Element, context: RenderContext): HTMLElement {
- *   context.waitFor(loadTextEntry());
+ *   context.waitFor(loadTextEntry);
  *   const entry = document.createElement("school-text-entry");
  *   const identifier = (element.getAttribute("response-identifier") ??
  *     "") as ResponseId;
@@ -112,11 +111,15 @@ export interface RenderContext {
    */
   renderElement(element: Element): Node | undefined;
   /**
-   * Holds the rendering incomplete until `loading` settles: the item
-   * renderer's update completes once it resolves, and fails with its error
-   * if it rejects.
+   * Calls `load`, and holds the content incomplete until what it gives
+   * settles: the item renderer's update completes once that resolves. Where
+   * it rejects, the update fails with its error, the item says that a part of
+   * it did not load, and `load` is called again as the candidate asks for
+   * that, or once the connection is back; what is rendered stays in its place
+   * meanwhile. A component may wait so at any time, for a file as for a
+   * module.
    */
-  waitFor(loading: Promise<unknown>): void;
+  waitFor(load: () => Promise<unknown>): void;
 }
 
 /**
@@ -135,40 +138,39 @@ export interface Rendering {
   /** The rendered nodes. */
   readonly content: DocumentFragment;
   /**
-   * Resolves once every module the renderers waited for while rendering
-   * the content has loaded, and rejects with the error of the first that
-   * fails to.
+   * Resolves once all that the renderers have waited for so far has loaded,
+   * and rejects with the error of the first that fails to.
    */
   readonly loaded: Promise<void>;
+  /** Asks again for what failed to load. */
+  loadAgain(): void;
 }
 
 /**
  * `media`, an audio or a video the player shows, followed by the control of
  * its volume in the words of `locale`, and, where it starts by itself
  * without the browser's controls, by the control that starts it where the
- * browser refuses to; and the loading of the controls' modules, which the
- * code before the first item leaves out.
+ * browser refuses to; and what loads the controls' modules, which the code
+ * before the first item leaves out.
  */
 export function withMediaControls(
   media: HTMLMediaElement,
   locale: Locale,
-): readonly [DocumentFragment, Promise<unknown>] {
+): readonly [DocumentFragment, () => Promise<unknown>] {
   const volume = document.createElement("provatia-volume-control");
   volume.media = media;
   volume.locale = locale;
   const shown = document.createDocumentFragment();
   shown.append(media, volume);
+  const loadVolume = () => import("./volume-control.js");
   if (!media.autoplay || media.controls) {
-    return [shown, import("./volume-control.js")];
+    return [shown, loadVolume];
   }
   const start = document.createElement("provatia-media-start");
   start.media = media;
   start.locale = locale;
   shown.append(start);
-  return [
-    shown,
-    Promise.all([import("./volume-control.js"), import("./media-start.js")]),
-  ];
+  return [shown, () => Promise.all([loadVolume(), import("./media-start.js")])];
 }
 
 /**
@@ -236,15 +238,17 @@ export class Registry {
   /**
    * The rendering of the item content `nodes`, with `base` for its URLs,
    * the response `declarations` of the item, and `locale` for the strings
-   * its components show.
+   * its components show. `unloaded` hears of each thing the renderers wait
+   * for that fails to load, also for content a component renders later.
    */
   render(
     nodes: Iterable<Node>,
     base: URL,
     declarations: ReadonlyMap<ResponseId, ResponseDeclaration>,
     locale: Locale,
+    unloaded: (error: unknown) => void,
   ): Rendering {
-    const waiting: Promise<unknown>[] = [];
+    const loads = new Loads(unloaded);
     const context: RenderContext = {
       base,
       declarations,
@@ -257,20 +261,20 @@ export class Registry {
           context,
         ),
       renderElement: (element) => this.#renderNode(element, context),
-      waitFor: (loading) => {
-        waiting.push(loading);
-      },
+      waitFor: (load) => loads.waitFor(load),
     };
     const shown = [...nodes];
-    // The rendering waits for MathML wherever the content holds it, as in
-    // the prompt an interaction's component renders later.
+    // Asked for wherever the content holds MathML, though an interaction's
+    // component renders its prompt only once its own code has loaded.
     if (mathml === undefined && holdsMathml(shown)) {
-      waiting.push(loadMathml());
+      loads.waitFor(loadMathml);
     }
-    const content = this.#renderNodes(shown, context);
     return {
-      content,
-      loaded: Promise.all(waiting).then(() => undefined),
+      content: this.#renderNodes(shown, context),
+      get loaded() {
+        return loads.loaded;
+      },
+      loadAgain: () => loads.loadAgain(),
     };
   }
 
@@ -302,8 +306,8 @@ export class Registry {
     if (!(rendered instanceof HTMLMediaElement)) {
       return rendered;
     }
-    const [shown, loading] = withMediaControls(rendered, context.locale);
-    context.waitFor(loading);
+    const [shown, load] = withMediaControls(rendered, context.locale);
+    context.waitFor(load);
     return shown;
   }
 
@@ -328,19 +332,17 @@ export class Registry {
       // Holds the place of the expression until its rendering has loaded.
       const held = document.createElement("span");
       held.className = "provatia-awaited";
-      held.textContent = context.locale.strings.item.formulaLoading;
-      context.waitFor(
-        loadMathml().then(
-          () => {
-            held.replaceWith(this.#renderNode(element, context) ?? "");
-          },
-          (error: unknown) => {
-            // The item says that a part of it did not load.
-            held.replaceChildren();
-            throw error;
-          },
-        ),
-      );
+      context.waitFor(async () => {
+        held.textContent = context.locale.strings.item.formulaLoading;
+        try {
+          await loadMathml();
+        } catch (error) {
+          // The item says that a part of it did not load.
+          held.replaceChildren();
+          throw error;
+        }
+        held.replaceWith(this.#renderNode(element, context) ?? "");
+      });
       return held;
     }
     if (element.namespaceURI === SSML_NAMESPACE) {

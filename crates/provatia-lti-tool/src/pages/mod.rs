@@ -15,7 +15,9 @@ use std::num::NonZeroU32;
 
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{Html, IntoResponse, Response};
-use provatia_kernel_client::{Cursor, Delivery, Page, ReviewPolicy, TestSummary};
+use provatia_kernel_client::{
+    Cursor, Delivery, ExternalScored, Page, ProblemCode, RequestError, ReviewPolicy, TestSummary,
+};
 use provatia_lti::{AuthenticationResponse, DeepLinkingResponse, RESPONSE_PARAMETER};
 use provatia_service::frame_scripts::{FrameScriptHashes, asset_route};
 use provatia_service::{is_database_unavailable, log};
@@ -24,6 +26,7 @@ use serde_json::json;
 
 use self::strings::{Locale, Text};
 use crate::configuration::PublicUrls;
+use crate::launch::admission::Standing;
 
 /// The form field in which the tool's page at a launch posts the state it
 /// read from the learning platform's postMessage storage.
@@ -47,6 +50,11 @@ const REVIEW_POLICIES: [(ReviewPolicy, Text); 3] = [
 const STATIC_POLICY: &str =
     "default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'";
 
+/// The content security policy of a page that runs no script, and posts its
+/// forms to the tool.
+const FORM_POLICY: &str =
+    "default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'self'";
+
 /// The challenge of a launch refused with 401, without which HTTP allows no
 /// 401 (RFC 9110, section 15.5.2). It names what authenticates a launch, the
 /// ID token its learning platform posts, so no browser asks its user for it.
@@ -58,16 +66,16 @@ const LAUNCH_CHALLENGE: HeaderValue = HeaderValue::from_static(r#"Bearer realm="
 pub(crate) enum Step {
     /// A login, a launch, or the page a launch shows.
     Launch,
-    /// The picker, or the choice made in it.
+    /// A deep linking request, its picker, or the choice made in it.
     Choice,
 }
 
 impl Step {
-    /// The page's title and heading.
-    const fn title_and_heading(self) -> (Text, Text) {
+    /// The page's title, which heads it too.
+    const fn title(self) -> Text {
         match self {
-            Self::Launch => (Text::LaunchRefused, Text::LaunchCannotContinue),
-            Self::Choice => (Text::ChoiceRefused, Text::AssessmentCannotBeLinked),
+            Self::Launch => Text::NotOpened,
+            Self::Choice => Text::AssessmentCannotBeLinked,
         }
     }
 }
@@ -143,7 +151,7 @@ impl<'a> Pages<'a> {
     /// A page telling the user why the tool cannot go on with `step`, with
     /// `status`, and leading back to where they choose again, if anywhere.
     pub(crate) fn refusal(self, step: Step, status: StatusCode, reason: Text) -> Response {
-        let (title, heading) = step.title_and_heading();
+        let title = self.text(step.title());
         let way_back = self.way_back.map_or_else(String::new, |url| {
             format!(
                 "\n<a class=\"provatia-button\" data-variant=\"primary\" href=\"{}\">{}</a>",
@@ -152,12 +160,10 @@ impl<'a> Pages<'a> {
             )
         });
         let body = format!(
-            "<main>\n<h1>{}</h1>\n<p>{}</p>{way_back}\n</main>",
-            self.text(heading),
+            "<main>\n<h1>{title}</h1>\n<p>{}</p>{way_back}\n</main>",
             self.text(reason)
         );
-        let mut response =
-            (status, self.styled(self.text(title), &body, STATIC_POLICY)).into_response();
+        let mut response = (status, self.styled(title, &body, STATIC_POLICY)).into_response();
         if status == StatusCode::UNAUTHORIZED {
             response
                 .headers_mut()
@@ -176,6 +182,35 @@ impl<'a> Pages<'a> {
     ) -> Response {
         log::error(context, [("error", json!(log::chain(&error)))]);
         self.refusal(step, failure_status(error), Text::Failed)
+    }
+
+    /// The page of `step` for `error`, by which the kernel refused a request
+    /// of the tool or left it without an answer. It says `absent` where the
+    /// kernel does not hold what was asked for, whom to tell where somebody
+    /// else has to act, and otherwise `unanswered`, which asks to try again.
+    pub(crate) fn kernel_failure(
+        self,
+        step: Step,
+        error: &RequestError,
+        absent: Text,
+        unanswered: Text,
+    ) -> Response {
+        let (status, reason) = match error.problem().map(|problem| &problem.code) {
+            Some(ProblemCode::NotFound) => (StatusCode::NOT_FOUND, absent),
+            Some(ProblemCode::DeliveryClosed) => (StatusCode::CONFLICT, Text::AssessmentClosed),
+            Some(ProblemCode::TenantSuspended | ProblemCode::Unauthenticated) => {
+                (StatusCode::BAD_GATEWAY, Text::NoLongerAllowed)
+            }
+            _ => (StatusCode::BAD_GATEWAY, unanswered),
+        };
+        // Whoever reads the log suspended the tenant themselves.
+        if status == StatusCode::BAD_GATEWAY && !error.is_suspension() {
+            log::error(
+                "the kernel refused a request, or failed",
+                [("error", json!(log::chain(error)))],
+            );
+        }
+        self.refusal(step, status, reason)
     }
 
     /// The page of `step` that tells the user to try again, when the tool has
@@ -260,6 +295,61 @@ impl<'a> Pages<'a> {
         self.styled(&delivery.title, &body, STATIC_POLICY)
     }
 
+    /// The page of a learner whom a launch shows no attempt: how they stand in
+    /// the delivery, and, with a `choice`, its identifier and what a further
+    /// attempt does to their score in a gradebook, the buttons that start one
+    /// and show the answers of the latest. Those come first, since nothing is
+    /// lost by looking.
+    pub(crate) fn standing(
+        self,
+        standing: &Standing,
+        choice: Option<(&str, Option<Text>)>,
+    ) -> Response {
+        let title = &standing.delivery.title;
+        let taken = self.locale.taken(standing.taken);
+        let stands = match standing.left {
+            Some(0) => format!("{taken} {}", self.text(Text::NoneLeft)),
+            _ if !standing.may_take_again() => format!("{taken} {}", self.text(Text::Closed)),
+            Some(left) => format!("{taken} {}", self.locale.left(left)),
+            None => taken,
+        };
+        let mut body = format!(
+            "<main>\n<h1 lang=\"\">{}</h1>\n<p>{stands}</p>\n",
+            escape(title)
+        );
+        if let Some((choice, score)) = choice {
+            if let Some(score) = score {
+                self.paragraph(&mut body, score);
+            }
+            let [review, again] = [("review", Text::SeeAnswers), ("again", Text::TakeAgain)];
+            let buttons = if standing.shows_answers() {
+                vec![review, again]
+            } else {
+                vec![again]
+            };
+            let action = self.urls.launch_choice(choice);
+            writeln!(
+                body,
+                "<form method=\"post\" action=\"{}\">",
+                escape(action.as_str())
+            )
+            .expect("writing to a string succeeds");
+            let mut variant = " data-variant=\"primary\"";
+            for (name, label) in buttons {
+                writeln!(
+                    body,
+                    "<button class=\"provatia-button\"{variant} name=\"{name}\">{}</button>",
+                    self.text(label)
+                )
+                .expect("writing to a string succeeds");
+                variant = "";
+            }
+            body.push_str("</form>\n");
+        }
+        body.push_str("</main>");
+        self.styled(title, &body, FORM_POLICY)
+    }
+
     /// The page on which an instructor links an open delivery, or creates one
     /// from a test, and sets the link's attempt limit. Its forms post to the
     /// picker alone, and it runs no script.
@@ -275,7 +365,8 @@ impl<'a> Pages<'a> {
         )
         .expect("writing to a string succeeds");
         for delivery in &picker.deliveries.data {
-            choice(&mut body, "delivery", delivery.id.as_str(), &delivery.title);
+            let choice = ("delivery", delivery.id.as_str());
+            self.choice(&mut body, choice, &delivery.title, None);
         }
         if picker.deliveries.data.is_empty() {
             self.paragraph(&mut body, Text::NoOpenDelivery);
@@ -306,7 +397,9 @@ impl<'a> Pages<'a> {
         )
         .expect("writing to a string succeeds");
         for test in &picker.tests.data {
-            choice(&mut body, "test", test.id.as_str(), &test.title);
+            let needs_marker = test.external_scored.contains(&ExternalScored::Human);
+            let reason = needs_marker.then_some(Text::NeedsMarker);
+            self.choice(&mut body, ("test", test.id.as_str()), &test.title, reason);
         }
         if picker.tests.data.is_empty() {
             let none = picker.title.map_or(Text::NoTest, |_| Text::NoTestMatches);
@@ -349,8 +442,7 @@ impl<'a> Pages<'a> {
             self.text(Text::Cancel)
         )
         .expect("writing to a string succeeds");
-        let policy = "default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'self'";
-        self.styled(self.text(Text::ChooseAssessment), &body, policy)
+        self.styled(self.text(Text::ChooseAssessment), &body, FORM_POLICY)
     }
 
     /// The page that returns `response` to the learning platform: a form that
@@ -407,7 +499,7 @@ impl<'a> Pages<'a> {
         storage: &PlatformStorage<'_>,
         response: &AuthenticationResponse,
     ) -> Response {
-        let (title, heading) = Step::Launch.title_and_heading();
+        let title = self.text(Step::Launch.title());
         let mut fields = String::new();
         let posted = [
             ("state", Some(&response.state)),
@@ -426,12 +518,10 @@ impl<'a> Pages<'a> {
             }
         }
         let body = format!(
-            "<main>\n<div id=\"refusal\" role=\"alert\" data-title=\"{}\" hidden>\n<h1>{}</h1>\n<p>{}</p>\n</div>\n\
+            "<main>\n<div id=\"refusal\" role=\"alert\" data-title=\"{title}\" hidden>\n<h1>{title}</h1>\n<p>{}</p>\n</div>\n\
              <form id=\"launch\" method=\"post\" action=\"{}\">\n{fields}\
              <input type=\"hidden\" name=\"{STORED_STATE_FIELD}\">\n</form>\n</main>\n\
              <div id=\"platform-storage\" hidden{}></div>\n<script src=\"{}\"></script>",
-            escape(self.text(title)),
-            self.text(heading),
             self.text(Text::NotKeptHere),
             escape(self.urls.launch.as_str()),
             storage_attributes(storage),
@@ -450,6 +540,38 @@ impl<'a> Pages<'a> {
     /// Appends to `body` a paragraph that says `text`.
     fn paragraph(self, body: &mut String, text: Text) {
         writeln!(body, "<p>{}</p>", self.text(text)).expect("writing to a string succeeds");
+    }
+
+    /// Appends to `body` a radio button named `name` choosing `value`,
+    /// labelled with `title`, a delivery's or a test's; or, with a `reason`,
+    /// one that cannot be chosen, and the reason.
+    fn choice(
+        self,
+        body: &mut String,
+        (name, value): (&str, &str),
+        title: &str,
+        reason: Option<Text>,
+    ) {
+        let value = escape(value);
+        let state = reason.map_or_else(
+            || "required".to_owned(),
+            |_| format!("disabled aria-describedby=\"why-{value}\""),
+        );
+        writeln!(
+            body,
+            "<label class=\"choice\"><input class=\"provatia-check\" type=\"radio\" name=\"{name}\" value=\"{value}\" {state}> \
+             <span lang=\"\">{}</span></label>",
+            escape(title)
+        )
+        .expect("writing to a string succeeds");
+        if let Some(reason) = reason {
+            writeln!(
+                body,
+                "<p class=\"provatia-field-description\" id=\"why-{value}\">{}</p>",
+                self.text(reason)
+            )
+            .expect("writing to a string succeeds");
+        }
     }
 
     /// Appends to `body` a link, with `label`, to the page of `list` after
@@ -530,19 +652,6 @@ impl<'a> Pages<'a> {
     }
 }
 
-/// Appends to `body` a radio button named `name` choosing `value`, labelled
-/// with the title `label`.
-fn choice(body: &mut String, name: &str, value: &str, label: &str) {
-    writeln!(
-        body,
-        "<label class=\"choice\"><input class=\"provatia-check\" type=\"radio\" name=\"{name}\" value=\"{}\" required> \
-         <span lang=\"\">{}</span></label>",
-        escape(value),
-        escape(label)
-    )
-    .expect("writing to a string succeeds");
-}
-
 /// The attributes, each after a space, from which the tool's script reads
 /// where `storage` keeps a login's state.
 fn storage_attributes(storage: &PlatformStorage<'_>) -> String {
@@ -589,4 +698,170 @@ fn escape(text: &str) -> String {
         .replace('"', "&quot;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
+}
+
+#[cfg(test)]
+mod tests {
+    use axum::body::to_bytes;
+    use serde_json::json;
+
+    use super::*;
+
+    /// The texts of the elements `element` of `page`, in order.
+    fn texts(page: &str, element: &str) -> Vec<String> {
+        let (opening, closing) = (format!("<{element}"), format!("</{element}>"));
+        page.split(&opening)
+            .skip(1)
+            .filter_map(|rest| rest.split_once(&closing)?.0.split_once('>'))
+            .map(|(_, text)| text.trim().to_owned())
+            .collect()
+    }
+
+    /// The paragraphs, and the buttons, that a learner reads in `locale` who
+    /// has completed `taken` attempts, may complete `left` more, if there is
+    /// a limit, and is asked as `choice` says, of a delivery in a state and
+    /// with a review policy.
+    async fn read(
+        locale: Locale,
+        (state, review_policy): (&str, &str),
+        (taken, left): (u32, Option<u32>),
+        choice: Option<(&str, Option<Text>)>,
+    ) -> (Vec<String>, Vec<String>) {
+        let delivery = json!({
+            "id": "dlv_1",
+            "title": "Planets & moons",
+            "test": "tst_1",
+            "test_version": 1,
+            "state": state,
+            "review_policy": review_policy,
+            "end_waits_for_answers": false,
+            "answers_final_when_chosen": false,
+            "time_warning_minutes": 5,
+            "replacements": [],
+            "accepted_rescorings": [],
+            "created_at": "2026-12-05T09:00:00Z",
+        });
+        let standing = Standing {
+            delivery: serde_json::from_value(delivery).expect("a delivery"),
+            taken,
+            left,
+        };
+        let urls = PublicUrls::under(&Url::parse("https://lti.example/").expect("a URL"));
+        let pages = Pages {
+            urls: &urls,
+            locale,
+            way_back: None,
+        };
+        let page = pages.standing(&standing, choice);
+        let page = to_bytes(page.into_body(), usize::MAX).await;
+        let page = String::from_utf8(page.expect("the page").to_vec()).expect("a page of text");
+        assert_eq!(texts(&page, "h1"), ["Planets &amp; moons"]);
+        let form = "<form method=\"post\" action=\"https://lti.example/launch/0f\">";
+        assert_eq!(page.contains(form), choice.is_some(), "{page}");
+        (texts(&page, "p"), texts(&page, "button"))
+    }
+
+    fn owned(texts: &[&str]) -> Vec<String> {
+        texts.iter().map(|&text| text.to_owned()).collect()
+    }
+
+    /// lti/launches#Answers not shown
+    /// lti/launches#Score to be replaced
+    /// lti/launches#Latest attempt not yet marked
+    #[tokio::test]
+    async fn a_learner_with_an_attempt_left_reads_how_they_stand_and_chooses() {
+        let hidden = ("open", "none");
+        for (locale, delivery, attempts, score, paragraphs, buttons) in [
+            (
+                Locale::English,
+                hidden,
+                (1, Some(2)),
+                None,
+                &["You have completed this once. You may take it 2 more times."][..],
+                &["Take it again"][..],
+            ),
+            (
+                Locale::Indonesian,
+                hidden,
+                (1, Some(2)),
+                None,
+                &[
+                    "Anda sudah mengerjakan ini sekali. Anda masih boleh mengerjakannya 2 kali lagi.",
+                ],
+                &["Kerjakan lagi"],
+            ),
+            (
+                Locale::English,
+                ("open", "responses"),
+                (2, Some(1)),
+                Some(Text::ScoreReplaced),
+                &[
+                    "You have completed this 2 times. You may take it once more.",
+                    "If you take it again, the new score replaces the one in the gradebook, even if it is lower.",
+                ],
+                &["See your answers", "Take it again"],
+            ),
+            (
+                Locale::Indonesian,
+                ("open", "responses_and_solutions"),
+                (2, Some(1)),
+                Some(Text::ScoreAwaited),
+                &[
+                    "Anda sudah mengerjakan ini 2 kali. Anda masih boleh mengerjakannya sekali lagi.",
+                    "Jawaban Anda masih dinilai. Jika Anda mengerjakan lagi, hanya skor yang baru yang masuk ke buku nilai.",
+                ],
+                &["Lihat jawaban Anda", "Kerjakan lagi"],
+            ),
+            (
+                Locale::English,
+                ("open", "responses"),
+                (1, None),
+                None,
+                &["You have completed this once."],
+                &["See your answers", "Take it again"],
+            ),
+        ] {
+            assert_eq!(
+                read(locale, delivery, attempts, Some(("0f", score))).await,
+                (owned(paragraphs), owned(buttons))
+            );
+        }
+    }
+
+    /// lti/launches#Nothing left and nothing to see
+    /// lti/launches#Assessment closed after an attempt
+    #[tokio::test]
+    async fn a_learner_with_nothing_left_and_nothing_to_see_reads_why() {
+        for (locale, state, attempts, paragraph) in [
+            (
+                Locale::English,
+                "open",
+                (3, Some(0)),
+                "You have completed this 3 times. No attempt is left.",
+            ),
+            (
+                Locale::Indonesian,
+                "open",
+                (3, Some(0)),
+                "Anda sudah mengerjakan ini 3 kali. Kesempatan Anda sudah habis.",
+            ),
+            (
+                Locale::English,
+                "closed",
+                (1, None),
+                "You have completed this once. The assessment is closed.",
+            ),
+            (
+                Locale::Indonesian,
+                "closed",
+                (1, Some(1)),
+                "Anda sudah mengerjakan ini sekali. Asesmen ini sudah ditutup.",
+            ),
+        ] {
+            assert_eq!(
+                read(locale, (state, "none"), attempts, None).await,
+                (owned(&[paragraph]), Vec::new())
+            );
+        }
+    }
 }

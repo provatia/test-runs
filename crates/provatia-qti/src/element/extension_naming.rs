@@ -218,6 +218,21 @@ mod tests {
         );
     }
 
+    /// The names of an element and of attributes in namespaces, the attributes
+    /// admitted by their prefixes, one of them that of an inclusion, whose own
+    /// prefix the writer binds around it.
+    /// qti/content-model#Read, write, read
+    #[test]
+    fn an_attribute_that_its_prefix_admits_is_written_with_a_prefix_that_admits_it() {
+        let paragraph = "<p data-v:origin=\"atlas\" data-xi:level=\"4\">Mars</p>";
+        let item = AssessmentItem::read(&format!(
+            "<qti-assessment-item xmlns=\"http://www.imsglobal.org/xsd/imsqtiasi_v3p0\" xmlns:data-v=\"urn:example:vendor\" xmlns:data-xi=\"http://www.w3.org/2001/XInclude\" identifier=\"i\" title=\"t\" time-dependent=\"false\" data-v:origin=\"atlas\"><qti-item-body>{paragraph}<data-xi:include href=\"moons.xml\"><data-xi:fallback>{paragraph}</data-xi:fallback></data-xi:include></qti-item-body></qti-assessment-item>"
+        ))
+        .expect("the item reads");
+        let written = item.to_xml();
+        assert_eq!(AssessmentItem::read(&written), Ok(item), "{written}");
+    }
+
     /// The test of interpretation INT-013 of the conformance suite.
     #[test]
     fn a_root_may_carry_its_schema_location() {

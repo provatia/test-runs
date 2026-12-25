@@ -4,7 +4,7 @@
 use provatia_qti::xml::Element;
 use provatia_qti::{
     AssessmentItem, AssessmentSection, AssessmentStimulus, AssessmentTest, CappedList, Diagnostic,
-    DocumentError, Identifier, ResponseProcessing,
+    DocumentError, Identifier, OutcomeDeclaration, ResponseProcessing,
 };
 
 use crate::api::problem::{ApiError, Code, Invalid};
@@ -81,6 +81,15 @@ impl Document {
             Self::Test(test) => &test.title,
             Self::Section(section) => &section.title,
             Self::Stimulus(stimulus) => &stimulus.title,
+        }
+    }
+
+    /// The outcome variables it declares, as an item and a test do.
+    pub(super) fn outcomes(&self) -> &[OutcomeDeclaration] {
+        match self {
+            Self::Item(item) => &item.outcome_declarations,
+            Self::Test(test) => &test.outcome_declarations,
+            Self::Section(_) | Self::Stimulus(_) => &[],
         }
     }
 

@@ -19,7 +19,7 @@ use super::candidate::{
     AssetGrant, ItemSessionState, SubmissionMode, presented_item, submission_mode,
     visible_test_feedback,
 };
-use super::changes::{ItemPath, applies, path_item_key};
+use super::changes::{ItemPath, applies};
 use super::following::AttemptStatus;
 use super::presentation::{CardDocument, Catalogs};
 use super::recorded;
@@ -134,16 +134,10 @@ pub(crate) async fn submit(
     path: Result<Path<ItemPath>, PathRejection>,
     body: Result<Members, ApiError>,
 ) -> Result<Json<SubmittedItem>, ApiError> {
-    let Path(ItemPath {
-        attempt,
-        item_key: item,
-    }) = path?;
-    let verified = candidate.verify(&cache).await?;
-    let id = verified.attempt(&attempt)?;
-    let item = path_item_key(&item)?;
+    let (opening, id, item) = ItemPath::verify(path, &candidate, &cache).await?;
     let request = SubmitItem::read(body)?;
     let (mut transaction, mut attempt) = AttemptSession::begin(
-        verified.opening,
+        opening,
         &cache,
         (candidate.tenant, id),
         Restore::Submitted(&item),

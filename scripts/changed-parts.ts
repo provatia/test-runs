@@ -109,6 +109,7 @@ const INSTALLATION = [
   "Dockerfile",
   "Dockerfile.dockerignore",
   "docs/installing.md",
+  "docs/lti-tool.md",
   "docs/operating.md",
   "installation",
   "installation/compose.yaml",

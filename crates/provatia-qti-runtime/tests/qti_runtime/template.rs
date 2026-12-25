@@ -6,10 +6,11 @@ use provatia_qti::{
     AssessmentItem, AssessmentTest, BaseType, Cardinality, Identifier, Single, VariableValue,
 };
 use provatia_qti_runtime::{
-    ItemInputError, ItemSession, ItemSetup, Restored, TestContent, TestContentError, TestSession,
+    ItemContent, ItemInputError, ItemSession, ItemSetup, Restored, TestContent, TestContentError,
+    TestSession,
 };
 
-use crate::support::{at, integer, item, item_from, key, setup};
+use crate::support::{SUM, at, integer, item, item_from, key, setup};
 
 /// The value of `name` in `session`.
 fn variable(session: &ItemSession, name: &'static str) -> VariableValue {
@@ -22,7 +23,7 @@ fn variable(session: &ItemSession, name: &'static str) -> VariableValue {
 /// qti/item-processing#Solution of a templated item
 #[test]
 fn the_seed_draws_the_operands_and_the_solution_is_the_sum_of_that_session() {
-    let item = item("template/randomised-operands");
+    let item = item_from(SUM);
     let response = Identifier::from_static("RESPONSE");
     let operand = |session: &ItemSession, name| match variable(session, name) {
         VariableValue::Single(Single::Integer(value)) => value,
@@ -64,16 +65,13 @@ fn the_seed_draws_the_operands_and_the_solution_is_the_sum_of_that_session() {
 #[test]
 fn a_false_constraint_restarts_template_processing_until_it_holds() {
     let item = item("template/constraint-restarts");
-    // Seed 3 draws a pair of equal values in each of the first four runs:
-    // the constraint holds in the fifth, after thirty draws, each of which
-    // advances the state of the SplitMix64 source by its constant,
+    // Seed 2 draws 7, 3, and 8 before the 5 that the constraint asks for,
+    // each draw advancing the state of the SplitMix64 source by its constant,
     // 0x9e3779b97f4a7c15.
-    let session = ItemSession::new(&item, 3);
-    for (first, second) in [("A", "B"), ("C", "D"), ("E", "F")] {
-        assert_ne!(variable(&session, first), variable(&session, second));
-    }
-    let thirty_draws = 3_u64.wrapping_add(30_u64.wrapping_mul(0x9e37_79b9_7f4a_7c15));
-    assert_eq!(session.save()["state"]["randomState"], thirty_draws);
+    let session = ItemSession::new(&item, 2);
+    assert_eq!(variable(&session, "DRAWN"), integer(5));
+    let four_draws = 2_u64.wrapping_add(4_u64.wrapping_mul(0x9e37_79b9_7f4a_7c15));
+    assert_eq!(session.save()["state"]["randomState"], four_draws);
 }
 
 /// qti/item-processing#Constraint that never holds
@@ -91,29 +89,30 @@ fn a_constraint_still_false_stops_the_restarts_after_the_hundredth_run() {
 fn a_template_default_supplied_to_a_session_replaces_the_declared_default() {
     let item = item("template/constraint-never-holds");
     let a = Identifier::from_static("A");
-    let supplied = |identifier: &Identifier, value: VariableValue| {
+    let supplied = |item: &ItemContent, identifier: &Identifier, value: VariableValue| {
         ItemSession::with_setup(
-            &item,
+            item,
             ItemSetup {
                 template_defaults: BTreeMap::from([(identifier.clone(), value)]),
                 ..setup()
             },
         )
     };
-    let session = supplied(&a, integer(5)).expect("A is a template variable of base type integer");
+    let session =
+        supplied(&item, &a, integer(5)).expect("A is a template variable of base type integer");
     assert_eq!(variable(&session, "A"), integer(5));
     assert_eq!(
         variable(&session, "B"),
-        integer(10),
+        integer(6),
         "the constraint never holds, and A keeps its default, 5"
     );
     let score = Identifier::from_static("SCORE");
     assert_eq!(
-        supplied(&score, integer(5)),
+        supplied(&item_from(SUM), &score, integer(5)),
         Err(ItemInputError::NotATemplate(score))
     );
     assert_eq!(
-        supplied(&a, VariableValue::Single(Single::Float(5.0))),
+        supplied(&item, &a, VariableValue::Single(Single::Float(5.0))),
         Err(ItemInputError::WrongType {
             variable: a,
             cardinality: Cardinality::Single,

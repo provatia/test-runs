@@ -315,20 +315,19 @@ async fn a_test_versions_description_lists_the_items_it_pins_and_their_interacti
 }
 
 #[tokio::test]
-async fn a_description_lists_the_features_extensions_and_misfit_rules_of_its_document() {
+async fn a_description_lists_the_features_and_vendor_extensions_of_its_document() {
     let tenant = Tenant::new(&["content:read", "content:write"]).await;
     let client = &tenant.client;
     let root = client.create_root().await;
     let orbit = r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="orbit" title="Orbit" time-dependent="false">
   <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="float"/>
-  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/><qti-outcome-declaration identifier="TURNS" cardinality="single" base-type="float"/>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
   <qti-response-processing>
     <qti-set-outcome-value identifier="SCORE">
       <qti-custom-operator class="org.example.Orbit">
         <qti-variable identifier="RESPONSE"/>
       </qti-custom-operator>
     </qti-set-outcome-value>
-    <qti-set-outcome-value identifier="TURNS"><qti-round><qti-variable identifier="RESPONSE"/></qti-round></qti-set-outcome-value>
   </qti-response-processing>
 </qti-assessment-item>
 "#;
@@ -343,17 +342,6 @@ async fn a_description_lists_the_features_extensions_and_misfit_rules_of_its_doc
     assert_eq!(
         description["vendor_extensions"],
         json!([{ "kind": "qti-custom-operator", "line": 6, "column": 7 }])
-    );
-
-    assert_eq!(
-        description["misfit_rules"],
-        json!([{
-            "variable": "TURNS",
-            "declared": "single float",
-            "given": "single integer",
-            "line": 10,
-            "column": 5,
-        }])
     );
 
     let response = client

@@ -339,6 +339,37 @@ async fn a_change_to_a_credential_lacking_a_scope_is_refused_naming_it() {
     assert_eq!(registration.api_credential.secret(), credential('1'));
 }
 
+/// lti/registrations#Credential of the assessment platform
+#[tokio::test]
+async fn a_credential_of_another_client_is_refused_naming_the_scopes_the_tool_does_not_use() {
+    let database = ToolDatabase::create().await;
+    let kernel =
+        kernel_granting(&[&SCOPES[..], &["content:write", "results:score"]].concat()).await;
+    let refusal = "provatia-lti-tool: this credential is another client's: it has the scopes \
+                   content:write and results:score, which the LTI tool does not use. Issue one \
+                   for the tool, in a tenant that holds no examinations.\n";
+
+    let arguments = registration("provatia-tool", &["deployment-1"]);
+    let output = platform_of(&kernel, &database, &arguments, &credential('1')).await;
+
+    assert_eq!(output.status.code(), Some(REFUSED), "{output:?}");
+    assert_eq!(stderr(&output), refusal);
+    assert_eq!(
+        found(&database, ISSUER).await,
+        IssuerRegistration::Unregistered
+    );
+    let registered = register(&database, "provatia-tool", &credential('1')).await;
+    assert!(registered.status.success(), "{registered:?}");
+
+    let arguments = ["update", "--issuer", ISSUER, "--api-credential"];
+    let output = platform_of(&kernel, &database, &arguments, &credential('2')).await;
+
+    assert_eq!(output.status.code(), Some(REFUSED), "{output:?}");
+    assert_eq!(stderr(&output), refusal);
+    let registration = stored(&database).await;
+    assert_eq!(registration.api_credential.secret(), credential('1'));
+}
+
 #[tokio::test]
 async fn a_registration_without_a_credential_is_refused() {
     let database = ToolDatabase::create().await;
@@ -664,9 +695,10 @@ async fn a_removed_registration_takes_what_the_tool_stores_of_the_learning_platf
         .expect("a binding");
     // A row in each other table that holds something of the learning
     // platform: a waiting login, a deep link and its session, a launched
-    // attempt with its line item, a launch under way, its waiting score, the
-    // hold on its scores, and the log's position. Most need a kernel and the player's bundle, which
-    // this suite runs without.
+    // attempt with its line item, a launch under way, the choice of a further
+    // attempt, its waiting score, the hold on its scores, and the log's
+    // position. Most need a kernel and the player's bundle, which this suite
+    // runs without.
     sqlx::raw_sql(
         "INSERT INTO pending_logins (state, nonce, registration_id)
              SELECT 'state-1', 'nonce-1', registration_id FROM registrations;
@@ -683,6 +715,9 @@ async fn a_removed_registration_takes_what_the_tool_stores_of_the_learning_platf
          INSERT INTO launch_starts (registration_id, candidate, delivery_id, deployment_id, subject, launches)
              SELECT registration_id, 'candidate-1', 'dlv_01m92q79rwft48nwwxbdjt2j29', 'deployment-1', 'learner-1', 1
              FROM registrations;
+         INSERT INTO launch_choices (choice_id, registration_id, attempt_id, delivery_id, deployment_id, locale)
+             SELECT 'choice-1', registration_id, attempt_id, 'dlv_01m92q79rwft48nwwxbdjt2j29', 'deployment-1', 'en'
+             FROM attempts;
          INSERT INTO pending_scores (registration_id, deployment_id, line_item, subject, attempt_id, occurred_at)
              SELECT registration_id, 'deployment-1', 'https://platform.example/lineitems/7/lineitem', subject,
                     attempt_id, now()
@@ -714,6 +749,7 @@ async fn a_removed_registration_takes_what_the_tool_stores_of_the_learning_platf
         "deep_linking_sessions",
         "attempts",
         "launch_starts",
+        "launch_choices",
         "pending_scores",
         "attempt_line_items",
         "publication_holds",

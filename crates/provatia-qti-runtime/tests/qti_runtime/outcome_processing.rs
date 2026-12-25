@@ -199,10 +199,7 @@ fn a_run_starts_from_the_defaults_looks_up_a_table_and_sets_no_value_of_another_
             "RUNS",
             r#"<qti-sum><qti-variable identifier="RUNS"/><qti-base-value base-type="integer">1</qti-base-value></qti-sum>"#
         ),
-        set(
-            "WRONG",
-            r#"<qti-base-value base-type="float">1.5</qti-base-value>"#
-        ),
+        set("WRONG", r#"<qti-variable identifier="I3.SCORE"/>"#),
     );
     let outcomes = outcomes(declarations, &rules);
     assert_eq!(
@@ -436,7 +433,7 @@ fn outcome_processing_that_draws_or_may_spend_its_work_does_not_wait() {
     let one = r#"<qti-base-value base-type="integer">1</qti-base-value>"#;
     assert!(waits(sum));
     assert!(waits(
-        r#"<qti-sum><qti-test-variables variable-identifier="SCORE" base-type="float"/></qti-sum>"#
+        r#"<qti-round><qti-sum><qti-test-variables variable-identifier="SCORE" base-type="float"/></qti-sum></qti-round>"#
     ));
     assert!(waits("<qti-number-correct/>"));
     assert!(waits(r#"<qti-variable identifier="I3.POINTS"/>"#));

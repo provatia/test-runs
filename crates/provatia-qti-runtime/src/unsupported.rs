@@ -124,7 +124,8 @@ pub enum ItemSupportError {
 
 /// Why this runtime does not run a test, the first construct found that it
 /// does not run: an adaptive section the CAT 1.0 implementation guide, section
-/// 2.3, does not allow, a test expression or an outcome rule it would not run
+/// 2.3, does not allow, a selection or an ordering by a vendor's algorithm, a
+/// test expression or an outcome rule it would not run
 /// in an item, an outcome rule included from another document, or an item it
 /// does not run. Reading a test with its section documents and items rejects
 /// an adaptive section placed otherwise, an expression outside outcome
@@ -135,8 +136,9 @@ pub enum ItemSupportError {
 pub enum TestSupportError {
     /// A construct of the test's structure: `qti-adaptive-selection` of a
     /// section that is not a member of a test part, or that has a member
-    /// other than an item reference.
-    #[error("{holder} holds a {element}, which this runtime does not run")]
+    /// other than an item reference; or a `qti-selection` or `qti-ordering`
+    /// by a vendor's algorithm ([`SectionAssembly::vendor_extensions`]).
+    #[error("{holder} holds a {element} that this runtime does not run")]
     Construct {
         /// The construct's element.
         element: &'static str,
@@ -178,7 +180,7 @@ pub enum TestSupportError {
 /// Checks that this runtime runs the structure of `test`, with the section
 /// documents of its section references, by reference identifier: each
 /// adaptive section is a member of a test part holding only item
-/// references.
+/// references, and no other selects or orders by a vendor's algorithm.
 pub(crate) fn check_test(
     test: &AssessmentTest,
     sections: &BTreeMap<Identifier, AssessmentSection>,
@@ -254,7 +256,8 @@ fn unsupported_in_part(
 }
 
 /// The first construct of `section` and what it holds, in document order,
-/// that this runtime does not run. It runs an adaptive section only where
+/// that this runtime does not run. It runs no selection and no ordering by a
+/// vendor's algorithm. It runs an adaptive section only where
 /// `adaptive` holds, for a member of a test part, and only when its members
 /// are item references, as the CAT 1.0 implementation guide, section 2.3,
 /// restricts one: "An adaptive section must not have nested subsections
@@ -282,6 +285,9 @@ fn unsupported_in_section(
         assembly,
         members,
     } = section;
+    if let Some(extension) = assembly.vendor_extensions().first() {
+        return Some(construct(extension.kind.token(), identifier));
+    }
     if let SectionAssembly::Adaptive(_) = assembly {
         let pooled = members
             .iter()
@@ -520,6 +526,33 @@ mod tests {
                 &Identifier::from_static("M")
             ))
         );
+    }
+
+    /// qti/test-processing#Ordering by a vendor's algorithm
+    #[test]
+    fn a_selection_or_an_ordering_by_a_vendors_algorithm_is_not_run() {
+        for (rule, element) in [
+            (
+                r#"<qti-selection select="1" v:strategy="balanced"/>"#,
+                "qti-selection",
+            ),
+            (
+                r#"<qti-ordering shuffle="true"><v:by-topic/></qti-ordering>"#,
+                "qti-ordering",
+            ),
+        ] {
+            let inner = format!(
+                r#"<qti-assessment-section xmlns:v="urn:example:vendor" identifier="S2" title="s" visible="true">
+                     {rule}
+                     <qti-assessment-item-ref identifier="I1" href="i.xml"/>
+                   </qti-assessment-section>"#
+            );
+            assert_eq!(
+                support(content(&inner, "")),
+                Err(construct(element, &Identifier::from_static("S2"))),
+                "{rule}"
+            );
+        }
     }
 
     #[test]

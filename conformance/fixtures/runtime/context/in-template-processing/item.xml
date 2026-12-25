@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="context-in-template-processing" title="Context" adaptive="false" time-dependent="false">
+  <qti-context-declaration identifier="LEVEL" cardinality="single" base-type="string">
+    <qti-default-value><qti-value>basic</qti-value></qti-default-value>
+  </qti-context-declaration>
+  <qti-template-declaration identifier="CANDIDATE" cardinality="single" base-type="string"/>
+  <qti-template-declaration identifier="LEVEL_SEEN" cardinality="single" base-type="string"/>
+  <qti-template-processing>
+    <qti-set-template-value identifier="CANDIDATE">
+      <qti-field-value field-identifier="candidateIdentifier"><qti-variable identifier="QTI_CONTEXT"/></qti-field-value>
+    </qti-set-template-value>
+    <qti-set-template-value identifier="LEVEL_SEEN"><qti-variable identifier="LEVEL"/></qti-set-template-value>
+  </qti-template-processing>
+</qti-assessment-item>

@@ -8,16 +8,16 @@ mod include;
 pub(crate) use include::is_include;
 pub use include::{Fallback, FallbackNode, Include, IncludeNode, IncludeParse};
 
-use crate::element::Child;
 use std::sync::Arc;
 
-use crate::content::{walk_fields, walk_variants};
+use crate::content::{ContentModel, Kind, Recognized, walk_fields, walk_variants};
 use crate::diagnostics::Location;
+use crate::element::Child;
 use crate::element::read::{self, Attributes, Children, Read, Reporter};
 use crate::element::unsafe_markup;
 use crate::element::write::{WriteXml, Writer, WrittenAttributes};
 use crate::simple_types::ExtensionAttribute;
-use crate::xml::{Element, Name, Node, QTI};
+use crate::xml::{Element, Node, QTI};
 
 /// An element that a QTI element admits without declaring it, such as the
 /// vendor-defined content of a `qti-selection` or a `qti-custom-interaction`,
@@ -66,38 +66,6 @@ pub struct ExtensionElement {
 }
 
 impl ExtensionElement {
-    /// Reads the children not yet matched of an element whose declaration
-    /// admits, after them, any number of elements of other namespaces
-    /// (`##other`) and nothing else: each such element is kept, and any
-    /// other content is reported.
-    pub(crate) fn read_remaining(reporter: &mut Reporter, children: Children<'_>) -> Vec<Self> {
-        Self::read_admitted(reporter, children, |name| read::is_outside(name, QTI))
-    }
-
-    /// Reads the children of `parent`, whose declaration admits any number
-    /// of elements of any namespace (`##any`), the QTI namespace included,
-    /// and nothing else: each element is kept, and any text other than
-    /// whitespace is reported.
-    pub(crate) fn read_any_children(reporter: &mut Reporter, parent: &Element) -> Vec<Self> {
-        let children = Children::new(reporter, parent);
-        Self::read_admitted(reporter, children, |_| true)
-    }
-
-    /// Reads the children that `children` has left whose names `admits`
-    /// accepts, and reports the rest of the content.
-    fn read_admitted(
-        reporter: &mut Reporter,
-        mut children: Children<'_>,
-        admits: impl Fn(&Name) -> bool,
-    ) -> Vec<Self> {
-        let mut extensions = Vec::new();
-        while let Some(child) = children.next_if(&admits) {
-            extensions.push(Self::read(reporter, child));
-        }
-        children.finish(reporter);
-        extensions
-    }
-
     /// Reads `element`, an element of QTI content kept as written, with
     /// everything inside it.
     pub(crate) fn read(reporter: &mut Reporter, element: &Element) -> Self {
@@ -215,6 +183,17 @@ impl Child for ExtensionElement {
         children
             .next_if(|name| read::is_outside(name, QTI))
             .map(|element| Ok(Self::read(reporter, element)))
+    }
+}
+
+/// Any element, where the declaration of a parent admits any (`##any`).
+impl Kind for ExtensionElement {
+    fn recognize(
+        reporter: &mut Reporter,
+        element: &Element,
+        _model: ContentModel,
+    ) -> Recognized<Self> {
+        Recognized::Read(Ok(Self::read(reporter, element)))
     }
 }
 

@@ -9,63 +9,24 @@
     }
   ],
   "interpretations": ["INT-052"],
-  "subject": {
-    "item": "item.xml"
-  },
-  "session": {
-    "at": "2026-01-05T09:00:00Z",
-    "seed": 1
-  },
+  "subject": { "item": "item.xml" },
+  "session": { "at": "2026-01-05T09:00:00Z", "seed": 1 },
   "steps": [
+    { "at": "2026-01-05T09:00:05Z", "input": { "type": "begin" } },
     {
-      "at": "2026-01-05T09:00:05Z",
-      "input": {
-        "type": "begin"
-      }
-    },
-    {
-      "at": "2026-01-05T09:00:15Z",
-      "input": {
-        "type": "submit"
-      },
+      "at": "2026-01-05T09:00:10Z",
+      "input": { "type": "submit" },
       "expect": {
         "item": {
-          "state": "closed",
           "variables": {
-            "TWO": {
-              "base": {
-                "integer": 2
-              }
-            },
-            "NOTHING": {
-              "base": null
-            },
-            "NEAR": {
-              "base": {
-                "boolean": true
-              }
-            },
-            "FIGURES": {
-              "base": {
-                "float": 1.23
-              }
-            },
-            "AT_LEAST_TWO": {
-              "base": {
-                "boolean": true
-              }
-            },
-            "DRAWN": {
-              "base": {
-                "integer": 2
-              }
-            },
-            "NO_FIGURES": {
-              "base": null
-            },
-            "NO_BOUND": {
-              "base": null
-            }
+            "TWO": { "base": { "integer": 2 } },
+            "NOTHING": { "base": null },
+            "NEAR": { "base": { "boolean": true } },
+            "FIGURES": { "base": { "float": 1.23 } },
+            "AT_LEAST_TWO": { "base": { "boolean": true } },
+            "DRAWN": { "base": { "integer": 2 } },
+            "NO_FIGURES": { "base": { "boolean": true } },
+            "NO_BOUND": { "base": { "boolean": true } }
           }
         }
       }
