@@ -1,0 +1,1097 @@
+//! The test templates: each the format sheet of a testing programme with
+//! the test parts one candidate takes, written as the writer of the
+//! reference simulations writes a test, without its questions.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::path::Path;
+
+use provatia_platform::cohort_scoring::settings::CohortScore;
+use provatia_platform::content::question_kind::QuestionKind;
+use provatia_platform::content::test_templates::{
+    TemplateGroup, TemplateId, TemplatePart, TemplatePlace, TemplateSection, TemplateSummary,
+    TemplateText, TestTemplate,
+};
+use provatia_qti::decimal;
+use serde::Deserialize;
+use serde_json::Value;
+
+use crate::format_sheet::{CohortRule, FormatSheet, Interaction, Section};
+use crate::layout::Item;
+use crate::matrix::{row, table};
+use crate::package::{self, COHORT, LEVEL, SCALED};
+use crate::sheets::{self, Programme};
+use crate::{PROGRAMMES, Result, estimates};
+
+/// The names of the templates, in the directory of the testing programmes.
+pub(crate) const TEMPLATES: &str = "templates.json";
+
+/// The directory the templates are written to, from the repository root.
+pub(crate) const WRITTEN: &str = "crates/provatia-platform/src/content/test_templates/written";
+
+/// The file of the page of instructions, in [`WRITTEN`].
+const INSTRUCTIONS: &str = "instructions.xml";
+
+/// What `programmes/templates.json` holds.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct List {
+    /// The names that no text of a template holds.
+    marks: Vec<String>,
+    /// The testing programmes that have no template of their own.
+    without_template: Vec<WithoutTemplate>,
+    /// The templates, in the order they are offered.
+    templates: Vec<Listed>,
+}
+
+/// A testing programme that has no template of its own.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct WithoutTemplate {
+    /// Its directory.
+    programme: String,
+    /// The templates of other testing programmes that serve its candidates.
+    served_by: Vec<ServedBy>,
+    reason: String,
+}
+
+/// A template that serves the candidates of another testing programme.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ServedBy {
+    /// Its identifier.
+    template: TemplateId,
+    /// The test parts of that testing programme for which its own stand, in
+    /// their order.
+    parts: Vec<String>,
+}
+
+/// A template of the list.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct Listed {
+    /// The directory of its testing programme.
+    programme: String,
+    id: TemplateId,
+    group: TemplateGroup,
+    name: TemplateText,
+    description: TemplateText,
+    search_words: Vec<String>,
+    /// The test parts it keeps, where a candidate chooses among those of the
+    /// testing programme; otherwise it keeps each that no candidate chooses.
+    parts: Option<Vec<String>>,
+}
+
+/// The templates, with what the list says beside them.
+#[derive(Debug)]
+pub(crate) struct Templates {
+    pub(crate) written: Vec<Template>,
+    without: Vec<WithoutTemplate>,
+    marks: Vec<String>,
+}
+
+impl Templates {
+    /// Each template that serves candidates of the testing programme of the
+    /// directory `programme`, with the test parts of the programme it has,
+    /// in their order.
+    pub(crate) fn serving(&self, programme: &str) -> Vec<(&Template, Vec<String>)> {
+        let own = self.written.iter().filter(|of| of.programme == programme);
+        let own = own.map(|template| {
+            let parts = template.sheet.parts.iter();
+            (
+                template,
+                parts.map(|part| part.identifier.clone()).collect(),
+            )
+        });
+        let without = self.without.iter().filter(|of| of.programme == programme);
+        let others = without.flat_map(|of| &of.served_by).filter_map(|served| {
+            let named = |template: &&Template| template.stated.summary.id == served.template;
+            let template = self.written.iter().find(named);
+            template.map(|template| (template, served.parts.clone()))
+        });
+        own.chain(others).collect()
+    }
+}
+
+/// A template, as the command writes it.
+#[derive(Debug)]
+pub(crate) struct Template {
+    /// The directory of its testing programme.
+    programme: String,
+    /// What stands beside its document.
+    pub(crate) stated: TestTemplate,
+    /// The format sheet its document is written from.
+    pub(crate) sheet: FormatSheet,
+    pub(crate) document: String,
+}
+
+/// The templates that `programmes/templates.json`, below `root`, lists for
+/// `programmes`.
+pub(crate) fn templates(root: &Path, programmes: &[Programme]) -> Result<Templates> {
+    written(&sheets::parse(&root.join(TEMPLATES))?, programmes)
+        .map_err(|error| format!("{PROGRAMMES}/{TEMPLATES}: {error}").into())
+}
+
+/// The templates that `list` lists for `programmes`.
+pub(crate) fn written(list: &Value, programmes: &[Programme]) -> Result<Templates> {
+    let List {
+        marks,
+        without_template,
+        templates,
+    } = List::deserialize(list)?;
+    let of = |name: &str| {
+        programmes
+            .iter()
+            .find(|programme| programme.name == name)
+            .ok_or_else(|| format!("no testing programme {name}"))
+    };
+    for without in &without_template {
+        of(&without.programme)?;
+        for ServedBy { template, .. } in &without.served_by {
+            if templates.iter().all(|listed| listed.id != *template) {
+                return Err(format!("{}: no template {template}", without.programme).into());
+            }
+        }
+    }
+    let written = templates
+        .into_iter()
+        .map(|listed| {
+            let id = listed.id.clone();
+            of(&listed.programme)
+                .map_err(Into::into)
+                .and_then(|programme| template(listed, &programme.format))
+                .map_err(|error| format!("{id}: {error}").into())
+        })
+        .collect::<Result<_>>()?;
+    Ok(Templates {
+        written,
+        without: without_template,
+        marks,
+    })
+}
+
+/// The template `listed` of the testing programme whose format sheet is
+/// `format`.
+fn template(listed: Listed, format: &Value) -> Result<Template> {
+    let mut sheet = kept(format, listed.parts.as_deref())?;
+    listed.name.en.clone_into(&mut sheet.programme);
+    let parts = sheet
+        .parts
+        .iter()
+        .map(|part| {
+            Ok(TemplatePart {
+                title: part.title.clone(),
+                time_limit_seconds: part.time_limit.as_ref().map(|limit| limit.seconds),
+                sections: part.sections.iter().map(section).collect::<Result<_>>()?,
+            })
+        })
+        .collect::<Result<_>>()?;
+    let cohort_scores: Vec<CohortScore> = match package::cohort_scores(&sheet)? {
+        Some(scores) => serde_json::from_str(&scores)?,
+        None => Vec::new(),
+    };
+    let stated = TestTemplate {
+        time_limit_seconds: sheet.time_limit.as_ref().map(|limit| limit.seconds),
+        parts,
+        estimated_scores: sheet
+            .reported
+            .iter()
+            .flat_map(|reported| &reported.read)
+            .filter(|read| estimates::estimated(format, &read.outcome))
+            .map(|read| read.label.clone())
+            .collect(),
+        cohort_scores,
+        summary: TemplateSummary {
+            id: listed.id,
+            group: listed.group,
+            name: listed.name,
+            description: listed.description,
+            search_words: listed.search_words,
+        },
+    };
+    for section in sheet.parts.iter_mut().flat_map(|part| &mut part.sections) {
+        if !has_places(section) {
+            section.questions.count = 0;
+            section.sharing.clear();
+            for kind in &mut section.question_kinds {
+                kind.count = None;
+            }
+        }
+    }
+    Ok(Template {
+        programme: listed.programme,
+        document: package::test(stated.summary.id.as_str(), &sheet)?,
+        stated,
+        sheet,
+    })
+}
+
+/// The format sheet `format` with the test `parts` named, or with each that
+/// no candidate chooses where none is: without the sections that neither
+/// count nor hold instructions and the versions of a question, with one
+/// score for a response that has several traits, with the scores of the
+/// sections kept alone, and with cohort scores that need no parameters of an
+/// item, since an author's questions carry none.
+pub(crate) fn kept(format: &Value, parts: Option<&[String]>) -> Result<FormatSheet> {
+    let mut sheet = FormatSheet::new(format)?;
+    sheet.join_traits();
+    let known = |named: &&String| sheet.parts.iter().any(|part| part.identifier == **named);
+    if let Some(unknown) = parts.into_iter().flatten().find(|named| !known(named)) {
+        return Err(format!("no part {unknown}").into());
+    }
+    let mut left_out = scored(&sheet);
+    sheet.parts.retain(|part| match parts {
+        Some(parts) => parts.contains(&part.identifier),
+        None => part.chosen.is_none(),
+    });
+    for part in &mut sheet.parts {
+        part.chosen = None;
+        part.sections.retain(is_kept);
+        for section in &mut part.sections {
+            section.parallel_forms = None;
+        }
+    }
+    sheet.parts.retain(|part| !part.sections.is_empty());
+    let sections: BTreeSet<String> = sections(&sheet)
+        .map(|section| section.identifier.clone())
+        .collect();
+    sheet
+        .scores
+        .retain(|score| score.sections.iter().all(|of| sections.contains(of)));
+    for kept in scored(&sheet) {
+        left_out.remove(&kept);
+    }
+    let points = sections_points(&sheet)?;
+    sheet.total = sheet.total.and_then(|mut total| match &total.of {
+        // The writer refuses a total of which only some are kept.
+        Some(of) if of.iter().all(|score| left_out.contains(score)) => None,
+        Some(_) => Some(total),
+        None => {
+            total.maximum = points;
+            Some(total)
+        }
+    });
+    if sheet.total.is_none() {
+        left_out.insert("SCORE".to_owned());
+    }
+    let gives = |outcome: &str| {
+        let score = outcome.strip_suffix(LEVEL).unwrap_or(outcome);
+        let score = [SCALED, COHORT]
+            .iter()
+            .find_map(|suffix| score.strip_suffix(suffix))
+            .unwrap_or(score);
+        !left_out.contains(score)
+    };
+    for levels in &mut sheet.levels {
+        levels.of.retain(|score| gives(score));
+    }
+    sheet.levels.retain(|levels| !levels.of.is_empty());
+    for reported in &mut sheet.reported {
+        reported.read.retain(|read| gives(&read.outcome));
+    }
+    if let Some(cohort) = &mut sheet.cohort_score {
+        cohort.method.method = CohortRule::Standardised;
+    }
+    Ok(sheet)
+}
+
+/// Whether a template holds `section`: one that counts, or a page of
+/// instructions.
+fn is_kept(section: &Section) -> bool {
+    section.counted() || section.is_instructions()
+}
+
+/// The sections of `sheet`.
+fn sections(sheet: &FormatSheet) -> impl Iterator<Item = &Section> {
+    sheet.parts.iter().flat_map(|part| &part.sections)
+}
+
+/// The identifiers of the sections of `sheet` and of its scores of several.
+fn scored(sheet: &FormatSheet) -> BTreeSet<String> {
+    sections(sheet)
+        .map(|section| &section.identifier)
+        .chain(sheet.scores.iter().map(|score| &score.identifier))
+        .cloned()
+        .collect()
+}
+
+/// The points that the sections of `sheet` give together.
+fn sections_points(sheet: &FormatSheet) -> Result<f64> {
+    let points: Result<Vec<f64>> = sections(sheet)
+        .map(|section| Ok(points(&places(section)?)))
+        .collect();
+    Ok(decimal::sum(&points?))
+}
+
+/// What an author reads of `section`.
+fn section(section: &Section) -> Result<TemplateSection> {
+    let places = places(section)?;
+    let mut question_kinds = Vec::new();
+    for kind in &section.question_kinds {
+        if let Some(kind) = question_kind(kind.interaction)
+            && !question_kinds.contains(&kind)
+        {
+            question_kinds.push(kind);
+        }
+    }
+    Ok(TemplateSection {
+        qti_identifier: section.identifier.clone(),
+        title: section.title.clone(),
+        time_limit_seconds: section.time_limit.as_ref().map(|limit| limit.seconds),
+        question_count: u32::try_from(section.numbered_questions())?,
+        question_kinds,
+        points: points(&places),
+        wrong_costs: section.scoring.incorrect.map_or(0.0, f64::abs),
+        places: if has_places(section) {
+            places
+        } else {
+            Vec::new()
+        },
+    })
+}
+
+/// Whether each question of `section` has a weight or a time of its own.
+fn has_places(section: &Section) -> bool {
+    section.question_weights.is_some()
+        || section.question_time_limit.is_some()
+        || section.question_minimum_time.is_some()
+}
+
+/// The places of the items of `section`, in order.
+fn places(section: &Section) -> Result<Vec<TemplatePlace>> {
+    let place = |item: Item<'_>| {
+        let most = section.scoring.most(item.kind);
+        Ok(TemplatePlace {
+            points: decimal::product(&[most, f64::from(u32::try_from(item.questions)?)]),
+            weight: section
+                .question_weights
+                .as_ref()
+                .map_or(1.0, |of| of.weights[item.first % of.weights.len()]),
+            time_limit_seconds: section
+                .question_time_limit
+                .as_ref()
+                .map(|limit| limit.seconds),
+        })
+    };
+    section.items()?.into_iter().map(place).collect()
+}
+
+/// The points that `places` give together.
+fn points(places: &[TemplatePlace]) -> f64 {
+    let weighted = places.iter().map(|place| place.points * place.weight);
+    decimal::sum(&weighted.collect::<Vec<_>>())
+}
+
+/// The kind under which the item bank lists a question answered by
+/// `interaction`. An author writes a correction as a question of one right
+/// answer, since the editor has none of two answers that count as one. A
+/// page of instructions has no kind, as it is no question.
+fn question_kind(interaction: Interaction) -> Option<QuestionKind> {
+    let kind = match interaction {
+        Interaction::Choice | Interaction::MultipleChoice | Interaction::Correction => {
+            QuestionKind::Choice
+        }
+        Interaction::Match | Interaction::Matching => QuestionKind::Statements,
+        Interaction::Headings
+        | Interaction::BuildSentence
+        | Interaction::DropDowns
+        | Interaction::WordBank => QuestionKind::Gaps,
+        Interaction::TextEntry
+        | Interaction::CompleteText
+        | Interaction::CompleteWords
+        | Interaction::TypedWords => QuestionKind::Typed,
+        Interaction::WrongPart | Interaction::WrongWords => QuestionKind::Words,
+        Interaction::ExtendedText | Interaction::Dictation => QuestionKind::Essay,
+        Interaction::SpokenAnswer => QuestionKind::Spoken,
+        Interaction::Order => QuestionKind::Other,
+        Interaction::Instructions => return None,
+    };
+    Some(kind)
+}
+
+/// The files of `templates`, by their paths in [`WRITTEN`]: the document of
+/// each, what stands beside the documents, the page of instructions that
+/// they hold, and the module that takes all of it into the assessment
+/// platform.
+pub(crate) fn files(templates: &[Template]) -> Result<BTreeMap<String, Vec<u8>>> {
+    let mut files = BTreeMap::new();
+    let mut module = vec![
+        "//! The templates, which `provatia-programmes write` writes.".to_owned(),
+        String::new(),
+        "/// What stands beside the documents.".to_owned(),
+        r#"pub(super) const TEMPLATES: &str = include_str!("templates.json");"#.to_owned(),
+        String::new(),
+        "/// The QTI document of each template, by its identifier.".to_owned(),
+        "#[rustfmt::skip]".to_owned(),
+        "pub(super) const DOCUMENTS: &[(&str, &str)] = &[".to_owned(),
+    ];
+    for template in templates {
+        let id = &template.stated.summary.id;
+        let document = template.document.clone().into_bytes();
+        if files.insert(document_file(id), document).is_some() {
+            return Err(format!("{PROGRAMMES}/{TEMPLATES}: two templates {id}").into());
+        }
+        module.push(format!(r#"    ("{id}", include_str!("{id}.xml")),"#));
+    }
+    module.push("];".to_owned());
+    let (identifier, page) = package::instructions_page();
+    module.extend([
+        String::new(),
+        "/// The page of instructions that a section of 0 questions holds, by its QTI".to_owned(),
+        "/// identifier, which another text gives another.".to_owned(),
+        "pub(super) const INSTRUCTIONS: (&str, &str) = (".to_owned(),
+        format!(r#"    "{identifier}","#),
+        format!(r#"    include_str!("{INSTRUCTIONS}"),"#),
+        ");".to_owned(),
+        String::new(),
+    ]);
+    files.insert(INSTRUCTIONS.to_owned(), page.into_bytes());
+    files.insert("mod.rs".to_owned(), module.join("\n").into_bytes());
+    let stated: Vec<&TestTemplate> = templates.iter().map(|template| &template.stated).collect();
+    let stated = serde_json::to_string_pretty(&stated)? + "\n";
+    files.insert(TEMPLATES.to_owned(), stated.into_bytes());
+    Ok(files)
+}
+
+/// The file of the document of the template `id`.
+fn document_file(id: &TemplateId) -> String {
+    format!("{id}.xml")
+}
+
+/// Each way the files of `directory` depart from what the command writes of
+/// `templates`; each mark that a text of a template holds; and what of
+/// `programmes` no template serves.
+pub(crate) fn problems(
+    directory: &Path,
+    programmes: &[Programme],
+    templates: &Templates,
+) -> Result<Vec<String>> {
+    let mut problems = differences(directory, &files(&templates.written)?)?;
+    for template in &templates.written {
+        problems.extend(marked(template, &templates.marks));
+    }
+    problems.extend(unserved(programmes, templates)?);
+    Ok(problems)
+}
+
+/// Each file of `directory`, shown as [`WRITTEN`], that the command does not
+/// write, writes otherwise, or writes and the directory lacks: `files` is what
+/// it writes.
+fn differences(directory: &Path, files: &BTreeMap<String, Vec<u8>>) -> Result<Vec<String>> {
+    let mut held = BTreeSet::new();
+    for entry in fs::read_dir(directory)? {
+        held.insert(entry?.file_name().to_string_lossy().into_owned());
+    }
+    let mut problems = Vec::new();
+    for name in held.iter().chain(files.keys()).collect::<BTreeSet<_>>() {
+        let problem = match files.get(name) {
+            None => "the command does not write the file",
+            Some(_) if !held.contains(name) => {
+                "the command writes the file, and the directory lacks it"
+            }
+            Some(file) if fs::read(directory.join(name))? != *file => {
+                "differs from what the command writes"
+            }
+            Some(_) => continue,
+        };
+        problems.push(format!("{WRITTEN}/{name}: {problem}"));
+    }
+    Ok(problems)
+}
+
+/// Each text of `template` that holds one of `marks`, whole words apart from
+/// their case: what it is found and chosen by, and each title and label that
+/// a candidate reads in its test.
+fn marked(template: &Template, marks: &[String]) -> Vec<String> {
+    let summary = &template.stated.summary;
+    let sheet = &template.sheet;
+    let texts = [
+        summary.id.as_str(),
+        &summary.name.en,
+        &summary.name.id,
+        &summary.description.en,
+        &summary.description.id,
+    ];
+    let titles = sheet.parts.iter().map(|part| &part.title);
+    let titles = titles.chain(sections(sheet).map(|section| &section.title));
+    let labels = sheet.reported.iter().flat_map(|reported| &reported.read);
+    let read = titles.chain(labels.map(|read| &read.label));
+    let read = read.chain(&summary.search_words).map(String::as_str);
+    let texts: BTreeSet<&str> = texts.into_iter().chain(read).collect();
+    texts
+        .into_iter()
+        .flat_map(|text| {
+            let held = words(text);
+            let held = move |mark: &&String| {
+                let mark = words(mark);
+                held.windows(mark.len()).any(|words| *words == *mark)
+            };
+            marks.iter().filter(held).map(move |mark| {
+                format!(
+                    "{PROGRAMMES}/{TEMPLATES}: {}: the mark {mark} stands in \"{text}\"",
+                    summary.id
+                )
+            })
+        })
+        .collect()
+}
+
+/// The words of `text`, in lower case.
+fn words(text: &str) -> Vec<String> {
+    text.split(|character: char| !character.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .map(str::to_lowercase)
+        .collect()
+}
+
+/// Each of `programmes` for which the list has neither a template nor a
+/// reason, and each test part with a section that counts which none of the
+/// templates that serve its testing programme keeps.
+fn unserved(programmes: &[Programme], templates: &Templates) -> Result<Vec<String>> {
+    let mut problems = Vec::new();
+    for Programme { name, format, .. } in programmes {
+        let serving = templates.serving(name);
+        if serving.is_empty() {
+            if templates.without.iter().all(|of| of.programme != *name) {
+                problems.push(format!(
+                    "{PROGRAMMES}/{TEMPLATES}: {name} has neither a template nor a reason for none"
+                ));
+            }
+            continue;
+        }
+        let kept: BTreeSet<String> = serving.into_iter().flat_map(|(_, parts)| parts).collect();
+        for part in FormatSheet::new(format)?.parts {
+            if part.sections.iter().any(Section::counted) && !kept.contains(&part.identifier) {
+                problems.push(format!(
+                    "{PROGRAMMES}/{TEMPLATES}: no template keeps the part {} of {name}",
+                    part.identifier
+                ));
+            }
+        }
+    }
+    Ok(problems)
+}
+
+/// Something that a template leaves out of its format sheet.
+struct LeftOut {
+    what: &'static str,
+    why: &'static str,
+    /// Whether a format sheet has it.
+    of: fn(&FormatSheet) -> bool,
+}
+
+/// Whether the total of `sheet` is of every section that counts, of the test
+/// parts that a candidate chose among them.
+pub(crate) fn total_of_choices(sheet: &FormatSheet) -> bool {
+    let of_every_section = sheet.total.as_ref().is_some_and(|total| total.of.is_none());
+    of_every_section && sheet.parts.iter().any(|part| part.chosen.is_some())
+}
+
+/// What the templates leave out.
+const LEFT_OUT: [LeftOut; 7] = [
+    LeftOut {
+        what: "Sections that count for nothing, such as practice and surveys",
+        why: "An author fills what gives points.",
+        of: |sheet| !sections(sheet).all(is_kept),
+    },
+    LeftOut {
+        what: "The choice of parts",
+        why: "A template is whole for one candidate, and each choice has its own.",
+        of: |sheet| sheet.parts.iter().any(|part| part.chosen.is_some()),
+    },
+    LeftOut {
+        what: "The total of every part that a candidate takes",
+        why: "The total of a template is of its own parts.",
+        of: total_of_choices,
+    },
+    LeftOut {
+        what: "The versions of a question, of which each candidate meets one",
+        why: "An author writes a question for every candidate of the test.",
+        of: |sheet| sections(sheet).any(|section| section.parallel_forms.is_some()),
+    },
+    LeftOut {
+        what: "A correction that two answers make right",
+        why: "A question of the editor has one right answer among its options.",
+        of: |sheet| {
+            sections(sheet)
+                .flat_map(|section| &section.question_kinds)
+                .any(|kind| kind.interaction == Interaction::Correction)
+        },
+    },
+    LeftOut {
+        what: "A score for each trait of a response",
+        why: "A question of the editor has one score, which its marker gives for the traits together.",
+        of: |sheet| sections(sheet).any(|section| !section.scoring.traits.is_empty()),
+    },
+    LeftOut {
+        what: "A score computed from abilities",
+        why: "An author's question has no parameters of item response theory; the score is standardised over the cohort.",
+        of: |sheet| {
+            let score = sheet.cohort_score.as_ref();
+            score.is_some_and(|score| score.method.method == CohortRule::Irt2pl)
+        },
+    },
+];
+
+/// The section of the coverage matrix on what `templates` leave out of
+/// `programmes`.
+pub(crate) fn section_of_matrix(
+    programmes: &[Programme],
+    templates: &Templates,
+) -> Result<Vec<String>> {
+    let mut rows = Vec::new();
+    let mut served = Vec::new();
+    for programme in programmes {
+        let mut without = templates.without.iter();
+        match without.find(|of| of.programme == programme.name) {
+            Some(without) => rows.push(row(&[
+                "The whole test".to_owned(),
+                programme.title().to_owned(),
+                without.reason.clone(),
+            ])),
+            None => served.push((programme.title(), FormatSheet::new(&programme.format)?)),
+        }
+    }
+    for LeftOut { what, why, of } in LEFT_OUT {
+        let having = served.iter().filter(|(_, sheet)| of(sheet));
+        let titles: Vec<&str> = having.map(|(title, _)| *title).collect();
+        if !titles.is_empty() {
+            rows.push(row(&[what.to_owned(), titles.join(", "), why.to_owned()]));
+        }
+    }
+    Ok(table(
+        "Left out of the templates",
+        "| Left out | Testing programmes | Why |",
+        rows,
+        "The templates leave nothing out.",
+    ))
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::test_material::{add_instructions, programme, template_list};
+
+    /// The one template of the testing programme of `format` that keeps the
+    /// test parts no candidate chooses.
+    fn whole(format: &Value) -> Template {
+        let programmes = [Programme {
+            format: format.clone(),
+            ..programme()
+        }];
+        let mut templates = written(&template_list(&[Value::Null]), &programmes).expect("written");
+        templates.written.remove(0)
+    }
+
+    #[test]
+    fn a_programme_whose_parts_are_chosen_has_a_template_of_each_choice_that_asks_for_none() {
+        // programmes/coverage#Chosen parts
+        let mut programme = programme();
+        for part in programme.format["parts"].as_array_mut().expect("the parts") {
+            part["chosen"] = json!({ "demands": [] });
+        }
+        let listed = template_list(&[json!(["listening"]), json!(["reading"])]);
+        let templates = written(&listed, &[programme]).expect("written").written;
+        let held: Vec<Vec<&str>> = templates
+            .iter()
+            .map(|template| {
+                assert!(!template.document.contains("qti-pre-condition"));
+                assert!(!template.document.contains(package::CHOSEN));
+                let parts = template.stated.parts.iter();
+                parts.map(|part| part.title.as_str()).collect()
+            })
+            .collect();
+        assert_eq!(held, [["listening"], ["reading"]]);
+        assert!(
+            templates[0].document.contains(
+                r#"identifier="SCORE" view="candidate" interpretation="Total" cardinality="single" base-type="float" normal-maximum="50""#
+            ),
+            "the total is of the part kept: {}",
+            templates[0].document
+        );
+    }
+
+    #[test]
+    fn a_template_that_differs_from_its_sheet_is_named() {
+        // programmes/coverage#Template that differs from its sheet
+        let scratch = tempfile::tempdir().expect("a directory");
+        let mut format = programme().format;
+        format["parts"][0]["timeLimit"]["seconds"] = json!(2400);
+        let programmes = [Programme {
+            format,
+            ..programme()
+        }];
+        let templates = written(&template_list(&[Value::Null]), &programmes).expect("written");
+        let mut held = files(&templates.written).expect("the files");
+        let document = templates.written[0]
+            .document
+            .replace(r#""2400""#, r#""2100""#);
+        held.insert("template-0.xml".to_owned(), document.into_bytes());
+        held.insert("template-1.xml".to_owned(), Vec::new());
+        held.remove(INSTRUCTIONS);
+        package::write(scratch.path(), &held).expect("the templates are written");
+        assert_eq!(
+            problems(scratch.path(), &programmes, &templates).expect("the templates are read"),
+            [
+                format!(
+                    "{WRITTEN}/{INSTRUCTIONS}: the command writes the file, and the directory lacks it"
+                ),
+                format!("{WRITTEN}/template-0.xml: differs from what the command writes"),
+                format!("{WRITTEN}/template-1.xml: the command does not write the file"),
+            ]
+        );
+    }
+
+    /// The problems of `list` and `programmes`, with the templates written as
+    /// the command writes them.
+    fn problems_of(list: &Value, programmes: &[Programme]) -> Vec<String> {
+        let scratch = tempfile::tempdir().expect("a directory");
+        let templates = written(list, programmes).expect("written");
+        let files = files(&templates.written).expect("the files");
+        package::write(scratch.path(), &files).expect("the templates are written");
+        problems(scratch.path(), programmes, &templates).expect("the templates are read")
+    }
+
+    #[test]
+    fn a_programme_that_no_template_serves_has_a_reason_which_the_matrix_gives() {
+        // programmes/coverage#Programme without a template
+        let mut listed = template_list(&[]);
+        assert_eq!(
+            problems_of(&listed, &[programme()]),
+            ["programmes/templates.json: toefl-itp has neither a template nor a reason for none"]
+        );
+        listed["withoutTemplate"] =
+            json!([{ "programme": "toefl-itp", "servedBy": [], "reason": "It is a sample." }]);
+        assert_eq!(problems_of(&listed, &[programme()]), Vec::<String>::new());
+        let templates = written(&listed, &[programme()]).expect("written");
+        let matrix = section_of_matrix(&[programme()], &templates).expect("the section");
+        assert_eq!(
+            matrix.last().expect("a row"),
+            "| The whole test | TOEFL ITP | It is a sample. |"
+        );
+        listed["withoutTemplate"][0]["servedBy"] =
+            json!([{ "template": "template-0", "parts": ["listening"] }]);
+        let error = written(&listed, &[programme()]).expect_err("no such template");
+        assert_eq!(error.to_string(), "toefl-itp: no template template-0");
+    }
+
+    #[test]
+    fn a_part_that_no_template_keeps_is_named() {
+        let mut programme = programme();
+        programme.format["parts"][1]["chosen"] = json!({ "demands": [] });
+        let programmes = [programme];
+        assert_eq!(
+            problems_of(&template_list(&[Value::Null]), &programmes),
+            ["programmes/templates.json: no template keeps the part reading of toefl-itp"]
+        );
+        let both = template_list(&[Value::Null, json!(["reading"])]);
+        assert_eq!(problems_of(&both, &programmes), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_mark_in_a_text_of_a_template_is_named_with_the_template() {
+        // platform/test-templates#Mark in a description
+        let mut listed = template_list(&[Value::Null]);
+        listed["marks"] = json!(["TOEFL", "General Training"]);
+        listed["templates"][0]["description"]["en"] = json!("Two parts, as in the toefl-itp");
+        listed["templates"][0]["searchWords"] = json!(["toeflike", "general", "training"]);
+        assert_eq!(
+            problems_of(&listed, &[programme()]),
+            [
+                r#"programmes/templates.json: template-0: the mark TOEFL stands in "Two parts, as in the toefl-itp""#
+            ]
+        );
+        for (member, text) in [
+            ("/id", "general-training"),
+            ("/name/en", "General training"),
+            ("/name/id", "GENERAL TRAINING"),
+            ("/description/id", "Untuk General Training."),
+            ("/searchWords", "general training"),
+        ] {
+            let mut listed = template_list(&[Value::Null]);
+            listed["marks"] = json!(["General Training"]);
+            let held = &mut listed["templates"][0];
+            *held.pointer_mut(member).expect("the member") = if member == "/searchWords" {
+                json!([text])
+            } else {
+                json!(text)
+            };
+            let problems = problems_of(&listed, &[programme()]);
+            assert_eq!(problems.len(), 1, "{member}: {problems:?}");
+            assert!(problems[0].ends_with(&format!("stands in \"{text}\"")));
+        }
+    }
+
+    #[test]
+    fn a_mark_in_what_a_candidate_reads_of_the_test_is_named_with_the_template() {
+        // platform/test-templates#Mark in a title of the test
+        for (member, text) in [
+            ("/parts/0/title", "Listening of TOEFL"),
+            ("/parts/1/sections/0/title", "TOEFL Reading"),
+            ("/reported/0/read/0/label", "TOEFL, total"),
+        ] {
+            let mut programme = programme();
+            *programme.format.pointer_mut(member).expect("the member") = json!(text);
+            assert_eq!(
+                problems_of(&template_list(&[Value::Null]), &[programme]),
+                [format!(
+                    "programmes/templates.json: template-0: the mark TOEFL stands in \"{text}\""
+                )]
+            );
+        }
+    }
+
+    #[test]
+    fn the_matrix_names_what_the_templates_leave_out() {
+        let mut programme = programme();
+        let mut practice = programme.format["parts"][0].clone();
+        practice["sections"][0]["scoring"] = json!({ "counted": false, "demands": [] });
+        let parts = programme.format["parts"].as_array_mut().expect("the parts");
+        parts.push(practice);
+        parts[0]["sections"][0]["parallelForms"] = json!({ "count": 2, "demands": [] });
+        parts[0]["sections"][0]["questionKinds"][0]["interaction"] = json!("correction");
+        parts[1]["chosen"] = json!({ "demands": [] });
+        parts[1]["sections"][0]["scoring"] =
+            json!({ "traits": [{ "outcome": "CONTENT", "maximum": 1 }] });
+        programme.format["cohortScore"] = json!({
+            "scale": { "mean": 500, "standardDeviation": 100, "demands": [] },
+            "method": { "method": "irt_2pl", "placeholder": "Not published.", "demands": [] },
+        });
+        let programmes = [programme];
+        let templates = Templates {
+            written: Vec::new(),
+            without: Vec::new(),
+            marks: Vec::new(),
+        };
+        let left_out = |programmes: &[Programme]| {
+            let lines = section_of_matrix(programmes, &templates).expect("the section");
+            let rows = lines.iter().filter(|line| line.contains("| TOEFL ITP |"));
+            rows.count()
+        };
+        assert_eq!(left_out(&programmes), LEFT_OUT.len());
+        assert_eq!(left_out(&[self::programme()]), 0);
+    }
+
+    #[test]
+    fn a_template_holds_no_question_no_practice_and_no_score_of_a_part_left_out() {
+        let mut format = programme().format;
+        let mut practice = format["parts"][0].clone();
+        practice["identifier"] = json!("practice");
+        practice["sections"][0]["identifier"] = json!("PRACTICE");
+        practice["sections"][0]["scoring"] = json!({ "counted": false, "demands": [] });
+        practice["sections"][0]
+            .as_object_mut()
+            .expect("the section")
+            .remove("maximum");
+        let parts = format["parts"].as_array_mut().expect("the parts");
+        parts.insert(0, practice);
+        parts[2]["chosen"] = json!({ "demands": [] });
+        format["total"]["of"] = json!(["reading1"]);
+        format["levels"] = json!([{ "of": ["listening1", "reading1"], "table": [[0, "A"]] }]);
+        format["reported"][0]["read"] = json!([
+            { "outcome": "SCORE", "label": "Total" },
+            { "outcome": "reading1_LEVEL", "label": "Reading" },
+            { "outcome": "listening1_LEVEL", "label": "Listening" },
+        ]);
+        let Template {
+            stated, document, ..
+        } = whole(&format);
+        assert_eq!(stated.parts.len(), 1);
+        assert_eq!(
+            stated.parts[0].sections,
+            [TemplateSection {
+                qti_identifier: "listening1".to_owned(),
+                title: "listening".to_owned(),
+                time_limit_seconds: None,
+                question_count: 50,
+                question_kinds: vec![QuestionKind::Choice],
+                points: 50.0,
+                wrong_costs: 0.0,
+                places: Vec::new(),
+            }]
+        );
+        for left_out in [
+            "qti-assessment-item-ref",
+            "reading1",
+            "PRACTICE",
+            "SCORE\" ",
+        ] {
+            let declared = document.replace(r#"variable-identifier="SCORE" "#, "");
+            assert!(!declared.contains(left_out), "{left_out}: {document}");
+        }
+        assert!(
+            document.contains(r#"identifier="listening1_LEVEL" view="candidate""#),
+            "{document}"
+        );
+    }
+
+    #[test]
+    fn a_page_of_instructions_keeps_its_place_and_its_least_time_and_asks_for_no_question() {
+        // platform/test-templates#Instructions between two subtests
+        let mut programme = programme();
+        add_instructions(&mut programme.format);
+        let programmes = [programme];
+        let templates = written(&template_list(&[Value::Null]), &programmes).expect("written");
+        let Template {
+            stated, document, ..
+        } = &templates.written[0];
+        let sections = stated.parts.iter().flat_map(|part| &part.sections);
+        let sections = sections.map(|section| {
+            let TemplateSection {
+                qti_identifier,
+                question_count,
+                question_kinds,
+                points,
+                ..
+            } = section;
+            (
+                qti_identifier.as_str(),
+                *question_count,
+                question_kinds.len(),
+                *points,
+            )
+        });
+        assert_eq!(
+            sections.collect::<Vec<_>>(),
+            [
+                ("listening1", 50, 1, 50.0),
+                ("BEFORE_READING", 0, 0, 0.0),
+                ("reading1", 50, 1, 50.0),
+            ]
+        );
+        assert!(
+            document.contains(r#"<qti-time-limits min-time="60"/>"#),
+            "{document}"
+        );
+        let matrix = section_of_matrix(&programmes, &templates).expect("the section");
+        let left_out = matrix.iter().filter(|row| row.contains("TOEFL ITP"));
+        assert_eq!(left_out.count(), 0, "{matrix:?}");
+    }
+
+    #[test]
+    fn each_question_with_a_weight_or_a_time_of_its_own_has_a_place() {
+        let mut format = programme().format;
+        let section = &mut format["parts"][1]["sections"][0];
+        section["questions"]["count"] = json!(2);
+        section["scoring"] = json!({ "markedOutOf": 9, "demands": [] });
+        section["questionWeights"] = json!({ "weights": [1, 2], "demands": [] });
+        section["questionTimeLimit"] = json!({ "seconds": 600, "demands": [] });
+        section["maximum"]["points"] = json!(27);
+        let Template {
+            stated, document, ..
+        } = whole(&format);
+        let section = &stated.parts[1].sections[0];
+        let place = |weight| TemplatePlace {
+            points: 9.0,
+            weight,
+            time_limit_seconds: Some(600),
+        };
+        assert_eq!(section.places, [place(1.0), place(2.0)]);
+        assert!((section.points - 27.0).abs() < f64::EPSILON);
+        assert_eq!(document.matches("<qti-assessment-item-ref").count(), 2);
+        assert!(document.contains(r#"<qti-weight identifier="WEIGHT" value="2"/>"#));
+    }
+
+    #[test]
+    fn a_place_has_the_points_of_every_right_part_and_one_score_in_the_place_of_its_traits() {
+        let mut format = programme().format;
+        let [heard, read] = [0, 1].map(|part| {
+            let section = &mut format["parts"][part]["sections"][0];
+            section["questions"]["count"] = json!(1);
+            section.clone()
+        });
+        let places = |mut section: Value, kind: Value, scoring: Value| {
+            section["questionKinds"] = json!([kind]);
+            section["scoring"] = scoring;
+            section
+        };
+        format["parts"][0]["sections"][0] = places(
+            heard,
+            json!({ "interaction": "dictation", "answers": 8 }),
+            json!({ "correct": 1, "incorrect": 0, "unanswered": 0 }),
+        );
+        format["parts"][1]["sections"][0] = places(
+            read,
+            json!({ "interaction": "extendedText" }),
+            json!({ "traits": [
+                { "outcome": "CONTENT", "maximum": 4 },
+                { "outcome": "GRAMMAR", "maximum": 2 },
+            ] }),
+        );
+        for (part, points) in [(0, 8), (1, 6)] {
+            format["parts"][part]["sections"][0]["maximum"]["points"] = json!(points);
+        }
+        let Template {
+            stated, document, ..
+        } = whole(&format);
+        let points = stated.parts.iter().map(|part| part.sections[0].points);
+        assert_eq!(points.collect::<Vec<_>>(), [8.0, 6.0]);
+        let one_score = r#"variable-identifier="SCORE" section-identifier="reading1"/>"#;
+        assert!(document.contains(one_score) && !document.contains("GRAMMAR"));
+    }
+
+    #[test]
+    fn points_and_weights_of_tenths_give_the_decimals_an_author_reaches() {
+        let mut format = programme().format;
+        let section = &mut format["parts"][0]["sections"][0];
+        section["questions"]["count"] = json!(9);
+        section["questionKinds"][0]["together"] = json!(3);
+        section["scoring"]["correct"] = json!(0.2);
+        section["questionTimeLimit"] = json!({ "seconds": 60, "demands": [] });
+        section["maximum"]["points"] = json!(1.8);
+        let section = &mut format["parts"][1]["sections"][0];
+        section["questions"]["count"] = json!(3);
+        section["questionKinds"][0]["together"] = json!(3);
+        section["questionWeights"] = json!({ "weights": [0.7], "demands": [] });
+        section["maximum"]["points"] = json!(2.1);
+        let Template {
+            stated, document, ..
+        } = whole(&format);
+        // Floats give 0.6000000000000001, 1.7999999999999998,
+        // 2.0999999999999996, and 3.9000000000000004.
+        let [heard, read] = [0, 1].map(|part| &stated.parts[part].sections[0]);
+        assert_eq!(
+            json!([heard.places[0].points, heard.points, read.points]),
+            json!([0.6, 1.8, 2.1])
+        );
+        assert!(
+            document.contains(r#"base-type="float" normal-maximum="3.9""#),
+            "{document}"
+        );
+    }
+
+    #[test]
+    fn an_ability_becomes_a_score_standardised_over_the_cohort_but_for_what_a_marker_gives() {
+        let mut format = programme().format;
+        format["parts"][1]["sections"][0]["scoring"] = json!({ "markedOutOf": 1, "demands": [] });
+        let score = |identifier: &str, section: &str| {
+            json!({
+                "identifier": identifier, "title": identifier, "sections": [section],
+                "maximum": 50, "demands": [],
+            })
+        };
+        format["scores"] = json!([score("HEARD", "listening1"), score("MARKED", "reading1")]);
+        format["cohortScore"] = json!({
+            "scale": { "mean": 500, "standardDeviation": 100, "demands": [] },
+            "method": { "method": "irt_2pl", "placeholder": "Not published.", "demands": [] },
+        });
+        format["reported"][0]["read"] = json!([
+            { "outcome": "HEARD_COHORT", "label": "Listening" },
+            { "outcome": "SCORE", "label": "Total" },
+        ]);
+        let Template {
+            stated, document, ..
+        } = whole(&format);
+        assert_eq!(
+            serde_json::to_value(&stated.cohort_scores).expect("JSON"),
+            json!([{
+                "method": "standardised", "source": "HEARD", "mean": 500.0,
+                "standard_deviation": 100.0, "target": "HEARD_COHORT",
+            }])
+        );
+        assert!(!document.contains("MARKED_COHORT"), "{document}");
+        assert_eq!(stated.estimated_scores, ["Listening"]);
+    }
+}

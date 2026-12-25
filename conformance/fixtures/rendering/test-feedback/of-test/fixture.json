@@ -1,0 +1,33 @@
+{
+  "title": "Test feedback of the test, shown at the end of the test, is shown",
+  "features": ["T-10"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.1 QTI Tests, T-10 Test Feedback (test-level)",
+      "quote": "Feedback provided to the candidate based on conditions set at the test level."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.10 Test-level Feedback",
+      "quote": "Test feedback is shown to the candidate either directly following outcome processing (during the test) or at the end of the test-part or assessment-test as appropriate (referred to as atEnd)."
+    }
+  ],
+  "subject": {
+    "test": "test.xml",
+    "testFeedback": [
+      {
+        "access": "atEnd",
+        "outcome": "RESULT",
+        "identifier": "complete"
+      }
+    ]
+  },
+  "expect": {
+    "shown": [
+      {
+        "text": "You have answered every question of the test."
+      }
+    ]
+  }
+}

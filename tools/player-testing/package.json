@@ -1,0 +1,33 @@
+{
+  "name": "@provatia/player-testing",
+  "version": "0.0.0",
+  "description": "What the tests that drive the player share. Not released.",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./actions": "./src/actions.ts",
+    "./api-report-commands": "./src/api-report-commands.ts",
+    "./api-reports": "./src/api-reports.ts",
+    "./end-test": "./src/end-test.ts",
+    "./fixture-actions": "./src/fixture-actions.ts",
+    "./frame-fields": "./src/frame-fields.ts",
+    "./host-page": "./src/host-page.ts",
+    "./indexed-db": "./src/indexed-db.ts",
+    "./modalities": "./src/modalities.ts",
+    "./parts": "./src/parts.ts",
+    "./reference-device": "./src/reference-device.ts",
+    "./sample-test": "./src/sample-test.ts",
+    "./typing": "./src/typing.ts",
+    "./ways-out": "./src/ways-out.ts"
+  },
+  "scripts": {
+    "check-types": "tsc",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@playwright/test": "catalog:",
+    "@provatia/browser-testing": "workspace:*",
+    "@provatia/kernel-testing": "workspace:*",
+    "@vitest/browser-playwright": "5.1.2"
+  }
+}

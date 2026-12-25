@@ -1,0 +1,49 @@
+{
+  "title": "A candidate who starts at 08:45, fifteen minutes after the subtests began at 08:30, meets Kemampuan Verbal with the 15 minutes left of its 30 on the clock",
+  "session": {
+    "at": "2026-06-07T08:45:00+07:00",
+    "seed": 1,
+    "partSchedule": [
+      {
+        "testPart": "verbal",
+        "opensAt": "2026-06-07T08:30:00+07:00",
+        "closesAt": "2026-06-07T09:00:00+07:00"
+      },
+      {
+        "testPart": "kuantitatif",
+        "opensAt": "2026-06-07T09:00:00+07:00",
+        "closesAt": "2026-06-07T09:50:00+07:00"
+      },
+      {
+        "testPart": "logika",
+        "opensAt": "2026-06-07T09:50:00+07:00",
+        "closesAt": "2026-06-07T10:30:00+07:00"
+      },
+      {
+        "testPart": "structure",
+        "opensAt": "2026-06-07T10:30:00+07:00",
+        "closesAt": "2026-06-07T11:00:00+07:00"
+      },
+      {
+        "testPart": "reading",
+        "opensAt": "2026-06-07T11:00:00+07:00",
+        "closesAt": "2026-06-07T12:00:00+07:00"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "at": "2026-06-07T08:45:05+07:00",
+      "input": {
+        "type": "begin"
+      },
+      "expect": {
+        "test": {
+          "remaining": {
+            "verbal": 895
+          }
+        }
+      }
+    }
+  ]
+}

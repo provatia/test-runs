@@ -1,0 +1,202 @@
+/* The screen of a question: its lines, and what is done with it. */
+.staff-question-lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--provatia-semantic-space-gap-small);
+}
+
+/* A line: whether it is right, its text, and what is done with it. */
+.staff-question-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  column-gap: var(--provatia-semantic-space-gap-medium);
+}
+
+/* Its box takes the room it is seen in, and is pressed around it as well. */
+.staff-question-line > .provatia-choice {
+  margin-inline: calc(
+    (
+        var(--provatia-component-check-size) -
+          var(--provatia-semantic-size-target)
+      ) /
+      2
+  );
+  padding-inline: calc(
+    (
+        var(--provatia-semantic-size-target) -
+          var(--provatia-component-check-size)
+      ) /
+      2
+  );
+}
+
+.staff-question-line > :is([id], .provatia-field):not(.staff-question-number) {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* What a statement is judged as, under it and apart from the next. */
+.staff-question-line:has(> .staff-question-judged) {
+  padding-block-end: var(--provatia-semantic-space-gap-small);
+}
+
+.staff-question-line > .staff-question-judged[id] {
+  flex-basis: 100%;
+}
+
+/* A field as wide as the number it takes. */
+.staff-question-number,
+.staff-question-worth .provatia-field-control {
+  width: calc(2 * var(--provatia-semantic-size-target));
+}
+
+/* The points beside the topic, which takes the rest of the line. */
+.staff-question-points,
+.staff-question-numbers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--provatia-semantic-space-gap-medium);
+}
+
+:is(.staff-question-points, .staff-question-numbers) > * {
+  max-width: 100%;
+  overflow-wrap: break-word;
+}
+
+.staff-question-points > #question-topic {
+  flex: 1 1 0;
+}
+
+.staff-question-numbers > * {
+  flex: 1 1 0;
+}
+
+/* A sound or a video, or help with words. */
+.staff-question-beside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--provatia-semantic-space-gap-medium);
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+
+/* What is missing, and under it a link to each, as red as what it says. */
+.staff-question-missing {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.staff-question-missing a {
+  color: inherit;
+}
+
+/* What saves it stands at the end, after what is said of it. */
+.staff-question-end {
+  justify-content: flex-end;
+}
+
+.staff-question-end > p {
+  flex: 1 1 calc(3 * var(--provatia-semantic-size-target));
+  max-width: 100%;
+  margin: 0;
+  color: var(--provatia-semantic-color-text-muted);
+  font-size: var(--provatia-semantic-font-size-small);
+  overflow-wrap: break-word;
+}
+
+/* What is pasted, or an example of it, line under line. */
+.staff-question-written {
+  margin: 0;
+  white-space: pre-line;
+}
+
+/* What an entry is matched with, beside it, and under it where it is narrow. */
+.staff-question-line:has(> .staff-question-matches)
+  > :is([id], .staff-question-matches):not(.staff-question-number) {
+  flex: 1 1 calc(5 * var(--provatia-semantic-size-target));
+}
+
+.staff-question-matches {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* The further kinds, two in a row where there is room. */
+.staff-question-kinds {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(100%, calc(6 * var(--provatia-semantic-size-target))), 1fr)
+  );
+  gap: var(--provatia-semantic-space-gap-medium);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.staff-question-kind {
+  justify-content: flex-start;
+  gap: var(--provatia-semantic-space-gap-large);
+  padding: var(--provatia-semantic-space-inset-region);
+  width: 100%;
+  height: 100%;
+  font-weight: var(--provatia-semantic-font-weight-body);
+  text-align: start;
+}
+
+.staff-question-kind > span,
+.staff-question-kind strong {
+  display: block;
+}
+
+.staff-question-kind strong + span {
+  color: var(--provatia-semantic-color-text-muted);
+  font-size: var(--provatia-semantic-font-size-small);
+}
+
+.staff-question-drawing {
+  flex: none;
+  fill: none;
+  stroke: var(--provatia-semantic-color-border-default);
+  width: calc(2 * var(--provatia-semantic-size-target));
+}
+
+.staff-question-drawing-text {
+  stroke-width: 8;
+  stroke-linecap: round;
+}
+
+/* A marked word: whether it is right, and what unmarks it. */
+.staff-question-marked {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--provatia-semantic-space-gap-medium);
+}
+
+/* The rule between two parts is that of their list. */
+li .staff-section:last-child > div > .staff-setting:last-child {
+  border-block-end: 0;
+}
+
+.staff-question-film {
+  max-width: 100%;
+  max-height: calc(8 * var(--provatia-semantic-size-target));
+}
+
+/* A translation: its language, and its text. */
+.staff-question-translation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--provatia-semantic-space-gap-medium);
+}
+
+.staff-question-translation > [id] {
+  flex: 1 1 calc(5 * var(--provatia-semantic-size-target));
+  min-width: 0;
+}

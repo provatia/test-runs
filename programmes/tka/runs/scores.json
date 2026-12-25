@@ -1,0 +1,561 @@
+{
+  "title": "A candidate who chose Fisika and Biologi takes the practice, the three compulsory subjects with their surveys, and those two subjects alone; a right answer of each kind scores 1, each subject the sum of its questions, and the total the subjects, while the practice and the surveys count for nothing; a score of 725.00 is Istimewa, and one below it has no predikat",
+  "session": {
+    "at": "2026-10-26T07:00:00+07:00",
+    "seed": 1,
+    "context": {
+      "variables": {
+        "CHOSEN_PARTS": {
+          "list": {
+            "identifier": ["fisika", "biologi"]
+          }
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-10-26T07:00:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-10-26T07:00:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:00:15+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "bahasa-indonesia",
+            "item": "BIN-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:00:20+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-10-26T07:00:25+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:00:30+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "BIN-02"
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:00:35+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-10-26T07:00:40+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "identifier": ["B", "D"]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:00:45+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "BIN-03"
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:00:50+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-10-26T07:00:55+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [
+                ["P1", "SALAH"],
+                ["P2", "BENAR"],
+                ["P3", "SALAH"]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:01:00+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "BIN-04"
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:01:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-10-26T07:01:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:01:15+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "survei-karakter",
+            "item": "SURVEI-KARAKTER-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:01:20+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-10-26T07:01:25+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:01:30+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "bahasa-inggris",
+            "item": "BING-01"
+          }
+        }
+      }
+    },
+    {
+      "input": {
+        "type": "begin"
+      },
+      "at": "2026-10-26T07:01:35+07:00"
+    },
+    {
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      },
+      "at": "2026-10-26T07:01:40+07:00"
+    },
+    {
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "BING-02"
+        }
+      },
+      "at": "2026-10-26T07:01:45+07:00"
+    },
+    {
+      "input": {
+        "type": "begin"
+      },
+      "at": "2026-10-26T07:01:50+07:00"
+    },
+    {
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "identifier": ["A", "D"]
+            }
+          }
+        }
+      },
+      "at": "2026-10-26T07:01:55+07:00"
+    },
+    {
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "BING-03"
+        }
+      },
+      "at": "2026-10-26T07:02:00+07:00"
+    },
+    {
+      "input": {
+        "type": "begin"
+      },
+      "at": "2026-10-26T07:02:05+07:00"
+    },
+    {
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [
+                ["P1", "SALAH"],
+                ["P2", "BENAR"],
+                ["P3", "BENAR"]
+              ]
+            }
+          }
+        }
+      },
+      "at": "2026-10-26T07:02:10+07:00"
+    },
+    {
+      "at": "2026-10-26T07:02:15+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "survei-lingkungan-belajar",
+            "item": "SULINGJAR-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:02:20+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "matematika",
+            "item": "MAT-01"
+          }
+        }
+      }
+    },
+    {
+      "input": {
+        "type": "begin"
+      },
+      "at": "2026-10-26T07:02:25+07:00"
+    },
+    {
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      },
+      "at": "2026-10-26T07:02:30+07:00"
+    },
+    {
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "MAT-03"
+        }
+      },
+      "at": "2026-10-26T07:02:35+07:00"
+    },
+    {
+      "input": {
+        "type": "begin"
+      },
+      "at": "2026-10-26T07:02:40+07:00"
+    },
+    {
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [
+                ["P1", "BENAR"],
+                ["P2", "BENAR"],
+                ["P3", "SALAH"]
+              ]
+            }
+          }
+        }
+      },
+      "at": "2026-10-26T07:02:45+07:00"
+    },
+    {
+      "at": "2026-10-26T07:02:50+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "fisika",
+            "item": "FIS-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:02:55+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-10-26T07:03:00+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:03:05+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "biologi",
+            "item": "BIO-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:03:10+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-10-26T07:03:15+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:03:20+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "BIN": {
+              "base": {
+                "float": 3
+              }
+            },
+            "BING": {
+              "base": {
+                "float": 2
+              }
+            },
+            "MAT": {
+              "base": {
+                "float": 1
+              }
+            },
+            "FIS": {
+              "base": {
+                "float": 1
+              }
+            },
+            "BIO": {
+              "base": {
+                "float": 1
+              }
+            },
+            "SCORE": {
+              "base": {
+                "float": 8
+              }
+            }
+          },
+          "items": {
+            "LATIHAN-01": {
+              "variables": {}
+            },
+            "SURVEI-KARAKTER-01": {
+              "variables": {}
+            },
+            "BIN-02": {
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 1
+                  }
+                }
+              }
+            },
+            "BIN-03": {
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 1
+                  }
+                }
+              }
+            },
+            "BIN-04": {
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 0
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:10:00+07:00",
+      "input": {
+        "type": "externalScore",
+        "outcome": "FIS_COHORT",
+        "value": {
+          "base": {
+            "float": 724.99
+          }
+        }
+      },
+      "expect": {
+        "test": {
+          "variables": {
+            "FIS_COHORT": {
+              "base": {
+                "float": 724.99
+              }
+            },
+            "FIS_COHORT_LEVEL": {
+              "base": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-10-26T07:11:00+07:00",
+      "input": {
+        "type": "externalScore",
+        "outcome": "BIO_COHORT",
+        "value": {
+          "base": {
+            "float": 725
+          }
+        }
+      },
+      "expect": {
+        "test": {
+          "variables": {
+            "BIO_COHORT": {
+              "base": {
+                "float": 725
+              }
+            },
+            "BIO_COHORT_LEVEL": {
+              "base": {
+                "string": "Istimewa"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

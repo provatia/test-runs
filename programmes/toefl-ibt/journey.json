@@ -1,0 +1,227 @@
+{
+  "screens": [
+    {
+      "screen": "Before the test",
+      "statements": [
+        {
+          "statement": "The candidate sets the volume of the headphones.",
+          "cites": [
+            {
+              "document": "TF",
+              "at": "Q3",
+              "quote": "including steps like adjusting the headphone volume"
+            }
+          ],
+          "demands": ["volume-control"]
+        }
+      ]
+    },
+    {
+      "screen": "Reading",
+      "statements": [
+        {
+          "statement": "In Complete the Words the candidate types the missing letters of ten words of one paragraph; the text of every other task stays beside its questions, each answered by one option of four.",
+          "cites": [
+            {
+              "document": "OV",
+              "at": "p. 5",
+              "quote": "Following an intact first sentence, the second half of every second word is deleted"
+            },
+            {
+              "document": "BP",
+              "at": "p. 8",
+              "quote": "All texts remain visible throughout the task."
+            }
+          ],
+          "demands": ["kinds-of-question"]
+        },
+        {
+          "statement": "A clock shows the time of the module; Next and Back move between its questions, and no question of the first module opens once the second has begun.",
+          "cites": [
+            {
+              "document": "PT1",
+              "at": "p. 2",
+              "quote": "You can use Next and Back to move to the next question or return to previous questions within the same module."
+            },
+            {
+              "document": "PT1",
+              "at": "p. 2",
+              "quote": "you WILL NOT be able to return to Module 1 once you have begun Module 2."
+            },
+            {
+              "document": "TF",
+              "at": "Q9",
+              "quote": "Test takers can't skip or go back between stages."
+            }
+          ],
+          "demands": [
+            "free-movement-within-a-part",
+            "no-return-to-ended-part",
+            "time-limit-of-a-part"
+          ]
+        },
+        {
+          "statement": "The candidate's answers in the first module choose an easier or a harder second module.",
+          "cites": [
+            {
+              "document": "TM",
+              "at": "II-7",
+              "quote": "two possible paths: Router + Lower module; Router + Upper module."
+            }
+          ],
+          "demands": ["two-stage-adaptive"]
+        }
+      ]
+    },
+    {
+      "screen": "Listening",
+      "statements": [
+        {
+          "statement": "Each recording is played once; one of a conversation, an announcement, or a talk serves two to four questions, and the candidate reads printed options and chooses one.",
+          "cites": [
+            {
+              "document": "BP",
+              "at": "p. 11",
+              "quote": "Recordings are played once."
+            },
+            {
+              "document": "OV",
+              "at": "p. 12",
+              "quote": "answers four questions about it"
+            }
+          ],
+          "demands": ["recording-plays-once-by-itself", "kinds-of-question"],
+          "note": "ETS does not say whether a recording starts by itself; the demand keeps a control that pauses it, as the design decision \"The same behaviour, not the same look\" asks."
+        },
+        {
+          "statement": "A clock shows the time of each question; Next moves on, and no earlier question opens again.",
+          "cites": [
+            {
+              "document": "PT1",
+              "at": "p. 15",
+              "quote": "the clock will show you how much time you have to complete each question. You can use Next move to the next question. You WILL NOT be able to return to previous questions."
+            }
+          ],
+          "demands": [
+            "time-limit-per-question",
+            "no-return-to-previous-question"
+          ]
+        }
+      ]
+    },
+    {
+      "screen": "Writing",
+      "statements": [
+        {
+          "statement": "The candidate moves words into the blanks of each of ten sentences under one clock, then writes an email in 7 minutes and a post for an academic discussion in 10.",
+          "cites": [
+            {
+              "document": "PT1",
+              "at": "p. 27",
+              "quote": "A clock will show you how much time you have to complete this task."
+            },
+            {
+              "document": "PT1",
+              "at": "p. 29",
+              "quote": "You will have 7 minutes to write the email."
+            },
+            {
+              "document": "PT1",
+              "at": "p. 30",
+              "quote": "You will have 10 minutes to write."
+            }
+          ],
+          "demands": ["kinds-of-question", "time-limit-of-a-part"]
+        },
+        {
+          "statement": "While the candidate writes the email or the post, the words written are counted, and the candidate can hide the count.",
+          "cites": [
+            {
+              "document": "TM",
+              "at": "Figure 9"
+            },
+            {
+              "document": "TM",
+              "at": "Figure 10"
+            }
+          ],
+          "demands": ["word-count-shown"]
+        }
+      ]
+    },
+    {
+      "screen": "Speaking",
+      "statements": [
+        {
+          "statement": "The candidate repeats seven sentences and answers four questions of an interviewer by speaking, without time to prepare, while a clock shows the time left to speak.",
+          "cites": [
+            {
+              "document": "PT1",
+              "at": "p. 33",
+              "quote": "The clock will indicate how much time you have to speak. No time for preparation will be provided."
+            },
+            {
+              "document": "OV",
+              "at": "p. 19",
+              "quote": "They have 45 seconds to answer each question."
+            }
+          ],
+          "demands": ["spoken-response-recorded"]
+        },
+        {
+          "statement": "The written and spoken responses are scored against their criteria.",
+          "cites": [
+            {
+              "document": "TF",
+              "at": "Q12",
+              "quote": "The Speaking and Writing responses will be scored by the ETS proprietary AI scoring engine according to the criteria outlined in the scoring guides."
+            }
+          ],
+          "demands": ["marker-scored-response"],
+          "note": "A marker scores them in a simulation."
+        }
+      ]
+    },
+    {
+      "screen": "End of the test",
+      "statements": [
+        {
+          "statement": "The candidate sees their unofficial scores of Reading and Listening, then chooses to report or cancel their scores, and cancels all sections if they cancel.",
+          "cites": [
+            {
+              "document": "BU",
+              "at": "p. 11",
+              "quote": "At the end of the test, you will be able to view your unofficial scores for the Listening and Reading sections"
+            },
+            {
+              "document": "BU",
+              "at": "p. 11",
+              "quote": "If you choose to cancel your scores, you must cancel all sections."
+            }
+          ],
+          "demands": ["score-shown-at-end", "cancel-scores-at-end"]
+        }
+      ]
+    },
+    {
+      "screen": "Scores",
+      "statements": [
+        {
+          "statement": "The candidate's official scores, a band for each section and the overall band, are in their ETS account 3 days after the test.",
+          "cites": [
+            {
+              "document": "US",
+              "at": "scores",
+              "quote": "Your scores will be available in your ETS account 3 days after your test date."
+            },
+            {
+              "document": "OV",
+              "at": "p. 21"
+            }
+          ],
+          "demands": ["part-scores-shown-to-candidate"]
+        }
+      ]
+    }
+  ]
+}

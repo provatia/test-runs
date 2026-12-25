@@ -1,0 +1,71 @@
+{
+  "title": "In a linear test part a section whose last item is skipped by its pre-condition has been presented, so its true branch rule moves the session to the section it targets, and the section between is not presented",
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.23 \"BranchRule\" Class Description",
+      "quote": "A branch-rule is a simple expression attached to an assessment-item-ref, assessment-section or test-part that is evaluated after the item, section or part has been presented to the candidate."
+    }
+  ],
+  "interpretations": ["INT-125"],
+  "scenarios": [
+    "qti/test-processing#Branch rule of a section whose last item is skipped"
+  ],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "submit"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "I4"
+          },
+          "items": {
+            "I2": {
+              "state": "initial"
+            },
+            "I3": {
+              "state": "initial"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

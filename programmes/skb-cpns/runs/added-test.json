@@ -1,0 +1,107 @@
+{
+  "title": "A candidate given the added psychological test meets it after SKB, scored by the weights of its options",
+  "session": {
+    "at": "2027-01-11T08:00:00+07:00",
+    "seed": 1,
+    "context": {
+      "variables": {
+        "CHOSEN_PARTS": {
+          "list": {
+            "identifier": ["TAMBAHAN"]
+          }
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2027-01-11T08:00:03+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "BIDANG-001"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:00:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:00:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:00:15+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "TAMBAHAN",
+            "item": "PSIKOTES-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:00:20+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:00:25+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:00:30+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "BIDANG": {
+              "base": {
+                "float": 5
+              }
+            },
+            "PSIKOTES": {
+              "base": {
+                "float": 4
+              }
+            },
+            "SCORE": {
+              "base": {
+                "float": 5
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

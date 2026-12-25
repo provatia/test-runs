@@ -1,0 +1,13 @@
+{
+  // The scripts that run in k6, not in Node.js.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    // @types/k6 does not compile under exactOptionalPropertyTypes; the
+    // suite's own code is checked in full.
+    "skipLibCheck": true,
+    "allowImportingTsExtensions": true,
+    "types": ["k6"]
+  },
+  "include": ["*.ts"]
+}

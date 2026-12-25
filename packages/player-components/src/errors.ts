@@ -1,0 +1,40 @@
+/**
+ * A component was given QTI markup it cannot show: XML that is not well
+ * formed; a document other than the item, stimulus, rubric block, or test
+ * feedback it shows; or a response declaration without a cardinality, or
+ * with a cardinality or base type QTI does not define. A `RenderingFailedEvent`
+ * reports it.
+ */
+export class InvalidItemMarkupError extends Error {
+  override readonly name = "InvalidItemMarkupError";
+}
+
+/**
+ * An image a component draws cannot be loaded or decoded: the canvas of a
+ * drawing interaction, the drawing its response holds, or the image of a
+ * graphic interaction, which no `img` shows where the item renderer shows
+ * its fallback content instead. A `RenderingFailedEvent` reports it.
+ */
+export class UnloadableImageError extends Error {
+  override readonly name = "UnloadableImageError";
+}
+
+/**
+ * A portable custom interaction gave a response that cannot be read: its
+ * `getResponse` throws, or returns no QTI value, or one over 1 MiB. The
+ * response recorded before stays. A `RenderingFailedEvent` reports it.
+ */
+export class UnreadableResponseError extends Error {
+  override readonly name = "UnreadableResponseError";
+}
+
+/**
+ * A portable custom interaction cannot be constructed: the item view gives
+ * it no module, or a module's URL is not an asset URL of the delivery; no
+ * location of a module delivered it; its modules register no interaction
+ * of its type; or the interaction's getInstance throws. A
+ * `RenderingFailedEvent` reports it.
+ */
+export class InteractionConstructionError extends Error {
+  override readonly name = "InteractionConstructionError";
+}

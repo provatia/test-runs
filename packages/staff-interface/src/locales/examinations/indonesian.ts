@@ -1,0 +1,1005 @@
+/** The strings in Indonesian that only the examinations show. */
+import { shown } from "../indonesian.ts";
+import type { ENGLISH } from "./english.ts";
+
+export const INDONESIAN: typeof ENGLISH = {
+  examinations: {
+    now: "Sekarang",
+    next: "Berikutnya",
+    done: "Selesai",
+    nothingNow: "Tidak ada yang perlu Anda kerjakan sekarang.",
+    create: "Ujian baru",
+    none: "Belum ada ujian.",
+    noTest: "Ujian memerlukan tes. Buat dulu tesnya.",
+    noTestYet: "Belum ada tes. Minta penyusun soal membuatnya.",
+    makeTest: "Tes baru",
+    importTest: "Impor tes",
+    noCandidate: "Ujian memerlukan peserta. Tambahkan sekarang.",
+    isDraft: "Belum terbit.",
+    until: (time) => `Dibuka sampai ${time}.`,
+    startsNobody: "Tidak ada lagi yang bisa mulai.",
+    waiting: (count) => `${shown(count)} orang menunggu`,
+    toMark: (count) => `${shown(count)} jawaban belum dinilai`,
+    toRelease: (count) => `${shown(count)} hasil belum dirilis`,
+    cohortRefused: (reason) => `Skor kohortnya tidak dapat dihitung: ${reason}`,
+    finish: "Selesaikan",
+    shareCodes: "Bagikan kode",
+    openInvigilation: "Awasi ujiannya",
+    mark: "Nilai",
+    release: "Rilis",
+    results: "Hasil",
+    ofExamination: (action, title) => `${action}: ${title}`,
+    stages: {
+      draft: "Belum terbit, jadi belum ada yang bisa masuk.",
+      published: "Sudah terbit.",
+      marking: "Sudah ditutup.",
+      releasing: "Sudah ditutup dan dinilai.",
+      scoring: "Sudah ditutup, dan skor kohortnya tidak dapat dihitung.",
+      done: "Sudah ditutup.",
+    },
+    cohortScores: "Skor kohort",
+    nobodyEntered: "Belum ada pesertanya.",
+    codesReady: (count) =>
+      `${shown(count)} peserta bisa masuk begitu dibuka, masing-masing dengan kodenya.`,
+    nobodyWaits: "Tidak ada yang menunggu.",
+    roomStaff: "Pengawas tiap ruang",
+    roomWithoutStaff: "Belum ada yang ditugaskan.",
+    assignStaff: "Tugaskan orang",
+    enterAlone:
+      "Peserta masuk cukup dengan kodenya. Tidak perlu ada yang menerima.",
+    peopleWait: (count) => `${shown(count)} orang menunggu`,
+    lookAndRelease: "Lihat dan rilis",
+    everything: "Semua tentang ujian ini",
+    entries: "Peserta ujian ini",
+    accessCodes: "Kode akses",
+    settings: "Pengaturan",
+    sentence: [
+      "Ujikan",
+      { blank: "test" },
+      "kepada",
+      { blank: "takers" },
+      ",",
+      { blank: "day" },
+      "pukul",
+      { blank: "time" },
+      ",",
+      { blank: "length" },
+      ". Yang dilihat peserta setelah dirilis:",
+      { blank: "reads" },
+      ".",
+    ],
+    whichTest: "tes apa",
+    whom: "siapa",
+    whomRule: "Pilih siapa pesertanya.",
+    later: "Pilih nanti",
+    laterChosen: "yang saya pilih nanti",
+    findTest: "Cari judul tes",
+    noSuchTest: "Tidak ada tes dengan judul itu.",
+    noGroup: "Belum ada grup. Berkas berisi peserta akan membuatnya.",
+    anotherDay: "Hari lain",
+    anotherTime: "Jam lain",
+    anotherLength: "Menit",
+    lasting: (length) => `selama ${length}`,
+    openUntil: (time) => `sampai ${time}`,
+    lastDay: "Sampai akhir tanggal",
+    consequence: (time) =>
+      `Peserta bisa mulai sampai ${time}. Yang sudah mulai mengerjakan sampai waktunya sendiri habis.`,
+    moreSettings: "Pengaturan lain",
+    submitCreate: "Buat ujian",
+    notEntered: (group) =>
+      `Ujiannya sudah dibuat, tetapi ${group} belum masuk. Tambahkan di sini.`,
+    offers: "Tesnya",
+    changePurpose: {
+      published: "Tes dan cara menilainya tetap seperti saat diterbitkan.",
+      closed: "Yang dilihat peserta bisa diubah sampai hasil pertama dirilis.",
+    },
+    title: "Judul",
+    usualTitle: (title) => `Dilihat peserta. Bila dikosongkan: ${title}`,
+    test: "Tes",
+    testVersion: "Versi tes",
+    attemptLimit: "Berapa kali tiap peserta boleh mengikuti",
+    opensAt: "Dibuka",
+    closesAt: "Tidak ada yang mulai setelah",
+    closesAtDescription:
+      "Yang sudah mulai mengerjakan sampai waktunya sendiri habis.",
+    endsAt: "Semua berhenti",
+    endsAtDescription:
+      "Berapa pun sisa waktunya. Kosongkan bila tidak ada batas bersama.",
+    breakMinutes: "Paling lama istirahat setiap peserta, dalam menit",
+    breaksOfWhom: "Untuk peserta yang kebutuhan khususnya memberi istirahat.",
+    breaksUnlimited:
+      "Istirahat tidak dibatasi selain oleh akhir ujian, dan peserta bisa berada di luar pandangan pengawas selama istirahat.",
+    breaksLimited: (minutes) =>
+      minutes === "0"
+        ? "Tidak ada yang boleh beristirahat."
+        : `Tes berjalan lagi sendiri setelah ${minutes} menit istirahat seluruhnya, sudah kembali atau belum pesertanya.`,
+    breaksUnfit: (count, end) =>
+      `${shown(count)} peserta yang boleh beristirahat mungkin belum selesai saat semua berhenti pukul ${end}.`,
+    breaksFitBy: (end) => `Dengan akhir pukul ${end}, waktunya cukup.`,
+    breaksWithoutEnd:
+      "Istirahatnya tidak dibatasi, jadi tidak ada akhir yang pasti cukup.",
+    breaksUnchecked:
+      "Belum bisa diperiksa apakah semua istirahat cukup sebelum ujian berakhir. Buka lagi halaman ini sebelum menerbitkan.",
+    endLater: (end) => `Ubah akhir menjadi ${end}`,
+    endsLater: (end) => `Semua berhenti pukul ${end}.`,
+    admissionGroup: "Penerimaan peserta",
+    admission: "Siapa yang menerima peserta",
+    admissions: {
+      invigilator: "Pengawas, yang memeriksa tiap peserta",
+      automatic: "Kodenya sendiri, saat dimasukkan",
+    },
+    admissionFixed: (admission) => `Siapa yang menerima peserta: ${admission}.`,
+    startCodeMinutes: "Menit sampai token berganti",
+    startCodeMinutesDescription:
+      "Dari 5 sampai 120. Peserta lalu hanya bisa mulai dengan token yang dirilis koordinator dan diumumkan pengawas. Kosongkan jika tanpa token.",
+    noStartCodeFixed: "Peserta mulai tanpa token.",
+    startCodeFixed: (minutes) =>
+      `Peserta mulai dengan token yang diumumkan pengawas, yang berganti tiap ${String(minutes)} menit.`,
+    deviceCheck: "Uji perangkat sebelum Mulai ujian",
+    deviceChecks: {
+      none: "Tidak ada",
+      sound: "Suara: peserta mendengar bunyi contoh",
+      sound_and_microphone:
+        "Suara dan mikrofon: peserta juga merekam suaranya dan mendengarnya diputar kembali",
+    },
+    deviceCheckFixed: (check) => `Uji perangkat sebelum Mulai ujian: ${check}.`,
+    questionScreen: "Layar soal",
+    endWaits: "Ujian baru bisa diakhiri setelah semua soal dijawab",
+    endWaitsDescription:
+      "Sampai saat itu, ujian berakhir ketika waktu habis. Halaman petunjuk tidak perlu dijawab.",
+    endWaitsFixed:
+      "Ujian baru bisa diakhiri setelah semua soal dijawab, atau berakhir ketika waktu habis.",
+    endFreeFixed:
+      "Peserta boleh mengakhiri ujian dengan soal yang belum dijawab.",
+    finalWhenChosen:
+      "Jadikan opsi pertama yang dikonfirmasi sebagai jawaban final",
+    finalWhenChosenDescription:
+      "Pada soal dengan satu pilihan, peserta mengonfirmasi opsi yang dipilihnya, dan tidak dapat mengubahnya lagi.",
+    finalWhenChosenFixed:
+      "Opsi pertama yang dikonfirmasi peserta adalah jawaban finalnya.",
+    offeredSupports: "Setiap peserta boleh menyalakan",
+    offeredSupportsDescription:
+      "Selain yang diberikan oleh kebutuhan masing-masing peserta. Perubahan berlaku bagi ujian yang dimulai sesudahnya.",
+    supportsFixed: (supports) =>
+      `Setiap peserta boleh menyalakan: ${supports}.`,
+    noSupportsFixed:
+      "Tidak ada dukungan yang ditawarkan kepada setiap peserta.",
+    warningMinutes: "Sisa menit saat peserta diingatkan",
+    warningMinutesDescription:
+      "Waktu lalu tampil sendiri, juga bagi yang menyembunyikannya.",
+    warningMinutesFixed: (minutes) =>
+      `Peserta diingatkan saat waktu tersisa ${String(minutes)} menit.`,
+    forms: "Soal yang diberikan kepada tiap peserta",
+    exposureLimit: "Paling banyak peserta yang melihat satu soal, dalam persen",
+    exposureLimitDescription:
+      "Dari 1 sampai 99. Bila tes mengundi soalnya, setiap peserta lebih dulu diberi soal yang dilihat lebih sedikit peserta. Kosongkan untuk tanpa batas.",
+    exposureUnlimitedFixed: "Soal diundi tanpa batas.",
+    exposureLimitFixed: (percent) =>
+      `Satu soal diundi untuk paling banyak ${String(percent)}% peserta selama soal lain masih ada.`,
+    linkingItems: "Soal yang sengaja dipakai bersama",
+    linkingItemsDescription:
+      "Pengenal soal yang sengaja dipakai juga oleh ujian lain, misalnya untuk menautkan skornya, dipisah spasi. Soal ini tidak dihitung di antara soal yang sama.",
+    noLinkingItemsFixed: "Tidak ada soal yang sengaja dipakai bersama.",
+    linkingItemsFixed: (items) => `Sengaja dipakai bersama: ${items}.`,
+    sharedItems: "Soalnya yang juga bisa muncul di ujian lain",
+    sharedWith: (title, count) => `${title}: ${shown(count)} soal`,
+    sharedConsequences: "Peserta ujian-ujian ini bisa mendapat soal yang sama.",
+    sharedUnchecked:
+      "Belum bisa diperiksa apakah soalnya juga bisa muncul di ujian lain. Buka lagi halaman ini sebelum menerbitkan.",
+    scheduled: "Setiap bagian dibuka dan ditutup pada waktunya sendiri",
+    scheduledDescription:
+      "Peserta yang terlambat mulai di bagian yang sedang dibuka, dan bagian yang sudah ditutup dihitung tidak dijawab. Jeda dan tambahan waktu memundurkan penutupannya. Waktunya dapat diubah sampai peserta pertama mulai.",
+    partOpensAt: "Dibuka",
+    partClosesAt: "Ditutup",
+    scheduleRules: {
+      testPart:
+        "Tes ini tidak punya bagian ini. Matikan lalu nyalakan lagi waktunya untuk memakai bagian-bagian tesnya.",
+      opensAt:
+        "Masukkan waktu yang tidak lebih awal dari penutupan bagian sebelumnya.",
+      closesAt: "Masukkan waktu yang lebih lambat dari pembukaannya.",
+    },
+    released: "Peserta melihat hasilnya",
+    releasedWhen: {
+      by_staff: "Setelah Anda merilisnya, sesudah ujian ditutup",
+      at_completion: "Begitu mereka selesai",
+    },
+    publishedFixed: "Ini tetap seperti saat diterbitkan.",
+    closedFixed: "Ini tetap seperti saat ditutup.",
+    fixedByRelease: "Hasil sudah dirilis, jadi ini tetap seperti sekarang.",
+    solutionsShown: "Peserta melihat kunci jawaban dan pembahasan",
+    solutionsWhen: {
+      at_close: "Sesudah ujian ditutup",
+      at_completion: "Begitu hasilnya dirilis",
+    },
+    solutionsDescription:
+      "Menampilkannya begitu hasil dirilis memerlukan hasil yang dilihat peserta begitu selesai, tiap peserta mengikuti satu kali, dan tanpa peringkat, agar tidak ada yang mengikuti lagi atau diperingkat setelah melihatnya.",
+    releasedByReleasers:
+      "Hanya yang boleh merilis hasil yang dapat mengubah ini.",
+    releasedForPractice:
+      "Hanya yang boleh merilis hasil yang dapat mengubah ini. Anda juga dapat bila peserta masuk cukup dengan kodenya, asalkan mereka tidak melihat pembahasan atau Anda juga penyusun soal.",
+    solutionsByReleasers:
+      "Hanya penyusun soal, atau yang boleh merilis hasil, yang dapat menambahkan pembahasan, karena peserta melihat hasilnya begitu selesai.",
+    mayCancel: "Peserta boleh membatalkan hasilnya",
+    mayCancelDescription:
+      "Mereka melihatnya begitu selesai, lalu mempertahankan atau membatalkannya sampai ujian ditutup. Hasil yang dibatalkan tidak pernah dirilis, dan tidak diberi peringkat.",
+    cancelling: {
+      offered: "Peserta boleh membatalkan hasilnya begitu selesai.",
+      notOffered: "Peserta mempertahankan semua hasil.",
+    },
+    cohortStated: (count) =>
+      count === 0
+        ? "Tidak ada skor yang dihitung dari semua pesertanya."
+        : `${shown(count)} skor kohort dihitung dari semua pesertanya setelah ujian ditutup.`,
+    changeCohortScores: "Ubah skor kohort",
+    cohortLost: (count) =>
+      `Dengan tes ini, ${shown(count)} skor kohort yang diatur untuk tes sebelumnya dihapus dari ujian ini. Ujian ini memakai skor kohort dari templat tes ini, jika ada.`,
+    safeExamBrowser: "Safe Exam Browser",
+    inSafeExamBrowser: "Dikerjakan di Safe Exam Browser",
+    safeExamBrowserWarning:
+      "Peserta masuk dan menjawab hanya di Safe Exam Browser. Permintaan dari browser lain menjeda ujiannya sampai pengawas melanjutkannya.",
+    safeExamBrowserOn: "Dikerjakan di Safe Exam Browser.",
+    safeExamBrowserOff: "Dikerjakan di browser apa saja.",
+    browserExamKeys: "Browser Exam Key",
+    browserExamKeysDescription:
+      "Satu per baris, untuk tiap versi Safe Exam Browser yang dipakai peserta. Simpan konfigurasinya, buka di versi itu pada komputer acuan, lalu isi kunci yang dihitung browser untuknya: kunci hanya berlaku untuk ujian ini.",
+    configKey: "Config Key",
+    saveConfiguration: "Simpan konfigurasi",
+    configurationServed:
+      "Simpan untuk menghitung kuncinya sebelum penerbitan. Yang hanya membaca ujian dapat menyimpannya sejak 30 menit sebelum ujian dibuka, untuk membuka Safe Exam Browser dengannya di setiap komputer di ruang. Peserta yang memasukkan kode di browser lain juga diberi konfigurasi ini.",
+    scoreBoard: "Papan skor",
+    boardNeeds:
+      "Papan skor memerlukan hasil yang dilihat peserta begitu mereka selesai.",
+    boardAddress: "Alamat papan skor",
+    boardShown: "Tampilkan papan skor",
+    boardWarning:
+      "Siapa pun yang tahu alamatnya dapat membaca hasil yang sudah dirilis menurut nomor ujian, tanpa nama. Baris yang muncul tak lama setelah orang yang dikenal selesai dapat menunjukkan milik siapa baris itu.",
+    commentsShown: "Peserta membaca komentar penilai",
+    commentsDescription:
+      "Bersama hasil yang sudah dirilis: komentar dari nilai yang menentukan tiap jawaban. Penilai diberi tahu di samping kolom komentarnya. Komentar yang ditulis saat pilihan ini mati tidak pernah menyertai hasil.",
+    scoreReports: "Laporan skor",
+    reportsIssued: "Terbitkan setiap hasil final sebagai laporan skor",
+    reportsDescription:
+      "Peserta mengunduhnya, dan siapa pun yang tahu nomornya dapat memeriksanya di halaman umum yang menampilkan nama dan skornya.",
+    reportsOn: "Setiap hasil final diterbitkan sebagai laporan skor.",
+    reportsOff: "Tidak ada laporan skor yang diterbitkan.",
+    boardOn: "Papan skor ditampilkan.",
+    boardOff: "Papan skor tidak ditampilkan.",
+    boardBeforePublication:
+      "Papan skor dinyalakan sebelum penerbitan, agar setiap peserta diberi tahu sebelum mulai.",
+    chooseOutcome: "Pilih satu",
+    rank: "Peringkat",
+    notRanked: "Tidak ada peringkat.",
+    noRank:
+      "Tidak ada peringkat. Tambahkan skor untuk memeringkat peserta menurutnya, yang tertinggi dahulu.",
+    rankInOrder:
+      "Peserta diperingkat menurut skor ini, yang tertinggi dahulu; tiap skor berikutnya membedakan yang sama pada skor sebelumnya.",
+    rankOutcome: "Skor pemeringkat",
+    addToRank: "Tambahkan ke peringkat",
+    rankHasAll: "Semua skor tes sudah masuk peringkat.",
+    removeRankOutcome: (outcome) => `Berhenti memeringkat menurut ${outcome}`,
+    rankOutcomeRemoved: (outcome) => `${outcome} tidak lagi memeringkat.`,
+    rankShown: "Peserta melihat peringkatnya, sejak ujian ditutup",
+    rankRules: {
+      outcome: "Tes ini tidak punya skor berupa satu angka ini.",
+      places: "Masukkan bilangan bulat dari 1 sampai 1.000.000.",
+      multiple:
+        "Masukkan angka dari 1 sampai 100, dengan paling banyak 2 desimal.",
+      label: "Masukkan 1 sampai 200 karakter.",
+      eligible: "Tes ini tidak punya skor benar atau salah ini.",
+    },
+    cut: "Peserta dalam batas peringkat lolos ke tahap berikutnya",
+    cutPlaces: "Jumlah tempat di tahap berikutnya",
+    cutMultiple: "Kelipatan jumlah tempat yang lolos",
+    cutMultipleDescription:
+      "Peserta yang peringkatnya dalam jumlah tempat dikali angka ini lolos, begitu juga setiap peserta yang sama peringkatnya di batas itu, misalnya 3 atau 1,5.",
+    cutLabel: "Aturan yang diterapkan batas ini",
+    cutLabelDescription:
+      "Peserta membacanya di samping peringkatnya, dengan keterangan bahwa batas ini menerapkan aturan itu dan bukan keputusan pemilik program ujian.",
+    cutEligible: "Hanya hasil yang skor ini benar",
+    anyResult: "Hasil apa pun",
+    candidatesRead: "Yang dilihat peserta setelah dirilis",
+    reads: {
+      nothing: "tidak ada",
+      score: "skornya saja",
+      score_and_responses: "skor dan jawabannya",
+      score_responses_and_solutions: "skor, jawaban, dan pembahasannya",
+    },
+    marking: "Penilaian",
+    markers: "Siapa yang menilai tiap jawaban",
+    markersDescription: "Hanya untuk yang dinilai orang, misalnya esai.",
+    oneMarker: "Satu penilai",
+    twoMarkers: "Dua penilai",
+    tolerance: "Selisih terbesar kedua nilai",
+    toleranceDescription:
+      "Bila selisihnya tidak lebih dari ini, kedua nilai langsung menentukan skornya. Yang lain diputuskan penilai ketiga.",
+    resolution: "Skor dari kedua nilai",
+    chooseResolution: "Pilih satu",
+    resolutions: {
+      higher: "Yang lebih tinggi",
+      lower: "Yang lebih rendah",
+      mean: "Rata-ratanya",
+    },
+    context: "Yang dibaca soal tentang tempatnya",
+    contextDescription: "Coba dulu isiannya di pratinjau.",
+    rules: {
+      "/title": "Isi judul dengan 1 sampai 200 karakter.",
+      "/test": "Pilih tesnya.",
+      "/test_version": "Pilih versi tesnya.",
+      "/opens_at": "Isi tanggal dan jam yang ada.",
+      "/closes_at": "Isi waktu setelah ujian dibuka.",
+      "/ends_at":
+        "Isi waktu yang akan datang, setelah batas mulai, atau kosongkan semuanya.",
+      "/attempt_limit": "Isi bilangan bulat dari 1 sampai 10.",
+      "/safe_exam_browser":
+        "Safe Exam Browser membutuhkan pengawas yang mempersilakan peserta masuk.",
+      "/browser_exam_keys":
+        "Isi 1 sampai 20 kunci berisi 64 huruf a sampai f dan angka, satu per baris.",
+      "/time_warning_minutes": "Isi bilangan bulat dari 1 sampai 60.",
+      "/break_minutes":
+        "Isi bilangan bulat dari 0 sampai 1.440, atau kosongkan.",
+      "/start_code_minutes":
+        "Isi bilangan bulat dari 5 sampai 120, atau kosongkan.",
+      "/linking_items":
+        "Isi paling banyak 1.000 pengenal, masing-masing pengenal soal, seperti q1.",
+      "/candidates_read": "Pilih salah satu.",
+      "/results_released":
+        "Sebagian skor tes ini dihitung dari hasil semua peserta setelah ujian ditutup, jadi hasilnya dirilis oleh staf.",
+      "/solutions_shown":
+        "Kunci jawaban yang dilihat begitu hasil dirilis memerlukan hasil yang dilihat begitu peserta selesai, tiap peserta mengikuti satu kali, dan tanpa peringkat.",
+      "/candidates_may_cancel":
+        "Peserta yang tidak melihat hasilnya tidak bisa membatalkannya.",
+      "/rank/outcomes": "Peringkatkan menurut paling banyak 5 skor.",
+      "/rank/shown_to_candidates":
+        "Peserta yang tidak melihat hasilnya juga tidak melihat peringkatnya.",
+      "/marking/markers": "Pilih satu atau dua penilai.",
+      "/marking/tolerance": "Isi bilangan 0 atau lebih.",
+      "/marking/resolution": "Pilih skor dari kedua nilai.",
+      "/part_schedule":
+        "Beri waktu untuk setiap bagian tes, sesuai urutannya. Matikan lalu nyalakan lagi waktunya untuk memakai bagian-bagian tesnya.",
+    },
+    findOrAdd: "Cari peserta di sini, atau yang akan ditambahkan",
+    notEnteredYet: "Belum terdaftar di ujian ini",
+    enteredCount: (count) => `${shown(count)} peserta`,
+    entryStates: {
+      absent: "belum datang",
+      waiting: "menunggu",
+      admitted: "sudah diterima",
+      completed: "selesai",
+      withdrawn: "dikeluarkan",
+    },
+    additionalTime: "Waktu tambahan sendiri",
+    additionalTimeFor: (name) => `Waktu tambahan sendiri untuk ${name}`,
+    additionalTimeDescription:
+      "Ditambahkan pada batas waktu tiap bagian atau subbagian yang diisi, sebagai ganti tambahan dari kebutuhan khususnya. Dalam menit, misalnya 30, atau menit dan detik, misalnya 7:30.",
+    additionalTimeFixed: "Ujiannya sudah dimulai dengan waktu ini.",
+    noAdditionalTime: "Ujiannya sudah dimulai tanpa waktu tambahan sendiri.",
+    additionalTimeOf: (title) => `Tambahan untuk ${title}`,
+    additionalTimeRule:
+      "Isi menit, misalnya 30, atau menit dan detik, misalnya 7:30, untuk tiap bagian atau subbagian, atau kosongkan.",
+    entryContext: "Yang dibaca soal",
+    entryContextOf: (name) => `Yang dibaca soal tentang ${name}`,
+    contextSaved: (name) => `Disimpan untuk ${name}.`,
+    withdraw: "Keluarkan",
+    withdrawCandidate: (name) => `Keluarkan ${name}`,
+    withdrawn: (name) =>
+      `${name} sudah dikeluarkan. Kodenya sekarang tidak berlaku.`,
+    reinstate: "Masukkan kembali",
+    reinstateCandidate: (name) => `Masukkan kembali ${name}`,
+    reinstated: (name) =>
+      `${name} sudah masuk kembali, dan kodenya berlaku lagi.`,
+    finishedIsKept: "Yang sudah dikerjakannya tetap tersimpan.",
+    remove: "Hapus",
+    removeCandidate: (name) => `Hapus ${name}`,
+    removed: (name) => `${name} sudah dihapus dari ujian ini.`,
+    addCandidates: "Tambah peserta",
+    addGroup: "Tambah satu grup",
+    groupOfOtherRooms:
+      "Belum ada peserta grup ini yang masuk, karena sebagian ada di ruang yang tidak ditugaskan kepada Anda. Minta administrator memasukkan grup ini.",
+    entered: (count) =>
+      count === 0 ? "Semuanya sudah masuk." : `${shown(count)} peserta masuk.`,
+    doneAdding: "Selesai",
+    publicationPurpose: "Setelah terbit, tiap peserta mendapat kode.",
+    publicationBeforeCandidates:
+      "Ujian ini juga bisa diterbitkan dulu. Peserta bisa ditambahkan sampai ujian ditutup, dan masing-masing langsung mendapat kode.",
+    fixedByPublication: "Setelah terbit, ini tidak bisa diubah lagi:",
+    usualOtherwise:
+      "Yang tidak disebut di sini seperti biasanya, atau masih bisa diubah nanti.",
+    changeSettings: "Ubah pengaturan",
+    makeLike: "Buat ujian lain seperti ini",
+    likeness: (title) =>
+      `Dengan pengaturan ${title}. Peserta, kode, dan jadwalnya tidak ikut disalin.`,
+    publish: (count) =>
+      count === 0
+        ? "Terbitkan tanpa peserta"
+        : `Terbitkan untuk ${shown(count)} peserta`,
+    publishTitle: (title) => `Terbitkan ${title}?`,
+    isPublished: "Sudah terbit. Tiap peserta punya kodenya sendiri.",
+    isPublishedForNobody: "Sudah terbit. Belum ada pesertanya.",
+    accessCodesPurpose: (address) =>
+      `Tiap peserta memasukkan kodenya sendiri di ${address}`,
+    saveAccessCodes: "Unduh",
+    accessCodesFile: "kode-akses",
+    print: "Cetak kartu",
+    copyLinkOf: (name) => `Salin tautan ${name}`,
+    linkCopied: (name) => `Tautan ${name} tersalin.`,
+    linkNotCopied:
+      "Browser tidak mengizinkan tautannya disalin. Berkas unduhan memuatnya.",
+    replaceCode: "Ganti",
+    replaceCodeOf: (name) => `Ganti kode ${name}`,
+    replaceCodeTitle: (name) => `Ganti kode ${name}?`,
+    replaceCodeConsequences:
+      "Kode yang sekarang tidak berlaku lagi. Berikan yang baru.",
+    codeReplaced: (name) => `${name} punya kode baru.`,
+    entryNumbered: (number) => `Nomor ujian ${String(number)}`,
+    close: "Tutup ujian",
+    closeTitle: (title) => `Tutup ${title}?`,
+    closeConsequences:
+      "Ujian ini tertutup sendiri saat waktunya habis. Bila ditutup sekarang, semua yang masih mengerjakan langsung berakhir, dan ujian ini tidak bisa dibuka lagi.",
+    isClosed: (title) => `${title} sudah ditutup.`,
+    delete: "Hapus ujian",
+    deleteTitle: (title) => `Hapus ${title}?`,
+    isDeleted: (title) => `${title} sudah dihapus.`,
+    isDeletedOn: (day) => `Ujian ini akan dihapus pada ${day}.`,
+    deleteDraftConsequences:
+      "Rancangan ini hilang selamanya. Pesertanya tetap terdaftar.",
+    deleteClosedConsequences:
+      "Ini hilang selamanya, beserta semua jawaban, nilai, dan hasil. Unduh dulu hasilnya bila Anda perlukan.",
+    room: "Ruang",
+    inRoom: (room) => `ruang ${room}`,
+    roomOf: (name) => `Ruang ${name}`,
+    roomDescription:
+      "Tempat duduknya, misalnya Lab 2. Staf yang ditugaskan ke suatu ruang melihat pesertanya.",
+    roomRule: "Masukkan ruang 1 sampai 100 karakter, atau kosongkan.",
+    noRoom: "Tanpa ruang",
+    roomSaved: (name) => `Ruang ${name} disimpan.`,
+    roomOfAdded: "Ruang peserta yang ditambahkan",
+    slipRoom: (room) => `Ruang ${room}`,
+    photoPrintedFrom: (moment) => `Foto dicetak mulai ${moment}.`,
+    otherRoomsPrinted: "Kartu login ruang lain dicetak oleh staf ruang itu.",
+  },
+  marking: {
+    title: "Penilaian",
+    nothingToMark: "Tidak ada lagi yang perlu dinilai.",
+    noItems:
+      "Belum ada jawaban untuk dinilai di sini. Jawaban masuk setelah peserta selesai.",
+    items: "Soal",
+    question: (number) => `Soal ${String(number)}`,
+    ofItem: (action, question) => `${action}: ${question}`,
+    takes: { mark: "Nilai", adjudication: "Putuskan" },
+    left: (count) => `Tinggal ${shown(count)}.`,
+    toDecide: (count) =>
+      `${shown(count)} perlu diputuskan di antara dua nilai.`,
+    marked: (count) => `${shown(count)} sudah dinilai.`,
+    allMarked: (count) => `Semua ${shown(count)} sudah dinilai.`,
+    notReserved:
+      "Jawaban ini tidak lagi pada Anda: sudah dinilai atau dikembalikan, atau sudah diambil penilai lain.",
+    reservedUntil: (time) => `Untuk Anda sampai ${time}.`,
+    return: "Serahkan ke penilai lain",
+    returnPurpose:
+      "Bila Anda tahu ini milik siapa, misalnya dari tulisan tangannya.",
+    returned: "Dikembalikan tanpa nilai.",
+    saveFile: (number, type) => `Simpan berkas ${number} (${type})`,
+    recording: (number) => `Rekaman ${number}`,
+    marks: "Dua nilai yang terlalu jauh",
+    adjudicationPurpose: "Nilai Anda yang menentukan skornya.",
+    markNumber: (number) => `Nilai ${number}`,
+    yourMark: "Nilai Anda",
+    anotherMark: "Nilai lain",
+    ranges: {
+      float: {
+        any: "Bilangan.",
+        atLeast: (minimum) => `${minimum} atau lebih.`,
+        atMost: (maximum) => `${maximum} atau kurang.`,
+        between: (minimum, maximum) => `Dari ${minimum} sampai ${maximum}.`,
+      },
+      integer: {
+        any: "Bilangan bulat.",
+        atLeast: (minimum) => `Bilangan bulat, ${minimum} atau lebih.`,
+        atMost: (maximum) => `Bilangan bulat, ${maximum} atau kurang.`,
+        between: (minimum, maximum) =>
+          `Bilangan bulat dari ${minimum} sampai ${maximum}.`,
+      },
+    },
+    valueRule: "Beri nilai di dalam rentangnya.",
+    typedValueRule:
+      "Isi skor di dalam rentangnya, dengan paling banyak 2 desimal, dan tulis seribu sebagai 1000.",
+    comment: "Komentar",
+    commentForStaff:
+      "Alasan Anda memberi nilai ini. Peserta membacanya hanya bila meminta datanya.",
+    commentForCandidate:
+      "Alasan Anda memberi nilai ini. Peserta dapat membacanya bersama hasilnya.",
+    commentRule: "Isi paling banyak 2.000 karakter.",
+    record: "Catat nilai",
+    recordMark: (mark) => `Catat ${mark}`,
+    recorded: (mark) => `Nilai ${mark} tercatat.`,
+    keysOn: "Ketik nilainya, lalu Enter.",
+    turnKeysOff: "Matikan cara ini",
+    turnKeysOn: "Nilai dengan papan ketik",
+  },
+  moves: {
+    title: "Pindahkan",
+    candidate: "Peserta",
+    heading: (name) => `Pindahkan ${name} ke ujian lain`,
+    purpose:
+      "Untuk peserta yang tidak bisa menyelesaikan ujian, misalnya karena sakit. Jawabannya sejauh ini tersimpan, ia keluar dari ujian ini, dan ujian lain memberinya kode baru. Ini tidak bisa dibatalkan.",
+    to: "Ujian",
+    choose: "Pilih ujian susulan",
+    noneToMoveTo: "Buat ujian susulan lebih dulu.",
+    reason: "Alasan",
+    reasonDescription:
+      "Disimpan bersama kedua peserta, misalnya: Sakit, 09.20.",
+    move: (name) => `Pindahkan ${name}`,
+    moved: (name) => `${name} sudah dipindahkan.`,
+    toAnother: "Pindahkan ke ujian lain",
+    insteadOfEnding:
+      "Peserta yang tidak bisa melanjutkan karena sebab lain, misalnya sakit:",
+    moveInstead: "pindahkan ke ujian susulan",
+    rules: {
+      "/examination":
+        "Pilih ujian yang belum ditutup dan belum memuat peserta ini.",
+      "/reason": "Isi alasan 1 sampai 500 karakter.",
+    },
+  },
+  withdrawals: {
+    since: (time) => `Dikeluarkan sejak ${time}, oleh`,
+    byMove: "Dikeluarkan karena dipindahkan ke ujian lain.",
+    withdrawal: {
+      title: "Keluarkan peserta",
+      heading: (name) => `Keluarkan ${name}`,
+      follows: [
+        "Kodenya tidak lagi menampilkan hasilnya. Ia membaca bahwa ia dikeluarkan, dan diminta menanyakan alasannya kepada pemberi kode.",
+        "Laporan skornya, bila ada, dinyatakan ditarik bagi siapa pun yang memeriksanya.",
+        "Ia kehilangan peringkatnya, dan yang di bawahnya naik.",
+        "Skor kohort tetap seperti sekarang sampai Anda minta dihitung ulang.",
+        "Ini bisa dibatalkan.",
+      ],
+      done: (name) => `${name} sudah dikeluarkan.`,
+    },
+    reinstatement: {
+      title: "Masukkan kembali peserta",
+      heading: (name) => `Masukkan kembali ${name}`,
+      follows: [
+        "Bila hasilnya sudah dirilis, kodenya menampilkannya lagi.",
+        "Laporan skor terbit dengan nomor baru. Yang lama tetap ditarik.",
+        "Ia mendapat peringkat lagi, dan yang di bawahnya turun.",
+        "Skor kohort tetap seperti sekarang sampai Anda minta dihitung ulang. Bila skor kohortnya belum ada, semuanya dihitung sekarang.",
+      ],
+      done: (name) => `${name} sudah masuk kembali, dengan hasilnya semula.`,
+    },
+    reason: "Alasan",
+    reasonDescription:
+      "Staf membacanya bersama hasil ini dan di berita acara ujian. Peserta membacanya hanya bila meminta datanya.",
+    rules: { "/reason": "Isi alasan 1 sampai 500 karakter." },
+  },
+  report: {
+    title: "Berita acara",
+    examination: "Ujian",
+    heading: (title) => `Berita acara ${title}`,
+    print: "Cetak",
+    attendance: "Daftar hadir",
+    numberColumn: "No.",
+    number: (number) => `No. ${String(number)}`,
+    name: "Nama",
+    room: "Ruang",
+    state: "Keadaan",
+    started: "Mulai",
+    completed: "Selesai",
+    states: {
+      absent: "Tidak hadir",
+      waiting: "Menunggu",
+      admitted: "Diterima",
+      completed: "Selesai",
+      withdrawn: "Dikeluarkan",
+    },
+    movedTo: (title) => `Dipindahkan ke ${title}`,
+    happenings: "Kejadian",
+    nothingHappened: "Tidak ada yang dicatat.",
+    happened: (kind, who, what) =>
+      ({
+        "start_code.released": "Token dirilis.",
+        "attempt.suspended": `${who} dijeda.`,
+        "attempt.resumed": `${who} melanjutkan.`,
+        "attempt.time_granted": `${who} diberi ${what}.`,
+        "attempt.terminated": `Ujian ${who} dihentikan karena pelanggaran.`,
+        "incident.recorded": `${who}: ${what}`,
+        "entry.moved": `${who} dipindahkan ke ${what}`,
+        "entry.withdrawn": `${who} dikeluarkan${what === "" ? "." : `: ${what}`}`,
+        "entry.reinstated": `${who} dimasukkan kembali${what === "" ? "." : `: ${what}`}`,
+        "break.taken": `${who} beristirahat.`,
+      })[kind] ?? kind,
+    breakEnd: {
+      byCandidate: (time) => `Ia kembali pukul ${time}.`,
+      byItself: (time) => `Istirahat berakhir sendiri pukul ${time}.`,
+      byStaff: (time) => `Istirahat diakhiri pukul ${time} oleh`,
+    },
+    signatures: "Tanda tangan",
+    unsigned: "Belum ada yang menandatangani.",
+    notClosed:
+      "Berita acara dibuat setelah ujian ditutup. Tutup ujian di halamannya.",
+    signed: (name, time) => `${name}, ${time}.`,
+    holds: "Sesuai dengan yang ditandatangani.",
+    changedSince: "Berita acara sudah berubah sejak itu.",
+    sign: "Tandatangani berita acara",
+    isSigned: "Anda sudah menandatangani berita acara.",
+  },
+  quitPassword: {
+    title: "Kata sandi keluar",
+    description:
+      "Safe Exam Browser meminta kata sandi keluar untuk ditutup sebelum halaman terakhir, dan saat terbuka terkunci setelah terputus. Kata sandi ini sama untuk semua peserta, jadi ketik sendiri di komputer mereka. Jejak audit mencatat siapa yang membacanya.",
+    show: "Tampilkan kata sandi keluar",
+    hide: "Sembunyikan kata sandi keluar",
+  },
+  invigilation: {
+    title: "Pengawasan",
+    startCode: {
+      title: "Token",
+      byCoordinator:
+        "Koordinator merilis token. Token tampil di sini setelahnya, untuk Anda umumkan.",
+      toRelease:
+        "Rilis token mulai 30 menit sebelum ujian dibuka. Token tampil di sini setelahnya, untuk diumumkan pengawas.",
+      release: "Rilis token",
+      changesAt: (time) => `Umumkan token ini. Token berganti pukul ${time}.`,
+    },
+    needYou: (count) => [`${shown(count)} orang`, "menunggu Anda"],
+    lookAtEach: "Periksa satu per satu",
+    waitingToStart: "Menunggu mulai",
+    allIsWell: "Semua berjalan baik",
+    allFinished: "Semua sudah selesai",
+    mayClose: "Ujian sudah bisa ditutup.",
+    allPaused: (count) => `Semua ${shown(count)} orang dijeda`,
+    writingCount: (count, all) =>
+      `${shown(count)} dari ${shown(all)} mengerjakan.`,
+    longest: (time) => `Yang terakhir punya sisa ${time}.`,
+    notOpen: {
+      draft: "Belum terbit, jadi belum ada yang bisa datang.",
+      closed: "Ujian ini sudah selesai.",
+    },
+    came: (name, reference) => `${name}, ${reference}, menunggu Anda.`,
+    waits: (time) => `menunggu ${time}`,
+    justCame: "baru datang",
+    onBreak: "Istirahat",
+    onBreakFor: (time) => `istirahat selama ${time}`,
+    breaksLeft: (time) => `Sisa istirahat ${time}.`,
+    endBreak: "Akhiri istirahat",
+    isPaused: "dijeda",
+    isPausedOutsideSafeExamBrowser:
+      "dijeda: ada permintaan dari luar Safe Exam Browser",
+    isMoving: "Sekarang di komputer lain. Jawabannya ikut pindah.",
+    admit: "Terima",
+    refuse: "Tolak",
+    resume: "Lanjutkan",
+    forCandidate: (action, name, reference) =>
+      `${action} ${name}, ${reference}`,
+    served: { admitted: "Diterima", refused: "Ditolak", resumed: "Lanjut" },
+    admitEveryone: (count) => `Terima semua ${shown(count)} orang`,
+    admittedCount: (count) => `${shown(count)} orang diterima.`,
+    isBehind:
+      "Halaman ini tidak mendapat jawaban, jadi yang tampil di sini bisa sudah berubah. Halaman ini terus mencoba sendiri.",
+    everyone: "Semua peserta",
+    filters: {
+      writing: (count) => `Mengerjakan ${shown(count)}`,
+      onBreak: (count) => `Istirahat ${shown(count)}`,
+      notStarted: (count) => `Belum mulai ${shown(count)}`,
+      absent: (count) => `Belum datang ${shown(count)}`,
+      completed: (count) => `Selesai ${shown(count)}`,
+    },
+    standings: {
+      absent: "Belum datang",
+      waiting: "Menunggu",
+      notStarted: "Diterima, belum mulai",
+      admitted: "Mengerjakan",
+      completed: "Selesai",
+      withdrawn: "Dikeluarkan",
+    },
+    writes: "Mengerjakan",
+    answered: (answered, seen) =>
+      seen === 0
+        ? "belum membuka soal"
+        : `${shown(answered)} dijawab dari ${shown(seen)} yang dibuka`,
+    noLimit: "Tanpa batas waktu.",
+    hasLeft: (time) => `Sisa ${time}.`,
+    wholeRoom: "Seluruh ruang",
+    pauseEveryone: (count) => `Jeda semua ${shown(count)} orang`,
+    resumeEveryone: (count) =>
+      `Lanjutkan semua ${shown(count)} orang yang dijeda`,
+    pausedCount: (count) => `${shown(count)} orang dijeda. Waktunya berhenti.`,
+    resumedCount: (count) => `${shown(count)} orang lanjut.`,
+    timeForEveryone: "Tambahan waktu untuk semua",
+    gaveEveryone: (minutes, count) =>
+      `${minutes} menit tambahan untuk ${shown(count)} orang.`,
+    notDone: "Ini belum berhasil untuk:",
+    pause: "Jeda",
+    end: "Akhiri ujiannya",
+    endTitle: (name) => `Akhiri ujian ${name}?`,
+    endConsequences:
+      "Penghentian adalah sanksi pelanggaran: jawabannya sejauh ini tersimpan, tanpa laporan skor dan tanpa peringkat.",
+    moreTime: "Tambah waktu",
+    moreTimeFor: (name) => `Tambahan waktu untuk ${name}`,
+    giveMinutes: (minutes) => `Beri ${minutes}`,
+    otherMinutes: "Menit lain",
+    give: "Beri",
+    timeRules: { "/seconds": "Isi menit bulat, dari 1 sampai 1.440." },
+    unit: "Ditambahkan ke",
+    wholeTest: "Seluruh tes",
+    admittedOne: (name) => `${name} diterima.`,
+    refusedOne: (name) => `${name} ditolak, dan bisa memasukkan kodenya lagi.`,
+    pausedOne: (name) => `${name} dijeda. Waktunya berhenti.`,
+    resumedOne: (name) => `${name} lanjut.`,
+    gaveOne: (time, name) => `${time} tambahan untuk ${name}.`,
+    endedOne: (name) => `Ujian ${name} sudah diakhiri.`,
+    photo: "Foto peserta",
+    noPhoto: "Tidak ada foto",
+    room: "Ruang",
+    everyRoom: "Semua ruang",
+  },
+  incidents: {
+    title: "Yang dicatat",
+    recordHeading: "Catat kejadian",
+    purpose:
+      "Catatan ini tetap ada dan tidak bisa diubah. Tulis lagi untuk membetulkannya.",
+    text: "Apa yang terjadi",
+    more: "Bila bukan baru saja",
+    occurredAt: "Kapan",
+    occurredAtDescription: "Kosongkan bila sekarang.",
+    rules: {
+      "/text": "Tulis yang terjadi, dalam 1 sampai 2.000 karakter.",
+      "/occurred_at":
+        "Isi tanggal dan jam yang sudah lewat, atau kosongkan semuanya.",
+    },
+    record: "Catat",
+    recorded: "Sudah dicatat.",
+    entryRecord: "Semua yang terjadi",
+    nothing: "Belum terjadi apa-apa.",
+    types: {
+      "entry.waiting": "Memasukkan kode",
+      "entry.admitted": "Diterima",
+      "entry.refused": "Ditolak",
+      "entry.moved": "Dipindahkan ke ujian lain",
+      "entry.withdrawn": "Dikeluarkan",
+      "entry.reinstated": "Dimasukkan kembali",
+      "incident.recorded": "Dicatat",
+      item_viewed: "Melihat soal",
+      response_saved: "Jawaban tersimpan",
+      item_submitted: "Mengirim soal",
+      navigated: "Pindah soal",
+      suspended: "Dijeda",
+      resumed: "Lanjut",
+      time_granted: "Mendapat tambahan waktu",
+      time_limit_elapsed: "Waktunya habis",
+      adaptive_stage_received: "Menerima soal berikutnya",
+      cat_engine_failure: "Mesin CAT gagal",
+      terminated: "Diakhiri pengawas",
+      delivery_ended: "Ujian berakhir",
+      attempt_completed: "Selesai",
+    },
+    breaks: { suspended: "Mulai istirahat", resumed: "Istirahat berakhir" },
+    severityOf: (severity) => `Seberapa berat: ${severity}`,
+    minutesGiven: (minutes) => `${minutes} menit`,
+  },
+  results: {
+    title: "Hasil",
+    noResults: "Belum ada yang mengerjakan.",
+    readyCount: (count) => `${shown(count)} hasil siap dirilis.`,
+    notFinalCount: (count) =>
+      `${shown(count)} belum final: masih dikerjakan, atau menunggu nilai atau skor.`,
+    releasedCount: (count) => `${shown(count)} sudah dirilis.`,
+    releasedOnceClosed: "Hasil bisa dirilis setelah ujian ditutup.",
+    statuses: {
+      in_progress: "Masih mengerjakan",
+      awaiting_marking: "Menunggu nilai",
+      awaiting_cohort_scores: "Menunggu skor kohort",
+      awaiting_outcome: "Menunggu skor tes",
+      cancelled: "Dibatalkan oleh peserta",
+      final: "Final",
+    },
+    attemptNumber: (number) => `percobaan ${String(number)}`,
+    rankOf: (rank, ranked) => `peringkat ${shown(rank)} dari ${shown(ranked)}`,
+    cutOf: (within, count) =>
+      `${within ? "dalam" : "di luar"} batas peringkat, yang memuat ${shown(count)} peserta`,
+    score: (score) => `Skor: ${score}`,
+    scoreOf: (score, maximum) => `${score} dari ${maximum}`,
+    isReleased: "sudah dirilis",
+    isCutShort: "terpotong gangguan",
+    isTerminated: "dihentikan karena pelanggaran",
+    isNotRescored: "masih dengan skor lama",
+    cutShort: (sections) =>
+      `Mesin CAT gagal selama ${sections}, sehingga berakhir lebih awal. Skornya hanya menghitung soal yang sudah diberikan sampai saat itu.`,
+    reportIssued: (number, issued) =>
+      `Laporan skor ${number}, terbit ${issued}`,
+    reportWithdrawn: (number, issued, withdrawn) =>
+      `Laporan skor ${number}, terbit ${issued}, ditarik ${withdrawn}`,
+    release: (count) => `Rilis ${shown(count)} hasil`,
+    releaseTitle: (count, title) => `Rilis ${shown(count)} hasil ${title}?`,
+    releaseConsequences: (others) =>
+      others === 0
+        ? "Peserta langsung melihatnya. Ini tidak bisa ditarik kembali."
+        : `Peserta langsung melihatnya. Ini tidak bisa ditarik kembali. ${shown(others)} tidak ikut dirilis.`,
+    releasedNow: (count) => `${shown(count)} hasil dirilis.`,
+    releaseSome: "Rilis sebagian saja",
+    releaseAll: "Rilis semuanya",
+    chooseWhom: "Pilih hasil siapa yang dirilis.",
+    choose: (name) => `Pilih ${name}`,
+    export: "Unduh sebagai CSV",
+    exportDocuments: (count) => `Unduh ${shown(count)} hasil sebagai QTI`,
+    documentsPurpose:
+      "Untuk sistem lain. Isinya jawaban setiap peserta, tanpa nama.",
+    documentsPurposeWithoutAnswers:
+      "Untuk sistem lain. Isinya skor setiap peserta, tanpa nama.",
+    exportFile: "hasil",
+    completed: (time) => `Selesai: ${time}.`,
+    releasedAt: (time) => `Dirilis: ${time}.`,
+    notReleased: "Belum dirilis.",
+    outcomes: "Variabel",
+    history: "Bagaimana hasil ini terjadi",
+    markedAs: (mark, question) =>
+      question === "" ? `Dinilai ${mark}` : `${question} dinilai ${mark}`,
+    correctedTo: (score, question) =>
+      question === ""
+        ? `Skor dikoreksi menjadi ${score}`
+        : `${question} dikoreksi menjadi ${score}`,
+    wasReleased: "Dirilis",
+    whileWriting: "Yang terjadi selama mengerjakan",
+    reasons: {
+      completion: "Selesai mengerjakan",
+      external_score: "Skor ditambahkan",
+      external_score_corrected: "Skornya dikoreksi",
+      rescored: "Ujiannya dihitung ulang",
+    },
+    items: "Soal",
+    noItems: "Tidak ada soal yang dilihat.",
+    notOpened: "Soal yang nomornya tidak ada di sini tidak dibuka peserta.",
+    item: "Soal",
+    trace: "Cara skornya dihitung",
+    key: "Kunci di tes",
+    duration: "Lamanya",
+    responses: "Jawaban",
+    comment: "Catatan peserta",
+    noValue: "Tidak ada",
+    saveFile: (name) => `Simpan ${name}`,
+    marks: "Nilai dari penilai",
+    marksOf: (question) => `Nilai dari penilai untuk ${question}`,
+    noMarks: "Belum ada yang menilai.",
+    marker: "Penilai",
+    mark: "Nilai",
+    markComment: "Komentar",
+    markedAt: "Kapan",
+    corrections: "Koreksi",
+    correctionsOf: (question) => `Koreksi untuk ${question}`,
+    correctedBy: "Siapa",
+    correctedOutcome: "Skor",
+    correctedValue: "Skor baru",
+    correctedAt: "Kapan",
+    reason: "Alasan",
+    correct: "Koreksi skornya",
+    corrected: "Skornya sudah dikoreksi.",
+    correctionOf: (question) => `Koreksi skor ${question}`,
+    correctionExplanation:
+      "Skor baru menggantikan skor dari nilai penilai, dan nilai itu tetap tercatat. Bila hasilnya sudah dirilis, peserta langsung melihatnya.",
+    correctionReasonDescription:
+      "Misalnya banding yang diterima. Peserta membacanya hanya bila meminta datanya.",
+    correctionRules: {
+      "/outcome": "Pilih skor yang diberikan penilai.",
+      "/value":
+        "Isi skor lain dari yang sekarang, di dalam rentangnya, dengan paling banyak 2 desimal, dan tulis seribu sebagai 1000.",
+      "/reason": "Isi alasan dengan 1 sampai 2.000 karakter.",
+    },
+    engine: {
+      heading: "Skor yang belum masuk",
+      awaited: (names) =>
+        `Mesin CAT tidak memberikan ${names}. Hasil ini belum final sampai semuanya diisi atau ditiadakan.`,
+      rule: (isWhole, minimum, maximum) =>
+        `Isi ${isWhole ? "bilangan bulat" : "angka"}${
+          minimum === undefined
+            ? maximum === undefined
+              ? ""
+              : ` paling besar ${maximum}`
+            : maximum === undefined
+              ? ` paling kecil ${minimum}`
+              : ` dari ${minimum} sampai ${maximum}`
+        }.`,
+      give: "Isi skor ini",
+      giveOf: (name) => `Isi skor ini, ${name}`,
+      leaveOut: "Tiadakan",
+      leaveOutOf: (name) => `Tiadakan, ${name}`,
+      isGiven: (name) => `${name} sudah punya skor.`,
+      isLeftOut: (name) => `Hasil ini tanpa ${name}.`,
+      change: "Ubah skor dari mesin CAT",
+      changeConsequence:
+        "Skor baru menggantikan yang sekarang. Bila hasilnya sudah dirilis, peserta langsung melihatnya.",
+    },
+    rescore: "Hitung ulang dengan soal yang diperbaiki",
+    cohort: {
+      explanation:
+        "Skor kohort dihitung dari percobaan setiap peserta setelah ujian ditutup dan semua jawaban dinilai, lalu ditulis ke sebuah luaran tes. Hasil menunggunya sebelum dapat dirilis.",
+      scores: "Skor",
+      none: "Ujian ini tidak menyatakan skor kohort.",
+      standardised: "Terstandar",
+      irt_2pl: "Kemampuan, model logistik dua parameter",
+      methodLabel: "Cara menghitungnya",
+      target: "Ditulis ke luaran tes",
+      source: "Menstandarkan luaran tes",
+      discrimination: "Daya beda setiap soal, dari luaran soal",
+      difficulty: "Tingkat kesulitan setiap soal, dari luaran soal",
+      itemsOf: "Hanya bagian atau subbagian tes",
+      itemsOfDescription: "Kosongkan untuk seluruh tes.",
+      mean: "Rata-rata skala",
+      deviation: "Simpangan baku skala",
+      scoreNumber: (number) => `Skor ${String(number)}`,
+      add: "Tambah skor kohort",
+      remove: (number) => `Hapus skor ${String(number)}`,
+      save: "Simpan skor kohort",
+      lastComputation: "Perhitungan terakhir",
+      computing: "Sedang dihitung.",
+      notYet:
+        "Belum dihitung. Skor dihitung setelah ujian ditutup dan semua jawaban dinilai.",
+      written: (time) => `Ditulis ke setiap hasil pada ${time}.`,
+      refusedAt: (time, reason) =>
+        `Pada ${time} tidak ada yang ditulis: ${reason}`,
+      refusals: {
+        no_completed_attempts: "tidak ada yang menyelesaikan percobaan.",
+        item_parameters_missing:
+          "ada soal yang tidak punya daya beda atau tingkat kesulitan.",
+        source_missing:
+          "ada percobaan tanpa skor pada luaran yang distandarkan.",
+        score_out_of_range: "ada skor yang melebihi batas maksimum luarannya.",
+      },
+      withoutWithdrawn:
+        "Peserta yang dikeluarkan tidak diikutkan mulai perhitungan berikutnya.",
+      computeAgain: "Hitung ulang",
+      asked: "Skor kohort sedang dihitung ulang.",
+      awaitingMarks: (count) =>
+        `${shown(count)} percobaan masih menunggu nilai. Nilai dulu.`,
+      rules: {
+        target:
+          "Masukkan luaran tes yang menurut tesnya diberi skor oleh mesin di luar tes, bertipe float.",
+        source: "Masukkan luaran tes yang berupa angka.",
+        discrimination:
+          "Masukkan luaran soal yang menyimpan daya beda setiap soal.",
+        difficulty:
+          "Masukkan luaran soal yang menyimpan tingkat kesulitan setiap soal.",
+        itemsOf: "Masukkan bagian atau subbagian tes, atau kosongkan.",
+        mean: "Masukkan angka dengan paling banyak 2 desimal, dan tulis seribu sebagai 1000.",
+        deviation:
+          "Masukkan angka lebih dari 0 dengan paling banyak 2 desimal, dan tulis seribu sebagai 1000.",
+        scores:
+          "Setiap luaran tes yang menurut tesnya diberi skor di luar tes memerlukan skor kohort.",
+      },
+    },
+    rescoringProgress: (rescored, attempts, skipped) =>
+      `Menghitung ulang: ${shown(rescored)} dari ${shown(attempts)} selesai.${skipped === 0 ? "" : ` ${shown(skipped)} tetap seperti semula.`}`,
+    notRescoredCount: (count) =>
+      `Hitung ulang menyisakan skor lama di ${shown(count)} hasil.`,
+    showNotRescored: "Tampilkan yang ini saja",
+    showEveryResult: "Tampilkan semua hasil",
+    notRescored: {
+      tried_more_than_once: (version) =>
+        `Skor ini masih skor sebelum hitung ulang dengan versi ${String(version)}. Peserta mencoba soalnya lebih dari sekali, dan hanya jawaban terakhir yang disimpan.`,
+      shown_otherwise: (version) =>
+        `Skor ini masih skor sebelum hitung ulang dengan versi ${String(version)}. Versi itu akan menampilkan angka atau teks lain dari yang dijawab peserta.`,
+      score_out_of_range: (version) =>
+        `Skor ini masih skor sebelum hitung ulang dengan versi ${String(version)}. Versi itu tidak mengizinkan poin yang diberikan penilai.`,
+    },
+    notRescoredRemedies: {
+      tried_more_than_once:
+        "Bila skornya salah, hitung ulang dengan versi yang tidak memberi petunjuk di antara percobaan. Versi itu menilai semua peserta dari jawaban terakhirnya.",
+      shown_otherwise:
+        "Bila skornya salah, hitung ulang dengan versi yang menampilkan angka dan teks yang sama, dan hanya memperbaiki penilaiannya.",
+      score_out_of_range:
+        "Bila nilainya benar, hitung ulang dengan versi yang mengizinkan poin sebanyak itu. Bila salah, perbaiki nilainya, lalu hitung ulang dengan versi berikutnya.",
+    },
+    rescoreAgain: (question) => `Hitung ulang ${question} dengan versi lain`,
+    replacements: "Dihitung ulang dengan",
+    rescoreExplanation:
+      "Bila kunci jawabannya salah: perbaiki soalnya, lalu pilih di sini. Semua jawaban untuk soal itu dihitung lagi, dan hasil yang sudah dirilis ikut berubah. Nilai dari penilai tetap.",
+    chooseItem: "Soal mana yang diperbaiki?",
+    rescoredItem: (title) => `Soal: ${title}`,
+    rescoredVersion: "Versi untuk menghitung",
+    rescoringRules: {
+      "/item": "Tes ujian ini tidak memuat soal itu.",
+      "/version":
+        "Pilih versi yang meminta jawaban dan nilai yang sama dengan yang ada di tesnya.",
+    },
+    startRescoring: "Hitung ulang",
+    otherItem: "Pilih soal lain",
+  },
+};

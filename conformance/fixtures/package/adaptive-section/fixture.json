@@ -1,0 +1,49 @@
+{
+  "title": "An adaptive section resolves the settings, usage data, and metadata of its CAT engine to files of the package",
+  "sources": [
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "6.5 Usage Data (Item Statistics)",
+      "quote": "When distributing usage data within a content package the usage-data should be stored in a separate file within the package"
+    },
+    {
+      "document": "QTI 3.0.1 XSD",
+      "section": "AdaptiveSelectionDType"
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "6.2 Content",
+      "quote": "QTI 3 Usage Data (may need to pass to a CAT engine)"
+    }
+  ],
+  "expect": {
+    "schema": "QTI Package",
+    "documents": [
+      {
+        "resource": "dwarf-planets",
+        "kind": "test",
+        "path": "test.xml",
+        "identifier": "dwarf-planets-test",
+        "references": {
+          "cat/settings.data": "cat/settings.data",
+          "cat/usagedata.data": "cat/usagedata.data",
+          "cat/metadata.data": "cat/metadata.data",
+          "items/ceres.xml": "items/ceres.xml",
+          "items/eris.xml": "items/eris.xml"
+        }
+      },
+      {
+        "resource": "ceres",
+        "kind": "item",
+        "path": "items/ceres.xml",
+        "identifier": "ceres"
+      },
+      {
+        "resource": "eris",
+        "kind": "item",
+        "path": "items/eris.xml",
+        "identifier": "eris"
+      }
+    ]
+  }
+}

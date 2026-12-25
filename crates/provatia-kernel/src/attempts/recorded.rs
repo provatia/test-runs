@@ -1,0 +1,110 @@
+//! The values an item session records, as the API returns them.
+
+use std::collections::BTreeMap;
+
+use provatia_qti::binding::to_json;
+use provatia_qti::{AssessmentItem, BaseType, Cardinality, Identifier, Single, VariableValue};
+use provatia_qti_runtime::ItemSession;
+use serde_json::Value;
+
+/// The responses recorded in `session` of `item`, by response identifier,
+/// each in the JSON binding of QTI values, in which a file, bound by its
+/// media type and name, also carries the `id` of the candidate file it is.
+pub(super) fn responses(
+    item: &AssessmentItem,
+    session: &ItemSession,
+) -> BTreeMap<Identifier, Value> {
+    item.response_declarations
+        .iter()
+        .filter_map(|declaration| {
+            let value = session.variable(&declaration.identifier)?;
+            let mut bound = to_json(&value, declaration.cardinality);
+            if declaration.base_type == Some(BaseType::File) {
+                name_files(&mut bound, &value);
+            }
+            Some((declaration.identifier.clone(), bound))
+        })
+        .collect()
+}
+
+/// The outcomes of `session` of `item`, those a CAT engine set that the item
+/// does not declare included, in the form of [`declared_outcomes`].
+pub(super) fn outcomes(
+    item: &AssessmentItem,
+    session: &ItemSession,
+) -> BTreeMap<Identifier, Value> {
+    let mut outcomes = declared_outcomes(item, session);
+    for (identifier, value) in session.engine_outcomes() {
+        outcomes
+            .entry(identifier.clone())
+            .or_insert_with(|| to_json(value, value.cardinality().unwrap_or(Cardinality::Single)));
+    }
+    outcomes
+}
+
+/// The outcomes `item` declares, as `session` holds them, by outcome
+/// identifier, each in the JSON binding of QTI values, NULL for an outcome
+/// the session does not hold.
+pub(super) fn declared_outcomes(
+    item: &AssessmentItem,
+    session: &ItemSession,
+) -> BTreeMap<Identifier, Value> {
+    recorded(
+        session,
+        item.outcome_declarations
+            .iter()
+            .map(|declaration| (&declaration.identifier, declaration.cardinality)),
+    )
+}
+
+/// The template variables of `session` of `item`, by identifier, each in
+/// the JSON binding of QTI values: the values template processing drew for
+/// the attempt, NULL for a variable the session does not hold.
+pub(super) fn template_values(
+    item: &AssessmentItem,
+    session: &ItemSession,
+) -> BTreeMap<Identifier, Value> {
+    recorded(
+        session,
+        item.template_declarations
+            .iter()
+            .map(|declaration| (&declaration.identifier, declaration.cardinality)),
+    )
+}
+
+/// Adds to each file of `bound`, the binding of `value`, a single or
+/// container value of base type file, the identifier of the candidate file
+/// it holds by reference, as `id`.
+fn name_files(bound: &mut Value, value: &VariableValue) {
+    let files = match bound {
+        Value::Object(binding) => match binding.values_mut().next() {
+            Some(Value::Object(by_type)) => match by_type.get_mut("file") {
+                Some(Value::Array(files)) => files.iter_mut().collect(),
+                Some(file) => vec![file],
+                None => Vec::new(),
+            },
+            _ => Vec::new(),
+        },
+        _ => Vec::new(),
+    };
+    for (bound, single) in files.into_iter().zip(value.singles()) {
+        if let (Value::Object(file), Single::File(held)) = (bound, single) {
+            file.insert("id".to_owned(), Value::String(held.reference.clone()));
+        }
+    }
+}
+
+/// The values `session` holds of the variables `declared`, given by
+/// identifier and cardinality, each in the JSON binding of QTI values, NULL
+/// for a variable the session does not hold.
+fn recorded<'d>(
+    session: &ItemSession,
+    declared: impl Iterator<Item = (&'d Identifier, Cardinality)>,
+) -> BTreeMap<Identifier, Value> {
+    declared
+        .map(|(identifier, cardinality)| {
+            let value = session.variable(identifier).unwrap_or(VariableValue::Null);
+            (identifier.clone(), to_json(&value, cardinality))
+        })
+        .collect()
+}

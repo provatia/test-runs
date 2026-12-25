@@ -1,0 +1,35 @@
+{
+  "title": "Arranging the choices A, B, and C of an order interaction as C, A, B records the ordered list C, A, B",
+  "features": ["Q-15"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.4 QTI 3.0 Interactions, Q-15 Order Interaction"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.4.1.2 Order Interaction",
+      "quote": "In an order interaction the candidate's task is to reorder the choices, the order in which the choices are displayed initially is significant. By default the candidate's task is to order all of the choices but a subset of the choices can be requested using the max-choices and min-choices attributes."
+    }
+  ],
+  "scenarios": ["player/rendering#Order"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "actions": [
+    {
+      "type": "order",
+      "interaction": "RESPONSE",
+      "choices": ["C", "A", "B"]
+    }
+  ],
+  "expect": {
+    "responses": {
+      "RESPONSE": {
+        "list": {
+          "identifier": ["C", "A", "B"]
+        }
+      }
+    }
+  }
+}

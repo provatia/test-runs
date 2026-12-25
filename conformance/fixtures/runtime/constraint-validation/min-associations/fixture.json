@@ -1,0 +1,100 @@
+{
+  "title": "An associate interaction with fewer associations than its min-associations keeps the attempt open under validate-responses, and one with enough lets it end",
+  "features": ["Q-1", "T-5"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.19.7 \"validate-responses\" Characteristic Description",
+      "quote": "When validate-responses is turned on (true) then the candidates are not allowed to submit the item until they have provided valid responses for all interactions."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.8.3 \"min-associations\" Characteristic Description",
+      "quote": "The minimum number of associations that the candidate is required to make to form a valid response."
+    }
+  ],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "I1": {
+              "state": "interacting"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "pair": [["Cat", "Kitten"]]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "items": {
+            "I1": {
+              "state": "interacting"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "pair": [
+                ["Cat", "Kitten"],
+                ["Dog", "Puppy"]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "I1": {
+              "state": "closed"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

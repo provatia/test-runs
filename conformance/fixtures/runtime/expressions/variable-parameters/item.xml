@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="expressions-variable-parameters" title="Expressions" adaptive="false" time-dependent="false">
+  <qti-outcome-declaration identifier="TWO" cardinality="single" base-type="integer">
+    <qti-default-value>
+      <qti-value>99</qti-value>
+    </qti-default-value>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="NOTHING" cardinality="single" base-type="integer">
+    <qti-default-value>
+      <qti-value>99</qti-value>
+    </qti-default-value>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="NEAR" cardinality="single" base-type="boolean">
+    <qti-default-value>
+      <qti-value>false</qti-value>
+    </qti-default-value>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="FIGURES" cardinality="single" base-type="float">
+    <qti-default-value>
+      <qti-value>99</qti-value>
+    </qti-default-value>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="AT_LEAST_TWO" cardinality="single" base-type="boolean">
+    <qti-default-value>
+      <qti-value>false</qti-value>
+    </qti-default-value>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="DRAWN" cardinality="single" base-type="integer">
+    <qti-default-value>
+      <qti-value>99</qti-value>
+    </qti-default-value>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="NO_FIGURES" cardinality="single" base-type="float">
+    <qti-default-value>
+      <qti-value>99</qti-value>
+    </qti-default-value>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="NO_BOUND" cardinality="single" base-type="boolean">
+    <qti-default-value>
+      <qti-value>true</qti-value>
+    </qti-default-value>
+  </qti-outcome-declaration>
+  <qti-response-processing>
+    <qti-set-outcome-value identifier="TWO">
+      <qti-base-value base-type="integer">2</qti-base-value>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="NOTHING">
+      <qti-null/>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="NEAR">
+      <qti-equal tolerance-mode="absolute" tolerance="TWO">
+        <qti-base-value base-type="float">10</qti-base-value>
+        <qti-base-value base-type="float">11.5</qti-base-value>
+      </qti-equal>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="FIGURES">
+      <qti-round-to rounding-mode="decimalPlaces" figures="TWO">
+        <qti-base-value base-type="float">1.2345</qti-base-value>
+      </qti-round-to>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="AT_LEAST_TWO">
+      <qti-any-n min="TWO" max="3">
+        <qti-base-value base-type="boolean">true</qti-base-value>
+        <qti-base-value base-type="boolean">true</qti-base-value>
+        <qti-base-value base-type="boolean">false</qti-base-value>
+      </qti-any-n>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="DRAWN">
+      <qti-random-integer min="TWO" max="TWO"/>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="NO_FIGURES">
+      <qti-round-to rounding-mode="decimalPlaces" figures="NOTHING">
+        <qti-base-value base-type="float">1.2345</qti-base-value>
+      </qti-round-to>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="NO_BOUND">
+      <qti-any-n min="NOTHING" max="1">
+        <qti-base-value base-type="boolean">true</qti-base-value>
+      </qti-any-n>
+    </qti-set-outcome-value>
+  </qti-response-processing>
+</qti-assessment-item>

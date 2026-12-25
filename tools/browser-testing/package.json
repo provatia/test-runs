@@ -1,0 +1,36 @@
+{
+  "name": "@provatia/browser-testing",
+  "version": "0.0.0",
+  "description": "What the tests in a browser share, whatever they test. Not released.",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./another-origin": "./src/another-origin.ts",
+    "./events": "./src/events.ts",
+    "./gallery": "./src/gallery.ts",
+    "./gallery-configuration": "./src/gallery-configuration.ts",
+    "./gallery-tests": "./src/gallery-tests.ts",
+    "./keys": "./src/keys.ts",
+    "./microphone": "./src/microphone.ts",
+    "./ports": "./src/ports.ts",
+    "./services": "./src/services.ts",
+    "./shadow-roots": "./src/shadow-roots.ts",
+    "./static-server": "./src/static-server.ts",
+    "./suite-configuration": "./src/suite-configuration.ts",
+    "./vitest-browser": "./src/vitest-browser.ts",
+    "./voice-over": "./src/voice-over.ts",
+    "./wcag": "./src/wcag.ts"
+  },
+  "scripts": {
+    "check-types": "tsc",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "catalog:",
+    "@playwright/test": "catalog:",
+    "@provatia/kernel-testing": "workspace:*",
+    "@provatia/tokens": "workspace:*",
+    "@vitest/browser-playwright": "5.1.2",
+    "axe-core": "catalog:"
+  }
+}

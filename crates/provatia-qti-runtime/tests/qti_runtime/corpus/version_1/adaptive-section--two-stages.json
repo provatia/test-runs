@@ -1,0 +1,322 @@
+{
+  "fixture": "adaptive-section/two-stages",
+  "states": [
+    {
+      "saved": {
+        "items": {
+          "0": {
+            "instance": {
+              "state": {
+                "sections": [
+                  "S1"
+                ],
+                "seed": 6791897765849424158
+              },
+              "version": 1
+            },
+            "reference": "q3",
+            "session": {
+              "state": {
+                "choiceOrders": {
+                  "RESPONSE": [
+                    "A",
+                    "B",
+                    "C"
+                  ]
+                },
+                "completionStatus": "unknown",
+                "durationMilliseconds": 10000,
+                "given": [
+                  "RESPONSE"
+                ],
+                "maxAttempts": 1,
+                "numAttempts": 1,
+                "outcomes": {
+                  "SCORE": {
+                    "single": {
+                      "float": 1.0
+                    }
+                  }
+                },
+                "qtiContext": "null",
+                "randomState": 6791897765849424158,
+                "responses": {
+                  "RESPONSE": {
+                    "single": {
+                      "identifier": "B"
+                    }
+                  }
+                },
+                "seed": 6791897765849424158,
+                "state": "closed",
+                "stoppedInteracting": 1767603625000,
+                "validateResponses": false
+              },
+              "version": 1
+            }
+          },
+          "1": {
+            "instance": {
+              "state": {
+                "sections": [
+                  "S1"
+                ],
+                "seed": 17405687883870564846
+              },
+              "version": 1
+            },
+            "reference": "q5",
+            "session": null
+          },
+          "2": {
+            "instance": {
+              "state": {
+                "sections": [
+                  "S2"
+                ],
+                "seed": 13757245211066428519
+              },
+              "version": 1
+            },
+            "reference": "z1",
+            "session": null
+          }
+        },
+        "test": {
+          "state": {
+            "adaptive": [
+              {
+                "ended": false,
+                "entered": true,
+                "outcomes": [
+                  "THETA"
+                ],
+                "position": 2,
+                "reported": 0,
+                "requested": 1767603600000,
+                "section": "S1",
+                "testPart": "P1"
+              }
+            ],
+            "clock": 1767603630000,
+            "durationMilliseconds": {
+              "P1": 20000,
+              "S1": 20000
+            },
+            "engineOutcomes": {
+              "THETA": {
+                "single": {
+                  "float": 0.4
+                }
+              }
+            },
+            "given": [
+              [
+                0,
+                2
+              ]
+            ],
+            "outcomes": {
+              "THETA": {
+                "single": {
+                  "float": 0.4
+                }
+              }
+            },
+            "planLength": 3,
+            "position": 1,
+            "processed": true,
+            "random": 14805901944137667819,
+            "state": "interacting",
+            "suspended": false,
+            "testDurationMilliseconds": 20000,
+            "testGrantedMilliseconds": 0,
+            "testPart": "P1"
+          },
+          "version": 1
+        }
+      },
+      "steps": 5,
+      "versions": {}
+    },
+    {
+      "saved": {
+        "items": {
+          "0": {
+            "instance": {
+              "state": {
+                "sections": [
+                  "S1"
+                ],
+                "seed": 6791897765849424158
+              },
+              "version": 1
+            },
+            "reference": "q3",
+            "session": {
+              "state": {
+                "choiceOrders": {
+                  "RESPONSE": [
+                    "A",
+                    "B",
+                    "C"
+                  ]
+                },
+                "completionStatus": "unknown",
+                "durationMilliseconds": 10000,
+                "given": [
+                  "RESPONSE"
+                ],
+                "maxAttempts": 1,
+                "numAttempts": 1,
+                "outcomes": {
+                  "SCORE": {
+                    "single": {
+                      "float": 1.0
+                    }
+                  }
+                },
+                "qtiContext": "null",
+                "randomState": 6791897765849424158,
+                "responses": {
+                  "RESPONSE": {
+                    "single": {
+                      "identifier": "B"
+                    }
+                  }
+                },
+                "seed": 6791897765849424158,
+                "state": "closed",
+                "stoppedInteracting": 1767603625000,
+                "validateResponses": false
+              },
+              "version": 1
+            }
+          },
+          "1": {
+            "instance": {
+              "state": {
+                "sections": [
+                  "S1"
+                ],
+                "seed": 17405687883870564846
+              },
+              "version": 1
+            },
+            "reference": "q5",
+            "session": {
+              "state": {
+                "choiceOrders": {
+                  "RESPONSE": [
+                    "A",
+                    "B",
+                    "C"
+                  ]
+                },
+                "completionStatus": "unknown",
+                "durationMilliseconds": 10000,
+                "given": [
+                  "RESPONSE"
+                ],
+                "maxAttempts": 1,
+                "numAttempts": 1,
+                "outcomes": {
+                  "SCORE": {
+                    "single": {
+                      "float": 0.0
+                    }
+                  }
+                },
+                "qtiContext": "null",
+                "randomState": 17405687883870564846,
+                "responses": {
+                  "RESPONSE": {
+                    "single": {
+                      "identifier": "A"
+                    }
+                  }
+                },
+                "seed": 17405687883870564846,
+                "state": "closed",
+                "stoppedInteracting": 1767603645000,
+                "validateResponses": false
+              },
+              "version": 1
+            }
+          },
+          "2": {
+            "instance": {
+              "state": {
+                "sections": [
+                  "S2"
+                ],
+                "seed": 13757245211066428519
+              },
+              "version": 1
+            },
+            "reference": "z1",
+            "session": null
+          }
+        },
+        "test": {
+          "state": {
+            "adaptive": [
+              {
+                "ended": true,
+                "entered": true,
+                "outcomes": [
+                  "THETA"
+                ],
+                "position": 2,
+                "reported": 0,
+                "requested": 1767603650000,
+                "section": "S1",
+                "testPart": "P1"
+              }
+            ],
+            "durationMilliseconds": {
+              "P1": 50000,
+              "S1": 40000,
+              "S2": 10000
+            },
+            "engineOutcomes": {
+              "THETA": {
+                "single": {
+                  "float": 0.4
+                }
+              }
+            },
+            "given": [
+              [
+                0,
+                3
+              ]
+            ],
+            "outcomes": {
+              "THETA": {
+                "single": {
+                  "float": 0.4
+                }
+              }
+            },
+            "partsEnded": [
+              "P1"
+            ],
+            "planLength": 3,
+            "position": 2,
+            "processed": true,
+            "random": 14805901944137667819,
+            "state": "closed",
+            "suspended": false,
+            "testDurationMilliseconds": 50000,
+            "testGrantedMilliseconds": 0,
+            "testPart": "P1"
+          },
+          "version": 1
+        }
+      },
+      "steps": 11,
+      "versions": {}
+    }
+  ]
+}

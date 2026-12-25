@@ -1,0 +1,86 @@
+{
+  "title": "1,800 seconds added to the part give it 130 minutes, the limit the decree sets for a blind applicant",
+  "session": {
+    "at": "2027-01-11T08:00:00+07:00",
+    "seed": 1,
+    "additionalSeconds": {
+      "SKD": 1800
+    },
+    "expect": {
+      "test": {
+        "remaining": {
+          "SKD": 7800
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2027-01-11T08:00:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:00:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T10:09:59+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TWK-02"
+        }
+      },
+      "expect": {
+        "test": {
+          "state": "interacting",
+          "remaining": {
+            "SKD": 1
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T10:10:01+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "state": "closed",
+          "variables": {
+            "TWK": {
+              "base": {
+                "float": 5
+              }
+            },
+            "SCORE": {
+              "base": {
+                "float": 5
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,81 @@
+import type { ExaminationInFull } from "@provatia/platform-client";
+import { expect, test } from "vitest";
+
+import { ENGLISH as EXAMINATIONS } from "../../../../src/locales/examinations/english.ts";
+import { ExaminationScreen } from "../../../../src/screens/examinations/examination.tsx";
+import {
+  answerRequests,
+  buttonOf,
+  press,
+  showScreen,
+} from "../../../support.tsx";
+import { DRAFT } from "./support.ts";
+
+const WORDS = EXAMINATIONS.examinations;
+
+/** The page of `examination`, as an invigilator opens it. */
+function pageOf(examination: ExaminationInFull) {
+  const asked = answerRequests(() => examination);
+  const { host } = showScreen(
+    <ExaminationScreen
+      id={examination.id}
+      me={{
+        assignments: [],
+        roles: ["invigilator"],
+        scopes: [
+          "examinations:write",
+          "invigilation:read",
+          "results:read",
+          "results:release",
+        ],
+      }}
+    />,
+  );
+  /** The filled buttons and links, each with where it leads. */
+  const filled = () =>
+    [...host.querySelectorAll<HTMLElement>('[data-variant="primary"]')].map(
+      (each) => [each.textContent, each.getAttribute("href")],
+    );
+  return { host, asked, filled };
+}
+
+/** What leads to adding candidates to the draft. */
+const ADDING = [
+  WORDS.addCandidates,
+  expect.stringContaining(`/examinations/${DRAFT.id}/candidates`),
+];
+
+/** platform/staff-interface/examinations#Draft without a candidate */
+test("a draft that nobody takes leads to adding candidates, and is published without them", async () => {
+  const { host, asked, filled } = pageOf(DRAFT);
+  await expect.poll(filled).toEqual([ADDING]);
+  expect(host.textContent).toContain(WORDS.nobodyEntered);
+  expect(host.textContent).toContain(WORDS.publicationBeforeCandidates);
+  expect(host.textContent).not.toContain(WORDS.publicationPurpose);
+
+  press(buttonOf(host, WORDS.publish(0)));
+
+  await expect
+    .poll(asked)
+    .toContain(`/v1/examinations/${DRAFT.id}/publication`);
+});
+
+/** platform/staff-interface/examinations#Open examination without a candidate */
+test.for([
+  ["before it opens", "2099-01-11T08:00:00Z"],
+  ["once it is open", "2026-01-11T08:00:00Z"],
+] as const)(
+  "a published examination that nobody takes says so %s, and of no code",
+  async ([, opens]) => {
+    const { host, filled } = pageOf({
+      ...DRAFT,
+      state: "published",
+      opens_at: opens,
+      closes_at: "2099-01-11T10:00:00Z",
+    });
+    await expect.poll(filled).toEqual([ADDING]);
+    expect(host.textContent).toContain(WORDS.nobodyEntered);
+    expect(host.textContent).not.toContain(WORDS.codesReady(0));
+    expect(host.textContent).not.toContain(WORDS.enterAlone);
+  },
+);

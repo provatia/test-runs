@@ -1,0 +1,83 @@
+{
+  "title": "The part closes at 100 minutes, refusing an answer a second later, and the answer given before counts",
+  "session": {
+    "at": "2027-01-11T08:00:00+07:00",
+    "seed": 1,
+    "expect": {
+      "test": {
+        "remaining": {
+          "SKD": 6000
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2027-01-11T08:00:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:00:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T09:39:59+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TWK-02"
+        }
+      },
+      "expect": {
+        "test": {
+          "state": "interacting",
+          "remaining": {
+            "SKD": 1
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T09:40:01+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "state": "closed",
+          "variables": {
+            "TWK": {
+              "base": {
+                "float": 5
+              }
+            },
+            "SCORE": {
+              "base": {
+                "float": 5
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

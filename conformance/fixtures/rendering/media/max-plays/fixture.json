@@ -1,0 +1,47 @@
+{
+  "title": "A media interaction with max-plays of 2 records 2 once the media has been played twice, and a third play has no effect",
+  "features": ["Q-14"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.4 QTI 3.0 Interactions, Q-14 Media Interaction"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.92.3 \"max-plays\" Characteristic Description",
+      "quote": "The max-plays attribute indicates that the media object can be played at most max-plays times - it must not be possible for the candidate to play the media object more than max-play times."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.4.4.2 Media Interaction",
+      "quote": "the number of times the media object was experienced to be reported in the value of the associated response variable"
+    }
+  ],
+  "scenarios": ["player/rendering#Media with a play limit"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "actions": [
+    {
+      "type": "play",
+      "interaction": "RESPONSE"
+    },
+    {
+      "type": "play",
+      "interaction": "RESPONSE"
+    },
+    {
+      "type": "play",
+      "interaction": "RESPONSE"
+    }
+  ],
+  "expect": {
+    "responses": {
+      "RESPONSE": {
+        "base": {
+          "integer": 2
+        }
+      }
+    }
+  }
+}

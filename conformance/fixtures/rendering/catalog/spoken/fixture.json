@@ -1,0 +1,35 @@
+{
+  "title": "An active spoken support offers the recording of the spoken card of the catalog a prompt refers to, with controls, at the prompt",
+  "features": ["I-14", "A-40a"],
+  "sources": [
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "3.7.10.1 The Predefined Personal Needs and Preferences® 3.0 Supports Permitted in QTI 3 Item Content",
+      "quote": "Additionally, only certain supports of the QTI 3 profile are allowed in the support attribute of cards, hereafter referred to as the predefined supports."
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "3.7.10 PNP Activated Content and the Use of Catalogs for Resource Storage",
+      "quote": "Catalog content in a QTI 3 Item is considered \"dormant\" because it is only presented to candidates if their PNP information or their program's business rules indicate that the delivery system should provide them with the support-specific content within the catalog."
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "3.7.10.2 How to Reference Catalog Content",
+      "quote": "A reference is made to the catalog using the attribute \"data-catalog-idref\" from within an element in the qti-item-body - or on the qti-item-body element itself - where the value of the attribute is the id of the catalog you are referencing."
+    }
+  ],
+  "scenarios": ["player/accessibility#Every predefined card support"],
+  "subject": {
+    "item": "item.xml",
+    "pnp": "pnp.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "media": "audio",
+        "controls": true,
+        "source": "tone.wav"
+      }
+    ]
+  }
+}

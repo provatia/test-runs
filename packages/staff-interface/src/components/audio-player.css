@@ -1,0 +1,16 @@
+.provatia-audio-player {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--provatia-semantic-space-gap-small);
+}
+
+.provatia-audio-place {
+  margin-inline-start: var(--provatia-semantic-space-gap-small);
+  font-variant-numeric: tabular-nums;
+}
+
+/* What tells that it cannot play is as wide as any notice. */
+.provatia-audio-player > .provatia-notice {
+  flex-basis: 100%;
+}

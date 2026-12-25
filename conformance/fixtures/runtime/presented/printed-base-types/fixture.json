@@ -1,0 +1,62 @@
+{
+  "title": "A printed variable prints a string as written, a duration as its seconds, a boolean, a point, and a pair in the forms of an object parameter, and nothing for NULL or for an index no value has",
+  "features": ["I-3"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.30 PrintedVariable Class Description",
+      "quote": "If the variable's value is NULL then the element is ignored. Variables of base-type string are treated as simple runs of text."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.30 PrintedVariable Class Description",
+      "quote": "Variables of base-type duration are treated as floats, representing the duration in seconds."
+    }
+  ],
+  "interpretations": ["INT-049"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "expect": {
+      "item": {
+        "presented": {
+          "string": {
+            "text": "[Phobos]"
+          },
+          "duration": {
+            "text": "[90.0]"
+          },
+          "boolean": {
+            "text": "[true]"
+          },
+          "point": {
+            "text": "[3 4]"
+          },
+          "pair": {
+            "text": "[Phobos Mars]"
+          },
+          "null": {
+            "text": "[]"
+          },
+          "second": {
+            "text": "[Deimos]"
+          },
+          "third": {
+            "text": "[]"
+          }
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    }
+  ]
+}

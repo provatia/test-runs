@@ -1,0 +1,722 @@
+{
+  "title": "A right answer scores 2.5 and each section the sum of its 20: 20 of Reading and 4 of Listening give 60, the pass mark of manufacturing",
+  "session": {
+    "at": "2026-06-04T09:30:00+07:00",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-06-04T09:30:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-06-04T09:30:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-06-04T09:30:15+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "READING-02"
+        }
+      }
+    },
+    {
+      "at": "2026-06-04T09:30:20+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-06-04T09:30:25+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-06-04T09:30:30+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "READING-03"
+        }
+      }
+    },
+    {
+      "at": "2026-06-04T09:30:35+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-06-04T09:30:40+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "C"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-06-04T09:30:45+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "READING-04"
+        }
+      }
+    },
+    {
+      "at": "2026-06-04T09:30:50+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-06-04T09:30:55+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "D"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-06-04T09:31:00+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "READING-05"
+        }
+      }
+    },
+    {
+      "at": "2026-06-04T09:31:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-06-04T09:31:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-06-04T09:31:15+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "READING-06"
+        }
+      }
+    },
+    {
+      "at": "2026-06-04T09:31:20+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-06-04T09:31:25+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-06-04T09:31:30+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "READING-07"
+        }
+      }
+    },
+    {
+      "at": "2026-06-04T09:31:35+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-06-04T09:31:40+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "C"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-06-04T09:31:45+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "READING-08"
+        }
+      }
+    },
+    {
+      "at": "2026-06-04T09:31:50+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-06-04T09:31:55+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "D"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-06-04T09:32:00+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "READING-09"
+        }
+      }
+    },
+    {
+      "at": "2026-06-04T09:32:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-06-04T09:32:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-06-04T09:32:15+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "READING-10"
+        }
+      }
+    },
+    {
+      "at": "2026-06-04T09:32:20+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-06-04T09:32:25+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-06-04T09:32:30+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "READING-11"
+        }
+      }
+    },
+    {
+      "at": "2026-06-04T09:32:35+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-06-04T09:32:40+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "C"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-06-04T09:32:45+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "READING-12"
+        }
+      }
+    },
+    {
+      "at": "2026-06-04T09:32:50+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-06-04T09:32:55+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "D"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-06-04T09:33:00+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "READING-13"
+        }
+      }
+    },
+    {
+      "at": "2026-06-04T09:33:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-06-04T09:33:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-06-04T09:33:15+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "READING-14"
+        }
+      }
+    },
+    {
+      "at": "2026-06-04T09:33:20+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-06-04T09:33:25+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-06-04T09:33:30+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "READING-15"
+        }
+      }
+    },
+    {
+      "at": "2026-06-04T09:33:35+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-06-04T09:33:40+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "C"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-06-04T09:33:45+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "READING-16"
+        }
+      }
+    },
+    {
+      "at": "2026-06-04T09:33:50+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-06-04T09:33:55+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "D"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-06-04T09:34:00+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "READING-17"
+        }
+      }
+    },
+    {
+      "at": "2026-06-04T09:34:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-06-04T09:34:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-06-04T09:34:15+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "READING-18"
+        }
+      }
+    },
+    {
+      "at": "2026-06-04T09:34:20+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-06-04T09:34:25+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-06-04T09:34:30+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "READING-19"
+        }
+      }
+    },
+    {
+      "at": "2026-06-04T09:34:35+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-06-04T09:34:40+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "C"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-06-04T09:34:45+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "READING-20"
+        }
+      }
+    },
+    {
+      "at": "2026-06-04T09:34:50+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-06-04T09:34:55+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "D"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-06-04T09:35:00+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2026-06-04T09:35:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-06-04T09:35:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-06-04T09:35:31+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2026-06-04T09:35:36+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-06-04T09:35:41+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-06-04T09:36:02+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2026-06-04T09:36:07+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-06-04T09:36:12+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "C"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-06-04T09:36:33+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2026-06-04T09:36:38+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-06-04T09:36:43+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "D"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-06-04T09:37:04+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2026-06-04T09:37:09+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-06-04T09:37:19+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-06-04T09:37:40+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "READING": {
+              "base": {
+                "float": 50.0
+              }
+            },
+            "LISTENING": {
+              "base": {
+                "float": 10.0
+              }
+            },
+            "SCORE": {
+              "base": {
+                "float": 60.0
+              }
+            },
+            "PASS": {
+              "base": {
+                "boolean": true
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

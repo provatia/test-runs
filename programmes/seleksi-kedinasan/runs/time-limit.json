@@ -1,0 +1,86 @@
+{
+  "title": "SKD closes at 100 minutes, going on to Seleksi Lanjutan, and the answer given before counts",
+  "session": {
+    "at": "2027-01-11T08:00:00+07:00",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2027-01-11T08:00:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:00:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T09:39:59+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TWK-02"
+        }
+      },
+      "expect": {
+        "test": {
+          "state": "interacting",
+          "remaining": {
+            "SKD": 1
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T09:40:01+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TWK-03"
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "position": {
+            "testPart": "SL",
+            "item": "VERBAL-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T09:40:11+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "TWK": {
+              "base": {
+                "float": 5
+              }
+            },
+            "SCORE": {
+              "base": {
+                "float": 5
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

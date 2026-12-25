@@ -1,0 +1,600 @@
+# Player
+
+How a page embeds the player, changes it, and supplies its tools; how it keeps a candidate's answers; and how it runs code that content carries. What the player does is in `specs/player/`, and each component with its states in the [gallery](../packages/player-components/README.md#how-it-works).
+
+```mermaid
+flowchart LR
+  page["host page"] -- "base-url, token" --> player["&lt;provatia-player&gt;"]
+  player -- "events" --> page
+  player --> item["&lt;provatia-item&gt;<br/>and the shell components"]
+  player --> controller["AttemptController"]
+  controller <-- "candidate endpoints" --> kernel[("kernel")]
+  controller <--> device[("IndexedDB<br/>answers not yet saved,<br/>highlights and notes")]
+  item --> frame["sandboxed frame<br/>portable custom interaction"]
+```
+
+## Commands
+
+| Command | Does |
+|---|---|
+| `pnpm build` | Builds the bundle into `packages/player/dist/bundle/`, with the other packages |
+| `pnpm --filter @provatia/player serve-example` | Serves the [example page](#the-example-page) and prints its address |
+
+## Embedding
+
+```html
+<script type="module" src="/provatia-player.js"></script>
+<provatia-player base-url="https://kernel.example" token="ten_06hzp1s2bq4m9c7xk3d5r8tvwa_<64 hexadecimal digits>"></provatia-player>
+```
+
+| What | Is |
+|---|---|
+| `base-url` | The kernel, on this origin or another |
+| `token` | The candidate session token of [starting an attempt](kernel-api/attempts.md) |
+| The bundle | Served whole from one directory, as `provatia-player.js` loads the code of each interaction from beside it when an item first uses it |
+| The browser | Chrome or Edge from 135, Firefox from 136, or Safari from 16.4, the first that let a control name itself by an element outside its shadow root (`ariaLabelledByElements`) |
+| A content security policy | None is needed to run the player. One whose `style-src`, `img-src`, `media-src`, and `font-src` name the kernel and the page's own origin alone also stops a stylesheet that content uploaded outside a package from loading something from another site, which the player cannot see. One that restricts styles allows the inline `<style data-provatia-tokens>` the player adds, by `'unsafe-inline'` or its hash, or the page links `tokens.css` itself; one that restricts scripts or frames allows what [Portable custom interactions](#portable-custom-interactions) lists |
+| Safe Exam Browser | Nothing of the page: where the browser's JavaScript API is present, each request to the kernel carries what it gives, with the address the page was loaded from ([Safe Exam Browser](kernel-api/candidate.md#safe-exam-browser)) |
+
+A page with no build of its own reaches everything below from the bundle, which exports what `@provatia/player-components` and `@provatia/attempt-controller` do. It never loads those packages beside the bundle: the components would be defined twice.
+
+The player tells the page what happens through events, which [`@provatia/player`](../packages/player/README.md#exports) lists:
+
+| On | The page |
+|---|---|
+| `provatia-player-failed` with status 401 | Sets `token` to a new candidate session token of the same attempt. Answers on the device are sent with it |
+| `provatia-player-failed` from opening | Says that the test cannot be shown, as the kernel refused it. Without a connection there is no such event: the player says that the test is opening, and goes on trying |
+| `provatia-attempt-completed` | Goes on, as to a page of the course. Its `change` says what ended the attempt, and its `allSaved` whether the kernel took every answer, so that the page promises no more than that. It comes once the kernel has answered for the last one |
+| `provatia-tool-announced` | [Supplies the tool](#tools), or does nothing |
+
+## The life of an answer
+
+```mermaid
+stateDiagram-v2
+  direction LR
+  [*] --> Typed: the first key or point
+  Typed --> Accepted: 1 s without a key, 5 s at most,<br/>or leaving the field, the item, or the page
+  [*] --> Accepted: any other answer
+  Accepted --> Held: written to the device
+  Held --> Saved: the kernel acknowledges it
+  Held --> Refused: the kernel refuses it
+  Held --> Unsent: a proxy refuses it
+  Unsent --> Held: the attempt opens again
+  Saved --> [*]
+  Refused --> [*]: the candidate is told
+```
+
+| When | The answer |
+|---|---|
+| The connection drops, the kernel does not answer or fails, or a proxy asks for later with 408 or 429 | Stays held, and is sent again after 1 to 30 seconds under the same identifier, so that it counts once. A `Retry-After`, which every 503 of the kernel carries, is waited for first, up to 60 seconds, and after a 429 or a 503 the candidate is told that the test is busy for a moment; a proxy on another origin than the page's names it in `Access-Control-Expose-Headers` |
+| The page reloads or closes, or the browser dies | Is sent as the attempt opens on the same device; text typed in the last 5 seconds before a crash is lost |
+| Two pages of one device show the attempt | Is held in one store, and sent by the page it was given in. Those still held when both are closed are sent in the order given |
+| Another device answers the same item meanwhile | Wins if it arrives last: the kernel cannot tell which the candidate gave last |
+| The candidate types on after Next, until the kernel answers, or until the attempt has ended | Is sent for the question left. Where that question or the attempt has closed, the kernel refuses it, and the player says which question and why |
+| The candidate presses Next, or ends, without a connection | Is sent first, also one given while they wait. Then the question opens, or the attempt ends, with no second press |
+| A file is still being read as the kernel takes its question away | Is lost, and the end of the attempt promises nothing of it |
+| A refused answer is not given again, or its question has closed | Is not recorded, and the end of the attempt promises nothing of it |
+| The page is closed after the attempt has ended, before the kernel has answered | Leaves the device; its save identifier stays, by which the page opened again learns whether the kernel took it, and says so if not |
+| The time ends | Is reported each second of the last 5; one that arrives later is refused, and the candidate told |
+| The attempt is suspended | Stays held, with what was typed or recorded until then, and is sent once the attempt resumes, also where the page was closed meanwhile |
+| The operator [suspends the tenant](kernel-api/operator.md#suspending-and-reinstating-a-tenant) | Stays held, and is sent within a minute of the reinstatement; the time goes on, and the candidate is told that the service is suspended and whom to ask |
+| The candidate takes a break | Is saved before the break starts; what is typed or recorded as it starts is held, and sent once the question is back |
+| The device cannot store it, or takes over 5 seconds to | Is sent from memory, and the page told through `provatia-player-failed` |
+| A proxy takes no body of its size | Stays held and unsent, and the candidate is asked to give it again before going on, which would leave it unsaved |
+
+What the candidate reads of it is one of these, and "Saved" only once the kernel has every answer:
+
+| Shown | While |
+|---|---|
+| Saving | An answer is typed, or on its way |
+| On this device | One is held there, and there is no connection |
+| Saved | The kernel has recorded every one |
+| Not saved | The kernel or a proxy refused one, or the device could not hold one that is still to be sent |
+
+The browser asks before the page is left while an answer or a comment is not saved. It asks only once the candidate has acted on the page. A comment is saved as its field is left, as a break or a move takes it off the screen, and each second of the last 5 of the time. During a break or a suspension it waits in the page, not on the device, and one that arrives after the end is told as not saved.
+
+## The states of the attempt
+
+```mermaid
+stateDiagram-v2
+  [*] --> Item
+  Item --> Item: a move, or the end of a section's<br/>or, where the delivery says so, a question's time
+  Item --> Paused: a client suspends the attempt
+  Paused --> Item: it resumes
+  Item --> Break: a candidate granted breaks takes one
+  Break --> Item: they return, a client ends it,<br/>or the time of breaks is used up
+  Break --> Paused: a client suspends the attempt
+  Item --> Waiting: the next stage is being chosen
+  Waiting --> Item: the CAT engine answers
+  [*] --> Scheduled: the first test part is not open
+  Item --> Scheduled: a test part ends before the next opens
+  Scheduled --> Item: the part opens
+  Item --> Review: ended by the candidate, a client,<br/>or the end of the time or the delivery
+  Paused --> Review
+  Break --> Review
+  Waiting --> Review
+  Scheduled --> Review
+```
+
+The kernel decides every one of them, and the player follows with a request that waits for the next. Choices the specs leave open:
+
+| Shown | Because |
+|---|---|
+| No control for a move the kernel does not offer, but the end, which the page before it offers while a minimum time holds it back | A linear part would otherwise show a way back that never works; only the kernel's refusal of the end says when it is allowed |
+| A move that a minimum time holds back says when the candidate can go on, and names no part of the test | The kernel states the seconds alone, and the time may be that of the question, its section, or its test part |
+| "2 of 3" is the question's number and that of the last of its test part, as the kernel states them, also in a linear part, where it is text and opens no list | A candidate with 45 minutes for 100 questions plans by both, and a screen reader names the question by them |
+| "Question 2" stands alone where the kernel states no last | An adaptive section, or a rule ahead in a linear part, still decides how many are to come |
+| A linear part says at its first question, and at the one it is opened at, that there is no way back, and asks before it leaves a question without an answer | Going on makes the answer final, and asking at every question would be noise |
+| One time, unless a part of the test ends sooner | The attempt ends with the test's time or with its delivery, whichever is first, so the later of the two never comes |
+| A time is rounded up | `00:00` then shows only once the time has run out |
+| In a linear part, the next question takes the place of one whose time ends, and the notices say once that its time is up | WCAG 2.2, 2.2.1 Timing Adjustable: the time of a question is the examination's own, as EPS-TOPIK's is, so "extending it would invalidate the activity" (Essential Exception), and the additional time staff give an entry lengthens it for who needs it, as "a third party can control the time limits for the user (for example, granting double time on a test)" (Understanding Success Criterion 2.2.1) |
+| For 500 milliseconds after a time that ran out changes the question, a press on the new one does nothing | A tap just after "Go on without an answer" went with its question otherwise chooses an option of the next, as measured on EPS-TOPIK's Listening; two presses that far apart are one double click by the [default of Windows](https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-setdoubleclicktime) |
+| For 500 milliseconds after the player moves the focus by itself to what a second press would undo, remove, or answer with, as to the next pair once one is undone or to a masked choice once revealed, Enter and the space bar do nothing there | The second of two presses would otherwise undo that pair too, or choose what nobody has read. Any other key ends it. A control that moves a choice up, and a highlight just made, whose note the next Enter opens, take each press |
+| A lost connection is told after 3 seconds, and so is a move that is not answered yet | Most are back before the candidate could do anything |
+| A page shown again asks the kernel for the time left | The clock of a phone may stand still while it sleeps |
+| Code of a question that did not load is told in its place, with "Try again" | The question would otherwise be missing without a word |
+| Code loaded later that has several files runs once links have brought them all, and a page that builds the player itself does the same or shows such a question in Safari only once it loads anew | WebKit, measured in 27.2, asks again for a module whose `import()` failed, but keeps the failure of one that it imports |
+| A list of questions asked for before its code is there says at its control that it loads, or that it did not, asks again every 5 seconds, and opens once it is there; where no answer comes for 30 seconds, it says to reload the page, unless an answer would be lost with it | Its code loads after the first question, and a browser that is online may still reach nothing; it asks for no code again while a request for it is open |
+| The page before the end whose code did not load is asked for again every 5 seconds, and the candidate is told after 30 seconds to reload the page, unless an answer would be lost with it | The candidate could not finish otherwise; a browser asks for no code again while a request for it is open |
+| Flags are kept on the device alone | In the kernel they would tell whoever reads an attempt where the candidate hesitated |
+| An item that stands for several questions, as its `data-questions` states ([interpretation INT-124](../conformance/interpretations.md#int-124-how-many-questions-an-item-stands-for)), shows the numbers of its first and last wherever a question's number stands, and is counted as its questions: "11 to 20 of 40", "13 answered, 27 not". The list holds it once, "11 to 20", with how many are answered while some are and some are not, and one flag | A candidate of a paper of 40 questions reads "Questions 11 to 20" above ten gaps, and plans their time by 40, and one who controls by voice says what the list shows (WCAG 2.2, 2.5.3). Which gap is which question the item does not state |
+| An item that stands for no question is named by its title wherever a question's number stands, and is counted nowhere | A page of instructions between two parts would otherwise be a question that nobody can answer, and the 60 questions a candidate was told of would be 62 |
+| The list shows beside an answered question the labels of the choices chosen that the kernel gives, and those of the question on screen once the kernel has saved its answer | A label is the kernel's reading of the choice as the question shows it, so it never shows an answer the kernel does not have |
+| While paused, controls stay in the order of focus, marked `aria-disabled` or read-only | A candidate who moves by the keyboard keeps their place |
+| A candidate whose PNP document grants breaks has "Take a break" in the toolbar at every question, and no other candidate a word of breaks | That a candidate may take one tells of a disability |
+| On a break the question, the answers, the highlights, and the tools leave the page, and come back as they were, with media where it stopped | The time stands still, and the candidate would otherwise read on |
+| After a break that ended without the candidate, at its limit or by a client, the question stays hidden until they ask for it | What they have not come back to is not shown to who passes by, and they learn first that the time runs |
+| A return asked for without a connection says that the time may be running, and one whose limit has passed that it runs | The kernel may have the return already, and ends a break at its limit without the device |
+| A break asked for without a connection starts once there is one, which stands beside the control, and until then the control cancels it | The kernel alone stops the time |
+| Where the kernel says that the end waits for every answer, the page before the end lists the questions not answered, says that the end comes once each is, or with the time, and offers no control that ends | The kernel would refuse the end, and a control that never works is a trap |
+| A refusal names the question by its number, in the words of the locale, or as an earlier question where the page, loaded since, was never told its number | A title is the author's, and the kernel's `detail` is for developers |
+| A test part not yet open shows its title, or "The next part", the time of day it opens as the device's time zone and the locale write it, and the time until then, counted from the kernel's | The candidate knows their own clock, and that of a device may be wrong |
+| The time until a part opens is not announced; that it opened is, and its first question takes the focus | A count read out each second would drown everything else |
+| The test parts that closed before the attempt started are named at its first question, or while a part is awaited, with that no time is added for them | The candidate who came late learns why they start further on, before they begin |
+
+## Changing the player
+
+| To | Use | Where |
+|---|---|---|
+| Restyle | Design tokens, or a theme | [Themes](#themes) |
+| Rearrange | Slots and parts of `<provatia-player>` | [Regions](#regions) |
+| Replace | A renderer or a component of your own for a QTI element | [Replacing a component](#replacing-a-component) |
+| Rebuild | The components, or the controller alone, in an interface of any technology | [Components](#components), [`@provatia/attempt-controller`](../packages/attempt-controller/README.md) |
+
+None changes an outcome: the kernel decides content, scoring, and time.
+
+### Themes
+
+A token is a CSS custom property, `--provatia-<tier>-<name>`:
+
+```mermaid
+flowchart LR
+  components["every component"] --> semantic["semantic<br/>--provatia-semantic-color-surface-default"]
+  semantic --> primitive["primitive<br/>--provatia-primitive-color-neutral-0"]
+```
+
+Setting a semantic token changes every component that uses its role. Each variant has colours of its own:
+
+| Variant | Applies when the system | Or on an element with |
+|---|---|---|
+| Light | asks for no other | `data-provatia-variant="light"` |
+| Dark | prefers a dark scheme | `data-provatia-variant="dark"` |
+| High contrast | asks for more contrast, whatever the scheme | `data-provatia-variant="high-contrast"` |
+
+A theme sets its tokens in the same selectors and order as the default one, which the player adds at the start of the page's head:
+
+```css
+:root {
+  --provatia-semantic-color-action-default: #0f5c4d;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --provatia-semantic-color-action-default: #6fd1bb;
+  }
+}
+@media (prefers-contrast: more) {
+  :root {
+    --provatia-semantic-color-action-default: #063d33;
+  }
+}
+[data-provatia-variant="dark"] {
+  --provatia-semantic-color-action-default: #6fd1bb;
+}
+```
+
+- A theme that sets only `:root` replaces the dark and high-contrast values too, as its rule comes last.
+- An element that names a variant declares its colours again, so it takes no value of `:root`.
+- The default theme meets the contrast WCAG 2.2 asks for, which a theme of your own has to keep.
+
+### Regions
+
+Each region is a slot, whose content an element of yours replaces, and a part of the same name, which your stylesheet reaches:
+
+| Region | Holds |
+|---|---|
+| `header` | Nothing, and hidden until you fill it, as with a title |
+| `saves` | Whether the answers are saved |
+| `timers` | The time left |
+| `toolbar` | "Highlight", a toggle for each support, "Take a break" for a candidate who is granted breaks, and your controls of the slot `tools`, while each can act: the page before the end has nothing to highlight. An element in `toolbar` replaces them all |
+| `tool-<name>`, a slot alone | An announced tool, under the bar |
+| `item` | The question, its test feedback, and its comment; a break, or the test part not yet open, in its place; the review at the end |
+| `check` | The page before the end, in place of the question. The page that asks before a question of a linear part is passed over is the player's own |
+| `notices` | What the candidate has to know besides |
+| `navigation` | The moves, and between them the list of questions and the flag |
+| `footer` | Nothing, and hidden until you fill it |
+| `dialogs` | Modal feedback |
+
+```html
+<style>
+  provatia-player::part(navigation) {
+    background: rgb(0, 51, 102);
+  }
+</style>
+<provatia-player base-url="https://kernel.example" token="ten_06hzp1s2bq4m9c7xk3d5r8tvwa_<64 hexadecimal digits>">
+  <header slot="header">Mathematics, paper 1</header>
+  <button slot="tools">Calculator</button>
+</provatia-player>
+```
+
+`toolbar`, `saves`, and `timers` stand in one bar, the tools first; on a screen narrower than 48 rem the tools follow under it. The bar stays at the top of the screen, and `notices` and `navigation` at its foot, where it is at least 30 rem high.
+
+Your element acts on the attempt by dispatching the event the built-in one does, such as `new NavigateEvent({ move: "next" })`.
+
+### Replacing a component
+
+```ts
+import { defaultRegistry, interactionRenderer, Registry } from "/provatia-player.js";
+
+const registry = new Registry(defaultRegistry);
+registry.define(
+  "qti-choice-interaction",
+  interactionRenderer("school-choice-interaction", () => import("/school-choice.js")),
+);
+document.querySelector("provatia-player").registry = registry;
+```
+
+The component is given what a built-in one is, an [`InteractionComponent`](../packages/player-components/src/interactions/renderer.ts), and its answers are saved alike.
+
+### Components
+
+The player is made of these and no others. `packages/player/test/kernel/host-shell.test.ts` builds another player from two of them. No first question needs `<provatia-answer-check>`, `<provatia-comment>`, `<provatia-modal-feedback>`, `<provatia-review>`, and `<provatia-test-feedback>`, nor the list `<provatia-progress>` opens: `loadLaterComponents(locale)` defines them and loads their words and the list, which the player calls as it shows the first question, so that they are there without a connection too.
+
+| Element | Dispatches |
+|---|---|
+| `<provatia-player>` | [Its events](../packages/player/README.md#exports) |
+| `<provatia-item>` | `provatia-response-changed`, `provatia-response-delayed` as typing begins, `provatia-response-kept` where the change it told of does not come, `provatia-media-played`, `provatia-submit-item`, `provatia-highlight-text`, `provatia-change-highlight`, `provatia-rendering-failed` |
+| `<provatia-navigation>` | `provatia-navigate`, `provatia-check-answers` for the page before the end |
+| `<provatia-progress>` | The same, and `provatia-flag-item` |
+| `<provatia-answer-check>` | `provatia-navigate`, `provatia-end-test` |
+| `<provatia-comment>` | `provatia-save-comment` |
+| `<provatia-support-toggle>`, which `@provatia/player-components/support-toggle` defines and the player loads with the first attempt whose candidate has a support to turn on and off | `provatia-toggle-support` |
+| `<provatia-break-control>` and `<provatia-break>`, which `@provatia/player-components/breaks` defines and the player loads with the first attempt that grants breaks | `provatia-take-break`, `provatia-return-from-break` |
+| `<provatia-modal-feedback>`, `<provatia-test-feedback>`, `<provatia-review>` | `provatia-rendering-failed` |
+| `<provatia-notices>`, `<provatia-timers>`, `<provatia-toolbar>`, `<provatia-save-indicator>`, `<provatia-volume-control>`, `<provatia-media-start>`, and `<provatia-part-schedule>`, which `@provatia/player-components/part-schedule` defines and the player loads with the first attempt that has a test part not yet open or closed before its start | Nothing |
+
+Inside the item renderer, each interaction has a component: `<provatia-associate-interaction>`, `<provatia-choice-interaction>`, `<provatia-drawing-interaction>`, `<provatia-end-attempt-interaction>`, `<provatia-extended-text-interaction>`, `<provatia-gap-match-interaction>`, `<provatia-graphic-associate-interaction>`, `<provatia-graphic-gap-match-interaction>`, `<provatia-graphic-order-interaction>`, `<provatia-hotspot-interaction>`, `<provatia-hottext-interaction>`, `<provatia-inline-choice-interaction>`, `<provatia-match-interaction>`, `<provatia-media-interaction>`, `<provatia-order-interaction>`, `<provatia-portable-custom-interaction>`, `<provatia-position-object-interaction>`, `<provatia-recording-interaction>`, `<provatia-select-point-interaction>`, `<provatia-slider-interaction>`, `<provatia-text-entry-interaction>`, and `<provatia-upload-interaction>`.
+
+A page that uses `<provatia-item>` alone gives it the snapshot's `highlights`, calls its `highlight()` from a control of its own, and awaits its `readResponses()` before it leaves an item, so that text just typed is reported, and calls its `loadAgain()` once the connection is back, for images and code that did not load.
+
+### Language
+
+The player shows its words in English or Indonesian, as the page names them:
+
+```html
+<provatia-player language="id" base-url="https://kernel.example" token="ten_06hzp1s2bq4m9c7xk3d5r8tvwa_<64 hexadecimal digits>"></provatia-player>
+```
+
+| The words are | When |
+|---|---|
+| The page's `locale` | It sets one, a `Locale` of its own |
+| In the `language` it names | It names one the player ships, as a BCP 47 tag |
+| In the first language of the PNP document the player ships | Neither |
+| In the first of the browser's preferred languages the player ships | None of these, or, on a page that names no language, while an opening of more than 1 second is told before the PNP document is read |
+| English | None of these |
+
+Each language comes with a part of its own, which loads as the player first asks for it, so that a candidate loads the words of their language alone. The player shows nothing in a language until its part has loaded: a page that names Indonesian shows the player once its words have come, and the first item of a PNP document that asks for Indonesian waits for them, so that no word gives way to another. Where the part does not load, as without a connection, the player asks for it again with the next change it shows. The words of what no first question needs load with its code: those of the page before the end, the comment, the feedback, and the review, of highlights, of a final answer, of the schedule of test parts, and of the recording interaction. `loadLocale` gives a page the locale the player would show, and `@provatia/player-components/locales` both whole, for code that runs without a DOM or a build that holds one in its first code.
+
+Each component takes its words from the `locale` its host gives it, and shows nothing until it has one: the player gives every component its own.
+
+A `Locale` of your own adds a language or other words. A string that holds a value is a function of it, so that each language orders its words.
+
+## Supports
+
+The kernel returns the candidate's PNP document with the attempt ([Accommodations](kernel-api/accommodations.md)). What it activates is on from the start, what it offers has a toggle in the toolbar, and what it prohibits has neither.
+
+| Support | Applied as |
+|---|---|
+| `magnification`, `text-appearance`, `layout-single-column` | The document's values, on the item and its components |
+| `high-contrast`, `invert-display-polarity` | The variants of the [theme](#themes), or the document's two colours |
+| `line-reader` | A band over the line at the pointer or the focus |
+| `answer-masking` | Each choice hidden until revealed, its control staying in its group |
+| `captions` | The track in the item's language, else the first; no caption track where the document prohibits it |
+| `spoken` | A control that reads the item aloud, and echoes typing; nothing for the reading type `screen-reader` |
+| `spell-checker-on-screen` | The browser's own checking, off otherwise |
+| `note-taking-on-screen` | A note on each [highlight](#highlights-and-notes) |
+| Those of catalog cards, such as `glossary-on-screen`, `long-description`, or `sign-language` | The card beside the element that refers to it, a glossary entry behind a control |
+| `language-of-interface` | The language of the player's own words |
+
+These change nothing the player shows, and stay in the document for whoever starts the attempt:
+
+| Support | Because |
+|---|---|
+| `alternative-text` | Every candidate's assistive technology is given the alternatives, whether or not the document asks |
+| `word-wrapping` of `text-appearance` | Lines wrap for every candidate |
+| `keyword-emphasis`, `item-translation`, `encouragement`, `replace-access-mode-*` | They need content written for them, and no catalog card serves them |
+| `link-indication`, and each `restriction-type` of `spoken` but `skip-math-equations` | Read-aloud does not apply them |
+| The settings of `braille` | Its card is shown as the content it holds |
+| `hazard-avoidance`, `input-requirements`, `environment` | They concern the choice of content, the device, and the room |
+
+### Tools
+
+The page supplies the tools, and the player says when each applies and where it goes:
+
+```mermaid
+sequenceDiagram
+  participant P as player
+  participant H as page
+  P->>H: provatia-tool-announced, calculator
+  H->>P: an element in the slot tool-calculator
+  Note over P,H: the asset URLs are renewed
+  P->>H: provatia-tool-renewed, with the new URLs
+  Note over P,H: the candidate leaves the item
+  P->>H: provatia-tool-withdrawn
+  H->>P: removes the element
+```
+
+| Tools of | Announced |
+|---|---|
+| The PNP document: each `<name>-on-screen` it activates or offers, but the glossary and notes, which the player supplies | For the whole attempt |
+| An item's companion materials: `calculator`, `rule`, `protractor`, `digital-material`, `physical-material` | While the item is shown |
+
+```html
+<script type="module">
+  import { ToolAnnouncedEvent, ToolWithdrawnEvent } from "/provatia-player.js";
+
+  const player = document.querySelector("provatia-player");
+  player.addEventListener(ToolAnnouncedEvent.type, (event) => {
+    if (event.tool.name === "calculator") {
+      const calculator = document.createElement("school-calculator");
+      calculator.slot = "tool-calculator";
+      player.append(calculator);
+    }
+  });
+  player.addEventListener(ToolWithdrawnEvent.type, (event) => {
+    player.querySelector(`[slot="tool-${event.tool.name}"]`)?.remove();
+  });
+</script>
+```
+
+An item whose tool the page supplies nothing for is shown without it.
+
+### Highlights and notes
+
+Every candidate highlights the text of a question or a shared stimulus; a candidate whose PNP document activates or offers `note-taking-on-screen` writes a note on a highlight. The [attempt controller](../packages/attempt-controller/README.md) holds both on the device with the attempt, and sends them nowhere. Where the device does not take one, it stays shown until the page closes, and the page is told through `provatia-player-failed`.
+
+```mermaid
+flowchart LR
+  pointer["text selected<br/>by pointer or touch"] --> press["Highlight"]
+  press -- "nothing selected" --> keys["words chosen<br/>by the arrow keys"]
+  press --> mark["highlight,<br/>its words a control"]
+  keys -- "Enter" --> mark
+  mark -- "pressed" --> note["its note,<br/>and Take the highlight off"]
+```
+
+Choices the specs leave open:
+
+| Shown | Because |
+|---|---|
+| "Highlight" in the toolbar acts on the text selected, and with nothing selected lets the arrow keys choose words, from the first in sight and by a word or a line, Shift with them more, Enter highlight them, and Escape stop | The keyboard has no other way to select text that is no field, and a phrase in the middle of a long text would take hundreds of presses by a word alone |
+| How words are selected and chosen, and why no highlight was made, stands in a box in sight above the moves | A phone has no arrow keys, and a press that shows nothing seems broken |
+| While words are chosen, the question is an application to assistive technology, and a status says the words chosen | A screen reader keeps the arrow keys for itself otherwise |
+| A highlight is a `mark` with the highlighter and an underline, whose words are a control that opens its note below the question, with a sign where it has a note | `mark` is exposed as highlighted (HTML-AAM, `mark`), and the underline stays in forced colours; words in a sentence are a target of any size (WCAG 2.2, 2.5.8), where a button would break the line; below the question, the note scrolls into sight above the moves on any screen |
+| Text already highlighted is left out of a new highlight | Two highlights of one word would hold two notes |
+| Text in a control, as a choice or a field, is not highlighted | A mark would change what the control shows |
+| A highlight is shown again only where its region holds the same text at the same place | A highlight of another version of the text would mark other words |
+| Two pages of one attempt each show what they make, and the other's once opened again | Each holds what it makes, and neither overwrites the other's |
+| A note is kept as it is typed, and the place where it is written says that it stays on this device | A candidate who moves to another computer finds no note there |
+
+## How interactions behave
+
+Where QTI leaves the presentation open:
+
+| Interaction | Behaves | Because |
+|---|---|---|
+| Every one that drags | Can be answered by pressing one thing and then another, or by the arrow keys | WCAG 2.2, 2.5.7 Dragging Movements |
+| Select point, position object, drawing | Shows below the image what its keys do, from when the keyboard reaches it until the pointer presses it | Nothing else on the page says that the arrow keys move a cursor; were it gone as the focus leaves, a button below would move from under the pointer that presses it |
+| Every one with a maximum | Refuses one more with the author's message, and keeps the others in the order of focus | A control that vanishes or goes dead tells a screen reader nothing |
+| Slider | Names its two ends, and each step where `step-label` asks for it and the labels have room at 320 CSS pixels; says over the range that there is no answer, until one is chosen | QTI 3.0.1, 5.134.4, takes `step-label` for a request |
+| Any | Counts the default an author gave a response as no answer until the candidate chooses it | They may not have seen that it was set |
+| Portable custom | Is left at the second press of Next where it answers nothing | Its script may have failed, and the candidate could not go on |
+| Choice | Describes a checkbox by its place, "1 of 4" | WAI-ARIA 1.2 gives a checkbox no `aria-posinset` |
+| Choice of one option, where the item view's `answer_final_once_chosen` is true | Says at the question that the first answer confirmed is final, gives an option chosen only once the candidate confirms it with the control below the options that names it, and then shows it chosen, every other option unavailable, and says that the answer is final where the focus moves from the control, while a recording beside the options still plays; it offers the confirmation only while the attempt takes answers, and the confirmation loads with the first such item | WCAG 2.2, 3.3.4 Error Prevention (Legal, Financial, Data): a response that cannot be changed is confirmed first, where EPS-TOPIK locks it at the touch |
+| Order | Has no answer until a choice is first moved | The order shown first is the author's, as QTI 3.0.1, 2.4.1.2, notes |
+| Match | Is a row of controls for each choice of the first set | A table would scroll sideways on a narrow screen |
+| Inline choice | Has a first option that stands for no choice | A list always shows an option, and the candidate may take theirs back |
+| Extended text | Records the format `xhtml` as paragraphs and line breaks, and white space alone as no answer | QTI 3.0.1, 8.42 |
+| Extended text | Counts, as `qti-counter-up` and `qti-counter-down` ask, each character the candidate sees, spaces included and line breaks not; and words, what stands between spaces and line breaks, where `qti-counter-up` has `data-counter-unit="words"` | The shared vocabulary, 1.2.3.2, counts the text of `xhtml` alone, so that a paragraph's break is no character; IELTS and TOEFL iBT count words, and another player shows the same count in characters (INT-098) |
+| Extended text with `data-clipboard="interaction"` | Keeps its written answer in its box: refuses text pasted or dropped from outside, and says so; keeps what is cut or copied in it from the system's clipboard; and offers above its fields Cut, Copy, Paste, Undo, and Redo, and their keys with Control or Command, which load with the first such interaction. Undo takes back a cut, a paste, or a run of typing or of deletion that a pause of 1 second ends, up to 100 changes | TOEIC Writing and PTE Academic keep the answer in its box with controls of their own; another player lets the candidate paste (INT-098) |
+| Text entry | Gives the text without the white space around it, and leaves what was typed in the field | A phone's keyboard adds a space after a word it suggests, which a candidate does not see and `qti-string-match` compares (INT-121) |
+| Text entry with `data-length-hint="dashes"` | Shows a dash for each character of an `expected-length` of 1 to 20 that is not typed yet, and describes the field by that length to a screen reader; says the length beside the field where the dashes have no room | A word whose last letters are missing tells how many; another player sizes the field for them (INT-123) |
+| Text with `string-identifier` | Reports the text before the number it reads as | The kernel derives the number from the text (INT-039), and refuses another |
+| Select point, position object, drawing | Show a cursor only while the keyboard operates them | The pointer is a cursor already |
+| Every graphic one | Draws nothing over an image that did not load, reports it, and asks for it again once the connection is back | A point would be recorded against a picture nobody saw |
+| Media | Counts a play once it is heard or seen, and starts by itself only where the candidate can pause it | A play left early would go uncounted; WCAG 2.2, 1.4.2 and 2.2.2 |
+| Media | Shows none of the browser's controls | They would let a candidate seek past a play limit |
+| Audio or video of content | Has the browser's controls only where content gives it `controls`; with `autoplay` and without them, it plays once, and where it does not start, as where the browser refuses it or it does not load, a Play control starts it (INT-105) | A recording that serves several questions, which a stimulus holds without a media interaction, is heard once where content asks for that |
+| Every audio and video | Has a control of its volume beside its controls, from 0 to 100% in steps of 10%, and starts at the volume set last, there, at the browser's own controls, or in the device check of the start page | A recording of a test of listening is heard at one volume throughout, and the browser's own control has neither those steps nor a name with its value |
+| Every audio and video, where the browser leaves the volume to the buttons of the device, as an iPhone does | Has no control of its volume | It would move and change nothing |
+| Drawing | Brings back what was cleared, until the candidate draws anew | One slip would otherwise lose all of it |
+| Drawing | Is recorded in the format of its canvas, or in PNG where the browser does not write that format | INT-035 |
+| Text bound to a number | Says that a text which is no number is not saved, such as one with a decimal comma | The kernel would record no answer. A question of the staff interface that accepts a number with decimals binds the text itself, and takes a point or a comma |
+| End attempt | Submits nothing in a part submitted at once | Its responses are processed when the part ends |
+
+## How content is shown
+
+```mermaid
+flowchart TB
+  item["&lt;provatia-item&gt;, its controls"] --> body["shadow root: item body<br/>with the item's stylesheets"]
+  item --> stimulus["shadow root: each stimulus<br/>with its own"]
+  item --> rubric["shadow root: each rubric block of the test<br/>with its own"]
+  feedback["&lt;provatia-modal-feedback&gt;,<br/>&lt;provatia-test-feedback&gt;"] --> shown["shadow root: each feedback<br/>with the item's stylesheets, then its own"]
+  body --> component["component of an interaction<br/>its content in the body's tree"]
+```
+
+An author's stylesheet, id, or ARIA reference therefore works across an item's content and its interactions, and never reaches the player's controls.
+
+| Content | Shown as | Because |
+|---|---|---|
+| The ARIA attributes of an interaction | On its component, and on its field where it has one | Content then overrides the component's own role and name, as an author does a custom element's |
+| The ARIA attributes of a choice | On the control that shows it, but not its role and state | The control reports what the candidate does |
+| `a` | Its text | A link would take the candidate out of the test |
+| A `qti-printed-variable` of a URI or a file | The URI, or the name of the file, as text | The control that QTI describes would open what is outside the test |
+| An `object` of SVG, or of a type that is no image, audio, or video | Its fallback content | Either can run script |
+| SSML | Its text | The text is what read-aloud speaks |
+| A stylesheet's `title` | Nothing | HTML would make the sheet one of a set of alternatives |
+| Text whose `xml:lang` is `ja`, `ko`, or `ar` | In the font family the tokens name for that language, from the fonts the system installs; its `lang` and `dir` kept on the element | Kanji take their Japanese forms; a screen reader reads the text in a voice of its language; and right-to-left text is isolated from the text around it, so that the words before it keep their order |
+| `ruby` | Its annotations over its base, and, to assistive technology alone, their text in brackets after the base | A candidate with a screen reader is given the reading a sighted one reads (WCAG 2.2, 1.3.1 Info and Relationships), once: Chromium exposes an annotation as a description, which VoiceOver does not read with the text. An item that tests the reading of a kanji gives it no furigana |
+| A shared stimulus that the next item references at the same place | Stays as it is, its recording playing | A recording of IELTS Listening plays across the questions that follow it; the stimulus is shown anew where the language or the PNP document changed |
+
+### Shared vocabulary
+
+The player applies the QTI 3 Standardized Shared Vocabulary and CSS Classes. [`shared-css.ts`](../packages/player-components/src/content/shared-css.ts) holds the classes of its section 2 and says where it departs from them, and INT-062 and INT-064 record the readings of the rest. These present nothing:
+
+| Class or attribute | Because |
+|---|---|
+| `qti-keyword-emphasis` | It is for the support `keyword-emphasis`, which no component applies |
+| `data-qti-aria-*`, `data-qti-a11y-content-role` | The HTML subset carries no `data-` attribute but those of catalogs and of suppressed speech |
+| `qti-input-control-hidden` on a hottext | A hottext has no control to hide |
+| `qti-match-tabular`, `qti-header-hidden`, `data-first-column-header`, `qti-choices-<side>` on a match | The rows of controls are no table |
+| `qti-orientation-<direction>` on an order | Rows side by side do not fit a narrow screen |
+| `qti-gap-placement` | The document names it and defines it nowhere |
+| `qti-selections-light`, `qti-selections-dark` | A hotspot's outline already stands out from a light image and a dark one |
+
+## Portable custom interactions
+
+Such an interaction is code of the content's author. It runs in a frame that can reach neither the page nor the candidate session token:
+
+```mermaid
+sequenceDiagram
+  participant I as item renderer
+  participant F as frame, in an opaque origin
+  participant K as kernel's asset route
+  I->>F: srcdoc: the policy, RequireJS, and the bootstrap
+  I->>F: construct: the modules, the markup, the configuration, the state
+  F->>K: the modules, below the delivery's asset prefix
+  F-->>I: ready, changed, done, size
+  I->>F: render, validate, read, complete
+  F-->>I: the answer to each
+```
+
+It follows the API of section 3.7.12 of the QTI 3 Best Practices and Implementation Guide. What the guide leaves open:
+
+| The API's | In the player |
+|---|---|
+| Modules | Each location has the wait the content declares, 7 seconds unless it does, and its fallback follows |
+| `status` | `interacting`, `closed` once the item takes no more answers or the attempt is suspended, `review`, or `solution` |
+| `setRenderingProperties` | Is given the supports turned on as `{ "pnp": { "access-for-all-pnp": { … } }, "status": "…" }`, each with the document's values |
+| `getResponse`, `getState` | Are read as the interaction reports a change, which is saved once for a pause, and again before the item is left |
+| `onready` | Is waited for 30 seconds beyond the waits of the modules, after which the candidate is told; an interaction that reports a change counts as ready |
+| The look of a module's controls | Is the module's own. The frame gives it the font and the colours of the page, the candidate's included, which a control takes by `inherit`, as the field of `content/sample/modules/count.js` does |
+| `checkValidity` | Is asked before a submission where `validate-responses` is set; no answer within 1 second counts as invalid, but not twice in a row |
+| `ondone` | Submits the item as an end-attempt interaction does |
+| `oncompleted` | Is awaited for up to 1 second before the frame is removed |
+
+A page whose content security policy restricts these allows them, as a `srcdoc` document keeps the policy of the page around it:
+
+| Directive of the page | Allows |
+|---|---|
+| `script-src` | The hashes of `frame-script-hashes.json` in the bundle, or `FRAME_SCRIPT_HASHES` of `@provatia/player-components/frame-script-hashes`, and `<kernel>/v1/assets/` |
+| `style-src` | `'unsafe-inline'` and `<kernel>/v1/assets/` |
+| `img-src`, `media-src`, `font-src`, `connect-src` | `<kernel>/v1/assets/` |
+| `base-uri` | The kernel's origin |
+
+`frame-src 'none'`, or `default-src 'none'` without a `frame-src`, runs these interactions as well, and is what keeps one from sending its frame to another site with the question and the answer: the policy of the frame itself does not apply to where it goes. Each page that shows the player sends one of the two.
+
+### The recording interaction
+
+QTI has no interaction that records sound, so a package states one as a portable custom interaction of the type identifier `urn:provatia:interaction:recording`, bound to a single `file` response, with `data-preparation-seconds` and `data-response-seconds`. The player runs it with a component of its own, loaded when an item first uses it, and loads nothing of the module the package names for it, which serves another player:
+
+```mermaid
+stateDiagram-v2
+  [*] --> asking: told what the microphone is for
+  asking --> refused: refused, or no microphone
+  refused --> asking: Ask again
+  asking --> listening: granted, and media of the item starts by itself
+  listening --> preparing: heard, or still for 20 seconds
+  listening --> refused: microphone unplugged
+  asking --> preparing: granted
+  preparing --> recording: preparation ends
+  preparing --> refused: microphone unplugged
+  recording --> recorded: response time ends, the item is left,<br/>the test ends, a break is confirmed, or the microphone is unplugged
+  [*] --> recorded: the response holds a recording
+  [*] --> impossible: the page cannot delegate the microphone
+```
+
+| What | Is |
+|---|---|
+| The microphone | Asked for through a frame of the page's origin that holds no content and runs no script, to which `allow="microphone"` delegates it. A frame of the content has an opaque origin, to which no browser grants a microphone. A page that sets a permissions policy allows `microphone=(self)` |
+| What is heard first | Where a media interaction of the item starts by itself, the preparation starts once it has played to its end, with the plays that `loop` adds up to `max-plays`; or once it has stood still for 20 seconds, as where it does not load or is paused, so that no candidate waits for ever. The time limits run on meanwhile |
+| The times | Multiplied by the `time-multiplier` of the PNP document's additional testing time; additional minutes leave them as stated |
+| What is said | Each phase once, as it starts, through a status; the time left shows in a timer, which a screen reader reads when asked |
+| The recording | AAC in MP4 where the browser records it, otherwise Opus in WebM, at 32 kbit/s; in memory alone while it is made, so that a reload loses it, after which the interaction says so and starts again; once it has ended, held on the device as any answer until the kernel has it |
+| Leaving the item, or ending the test | Stops the recording and gives what was recorded before the kernel is asked, which takes none for a closed item; left before it records, or during a break then, the preparation starts again |
+
+[`content/moons/`](../content/moons/) is a package with such an interaction, which a test of `@provatia/player` answers against a kernel:
+
+| File | Holds |
+|---|---|
+| [`items/moons.xml`](../content/moons/items/moons.xml) | The item, which names the module and labels its field |
+| [`modules/module_resolution.js`](../content/moons/modules/module_resolution.js) | Where the module's file is |
+| [`modules/moons.js`](../content/moons/modules/moons.js) | The module, which reports changes, restores its state, and calls an empty field invalid |
+
+## The example page
+
+`packages/player/example/index.html` embeds the player in a school's green and in Indonesian, with a calculator of its own as the tool `calculator`. With a kernel running (`pnpm serve-local`), open the address `serve-example` prints with the query `?base=http://127.0.0.1:8080&token=<candidate session token>`.
+
+## Sources
+
+| Fact | Source |
+|---|---|
+| The browsers that have `ariaLabelledByElements` | MDN, [`Element.ariaLabelledByElements`](https://developer.mozilla.org/en-US/docs/Web/API/Element/ariaLabelledByElements#browser_compatibility) |
+| When a browser asks before a page is left | HTML Living Standard, 7.4.2.4, Preventing navigation |
+| A page reads `Retry-After` of another origin only where the response exposes it | Fetch Standard, "CORS-safelisted response-header name" |
+| A canvas is written as PNG where the browser does not support the type asked for | HTML Living Standard, `toDataURL()` of the `canvas` element |
+| The browsers that have `@scope` | MDN, [`@scope`](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@scope#browser_compatibility) |
+| A browser grants no microphone to a frame of an opaque origin | Chromium refuses it as of an invalid origin, `components/webrtc/media_stream_devices_controller.cc`, and WebKit as not allowed, which a request in each showed |
+| `allow` without an allowlist delegates a feature to the frame's own origin | Permissions Policy, "Process permissions policy attributes" |
+| Safari 16.4 records MP4 with AAC alone; Chrome records MP4 since 126, with AAC on Windows, macOS, and Android | WebKit, `MediaRecorderProvider.cpp`; Chrome Platform Status, "MP4 container support for MediaRecorder" |
+| Safari plays Opus in WebM from 17.4 | caniuse, `opus` |
+| A `srcdoc` document keeps the policy of the page around it | HTML Living Standard, "determine navigation params policy container" |
+| A frame without `allow-same-origin` has an opaque origin | HTML Living Standard, 4.8.5, `sandbox` |
+| A module's wait, 7 seconds unless given | RequireJS API, [`waitSeconds`](https://requirejs.org/docs/api.html#config-waitSeconds) |
+| The form of the rendering properties | `PCI_ImplementationGuide_Examples/communication_bridge.js` of `1EdTech/qti-examples` |
+| The supports and their parameters | AccessForAll PNP 3.0 information model, 4.1 and 5 |
+| `mark` is exposed with the role `mark` | HTML Accessibility API Mappings 1.0, 3.5.89 `mark` |
+| The browsers that read a selection inside a shadow root: `getComposedRanges` from Chrome 137, Firefox 142, and Safari 17; `ShadowRoot.getSelection()` in Chrome alone | MDN, [`Selection.getComposedRanges()`](https://developer.mozilla.org/en-US/docs/Web/API/Selection/getComposedRanges#browser_compatibility), and `api.ShadowRoot.getSelection` of MDN's browser compatibility data |
+| The CSS Custom Highlight API, which paints a range without an element, comes with Chrome 105, and with Firefox 140 and Safari 17.2, later than the browsers served, and exposes nothing to assistive technology | MDN, [`HighlightRegistry`](https://developer.mozilla.org/en-US/docs/Web/API/HighlightRegistry#browser_compatibility); CSS Custom Highlight API Module Level 1 |
+| The fonts each system installs for Japanese, Korean, and Arabic | Microsoft, "Font List Windows 11" and "Segoe UI font family"; Apple, "Fonts for Apple platforms"; Android, `frameworks/base/data/fonts/fonts.xml` |
+| An element with `dir` runs in that direction and is isolated from the text around it, which the Unicode Bidirectional Algorithm orders | HTML Living Standard, 15.3.5 Bidirectional text; CSS Writing Modes Level 4, 2.1 and 2.2; Unicode Standard Annex #9 |
+| The language of a passage is exposed by its `lang` | WCAG 2.2, 3.1.2 Language of Parts |
+| A target in a sentence is exempt from the size of targets | WCAG 2.2, 2.5.8 Target Size (Minimum), "Inline" |
+
+## Limits
+
+| Limit | Consequence |
+|---|---|
+| A portable custom interaction can open a WebRTC connection to any host, which no policy that browsers apply prevents, and on a page without the `frame-src` [above](#portable-custom-interactions) it can send its frame to another site | The item's content and the answer to that interaction can leave with it, though never the token or another item. Review such content before delivering it |
+| Read-aloud, answer masking, and the line reader stop at that frame | Its author presents what it shows |
+| Where QTI does not allow a question to be skipped, the kernel refuses to go on from one whose interaction cannot be shown, or whose default the candidate chose | The candidate is told to answer, and cannot: such content ends only with the test |
+| The colour of a PNP document's line reader marks no light text | In the dark variant, also that of a candidate's own light text on dark, the theme's band marks the line |
+| The label a class of the shared vocabulary draws before a choice, such as `B.`, is a CSS counter, which Chromium leaves out of the name of the choice's control while it keeps the suffix, so the label is kept from assistive technology | A screen reader names a choice by its content alone, though the list of questions names the label chosen in words |
+| MathML Core has no `menclose`, so that browsers draw its content alone | Mathematics struck out or boxed is given as an image |
+| The stylesheets of a feedback, template, or rubric block in an item's body are not applied, though the information model has each format its block alone: a shadow root would cut the block off from the item's stylesheets and interactions, and `@scope` comes with Firefox 146 and Safari 26.4, later than the [browsers served](#embedding) | Its rules belong in the item's stylesheet |
+| A portable custom interaction's state over 65,536 bytes | The answer is saved without it, and the state before is kept |
+| Its answer over 1 MiB, or of another form than a QTI value | Is not saved, and the candidate and the page are told |
+| Its message over 1,000 characters, or its height over 100,000 pixels | Is cut there |
+| An item that holds such an interaction | Is rendered again as its asset URLs are renewed, from the state it last gave; any other item stays as it is |
+| A recording made in Chrome on Linux, which records no AAC | Is Opus in WebM, which Safari plays from 17.4 alone |
+| The page is reloaded during a break | Media that played as it began starts at its beginning, and its play stays counted |
+| The page of a recording interaction is closed or reloaded while it records | The recording is lost, and the candidate records again |
+| Firefox before 142 and Safari before 17 have no `getComposedRanges`, and give the selection inside a shadow root as the document's, which a browser may give at the item's element | Text selected there may not be highlighted, and the keyboard's way from "Highlight" highlights it |

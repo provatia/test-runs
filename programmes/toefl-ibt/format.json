@@ -1,0 +1,1606 @@
+{
+  "programme": "TOEFL iBT",
+  "owners": [
+    {
+      "name": "ETS",
+      "hosts": ["ets.org"]
+    }
+  ],
+  "documents": {
+    "BP": {
+      "title": "TOEFL iBT Test: 2026 Update Test Blueprint and Specifications Document",
+      "address": "https://www.ets.org/content/dam/ets-org/pdfs/toefl/toefl-ibt-test-specifications-2026.pdf",
+      "read": "2026-12-22"
+    },
+    "OV": {
+      "title": "Updated TOEFL iBT Test Overview",
+      "address": "https://www.ets.org/pdfs/toefl/toefl-ibt-test-overview.pdf",
+      "read": "2026-12-22"
+    },
+    "TM": {
+      "title": "TOEFL iBT Technical Manual, ETS RR-25-12",
+      "address": "https://rr.ets.org/index.php/etsrr/article/download/28/17/34",
+      "read": "2026-12-22"
+    },
+    "CS": {
+      "title": "Test Content and Structure",
+      "address": "https://www.ets.org/toefl/institutions/ibt/about/content-structure.html",
+      "read": "2026-12-22"
+    },
+    "US": {
+      "title": "Understanding TOEFL Scores",
+      "address": "https://www.ets.org/toefl/test-takers/ibt/scores/understand-scores.html",
+      "read": "2026-12-22"
+    },
+    "PT1": {
+      "title": "TOEFL iBT Practice Test 1",
+      "address": "https://www.ets.org/pdfs/toefl/toefl-ibt-full-length-practice-test-1.pdf",
+      "read": "2026-12-22"
+    },
+    "TF": {
+      "title": "Teacher Frequently Asked Questions for TOEFL iBT Enhancements",
+      "address": "https://www.in.ets.org/content/dam/ets-org/pdfs/toefl/teacher-faq.pdf",
+      "read": "2026-12-22"
+    },
+    "BU": {
+      "title": "TOEFL iBT Information Bulletin 2026–27",
+      "address": "https://www.ets.org/content/dam/ets-org/pdfs/toefl/toefl-ibt-bulletin.pdf",
+      "read": "2026-12-22"
+    }
+  },
+  "edition": {
+    "edition": "The TOEFL iBT test updated from 21 January 2026, as its blueprint and overview state it",
+    "cites": [
+      {
+        "document": "BP",
+        "at": "title page"
+      },
+      {
+        "document": "PT1",
+        "at": "title page",
+        "quote": "This practice test aligns with TOEFL iBT tests from January 21, 2026."
+      },
+      {
+        "document": "OV",
+        "at": "p. 4",
+        "quote": "TOEFL test takers will receive the Reading section first, followed by the Listening section, the Writing section, and the Speaking section."
+      }
+    ],
+    "demands": [],
+    "note": "BP says it is \"subject to minor revisions … until the official launch\"; no later revision was found. The online practice tests open with an agreement not to disclose their questions, and were not taken."
+  },
+  "total": {
+    "rule": "mean",
+    "of": ["READING", "LISTENING", "WRITING", "SPEAKING"],
+    "roundTo": 0.5,
+    "maximum": 6,
+    "cites": [
+      {
+        "document": "OV",
+        "at": "p. 21",
+        "quote": "The overall test score is derived by averaging the individual section band scores."
+      },
+      {
+        "document": "CS",
+        "at": "scores",
+        "quote": "if the average of a student's section scores is 5.125, they will receive an overall score of 5"
+      },
+      {
+        "document": "US",
+        "at": "scores",
+        "quote": "if the average of your section scores is 5.25, you will receive an overall score of 5.5"
+      }
+    ],
+    "demands": ["overall-from-part-scores"],
+    "note": "ETS gives no example of an average ending in .75; the rule taken, the half up, agrees with both examples."
+  },
+  "reported": [
+    {
+      "score": "The four section scores and the overall score, 1 to 6",
+      "read": [
+        {
+          "outcome": "SCORE",
+          "label": "Overall, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "READING_SCALED",
+          "label": "Reading, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "LISTENING_SCALED",
+          "label": "Listening, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "WRITING_SCALED",
+          "label": "Writing, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "SPEAKING_SCALED",
+          "label": "Speaking, perkiraan simulasi (simulation estimate)"
+        }
+      ],
+      "cites": [
+        {
+          "document": "US",
+          "at": "What Changed in January 2026",
+          "quote": "You’ll receive four section scores, as well as an overall score, on the 1 – 6 scale."
+        },
+        {
+          "document": "US",
+          "at": "Frequently Asked Questions",
+          "quote": "At the end of the test, you'll see your unofficial Reading and Listening scores."
+        }
+      ],
+      "demands": ["part-scores-shown-to-candidate"],
+      "note": "Writing, Speaking, and the overall have no value until a marker has scored the answers, where ETS posts them after three days."
+    },
+    {
+      "score": "The comparable overall score of 0 to 120",
+      "leftOut": "ETS reports it for two years after January 2026 as the midpoint of a range, and publishes the lower end of each range alone.",
+      "cites": [
+        {
+          "document": "US",
+          "at": "What Changed in January 2026",
+          "quote": "For a two-year transition period after January 2026, you will also receive a comparable overall score on the 0 – 120 scale, representing the midpoint of the corresponding total range."
+        }
+      ],
+      "demands": []
+    },
+    {
+      "score": "MyBest scores",
+      "leftOut": "They join the best section scores of several test dates, and a result is of one.",
+      "cites": [
+        {
+          "document": "US",
+          "at": "MyBest Scores",
+          "quote": "Your score report will show both your selected test date scores and your MyBest scores"
+        }
+      ],
+      "demands": []
+    }
+  ],
+  "unreported": [
+    {
+      "outcomes": ["READING1", "LISTENING1"],
+      "reason": "The points of the first module choose the second."
+    }
+  ],
+  "scores": [
+    {
+      "identifier": "READING",
+      "title": "Reading",
+      "sections": ["READING1", "READING2L", "READING2U"],
+      "maximum": 35,
+      "cites": [
+        {
+          "document": "TM",
+          "at": "Table 8"
+        }
+      ],
+      "demands": ["part-score"],
+      "note": "OV Table 1 gives 0 to 30 points; TM and BP give 35.",
+      "scale": {
+        "minimum": 1,
+        "maximum": 6,
+        "cites": [
+          {
+            "document": "OV",
+            "at": "p. 21",
+            "quote": "Performance on each of the four sections and the overall test are reported in the form of band scores from 1 to 6, in increments of 0.5, rounded to the nearest whole or half band."
+          }
+        ],
+        "demands": ["part-scores-shown-to-candidate"]
+      },
+      "conversion": {
+        "table": [
+          [34, 6],
+          [30, 5.5],
+          [27, 5],
+          [23, 4.5],
+          [20, 4],
+          [16, 3.5],
+          [13, 3],
+          [9, 2.5],
+          [6, 2],
+          [2, 1.5],
+          [0, 1]
+        ],
+        "placeholder": "ETS converts the points of both modules, weighing the difficulty of the second, by equating based on item response theory (TF Q11), and publishes no table; the reference simulation converts the points linearly, 0 to band 1 and 35 to band 6, each rounded to the nearest half, the half up.",
+        "demands": ["scaled-score-from-a-table"]
+      }
+    },
+    {
+      "identifier": "LISTENING",
+      "title": "Listening",
+      "sections": ["LISTENING1", "LISTENING2L", "LISTENING2U"],
+      "maximum": 35,
+      "cites": [
+        {
+          "document": "TM",
+          "at": "Table 8"
+        }
+      ],
+      "demands": ["part-score"],
+      "scale": {
+        "minimum": 1,
+        "maximum": 6,
+        "cites": [
+          {
+            "document": "OV",
+            "at": "p. 21",
+            "quote": "Performance on each of the four sections and the overall test are reported in the form of band scores from 1 to 6, in increments of 0.5, rounded to the nearest whole or half band."
+          }
+        ],
+        "demands": ["part-scores-shown-to-candidate"]
+      },
+      "conversion": {
+        "table": [
+          [34, 6],
+          [30, 5.5],
+          [27, 5],
+          [23, 4.5],
+          [20, 4],
+          [16, 3.5],
+          [13, 3],
+          [9, 2.5],
+          [6, 2],
+          [2, 1.5],
+          [0, 1]
+        ],
+        "placeholder": "ETS converts the points of both modules, weighing the difficulty of the second, by equating based on item response theory (TF Q11), and publishes no table; the reference simulation converts the points linearly, 0 to band 1 and 35 to band 6, each rounded to the nearest half, the half up.",
+        "demands": ["scaled-score-from-a-table"]
+      }
+    },
+    {
+      "identifier": "WRITING",
+      "title": "Writing",
+      "sections": ["BUILD", "EMAIL", "DISCUSSION"],
+      "maximum": 20,
+      "cites": [
+        {
+          "document": "TM",
+          "at": "Table 2"
+        }
+      ],
+      "demands": ["part-score"],
+      "scale": {
+        "minimum": 1,
+        "maximum": 6,
+        "cites": [
+          {
+            "document": "OV",
+            "at": "p. 21",
+            "quote": "Performance on each of the four sections and the overall test are reported in the form of band scores from 1 to 6, in increments of 0.5, rounded to the nearest whole or half band."
+          }
+        ],
+        "demands": ["part-scores-shown-to-candidate"]
+      },
+      "conversion": {
+        "table": [
+          [19, 6],
+          [17, 5.5],
+          [15, 5],
+          [13, 4.5],
+          [11, 4],
+          [9, 3.5],
+          [7, 3],
+          [5, 2.5],
+          [3, 2],
+          [1, 1.5],
+          [0, 1]
+        ],
+        "placeholder": "ETS converts the raw points of Writing by weighted equipercentile linking (TF Q11) and publishes no table; the reference simulation converts the points linearly, 0 to band 1 and 20 to band 6, each rounded to the nearest half, the half up.",
+        "demands": ["scaled-score-from-a-table"]
+      }
+    },
+    {
+      "identifier": "SPEAKING",
+      "title": "Speaking",
+      "sections": ["REPEAT", "INTERVIEW"],
+      "maximum": 55,
+      "cites": [
+        {
+          "document": "TM",
+          "at": "Table 2"
+        }
+      ],
+      "demands": ["part-score"],
+      "scale": {
+        "minimum": 1,
+        "maximum": 6,
+        "cites": [
+          {
+            "document": "OV",
+            "at": "p. 21",
+            "quote": "Performance on each of the four sections and the overall test are reported in the form of band scores from 1 to 6, in increments of 0.5, rounded to the nearest whole or half band."
+          }
+        ],
+        "demands": ["part-scores-shown-to-candidate"]
+      },
+      "conversion": {
+        "table": [
+          [53, 6],
+          [47, 5.5],
+          [42, 5],
+          [36, 4.5],
+          [31, 4],
+          [25, 3.5],
+          [20, 3],
+          [14, 2.5],
+          [9, 2],
+          [3, 1.5],
+          [0, 1]
+        ],
+        "placeholder": "ETS converts the raw points of Speaking by weighted equipercentile linking (TF Q11) and publishes no table; the reference simulation converts the points linearly, 0 to band 1 and 55 to band 6, each rounded to the nearest half, the half up.",
+        "demands": ["scaled-score-from-a-table"]
+      }
+    }
+  ],
+  "parts": [
+    {
+      "identifier": "reading-router",
+      "title": "Reading, module 1",
+      "timeLimit": {
+        "seconds": 1260,
+        "cites": [
+          {
+            "document": "BP",
+            "at": "estimated time per stage",
+            "quote": "18 min – 21 min"
+          }
+        ],
+        "demands": ["time-limit-of-a-part"],
+        "note": "BP gives a range for the first module; the sheet takes its longer end."
+      },
+      "routing": {
+        "atLeast": 12,
+        "upper": "reading-upper",
+        "lower": "reading-lower",
+        "placeholder": "ETS does not publish the points of the first module that lead to the upper second module; the reference simulation routes a candidate with 12 of its 20 points, 60%, to the upper module.",
+        "demands": ["two-stage-adaptive"]
+      },
+      "sections": [
+        {
+          "identifier": "READING1",
+          "title": "Reading, module 1",
+          "questions": {
+            "count": 20,
+            "cites": [
+              {
+                "document": "TM",
+                "at": "Table 1"
+              }
+            ],
+            "demands": [],
+            "note": "The scored questions; ETS's modules also hold questions that count for nothing, which the reference simulation leaves out."
+          },
+          "questionKinds": [
+            {
+              "task": "Complete the Words",
+              "interaction": "completeWords",
+              "count": 10,
+              "together": 10,
+              "cites": [
+                {
+                  "document": "OV",
+                  "at": "p. 5",
+                  "quote": "Following an intact first sentence, the second half of every second word is deleted"
+                },
+                {
+                  "document": "TM",
+                  "at": "Table 1"
+                }
+              ],
+              "demands": ["kinds-of-question"],
+              "note": "The field of each word shows a dash for each missing letter until the candidate types."
+            },
+            {
+              "task": "Read in Daily Life",
+              "interaction": "choice",
+              "count": 5,
+              "choices": 4,
+              "cites": [
+                {
+                  "document": "OV",
+                  "at": "p. 6"
+                },
+                {
+                  "document": "TM",
+                  "at": "Table 1"
+                },
+                {
+                  "document": "BP",
+                  "at": "p. 8",
+                  "quote": "All texts remain visible throughout the task."
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            },
+            {
+              "task": "Read an Academic Passage",
+              "interaction": "choice",
+              "count": 5,
+              "choices": 4,
+              "cites": [
+                {
+                  "document": "OV",
+                  "at": "p. 7",
+                  "quote": "The texts are approximately 200 words long and are followed by five questions"
+                },
+                {
+                  "document": "TM",
+                  "at": "Table 1"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            }
+          ],
+          "sharing": [
+            {
+              "questions": [10],
+              "cites": [
+                {
+                  "document": "TM",
+                  "at": "Table 1"
+                }
+              ],
+              "demands": []
+            },
+            {
+              "questions": [2, 3],
+              "shares": "passage",
+              "length": 100,
+              "text": "en",
+              "cites": [
+                {
+                  "document": "OV",
+                  "at": "p. 6"
+                },
+                {
+                  "document": "PT1",
+                  "at": "Reading, Read in Daily Life"
+                }
+              ],
+              "demands": [],
+              "note": "OV gives the texts 15 to 150 words."
+            },
+            {
+              "questions": [5],
+              "shares": "passage",
+              "length": 200,
+              "text": "en",
+              "cites": [
+                {
+                  "document": "OV",
+                  "at": "p. 7"
+                }
+              ],
+              "demands": []
+            }
+          ],
+          "scoring": {
+            "correct": 1,
+            "incorrect": 0,
+            "unanswered": 0,
+            "cites": [
+              {
+                "document": "BP",
+                "at": "note 4",
+                "quote": "Machine Scored task types use rule-based algorithms"
+              }
+            ],
+            "demands": ["part-score"]
+          },
+          "maximum": {
+            "points": 20,
+            "cites": [
+              {
+                "document": "TM",
+                "at": "Table 1"
+              }
+            ],
+            "demands": ["two-stage-adaptive"]
+          }
+        }
+      ]
+    },
+    {
+      "identifier": "reading-lower",
+      "title": "Reading, lower module",
+      "timeLimit": {
+        "seconds": 540,
+        "cites": [
+          {
+            "document": "BP",
+            "at": "estimated time per stage",
+            "quote": "9 min"
+          }
+        ],
+        "demands": ["time-limit-of-a-part"]
+      },
+      "sections": [
+        {
+          "identifier": "READING2L",
+          "title": "Reading, lower module",
+          "questions": {
+            "count": 15,
+            "cites": [
+              {
+                "document": "TM",
+                "at": "Table 1"
+              }
+            ],
+            "demands": [],
+            "note": "The scored questions; ETS's modules also hold questions that count for nothing, which the reference simulation leaves out."
+          },
+          "questionKinds": [
+            {
+              "task": "Complete the Words",
+              "interaction": "completeWords",
+              "count": 10,
+              "together": 10,
+              "cites": [
+                {
+                  "document": "OV",
+                  "at": "p. 5",
+                  "quote": "Following an intact first sentence, the second half of every second word is deleted"
+                },
+                {
+                  "document": "TM",
+                  "at": "Table 1"
+                }
+              ],
+              "demands": ["kinds-of-question"],
+              "note": "The field of each word shows a dash for each missing letter until the candidate types."
+            },
+            {
+              "task": "Read in Daily Life",
+              "interaction": "choice",
+              "count": 5,
+              "choices": 4,
+              "cites": [
+                {
+                  "document": "OV",
+                  "at": "p. 6"
+                },
+                {
+                  "document": "TM",
+                  "at": "Table 1"
+                },
+                {
+                  "document": "BP",
+                  "at": "p. 8",
+                  "quote": "All texts remain visible throughout the task."
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            }
+          ],
+          "sharing": [
+            {
+              "questions": [10],
+              "cites": [
+                {
+                  "document": "TM",
+                  "at": "Table 1"
+                }
+              ],
+              "demands": []
+            },
+            {
+              "questions": [2, 3],
+              "shares": "passage",
+              "length": 100,
+              "text": "en",
+              "cites": [
+                {
+                  "document": "OV",
+                  "at": "p. 6"
+                },
+                {
+                  "document": "PT1",
+                  "at": "Reading, Read in Daily Life"
+                }
+              ],
+              "demands": [],
+              "note": "OV gives the texts 15 to 150 words."
+            }
+          ],
+          "scoring": {
+            "correct": 1,
+            "incorrect": 0,
+            "unanswered": 0,
+            "cites": [
+              {
+                "document": "BP",
+                "at": "note 4",
+                "quote": "Machine Scored task types use rule-based algorithms"
+              }
+            ],
+            "demands": ["part-score"]
+          }
+        }
+      ]
+    },
+    {
+      "identifier": "reading-upper",
+      "title": "Reading, upper module",
+      "timeLimit": {
+        "seconds": 540,
+        "cites": [
+          {
+            "document": "BP",
+            "at": "estimated time per stage",
+            "quote": "9 min"
+          }
+        ],
+        "demands": ["time-limit-of-a-part"]
+      },
+      "sections": [
+        {
+          "identifier": "READING2U",
+          "title": "Reading, upper module",
+          "questions": {
+            "count": 15,
+            "cites": [
+              {
+                "document": "TM",
+                "at": "Table 1"
+              }
+            ],
+            "demands": [],
+            "note": "The scored questions; ETS's modules also hold questions that count for nothing, which the reference simulation leaves out."
+          },
+          "questionKinds": [
+            {
+              "task": "Complete the Words",
+              "interaction": "completeWords",
+              "count": 10,
+              "together": 10,
+              "cites": [
+                {
+                  "document": "OV",
+                  "at": "p. 5",
+                  "quote": "Following an intact first sentence, the second half of every second word is deleted"
+                },
+                {
+                  "document": "TM",
+                  "at": "Table 1"
+                }
+              ],
+              "demands": ["kinds-of-question"],
+              "note": "The field of each word shows a dash for each missing letter until the candidate types."
+            },
+            {
+              "task": "Read an Academic Passage",
+              "interaction": "choice",
+              "count": 5,
+              "choices": 4,
+              "cites": [
+                {
+                  "document": "OV",
+                  "at": "p. 7",
+                  "quote": "The texts are approximately 200 words long and are followed by five questions"
+                },
+                {
+                  "document": "TM",
+                  "at": "Table 1"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            }
+          ],
+          "sharing": [
+            {
+              "questions": [10],
+              "cites": [
+                {
+                  "document": "TM",
+                  "at": "Table 1"
+                }
+              ],
+              "demands": []
+            },
+            {
+              "questions": [5],
+              "shares": "passage",
+              "length": 200,
+              "text": "en",
+              "cites": [
+                {
+                  "document": "OV",
+                  "at": "p. 7"
+                }
+              ],
+              "demands": []
+            }
+          ],
+          "scoring": {
+            "correct": 1,
+            "incorrect": 0,
+            "unanswered": 0,
+            "cites": [
+              {
+                "document": "BP",
+                "at": "note 4",
+                "quote": "Machine Scored task types use rule-based algorithms"
+              }
+            ],
+            "demands": ["part-score"]
+          }
+        }
+      ]
+    },
+    {
+      "identifier": "listening-router",
+      "title": "Listening, module 1",
+      "timeLimit": {
+        "seconds": 1080,
+        "cites": [
+          {
+            "document": "BP",
+            "at": "estimated time per stage",
+            "quote": "18 min"
+          }
+        ],
+        "demands": ["time-limit-of-a-part"]
+      },
+      "navigation": {
+        "mode": "linear",
+        "cites": [
+          {
+            "document": "PT1",
+            "at": "p. 15",
+            "quote": "You WILL NOT be able to return to previous questions."
+          }
+        ],
+        "demands": ["no-return-to-previous-question"]
+      },
+      "routing": {
+        "atLeast": 12,
+        "upper": "listening-upper",
+        "lower": "listening-lower",
+        "placeholder": "ETS does not publish the points of the first module that lead to the upper second module; the reference simulation routes a candidate with 12 of its 20 points, 60%, to the upper module.",
+        "demands": ["two-stage-adaptive"]
+      },
+      "sections": [
+        {
+          "identifier": "LISTENING1",
+          "title": "Listening, module 1",
+          "questions": {
+            "count": 20,
+            "cites": [
+              {
+                "document": "TM",
+                "at": "Table 1"
+              }
+            ],
+            "demands": [],
+            "note": "The scored questions; ETS's modules also hold questions that count for nothing, which the reference simulation leaves out."
+          },
+          "questionKinds": [
+            {
+              "task": "Listen and Choose a Response",
+              "interaction": "choice",
+              "count": 8,
+              "choices": 4,
+              "recording": true,
+              "cites": [
+                {
+                  "document": "OV",
+                  "at": "Listen and Choose a Response",
+                  "quote": "The question or statement is only heard, and it is not written on the screen. The test taker then reads four possible responses."
+                },
+                {
+                  "document": "TM",
+                  "at": "Table 1"
+                },
+                {
+                  "document": "BP",
+                  "at": "p. 11",
+                  "quote": "Recordings are played once."
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            },
+            {
+              "task": "Listen to a Conversation",
+              "interaction": "choice",
+              "count": 4,
+              "choices": 4,
+              "cites": [
+                {
+                  "document": "OV",
+                  "at": "p. 9"
+                },
+                {
+                  "document": "TM",
+                  "at": "Table 1"
+                },
+                {
+                  "document": "BP",
+                  "at": "p. 11",
+                  "quote": "Recordings are played once."
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            },
+            {
+              "task": "Listen to an Announcement",
+              "interaction": "choice",
+              "count": 4,
+              "choices": 4,
+              "cites": [
+                {
+                  "document": "OV",
+                  "at": "Listen to an Announcement"
+                },
+                {
+                  "document": "TM",
+                  "at": "Table 1"
+                },
+                {
+                  "document": "BP",
+                  "at": "p. 11",
+                  "quote": "Recordings are played once."
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            },
+            {
+              "task": "Listen to an Academic Talk",
+              "interaction": "choice",
+              "count": 4,
+              "choices": 4,
+              "cites": [
+                {
+                  "document": "OV",
+                  "at": "p. 12"
+                },
+                {
+                  "document": "TM",
+                  "at": "Table 1"
+                },
+                {
+                  "document": "BP",
+                  "at": "p. 11",
+                  "quote": "Recordings are played once."
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            }
+          ],
+          "sharing": [
+            {
+              "questions": [8],
+              "cites": [
+                {
+                  "document": "TM",
+                  "at": "Table 1"
+                }
+              ],
+              "demands": []
+            },
+            {
+              "questions": [2, 2, 2, 2],
+              "shares": "recording",
+              "cites": [
+                {
+                  "document": "OV",
+                  "at": "p. 9",
+                  "quote": "answers two questions about the conversation"
+                }
+              ],
+              "demands": []
+            },
+            {
+              "questions": [4],
+              "shares": "recording",
+              "cites": [
+                {
+                  "document": "OV",
+                  "at": "p. 12",
+                  "quote": "answers four questions about it"
+                }
+              ],
+              "demands": []
+            }
+          ],
+          "scoring": {
+            "correct": 1,
+            "incorrect": 0,
+            "unanswered": 0,
+            "cites": [
+              {
+                "document": "BP",
+                "at": "note 4",
+                "quote": "Machine Scored task types use rule-based algorithms"
+              }
+            ],
+            "demands": ["part-score"]
+          },
+          "questionTimeLimit": {
+            "seconds": 54,
+            "placeholder": "ETS says that a clock shows the time of each question of Listening, and not how long it is; the reference simulation gives each question the module's time shared among its 20 questions.",
+            "demands": ["time-limit-per-question"]
+          },
+          "maximum": {
+            "points": 20,
+            "cites": [
+              {
+                "document": "TM",
+                "at": "Table 1"
+              }
+            ],
+            "demands": ["two-stage-adaptive"]
+          }
+        }
+      ]
+    },
+    {
+      "identifier": "listening-lower",
+      "title": "Listening, lower module",
+      "timeLimit": {
+        "seconds": 420,
+        "cites": [
+          {
+            "document": "BP",
+            "at": "estimated time per stage",
+            "quote": "Lower: 7 min"
+          }
+        ],
+        "demands": ["time-limit-of-a-part"]
+      },
+      "navigation": {
+        "mode": "linear",
+        "cites": [
+          {
+            "document": "PT1",
+            "at": "p. 15",
+            "quote": "You WILL NOT be able to return to previous questions."
+          }
+        ],
+        "demands": ["no-return-to-previous-question"]
+      },
+      "sections": [
+        {
+          "identifier": "LISTENING2L",
+          "title": "Listening, lower module",
+          "questions": {
+            "count": 15,
+            "cites": [
+              {
+                "document": "TM",
+                "at": "Table 1"
+              }
+            ],
+            "demands": [],
+            "note": "The scored questions; ETS's modules also hold questions that count for nothing, which the reference simulation leaves out."
+          },
+          "questionKinds": [
+            {
+              "task": "Listen and Choose a Response",
+              "interaction": "choice",
+              "count": 7,
+              "choices": 4,
+              "recording": true,
+              "cites": [
+                {
+                  "document": "OV",
+                  "at": "Listen and Choose a Response",
+                  "quote": "The question or statement is only heard, and it is not written on the screen. The test taker then reads four possible responses."
+                },
+                {
+                  "document": "TM",
+                  "at": "Table 1"
+                },
+                {
+                  "document": "BP",
+                  "at": "p. 11",
+                  "quote": "Recordings are played once."
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            },
+            {
+              "task": "Listen to a Conversation",
+              "interaction": "choice",
+              "count": 4,
+              "choices": 4,
+              "cites": [
+                {
+                  "document": "OV",
+                  "at": "p. 9"
+                },
+                {
+                  "document": "TM",
+                  "at": "Table 1"
+                },
+                {
+                  "document": "BP",
+                  "at": "p. 11",
+                  "quote": "Recordings are played once."
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            },
+            {
+              "task": "Listen to an Announcement",
+              "interaction": "choice",
+              "count": 4,
+              "choices": 4,
+              "cites": [
+                {
+                  "document": "OV",
+                  "at": "Listen to an Announcement"
+                },
+                {
+                  "document": "TM",
+                  "at": "Table 1"
+                },
+                {
+                  "document": "BP",
+                  "at": "p. 11",
+                  "quote": "Recordings are played once."
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            }
+          ],
+          "sharing": [
+            {
+              "questions": [7],
+              "cites": [
+                {
+                  "document": "TM",
+                  "at": "Table 1"
+                }
+              ],
+              "demands": []
+            },
+            {
+              "questions": [2, 2, 2, 2],
+              "shares": "recording",
+              "cites": [
+                {
+                  "document": "OV",
+                  "at": "p. 9",
+                  "quote": "answers two questions about the conversation"
+                }
+              ],
+              "demands": []
+            }
+          ],
+          "scoring": {
+            "correct": 1,
+            "incorrect": 0,
+            "unanswered": 0,
+            "cites": [
+              {
+                "document": "BP",
+                "at": "note 4",
+                "quote": "Machine Scored task types use rule-based algorithms"
+              }
+            ],
+            "demands": ["part-score"]
+          },
+          "questionTimeLimit": {
+            "seconds": 28,
+            "placeholder": "ETS says that a clock shows the time of each question of Listening, and not how long it is; the reference simulation gives each question the module's time shared among its 15 questions.",
+            "demands": ["time-limit-per-question"]
+          }
+        }
+      ]
+    },
+    {
+      "identifier": "listening-upper",
+      "title": "Listening, upper module",
+      "timeLimit": {
+        "seconds": 660,
+        "cites": [
+          {
+            "document": "BP",
+            "at": "estimated time per stage",
+            "quote": "Upper: 11 min"
+          }
+        ],
+        "demands": ["time-limit-of-a-part"]
+      },
+      "navigation": {
+        "mode": "linear",
+        "cites": [
+          {
+            "document": "PT1",
+            "at": "p. 15",
+            "quote": "You WILL NOT be able to return to previous questions."
+          }
+        ],
+        "demands": ["no-return-to-previous-question"]
+      },
+      "sections": [
+        {
+          "identifier": "LISTENING2U",
+          "title": "Listening, upper module",
+          "questions": {
+            "count": 15,
+            "cites": [
+              {
+                "document": "TM",
+                "at": "Table 1"
+              }
+            ],
+            "demands": [],
+            "note": "The scored questions; ETS's modules also hold questions that count for nothing, which the reference simulation leaves out."
+          },
+          "questionKinds": [
+            {
+              "task": "Listen and Choose a Response",
+              "interaction": "choice",
+              "count": 3,
+              "choices": 4,
+              "recording": true,
+              "cites": [
+                {
+                  "document": "OV",
+                  "at": "Listen and Choose a Response",
+                  "quote": "The question or statement is only heard, and it is not written on the screen. The test taker then reads four possible responses."
+                },
+                {
+                  "document": "TM",
+                  "at": "Table 1"
+                },
+                {
+                  "document": "BP",
+                  "at": "p. 11",
+                  "quote": "Recordings are played once."
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            },
+            {
+              "task": "Listen to a Conversation",
+              "interaction": "choice",
+              "count": 4,
+              "choices": 4,
+              "cites": [
+                {
+                  "document": "OV",
+                  "at": "p. 9"
+                },
+                {
+                  "document": "TM",
+                  "at": "Table 1"
+                },
+                {
+                  "document": "BP",
+                  "at": "p. 11",
+                  "quote": "Recordings are played once."
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            },
+            {
+              "task": "Listen to an Academic Talk",
+              "interaction": "choice",
+              "count": 8,
+              "choices": 4,
+              "cites": [
+                {
+                  "document": "OV",
+                  "at": "p. 12"
+                },
+                {
+                  "document": "TM",
+                  "at": "Table 1"
+                },
+                {
+                  "document": "BP",
+                  "at": "p. 11",
+                  "quote": "Recordings are played once."
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            }
+          ],
+          "sharing": [
+            {
+              "questions": [3],
+              "cites": [
+                {
+                  "document": "TM",
+                  "at": "Table 1"
+                }
+              ],
+              "demands": []
+            },
+            {
+              "questions": [2, 2],
+              "shares": "recording",
+              "cites": [
+                {
+                  "document": "OV",
+                  "at": "p. 9",
+                  "quote": "answers two questions about the conversation"
+                }
+              ],
+              "demands": []
+            },
+            {
+              "questions": [4, 4],
+              "shares": "recording",
+              "cites": [
+                {
+                  "document": "OV",
+                  "at": "p. 12",
+                  "quote": "answers four questions about it"
+                }
+              ],
+              "demands": []
+            }
+          ],
+          "scoring": {
+            "correct": 1,
+            "incorrect": 0,
+            "unanswered": 0,
+            "cites": [
+              {
+                "document": "BP",
+                "at": "note 4",
+                "quote": "Machine Scored task types use rule-based algorithms"
+              }
+            ],
+            "demands": ["part-score"]
+          },
+          "questionTimeLimit": {
+            "seconds": 44,
+            "placeholder": "ETS says that a clock shows the time of each question of Listening, and not how long it is; the reference simulation gives each question the module's time shared among its 15 questions.",
+            "demands": ["time-limit-per-question"]
+          }
+        }
+      ]
+    },
+    {
+      "identifier": "writing",
+      "title": "Writing",
+      "timeLimit": {
+        "seconds": 1380,
+        "cites": [
+          {
+            "document": "BP",
+            "at": "estimated time per stage",
+            "quote": "23 min"
+          },
+          {
+            "document": "CS",
+            "at": "table"
+          }
+        ],
+        "demands": ["time-limit-of-a-part"],
+        "note": "23 minutes, the approximate time of Writing; its three tasks follow one another."
+      },
+      "navigation": {
+        "mode": "linear",
+        "placeholder": "ETS does not say whether a candidate may go back in Writing; the reference simulation leads through its tasks in order.",
+        "demands": []
+      },
+      "sections": [
+        {
+          "identifier": "BUILD",
+          "title": "Build a Sentence",
+          "questions": {
+            "count": 10,
+            "cites": [
+              {
+                "document": "TM",
+                "at": "Table 2"
+              }
+            ],
+            "demands": []
+          },
+          "timeLimit": {
+            "seconds": 360,
+            "placeholder": "ETS says that one clock times the ten questions, and not for how long; the reference simulation gives them the 6 minutes of Writing's 23 that the other two tasks leave.",
+            "demands": ["time-limit-of-a-part"]
+          },
+          "questionKinds": [
+            {
+              "interaction": "buildSentence",
+              "choices": 6,
+              "cites": [
+                {
+                  "document": "PT1",
+                  "at": "p. 27",
+                  "quote": "Move the words in the boxes to create grammatical sentences."
+                },
+                {
+                  "document": "OV",
+                  "at": "p. 13",
+                  "quote": "test takers see one intact sentence followed by another sentence"
+                }
+              ],
+              "demands": ["kinds-of-question"],
+              "note": "Some words of the reply stand in their place, and one of those to move belongs nowhere, as in some of ETS's; the reference simulation gives every question the same sentence."
+            }
+          ],
+          "scoring": {
+            "correct": 1,
+            "incorrect": 0,
+            "unanswered": 0,
+            "cites": [
+              {
+                "document": "TM",
+                "at": "scoring",
+                "quote": "The Build a Sentence writing task is key-scored and does not involve human or AI scoring."
+              }
+            ],
+            "demands": ["part-score"]
+          }
+        },
+        {
+          "identifier": "EMAIL",
+          "title": "Write an Email",
+          "questions": {
+            "count": 1,
+            "cites": [
+              {
+                "document": "TM",
+                "at": "Table 2"
+              }
+            ],
+            "demands": []
+          },
+          "timeLimit": {
+            "seconds": 420,
+            "cites": [
+              {
+                "document": "OV",
+                "at": "p. 14",
+                "quote": "Test takers have 7 minutes to complete this task."
+              }
+            ],
+            "demands": ["time-limit-of-a-part"]
+          },
+          "questionKinds": [
+            {
+              "interaction": "extendedText",
+              "material": "emailTask",
+              "counter": "words",
+              "clipboard": "interaction",
+              "cites": [
+                {
+                  "document": "PT1",
+                  "at": "p. 29",
+                  "quote": "You will have 7 minutes to write the email."
+                },
+                {
+                  "document": "TM",
+                  "at": "p. 19, Figure 9",
+                  "quote": "Cut Paste Undo Redo"
+                }
+              ],
+              "demands": [
+                "kinds-of-question",
+                "word-count-shown",
+                "writing-box-keeps-text-in"
+              ],
+              "note": "The editor of TM's figure counts the words, with a control that hides the count, and offers its own Cut, Paste, Undo, and Redo."
+            }
+          ],
+          "scoring": {
+            "markedOutOf": 5,
+            "cites": [
+              {
+                "document": "BP",
+                "at": "note 4",
+                "quote": "AI Scored task types involve constructed responses (e.g., speaking and writing)"
+              },
+              {
+                "document": "OV",
+                "at": "p. 23"
+              }
+            ],
+            "demands": ["marker-scored-response"],
+            "note": "ETS's AI engine scores the response, and a person where it lacks confidence; a marker scores it in a simulation."
+          }
+        },
+        {
+          "identifier": "DISCUSSION",
+          "title": "Write for an Academic Discussion",
+          "questions": {
+            "count": 1,
+            "cites": [
+              {
+                "document": "TM",
+                "at": "Table 2"
+              }
+            ],
+            "demands": []
+          },
+          "timeLimit": {
+            "seconds": 600,
+            "cites": [
+              {
+                "document": "OV",
+                "at": "p. 15",
+                "quote": "They have 10 minutes to complete this task."
+              }
+            ],
+            "demands": ["time-limit-of-a-part"]
+          },
+          "questionKinds": [
+            {
+              "interaction": "extendedText",
+              "material": "posts",
+              "counter": "words",
+              "clipboard": "interaction",
+              "cites": [
+                {
+                  "document": "TM",
+                  "at": "p. 20, Figure 10",
+                  "quote": "Cut Paste Undo Redo"
+                },
+                {
+                  "document": "PT1",
+                  "at": "p. 30",
+                  "quote": "An effective response will contain at least 100 words."
+                }
+              ],
+              "demands": [
+                "kinds-of-question",
+                "word-count-shown",
+                "writing-box-keeps-text-in"
+              ],
+              "note": "The editor of TM's figure counts the words, with a control that hides the count, and offers its own Cut, Paste, Undo, and Redo."
+            }
+          ],
+          "scoring": {
+            "markedOutOf": 5,
+            "cites": [
+              {
+                "document": "BP",
+                "at": "note 4",
+                "quote": "AI Scored task types involve constructed responses (e.g., speaking and writing)"
+              },
+              {
+                "document": "OV",
+                "at": "p. 24"
+              }
+            ],
+            "demands": ["marker-scored-response"]
+          }
+        }
+      ]
+    },
+    {
+      "identifier": "speaking",
+      "title": "Speaking",
+      "timeLimit": {
+        "seconds": 480,
+        "cites": [
+          {
+            "document": "BP",
+            "at": "estimated time per stage",
+            "quote": "8 min"
+          },
+          {
+            "document": "CS",
+            "at": "table"
+          }
+        ],
+        "demands": ["time-limit-of-a-part"],
+        "note": "8 minutes, the approximate time of Speaking; a spoken answer recorded when it ends still counts."
+      },
+      "navigation": {
+        "mode": "linear",
+        "placeholder": "ETS does not say whether a candidate may go back in Speaking; the reference simulation leads through its questions in order.",
+        "demands": []
+      },
+      "sections": [
+        {
+          "identifier": "REPEAT",
+          "title": "Listen and Repeat",
+          "questions": {
+            "count": 7,
+            "cites": [
+              {
+                "document": "TM",
+                "at": "Table 2"
+              }
+            ],
+            "demands": []
+          },
+          "questionKinds": [
+            {
+              "interaction": "spokenAnswer",
+              "material": "situation",
+              "figure": true,
+              "recording": true,
+              "preparationSeconds": 0,
+              "responseSeconds": 12,
+              "cites": [
+                {
+                  "document": "OV",
+                  "at": "p. 17",
+                  "quote": "a maximum of 8 to 12 seconds to record a response"
+                },
+                {
+                  "document": "PT1",
+                  "at": "p. 33",
+                  "quote": "No time for preparation will be provided."
+                }
+              ],
+              "demands": ["kinds-of-question", "spoken-response-recorded"],
+              "note": "The reference simulation records each answer for the longest of ETS's times, 12 seconds."
+            }
+          ],
+          "scoring": {
+            "markedOutOf": 5,
+            "cites": [
+              {
+                "document": "BP",
+                "at": "note 4",
+                "quote": "AI Scored task types involve constructed responses (e.g., speaking and writing)"
+              },
+              {
+                "document": "OV",
+                "at": "p. 26"
+              }
+            ],
+            "demands": ["marker-scored-response"]
+          }
+        },
+        {
+          "identifier": "INTERVIEW",
+          "title": "Take an Interview",
+          "questions": {
+            "count": 4,
+            "cites": [
+              {
+                "document": "TM",
+                "at": "Table 2"
+              }
+            ],
+            "demands": []
+          },
+          "questionKinds": [
+            {
+              "interaction": "spokenAnswer",
+              "material": "situation",
+              "recording": true,
+              "preparationSeconds": 0,
+              "responseSeconds": 45,
+              "cites": [
+                {
+                  "document": "OV",
+                  "at": "p. 19",
+                  "quote": "They have 45 seconds to answer each question."
+                },
+                {
+                  "document": "PT1",
+                  "at": "p. 34",
+                  "quote": "No time for preparation will be provided."
+                }
+              ],
+              "demands": ["kinds-of-question", "spoken-response-recorded"]
+            }
+          ],
+          "scoring": {
+            "markedOutOf": 5,
+            "cites": [
+              {
+                "document": "BP",
+                "at": "note 4",
+                "quote": "AI Scored task types involve constructed responses (e.g., speaking and writing)"
+              },
+              {
+                "document": "OV",
+                "at": "p. 27"
+              }
+            ],
+            "demands": ["marker-scored-response"]
+          }
+        }
+      ]
+    }
+  ]
+}

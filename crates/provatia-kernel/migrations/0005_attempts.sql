@@ -1,0 +1,279 @@
+-- Attempts: each attempt's record, plan, and item sessions, the queue of
+-- their deadlines, the candidate session tokens that authorise a
+-- candidate's requests, and the view of the attempts a request retrieves.
+
+-- The attempt record: what changes as the attempt goes on. Every write to an
+-- attempt first locks this row.
+CREATE TABLE attempts (
+    tenant_id          uuid        NOT NULL,
+    attempt_id         uuid        NOT NULL,
+    delivery_id        uuid        NOT NULL,
+    candidate          text        NOT NULL CHECK (length(candidate) BETWEEN 1 AND 255),
+    -- Whether the client started it as a preview, which marks its result
+    -- and its events.
+    preview            boolean     NOT NULL,
+    -- The PNP document of the start, as the client sent it, or NULL for
+    -- none.
+    pnp_document       text        CHECK (octet_length(pnp_document) <= 65536),
+    state              text        NOT NULL CHECK (state IN ('in_progress', 'suspended', 'completed')),
+    -- Increases when the attempt's state or the candidate's position
+    -- changes: the version a candidate's waiting request states it saw.
+    version            integer     NOT NULL DEFAULT 0 CHECK (version >= 0),
+    -- The plan index of the item the candidate is at, or NULL once the
+    -- attempt has ended.
+    position           integer     CHECK (position >= 0),
+    -- Why the position last changed, the attempt's end included.
+    position_change    text        NOT NULL
+                       CHECK (position_change IN ('started', 'moved', 'time_limit_elapsed', 'ended',
+                                                  'terminated', 'delivery_ended', 'test_part_opened')),
+    -- Whether the attempt awaits a stage of an adaptive section from its
+    -- CAT engine, suspended or not, as its test session reports it.
+    awaiting_stage     boolean     NOT NULL,
+    -- The scheduled test part whose opening the attempt awaits, suspended
+    -- or not, with its title and opening, as `src/attempts/following.rs`
+    -- writes it; NULL while it awaits none.
+    awaiting_test_part jsonb,
+    -- The scheduled test parts that closed before the attempt started,
+    -- each with its title, as `src/attempts/following.rs` writes them.
+    test_parts_closed_before_start jsonb NOT NULL DEFAULT '[]',
+    -- The test-level part of the runtime's serialised test session, whose
+    -- size does not grow with the number of items.
+    test_session       jsonb       NOT NULL,
+    -- The timer of each active timed unit, with the unit's title and
+    -- visibility, as of the last change, in its stored form,
+    -- `src/attempts/timers.rs`, which carries the version of the form: a
+    -- waiting request reports the remaining times from it.
+    timers             jsonb       NOT NULL,
+    -- How many of its items have been presented.
+    items_presented    integer     NOT NULL DEFAULT 0 CHECK (items_presented >= 0),
+    -- The items that hold a response the candidate gave, a bit for each
+    -- index of the plan (`src/attempts/responded.rs`): a view of one item
+    -- names them all, and reads no item session but its own.
+    responded          bytea       NOT NULL DEFAULT '',
+    -- The items that ask for an answer, hold none, and are closed, so that
+    -- they take none any more, a bit for each as in `responded`.
+    closed_unanswered  bytea       NOT NULL DEFAULT '',
+    -- The labels of the choices the candidate chose in each item of the
+    -- plan whose only interaction is a labelled choice interaction
+    -- (`src/attempts/responded.rs`), joined by a space, at its index, NULL
+    -- for an item without them, which a view of one item names alike; the
+    -- column is NULL where no item has any, since each save writes the row
+    -- anew, an empty array with it.
+    chosen_labels      text[]      CHECK (cardinality(chosen_labels) > 0),
+    -- How many questions are answered of each item of the plan that stands
+    -- for several (`src/attempts/responded.rs`), at its index, 0 for any
+    -- other, which a view of one item tells alike; NULL where none is.
+    questions_answered smallint[]  CHECK (cardinality(questions_answered) > 0),
+    -- The bytes by which the candidate's changes have made its responses
+    -- longer, as `src/attempts/changes.rs` counts and bounds them: less
+    -- than 0 where the candidate has shortened what the content gives.
+    response_bytes     bigint      NOT NULL DEFAULT 0,
+    -- Whether the candidate may take breaks, as the PNP document says:
+    -- read from it once, at the start.
+    breaks_granted     boolean     NOT NULL,
+    -- How long the breaks that ended took together.
+    break_milliseconds bigint      NOT NULL DEFAULT 0 CHECK (break_milliseconds >= 0),
+    -- The break the candidate is on: the identifier of the request that
+    -- started it, and when; NULL while they are on none.
+    break_save         text        CHECK (length(break_save) BETWEEN 1 AND 255),
+    break_started_at   timestamptz CHECK ((break_started_at IS NULL) = (break_save IS NULL)
+                                          AND (break_started_at IS NULL OR state = 'suspended')),
+    -- The number of the delivery's latest rescoring when the attempt
+    -- started, 0 before the first: its plan pins that rescoring's
+    -- replacements and those of earlier ones.
+    pinned_rescoring   integer     NOT NULL CHECK (pinned_rescoring >= 0),
+    -- The number of the delivery's rescoring whose replacements the
+    -- attempt's outcomes reflect: the item versions its item sessions were
+    -- re-evaluated against, beyond those its plan pins.
+    scored_rescoring   integer     NOT NULL CHECK (scored_rescoring >= pinned_rescoring),
+    -- Those rescorings whose replacement the attempt's sessions of the item
+    -- could not be re-evaluated against, which left the item's outcomes as
+    -- they were: an object of the reason of each by its number; NULL for
+    -- none.
+    refused_rescorings jsonb       CHECK (refused_rescorings <> '{}'),
+    -- The QTI identifiers of the adaptive sections a CAT engine that did not
+    -- recover cut short, in the order cut; NULL for none.
+    sections_cut_short text[]      CHECK (cardinality(sections_cut_short) > 0),
+    -- The review policy a client gave the completed attempt, which holds in
+    -- the place of its delivery's; NULL where the delivery's holds.
+    review_policy      text
+                       CHECK (review_policy IN ('none', 'responses', 'responses_and_solutions')),
+    -- Whether an upload to it was ever begun, from when on the object store
+    -- may hold objects under it, those that no candidate file names
+    -- included, which its removal removes.
+    uploaded           boolean     NOT NULL DEFAULT false,
+    -- The bulk job that removes the attempt, from the moment a client asked
+    -- for its removal, after which no request retrieves it; NULL until then.
+    removal            uuid,
+    created_at         timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (tenant_id, attempt_id),
+    FOREIGN KEY (tenant_id, delivery_id) REFERENCES deliveries (tenant_id, delivery_id)
+);
+
+-- A candidate has at most one open attempt in a delivery.
+CREATE UNIQUE INDEX attempts_open ON attempts (tenant_id, delivery_id, candidate)
+    WHERE state <> 'completed' AND removal IS NULL;
+
+-- The attempt list finds a delivery's attempts, those of one candidate, or
+-- those in one state, in order of identifier, as a rescoring finds the
+-- completed attempts it re-evaluates; erasing a candidate finds the
+-- candidate's attempts in every delivery, and a bulk job those it removes,
+-- after the last it removed. A rescoring counts the completed attempts of
+-- its delivery in the index of their state, which holds those no removal was
+-- asked for, as every list by state reads them.
+CREATE INDEX attempts_delivery ON attempts (tenant_id, delivery_id, attempt_id);
+CREATE INDEX attempts_candidate ON attempts (tenant_id, candidate, delivery_id, attempt_id);
+CREATE INDEX attempts_delivery_state ON attempts (tenant_id, delivery_id, state, attempt_id)
+    WHERE removal IS NULL;
+CREATE INDEX attempts_removal ON attempts (tenant_id, removal, attempt_id) WHERE removal IS NOT NULL;
+
+-- The attempts a request retrieves: those whose removal, and whose
+-- delivery's removal, no client has asked for, through which a request
+-- finds an attempt it reads. It runs with the privileges of its caller, so
+-- that row-level security limits it to the caller's tenant, and names one
+-- table in FROM, so that a lock taken through it locks only the attempt's
+-- row (PostgreSQL, "The Locking Clause").
+CREATE VIEW retrievable_attempts WITH (security_invoker = true) AS
+    SELECT * FROM attempts attempt
+    WHERE attempt.removal IS NULL
+      AND EXISTS (SELECT FROM deliveries delivery
+                  WHERE delivery.tenant_id = attempt.tenant_id
+                    AND delivery.delivery_id = attempt.delivery_id
+                    AND delivery.removal IS NULL);
+
+-- An item of the plan: what the attempt delivers of one item, fixed when it
+-- starts, so that a request reads the rows of only the items it restores.
+-- The item version has no foreign key: a test version pins an item of each
+-- version an attempt of its delivery delivers, and the attempt refers to the
+-- delivery, so what it delivers is kept without a lock on each version and
+-- an index entry for each row at every start.
+CREATE TABLE attempt_plans (
+    tenant_id    uuid    NOT NULL,
+    attempt_id   uuid    NOT NULL,
+    -- The item's position in the order the test presents its items.
+    plan_index   integer NOT NULL CHECK (plan_index >= 0),
+    -- The item's key: the identifier of its item reference, followed, in a
+    -- section that selects with replacement, by the number of its instance
+    -- in brackets, as `I1[2]`.
+    item_key     text    NOT NULL,
+    item_id      uuid    NOT NULL,
+    item_version integer NOT NULL,
+    -- The item's instance part of the runtime's serialised test session: its
+    -- place in the test and its seed, which no change alters.
+    instance     jsonb   NOT NULL,
+    PRIMARY KEY (tenant_id, attempt_id, plan_index),
+    FOREIGN KEY (tenant_id, attempt_id) REFERENCES attempts (tenant_id, attempt_id)
+);
+
+-- A change to one item reads its row by its key, which names one item of
+-- the plan: a section that selects with replacement makes "each element
+-- ... eligible for selection multiple times" (QTI 3.0.1 information model,
+-- section 5.129.2), and the key numbers each instance of the reference.
+CREATE UNIQUE INDEX attempt_plans_key ON attempt_plans (tenant_id, attempt_id, item_key);
+
+-- An item session: one item's session part of the runtime's serialised test
+-- session, written when the item is first presented and when it changes.
+-- An item the candidate was never at has no row: the seed of its instance
+-- in the plan gives its session, closed once the test, its test part, or a
+-- section that holds it has ended.
+--
+-- Every save updates a row, whose new version stays in the row's page, out of
+-- the index, while the page has room: 99 % of the updates of saves find it
+-- with a tenth and a half of each page left free, and 80 % with none, of the
+-- 6,000 saves of 400 attempts.
+CREATE TABLE item_sessions (
+    tenant_id          uuid    NOT NULL,
+    attempt_id         uuid    NOT NULL,
+    -- The item's index in the plan.
+    plan_index         integer NOT NULL CHECK (plan_index >= 0),
+    session            jsonb   NOT NULL,
+    revision           integer NOT NULL CHECK (revision >= 0),
+    -- The state each portable custom interaction of the item last reported,
+    -- in its stored form, `src/attempts/interaction_states.rs`, which
+    -- carries the version of the form.
+    interaction_states jsonb   NOT NULL,
+    PRIMARY KEY (tenant_id, attempt_id, plan_index),
+    FOREIGN KEY (tenant_id, attempt_id) REFERENCES attempts (tenant_id, attempt_id)
+) WITH (fillfactor = 85);
+
+-- The deadline queue: the deadline of each attempt whose maximum time runs,
+-- or whose candidate is on a break with a limit, which a worker of any instance claims once it has passed, for the time of
+-- its lease, and processes in a transaction of the attempt's tenant. The
+-- row is the only record of the attempt's next deadline. It has no foreign
+-- key to the attempt, whose check would lock the attempt: applying a
+-- delivery's end writes the deadlines of its open attempts with the
+-- delivery locked, while a completion holds the attempt and waits for the
+-- delivery. Removing an attempt removes its deadline.
+CREATE TABLE attempt_deadlines (
+    tenant_id     uuid        NOT NULL,
+    attempt_id    uuid        NOT NULL,
+    -- The next moment a maximum time of the attempt elapses or a break of it
+    -- reaches its limit, by the kernel's clock.
+    due_at        timestamptz NOT NULL,
+    -- Until when the worker that claimed the row holds it; another worker
+    -- claims it after, as when the first stopped.
+    claimed_until timestamptz,
+    -- How many times in a row its processing has failed: the kernel holds
+    -- the row back, through `claimed_until`, for 1 second after the first
+    -- failure and twice the previous wait after each further one, up to 16
+    -- seconds.
+    processing_failures integer NOT NULL DEFAULT 0 CHECK (processing_failures >= 0),
+    PRIMARY KEY (tenant_id, attempt_id)
+);
+
+CREATE INDEX attempt_deadlines_due ON attempt_deadlines (due_at);
+
+-- A candidate session token, kept only as its SHA-256 digest.
+CREATE TABLE candidate_session_tokens (
+    tenant_id    uuid        NOT NULL,
+    token_digest bytea       NOT NULL,
+    attempt_id   uuid        NOT NULL,
+    expires_at   timestamptz NOT NULL,
+    PRIMARY KEY (tenant_id, token_digest),
+    FOREIGN KEY (tenant_id, attempt_id) REFERENCES attempts (tenant_id, attempt_id)
+);
+
+-- Erasing a candidate and removing an attempt find the attempt's tokens.
+CREATE INDEX candidate_session_tokens_attempt ON candidate_session_tokens (tenant_id, attempt_id);
+-- The deletion of expired tokens finds them across tenants.
+CREATE INDEX candidate_session_tokens_expires_at ON candidate_session_tokens (expires_at);
+
+ALTER TABLE attempts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE attempts FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON attempts
+    USING (tenant_id = (SELECT provatia_current_tenant()))
+    WITH CHECK (tenant_id = (SELECT provatia_current_tenant()));
+
+ALTER TABLE attempt_plans ENABLE ROW LEVEL SECURITY;
+ALTER TABLE attempt_plans FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON attempt_plans
+    USING (tenant_id = (SELECT provatia_current_tenant()))
+    WITH CHECK (tenant_id = (SELECT provatia_current_tenant()));
+
+ALTER TABLE item_sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE item_sessions FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON item_sessions
+    USING (tenant_id = (SELECT provatia_current_tenant()))
+    WITH CHECK (tenant_id = (SELECT provatia_current_tenant()));
+
+ALTER TABLE attempt_deadlines ENABLE ROW LEVEL SECURITY;
+ALTER TABLE attempt_deadlines FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON attempt_deadlines
+    USING (tenant_id = (SELECT provatia_current_tenant()))
+    WITH CHECK (tenant_id = (SELECT provatia_current_tenant()));
+
+ALTER TABLE candidate_session_tokens ENABLE ROW LEVEL SECURITY;
+ALTER TABLE candidate_session_tokens FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_isolation ON candidate_session_tokens
+    USING (tenant_id = (SELECT provatia_current_tenant()))
+    WITH CHECK (tenant_id = (SELECT provatia_current_tenant()));
+
+-- A plan's rows are never updated: those after an adaptive section's stage
+-- are deleted and inserted again as the stage joins the plan. Tokens are
+-- added and expire. Every row of an attempt is deleted when a bulk job
+-- removes it. A lock taken through the view of retrievable attempts needs
+-- UPDATE on it.
+GRANT SELECT, INSERT, UPDATE, DELETE ON attempts, item_sessions TO provatia_tenant;
+GRANT SELECT, INSERT, DELETE ON attempt_plans, candidate_session_tokens TO provatia_tenant;
+GRANT SELECT, INSERT, UPDATE, DELETE ON attempt_deadlines TO provatia_tenant;
+GRANT SELECT, UPDATE ON retrievable_attempts TO provatia_tenant;

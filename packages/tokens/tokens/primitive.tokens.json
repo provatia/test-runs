@@ -1,0 +1,486 @@
+{
+  "primitive": {
+    "color": {
+      "$type": "color",
+      "$description": "The palette: ink on white, the yellow of the highlighter, the red of an error, and the blue of the focus ring, as docs/interface-design.md decides.",
+      "neutral": {
+        "0": {
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [1.0, 1.0, 1.0],
+            "hex": "#ffffff"
+          }
+        },
+        "50": {
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [0.9647, 0.9647, 0.9608],
+            "hex": "#f6f6f5"
+          }
+        },
+        "100": {
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [0.9529, 0.949, 0.9373],
+            "hex": "#f3f2ef"
+          }
+        },
+        "200": {
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [0.8941, 0.8902, 0.8824],
+            "hex": "#e4e3e1"
+          }
+        },
+        "250": {
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [0.8314, 0.8275, 0.8196],
+            "hex": "#d4d3d1"
+          }
+        },
+        "300": {
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [0.6706, 0.6588, 0.6902],
+            "hex": "#aba8b0"
+          }
+        },
+        "400": {
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [0.5451, 0.5373, 0.5216],
+            "hex": "#8b8985"
+          }
+        },
+        "500": {
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [0.5294, 0.5176, 0.5529],
+            "hex": "#87848d"
+          }
+        },
+        "600": {
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [0.3725, 0.3647, 0.3882],
+            "hex": "#5f5d63"
+          }
+        },
+        "700": {
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [0.2196, 0.2157, 0.2314],
+            "hex": "#38373b"
+          }
+        },
+        "800": {
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [0.1961, 0.1882, 0.2118],
+            "hex": "#323036"
+          }
+        },
+        "900": {
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [0.1137, 0.1098, 0.1255],
+            "hex": "#1d1c20"
+          }
+        },
+        "950": {
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [0.0941, 0.0902, 0.1059],
+            "hex": "#18171b"
+          }
+        },
+        "975": {
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [0.0745, 0.0706, 0.0824],
+            "hex": "#131215"
+          }
+        },
+        "1000": {
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [0.0, 0.0, 0.0],
+            "hex": "#000000"
+          }
+        },
+        "1000-translucent": {
+          "$description": "Black that lets half of what is beneath it show.",
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [0.0, 0.0, 0.0],
+            "alpha": 0.5,
+            "hex": "#000000"
+          }
+        }
+      },
+      "yellow": {
+        "200": {
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [1.0, 0.8863, 0.4784],
+            "hex": "#ffe27a"
+          }
+        },
+        "300": {
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [0.9529, 0.8118, 0.3059],
+            "hex": "#f3cf4e"
+          }
+        }
+      },
+      "red": {
+        "300": {
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [1.0, 0.6078, 0.5608],
+            "hex": "#ff9b8f"
+          }
+        },
+        "600": {
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [0.7059, 0.1373, 0.0941],
+            "hex": "#b42318"
+          }
+        },
+        "800": {
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [0.4863, 0.102, 0.0667],
+            "hex": "#7c1a11"
+          }
+        }
+      },
+      "blue": {
+        "300": {
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [0.5608, 0.7059, 1.0],
+            "hex": "#8fb4ff"
+          }
+        },
+        "600": {
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [0.1843, 0.4196, 0.9294],
+            "hex": "#2f6bed"
+          }
+        },
+        "800": {
+          "$value": {
+            "colorSpace": "srgb",
+            "components": [0.0824, 0.2431, 0.6235],
+            "hex": "#153e9f"
+          }
+        }
+      }
+    },
+    "dimension": {
+      "$type": "dimension",
+      "$description": "Lengths in CSS pixels, named by their size.",
+      "1": {
+        "$value": {
+          "value": 1,
+          "unit": "px"
+        }
+      },
+      "2": {
+        "$value": {
+          "value": 2,
+          "unit": "px"
+        }
+      },
+      "3": {
+        "$value": {
+          "value": 3,
+          "unit": "px"
+        }
+      },
+      "6": {
+        "$value": {
+          "value": 6,
+          "unit": "px"
+        }
+      },
+      "8": {
+        "$value": {
+          "value": 8,
+          "unit": "px"
+        }
+      },
+      "10": {
+        "$value": {
+          "value": 10,
+          "unit": "px"
+        }
+      },
+      "12": {
+        "$value": {
+          "value": 12,
+          "unit": "px"
+        }
+      },
+      "14": {
+        "$value": {
+          "value": 14,
+          "unit": "px"
+        }
+      },
+      "16": {
+        "$value": {
+          "value": 16,
+          "unit": "px"
+        }
+      },
+      "20": {
+        "$value": {
+          "value": 20,
+          "unit": "px"
+        }
+      },
+      "28": {
+        "$value": {
+          "value": 28,
+          "unit": "px"
+        }
+      },
+      "40": {
+        "$value": {
+          "value": 40,
+          "unit": "px"
+        }
+      },
+      "44": {
+        "$value": {
+          "value": 44,
+          "unit": "px"
+        }
+      },
+      "88": {
+        "$value": {
+          "value": 88,
+          "unit": "px"
+        }
+      },
+      "192": {
+        "$value": {
+          "value": 192,
+          "unit": "px"
+        }
+      },
+      "320": {
+        "$value": {
+          "value": 320,
+          "unit": "px"
+        }
+      },
+      "440": {
+        "$value": {
+          "value": 440,
+          "unit": "px"
+        }
+      },
+      "620": {
+        "$value": {
+          "value": 620,
+          "unit": "px"
+        }
+      },
+      "660": {
+        "$value": {
+          "value": 660,
+          "unit": "px"
+        }
+      },
+      "720": {
+        "$value": {
+          "value": 720,
+          "unit": "px"
+        }
+      }
+    },
+    "font": {
+      "family": {
+        "$type": "fontFamily",
+        "$description": "The system interface fonts, as docs/interface-design.md decides: nothing is downloaded.",
+        "system": {
+          "$value": [
+            "system-ui",
+            "-apple-system",
+            "Segoe UI",
+            "Roboto",
+            "Noto Sans",
+            "Helvetica Neue",
+            "Arial",
+            "sans-serif"
+          ]
+        },
+        "monospace": {
+          "$value": [
+            "ui-monospace",
+            "SFMono-Regular",
+            "Menlo",
+            "Consolas",
+            "Liberation Mono",
+            "monospace"
+          ]
+        },
+        "japanese": {
+          "$description": "Text in Japanese, in the fonts of its script that each system installs, so that kanji take their Japanese forms: Hiragino Sans on macOS and iOS (Apple, \"Fonts for Apple platforms\", developer.apple.com/fonts/system-fonts); Yu Gothic UI and Yu Gothic on Windows 11 (Microsoft, \"Font List Windows 11\"); Noto Sans CJK JP on Android, ChromeOS, and Linux (Android, frameworks/base/data/fonts/fonts.xml, family lang=\"ja\"). The generic family last takes the system's fallback for the language.",
+          "$value": [
+            "Hiragino Sans",
+            "Yu Gothic UI",
+            "Yu Gothic",
+            "Noto Sans CJK JP",
+            "sans-serif"
+          ]
+        },
+        "korean": {
+          "$description": "Text in Korean, in the fonts of Hangul that each system installs: Apple SD Gothic Neo on macOS and iOS (Apple, \"Fonts for Apple platforms\"); Malgun Gothic on Windows 11 (Microsoft, \"Font List Windows 11\"); Noto Sans CJK KR on Android, ChromeOS, and Linux (Android, frameworks/base/data/fonts/fonts.xml, family lang=\"ko\").",
+          "$value": [
+            "Apple SD Gothic Neo",
+            "Malgun Gothic",
+            "Noto Sans CJK KR",
+            "sans-serif"
+          ]
+        },
+        "arabic": {
+          "$description": "Text in Arabic, in the fonts of its script that each system installs, with its vowel marks: Geeza Pro on macOS and iOS (Apple, \"Fonts for Apple platforms\"); Segoe UI on Windows 11, whose script tags hold 'Arab' (Microsoft, \"Segoe UI font family\"); Noto Naskh Arabic on Android, ChromeOS, and Linux (Android, frameworks/base/data/fonts/fonts.xml, family lang=\"und-Arab\").",
+          "$value": ["Geeza Pro", "Segoe UI", "Noto Naskh Arabic", "sans-serif"]
+        }
+      },
+      "size": {
+        "$type": "dimension",
+        "$description": "Font sizes in rem, so that they follow the size the candidate sets in the browser, named by their CSS pixels at its default of 16.",
+        "14": {
+          "$value": {
+            "value": 0.875,
+            "unit": "rem"
+          }
+        },
+        "16": {
+          "$value": {
+            "value": 1,
+            "unit": "rem"
+          }
+        },
+        "18": {
+          "$value": {
+            "value": 1.125,
+            "unit": "rem"
+          }
+        },
+        "20": {
+          "$value": {
+            "value": 1.25,
+            "unit": "rem"
+          }
+        },
+        "24": {
+          "$value": {
+            "value": 1.5,
+            "unit": "rem"
+          }
+        },
+        "28": {
+          "$value": {
+            "value": 1.75,
+            "unit": "rem"
+          }
+        },
+        "56": {
+          "$value": {
+            "value": 3.5,
+            "unit": "rem"
+          }
+        },
+        "88": {
+          "$value": {
+            "value": 5.5,
+            "unit": "rem"
+          }
+        }
+      },
+      "weight": {
+        "$type": "fontWeight",
+        "400": {
+          "$value": 400
+        },
+        "560": {
+          "$value": 560
+        },
+        "640": {
+          "$value": 640
+        }
+      },
+      "line-height": {
+        "$type": "number",
+        "solid": {
+          "$value": 1
+        },
+        "tight": {
+          "$value": 1.2
+        },
+        "snug": {
+          "$value": 1.42
+        },
+        "normal": {
+          "$value": 1.5
+        },
+        "loose": {
+          "$value": 1.8
+        }
+      },
+      "tracking": {
+        "$type": "dimension",
+        "$description": "The space taken from between letters of a large size, in rem as the size is.",
+        "28": {
+          "$value": {
+            "value": -0.044,
+            "unit": "rem"
+          }
+        },
+        "88": {
+          "$value": {
+            "value": -0.3,
+            "unit": "rem"
+          }
+        }
+      }
+    },
+    "duration": {
+      "$type": "duration",
+      "0": {
+        "$value": {
+          "value": 0,
+          "unit": "ms"
+        }
+      },
+      "100": {
+        "$value": {
+          "value": 100,
+          "unit": "ms"
+        }
+      },
+      "220": {
+        "$value": {
+          "value": 220,
+          "unit": "ms"
+        }
+      }
+    },
+    "easing": {
+      "$type": "cubicBezier",
+      "standard": {
+        "$value": [0.2, 0.7, 0.3, 1]
+      }
+    }
+  }
+}

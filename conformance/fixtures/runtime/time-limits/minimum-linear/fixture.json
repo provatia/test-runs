@@ -1,0 +1,148 @@
+{
+  "title": "In a linear test part a move to the next item is accepted after an item whose session lasted its minimum time, and rejected after one submitted before it",
+  "features": ["I-16"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.1 QTI Tests, T-2 Assessment Time Limits"
+    },
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-16 Time Limits"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.8.5 Time Limits",
+      "quote": "Minimum times are applicable to qti-assessment-sections and qti-assessment-items only when linear navigation mode is in effect."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.40.1 \"min-time\" Characteristic Description",
+      "quote": "Minimum times are applicable to qti-assessment-sections and qti-assessment-items only when linear navigation mode is in effect."
+    }
+  ],
+  "interpretations": ["INT-036", "INT-040"],
+  "scenarios": ["qti/test-processing#Minimum time not reached"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:10Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "I1": {
+              "state": "closed",
+              "variables": {
+                "duration": {
+                  "base": {
+                    "duration": "PT65S"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:15Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "I2"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:20Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:30Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:40Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "I2": {
+              "state": "closed",
+              "variables": {
+                "duration": {
+                  "base": {
+                    "duration": "PT20S"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:02:30Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "I2"
+          }
+        }
+      }
+    }
+  ]
+}

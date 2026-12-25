@@ -1,0 +1,230 @@
+# programmes/coverage Specification
+
+## Purpose
+
+States which testing programmes Provatia can simulate, as sheets drawn from what each owner publishes, reference simulations run against Provatia, a verdict for each demand, and what of a simulation staff can write themselves.
+
+## Requirements
+
+### Requirement: Format sheet cites its owner
+A format sheet SHALL state the edition of its testing programme, the hosts on which its owner publishes, and each of its parts with its number of questions, its time limit, and how it is scored. Each value SHALL cite a document the owner publishes, at an address on one of those hosts, by its title, its address, and the day it was read. A value the owner does not publish SHALL be left out, unless it is a placeholder ("Placeholder values").
+
+#### Scenario: Value without a citation
+- **WHEN** the format sheet of TOEFL ITP states 35 minutes for Listening Comprehension and cites no document for it
+- **THEN** the check fails, naming the sheet and the value
+
+#### Scenario: Citation of another publisher
+- **WHEN** the format sheet of SKD CPNS names `bkn.go.id` and `menpan.go.id` as its owner's hosts, and cites for a value only an article at `news.example`
+- **THEN** the check fails, naming the sheet and the value
+
+### Requirement: Format sheet states the tasks
+Where the owner shows the tasks of its testing programme, the format sheet SHALL state them: the kind of each question, the number of its options or gaps, what a candidate is given to answer it, and which questions share a passage, a recording, or a schedule. The numbers of questions of a section's kinds, and those of its groups, SHALL each add up to the section's.
+
+#### Scenario: Groups that leave a question out
+- **WHEN** a format sheet states 50 questions for a section and groups of 10, 11, 11, 10, and 7 that each share a passage
+- **THEN** the reference simulation is not written, and the check fails, naming the section
+
+### Requirement: Placeholder values
+A value that a reference simulation needs and that the owner keeps to itself, such as a table of scaled scores or a routing cut, SHALL be marked in its format sheet as a placeholder, with the reason and no citation, and the coverage matrix SHALL list each placeholder under its testing programme. A fact found only outside the owner's documents SHALL be recorded in `programmes/README.md` as unconfirmed, and SHALL be no value of a sheet and make no demand.
+
+#### Scenario: Placeholder of a scaled score table
+- **WHEN** the format sheet of TOEFL ITP marks its table of scaled scores as a placeholder, with the reason that ETS does not publish it, and cites nothing for it
+- **THEN** the check passes for it, and the matrix lists the table under TOEFL ITP as a placeholder
+
+#### Scenario: Placeholder without a reason
+- **WHEN** a format sheet marks a value as a placeholder and gives no reason
+- **THEN** the check fails, naming the sheet and the value
+
+### Requirement: Scores estimated from placeholders
+A score a candidate reads that is computed from a placeholder SHALL be labelled as the simulation's estimate, in Indonesian and in English, and the check SHALL fail where its label does not say so.
+
+#### Scenario: Score read from a placeholder
+- **WHEN** a candidate of TOEIC reads Listening, converted by a table that is a placeholder, under the label "Listening"
+- **THEN** the check fails, naming the label; and under "Listening, perkiraan simulasi (simulation estimate)" it passes
+
+### Requirement: Scores the owner reports
+A format sheet SHALL state, in the order a candidate reads them, the scores its owner reports to candidates, each read as outcomes of the test or left out with the reason, and SHALL name with a reason each other outcome of the test that no candidate reads. The points of a score that is read on its scale need none. The check SHALL fail for an outcome the sheet does not account for, and the coverage matrix SHALL list each score left out with its reason.
+
+#### Scenario: Score computed and shown to nobody
+- **WHEN** the test of TOEFL iBT computes a band of Writing, and its format sheet neither has a candidate read it nor says why
+- **THEN** the check fails, naming the outcome
+
+#### Scenario: Percentile rank left out
+- **WHEN** the format sheet of JLPT leaves out the percentile rank, since the owners alone hold the scores it is taken among
+- **THEN** the check passes for it, and the matrix lists it under JLPT with that reason
+
+### Requirement: Journey sheet cites its owner
+A journey sheet SHALL state, in the order a candidate meets them, the screens of its testing programme and what the candidate can do on each: how an answer is given, where the candidate may move, what the time does, and which tools there are. Each statement SHALL cite the practice material, tutorial, or handbook of the owner that shows it, as "Format sheet cites its owner" states.
+
+#### Scenario: Behaviour without a citation
+- **WHEN** a journey sheet states that a recording starts by itself and cites nothing for it
+- **THEN** the check fails, naming the sheet and the statement
+
+### Requirement: Demands are stated once
+The list of demands SHALL state each demand once, with an identifier, one sentence that a run can show to hold or not, and its source: the testing programmes whose sheets name it, or `practice` for a demand of practice tests that no owner publishes. Every value of a format sheet and every statement of a journey sheet SHALL name the demands it makes, or none. No sheet SHALL name a demand whose source is `practice`.
+
+#### Scenario: Sheet names an unknown demand
+- **WHEN** a format sheet names the demand `time-limit-of-a-part` and the list of demands holds no such identifier
+- **THEN** the check fails, naming the sheet and the identifier
+
+#### Scenario: Demand no sheet names
+- **WHEN** the list of demands holds a demand whose source is not `practice` and that no sheet names
+- **THEN** the check fails, naming the demand
+
+#### Scenario: Practice demand
+- **WHEN** the list of demands holds `start-without-invigilator` with the source `practice`, and no sheet names it
+- **THEN** the check passes for it, and the matrix shows it in the column of practice demands
+
+### Requirement: Demands met with an exception
+A demand that Provatia meets only in part, by a decision of `design.md`, SHALL be recorded in the list of demands with its `exception` and the reason, and the matrix SHALL show the exception in each cell of the demand, beside its verdict.
+
+#### Scenario: Board without the values of attempts in progress
+- **WHEN** the list of demands records `live-score-board` with the exception that the board shows no value of an attempt in progress, and the reason that a candidate could learn from it whether an answer is right
+- **THEN** the check passes for it, and the cell of SKD CPNS shows `met` with the exception
+
+#### Scenario: Exception without a reason
+- **WHEN** a demand is recorded with an exception and no reason
+- **THEN** the check fails, naming the demand
+
+### Requirement: Demands left outside
+A demand that Provatia leaves out by a decision of `design.md`, whether a simulation or the delivery of a real examination makes it, SHALL be recorded in the list of demands as `outside`, with the reason. It SHALL need no run and no verdict, the matrix SHALL show it apart, and it SHALL not keep a testing programme from being named as one Provatia can simulate.
+
+#### Scenario: Delivery without a server
+- **WHEN** the format sheet of TKA names `offline-delivery`, which the list of demands records as `outside` because time and scoring on a device without a server sit where the candidate can change them
+- **THEN** the check passes without a run for it, and the matrix lists it under TKA apart from the verdicts
+
+#### Scenario: Outside without a reason
+- **WHEN** a demand is recorded as `outside` with no reason
+- **THEN** the check fails, naming the demand
+
+### Requirement: Reference simulation follows its format sheet
+A command SHALL write each reference simulation from its format sheet: a QTI 3.0.1 content package whose test has the sheet's parts, each with its number of questions, an item that holds several counting for each of them, and its time limit. The check SHALL fail where a sheet asks for what the command cannot write. A part that a candidate chooses and did not choose is not presented, and SHALL give no score: each score of its sections alone SHALL be NULL.
+
+#### Scenario: Items of several questions
+- **WHEN** a format sheet states 50 questions for a section of paragraphs with ten gaps each
+- **THEN** the test presents five such paragraphs in it, each as ten questions
+
+#### Scenario: Part not chosen
+- **WHEN** a candidate of TOEIC chose Listening and Reading, and not Speaking and Writing
+- **THEN** the scores of Speaking and Writing are NULL, those of Listening and Reading and their total are set
+
+### Requirement: Items that the owner does not count as questions
+What the owner of a testing programme counts among no questions, a page of instructions or an introduction of oneself, SHALL stand for none in the reference simulation (`specs/kernel/candidate-session` "Items that stand for no question"), so that the numbers of a test count its questions alone.
+
+#### Scenario: Introduction before the questions
+- **WHEN** a candidate of PTE Academic records the introduction that comes before Part 1 and goes on
+- **THEN** the introduction has a title and no number, and the first text to read aloud is question 1 of the 35 of Part 1
+
+### Requirement: Questions have the shape of the real tasks
+Each question of a reference simulation SHALL have the shape of the task its format sheet states: its interaction, its options or gaps, what the candidate sees and hears before answering, what it shares with the questions beside it, and its points. What is right in one part of a question of several answers or of statements SHALL tell nothing of what is right in another.
+
+#### Scenario: Words to complete
+- **WHEN** a candidate of TOEFL iBT opens the first item of Reading, Complete the Words
+- **THEN** they see one paragraph whose first sentence is whole, and in it ten words with their first letters before a gap that shows a dash for each missing letter, and each word completed gives one point
+
+#### Scenario: Questions on one passage
+- **WHEN** the format sheet of TOEFL ITP states five passages of 10, 11, 11, 10, and 8 questions, and a candidate goes from question 1 to question 10 of Reading Comprehension
+- **THEN** the same passage stays beside each of them, and question 11 shows the next
+
+#### Scenario: Questions of several right answers
+- **WHEN** a candidate of TKA is sure of one of the two right options of four, or of one of the three statements of a table
+- **THEN** any of the other three options may be the second, and each other statement may be right or wrong, as the questions of the simulation have all six pairs and all eight ways to answer a table
+
+### Requirement: Reference simulation holds nothing of the owner
+A reference simulation SHALL hold no question, passage, recording, image, or mark of the owner of its testing programme. Whatever takes one SHALL have the command write it first: the repository SHALL hold its format sheet alone.
+
+#### Scenario: Written over an earlier one
+- **WHEN** the command writes a reference simulation to a directory that holds an earlier one, with a recording that its format sheet no longer asks for
+- **THEN** the directory holds the files that the format sheet asks for, and no other
+
+### Requirement: Verdicts are measured
+Each demand a sheet names SHALL have, for the reference simulation of that sheet, the verdict `met` or `unmet`, and a run that shows it; each practice demand SHALL have one verdict and run, on the reference simulation of SKD CPNS. A run is a script of a candidate's inputs with their times and the state expected after each, or a candidate's actions in the player. The check SHALL fail when a run disagrees with its verdict, either way.
+
+#### Scenario: Demand recorded met that the run does not show
+- **WHEN** the demand that a part ends at its time limit is recorded `met` for a reference simulation, and its script finds the part open 1 second after the limit
+- **THEN** the check fails, naming the reference simulation, the demand, and the step
+
+#### Scenario: Demand recorded unmet that the run now shows
+- **WHEN** a demand is recorded `unmet` and its run passes
+- **THEN** the check fails, naming the demand as met
+
+#### Scenario: Demand without a run
+- **WHEN** a sheet names a demand for which its reference simulation has no run
+- **THEN** the check fails, naming the reference simulation and the demand
+
+### Requirement: Scores are shown above their least
+Each score that the test of a reference simulation sets itself SHALL be expected above its least by a script of that reference simulation. The least is the normal minimum the test declares, or 0 where it declares none.
+
+#### Scenario: Score that is 0 in every script
+- **WHEN** the scripts of a reference simulation expect 0 of one section's score, or never state it
+- **THEN** the check fails, naming the reference simulation and the score
+
+### Requirement: Unmet demands say what was seen
+A verdict `unmet` SHALL state what the run observed in place of what the demand asks.
+
+#### Scenario: Unmet without an observation
+- **WHEN** a demand is recorded `unmet` with no observation
+- **THEN** the check fails, naming the reference simulation and the demand
+
+### Requirement: Coverage matrix
+The repository SHALL hold a coverage matrix, generated from the sheets and the verdicts, with a row for each demand, a column for each testing programme and one for practice demands, and in each cell the verdict or nothing where the programme does not make the demand. It SHALL name a testing programme as one Provatia can simulate only when every demand of it is `met`, and state whether every practice demand is. The check SHALL fail when the committed matrix differs from the one generated.
+
+#### Scenario: Programme with one unmet demand
+- **WHEN** 11 of the 12 demands of a testing programme are `met` and one is `unmet`
+- **THEN** the matrix does not name the programme as one Provatia can simulate, and lists the unmet demand under it
+
+#### Scenario: Matrix not generated again
+- **WHEN** a verdict changes from `unmet` to `met` and the committed matrix still shows `unmet`
+- **THEN** the check fails, naming the cell
+
+### Requirement: Written or imported
+The coverage matrix SHALL state, for each thing a reference simulation asks of whoever writes it, whether staff write it themselves (`written`), a `template` brings it, or only an `import` does. The assessment platform SHALL say so, by writing again what it reads and by filling the templates. The matrix SHALL name what stands in the way of each question that the editor does not write. The check SHALL fail where a reference simulation holds what no row of the matrix concerns.
+
+#### Scenario: Programme written without an import
+- **WHEN** a reference simulation has two timed parts of questions with one right answer, and a pass mark on their total
+- **THEN** the matrix shows its questions as `written`, and its parts, times, scores, and pass mark as `template`
+
+#### Scenario: Scaled scores of a programme
+- **WHEN** a reference simulation converts the points of two sections by tables and computes its total from the converted scores, and its template holds the tables
+- **THEN** the matrix shows the tables and the total as `template`
+
+#### Scenario: Part that a template leaves out
+- **WHEN** a reference simulation has a survey without right answers, which its template leaves out
+- **THEN** the matrix shows `import` for the survey, with the reason
+
+#### Scenario: Question the editor does not write
+- **WHEN** one of 100 questions of a reference simulation holds a class that the editor would lose
+- **THEN** the matrix shows `99 of 100` questions, and names what stands in the way of one
+
+#### Scenario: Demand that nothing is known to write
+- **WHEN** a reference simulation holds a branch rule, which no row of the matrix concerns
+- **THEN** the check fails, naming the reference simulation and the branch rule
+
+### Requirement: Templates of the programmes
+Each testing programme SHALL have one or more templates, which the repository holds as a command writes them from its format sheet, or `programmes/templates.json` SHALL say which templates serve it or why none does. A template SHALL be whole for a candidate, so that a programme whose candidates choose parts has one for each choice, and SHALL hold no question of the reference simulation. What it leaves out of its programme SHALL stand in the coverage matrix with the reason.
+
+#### Scenario: Programme without a template
+- **WHEN** a testing programme has no template and `programmes/templates.json` names neither one that serves it nor a reason
+- **THEN** the check fails, naming the programme
+
+#### Scenario: Chosen parts
+- **WHEN** the format sheet of a testing programme lets a candidate choose Listening and Reading or Speaking and Writing
+- **THEN** the command writes two templates, neither of which asks a candidate to choose
+
+#### Scenario: Template that differs from its sheet
+- **WHEN** a template gives a part 35 minutes and the format sheet 40
+- **THEN** the check fails, naming the template
+
+### Requirement: Templates score as their programme
+A test made from a template with the questions of the reference simulation SHALL give, for each script of the programme, the scores the script states, those apart that the template leaves out or computes over the cohort in place of an ability. A response that the reference simulation scores by traits SHALL have one score in the template, of the points that its traits give together.
+
+#### Scenario: Script run on a filled template
+- **WHEN** each template is filled with the questions its sections have in the reference simulation, and every script that concerns it is run
+- **THEN** each score the script states is given, or stands in the matrix as left out with its reason
+
+### Requirement: Programme taken from its writing on
+The end-to-end tests SHALL take one testing programme through the screens alone: its questions written in the editor, put into its template, published, answered, and its results released. The candidate SHALL read the scores that the imported package gives for the same answers.
+
+#### Scenario: Same answers as the imported package
+- **WHEN** staff write the questions of UTBK SNBT that a script of its package answers, fill its template with them, and a candidate gives the answers of the script
+- **THEN** staff read, for each subtest and in all, the points the script states, and the candidate the score of each subtest that the examination computes of these points over its candidates

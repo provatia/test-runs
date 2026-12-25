@@ -1,0 +1,609 @@
+//! Starting an attempt of a delivery for a candidate.
+
+use std::collections::BTreeMap;
+
+use axum::Json;
+use axum::extract::rejection::PathRejection;
+use axum::extract::{Path, State};
+use axum::http::{StatusCode, header};
+use axum::response::{IntoResponse, Response};
+use provatia_api::fingerprint;
+use provatia_api::member;
+use provatia_qti::binding::from_json;
+use provatia_qti::pnp::AdditionalTime;
+use provatia_qti::{ContextDeclaration, Identifier, VariableValue};
+use provatia_qti_runtime::{
+    Context, Exposure, PartWindow, TestContent, TestInputError, TestSession, TestSetup,
+};
+use provatia_service::log;
+use serde::Serialize;
+use serde_json::{Map, Value, json};
+use time::OffsetDateTime;
+use utoipa::ToSchema;
+use uuid::Uuid;
+
+use super::accommodations::Granted;
+use super::candidate_session_tokens::{self, CandidateSessionToken};
+use super::following::{AwaitedTestPart, NamedTestPart, PositionChange};
+use super::observation::{Attempt, load};
+use super::plan::{DeliveredItem, PlannedItem};
+use super::rescoring::Refused;
+use super::session::{AttemptSession, Restore, moment, stored_index, timestamp};
+use super::timers::Timers;
+use super::{AttemptState, accommodations, deadlines, not_found, plan, rescoring, stages};
+
+use crate::api::authentication::Credential;
+use crate::api::blocking;
+use crate::api::body::Members;
+use crate::api::idempotency::{self, Claim, IdempotencyKey};
+use crate::api::problem::{ApiCredentialProblems, ApiError, Code, Invalid, Problem};
+use crate::content::cache::ContentCache;
+use crate::content::pins::PinnedItem;
+use crate::content::test_content::{self, Replacements};
+use crate::database::locks::{self, LockKey, LockMode};
+use crate::database::{Transaction, read_time};
+use crate::deliveries::{self, schedules};
+use crate::events::{self, EventType, NewEvent, Resource};
+use crate::id::{AttemptId, DeliveryId, TenantId};
+use crate::instance::Instance;
+use crate::secret;
+use crate::tenancy::scope::Scope;
+use provatia_api::QtiValue;
+
+/// The context variable whose fields the kernel sets: the test's QTI
+/// identifier, the candidate's identifier, and the environment identifier.
+const QTI_CONTEXT: &str = "QTI_CONTEXT";
+
+/// A request to start an attempt.
+#[derive(Debug, ToSchema)]
+struct StartAttempt {
+    /// The candidate's identifier: opaque to the kernel, from 1 to 255
+    /// characters.
+    #[schema(min_length = 1, max_length = 255)]
+    candidate: String,
+    /// Where the candidate takes the attempt, from 1 to 255 characters:
+    /// the field `environmentIdentifier` of `QTI_CONTEXT`, which the
+    /// test's expressions and its items read.
+    #[schema(nullable = false, min_length = 1, max_length = 255)]
+    environment_identifier: Option<String>,
+    /// Values of context variables the test or its items declare, by the
+    /// variable's identifier, each in the JSON binding of QTI values; a
+    /// declared variable without one takes its default. `QTI_CONTEXT` is
+    /// not among them, since the kernel sets its fields.
+    #[schema(value_type = Option<BTreeMap<String, QtiValue>>, nullable = false)]
+    context_values: Option<Map<String, Value>>,
+    /// Whether the attempt is a preview, as when an author tries a test:
+    /// its result and its events are marked so; `false` when omitted.
+    #[schema(nullable = false)]
+    preview: Option<bool>,
+    /// The candidate's PNP document, which applies to this attempt alone:
+    /// XML text in the QTI 3 profile of AccessForAll PNP 3.0, of at most
+    /// 65,536 bytes of UTF-8.
+    #[schema(nullable = false)]
+    pnp_document: Option<String>,
+    /// Seconds added to the maximum time of each timed unit named, the test
+    /// or a test part, section, or item reference by its identifier, in
+    /// place of the additional testing time of the PNP document, which
+    /// applies to every other unit.
+    #[schema(value_type = Option<BTreeMap<String, u32>>, nullable = false)]
+    additional_seconds: Option<BTreeMap<String, u32>>,
+}
+
+impl StartAttempt {
+    fn read(body: Result<Members, ApiError>) -> Result<Self, ApiError> {
+        let mut members = body?;
+        let candidate = members.required("candidate", member::short_string);
+        let environment_identifier =
+            members.optional("environment_identifier", member::short_string);
+        let context_values = members.optional("context_values", |value| {
+            value
+                .as_object()
+                .cloned()
+                .ok_or_else(|| "must be an object of values by context variable".to_owned())
+        });
+        let preview = members.optional("preview", member::boolean);
+        let pnp_document = members.optional("pnp_document", accommodations::text);
+        let additional_seconds =
+            members.optional_by_name("additional_seconds", accommodations::additional_seconds);
+        members.finish(candidate.map(|candidate| Self {
+            candidate,
+            environment_identifier,
+            context_values,
+            preview,
+            pnp_document,
+            additional_seconds,
+        }))
+    }
+}
+
+/// An attempt, with a candidate session token for it.
+#[derive(Serialize, ToSchema)]
+pub(crate) struct StartedAttempt {
+    attempt: Attempt,
+    /// A new candidate session token for it.
+    candidate_session_token: CandidateSessionToken,
+}
+
+#[utoipa::path(
+    post,
+    path = "/deliveries/{delivery}/attempts",
+    operation_id = "start_attempt",
+    tag = "attempts",
+    summary = "Start an attempt",
+    description = "Starts an attempt of the open delivery for a candidate, and issues a candidate session token for it. \
+                   The environment identifier and the context values, with the test's QTI identifier and the \
+                   candidate's identifier, are the context every item session of the attempt reads, and the PNP \
+                   document applies to the attempt alone. When the candidate already has an open attempt in the \
+                   delivery, whether the delivery is open or closed, that attempt is returned instead, with a new \
+                   token, and the request's environment identifier, context values, PNP document, additional \
+                   seconds, and `preview` are ignored: the attempt stays as it was started.",
+    params(
+        ("delivery" = DeliveryId, Path, description = "The delivery"),
+        ("Idempotency-Key" = Option<String>, Header, nullable = false, description = "Makes a repeated request start nothing; see the API conventions"),
+    ),
+    request_body(content = StartAttempt, content_type = "application/json"),
+    responses(
+        (status = 201, description = "The attempt started, with a candidate session token", body = StartedAttempt, headers(("Location" = String, description = "The path of the attempt"))),
+        (status = 200, description = "The candidate's open attempt, or the attempt the first request with the idempotency key started, with a new candidate session token", body = StartedAttempt),
+        (status = 400, description = "The path cannot be decoded, or the body is not JSON: `malformed_request`", body = Problem, content_type = "application/problem+json"),
+        (status = 404, description = "No such delivery, or an identifier of another type: `not_found`", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The delivery is closed and the candidate has no open attempt in it: `delivery_closed`", body = Problem, content_type = "application/problem+json"),
+        (status = 413, description = "The body is longer than the endpoint accepts, which the API conventions give: `body_too_large`", body = Problem, content_type = "application/problem+json"),
+        (status = 415, description = "The body is not `application/json`: `unsupported_media_type`", body = Problem, content_type = "application/problem+json"),
+        (status = 422, description = "The body or the idempotency key is invalid, a context value is not one of a variable the test declares, additional seconds name a unit the test does not hold, or the PNP document violates its profile or declares a time multiplier below 1, one not finite, or negative fixed minutes: `invalid_request`, `idempotency_key_reused`", body = Problem, content_type = "application/problem+json"),
+        ApiCredentialProblems,
+    ),
+    security(("api_credential" = ["attempts:write"])),
+)]
+pub(crate) async fn start(
+    credential: Credential,
+    State(instance): State<Instance>,
+    idempotency_key: IdempotencyKey,
+    delivery: Result<Path<String>, PathRejection>,
+    body: Result<Members, ApiError>,
+) -> Result<Response, ApiError> {
+    credential.require(Scope::AttemptsWrite)?;
+    let delivery: DeliveryId = provatia_api::from_path(&delivery?.0)?;
+    let request = StartAttempt::read(body)?;
+    // The document is checked whatever attempt the start returns, so that one
+    // rule refuses it.
+    let granted = match request.pnp_document.clone() {
+        Some(text) => blocking::run(move || accommodations::granted(&text)).await?,
+        None => Granted::default(),
+    };
+    let tenant = credential.tenant;
+    // A delivery whose end has passed closes, and the candidate's attempt
+    // open at the end completes, each in a transaction of its own, before
+    // the start looks for an open attempt.
+    let (mut transaction, ended) =
+        deliveries::ends::begin_request(&credential.database, tenant, delivery).await?;
+    if ended
+        && let Some(open) = open_attempt(&mut transaction, delivery, &request.candidate).await?
+    {
+        // The connection returns to the pool before another is taken.
+        drop(transaction);
+        (transaction, _) = AttemptSession::begin(
+            &credential.database,
+            &instance.content_cache,
+            (tenant, open),
+            Restore::Current,
+        )
+        .await?;
+    }
+    locks::lock(
+        &mut transaction,
+        &[LockKey::Start(delivery, &request.candidate)],
+        LockMode::Exclusive,
+    )
+    .await?;
+    let open = open_attempt(&mut transaction, delivery, &request.candidate).await?;
+    let id = open.unwrap_or_else(AttemptId::generate);
+    // The fingerprint leaves out the candidate's identifier, which a repeat
+    // compares with the attempt it started instead, so that no digest of
+    // the identifier outlives the candidate's erasure.
+    let fingerprint = fingerprint(
+        "start attempt",
+        &[
+            delivery.to_string().as_bytes(),
+            json!(request.environment_identifier).to_string().as_bytes(),
+            json!(request.context_values).to_string().as_bytes(),
+            json!(request.preview).to_string().as_bytes(),
+            json!(request.pnp_document).to_string().as_bytes(),
+            json!(request.additional_seconds).to_string().as_bytes(),
+        ],
+    );
+    let claim = idempotency_key
+        .claim(&mut transaction, tenant, &fingerprint, id.uuid())
+        .await?;
+    let (id, status) = match claim {
+        Claim::New if open.is_none() => {
+            insert(
+                &mut transaction,
+                &instance.content_cache,
+                &credential,
+                delivery,
+                id,
+                &request,
+                granted,
+            )
+            .await?;
+            (id, StatusCode::CREATED)
+        }
+        Claim::New => {
+            if let Some(seconds) = &request.additional_seconds {
+                require_units(
+                    &mut transaction,
+                    &instance.content_cache,
+                    tenant,
+                    delivery,
+                    seconds,
+                )
+                .await?;
+            }
+            (id, StatusCode::OK)
+        }
+        Claim::Repeat(earlier) => (AttemptId::from(earlier), StatusCode::OK),
+    };
+    let attempt = load(&mut transaction, id)
+        .await?
+        .ok_or_else(|| not_found(id))?;
+    if attempt.candidate() != request.candidate {
+        return Err(idempotency::reused());
+    }
+    let candidate_session_token =
+        candidate_session_tokens::insert(&mut transaction, tenant, id).await?;
+    transaction.commit().await?;
+    let started = Json(StartedAttempt {
+        attempt,
+        candidate_session_token,
+    });
+    Ok(if status == StatusCode::CREATED {
+        (
+            status,
+            [(header::LOCATION, format!("/v1/attempts/{id}"))],
+            started,
+        )
+            .into_response()
+    } else {
+        (status, started).into_response()
+    })
+}
+
+/// Refuses `seconds`, which a start that returns the candidate's open
+/// attempt ignores, where they name a unit the test of `delivery` does not
+/// hold, as a start of a new attempt refuses them, so that one rule
+/// refuses a start.
+async fn require_units(
+    transaction: &mut Transaction,
+    cache: &ContentCache,
+    tenant: TenantId,
+    delivery: DeliveryId,
+    seconds: &BTreeMap<String, u32>,
+) -> Result<(), ApiError> {
+    let delivered = deliveries::load(transaction, delivery)
+        .await?
+        .ok_or_else(|| deliveries::not_found(delivery))?;
+    // A replacement changes an item's version, and no unit of the test.
+    let content = test_content::replaced(
+        transaction,
+        cache,
+        tenant,
+        (delivered.test, delivered.test_version),
+        &Replacements::default(),
+    )
+    .await?;
+    accommodations::unit_additional_time(&content, seconds).map(drop)
+}
+
+/// The attempt of `candidate` in `delivery` that is open, if one is.
+async fn open_attempt(
+    transaction: &mut Transaction,
+    delivery: DeliveryId,
+    candidate: &str,
+) -> Result<Option<AttemptId>, sqlx::Error> {
+    let open: Option<Uuid> = sqlx::query_scalar(
+        "SELECT attempt_id FROM attempts
+         WHERE delivery_id = $1 AND candidate = $2 AND state <> 'completed' AND removal IS NULL",
+    )
+    .bind(delivery.uuid())
+    .bind(candidate)
+    .fetch_optional(&mut **transaction)
+    .await?;
+    Ok(open.map(AttemptId::from))
+}
+
+/// Stores the attempt `id` of `delivery`, which must be open, as
+/// `credential`'s `request` asks: its record holding the test-level part of
+/// a new test session, whose context `request` gives with the test's QTI
+/// identifier and whose maximum time limits `additional_time`, that of the
+/// request's PNP document, adjusts; and its plan holding each item's
+/// instance part.
+async fn insert(
+    transaction: &mut Transaction,
+    cache: &ContentCache,
+    credential: &Credential,
+    delivery: DeliveryId,
+    id: AttemptId,
+    request: &StartAttempt,
+    granted: Granted,
+) -> Result<(), ApiError> {
+    let tenant = credential.tenant;
+    let delivered = deliveries::load_open(transaction, delivery).await?;
+    // The delivery's row is locked FOR SHARE, so the latest rescoring stays
+    // the latest until the attempt is stored, pinning its replacements.
+    let rescoring = delivered.latest_rescoring;
+    let refused = Refused::new();
+    let (replacements, _) =
+        rescoring::replacements(transaction, delivery, (rescoring, rescoring), &refused).await?;
+    let content = test_content::replaced(
+        transaction,
+        cache,
+        tenant,
+        (delivered.test, delivered.test_version),
+        &replacements,
+    )
+    .await?;
+    let pinned = content.pins();
+    let preview = request.preview.unwrap_or(false);
+    // Locked once the content is loaded, so that starts at once wait for
+    // each other only while their sessions are drawn and stored.
+    let exposure =
+        deliveries::exposures::lock(transaction, delivery, delivered.exposure_limit()).await?;
+    let limited = exposure.is_some();
+    // Read last, since loading the content takes nothing from the candidate's
+    // time.
+    let now = read_time(transaction).await?;
+    let schedule = delivered.part_schedule.as_deref().unwrap_or_default();
+    let closed_before_start = closed_before_start(delivery, schedule, &content, now)?;
+    let session = new_session(
+        &content,
+        pinned.keys(),
+        request,
+        (
+            granted.additional_time,
+            exposure,
+            schedules::windows(schedule),
+        ),
+        now,
+    )?;
+    let planned = planned_items(&session, &content, pinned)?;
+    let deadline = session.next_expiry(&content).and_then(moment);
+    let position = session.position(&content).and_then(|position| {
+        planned
+            .iter()
+            .position(|planned| planned.delivered.key == *position.key)
+    });
+    let awaited = session.stage_request(&content);
+    sqlx::query(
+        "INSERT INTO attempts
+             (tenant_id, attempt_id, delivery_id, candidate, preview, pnp_document, state, position,
+              position_change, awaiting_stage, test_session, timers, pinned_rescoring,
+              scored_rescoring, awaiting_test_part, test_parts_closed_before_start, breaks_granted)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $13, $14, $15, $16)",
+    )
+    .bind(tenant.uuid())
+    .bind(id.uuid())
+    .bind(delivery.uuid())
+    .bind(&request.candidate)
+    .bind(preview)
+    .bind(&request.pnp_document)
+    .bind(AttemptState::InProgress)
+    .bind(position.map(stored_index).transpose()?)
+    .bind(PositionChange::Started)
+    .bind(awaited.is_some())
+    .bind(session.save_test())
+    .bind(Timers::of(&session, &content, now).stored())
+    .bind(rescoring)
+    .bind(AwaitedTestPart::of(&session, &content).map(sqlx::types::Json))
+    .bind(sqlx::types::Json(&closed_before_start))
+    .bind(granted.breaks)
+    .execute(&mut **transaction)
+    .await?;
+    plan::insert(transaction, tenant, id, &planned).await?;
+    if limited {
+        let drawn = planned
+            .iter()
+            .map(|planned| &planned.delivered.key.reference);
+        deliveries::exposures::record(transaction, delivery, drawn).await?;
+    }
+    if deadline.is_some() {
+        deadlines::update(transaction, tenant, id, deadline).await?;
+    }
+    // A test whose first section is adaptive starts awaiting its first
+    // stage.
+    if let Some(request) = awaited {
+        stages::request(transaction, (tenant, id, delivery), &request, || {
+            session.item_results(&content, &request)
+        })
+        .await?;
+    }
+    events::insert(
+        transaction,
+        tenant,
+        NewEvent {
+            kind: EventType::AttemptStarted,
+            actor: credential.actor(),
+            resource: Resource::Attempt(id),
+            state: serde_json::json!({ "delivery": delivery, "state": AttemptState::InProgress }),
+            preview,
+        },
+    )
+    .await?;
+    Ok(())
+}
+
+/// The test parts of `content` that `schedule`, the schedule of the
+/// delivery `delivery`, closed by `now`, when an attempt starts.
+///
+/// # Errors
+///
+/// Refuses a start after the last test part closed (`delivery_closed`).
+fn closed_before_start(
+    delivery: DeliveryId,
+    schedule: &[schedules::ScheduledPart],
+    content: &TestContent,
+    now: OffsetDateTime,
+) -> Result<Vec<NamedTestPart>, ApiError> {
+    if schedules::last_close(schedule).is_some_and(|close| close <= now) {
+        return Err(ApiError::new(
+            Code::DeliveryClosed,
+            format!(
+                "the last test part of the delivery {delivery} has closed, so it starts no new attempt"
+            ),
+        ));
+    }
+    Ok(schedule
+        .iter()
+        .filter(|scheduled| scheduled.closes_at <= now)
+        .map(|scheduled| NamedTestPart::of(content, &scheduled.test_part))
+        .collect())
+}
+
+/// The items of the new `session` of `content`, in the order presented,
+/// each with its instance and the item version `pinned` gives its
+/// reference.
+fn planned_items(
+    session: &TestSession,
+    content: &TestContent,
+    pinned: &BTreeMap<Identifier, PinnedItem>,
+) -> Result<Vec<PlannedItem>, ApiError> {
+    // The plan lists the items in the order the session presents them, so
+    // each one's index is the position of its instance there.
+    session
+        .presented_items(content)
+        .enumerate()
+        .map(|(index, (key, _))| {
+            let pinned = pinned.get(&key.reference).ok_or_else(|| {
+                ApiError::unusable_stored(
+                    "content",
+                    "a test version pins no item for one of its references",
+                )
+            })?;
+            let instance = session.save_instance(index).ok_or_else(|| {
+                ApiError::internal(
+                    "a new test session holds no instance of a planned item",
+                    [("item", json!(key.to_string()))],
+                )
+            })?;
+            Ok(PlannedItem {
+                index,
+                delivered: DeliveredItem {
+                    key: key.clone(),
+                    item: pinned.item,
+                    version: pinned.version,
+                },
+                instance,
+            })
+        })
+        .collect()
+}
+
+/// A new test session of `content` as of `now`, whose context `request`
+/// gives with the test's QTI identifier, the values of its context
+/// variables read as [`context_values`] reads them from the items of
+/// `references`, with the additional testing time, the exposure, and the
+/// schedule of test parts of `(additional_time, exposure, part_schedule)`.
+fn new_session<'a>(
+    content: &TestContent,
+    references: impl Iterator<Item = &'a Identifier>,
+    request: &StartAttempt,
+    (additional_time, exposure, part_schedule): (
+        Option<AdditionalTime>,
+        Option<Exposure>,
+        BTreeMap<Identifier, PartWindow>,
+    ),
+    now: OffsetDateTime,
+) -> Result<TestSession, ApiError> {
+    let variables = match &request.context_values {
+        Some(values) => context_values(content, references, values)?,
+        None => BTreeMap::new(),
+    };
+    let unit_additional_time = match &request.additional_seconds {
+        Some(seconds) => accommodations::unit_additional_time(content, seconds)?,
+        None => BTreeMap::new(),
+    };
+    let setup = TestSetup {
+        seed: u64::from_be_bytes(secret::random_bytes()),
+        context: Context {
+            test_identifier: Some(content.test().identifier.to_string()),
+            candidate_identifier: Some(request.candidate.clone()),
+            environment_identifier: request.environment_identifier.clone(),
+            variables,
+        },
+        additional_time,
+        unit_additional_time,
+        exposure,
+        part_schedule,
+    };
+    TestSession::with_setup(content, timestamp(now), setup).map_err(|rejection| match &rejection {
+        TestInputError::ContextVariable(variable) => {
+            ApiError::invalid_request(vec![Invalid::field(
+                provatia_api::json_pointer(&["context_values", variable.as_str()]),
+                rejection.to_string(),
+            )])
+        }
+        _ => ApiError::internal(
+            "a test session cannot be created",
+            [("reason", json!(log::chain(&rejection)))],
+        ),
+    })
+}
+
+/// The context values `values` of a start, decoded against the declaration
+/// of each variable by the test of `content` or the first of the items of
+/// `references` that declares it; the runtime checks each against every
+/// other declaration.
+///
+/// # Errors
+///
+/// Refuses a value of `QTI_CONTEXT`, of a variable none of them declares,
+/// and one that is not the binding of a value of its declaration
+/// (`invalid_request`).
+fn context_values<'a>(
+    content: &TestContent,
+    references: impl Iterator<Item = &'a Identifier>,
+    values: &Map<String, Value>,
+) -> Result<BTreeMap<Identifier, VariableValue>, ApiError> {
+    let items = references
+        .filter_map(|reference| content.item(reference))
+        .flat_map(|item| &item.item().context_declarations);
+    let mut declarations: BTreeMap<&str, &ContextDeclaration> = BTreeMap::new();
+    for declaration in content.test().context_declarations.iter().chain(items) {
+        declarations
+            .entry(declaration.identifier.as_str())
+            .or_insert(declaration);
+    }
+    let mut decoded = BTreeMap::new();
+    let mut errors = Vec::new();
+    for (variable, value) in values {
+        let field = provatia_api::json_pointer(&["context_values", variable]);
+        let declaration = match declarations.get(variable.as_str()) {
+            _ if variable == QTI_CONTEXT => {
+                errors.push(Invalid::field(
+                    field,
+                    "is set by the kernel, from the test, the candidate, and environment_identifier",
+                ));
+                continue;
+            }
+            Some(declaration) => declaration,
+            None => {
+                errors.push(Invalid::field(
+                    field,
+                    "neither the test nor an item of it declares this context variable",
+                ));
+                continue;
+            }
+        };
+        match from_json(value, declaration.cardinality, declaration.base_type) {
+            Ok(value) => {
+                decoded.insert(declaration.identifier.clone(), value);
+            }
+            Err(error) => errors.push(Invalid::field(field, error.to_string())),
+        }
+    }
+    if errors.is_empty() {
+        Ok(decoded)
+    } else {
+        Err(ApiError::invalid_request(errors))
+    }
+}

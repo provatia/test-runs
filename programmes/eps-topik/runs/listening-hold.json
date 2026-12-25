@@ -1,0 +1,142 @@
+{
+  "title": "A question of Listening cannot be left while its recording plays twice, closes 27 seconds after it opened, and none left opens again",
+  "session": {
+    "at": "2026-06-04T09:30:00+07:00",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-06-04T09:30:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-06-04T09:30:10+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "listening",
+            "item": "LISTENING-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-06-04T09:30:15+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-06-04T09:30:16+07:00",
+      "input": {
+        "type": "play",
+        "interaction": "PLAYS"
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "LISTENING-01": {
+              "variables": {
+                "PLAYS": {
+                  "base": {
+                    "integer": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-06-04T09:30:26+07:00",
+      "input": {
+        "type": "play",
+        "interaction": "PLAYS"
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "LISTENING-01": {
+              "variables": {
+                "PLAYS": {
+                  "base": {
+                    "integer": 2
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-06-04T09:30:28+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "position": {
+            "item": "LISTENING-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-06-04T09:30:37+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "item": "LISTENING-02"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-06-04T09:30:42+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-06-04T09:30:47+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "LISTENING-01"
+        }
+      },
+      "expect": {
+        "rejected": true
+      }
+    },
+    {
+      "at": "2026-06-04T09:31:17+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      },
+      "expect": {
+        "rejected": true
+      }
+    }
+  ]
+}

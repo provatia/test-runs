@@ -1,0 +1,103 @@
+# platform/staff-interface/accessibility Specification
+
+## Purpose
+
+Defines how every screen of the staff interface is shown and operated: with a keyboard, a screen reader, and on a narrow screen, and in which language, time zone, and form of a number.
+
+## Requirements
+
+### Requirement: Conformance to WCAG 2.2 level AA
+Every screen of the staff interface SHALL conform to WCAG 2.2 level AA.
+
+#### Scenario: Automated check of every screen
+- **WHEN** the accessibility check runs on each screen of the staff interface, in the light, dark, and high-contrast variants of the default theme
+- **THEN** it reports no violation of a WCAG 2.2 level A or AA rule
+
+### Requirement: Keyboard and screen reader operation
+Every operation of the staff interface SHALL be performable with a keyboard alone, and every control, state, and change of state SHALL be announced by a screen reader. What opens or is answered late SHALL leave the focus with a staff member who has moved it meanwhile. What stays in place as the page scrolls SHALL cover no control that has the focus.
+
+#### Scenario: Minutes typed as the choices open
+- **WHEN** an invigilator opens the choice of more time and is at the field of other minutes, by the keyboard, before the browser has told the interface that the choice is open
+- **THEN** the focus stays at the field, and the key that gives these minutes gives no others
+
+#### Scenario: Focus on a phone
+- **WHEN** a staff member moves with the Tab key through a list longer than the screen, on one so narrow that the areas are a bar at its end
+- **THEN** each control that takes the focus stands above the bar
+
+#### Scenario: Admission by keyboard
+- **WHEN** an invigilator using only a keyboard and a screen reader opens the invigilation screen while one entry waits
+- **THEN** the screen reader announces the waiting candidate's name and reference, and the invigilator admits the entry without a pointer
+
+### Requirement: Minimum width
+Every screen of the staff interface SHALL need no horizontal scrolling of the page in a viewport 320 CSS pixels wide, also with its text enlarged to 200%; on one narrower than 640, a table of data SHALL show the values of each row under one another, each beside its column's name. On a wider one a table that is wider still SHALL scroll within its own region, and SHALL break no short value over two lines.
+
+#### Scenario: Results on a phone
+- **WHEN** an administrator opens the results of an examination in a viewport 320 CSS pixels wide
+- **THEN** each candidate stands with their score in view, and neither the page nor a part of it scrolls horizontally
+
+#### Scenario: Text enlarged on a phone
+- **WHEN** staff open any screen in a viewport 320 CSS pixels wide with the text of their browser at 200%
+- **THEN** the page does not scroll horizontally, and a date and time shows every digit of its parts
+
+#### Scenario: Table on a phone
+- **WHEN** an invigilator opens the report of an examination in a viewport 320 CSS pixels wide
+- **THEN** each candidate's number, name, room, state, start, and end stand under one another, each beside what it is, and nothing lies out of view
+
+#### Scenario: Long name on a phone
+- **WHEN** a staff member opens the record of "Citra Kusumawardhani Suryaningrat Hadiwinoto" in Indonesian in a viewport 320 CSS pixels wide
+- **THEN** no word of the name breaks, and what can be done stands under it
+
+### Requirement: Controls apart
+No control of the staff interface SHALL lie over a part of another, in a viewport 320 CSS pixels wide as on a wider one. What has no room beside the others SHALL stand on a line of its own.
+
+#### Scenario: Three things to do with a candidate on a phone
+- **WHEN** staff open the candidates of a draft examination in a viewport 320 CSS pixels wide
+- **THEN** the room, what items read, and the withdrawal of each are buttons of which none covers another
+
+### Requirement: Localisation
+The staff interface SHALL take every interface string from a locale, SHALL provide English and Indonesian locales, and SHALL use the locale the staff member chose, which it keeps with the staff member, and otherwise the first language of the browser for which a locale exists, and otherwise English.
+
+#### Scenario: Staff member's choice
+- **WHEN** a staff member whose browser prefers English chooses Indonesian and signs in a week later on another computer
+- **THEN** every interface string is shown in Indonesian
+
+#### Scenario: Browser language without a locale
+- **WHEN** a staff member who has made no choice signs in with a browser that prefers Japanese
+- **THEN** every interface string is shown in English
+
+### Requirement: Times in the browser's time zone
+The staff interface SHALL show every time, and take every time a staff member enters, in the time zone of the browser, SHALL name that time zone on each screen of a staff session, and SHALL send times to the API in UTC.
+
+#### Scenario: Opening time entered in Jakarta
+- **WHEN** an invigilator whose browser's time zone is `Asia/Jakarta` enters 2027-01-11 15:00 as an examination's `opens_at`
+- **THEN** the request carries `2027-01-11T08:00:00Z`, and the page names the time zone `Asia/Jakarta`
+
+### Requirement: Numbers that may be thousands
+The interface SHALL read a point and a comma in a number as the mark before its decimals. It SHALL say what a right answer counts as where that may have been meant as thousands, and SHALL NOT take points, a mark, or a score with more than 2 decimals, but for a value of a CAT engine whose range holds no thousand.
+
+#### Scenario: Right answer that may be thousands
+- **WHEN** an author enters `1.500` as the right number of a question
+- **THEN** the interface says that it counts as 1.5, and how 1500 is written
+
+#### Scenario: Mean of a thousand
+- **WHEN** a staff member enters `1.000` as the mean of a cohort score and saves it
+- **THEN** the cohort scores stay as they were, and the field says how a thousand is written
+
+#### Scenario: Mark of a thousand
+- **WHEN** a marker enters `1.000` as the mark of an essay of 1000 points and records it
+- **THEN** no mark is recorded, and the field says how a thousand is written
+
+#### Scenario: Ability with 3 decimals
+- **WHEN** a staff member gives an ability from -4 to 4, which a CAT engine left out, the value `-1,234`
+- **THEN** the result has the ability -1.234
+
+### Requirement: Design tokens and gallery
+Every control of the staff interface SHALL take its colours, fonts, spacing, sizes, radii, and durations from the design tokens and themes of `specs/player/design-system`, and SHALL appear in the component gallery with its documentation and each of its states. Every screen SHALL be compared with a picture of each state in which it looks otherwise, on a wide and a narrow screen.
+
+#### Scenario: Variant changed
+- **WHEN** the dark variant of the default theme is applied to the staff interface
+- **THEN** every control takes the dark variant's colours, and the gallery shows each control in the light, dark, and high-contrast variants
+
+#### Scenario: Screen changed
+- **WHEN** a change moves, cuts, or leaves out something of a screen in a state it can be in, such as empty, refused, or shown to an invigilator, 1,280 or 320 CSS pixels wide
+- **THEN** the test of that screen fails, and shows the picture before and after

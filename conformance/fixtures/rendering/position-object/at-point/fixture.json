@@ -1,0 +1,36 @@
+{
+  "title": "Placing the object of a position object interaction at 200 150 of its stage records the point 200 150",
+  "features": ["Q-17"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.4 QTI 3.0 Interactions, Q-17 Position Object Interaction"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.4.3.6 Position Object Interaction",
+      "quote": "The point records the coordinates, with respect to the stage, of the centre point of the image being positioned."
+    }
+  ],
+  "interpretations": ["INT-061"],
+  "scenarios": ["player/rendering#Position object"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "actions": [
+    {
+      "type": "point",
+      "interaction": "RESPONSE",
+      "point": [200, 150]
+    }
+  ],
+  "expect": {
+    "responses": {
+      "RESPONSE": {
+        "base": {
+          "point": [200, 150]
+        }
+      }
+    }
+  }
+}

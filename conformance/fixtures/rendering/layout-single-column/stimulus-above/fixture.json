@@ -1,0 +1,30 @@
+{
+  "title": "With a single-column layout, an item shown beside its shared stimulus in a viewport 1280 CSS pixels wide shows the stimulus above the interaction",
+  "features": ["A-26", "I-4", "Q-2"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.5 QTI 3.0 Accessibility, A-26 layout-single-column",
+      "quote": "The delivery system has the capability of presenting content in a single column of text (when possible) for candidates who have the layout-single-column support in their PNP."
+    },
+    {
+      "document": "AccessForAll PNP 3.0 information model",
+      "section": "4.1.37 \"layout-single-column\" Attribute Description",
+      "quote": "The term 'layout-single-column' indicates that the user requests that the content be displayed in a single column of text when possible."
+    }
+  ],
+  "scenarios": ["player/accessibility#Two-column item in one column"],
+  "subject": {
+    "item": "item.xml",
+    "pnp": "pnp.xml"
+  },
+  "viewportWidth": 1280,
+  "expect": {
+    "shown": [
+      {
+        "text": "Mars takes 687 Earth days to orbit the Sun.",
+        "above": "How many Earth days does Mars take to orbit the Sun?"
+      }
+    ]
+  }
+}

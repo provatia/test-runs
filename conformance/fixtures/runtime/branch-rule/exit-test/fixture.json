@@ -1,0 +1,46 @@
+{
+  "title": "A true branch rule targeting EXIT_TEST ends the test session",
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.8.3 Pre-conditions and Branching",
+      "quote": "Pre-conditions and branch rules are only applicable to parts of the test that are navigated in linear mode. In nonlinear mode they are ignored. The overarching test parts are effectively navigated in nonlinear mode and so can therefore have associated pre-conditions and branch rules."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.23.1 \"target\" Characteristic Description",
+      "quote": "EXIT_SECTION jumps over all the remaining children of the current section to the item (or section) immediately following it; EXIT_TESTPART finishes the current test-part immediately and EXIT_TEST finishes the entire assessment-test immediately."
+    }
+  ],
+  "scenarios": ["qti/test-processing#Exit from the test"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "position": null,
+          "items": {
+            "I1": {
+              "state": "closed"
+            },
+            "I2": {
+              "state": "closed"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

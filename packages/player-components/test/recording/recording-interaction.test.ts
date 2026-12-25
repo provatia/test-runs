@@ -1,0 +1,466 @@
+/**
+ * The recording interaction where the browser grants the microphone, as a
+ * candidate allows it when the browser asks.
+ */
+import { nextEvent } from "@provatia/browser-testing/events";
+import { beforeAll, expect, onTestFinished, test, vi } from "vitest";
+import { commands } from "vitest/browser";
+
+import { ResponseChangedEvent, ResponseDelayedEvent } from "../../src/index.ts";
+import { ENGLISH_RECORDING } from "../../src/locales/recording-english.ts";
+import { accessibleNodes } from "../accessibility-tree.ts";
+import { bodyRoot } from "../placed-item.ts";
+import {
+  placePortableItem,
+  portableInteraction,
+  itemMarkup as portableItemMarkup,
+} from "../portable-custom/placed-interaction.ts";
+import {
+  PHASE_MILLISECONDS,
+  placeRecording,
+  said,
+  timer,
+  waitToSay,
+} from "./placed-recording.ts";
+
+beforeAll(async () => {
+  await commands.standIn();
+});
+
+/**
+ * player/rendering#Preparation and response
+ * player/rendering#Recording followed by a screen reader
+ */
+test("granted the microphone, the interaction counts down the preparation, records for the response time, and reports the recording as an audio file, saying each phase as it starts with no action of the candidate", async () => {
+  const { component, reported } = await placeRecording({
+    preparation: 1,
+    response: 2,
+  });
+  const heard = await waitToSay(
+    component,
+    "Recording. Speak now, for up to 2 seconds.",
+  );
+  expect(timer(component)).toMatch(/^Recording left 0:0[12]$/);
+  await waitToSay(component, "Your answer is recorded.", heard);
+  expect(heard).toEqual([
+    "Your answer is recorded with the microphone. Allow it when the browser asks; recording starts after the preparation time.",
+    "Prepare your answer. Recording starts in 1 second.",
+    "Recording. Speak now, for up to 2 seconds.",
+    "Your answer is recorded.",
+  ]);
+  await expect.poll(() => reported.length).toBe(2);
+  expect(reported.map(({ state }) => state)).toEqual(["recording", "recorded"]);
+  const file = (
+    reported[1]?.value as { base: { file: { mime: string; data: string } } }
+  ).base.file;
+  expect(file.mime).toMatch(/^audio\//);
+  expect(atob(file.data).length).toBeGreaterThan(1000);
+});
+
+/** player/rendering#Asset URLs renewed while the candidate records */
+test("an item given again with renewed asset URLs lets the recording go on", async () => {
+  const { component, item } = await placeRecording({
+    preparation: 1,
+    response: 40,
+  });
+  const beside = (grant: string) =>
+    item.markup?.replace(
+      /<img[^>]*>|(?=<qti-portable-custom-interaction)/,
+      `<img src="/v1/assets/${grant}/root/town.png" alt="A town"/>`,
+    );
+  item.markup = beside("grant-1");
+  await item.updateComplete;
+  const recording =
+    bodyRoot(item).querySelector("provatia-recording-interaction") ?? component;
+  await waitToSay(recording, "Recording. Speak now, for up to 40 seconds.");
+  item.markup = beside("grant-2");
+  await item.updateComplete;
+  expect(bodyRoot(item).querySelector("provatia-recording-interaction")).toBe(
+    recording,
+  );
+  expect(said(recording)).toBe("Recording. Speak now, for up to 40 seconds.");
+  item.remove();
+});
+
+/** player/rendering#Additional testing time */
+test("a time multiplier of 1.5 stretches the preparation of 20 seconds to 30, and the recording of 40 to 60", async () => {
+  const pnp =
+    "<additional-testing-time><time-multiplier>1.5</time-multiplier></additional-testing-time>";
+  const { component, item } = await placeRecording({
+    preparation: 20,
+    response: 40,
+    pnp,
+  });
+  await waitToSay(
+    component,
+    "Prepare your answer. Recording starts in 30 seconds.",
+  );
+  expect(timer(component)).toMatch(/^Preparation left 0:(30|29)$/);
+  item.remove();
+  const recorded = await placeRecording({ preparation: 1, response: 40, pnp });
+  await waitToSay(
+    recorded.component,
+    "Recording. Speak now, for up to 60 seconds.",
+  );
+  recorded.item.remove();
+});
+
+test("a time multiplier of additional testing time the document prohibits leaves the counts as stated", async () => {
+  const { component, item } = await placeRecording({
+    preparation: 20,
+    response: 40,
+    pnp: "<additional-testing-time><time-multiplier>1.5</time-multiplier></additional-testing-time><prohibit-set><additional-testing-time/></prohibit-set>",
+  });
+  await waitToSay(
+    component,
+    "Prepare your answer. Recording starts in 20 seconds.",
+  );
+  item.remove();
+});
+
+/** player/rendering#Additional minutes */
+test("additional minutes leave the counts as stated", async () => {
+  const { component, item } = await placeRecording({
+    preparation: 20,
+    response: 40,
+    pnp: "<additional-testing-time><fixed-minutes>15</fixed-minutes></additional-testing-time>",
+  });
+  await waitToSay(
+    component,
+    "Prepare your answer. Recording starts in 20 seconds.",
+  );
+  item.remove();
+});
+
+/**
+ * The item renderer completes the interaction before it shows another item,
+ * whether the candidate moves or the kernel moves them as a time limit
+ * ends; the kernel keeps the response that then arrives where the timed
+ * unit allows late submission (`specs/kernel/candidate-session` "Responses
+ * after a time limit").
+ *
+ * player/rendering#Item left while recording
+ * player/rendering#Time limit while recording
+ */
+test("left while it records, the interaction stops and reports what it recorded", async () => {
+  const { item, component, reported } = await placeRecording({
+    preparation: 0,
+    response: 45,
+  });
+  await waitToSay(component, "Recording. Speak now, for up to 45 seconds.");
+  const completed = nextEvent<ResponseChangedEvent>(
+    item,
+    ResponseChangedEvent.type,
+  );
+  // As the item renderer does before it shows the next item.
+  await component.complete();
+  const { value, state } = await completed;
+  expect(state).toBe("recorded");
+  expect(
+    (value as { base: { file: { mime: string } } }).base.file.mime,
+  ).toMatch(/^audio\//);
+  expect(reported.map(({ state }) => state)).toEqual(["recording", "recorded"]);
+  expect(said(component)).toBe("Your answer is recorded.");
+});
+
+test("asked again to end a recording that is ending, the item waits until it is reported", async () => {
+  const { item, component, reported } = await placeRecording({
+    preparation: 0,
+    response: 45,
+  });
+  await waitToSay(component, "Recording. Speak now, for up to 45 seconds.");
+  void item.endRecording();
+  await item.endRecording();
+  expect(reported.map(({ state }) => state)).toEqual(["recording", "recorded"]);
+});
+
+test("a recorder that never says it has stopped does not keep the item waiting, which reports what the recorder has handed over", async () => {
+  const { item, component, reported } = await placeRecording({
+    preparation: 0,
+    response: 45,
+  });
+  await waitToSay(component, "Recording. Speak now, for up to 45 seconds.");
+  // Until the recorder has handed over a part.
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  const stop = vi
+    .spyOn(MediaRecorder.prototype, "stop")
+    .mockImplementation(() => undefined);
+  onTestFinished(() => stop.mockRestore());
+  await item.endRecording();
+  expect(reported.map(({ state }) => state)).toEqual(["recording", "recorded"]);
+  const { data } = (reported[1]?.value as { base: { file: { data: string } } })
+    .base.file;
+  expect(data).not.toBe("");
+});
+
+/** player/rendering#Microphone lost while recording */
+test("a microphone lost while it records ends the recording, which reports what it recorded", async () => {
+  const start = vi.spyOn(MediaRecorder.prototype, "start");
+  onTestFinished(() => start.mockRestore());
+  const { item, component, reported } = await placeRecording({
+    preparation: 0,
+    response: 45,
+  });
+  await waitToSay(component, "Recording. Speak now, for up to 45 seconds.");
+  // A track whose microphone is unplugged ends, as one that is stopped does.
+  const [recorder] = start.mock.contexts as MediaRecorder[];
+  for (const track of recorder?.stream.getTracks() ?? []) {
+    track.stop();
+  }
+  await waitToSay(component, "Your answer is recorded.");
+  await item.readResponses();
+  expect(reported.map(({ state }) => state)).toEqual(["recording", "recorded"]);
+  expect(
+    (reported[1]?.value as { base: { file: { mime: string } } }).base.file.mime,
+  ).toMatch(/^audio\//);
+});
+
+/** player/rendering#Microphone lost during the preparation */
+test("a microphone lost during the preparation stops the countdown, and the interaction says that none is found, with a control that asks again", async () => {
+  const { item, component, reported } = await placeRecording({
+    preparation: 20,
+    response: 40,
+  });
+  const preparing = "Prepare your answer. Recording starts in 20 seconds.";
+  await waitToSay(component, preparing);
+  const page = component.shadowRoot?.querySelector("iframe")?.contentWindow as
+    (Window & typeof globalThis) | null | undefined;
+  if (!page) {
+    throw new Error("the interaction shows no frame");
+  }
+  // Suspended and resumed, it asks for the microphone again.
+  const asked = vi.spyOn(page.navigator.mediaDevices, "getUserMedia");
+  item.readOnly = true;
+  await item.updateComplete;
+  item.readOnly = false;
+  await item.updateComplete;
+  await waitToSay(component, preparing);
+  const stream = await (asked.mock.results[0]?.value as
+    Promise<MediaStream> | undefined);
+  for (const track of stream?.getTracks() ?? []) {
+    track.stop();
+    track.dispatchEvent(new page.Event("ended"));
+  }
+  await waitToSay(component, ENGLISH_RECORDING.missing);
+  expect(timer(component)).toBeUndefined();
+  const askAgain = component.shadowRoot?.querySelector("button");
+  askAgain?.click();
+  await waitToSay(component, preparing);
+  expect(reported).toEqual([]);
+  item.remove();
+});
+
+test("the interaction is a group named by its prompt", async () => {
+  const { item } = await placeRecording({ preparation: 20 });
+  expect(await accessibleNodes()).toContainEqual(
+    expect.objectContaining({ role: "group", name: "Describe your town." }),
+  );
+  item.remove();
+});
+
+/** player/rendering#Item left during the preparation */
+test("left during the preparation, the interaction reports nothing, and shown again it counts the whole preparation down again", async () => {
+  const first = await placeRecording({ preparation: 20, response: 40 });
+  await waitToSay(
+    first.component,
+    "Prepare your answer. Recording starts in 20 seconds.",
+  );
+  await first.component.complete();
+  first.item.remove();
+  expect(first.reported).toEqual([]);
+  const again = await placeRecording({ preparation: 20, response: 40 });
+  await waitToSay(
+    again.component,
+    "Prepare your answer. Recording starts in 20 seconds.",
+  );
+  expect(timer(again.component)).toMatch(/^Preparation left 0:(20|19)$/);
+  again.item.remove();
+});
+
+/** player/rendering#Attempt suspended during the preparation */
+test("suspended during the preparation, the interaction reports nothing, and resumed it counts the whole preparation down again", async () => {
+  const { item, component, reported } = await placeRecording({
+    preparation: 20,
+    response: 40,
+  });
+  await waitToSay(
+    component,
+    "Prepare your answer. Recording starts in 20 seconds.",
+  );
+  item.readOnly = true;
+  await item.updateComplete;
+  await component.updateComplete;
+  expect(timer(component)).toBeUndefined();
+  item.readOnly = false;
+  await item.updateComplete;
+  await waitToSay(
+    component,
+    "Prepare your answer. Recording starts in 20 seconds.",
+  );
+  expect(timer(component)).toMatch(/^Preparation left 0:(20|19)$/);
+  expect(reported).toEqual([]);
+  item.remove();
+});
+
+test("taken out of the page for a break just as the attempt resumes, the interaction counts the preparation down once it is back", async () => {
+  const { item, component } = await placeRecording({
+    preparation: 20,
+    response: 40,
+  });
+  const preparing = "Prepare your answer. Recording starts in 20 seconds.";
+  await waitToSay(component, preparing);
+  item.readOnly = true;
+  await waitToSay(component, "No answer was recorded.");
+  item.readOnly = false;
+  // Until it is drawn again, and before it asks for the microphone.
+  while (component.readOnly || component.isUpdatePending) {
+    await Promise.resolve();
+  }
+  item.remove();
+  await item.updateComplete;
+  document.body.append(item);
+  await waitToSay(component, preparing);
+});
+
+/** player/rendering#Attempt suspended while recording */
+test("suspended while it records, the interaction reports what it recorded, and records no more once the attempt resumes", async () => {
+  const { item, component, reported } = await placeRecording({
+    preparation: 0,
+    response: 40,
+  });
+  let isTold = false;
+  item.addEventListener(ResponseDelayedEvent.type, () => {
+    isTold = true;
+  });
+  await waitToSay(component, "Recording. Speak now, for up to 40 seconds.");
+  item.readOnly = true;
+  await item.updateComplete;
+  await component.complete();
+  expect(isTold).toBe(true);
+  item.readOnly = false;
+  await item.updateComplete;
+  expect(reported.map(({ state }) => state)).toEqual(["recording", "recorded"]);
+  expect(
+    (reported[1]?.value as { base: { file: { mime: string } } }).base.file.mime,
+  ).toMatch(/^audio\//);
+  expect(said(component)).toBe("Your answer is recorded.");
+  item.remove();
+});
+
+/** player/rendering#Break while the microphone is asked for */
+test("taken from the page by a break while the browser asks for the microphone, the interaction asks again once it is back", async () => {
+  const frame = vi
+    .spyOn(HTMLIFrameElement.prototype, "contentWindow", "get")
+    .mockReturnValue({
+      navigator: {
+        // As one that waits for the candidate, whose frame then leaves.
+        mediaDevices: { getUserMedia: () => new Promise(() => undefined) },
+      },
+    } as unknown as Window);
+  onTestFinished(() => frame.mockRestore());
+  const { item, component } = await placeRecording({
+    preparation: 20,
+    response: 40,
+  });
+  await expect.poll(() => frame.mock.calls.length).toBeGreaterThan(0);
+  item.remove();
+  frame.mockRestore();
+  document.body.append(item);
+  await waitToSay(
+    component,
+    "Prepare your answer. Recording starts in 20 seconds.",
+  );
+  item.remove();
+});
+
+/** player/rendering#Break during the preparation */
+test("taken from the page by a break during the preparation, the interaction counts the whole preparation down again once it is back", async () => {
+  const { item, component, reported } = await placeRecording({
+    preparation: 20,
+    response: 40,
+  });
+  await waitToSay(
+    component,
+    "Prepare your answer. Recording starts in 20 seconds.",
+  );
+  await expect
+    .poll(() => timer(component), { timeout: PHASE_MILLISECONDS })
+    .toMatch(/^Preparation left 0:1[0-8]$/);
+  expect(item.isRecording).toBe(false);
+  item.remove();
+  document.body.append(item);
+  await expect
+    .poll(() => timer(component))
+    .toMatch(/^Preparation left 0:(20|19)$/);
+  expect(reported).toEqual([]);
+  item.remove();
+});
+
+test("asked to end the recording, the item reports what was recorded before it resolves", async () => {
+  const { item, component, reported } = await placeRecording({
+    preparation: 0,
+    response: 40,
+  });
+  await waitToSay(component, "Recording. Speak now, for up to 40 seconds.");
+  await expect.poll(() => item.isRecording).toBe(true);
+  await item.endRecording();
+  expect(item.isRecording).toBe(false);
+  expect(reported.at(-1)?.state).toBe("recorded");
+  expect(said(component)).toBe("Your answer is recorded.");
+  item.remove();
+});
+
+/** player/rendering#Page reloaded while recording */
+test("shown again with the state of a recording that was not saved, the interaction says the recording was lost and starts again with the preparation", async () => {
+  const { component, item } = await placeRecording({
+    preparation: 20,
+    response: 40,
+    states: { RESPONSE: "recording" },
+  });
+  await waitToSay(
+    component,
+    "Prepare your answer. Recording starts in 20 seconds.",
+  );
+  expect(
+    component.shadowRoot?.querySelector(".notice")?.textContent.trim(),
+  ).toBe("Your earlier recording was not saved, so you record again.");
+  item.remove();
+});
+
+/**
+ * player/rendering#Interaction of the content asking for the microphone
+ * player/portable-custom-interactions#Microphone asked for in the sandbox
+ * platform/candidate-interface#Microphone limited by the pages
+ */
+test("a portable custom interaction of the content that asks for a microphone the candidate allowed is refused", async () => {
+  const item = placePortableItem(
+    portableItemMarkup("forbidden"),
+    portableInteraction("forbidden", { properties: { microphone: "asked" } }),
+  );
+  const { state } = await nextEvent<ResponseChangedEvent>(
+    item,
+    ResponseChangedEvent.type,
+  );
+  const outcomes = JSON.parse(state ?? "{}") as Record<
+    string,
+    { outcome: string }
+  >;
+  expect(outcomes["microphone"]?.outcome).toBe("failed");
+});
+
+/** player/rendering#Module the content names for the recording interaction */
+test("the recording interaction loads nothing of the module the content names for it, and its frame holds no content and runs no script", async () => {
+  const before = (await commands.recordedRequests()).length;
+  const { item, component } = await placeRecording({ isModuleNamed: true });
+  const frame = component.shadowRoot?.querySelector("iframe");
+  expect(frame?.getAttribute("sandbox")).toBe("allow-same-origin");
+  expect(frame?.getAttribute("allow")).toBe("microphone");
+  expect(frame?.hasAttribute("src")).toBe(false);
+  expect(frame?.getAttribute("srcdoc")).toBe("");
+  expect(frame?.contentDocument?.scripts.length).toBe(0);
+  expect(
+    bodyRoot(item).querySelector("provatia-portable-custom-interaction"),
+  ).toBeNull();
+  expect((await commands.recordedRequests()).slice(before)).toEqual([]);
+  item.remove();
+});

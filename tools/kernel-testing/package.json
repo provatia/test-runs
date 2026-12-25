@@ -1,0 +1,30 @@
+{
+  "name": "@provatia/kernel-testing",
+  "version": "0.0.0",
+  "description": "What the tests that need a kernel share. Not released.",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./candidate-files": "./src/candidate-files.ts",
+    "./cat-engine": "./src/cat-engine.ts",
+    "./commands": "./src/commands.ts",
+    "./environment": "./src/environment.ts",
+    "./event-log": "./src/event-log.ts",
+    "./management": {
+      "browser": "./src/management-in-browser.ts",
+      "default": "./src/management.ts"
+    },
+    "./package-archive": "./src/package-archive.ts",
+    "./planets-package": "./src/planets-package.ts",
+    "./pnp-document": "./src/pnp-document.ts",
+    "./requests": "./src/requests.ts",
+    "./responses": "./src/responses.ts",
+    "./setup": "./src/setup.ts",
+    "./test-packages": "./src/test-packages.ts",
+    "./waits": "./src/waits.ts"
+  },
+  "scripts": {
+    "check-types": "tsc",
+    "test": "vitest run"
+  }
+}

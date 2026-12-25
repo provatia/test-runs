@@ -1,0 +1,27 @@
+{
+  // Type-checks the sources, the gallery, the tests, and the configurations
+  // of Vite, Storybook, Vitest, and Playwright; Vite builds the sources.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["es2024", "dom", "dom.iterable"],
+    "types": ["node", "vite/client"],
+    "jsx": "react-jsx",
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    // The types of what the bundler takes for a browser, which MathLive gives
+    // apart from those for Node.js.
+    "customConditions": ["browser", "production"],
+    // Storybook's declarations do not hold under exactOptionalPropertyTypes.
+    "skipLibCheck": true
+  },
+  "include": [
+    "src",
+    "gallery",
+    "test",
+    ".storybook/*.ts",
+    ".storybook/*.tsx",
+    "vite.config.ts",
+    "vitest.config.ts",
+    "playwright.config.ts"
+  ]
+}

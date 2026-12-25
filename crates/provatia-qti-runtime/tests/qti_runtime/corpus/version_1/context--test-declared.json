@@ -1,0 +1,300 @@
+{
+  "fixture": "context/test-declared",
+  "states": [
+    {
+      "saved": {
+        "items": {
+          "0": {
+            "instance": {
+              "state": {
+                "sections": [
+                  "S1"
+                ],
+                "seed": 13757245211066428519
+              },
+              "version": 1
+            },
+            "reference": "I1",
+            "session": {
+              "state": {
+                "choiceOrders": {
+                  "RESPONSE": [
+                    "Venus",
+                    "Mars"
+                  ]
+                },
+                "completionStatus": "unknown",
+                "durationMilliseconds": 0,
+                "interactingSince": 1767603605000,
+                "maxAttempts": 1,
+                "numAttempts": 1,
+                "outcomes": {
+                  "ENVIRONMENT": "null",
+                  "SCORE": {
+                    "single": {
+                      "float": 0.0
+                    }
+                  }
+                },
+                "qtiContext": {
+                  "record": [
+                    [
+                      "testIdentifier",
+                      {
+                        "string": "context-test-declared"
+                      }
+                    ],
+                    [
+                      "candidateIdentifier",
+                      {
+                        "string": "candidate-0417"
+                      }
+                    ],
+                    [
+                      "environmentIdentifier",
+                      {
+                        "string": "lab-3"
+                      }
+                    ]
+                  ]
+                },
+                "randomState": 13757245211066428519,
+                "responses": {
+                  "RESPONSE": "null"
+                },
+                "seed": 13757245211066428519,
+                "state": "interacting",
+                "validateResponses": false
+              },
+              "version": 1
+            }
+          }
+        },
+        "test": {
+          "state": {
+            "clock": 1767603605000,
+            "context": {
+              "qtiContext": {
+                "record": [
+                  [
+                    "testIdentifier",
+                    {
+                      "string": "context-test-declared"
+                    }
+                  ],
+                  [
+                    "candidateIdentifier",
+                    {
+                      "string": "candidate-0417"
+                    }
+                  ],
+                  [
+                    "environmentIdentifier",
+                    {
+                      "string": "lab-3"
+                    }
+                  ]
+                ]
+              },
+              "values": {
+                "REGION": {
+                  "single": {
+                    "string": "EU"
+                  }
+                }
+              }
+            },
+            "durationMilliseconds": {
+              "P1": 5000,
+              "S1": 5000
+            },
+            "given": [
+              [
+                0,
+                1
+              ]
+            ],
+            "outcomes": {
+              "CANDIDATE": "null",
+              "REGION_SEEN": "null",
+              "SCORE": {
+                "single": {
+                  "float": 0.0
+                }
+              }
+            },
+            "planLength": 1,
+            "position": 0,
+            "processed": false,
+            "random": 10451216379200822465,
+            "state": "interacting",
+            "suspended": false,
+            "testDurationMilliseconds": 5000,
+            "testGrantedMilliseconds": 0,
+            "testPart": "P1"
+          },
+          "version": 1
+        }
+      },
+      "steps": 1,
+      "versions": {}
+    },
+    {
+      "saved": {
+        "items": {
+          "0": {
+            "instance": {
+              "state": {
+                "sections": [
+                  "S1"
+                ],
+                "seed": 13757245211066428519
+              },
+              "version": 1
+            },
+            "reference": "I1",
+            "session": {
+              "state": {
+                "choiceOrders": {
+                  "RESPONSE": [
+                    "Venus",
+                    "Mars"
+                  ]
+                },
+                "completionStatus": "unknown",
+                "durationMilliseconds": 25000,
+                "given": [
+                  "RESPONSE"
+                ],
+                "maxAttempts": 1,
+                "numAttempts": 1,
+                "outcomes": {
+                  "ENVIRONMENT": {
+                    "single": {
+                      "string": "lab-3"
+                    }
+                  },
+                  "SCORE": {
+                    "single": {
+                      "float": 1.0
+                    }
+                  }
+                },
+                "qtiContext": {
+                  "record": [
+                    [
+                      "testIdentifier",
+                      {
+                        "string": "context-test-declared"
+                      }
+                    ],
+                    [
+                      "candidateIdentifier",
+                      {
+                        "string": "candidate-0417"
+                      }
+                    ],
+                    [
+                      "environmentIdentifier",
+                      {
+                        "string": "lab-3"
+                      }
+                    ]
+                  ]
+                },
+                "randomState": 13757245211066428519,
+                "responses": {
+                  "RESPONSE": {
+                    "single": {
+                      "identifier": "Mars"
+                    }
+                  }
+                },
+                "seed": 13757245211066428519,
+                "state": "closed",
+                "stoppedInteracting": 1767603630000,
+                "validateResponses": false
+              },
+              "version": 1
+            }
+          }
+        },
+        "test": {
+          "state": {
+            "clock": 1767603630000,
+            "context": {
+              "qtiContext": {
+                "record": [
+                  [
+                    "testIdentifier",
+                    {
+                      "string": "context-test-declared"
+                    }
+                  ],
+                  [
+                    "candidateIdentifier",
+                    {
+                      "string": "candidate-0417"
+                    }
+                  ],
+                  [
+                    "environmentIdentifier",
+                    {
+                      "string": "lab-3"
+                    }
+                  ]
+                ]
+              },
+              "values": {
+                "REGION": {
+                  "single": {
+                    "string": "EU"
+                  }
+                }
+              }
+            },
+            "durationMilliseconds": {
+              "P1": 30000,
+              "S1": 30000
+            },
+            "given": [
+              [
+                0,
+                1
+              ]
+            ],
+            "outcomes": {
+              "CANDIDATE": {
+                "single": {
+                  "string": "candidate-0417"
+                }
+              },
+              "REGION_SEEN": {
+                "single": {
+                  "string": "EU"
+                }
+              },
+              "SCORE": {
+                "single": {
+                  "float": 1.0
+                }
+              }
+            },
+            "planLength": 1,
+            "position": 0,
+            "processed": true,
+            "random": 10451216379200822465,
+            "state": "interacting",
+            "suspended": false,
+            "testDurationMilliseconds": 30000,
+            "testGrantedMilliseconds": 0,
+            "testPart": "P1"
+          },
+          "version": 1
+        }
+      },
+      "steps": 3,
+      "versions": {}
+    }
+  ]
+}

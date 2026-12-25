@@ -1,0 +1,55 @@
+{
+  "name": "provatia",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.26.0",
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "26.14.0",
+      "onFail": "download"
+    }
+  },
+  "scripts": {
+    "build": "pnpm -r build",
+    "build-release": "node scripts/build-release.ts",
+    "check": "scripts/check.sh",
+    "check-api-conventions": "node scripts/check-api-conventions.ts",
+    "check-bundle-size": "node scripts/check-bundle-size.ts",
+    "check-component-styles": "node scripts/check-component-styles.ts",
+    "check-doc-examples": "node scripts/check-doc-examples.ts",
+    "check-documents": "node scripts/check-documents.ts",
+    "check-format": "git ls-files -z --cached --others --exclude-standard -- '*.css' '*.html' '*.js' '*.json' '*.ts' '*.tsx' '*.yaml' '*.yml' | xargs -0 prettier --check --no-error-on-unmatched-pattern",
+    "check-gallery": "node scripts/check-gallery.ts",
+    "check-licences": "node scripts/check-licences.ts",
+    "check-pins": "node scripts/check-pins.ts",
+    "check-programmes": "cargo run --quiet --locked --package provatia-programmes -- check",
+    "check-scenario-coverage": "node scripts/check-scenario-coverage.ts",
+    "check-secret-types": "node scripts/check-secret-types.ts",
+    "check-specs": "OPENSPEC_TELEMETRY=0 OPENSPEC_NO_UPDATE_CHECK=1 openspec validate --all --strict",
+    "check-types": "pnpm -r check-types && tsc",
+    "check-unused": "node scripts/check-unused.ts",
+    "format": "pnpm check-format --write",
+    "generate-media": "node conformance/generate-media.ts",
+    "generate-sample-items": "node content/generate-sample-items.ts",
+    "lint": "git ls-files -z --cached --others --exclude-standard -- '*.js' '*.ts' '*.tsx' | NODE_OPTIONS=--max-old-space-size=6144 xargs -0 eslint --no-warn-ignored",
+    "serve-local": "scripts/serve-local.sh",
+    "test": "vitest run",
+    "test-installation": "installation/test/test.sh",
+    "test-local-start": "scripts/test-local-start.sh",
+    "test-public-api": "scripts/test-public-api.sh",
+    "test-with-kernel": "scripts/test-with-kernel.sh"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@fission-ai/openspec": "2.4.1",
+    "@provatia/media-testing": "workspace:*",
+    "@types/node": "26.6.11",
+    "eslint": "10.16.0",
+    "playwright": "1.65.2",
+    "prettier": "3.10.2",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0",
+    "vitest": "5.1.2"
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "title": "Connecting the hotspots H1 and H3 of a graphic associate interaction records the pair H1 H3",
+  "features": ["Q-7"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.4 QTI 3.0 Interactions, Q-7 Graphic Associate Interaction"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.4.3.3 Graphic Associate Interaction",
+      "quote": "The candidate's task is to associate the areas (hotspots) with each other."
+    }
+  ],
+  "interpretations": ["INT-061"],
+  "scenarios": ["player/rendering#Graphic associate"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "actions": [
+    {
+      "type": "associate",
+      "interaction": "RESPONSE",
+      "pair": ["H1", "H3"]
+    }
+  ],
+  "expect": {
+    "responses": {
+      "RESPONSE": {
+        "list": {
+          "pair": [["H1", "H3"]]
+        }
+      }
+    }
+  }
+}

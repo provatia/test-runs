@@ -1,0 +1,69 @@
+{
+  "title": "A stage that names an item reference the adaptive section does not hold is rejected, and the session still awaits a stage",
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.3 AdaptiveSelection Class Description",
+      "quote": "This information is required when a CAT engine is to be used to determine which items are to be supplied next."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.8.4 Adaptive Sequencing using IMS CAT",
+      "quote": "The delivery engine adds the new items sent in the Submit Results response to the end of the section;"
+    }
+  ],
+  "interpretations": ["INT-043", "INT-118"],
+  "scenarios": ["qti/test-processing#Item outside the pool"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "expect": {
+      "test": {
+        "state": "awaitingStage",
+        "stageRequest": {
+          "section": "S1",
+          "itemResults": []
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "stage",
+        "section": "S1",
+        "items": ["q2", "q9"]
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "state": "awaitingStage",
+          "stageRequest": {
+            "section": "S1"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "stage",
+        "section": "S1",
+        "items": ["q2"]
+      },
+      "expect": {
+        "test": {
+          "state": "initial",
+          "position": {
+            "testPart": "P1",
+            "item": "q2"
+          }
+        }
+      }
+    }
+  ]
+}

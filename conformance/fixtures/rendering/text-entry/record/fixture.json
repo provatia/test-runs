@@ -1,0 +1,45 @@
+{
+  "title": "A text entry interaction bound to a record records text that is no number as its stringValue alone",
+  "features": ["Q-20"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.4 QTI 3.0 Interactions, Q-20 Text Entry Interaction"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.4.2.2 Text Interaction",
+      "quote": "A text-entry interaction is an inline-interaction that obtains a simple piece of text from the candidate."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.4.2.2 Text Interaction",
+      "quote": "If detailed information about a numeric response is required then the string interaction can be bound to a response variable with record cardinality."
+    }
+  ],
+  "interpretations": ["INT-039"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "actions": [
+    {
+      "type": "type",
+      "interaction": "RESPONSE",
+      "text": "about 3.7"
+    }
+  ],
+  "expect": {
+    "responses": {
+      "RESPONSE": {
+        "record": [
+          {
+            "name": "stringValue",
+            "base": {
+              "string": "about 3.7"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

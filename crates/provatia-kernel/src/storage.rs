@@ -1,0 +1,794 @@
+//! The object store, which holds the bytes of assets and candidate files: a
+//! directory of the local filesystem, or a bucket of an S3-compatible
+//! service.
+//!
+//! Every write takes a key no other write uses, so that an object is never
+//! written twice and one that no row names can be removed without racing a
+//! request (`crate::collection`). An asset's bytes are at
+//! `tenants/<tenant>/objects/<digest in hexadecimal>/<object>`, the object
+//! being a UUIDv7 of the write; assets of one tenant with the same bytes
+//! share the object a row names first. An upload, whose digest is known
+//! only once it is read, is staged at `tenants/<tenant>/uploads/<UUIDv7>` as
+//! it arrives, and then moved to an object of its own or removed. A
+//! candidate file is written as it arrives under its attempt, at
+//! `tenants/<tenant>/attempts/<attempt>/files/<file>`, so that every object
+//! of an attempt lies under its prefix.
+
+use std::ops::Range;
+use std::sync::Arc;
+use std::time::{Duration, SystemTime};
+use std::{fmt, fs, io};
+
+use axum::body::{Body, Bytes};
+use futures_util::{Stream, StreamExt, TryStreamExt};
+use object_store::aws::AmazonS3Builder;
+use object_store::local::LocalFileSystem;
+use object_store::path::Path;
+use object_store::{
+    ClientOptions, GetOptions, ObjectMeta, ObjectStore as Store, ObjectStoreExt, PutPayload,
+    WriteMultipart,
+};
+use thiserror::Error;
+use time::OffsetDateTime;
+use uuid::Uuid;
+
+use crate::configuration::{ObjectStore, S3Bucket};
+use crate::id::{AttemptId, FileId, TenantId};
+
+/// The size of the parts an upload is staged in, in bytes: 5 MiB, the least
+/// a part but the last of an S3 multipart upload may hold (Amazon S3 User
+/// Guide, "Amazon S3 multipart upload limits").
+pub(crate) const UPLOAD_PART_BYTES: usize = 5 * 1024 * 1024;
+/// The parts of an upload sent to the object store at once, beyond which
+/// the upload reads no more of its body, so that an upload holds at most
+/// one more part in memory.
+const UPLOAD_PARTS_IN_FLIGHT: usize = 2;
+/// The most bytes an upload holds in memory: the part being filled, and
+/// those being sent.
+pub(crate) const MAX_UPLOAD_BYTES: usize = (UPLOAD_PARTS_IN_FLIGHT + 1) * UPLOAD_PART_BYTES;
+/// The prefix whose listing shows that the service of a bucket answers and
+/// has the bucket. No object is under it, since every object lies under
+/// `tenants/`.
+const READINESS_PROBE: &str = "readiness";
+/// The longest a request to an S3-compatible service takes to connect.
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+/// The longest a request to an S3-compatible service takes in all, its body
+/// included: 600 s, in which an asset of 100 MB, the largest, reaches the
+/// reference device of `specs/player/performance` at its 1.6 Mbit/s, since
+/// an asset is read from the store as the candidate's browser receives it.
+pub(crate) const TOTAL_TIMEOUT: Duration = Duration::from_secs(600);
+/// How long a request has, from starting to write an object, to commit the row
+/// that names it: 10 minutes for the write, as long as receiving an upload's
+/// body may take (`provatia_api::MAX_BODY_READ_TIME`) and as one request to an
+/// S3-compatible service may ([`TOTAL_TIMEOUT`]), and 5 minutes, chosen, for
+/// the transaction. A request past it commits nothing, so that an object last
+/// written longer ago that no row names will never be named
+/// (`specs/kernel/operations` "Object store collection").
+pub(crate) const NAMING_DEADLINE: Duration = Duration::from_mins(15);
+
+/// Where the object store holds an asset's bytes: their SHA-256 digest, and
+/// the object of the write that stored them, as the columns `digest` and
+/// `object_id` of an asset hold them.
+#[derive(Debug, Clone, PartialEq, Eq, sqlx::FromRow)]
+pub(crate) struct AssetObject {
+    /// The SHA-256 digest of the bytes.
+    pub(crate) digest: Vec<u8>,
+    /// The write's object.
+    #[sqlx(rename = "object_id")]
+    pub(crate) object: Uuid,
+}
+
+impl AssetObject {
+    /// A new object for the bytes with `digest`, which no write has used.
+    pub(crate) fn new(digest: Vec<u8>) -> Self {
+        Self {
+            digest,
+            object: Uuid::now_v7(),
+        }
+    }
+}
+
+/// The deadline of the transaction that names what a request wrote,
+/// [`NAMING_DEADLINE`] after the request began to write.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Naming(tokio::time::Instant);
+
+impl Naming {
+    /// The deadline of a request that begins to write now.
+    pub(crate) fn begin() -> Self {
+        Self(tokio::time::Instant::now() + NAMING_DEADLINE)
+    }
+
+    /// The result of `naming`, the transaction that names what the request
+    /// wrote, or [`NamingLate`] once the deadline passes, which drops it: a
+    /// transaction dropped before its commit is sent is rolled back, and the
+    /// margin the object store collection leaves covers a commit sent
+    /// before the deadline.
+    ///
+    /// # Errors
+    ///
+    /// Returns the transaction's error, or [`NamingLate`].
+    pub(crate) async fn within<T, E: From<NamingLate>>(
+        self,
+        naming: impl Future<Output = Result<T, E>>,
+    ) -> Result<T, E> {
+        tokio::time::timeout_at(self.0, naming)
+            .await
+            .unwrap_or_else(|_| Err(NamingLate.into()))
+    }
+}
+
+/// A request whose transaction did not name what it wrote before the
+/// deadline of [`Naming`], and so committed nothing, unless a commit it had
+/// sent ends after.
+#[derive(Debug)]
+pub(crate) struct NamingLate;
+
+/// An object of a tenant whose last write is older than a moment, which
+/// the object store collection finds.
+#[derive(Debug)]
+pub(crate) struct Written {
+    path: Path,
+    /// What its key says it holds.
+    pub(crate) kind: WrittenKind,
+}
+
+/// What an object holds, by its key.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum WrittenKind {
+    /// An asset's bytes.
+    Asset(AssetObject),
+    /// An upload staged.
+    Upload,
+    /// A candidate file's bytes.
+    File(FileId),
+}
+
+/// The configured object store.
+#[derive(Clone)]
+pub struct Storage {
+    store: Arc<dyn Store>,
+    /// The directory of a filesystem object store, which is reachable while
+    /// the directory exists, or `None` for a bucket.
+    directory: Option<Arc<std::path::Path>>,
+}
+
+impl Storage {
+    /// Opens the configured object store.
+    ///
+    /// # Errors
+    ///
+    /// Returns why it cannot be opened, as when its directory does not
+    /// exist.
+    pub fn open(store: &ObjectStore) -> Result<Self, StorageOpenError> {
+        match store {
+            ObjectStore::Filesystem(directory) => LocalFileSystem::new_with_prefix(directory)
+                .map(|store| Self {
+                    store: Arc::new(store),
+                    directory: Some(directory.as_path().into()),
+                })
+                .map_err(|error| StorageOpenError {
+                    location: directory.display().to_string(),
+                    error,
+                }),
+            ObjectStore::S3(bucket) => s3(bucket)
+                .build()
+                .map(|store| Self {
+                    store: Arc::new(store),
+                    directory: None,
+                })
+                .map_err(|error| StorageOpenError {
+                    location: format!("{}/{}", bucket.endpoint, bucket.bucket),
+                    error,
+                }),
+        }
+    }
+
+    /// Checks that the object store is reachable: that the directory of a
+    /// filesystem object store exists, or that the service of a bucket
+    /// lists it; the retrieval of an absent object is answered alike by a
+    /// service without the bucket.
+    ///
+    /// # Errors
+    ///
+    /// Returns why it is not reachable.
+    pub(crate) async fn check_reachable(&self) -> Result<(), object_store::Error> {
+        let Some(directory) = &self.directory else {
+            let prefix = Path::from(READINESS_PROBE);
+            return self
+                .store
+                .list_with_delimiter(Some(&prefix))
+                .await
+                .map(|_| ());
+        };
+        let directory = Arc::clone(directory);
+        let found = tokio::task::spawn_blocking(move || fs::metadata(&directory))
+            .await
+            .map_err(|error| object_store::Error::JoinError { source: error })?;
+        match found {
+            Ok(metadata) if metadata.is_dir() => Ok(()),
+            Ok(_) => Err(unreachable_directory(io::Error::from(
+                io::ErrorKind::NotADirectory,
+            ))),
+            Err(error) => Err(unreachable_directory(error)),
+        }
+    }
+
+    /// Stores the bytes of an asset of `tenant` as `object`.
+    ///
+    /// # Errors
+    ///
+    /// Returns the object store's error.
+    pub(crate) async fn insert(
+        &self,
+        tenant: TenantId,
+        object: &AssetObject,
+        bytes: Bytes,
+    ) -> Result<(), object_store::Error> {
+        self.store
+            .put(&object_path(tenant, object), PutPayload::from(bytes))
+            .await
+            .map(|_| ())
+    }
+
+    /// Begins staging an upload of `tenant` under a key of its own, which
+    /// the second member names.
+    ///
+    /// # Errors
+    ///
+    /// Returns the object store's error.
+    pub(crate) async fn begin_upload(
+        &self,
+        tenant: TenantId,
+    ) -> Result<(Upload, Staged), object_store::Error> {
+        let path = tenant_path(tenant)
+            .join("uploads")
+            .join(Uuid::now_v7().to_string());
+        let upload = self.begin(&path).await?;
+        Ok((upload, Staged(path)))
+    }
+
+    /// Begins writing the bytes of an asset of `tenant` as `object`.
+    ///
+    /// # Errors
+    ///
+    /// Returns the object store's error.
+    pub(crate) async fn begin_asset(
+        &self,
+        tenant: TenantId,
+        object: &AssetObject,
+    ) -> Result<Upload, object_store::Error> {
+        self.begin(&object_path(tenant, object)).await
+    }
+
+    /// Begins writing the bytes of the candidate file `file` of `attempt`
+    /// of `tenant`.
+    ///
+    /// # Errors
+    ///
+    /// Returns the object store's error.
+    pub(crate) async fn begin_file(
+        &self,
+        tenant: TenantId,
+        attempt: AttemptId,
+        file: FileId,
+    ) -> Result<Upload, object_store::Error> {
+        self.begin(&file_path(tenant, attempt, file)).await
+    }
+
+    /// Stores the staged upload `staged` of `tenant` as the bytes of an
+    /// asset, as `object`.
+    ///
+    /// # Errors
+    ///
+    /// Returns the object store's error.
+    pub(crate) async fn keep(
+        &self,
+        tenant: TenantId,
+        staged: &Staged,
+        object: &AssetObject,
+    ) -> Result<(), object_store::Error> {
+        self.store
+            .rename(&staged.0, &object_path(tenant, object))
+            .await
+    }
+
+    /// Removes the staged upload `staged`.
+    ///
+    /// # Errors
+    ///
+    /// Returns the object store's error.
+    pub(crate) async fn discard(&self, staged: &Staged) -> Result<(), object_store::Error> {
+        self.store.delete(&staged.0).await
+    }
+
+    /// Removes the bytes of the candidate file `file` of `attempt` of
+    /// `tenant`.
+    ///
+    /// # Errors
+    ///
+    /// Returns the object store's error.
+    pub(crate) async fn delete_file(
+        &self,
+        tenant: TenantId,
+        attempt: AttemptId,
+        file: FileId,
+    ) -> Result<(), object_store::Error> {
+        self.store.delete(&file_path(tenant, attempt, file)).await
+    }
+
+    /// Removes every object under `attempt` of `tenant`: the bytes of its
+    /// candidate files, and of any upload to it that no row names.
+    ///
+    /// # Errors
+    ///
+    /// Returns the object store's error; the objects removed before it stay
+    /// removed.
+    pub(crate) async fn delete_files(
+        &self,
+        tenant: TenantId,
+        attempt: AttemptId,
+    ) -> Result<(), object_store::Error> {
+        let listed = match self
+            .store
+            .list_with_delimiter(Some(&files_path(tenant, attempt)))
+            .await
+        {
+            Ok(listed) => listed.objects,
+            Err(object_store::Error::NotFound { .. }) => Vec::new(),
+            Err(error) => return Err(error),
+        };
+        for object in listed {
+            match self.store.delete(&object.location).await {
+                Ok(()) | Err(object_store::Error::NotFound { .. }) => {}
+                Err(error) => return Err(error),
+            }
+        }
+        Ok(())
+    }
+
+    /// The candidate file `file` of `attempt` of `tenant`, its bytes read as
+    /// they are sent, as [`Storage::load`] reads an asset's.
+    ///
+    /// # Errors
+    ///
+    /// Returns the object store's error.
+    pub(crate) async fn load_file(
+        &self,
+        tenant: TenantId,
+        attempt: AttemptId,
+        file: FileId,
+    ) -> Result<StoredAsset, object_store::Error> {
+        let object = self.store.get(&file_path(tenant, attempt, file)).await?;
+        Ok(StoredAsset {
+            size: object.meta.size,
+            body: Body::from_stream(object.into_stream()),
+        })
+    }
+
+    /// The bytes of the asset of `tenant` in `object`, whole.
+    ///
+    /// # Errors
+    ///
+    /// Returns the object store's error.
+    pub(crate) async fn load_asset_bytes(
+        &self,
+        tenant: TenantId,
+        object: &AssetObject,
+    ) -> Result<Bytes, object_store::Error> {
+        self.store
+            .get(&object_path(tenant, object))
+            .await?
+            .bytes()
+            .await
+    }
+
+    /// The asset of `tenant` in `object`: its size in bytes, and its bytes
+    /// as they are read, so that serving an asset, which may be as large as
+    /// a package, holds no more of it in memory than one chunk.
+    ///
+    /// # Errors
+    ///
+    /// Returns the object store's error, which is `NotFound` for no such
+    /// object.
+    pub(crate) async fn load(
+        &self,
+        tenant: TenantId,
+        object: &AssetObject,
+    ) -> Result<StoredAsset, object_store::Error> {
+        let object = self.store.get(&object_path(tenant, object)).await?;
+        Ok(StoredAsset {
+            size: object.meta.size,
+            body: Body::from_stream(object.into_stream()),
+        })
+    }
+
+    /// The bytes of `range` of the asset of `tenant` in `object`, which lies
+    /// within it, as [`Storage::load`] reads them.
+    ///
+    /// # Errors
+    ///
+    /// Returns the object store's error, which is `NotFound` for no such
+    /// object.
+    pub(crate) async fn load_range(
+        &self,
+        tenant: TenantId,
+        object: &AssetObject,
+        range: Range<u64>,
+    ) -> Result<StoredAsset, object_store::Error> {
+        let options = GetOptions::new().with_range(Some(range));
+        let object = self
+            .store
+            .get_opts(&object_path(tenant, object), options)
+            .await?;
+        Ok(StoredAsset {
+            size: object.range.end - object.range.start,
+            body: Body::from_stream(object.into_stream()),
+        })
+    }
+
+    /// The tenants that hold objects.
+    ///
+    /// # Errors
+    ///
+    /// Returns the object store's error.
+    pub(crate) async fn tenants(&self) -> Result<Vec<TenantId>, object_store::Error> {
+        let listed = match self
+            .store
+            .list_with_delimiter(Some(&Path::from(TENANTS)))
+            .await
+        {
+            Ok(listed) => listed.common_prefixes,
+            Err(object_store::Error::NotFound { .. }) => Vec::new(),
+            Err(error) => return Err(error),
+        };
+        Ok(listed
+            .iter()
+            .filter_map(|prefix| prefix.filename()?.parse().ok())
+            .collect())
+    }
+
+    /// The objects of `tenant` last written before `before`, each with what
+    /// its key says it holds, as the store lists them, up to 1,000 keys a
+    /// request for an S3 bucket; an object of a key the kernel does not
+    /// write is left out.
+    pub(crate) fn written_before(
+        &self,
+        tenant: TenantId,
+        before: OffsetDateTime,
+    ) -> impl Stream<Item = Result<Written, object_store::Error>> + use<> {
+        let prefix = tenant_path(tenant);
+        let before = before.unix_timestamp_nanos() / 1000;
+        self.store.list(Some(&prefix)).filter_map(move |listed| {
+            let written = match listed {
+                Ok(meta) => written(&prefix, before, meta).map(Ok),
+                // An object removed since it was listed was written by
+                // nothing that remains.
+                Err(object_store::Error::NotFound { .. }) => None,
+                Err(error) => Some(Err(error)),
+            };
+            std::future::ready(written)
+        })
+    }
+
+    /// Removes `written`, which may be gone already.
+    ///
+    /// # Errors
+    ///
+    /// Returns the object store's error.
+    pub(crate) async fn remove(&self, written: &Written) -> Result<(), object_store::Error> {
+        match self.store.delete(&written.path).await {
+            Ok(()) | Err(object_store::Error::NotFound { .. }) => Ok(()),
+            Err(error) => Err(error),
+        }
+    }
+
+    /// Removes every object of `tenant`, and from a filesystem object store
+    /// its directory, with the parts of uploads never completed; returns how
+    /// many objects it removed. A bucket is asked to remove 1,000 at once.
+    ///
+    /// # Errors
+    ///
+    /// Returns the object store's error; the objects removed before it stay
+    /// removed.
+    pub(crate) async fn delete_tenant(
+        &self,
+        tenant: TenantId,
+    ) -> Result<usize, object_store::Error> {
+        let prefix = tenant_path(tenant);
+        let objects = self
+            .store
+            .list(Some(&prefix))
+            .map_ok(|object| object.location)
+            .boxed();
+        let mut deleted = self.store.delete_stream(objects);
+        let mut objects = 0;
+        while let Some(object) = deleted.next().await {
+            match object {
+                Ok(_) => objects += 1,
+                // Its writer or another deletion removed it meanwhile.
+                Err(object_store::Error::NotFound { .. }) => {}
+                Err(error) => return Err(error),
+            }
+        }
+        if let Some(directory) = &self.directory {
+            let tenant = directory.join(prefix.as_ref());
+            tokio::task::spawn_blocking(move || match fs::remove_dir_all(&tenant) {
+                Err(error) if error.kind() != io::ErrorKind::NotFound => {
+                    Err(unreachable_directory(error))
+                }
+                _ => Ok(()),
+            })
+            .await
+            .map_err(|error| object_store::Error::JoinError { source: error })??;
+        }
+        Ok(objects)
+    }
+
+    /// Removes the parts of the uploads of `tenant` to a filesystem object
+    /// store that were last written before `before` and never completed, as
+    /// when the instance writing one stopped, and returns how many it
+    /// removed. `LocalFileSystem` writes an upload to a file named for its
+    /// object followed by `#` and a number, which it renames once complete
+    /// and which listing leaves out (`object_store` 0.14, `LocalFileSystem`).
+    /// A bucket keeps such parts for a multipart upload, which its lifecycle
+    /// rule aborts (`docs/kernel.md`, "Storage backends"), so this removes
+    /// none from a bucket.
+    ///
+    /// # Errors
+    ///
+    /// Returns the filesystem's error.
+    pub(crate) async fn remove_unfinished(
+        &self,
+        tenant: TenantId,
+        before: SystemTime,
+    ) -> Result<usize, io::Error> {
+        let Some(directory) = &self.directory else {
+            return Ok(0);
+        };
+        let tenant = directory.join(tenant_path(tenant).as_ref());
+        tokio::task::spawn_blocking(move || remove_unfinished_under(&tenant, before))
+            .await
+            .map_err(io::Error::other)?
+    }
+
+    /// Begins a multipart upload of the object at `path`.
+    async fn begin(&self, path: &Path) -> Result<Upload, object_store::Error> {
+        let upload = self.store.put_multipart(path).await?;
+        Ok(Upload {
+            path: path.clone(),
+            writer: WriteMultipart::new_with_chunk_size(upload, UPLOAD_PART_BYTES),
+        })
+    }
+}
+
+impl fmt::Debug for Storage {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "Storage({})", self.store)
+    }
+}
+
+/// An upload being written, part by part.
+pub(crate) struct Upload {
+    path: Path,
+    writer: WriteMultipart,
+}
+
+impl Upload {
+    /// Adds `bytes` to the upload, waiting, once [`UPLOAD_PARTS_IN_FLIGHT`]
+    /// parts are being sent, until one is sent.
+    ///
+    /// # Errors
+    ///
+    /// Returns the object store's error of a part sent.
+    pub(crate) async fn write(&mut self, bytes: Bytes) -> Result<(), object_store::Error> {
+        self.writer.put(bytes);
+        self.writer.wait_for_capacity(UPLOAD_PARTS_IN_FLIGHT).await
+    }
+
+    /// Completes the upload, whose object then holds every byte written.
+    ///
+    /// # Errors
+    ///
+    /// Returns the object store's error.
+    pub(crate) async fn finish(self) -> Result<(), object_store::Error> {
+        self.writer.finish().await.map(|_| ())
+    }
+
+    /// Abandons the upload, removing the parts sent.
+    ///
+    /// # Errors
+    ///
+    /// Returns the object store's error.
+    pub(crate) async fn abort(self) -> Result<(), object_store::Error> {
+        self.writer.abort().await
+    }
+}
+
+impl fmt::Debug for Upload {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "Upload({})", self.path)
+    }
+}
+
+/// The key of an upload staged under a key of its own.
+#[derive(Debug)]
+pub(crate) struct Staged(Path);
+
+/// An asset's bytes in the object store.
+#[derive(Debug)]
+pub(crate) struct StoredAsset {
+    /// The number of bytes.
+    pub(crate) size: u64,
+    /// The bytes, read as the body is sent.
+    pub(crate) body: Body,
+}
+
+/// The bytes of a file held in memory, served as an asset is.
+impl From<Bytes> for StoredAsset {
+    fn from(bytes: Bytes) -> Self {
+        Self {
+            // A length beyond `u64` cannot be held in memory.
+            size: u64::try_from(bytes.len()).unwrap_or(u64::MAX),
+            body: Body::from(bytes),
+        }
+    }
+}
+
+/// Why the configured object store cannot be opened.
+#[derive(Debug, Error)]
+#[error("cannot open the object store at {location}")]
+pub struct StorageOpenError {
+    /// Where the object store is.
+    pub location: String,
+    /// The object store's error.
+    #[source]
+    pub error: object_store::Error,
+}
+
+/// The error of a filesystem object store whose directory is not reachable
+/// for `error`.
+fn unreachable_directory(error: io::Error) -> object_store::Error {
+    object_store::Error::Generic {
+        store: "LocalFileSystem",
+        source: Box::new(error),
+    }
+}
+
+/// The client of `bucket`, with the timeouts of every request to it.
+fn s3(bucket: &S3Bucket) -> AmazonS3Builder {
+    let builder = AmazonS3Builder::new()
+        .with_bucket_name(&bucket.bucket)
+        .with_endpoint(&bucket.endpoint)
+        .with_access_key_id(&bucket.access_key_id)
+        .with_secret_access_key(&bucket.secret_access_key)
+        .with_client_options(
+            ClientOptions::new()
+                .with_allow_http(bucket.endpoint.starts_with("http://"))
+                .with_connect_timeout(CONNECT_TIMEOUT)
+                .with_timeout(TOTAL_TIMEOUT),
+        );
+    match &bucket.region {
+        Some(region) => builder.with_region(region),
+        None => builder,
+    }
+}
+
+/// The first part of the key of every object of a tenant.
+const TENANTS: &str = "tenants";
+
+/// The path under which every object of `tenant` is.
+fn tenant_path(tenant: TenantId) -> Path {
+    Path::from(TENANTS).join(tenant.to_string())
+}
+
+/// The path of `object`, an asset's bytes, of `tenant`.
+fn object_path(tenant: TenantId, object: &AssetObject) -> Path {
+    tenant_path(tenant)
+        .join("objects")
+        .join(base16ct::lower::encode_string(&object.digest))
+        .join(object.object.to_string())
+}
+
+/// Removes the files under `directory` named as an upload never completed,
+/// each with a `#` and a number after its object's name, that were last
+/// modified before `before`, and returns how many it removed. A directory
+/// that does not exist holds none.
+fn remove_unfinished_under(directory: &std::path::Path, before: SystemTime) -> io::Result<usize> {
+    let entries = match fs::read_dir(directory) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(0),
+        Err(error) => return Err(error),
+    };
+    let mut removed = 0;
+    for entry in entries {
+        let entry = entry?;
+        let kind = entry.file_type()?;
+        if kind.is_dir() {
+            removed += remove_unfinished_under(&entry.path(), before)?;
+            continue;
+        }
+        let name = entry.file_name();
+        let unfinished = name
+            .to_str()
+            .and_then(|name| name.rsplit_once('#'))
+            .is_some_and(|(_, number)| {
+                !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit())
+            });
+        if kind.is_file() && unfinished && entry.metadata()?.modified()? < before {
+            match fs::remove_file(entry.path()) {
+                Ok(()) => removed += 1,
+                // Completed or removed by its writer meanwhile.
+                Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+                Err(error) => return Err(error),
+            }
+        }
+    }
+    Ok(removed)
+}
+
+/// The path of the object of the candidate file `file` of `attempt` of
+/// `tenant`.
+fn file_path(tenant: TenantId, attempt: AttemptId, file: FileId) -> Path {
+    files_path(tenant, attempt).join(file.to_string())
+}
+
+/// The path under which the objects of the candidate files of `attempt` of
+/// `tenant` are.
+fn files_path(tenant: TenantId, attempt: AttemptId) -> Path {
+    tenant_path(tenant)
+        .join("attempts")
+        .join(attempt.to_string())
+        .join("files")
+}
+
+/// What `meta`, an object listed under `prefix`, holds, if the kernel writes
+/// objects of its key and it was last written before `before`, in
+/// microseconds since the Unix epoch.
+fn written(prefix: &Path, before: i128, meta: ObjectMeta) -> Option<Written> {
+    if i128::from(meta.last_modified.timestamp_micros()) >= before {
+        return None;
+    }
+    let parts: Vec<String> = meta
+        .location
+        .prefix_match(prefix)
+        .map_or_else(Vec::new, |parts| {
+            parts.map(|part| part.as_ref().to_owned()).collect()
+        });
+    let parts: Vec<&str> = parts.iter().map(String::as_str).collect();
+    let kind = match parts.as_slice() {
+        ["objects", digest, object] => base16ct::lower::decode_vec(digest)
+            .ok()
+            .zip(object.parse().ok())
+            .map(|(digest, object)| WrittenKind::Asset(AssetObject { digest, object })),
+        ["uploads", _] => Some(WrittenKind::Upload),
+        ["attempts", _, "files", file] => file.parse().ok().map(WrittenKind::File),
+        _ => None,
+    }?;
+    Some(Written {
+        path: meta.location,
+        kind,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A commit that comes too late names nothing, whatever it would have
+    /// answered.
+    #[tokio::test(start_paused = true)]
+    async fn a_transaction_that_has_not_committed_by_the_deadline_is_late() {
+        let naming = Naming::begin();
+        let in_time = naming.within(async { Ok::<_, NamingLate>(()) }).await;
+        assert!(in_time.is_ok());
+        let naming = Naming::begin();
+        let late = naming
+            .within(async {
+                tokio::time::sleep(NAMING_DEADLINE + Duration::from_secs(1)).await;
+                Ok::<_, NamingLate>(())
+            })
+            .await;
+        assert!(late.is_err());
+    }
+}

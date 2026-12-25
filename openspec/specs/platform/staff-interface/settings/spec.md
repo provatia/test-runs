@@ -1,0 +1,64 @@
+# platform/staff-interface/settings Specification
+
+## Purpose
+
+Defines the screens of an organisation's staff members, of its audit trail and its retentions, and of a staff member's own account.
+
+## Requirements
+
+### Requirement: Former staff members are told apart
+Where the staff interface names a staff member whose name is removed, it SHALL call them a former staff member with the last 4 characters of their identifier, alike on every screen, and their own screen SHALL offer no change of them.
+
+#### Scenario: Former staff member in the audit trail
+- **WHEN** an administrator removes the name of a staff member and opens the audit trail of what they did
+- **THEN** each record names the former staff member as the list of staff members does, and leads to a screen that offers what they did and nothing to change
+
+### Requirement: File of invitation links
+After an import of staff members, the staff interface SHALL save the file of their invitation links to the staff member's computer, SHALL say how many staff members it holds, that each link works once and until when, and that the file is not given again, and SHALL offer to save it once more until they leave that screen. An import that gives no link SHALL save no file, and say so.
+
+#### Scenario: Staff members imported
+- **WHEN** an administrator imports a file of 3 staff members, saves the links once more, and leaves the screen and returns
+- **THEN** the file is saved twice, the interface says that it holds the links of 3 staff members, and the screen returned to offers none
+
+### Requirement: Secrets are shown once
+The staff interface SHALL show an invitation link, a reset link, and a platform credential's secret when it is issued, with a control that copies it and the statement that it will not be shown again, and SHALL keep none of them after the staff member leaves that screen.
+
+#### Scenario: Platform credential issued
+- **WHEN** an administrator issues a platform credential, copies its secret, and returns to the list of platform credentials
+- **THEN** the list shows its name and scopes, and no screen shows the secret
+
+### Requirement: Own staff sessions shown
+The staff interface SHALL show a staff member, beside their password, each of their staff sessions with the browser and system, its start, and its last request, saying which is this one, and SHALL offer to end each other one and all others at once.
+
+#### Scenario: Others ended at once
+- **WHEN** a staff member with three staff sessions ends all others
+- **THEN** the page lists the one in use alone, and says that two were ended
+
+### Requirement: The audit trail is shown first
+The screen of the audit trail SHALL open on the records of the day, and SHALL show them before anything else is chosen. It SHALL limit them to an actor, to an action, and to a first and a last day, at once as each is chosen.
+
+#### Scenario: Audit trail of the day
+- **WHEN** an administrator opens the audit trail in a window of 1280 by 720 CSS pixels, and on a phone
+- **THEN** the first records of the day are in view without scrolling
+
+### Requirement: Who changed one thing is found from that thing
+The screens of an examination, a candidate record, and a staff member SHALL lead a staff member with `audit:read` to the audit records of that resource alone, and no other staff member. The screen of these records SHALL name the resource, and SHALL lead to the whole audit trail.
+
+#### Scenario: Examination changed by a colleague
+- **WHEN** an administrator opens an examination whose title a colleague changed, and chooses "Who changed this"
+- **THEN** the audit trail is headed by the examination's title and shows its records alone, the colleague's change among them, and one press shows every record of the organisation
+
+### Requirement: Deletions by a retention are foreseen
+Where closed examinations have a retention, the page of a closed examination SHALL say the day it is deleted, and the settings SHALL name the first to be deleted, with the day, and how many more follow within a day. Beside the retention, given or not, the settings SHALL say that the results and the candidates left in no other examination and no group go for good, and that results still needed are downloaded before.
+
+#### Scenario: Retention about to be given
+- **WHEN** an administrator opens the settings of closed examinations in an organisation that keeps them
+- **THEN** the screen says what a deletion takes with it for good, and to download the results before, above the button that gives a retention
+
+#### Scenario: Retention shortened
+- **WHEN** an administrator shortens the retention to 365 days on 1 March 2027, with 3 examinations closed more than 365 days before, "Planets 2024" the first of them
+- **THEN** the screen says that "Planets 2024" is deleted on 8 March 2027, and 2 more within a day, and one press keeps them all
+
+#### Scenario: Page of a closed examination
+- **WHEN** a staff member with the role "Results" opens an examination that closed on 1 March 2027, in an organisation whose retention is 90 days
+- **THEN** its page says that it is deleted on 30 May 2027

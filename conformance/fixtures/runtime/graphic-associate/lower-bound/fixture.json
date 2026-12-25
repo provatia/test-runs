@@ -1,0 +1,156 @@
+{
+  "title": "map_response raises a graphic associate response whose mapped values sum to -1 to the lower bound of -0.5, once pairs beyond max-associations and a pair naming no hotspot have been rejected",
+  "features": ["Q-7", "I-9b"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.4 QTI 3.0 Interactions, Q-7 Graphic Associate Interaction"
+    },
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-9b Response Processing: Fixed-Template"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.59.2 \"max-associations\" Characteristic Description",
+      "quote": "The maximum number of associations that the candidate is allowed to make."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.4.3.3 Graphic Associate Interaction",
+      "quote": "The graphicAssociateInteraction must be bound to a response variable with base-type pair and either single or multiple cardinality."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.88.1 \"lower-bound\" Characteristic Description",
+      "quote": "The lower bound for the result of mapping a container."
+    },
+    {
+      "document": "QTI 3 standard response processing templates",
+      "section": "map_response.xml"
+    }
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      },
+      "expect": {
+        "item": {
+          "state": "interacting",
+          "variables": {
+            "RESPONSE": {
+              "list": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "pair": [
+                ["A", "B"],
+                ["B", "C"],
+                ["A", "C"]
+              ]
+            }
+          }
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "item": {
+          "variables": {
+            "RESPONSE": {
+              "list": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "pair": [["A", "X"]]
+            }
+          }
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "item": {
+          "variables": {
+            "RESPONSE": {
+              "list": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:40Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "pair": [
+                ["C", "A"],
+                ["B", "C"]
+              ]
+            }
+          }
+        }
+      },
+      "expect": {
+        "item": {
+          "variables": {
+            "RESPONSE": {
+              "list": {
+                "pair": [
+                  ["C", "A"],
+                  ["B", "C"]
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:50Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "item": {
+          "state": "closed",
+          "variables": {
+            "SCORE": {
+              "base": {
+                "float": -0.5
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

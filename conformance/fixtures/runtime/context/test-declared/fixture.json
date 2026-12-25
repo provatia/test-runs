@@ -1,0 +1,104 @@
+{
+  "title": "A test session created with a context gives outcome processing the candidate identifier of QTI_CONTEXT and the value supplied for a context variable the test declares, and gives its items the same QTI_CONTEXT",
+  "features": ["I-15"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-15 Context Declarations"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "4.4.7 \"qti-context-declaration\" Attribute Description",
+      "quote": "This allows globally scoped varables to be defined. These variable can be used within template processing, response processing and outcomes processing."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.34 ContextDeclaration Class Description",
+      "quote": "Context variables are typically used to inject the \"context\" under which an item or test session is operating."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.2.2.1 Context Variable",
+      "quote": "QTI_CONTEXT is a built-in variable and so any references within an item or an assessment to the QTI_CONTEXT variable, or to the three built-in fields, must succeed i.e. it MUST NOT result in a null pointer exception."
+    }
+  ],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "context": {
+      "candidateIdentifier": "candidate-0417",
+      "environmentIdentifier": "lab-3",
+      "testIdentifier": "context-test-declared",
+      "variables": {
+        "REGION": {
+          "base": {
+            "string": "EU"
+          }
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "Mars"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "variables": {
+            "CANDIDATE": {
+              "base": {
+                "string": "candidate-0417"
+              }
+            },
+            "REGION_SEEN": {
+              "base": {
+                "string": "EU"
+              }
+            },
+            "SCORE": {
+              "base": {
+                "float": 1
+              }
+            }
+          },
+          "items": {
+            "I1": {
+              "state": "closed",
+              "variables": {
+                "ENVIRONMENT": {
+                  "base": {
+                    "string": "lab-3"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-stimulus xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="passage-lang" title="The passage on its moons" xml:lang="id">
+  <qti-stylesheet href="marked.css" type="text/css"/>
+  <qti-stimulus-body data-qti-suppress-tts="screen-reader" id="stimulus-body-lang" lang="ms">
+    <p id="lang-note">Phobos orbits Mars three times a day.</p>
+  </qti-stimulus-body>
+</qti-assessment-stimulus>

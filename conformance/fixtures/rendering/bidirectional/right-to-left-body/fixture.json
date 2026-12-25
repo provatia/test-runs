@@ -1,0 +1,32 @@
+{
+  "title": "An item body that declares dir rtl is laid out right to left, and a bdo that declares ltr inside it left to right",
+  "features": ["A-4a", "I-8", "I-7"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.5 QTI 3.0 Accessibility, A-4a Internationalization (bi-directional text)",
+      "quote": "Support for bi-directional text and content"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.14.1 Support for Bidirectional Text",
+      "quote": "For different languages the text is presented and read either from 'left-to-right' or 'right-to-left'."
+    }
+  ],
+  "scenarios": ["player/rendering#Right-to-left content"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "text": "المريخ هو الكوكب الرابع بعدًا عن الشمس.",
+        "direction": "rtl"
+      },
+      {
+        "text": "Olympus Mons",
+        "direction": "ltr"
+      }
+    ]
+  }
+}

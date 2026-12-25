@@ -1,0 +1,54 @@
+{
+  "title": "A shuffled section of ten item references presents them in another order than the test declares",
+  "features": ["S-4", "S-7"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.2 QTI Sections, S-4 Ordering"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.98.1 \"shuffle\" Characteristic Description",
+      "quote": "If 'true' causes the order of the child elements to be randomized."
+    }
+  ],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "expect": {
+      "test": {
+        "presented": {
+          "$permutationOf": [
+            "One",
+            "Two",
+            "Three",
+            "Four",
+            "Five",
+            "Six",
+            "Seven",
+            "Eight",
+            "Nine",
+            "Ten"
+          ],
+          "$reordered": true
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "endTest"
+      },
+      "expect": {
+        "test": {
+          "state": "closed"
+        }
+      }
+    }
+  ]
+}

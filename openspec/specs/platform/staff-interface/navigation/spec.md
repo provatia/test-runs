@@ -1,0 +1,87 @@
+# platform/staff-interface/navigation Specification
+
+## Purpose
+
+Defines which screens of the staff interface a staff member has and how they come to them: signing in, the areas that their roles give, and what a page may ask for and run.
+
+## Requirements
+
+### Requirement: Screens follow the roles
+The staff interface SHALL have four areas, examinations, the item bank, candidates, and settings, and SHALL show a staff member those whose scopes their roles give, and no navigation to any other. Everything of an examination, its candidates, its access codes, its invigilation, its marking, its results, and its settings, SHALL be reached from the examination. A staff member SHALL begin with the first area their roles give, and one who has a single area SHALL be shown no navigation.
+
+#### Scenario: Marker signed in
+- **WHEN** a staff member holding only the marker role signs in
+- **THEN** the interface shows the examinations that have responses to mark, and no link to candidates, results, the item bank, or settings
+
+#### Scenario: Only the results
+- **WHEN** a staff member holding only the results role signs in, and opens a closed examination with 2 final results, one of a marked essay
+- **THEN** they begin with the examinations and are shown no navigation, the examination leads to its results, which they read with the marks and release, and no screen offers them a correction, a rescoring, an outcome to give, a computation, or a change of the examination
+
+#### Scenario: Examination of someone assigned to one room
+- **WHEN** an invigilator assigned to "Lab 2" alone opens a draft with entries in "Lab 2" and "Lab 3", and later the same examination published
+- **THEN** its page leads to its candidates, and once published to its access codes and invigilation, and offers neither its settings, its publication, its close, nor its deletion
+
+### Requirement: Address that a role does not give
+The address of a screen that a staff member's roles do not give SHALL answer that no page of theirs has it, with a way to where they begin. No screen SHALL ask the assessment platform for what their roles refuse, nor lead to a screen they do not have.
+
+#### Scenario: Every address as every role
+- **WHEN** an author, an invigilator, a coordinator, a marker, and a staff member holding only the results role each open the address of every screen
+- **THEN** each address shows its screen or says that no page of theirs has it, the assessment platform refuses none of their requests for a missing scope, and no link of a screen leads to one that is not theirs
+
+### Requirement: Uses only the assessment platform's API
+The staff interface SHALL make every request to the endpoints of the assessment platform's published API description, and to the kernel only as the player does during a preview and when it shows a response to mark.
+
+#### Scenario: Requests of a whole examination
+- **WHEN** staff members hold an examination in the staff interface from the import of a package to the release of results
+- **THEN** every request the browser made, other than those of the player in a preview and in a response to mark, is to an endpoint the published description names
+
+### Requirement: Complete for an examination
+The staff interface SHALL offer every operation of the API a staff session may perform, so that staff members hold an examination without any other client. It MAY leave out an operation that serves programs alone, as the reading of the event log does, whose events a staff member reads in the audit trail and in the record of an entry.
+
+#### Scenario: From a package to released results
+- **WHEN** an author imports a package and assembles a test, an invigilator registers 3 candidates, creates and publishes an examination, discloses the access codes, and admits the candidates, a marker marks their essays, and an administrator releases the results, each in the staff interface
+- **THEN** each of the 3 candidates reads a released result
+
+#### Scenario: Operation new in the API
+- **WHEN** the published description names an operation of a staff session that no screen offers
+- **THEN** a test of the staff interface fails, until a screen offers the operation or the test states why none does
+
+### Requirement: Sign-in that is not accepted
+When a sign-in is not accepted, the staff interface SHALL say that the values were not accepted and that sign-ins are refused for 15 minutes after repeated failures, and SHALL say nothing that tells one reason from another.
+
+#### Scenario: Wrong password
+- **WHEN** a staff member enters a wrong password
+- **THEN** the sign-in screen shows that message, keeps the email address entered, and does not say which value was wrong
+
+### Requirement: Enrolment that is confirmed twice
+When a sign-in link is refused for a code sent again after one that got no answer, the staff interface SHALL say that the sign-in is ready, since the link ended with the enrolment that code confirmed.
+
+#### Scenario: Enrolment whose answer is lost
+- **WHEN** a staff member enters the code of their authenticator, the enrolment completes, its answer is lost, and they confirm the code again
+- **THEN** the screen says that the sign-in is ready, and leads to it
+
+### Requirement: Ended staff session
+When a request is refused because the staff session has ended, the staff interface SHALL ask the staff member to sign in again and SHALL then return them to the screen they were on, with what they had entered.
+
+#### Scenario: Session ended while marking
+- **WHEN** a marker's staff session ends while a taken response is open, and the marker signs in again within its reservation
+- **THEN** the interface shows that response again
+
+#### Scenario: Connection lost while signing in again
+- **WHEN** a staff member whose staff session ended in the middle of a form signs in again, and the connection is lost before the interface has read who signed in
+- **THEN** the interface offers to try again, and then shows the form as it was
+
+### Requirement: Content of the page is restricted
+The pages of the staff interface SHALL be served with a content security policy that allows scripts and styles from the assessment platform's origin and, for the player of a preview and of a response to mark, only what `specs/player/portable-custom-interactions` "Host page policy" names for the organisation's kernel, and that forbids every other site from framing them.
+
+#### Scenario: Staff interface in a frame
+- **WHEN** a page of another origin loads the staff interface in a frame
+- **THEN** the browser refuses to show it
+
+#### Scenario: Script of another origin
+- **WHEN** a page of the staff interface is made to load a script from `https://elsewhere.example`
+- **THEN** the browser blocks the request
+
+#### Scenario: Preview of a portable custom interaction
+- **WHEN** an author previews an item that holds a portable custom interaction and changes its response
+- **THEN** the interaction runs and the kernel records the response

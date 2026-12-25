@@ -1,0 +1,194 @@
+{
+  "title": "Each arithmetic operator gives the value the information model defines: qti-divide, qti-integer-divide, qti-integer-modulus, qti-integer-to-float, qti-power, qti-gcd, qti-lcm, qti-multiple, qti-min, qti-max, qti-math-constant, qti-math-operator, and qti-stats-operator",
+  "features": ["I-9a"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-9a Response Processing: Full"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.19 Divide Expression",
+      "quote": "The result is a single float that corresponds to the first expression divided by the second expression. If either of the sub-expressions is NULL then the operator results in NULL. Item authors should make every effort to ensure that the value of the second expression is never 0, however, if it is zero or the resulting value is outside the value set defined by float (not including positive and negative infinity) then the operator should result in NULL."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.24 Integer Divide Expression",
+      "quote": "The result is the single integer that corresponds to the first expression (x) divided by the second expression (y) rounded down to the greatest integer (i) such that i LTE (x/y)."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.25 Integer Modulus Expression",
+      "quote": "If z is the result of the corresponding qti-integer-divide operator then the result is x-z*y."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.33 Integer to Float Expression",
+      "quote": "The result is a value of base-type float with the same numeric value."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.30 Power Expression",
+      "quote": "The result is a single float that corresponds to the first expression raised to the power of the second."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.11 GCD Expression",
+      "quote": "If some, but not all, of the arguments are zero, the result is the gcd of the non-zero arguments, gcd(0,n)=n if n!=0."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.12 LCM Expression",
+      "quote": "The result is a single integer equal in value to the lowest common multiple (lcm) of the argument values."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.14 Max Expression",
+      "quote": "The result is a single float, or, if all sub-expressions are of integer type, a single integer, equal in value to the greatest of the argument values"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.13 Min Expression",
+      "quote": "The result is a single float, or, if all sub-expressions are of integer type, a single integer, equal in value to the smallest of the argument values"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.1.7 Math Constant Expression",
+      "quote": "The result is a mathematical constant returned as a single float, e.g. Pi and e."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.24.1 \"name\" Characteristic Description",
+      "quote": "Enumerated value set of: { pi | e }"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.39 Math Operator Expression",
+      "quote": "The result is a single float, except for the functions signum, floor and ceil, which return a single integer."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.91.1 \"name\" Characteristic Description",
+      "quote": "This is the name of the math operator (this is from an enumerated list)."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.44 Stats Operator Expression",
+      "quote": "The qti-stats-operator operator takes 1 sub-expression which is a container of multiple or ordered cardinality and has a numerical base-type. The result is a single float."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.136.1 \"name\" Characteristic Description",
+      "quote": "Enumerated value set of: { mean | sampleVariance | sampleSD | popVariance | popSD }"
+    }
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "integer": -7
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:35Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "item": {
+          "state": "closed",
+          "variables": {
+            "QUOTIENT": {
+              "base": {
+                "float": -3.5
+              }
+            },
+            "QUOTIENT_BY_ZERO": {
+              "base": null
+            },
+            "INTEGER_QUOTIENT": {
+              "base": {
+                "integer": -4
+              }
+            },
+            "REMAINDER": {
+              "base": {
+                "integer": 1
+              }
+            },
+            "AS_FLOAT": {
+              "base": {
+                "float": -7
+              }
+            },
+            "POWER": {
+              "base": {
+                "float": 1024
+              }
+            },
+            "DIVISOR": {
+              "base": {
+                "integer": 6
+              }
+            },
+            "MULTIPLE": {
+              "base": {
+                "integer": 12
+              }
+            },
+            "MAXIMUM": {
+              "base": {
+                "float": 3
+              }
+            },
+            "MINIMUM": {
+              "base": {
+                "integer": -7
+              }
+            },
+            "PI": {
+              "base": {
+                "float": 3.141592653589793
+              }
+            },
+            "ABSOLUTE": {
+              "base": {
+                "float": 7
+              }
+            },
+            "FLOOR": {
+              "base": {
+                "integer": -4
+              }
+            },
+            "MEAN": {
+              "base": {
+                "float": 5
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "title": "An object parameter whose value names a template variable declared with param-variable takes its value, and one naming another variable is left as written",
+  "features": ["I-3", "I-5"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-5 Template Processing"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.151.4 \"param-variable\" Characteristic Description",
+      "quote": "This characteristic determines whether or not the template variable's value should be substituted for object parameter values that match its name."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.29.2 \"value\" Characteristic Description",
+      "quote": "If the value is the name of a template variable that was declared with the paramVariable set to true then the template variable's value is passed to the object as the value for the given parameter."
+    }
+  ],
+  "interpretations": ["INT-048"],
+  "scenarios": ["qti/item-processing#Template variable in an object parameter"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "expect": {
+      "item": {
+        "presented": {
+          "orbit": {
+            "element": "object",
+            "parameters": {
+              "radius": "9376",
+              "period": "PERIOD",
+              "label": "Phobos"
+            }
+          }
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    }
+  ]
+}

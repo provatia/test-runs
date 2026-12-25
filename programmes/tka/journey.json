@@ -1,0 +1,366 @@
+{
+  "screens": [
+    {
+      "screen": "Login",
+      "statements": [
+        {
+          "statement": "The candidate receives a login card before the first test, and logs in to the application with its username and password.",
+          "cites": [
+            {
+              "document": "K56",
+              "at": "Bab II E angka 8",
+              "quote": "Mendapatkan kartu login sebelum memulai tes pada hari pertama pelaksanaan TKA dan AN."
+            },
+            {
+              "document": "SIM",
+              "at": "login page",
+              "quote": "Silakan login dengan menggunakan username dan password yang anda miliki"
+            }
+          ],
+          "demands": [],
+          "note": "An access code stands for the username and password in a simulation."
+        },
+        {
+          "statement": "Each candidate's login card shows their identity, photo, room, session, username, and password.",
+          "cites": [
+            {
+              "document": "JT26",
+              "at": "p. 8, definition 35",
+              "quote": "Kartu Login adalah kartu yang berisi identitas, pas foto, ruang, gelombang, sesi, username, dan password."
+            }
+          ],
+          "demands": ["slip-with-photo"]
+        },
+        {
+          "statement": "Before the candidates enter the room, the invigilator checks that the photo on the login card, the photo on the participant card, and the candidate's face agree.",
+          "cites": [
+            {
+              "document": "K56",
+              "at": "PDF p. 61, tata tertib pengawas huruf f",
+              "quote": "memastikan antara foto pada kartu login peserta, foto pada kartu peserta, dengan wajah  peserta sudah sesuai"
+            }
+          ],
+          "demands": [
+            "candidate-photo-at-check-in",
+            "identity-check-before-start"
+          ]
+        }
+      ]
+    },
+    {
+      "screen": "Konfirmasi data peserta",
+      "statements": [
+        {
+          "statement": "The candidate types their name and date of birth, as their identity papers give them, and the token the invigilator announces.",
+          "cites": [
+            {
+              "document": "K56",
+              "at": "Bab XII A angka 7 huruf i",
+              "quote": "mengisi kolom nama peserta dan tanggal lahir yang sesuai dengan data identitas diri setelah masuk ke dalam aplikasi asesmen"
+            },
+            {
+              "document": "SIM",
+              "at": "konfirmasi_data page",
+              "quote": "Ketikkan token di sini"
+            }
+          ],
+          "demands": [
+            "identity-confirmed-before-start",
+            "identity-typed-at-start",
+            "start-code"
+          ],
+          "note": "A simulation shows the candidate their details in place of asking them to type them."
+        },
+        {
+          "statement": "The token that opens the questions is a random code that changes at a set period; the proctor releases it and tells the invigilators.",
+          "cites": [
+            {
+              "document": "JT25",
+              "at": "p. 14, definition 53",
+              "quote": "Token adalah sebuah kode acak yang berubah pada periode tertentu dan digunakan oleh peserta tes untuk mengakses soal."
+            },
+            {
+              "document": "JT25",
+              "at": "p. 39, tugas proktor angka 10",
+              "quote": "Merilis dan menginformasikan token kepada pengawas"
+            }
+          ],
+          "demands": ["start-code", "staff-roles-of-an-examination"],
+          "note": "The proctor operates the application and releases the token; the invigilator watches at most 20 candidates (JT25 p. 40). Provatia's coordinator and invigilator take these roles."
+        }
+      ]
+    },
+    {
+      "screen": "Konfirmasi tes",
+      "statements": [
+        {
+          "statement": "The candidate sees the test's name and the time it allows, and the test starts when they press Mulai.",
+          "cites": [
+            {
+              "document": "SIM",
+              "at": "konfirmasi_tes page",
+              "quote": "Alokasi Waktu Tes"
+            }
+          ],
+          "demands": ["identity-confirmed-before-start"]
+        }
+      ]
+    },
+    {
+      "screen": "Latihan",
+      "statements": [
+        {
+          "statement": "Each session opens with five minutes of practice, which count for nothing.",
+          "cites": [
+            {
+              "document": "PROD",
+              "at": "Jadwal Pelaksanaan & Mata Uji Reguler",
+              "quote": "Latihan (5 menit)"
+            }
+          ],
+          "demands": ["practice-before-test"]
+        }
+      ]
+    },
+    {
+      "screen": "Soal",
+      "statements": [
+        {
+          "statement": "Each subject has its own session and time, and a candidate takes Bahasa Indonesia, Bahasa Inggris, and Matematika, and the two subjects they chose: of nineteen at SMA/MA, and of twenty at SMK/MAK.",
+          "cites": [
+            {
+              "document": "PROD",
+              "at": "Jadwal Pelaksanaan & Mata Uji Reguler",
+              "quote": "Mata Pelajaran Pilihan Pertama (60 menit) + Mata Pelajaran Pilihan Kedua (60 menit)"
+            },
+            {
+              "document": "K56",
+              "at": "Bab IV A angka 4",
+              "quote": "Peserta TKA dan AN jenjang SMA/MA/sederajat dan SMK/MAK memilih sebanyak 2 (dua) mata pelajaran pilihan"
+            },
+            {
+              "document": "K56",
+              "at": "Bab IV A angka 4",
+              "quote": "Pada angka (1) sampai dengan angka (20) untuk jenjang SMK/MAK."
+            }
+          ],
+          "demands": ["time-limit-of-a-part", "chosen-subjects-per-candidate"],
+          "note": "No document of the ministry says what the application does when a subject's time ends."
+        },
+        {
+          "statement": "The candidate answers a question by one option, by every correct option of several, or by one of two answers for each statement of a table.",
+          "cites": [
+            {
+              "document": "KA45",
+              "at": "pp. 8 and 9",
+              "quote": "Ada tiga bentuk soal dalam TKA, yaitu (1) pilihan ganda sederhana, (2) pilihan ganda kompleks model multiple choice multiple answers (MCMA), dan (3) pilihan ganda kompleks kategori."
+            }
+          ],
+          "demands": ["kinds-of-question"],
+          "note": "A text of a language serves three questions, as in KA45's samples."
+        },
+        {
+          "statement": "A candidate with a visual sensory disability takes the test with a screen reader.",
+          "cites": [
+            {
+              "document": "K56",
+              "at": "Bab III D angka 26",
+              "quote": "menyiapkan aplikasi screen reader bagi murid disabilitas sensorik netra"
+            }
+          ],
+          "demands": ["screen-reader-operation"]
+        },
+        {
+          "statement": "The questions differ by zone and by session.",
+          "cites": [
+            {
+              "document": "TAK25",
+              "at": "p. 4",
+              "quote": "Soal-soal TKA dirancang berbeda berdasarkan zona dan sesi."
+            }
+          ],
+          "demands": ["different-items-per-examination"]
+        }
+      ]
+    },
+    {
+      "screen": "Survei",
+      "statements": [
+        {
+          "statement": "In the sessions of Bahasa Indonesia and Bahasa Inggris, a survey of the Asesmen Nasional follows the subject, and is no part of its score.",
+          "cites": [
+            {
+              "document": "PROD",
+              "at": "Jadwal Pelaksanaan & Mata Uji Reguler",
+              "quote": "Bahasa Indonesia Wajib & Literasi Membaca (75 menit) + Survei Karakter (25 menit)"
+            },
+            {
+              "document": "K56",
+              "at": "Bab IV B",
+              "quote": "Survei Lingkungan Belajar mengukur kualitas lingkungan belajar pada satuan pendidikan"
+            }
+          ],
+          "demands": ["unscored-items"]
+        }
+      ]
+    },
+    {
+      "screen": "Moda semi daring",
+      "statements": [
+        {
+          "statement": "In a school that takes the test semi daring, the candidates' computers answer without a connection, and the answers are uploaded after the session.",
+          "cites": [
+            {
+              "document": "K56",
+              "at": "Bab VI A angka 3 huruf b",
+              "quote": "Moda pelaksanaan dipilih antara moda daring atau semi daring."
+            },
+            {
+              "document": "JT26",
+              "at": "definition 42",
+              "quote": "Sedangkan akses komputer klien ketika pelaksanaan tidak memerlukan koneksi internet."
+            }
+          ],
+          "demands": ["offline-delivery"],
+          "note": "A school's own server is left out of this change; each computer answering alone, which offline-delivery states, stays outside."
+        },
+        {
+          "statement": "The centre opens and closes synchronisation for each school by its schedule, and the province unlocks a proctor's computer so that another can synchronise in its place.",
+          "cites": [
+            {
+              "document": "JT25",
+              "at": "p. 37, tugas pusat huruf e",
+              "quote": "Mengaktifkan dan menonaktifkan akses sinkronisasi untuk satuan pendidikan moda semi daring sesuai jadwal yang telah ditentukan"
+            },
+            {
+              "document": "JT25",
+              "at": "p. 38, tugas provinsi huruf e",
+              "quote": "Melakukan unlock sinkronisasi dan serial number pada ID Proktor untuk moda semi daring"
+            }
+          ],
+          "demands": []
+        },
+        {
+          "statement": "A school without internet on the day takes the test semi daring with an offline token, once every candidate and session is synchronised.",
+          "cites": [
+            {
+              "document": "JT25",
+              "at": "p. 42, huruf C angka 3 and 4",
+              "quote": "Setelah permohonan disetujui, proktor dapat melihat token offline melalui laman Manajemen TKA pada menu sekolah blank spot"
+            }
+          ],
+          "demands": []
+        },
+        {
+          "statement": "After each session the proctor uploads the candidates' responses from the proctor's computer to the centre, and keeps a backup file of them on external storage.",
+          "cites": [
+            {
+              "document": "JT25",
+              "at": "p. 45, angka 2",
+              "quote": "Khusus untuk pelaksanaan moda semi daring, proktor mengunggah respon peserta pada setiap sesi ke peladen (server) pusat."
+            },
+            {
+              "document": "JT25",
+              "at": "p. 14, definition 54",
+              "quote": "File Backup Source adalah file hasil proses duplikasi atau salinan dari kumpulan data hasil test yang disimpan dalam media penyimpanan eksternal."
+            }
+          ],
+          "demands": []
+        },
+        {
+          "statement": "The proctor marks the absent candidates, and fills in, signs, and uploads the report and the attendance list of the session.",
+          "cites": [
+            {
+              "document": "JT25",
+              "at": "p. 39, tugas proktor angka 14 and 15",
+              "quote": "Mengisi, mencetak, menandatangani, dan mengunggah berita acara, dan daftar hadir"
+            },
+            {
+              "document": "K56",
+              "at": "PDF p. 43",
+              "quote": "memastikan dokumen berita acara, daftar hadir, dan pakta integritas yang telah ditandatangani oleh proktor dan pengawas ruang"
+            }
+          ],
+          "demands": ["examination-report"]
+        },
+        {
+          "statement": "A candidate who could not take the test at its time because of a technical fault, such as a power cut, a network fault, or a broken device, takes it in a make-up session.",
+          "cites": [
+            {
+              "document": "JT25",
+              "at": "p. 44, angka 2",
+              "quote": "dapat mengikuti TKA melalui TKA susulan"
+            },
+            {
+              "document": "K56",
+              "at": "PDF p. 49, huruf B angka 4",
+              "quote": "TKA dan AN susulan/kondisi khusus merupakan pelaksanaan bagi peserta yang tidak dapat mengikuti tes pada jadwal utama karena alasan yang sah dan dapat dibuktikan."
+            }
+          ],
+          "demands": ["make-up-examination"]
+        }
+      ]
+    },
+    {
+      "screen": "Hasil",
+      "statements": [
+        {
+          "statement": "No score is shown at the test; the results are announced on a day weeks later, and the candidate receives through their school a certificate of each subject's score, from 200 to 800 to two decimals.",
+          "cites": [
+            {
+              "document": "PROD",
+              "at": "timeline",
+              "quote": "Pengumuman Hasil TKA Tahun 2026 Penerbitan SHTKA Resmi"
+            },
+            {
+              "document": "K56",
+              "at": "Bab X D angka 1 and 2",
+              "quote": "Kementerian mengumumkan hasil TKA sesuai dengan jadwal yang telah ditetapkan."
+            },
+            {
+              "document": "K56",
+              "at": "Bab X B angka 5",
+              "quote": "dilaporkan dalam rentang nilai 200 (dua ratus) sampai dengan 800 (delapan ratus) dengan pembulatan 2 (dua) angka di belakang koma"
+            }
+          ],
+          "demands": [
+            "results-released-later",
+            "part-scores-shown-to-candidate",
+            "score-from-irt-model"
+          ]
+        },
+        {
+          "statement": "The certificate carries a QR code that verifies it offline or online, and a code of its own, different for each candidate, by which it is also verified.",
+          "cites": [
+            {
+              "document": "TAK25",
+              "at": "p. 20",
+              "quote": "Di bagian bawah lembar SHTK terdapat Barcode (QRcode) yang berfungsi untuk memverifikasi keabsahan SHTKA baik secara luring maupun daring."
+            },
+            {
+              "document": "TAK25",
+              "at": "p. 20",
+              "quote": "Setiap SHTKA mempunyai kode unik yang berbeda antar murid. Kode ini juga dapat digunakan untuk Verifikasi SHTKA."
+            }
+          ],
+          "demands": ["report-verified-by-code", "result-lookup-by-number"]
+        },
+        {
+          "statement": "Each score is reported with a category: Baik, Memadai, or Kurang, and Istimewa from 725.00.",
+          "cites": [
+            {
+              "document": "K56",
+              "at": "Bab X C angka 3"
+            },
+            {
+              "document": "K56",
+              "at": "Bab X C angka 5",
+              "quote": "mendapatkan nilai 725,00 atau lebih"
+            }
+          ],
+          "demands": ["level-from-score"]
+        }
+      ]
+    }
+  ]
+}

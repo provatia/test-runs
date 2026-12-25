@@ -1,0 +1,170 @@
+{
+  "title": "Interactions that shuffle ten choices present them in another order than the content declares",
+  "features": ["Q-1", "Q-2", "Q-6", "Q-12", "Q-13", "Q-15"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.4 QTI 3.0 Interactions, Q-2 Choice Interaction",
+      "quote": "The “shuffle” attribute and associated SimpleChoice “fixed” attribute are not required for any certification level."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.30.1 \"shuffle\" Characteristic Description",
+      "quote": "If the shuffle characteristic is 'true' then the delivery engine must randomize the order in which the choices are initially presented, subject to the value of the fixed attribute of each choice."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.97.1 \"shuffle\" Characteristic Description",
+      "quote": "If the shuffle characteristic is 'true' then the delivery engine must randomize the order in which the choices are initially presented, subject to the value of the fixed attribute of each choice."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.8.1 \"shuffle\" Characteristic Description",
+      "quote": "If the shuffle characteristic is 'true' then the delivery engine must randomize the order in which the choices are initially presented, subject to the value of the fixed attribute of each choice."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.89.1 \"shuffle\" Characteristic Description",
+      "quote": "If the shuffle characteristic is 'true' then the delivery engine must randomize the order in which the choices are initially presented, subject to the value of the fixed attribute of each choice."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.57.1 \"shuffle\" Characteristic Description",
+      "quote": "If the shuffle characteristic is 'true' then the delivery engine must randomize the order in which the choices (not the gaps) are initially presented, subject to the value of the fixed attribute of each choice."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.74.1 \"shuffle\" Characteristic Description",
+      "quote": "If the shuffle characteristic is true then the delivery engine must randomize the order in which the choices are initially presented, subject to the value of the fixed attribute of each choice."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.132.2 \"fixed\" Characteristic Description",
+      "quote": "If fixed is 'true' for a choice then the position of this choice within the interaction must not be changed by the delivery engine even if the immediately enclosing interaction supports the shuffling of choices. If no value is specified then the choice is free to be shuffled."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.131.2 \"fixed\" Characteristic Description",
+      "quote": "If fixed is 'true' for a choice then the position of this choice within the interaction must not be changed by the delivery engine even if the immediately enclosing interaction supports the shuffling of choices."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.73.2 \"fixed\" Characteristic Description",
+      "quote": "If fixed is true for a choice then the position of this choice within the interaction must not be changed by the delivery engine even if the immediately enclosing interaction supports the shuffling of choices."
+    }
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "expect": {
+      "item": {
+        "order": {
+          "CHOICE": {
+            "$permutationOf": [
+              "One",
+              "Two",
+              "Three",
+              "Four",
+              "Five",
+              "Six",
+              "Seven",
+              "Eight",
+              "Nine",
+              "Ten"
+            ],
+            "$reordered": true
+          },
+          "ORDER": {
+            "$permutationOf": [
+              "One",
+              "Two",
+              "Three",
+              "Four",
+              "Five",
+              "Six",
+              "Seven",
+              "Eight",
+              "Nine",
+              "Ten"
+            ],
+            "$reordered": true
+          },
+          "ASSOCIATE": {
+            "$permutationOf": [
+              "One",
+              "Two",
+              "Three",
+              "Four",
+              "Five",
+              "Six",
+              "Seven",
+              "Eight",
+              "Nine",
+              "Ten"
+            ],
+            "$reordered": true
+          },
+          "MATCH": {
+            "$permutationOf": [
+              "One",
+              "Two",
+              "Three",
+              "Four",
+              "Five",
+              "Six",
+              "Seven",
+              "Eight",
+              "Nine",
+              "Ten",
+              "Odd",
+              "Even"
+            ],
+            "$fixed": ["Odd", "Even"],
+            "$reordered": true
+          },
+          "GAPS": {
+            "$permutationOf": [
+              "One",
+              "Two",
+              "Three",
+              "Four",
+              "Five",
+              "Six",
+              "Seven",
+              "Eight",
+              "Nine",
+              "Ten"
+            ],
+            "$reordered": true
+          },
+          "INLINE": {
+            "$permutationOf": [
+              "One",
+              "Two",
+              "Three",
+              "Four",
+              "Five",
+              "Six",
+              "Seven",
+              "Eight",
+              "Nine",
+              "Ten"
+            ],
+            "$reordered": true
+          }
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    }
+  ]
+}

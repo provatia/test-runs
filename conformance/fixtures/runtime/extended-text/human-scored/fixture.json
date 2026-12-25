@@ -1,0 +1,142 @@
+{
+  "title": "An extended text interaction takes one string, and the human-scored SCORE that its response processing would set to 1 stays 0 and awaits a scorer until a value is supplied",
+  "features": ["Q-5", "I-2"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.4 QTI 3.0 Interactions, Q-5 Extended Text Interaction",
+      "quote": "An Extended Text Interaction (extended-text-interaction) is a block interaction that allows the candidate to enter an extended amount of text."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.4.2.3 Extended Text Interaction",
+      "quote": "When bound to response variable with single cardinality a single string of text is required from the candidate."
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "3.4.5 External Scoring",
+      "quote": "This makes QTI compliant systems aware that the final value of SCORE has to be set by a human scorer after the Item Session has closed."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.2.2.3 Outcomes Variable",
+      "quote": "If no default value is given in the declaration then the outcome variable is initialized to NULL unless the outcome is of a numeric type (integer or float) in which case it is initialized to 0."
+    }
+  ],
+  "interpretations": ["INT-044"],
+  "scenarios": [
+    "qti/item-processing#Essay awaiting a human score",
+    "qti/item-processing#External score supplied"
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:02:00Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "string": ["Iron oxide", "covers its surface."]
+            }
+          }
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "item": {
+          "variables": {
+            "RESPONSE": {
+              "base": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:04:00Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "string": "Iron oxide in its dust and rocks reflects red light."
+            }
+          }
+        }
+      },
+      "expect": {
+        "item": {
+          "variables": {
+            "RESPONSE": {
+              "base": {
+                "string": "Iron oxide in its dust and rocks reflects red light."
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:05:00Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "item": {
+          "state": "closed",
+          "awaitingExternalScore": [
+            {
+              "outcome": "SCORE",
+              "kind": "human"
+            }
+          ],
+          "variables": {
+            "SCORE": {
+              "base": {
+                "float": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-06T14:00:00Z",
+      "input": {
+        "type": "externalScore",
+        "outcome": "SCORE",
+        "value": {
+          "base": {
+            "float": 4
+          }
+        }
+      },
+      "expect": {
+        "item": {
+          "state": "closed",
+          "variables": {
+            "SCORE": {
+              "base": {
+                "float": 4
+              }
+            }
+          },
+          "awaitingExternalScore": []
+        }
+      }
+    }
+  ]
+}

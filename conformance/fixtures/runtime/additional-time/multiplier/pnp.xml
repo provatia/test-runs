@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<access-for-all-pnp xmlns="http://www.imsglobal.org/xsd/qti/qtiv3p0/imsafa3p0pnp_v1p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/qti/qtiv3p0/imsafa3p0pnp_v1p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqtiv3p0_afa3p0pnp_v1p0.xsd">
+  <additional-testing-time>
+    <time-multiplier>1.5</time-multiplier>
+  </additional-testing-time>
+</access-for-all-pnp>

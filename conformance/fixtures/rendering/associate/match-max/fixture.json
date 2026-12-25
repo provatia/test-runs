@@ -1,0 +1,52 @@
+{
+  "title": "A choice of an associate interaction with match-max of 1 takes part in one association, and a second with it cannot be made",
+  "features": ["Q-1"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.4 QTI 3.0 Interactions, Q-1 Associate Interaction"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.4.1.3 Associate Interaction",
+      "quote": "An associate interaction is a blockInteraction that presents candidates with a number of choices and allows them to create associations between them."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.131.6 \"match-max\" Characteristic Description",
+      "quote": "The maximum number of choices this choice may be associated with. If match-max is 0 then there is no restriction."
+    }
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "actions": [
+    {
+      "type": "associate",
+      "interaction": "RESPONSE",
+      "pair": ["Sun", "Earth"]
+    },
+    {
+      "type": "associate",
+      "interaction": "RESPONSE",
+      "pair": ["Sun", "Mars"]
+    },
+    {
+      "type": "associate",
+      "interaction": "RESPONSE",
+      "pair": ["Moon", "Earth"]
+    }
+  ],
+  "expect": {
+    "responses": {
+      "RESPONSE": {
+        "list": {
+          "pair": [
+            ["Sun", "Earth"],
+            ["Moon", "Earth"]
+          ]
+        }
+      }
+    }
+  }
+}

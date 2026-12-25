@@ -1,0 +1,464 @@
+{
+  "title": "Each interaction and choice of the fixture interactions/global-attributes that names screen-reader in data-qti-suppress-tts is shown and keeps its place for assistive technology",
+  "features": [
+    "A-2a",
+    "A-2b",
+    "A-40f",
+    "I-6",
+    "Q-1",
+    "Q-10",
+    "Q-11",
+    "Q-12",
+    "Q-13",
+    "Q-14",
+    "Q-15",
+    "Q-17",
+    "Q-18",
+    "Q-19",
+    "Q-2",
+    "Q-20",
+    "Q-21",
+    "Q-3",
+    "Q-4",
+    "Q-5",
+    "Q-6",
+    "Q-7",
+    "Q-8",
+    "Q-9"
+  ],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.5 QTI 3.0 Accessibility, A-40f Text-to-Speech Suppression",
+      "quote": "For candidates who have the spoken support in their PNP, content that is within an element that contains the attribute “data-qti-suppress-tts” must not be read aloud to the candidate based on their reading-type and the vocabulary provided in the attribute."
+    },
+    {
+      "document": "QTI 3 shared vocabulary and CSS classes",
+      "section": "1.1.1.3 Data-attribute = data-qti-suppress-tts",
+      "quote": "To suppress text-to-speech (i.e., to hide content from assistive technology like screen readers) the accepted web practice and the QTI 3 recommended practice is to use the aria-hidden=\"true\" attribute in the element you are trying to hide and prevent that content from being read aloud."
+    }
+  ],
+  "interpretations": ["INT-107"],
+  "scenarios": ["player/accessibility#Suppression on a choice"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "id": "associate-xml",
+        "attributes": {
+          "aria-hidden": "false"
+        }
+      },
+      {
+        "id": "associable-mars-xml",
+        "attributes": {
+          "aria-hidden": null
+        }
+      },
+      {
+        "id": "choice-xml",
+        "attributes": {
+          "aria-hidden": "false"
+        }
+      },
+      {
+        "id": "simple-mars-xml",
+        "attributes": {
+          "aria-hidden": null
+        }
+      },
+      {
+        "id": "drawing-xml",
+        "attributes": {
+          "aria-hidden": "false"
+        }
+      },
+      {
+        "id": "end-attempt-xml",
+        "attributes": {
+          "aria-hidden": "false"
+        }
+      },
+      {
+        "id": "extended-text-xml",
+        "attributes": {
+          "aria-hidden": "false"
+        }
+      },
+      {
+        "id": "gap-match-xml",
+        "attributes": {
+          "aria-hidden": "false"
+        }
+      },
+      {
+        "id": "gap-text-phobos-xml",
+        "attributes": {
+          "aria-hidden": null
+        }
+      },
+      {
+        "id": "gap-larger-xml",
+        "attributes": {
+          "aria-hidden": "false"
+        }
+      },
+      {
+        "id": "graphic-associate-xml",
+        "attributes": {
+          "aria-hidden": "false"
+        }
+      },
+      {
+        "id": "associable-mercury-xml",
+        "attributes": {
+          "aria-hidden": "false"
+        }
+      },
+      {
+        "id": "graphic-gap-match-xml",
+        "attributes": {
+          "aria-hidden": "false"
+        }
+      },
+      {
+        "id": "gap-img-saturn-xml",
+        "attributes": {
+          "aria-hidden": null
+        }
+      },
+      {
+        "id": "graphic-order-xml",
+        "attributes": {
+          "aria-hidden": "false"
+        }
+      },
+      {
+        "id": "order-mercury-xml",
+        "attributes": {
+          "aria-hidden": "false"
+        }
+      },
+      {
+        "id": "hotspot-xml",
+        "attributes": {
+          "aria-hidden": "false"
+        }
+      },
+      {
+        "id": "hotspot-earth-xml",
+        "attributes": {
+          "aria-hidden": "false"
+        }
+      },
+      {
+        "id": "hottext-xml",
+        "attributes": {
+          "aria-hidden": "false"
+        }
+      },
+      {
+        "id": "hottext-orbit-xml",
+        "attributes": {
+          "aria-hidden": "false"
+        }
+      },
+      {
+        "id": "inline-choice-xml",
+        "attributes": {
+          "aria-hidden": "false"
+        }
+      },
+      {
+        "id": "label-xml",
+        "attributes": {
+          "aria-hidden": "false"
+        }
+      },
+      {
+        "id": "inline-two-xml",
+        "attributes": {
+          "aria-hidden": "false"
+        }
+      },
+      {
+        "id": "match-xml",
+        "attributes": {
+          "aria-hidden": "false"
+        }
+      },
+      {
+        "id": "source-mariner-xml",
+        "attributes": {
+          "aria-hidden": null
+        }
+      },
+      {
+        "id": "target-mars-xml",
+        "attributes": {
+          "aria-hidden": null
+        }
+      },
+      {
+        "id": "media-xml",
+        "attributes": {
+          "aria-hidden": "false"
+        }
+      },
+      {
+        "id": "order-xml",
+        "attributes": {
+          "aria-hidden": "false"
+        }
+      },
+      {
+        "id": "order-earth-xml",
+        "attributes": {
+          "aria-hidden": "false"
+        }
+      },
+      {
+        "id": "position-object-xml",
+        "attributes": {
+          "aria-hidden": "false"
+        }
+      },
+      {
+        "id": "select-point-xml",
+        "attributes": {
+          "aria-hidden": "false"
+        }
+      },
+      {
+        "id": "slider-xml",
+        "attributes": {
+          "aria-hidden": "false"
+        }
+      },
+      {
+        "id": "text-entry-xml",
+        "attributes": {
+          "aria-hidden": "false"
+        }
+      },
+      {
+        "id": "upload-xml",
+        "attributes": {
+          "aria-hidden": "false"
+        }
+      },
+      {
+        "id": "associate-lang",
+        "attributes": {
+          "aria-hidden": null
+        }
+      },
+      {
+        "id": "associable-mars-lang",
+        "attributes": {
+          "aria-hidden": null
+        }
+      },
+      {
+        "id": "choice-lang",
+        "attributes": {
+          "aria-hidden": null
+        }
+      },
+      {
+        "id": "simple-mars-lang",
+        "attributes": {
+          "aria-hidden": null
+        }
+      },
+      {
+        "id": "drawing-lang",
+        "attributes": {
+          "aria-hidden": null
+        }
+      },
+      {
+        "id": "end-attempt-lang",
+        "attributes": {
+          "aria-hidden": null
+        }
+      },
+      {
+        "id": "extended-text-lang",
+        "attributes": {
+          "aria-hidden": null
+        }
+      },
+      {
+        "id": "gap-match-lang",
+        "attributes": {
+          "aria-hidden": null
+        }
+      },
+      {
+        "id": "gap-text-phobos-lang",
+        "attributes": {
+          "aria-hidden": null
+        }
+      },
+      {
+        "id": "gap-larger-lang",
+        "attributes": {
+          "aria-hidden": null
+        }
+      },
+      {
+        "id": "graphic-associate-lang",
+        "attributes": {
+          "aria-hidden": null
+        }
+      },
+      {
+        "id": "associable-mercury-lang",
+        "attributes": {
+          "aria-hidden": null
+        }
+      },
+      {
+        "id": "graphic-gap-match-lang",
+        "attributes": {
+          "aria-hidden": null
+        }
+      },
+      {
+        "id": "gap-img-saturn-lang",
+        "attributes": {
+          "aria-hidden": null
+        }
+      },
+      {
+        "id": "graphic-order-lang",
+        "attributes": {
+          "aria-hidden": null
+        }
+      },
+      {
+        "id": "order-mercury-lang",
+        "attributes": {
+          "aria-hidden": null
+        }
+      },
+      {
+        "id": "hotspot-lang",
+        "attributes": {
+          "aria-hidden": null
+        }
+      },
+      {
+        "id": "hotspot-earth-lang",
+        "attributes": {
+          "aria-hidden": null
+        }
+      },
+      {
+        "id": "hottext-lang",
+        "attributes": {
+          "aria-hidden": null
+        }
+      },
+      {
+        "id": "hottext-orbit-lang",
+        "attributes": {
+          "aria-hidden": null
+        }
+      },
+      {
+        "id": "inline-choice-lang",
+        "attributes": {
+          "aria-hidden": null
+        }
+      },
+      {
+        "id": "label-lang",
+        "attributes": {
+          "aria-hidden": null
+        }
+      },
+      {
+        "id": "inline-two-lang",
+        "attributes": {
+          "aria-hidden": null
+        }
+      },
+      {
+        "id": "match-lang",
+        "attributes": {
+          "aria-hidden": null
+        }
+      },
+      {
+        "id": "source-mariner-lang",
+        "attributes": {
+          "aria-hidden": null
+        }
+      },
+      {
+        "id": "target-mars-lang",
+        "attributes": {
+          "aria-hidden": null
+        }
+      },
+      {
+        "id": "media-lang",
+        "attributes": {
+          "aria-hidden": null
+        }
+      },
+      {
+        "id": "order-lang",
+        "attributes": {
+          "aria-hidden": null
+        }
+      },
+      {
+        "id": "order-earth-lang",
+        "attributes": {
+          "aria-hidden": null
+        }
+      },
+      {
+        "id": "stage-lang",
+        "attributes": {
+          "aria-hidden": null
+        }
+      },
+      {
+        "id": "position-object-lang",
+        "attributes": {
+          "aria-hidden": null
+        }
+      },
+      {
+        "id": "select-point-lang",
+        "attributes": {
+          "aria-hidden": null
+        }
+      },
+      {
+        "id": "slider-lang",
+        "attributes": {
+          "aria-hidden": null
+        }
+      },
+      {
+        "id": "text-entry-lang",
+        "attributes": {
+          "aria-hidden": null
+        }
+      },
+      {
+        "id": "upload-lang",
+        "attributes": {
+          "aria-hidden": null
+        }
+      }
+    ]
+  }
+}

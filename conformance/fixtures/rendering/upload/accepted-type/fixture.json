@@ -1,0 +1,43 @@
+{
+  "title": "Choosing a PDF for an upload interaction that expects PDF records the file",
+  "features": ["Q-21"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.4 QTI 3.0 Interactions, Q-21 Upload Interaction"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.4.4.4 Upload Interaction",
+      "quote": "The upload interaction allows the candidate to upload a pre-prepared file representing their response."
+    }
+  ],
+  "scenarios": ["player/rendering#Upload"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "actions": [
+    {
+      "type": "upload",
+      "interaction": "RESPONSE",
+      "file": {
+        "name": "answer.pdf",
+        "mime": "application/pdf",
+        "data": "JVBERi0xLjQKJeLjz9MKMSAwIG9iaiA8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4gZW5kb2JqCjIgMCBvYmogPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFtdIC9Db3VudCAwID4+IGVuZG9iagp0cmFpbGVyIDw8IC9Sb290IDEgMCBSID4+CiUlRU9GCg=="
+      }
+    }
+  ],
+  "expect": {
+    "responses": {
+      "RESPONSE": {
+        "base": {
+          "file": {
+            "name": "answer.pdf",
+            "mime": "application/pdf",
+            "data": "JVBERi0xLjQKJeLjz9MKMSAwIG9iaiA8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4gZW5kb2JqCjIgMCBvYmogPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFtdIC9Db3VudCAwID4+IGVuZG9iagp0cmFpbGVyIDw8IC9Sb290IDEgMCBSID4+CiUlRU9GCg=="
+          }
+        }
+      }
+    }
+  }
+}

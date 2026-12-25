@@ -1,0 +1,208 @@
+{
+  "screens": [
+    {
+      "screen": "Listening",
+      "statements": [
+        {
+          "statement": "The candidate answers the questions in order and by their deadline, clicking the answer chosen.",
+          "cites": [
+            {
+              "document": "EG4",
+              "at": "pp. 20 and 21",
+              "quote": "The system requires you to answer the questions in the correct order and by the deadline, by clicking on the answer you have selected."
+            }
+          ],
+          "demands": ["no-return-to-previous-question", "kinds-of-question"]
+        },
+        {
+          "statement": "The statements of Photographs and Question-Response are spoken one time only.",
+          "cites": [
+            {
+              "document": "EG4",
+              "at": "pp. 20 and 21",
+              "quote": "will not appear on the screen and will be spoken only one time"
+            }
+          ],
+          "demands": ["recording-plays-once-by-itself"]
+        }
+      ]
+    },
+    {
+      "screen": "Reading",
+      "statements": [
+        {
+          "statement": "A timer shows the time left of the section, and clicking it hides the time.",
+          "cites": [
+            {
+              "document": "EG4",
+              "at": "p. 35",
+              "quote": "Clicking on the timer will hide the time."
+            }
+          ],
+          "demands": ["remaining-time-shown", "timer-hidden-by-candidate"]
+        },
+        {
+          "statement": "The candidate moves with Back and Next between the questions, marks one for review, and a review panel marks each answered, unanswered, or marked.",
+          "cites": [
+            {
+              "document": "EG4",
+              "at": "p. 35",
+              "quote": "Mark item for review"
+            },
+            {
+              "document": "EG4",
+              "at": "p. 35",
+              "quote": "Review Panel"
+            }
+          ],
+          "demands": [
+            "free-movement-within-a-part",
+            "flag-for-review",
+            "question-list-marks-answered"
+          ]
+        }
+      ]
+    },
+    {
+      "screen": "Speaking",
+      "statements": [
+        {
+          "statement": "For each task the candidate prepares for the time given, then hears that they begin, and their answer is recorded for the time given.",
+          "cites": [
+            {
+              "document": "HSW",
+              "at": "pp. 17 to 24",
+              "quote": "Begin speaking now."
+            },
+            {
+              "document": "EG4",
+              "at": "p. 26",
+              "quote": "A timer will be visible on the screen."
+            }
+          ],
+          "demands": ["preparation-then-response", "spoken-response-recorded"]
+        }
+      ]
+    },
+    {
+      "screen": "Writing",
+      "statements": [
+        {
+          "statement": "Each answer is typed into its box, whose own cut, copy, paste, undo, and redo replace the keyboard's shortcuts, and no text passes between items; the box counts the words.",
+          "cites": [
+            {
+              "document": "EG4",
+              "at": "pp. 42 and 43",
+              "quote": "Keyboard shortcut keys have been disabled but you can use the editing options on top of the text box."
+            },
+            {
+              "document": "EG4",
+              "at": "pp. 42 and 43",
+              "quote": "You cannot share text or actions between different items."
+            },
+            {
+              "document": "EG4",
+              "at": "pp. 42 and 43",
+              "quote": "The word count is displayed in the upper right of the text box."
+            }
+          ],
+          "demands": ["writing-box-keeps-text-in", "word-count-shown"]
+        },
+        {
+          "statement": "Questions 1 to 5 share 8 minutes; from question 6 on, each question has its own time, moves on by itself when it ends, and none before opens again.",
+          "cites": [
+            {
+              "document": "EG4",
+              "at": "pp. 42 and 43",
+              "quote": "Once a test taker moves to question 6, they cannot return to their previous responses."
+            },
+            {
+              "document": "EG4",
+              "at": "pp. 42 and 43",
+              "quote": "The test will automatically move to the next question once the response time expires."
+            }
+          ],
+          "demands": [
+            "time-limit-of-a-part",
+            "time-limit-per-question",
+            "no-return-to-ended-part"
+          ]
+        },
+        {
+          "statement": "Certified raters score the responses, and the ratings are converted to a scale of 0 to 200 in steps of 10.",
+          "cites": [
+            {
+              "document": "GSW",
+              "at": "p. 12"
+            },
+            {
+              "document": "HSW",
+              "at": "pp. 35 and 36",
+              "quote": "0 to 200 in increments of 10"
+            }
+          ],
+          "demands": ["marker-scored-response", "scaled-score-from-a-table"]
+        }
+      ]
+    },
+    {
+      "screen": "Test centre",
+      "statements": [
+        {
+          "statement": "Identity may be verified at the centre by a thumbprint, a photograph, and video.",
+          "cites": [
+            {
+              "document": "HSW",
+              "at": "p. 13",
+              "quote": "I D verification at the test center may include thumb printing, photographing, video recording"
+            }
+          ],
+          "demands": ["biometric-identity"]
+        }
+      ]
+    },
+    {
+      "screen": "Scores",
+      "statements": [
+        {
+          "statement": "The score of each section of Listening and Reading arrives 7 to 21 days after the test, each on 5 to 495.",
+          "cites": [
+            {
+              "document": "HLR",
+              "at": "p. 34",
+              "quote": "anywhere from 7 to 21 days after the test administration"
+            },
+            {
+              "document": "HLR",
+              "at": "p. 34",
+              "quote": "The official score certificates and score reports will provide you with your score on each section of the test."
+            },
+            {
+              "document": "HLR",
+              "at": "p. 11",
+              "quote": "from 5 to 495"
+            }
+          ],
+          "demands": [
+            "results-released-later",
+            "part-scores-shown-to-candidate"
+          ]
+        },
+        {
+          "statement": "The candidate opens their digital score certificate, and a QR code on the report leads to it.",
+          "cites": [
+            {
+              "document": "EG4",
+              "at": "p. 47",
+              "quote": "A QR code to access your digital score report."
+            }
+          ],
+          "demands": [
+            "report-downloaded-by-candidate",
+            "report-verified-by-code"
+          ]
+        }
+      ]
+    }
+  ]
+}

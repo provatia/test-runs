@@ -1,0 +1,999 @@
+{
+  "title": "Each section's points convert to its band by the table the package carries: Reading 13 points across its two modules, each completed word one, Listening 12, Writing 1 for a sentence built with a marker's 4 and 5 for the two texts, and Speaking a marker's 3; the overall band is the mean of the four rounded to the nearest half, the half up, with the words of the first module of Reading opened again and changed",
+  "session": {
+    "at": "2027-04-10T09:00:00+07:00",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2027-04-10T09:00:01+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:02+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "G1": {
+            "base": {
+              "string": "ol"
+            }
+          },
+          "G2": {
+            "base": {
+              "string": "ir"
+            }
+          },
+          "G3": {
+            "base": {
+              "string": "ot"
+            }
+          },
+          "G4": {
+            "base": {
+              "string": "nd"
+            }
+          },
+          "G5": {
+            "base": {
+              "string": "rds"
+            }
+          },
+          "G6": {
+            "base": {
+              "string": "fe"
+            }
+          },
+          "G7": {
+            "base": {
+              "string": "o"
+            }
+          },
+          "G8": {
+            "base": {
+              "string": "ple"
+            }
+          },
+          "G9": {
+            "base": {
+              "string": "rk"
+            }
+          },
+          "G10": {
+            "base": {
+              "string": "en"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:03+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "READING1-11"
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:04+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:05+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "C"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:06+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "READING1-12"
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:07+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:08+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "D"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:09+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "READING1-13"
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:10+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:11+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:12+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "READING1-01"
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:13+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "G1": {
+            "base": {
+              "string": "ol"
+            }
+          },
+          "G2": {
+            "base": {
+              "string": "ir"
+            }
+          },
+          "G3": {
+            "base": {
+              "string": "ow"
+            }
+          },
+          "G4": {
+            "base": {
+              "string": "nd"
+            }
+          },
+          "G5": {
+            "base": {
+              "string": "rds"
+            }
+          },
+          "G6": {
+            "base": {
+              "string": "fe"
+            }
+          },
+          "G7": {
+            "base": {
+              "string": "o"
+            }
+          },
+          "G8": {
+            "base": {
+              "string": "ple"
+            }
+          },
+          "G9": {
+            "base": {
+              "string": "rk"
+            }
+          },
+          "G10": {
+            "base": {
+              "string": "em"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:14+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "reading-upper",
+            "item": "READING2U-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:15+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:16+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "G1": {
+            "base": {
+              "string": "ol"
+            }
+          },
+          "G2": {
+            "base": {
+              "string": "x"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:17+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "listening-router",
+            "item": "LISTENING1-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:49+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:50+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:51+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:52+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:53+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:54+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:55+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:56+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "C"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:57+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:58+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:59+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "D"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:00+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:01+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:02+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:03+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:04+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:05+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:06+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:07+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:08+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "C"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:09+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:10+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:11+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "D"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:12+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:13+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:14+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:15+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:16+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:17+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:18+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:19+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:20+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "C"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:21+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:22+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:23+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "D"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:24+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:25+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:26+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:27+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "listening-upper",
+            "item": "LISTENING2U-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:29+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "writing",
+            "item": "BUILD-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:31+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:32+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "directedPair": [
+                ["W1", "G1"],
+                ["W2", "G2"],
+                ["W3", "G3"],
+                ["W4", "G4"],
+                ["W5", "G5"]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:33+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:34+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:35+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:36+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:37+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:38+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:39+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:40+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:41+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:42+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:43+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:44+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:45+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:46+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:47+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:48+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:49+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:50+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:51+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:52+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:53+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "string": "Dengan hormat, saya menulis tentang jadwal."
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:54+07:00",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "writing",
+            "item": "DISCUSSION-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:55+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:56+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "string": "Menurut saya, pendapat kedua lebih kuat."
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:57+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "speaking",
+            "item": "REPEAT-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:01:59+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:02:00+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "READING": {
+              "base": {
+                "float": 13
+              }
+            },
+            "READING_SCALED": {
+              "base": {
+                "float": 3
+              }
+            },
+            "LISTENING": {
+              "base": {
+                "float": 12
+              }
+            },
+            "LISTENING_SCALED": {
+              "base": {
+                "float": 2.5
+              }
+            }
+          },
+          "items": {
+            "EMAIL-01": {
+              "awaitingExternalScore": [
+                {
+                  "outcome": "SCORE",
+                  "kind": "human"
+                }
+              ]
+            },
+            "REPEAT-01": {
+              "awaitingExternalScore": [
+                {
+                  "outcome": "SCORE",
+                  "kind": "human"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:00+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "EMAIL-01",
+        "outcome": "SCORE",
+        "value": {
+          "base": {
+            "float": 4
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:10+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "DISCUSSION-01",
+        "outcome": "SCORE",
+        "value": {
+          "base": {
+            "float": 5
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T10:02:20+07:00",
+      "input": {
+        "type": "externalScore",
+        "item": "REPEAT-01",
+        "outcome": "SCORE",
+        "value": {
+          "base": {
+            "float": 3
+          }
+        }
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "READING_SCALED": {
+              "base": {
+                "float": 3
+              }
+            },
+            "LISTENING_SCALED": {
+              "base": {
+                "float": 2.5
+              }
+            },
+            "WRITING": {
+              "base": {
+                "float": 10
+              }
+            },
+            "WRITING_SCALED": {
+              "base": {
+                "float": 3.5
+              }
+            },
+            "SPEAKING": {
+              "base": {
+                "float": 3
+              }
+            },
+            "SPEAKING_SCALED": {
+              "base": {
+                "float": 1.5
+              }
+            },
+            "SCORE": {
+              "base": {
+                "float": 2.5
+              }
+            },
+            "READING1": {
+              "base": {
+                "float": 12
+              }
+            },
+            "LISTENING1": {
+              "base": {
+                "float": 12
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

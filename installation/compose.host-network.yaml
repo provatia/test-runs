@@ -1,0 +1,30 @@
+# The installation of compose.yaml on one machine, whose kernel, LTI
+# tool, and assessment platform share the host's network, so that they
+# reach PostgreSQL, each other, and learning platforms at the addresses of
+# the host's loopback interface, as browsers on the host do;
+# docs/kernel.md#installation runs it after compose.yaml.
+services:
+  postgres:
+    ports:
+      - 127.0.0.1:${PROVATIA_POSTGRES_PORT:-5434}:5432
+
+  kernel:
+    network_mode: host
+    ports: !reset []
+    environment:
+      PROVATIA_DATABASE_URL: postgres://provatia:${PROVATIA_KERNEL_DATABASE_PASSWORD}@127.0.0.1:${PROVATIA_POSTGRES_PORT:-5434}/provatia
+      PROVATIA_LISTEN_ADDRESS: 127.0.0.1:${PROVATIA_KERNEL_PORT:-8080}
+
+  lti-tool:
+    network_mode: host
+    ports: !reset []
+    environment:
+      PROVATIA_LTI_DATABASE_URL: postgres://provatia_lti:${PROVATIA_LTI_DATABASE_PASSWORD}@127.0.0.1:${PROVATIA_POSTGRES_PORT:-5434}/provatia_lti
+      PROVATIA_LTI_LISTEN_ADDRESS: 127.0.0.1:${PROVATIA_LTI_PORT:-8081}
+
+  platform:
+    network_mode: host
+    ports: !reset []
+    environment:
+      PROVATIA_PLATFORM_DATABASE_URL: postgres://provatia_platform:${PROVATIA_PLATFORM_DATABASE_PASSWORD}@127.0.0.1:${PROVATIA_POSTGRES_PORT:-5434}/provatia_platform
+      PROVATIA_PLATFORM_LISTEN_ADDRESS: 127.0.0.1:${PROVATIA_PLATFORM_PORT:-8082}

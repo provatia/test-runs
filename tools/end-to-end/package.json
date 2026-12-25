@@ -1,0 +1,25 @@
+{
+  "name": "@provatia/end-to-end",
+  "version": "0.0.0",
+  "description": "The end-to-end tests: a launch from a learning platform, attempts through the kernel's API, an examination through both interfaces, the simulations of testing programmes, and the local start. Not released.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check-types": "tsc",
+    "test-local-start": "playwright test --config local-start",
+    "test-screen-reader": "playwright test --config screen-reader"
+  },
+  "devDependencies": {
+    "@guidepup/guidepup": "catalog:",
+    "@guidepup/playwright": "catalog:",
+    "@playwright/test": "catalog:",
+    "@provatia/browser-testing": "workspace:*",
+    "@provatia/kernel-client": "workspace:*",
+    "@provatia/kernel-testing": "workspace:*",
+    "@provatia/platform-testing": "workspace:*",
+    "@provatia/player": "workspace:*",
+    "@provatia/player-components": "workspace:*",
+    "@provatia/player-testing": "workspace:*",
+    "@provatia/staff-interface": "workspace:*"
+  }
+}

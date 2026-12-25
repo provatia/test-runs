@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Maps the public schema locations to the copies fetch-sources.sh stores under sources/. -->
+<catalog xmlns="urn:oasis:names:tc:entity:xmlns:xml:catalog">
+  <rewriteSystem systemIdStartString="https://purl.imsglobal.org/" rewritePrefix="sources/purl.imsglobal.org/"/>
+  <rewriteURI uriStartString="https://purl.imsglobal.org/" rewritePrefix="sources/purl.imsglobal.org/"/>
+</catalog>

@@ -1,0 +1,24 @@
+[package]
+name = "provatia-qti-runtime"
+description = "Execution of QTI 3.0.1 item and test sessions as a pure state machine."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "Apache-2.0"
+publish.workspace = true
+
+[dependencies]
+provatia-qti.workspace = true
+regex-automata.workspace = true
+regex-syntax.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+time = { workspace = true, features = ["formatting"] }
+
+[dev-dependencies]
+proptest.workspace = true
+provatia-runtime-adapter.workspace = true
+
+[lints]
+workspace = true

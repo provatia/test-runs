@@ -1,0 +1,50 @@
+{
+  "title": "An item reference may name an LTI resource link in the place of an item",
+  "features": ["P-10"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.7 Content Packaging, P-10 Learning Tools Interoperability v1.1",
+      "quote": "LTI could be used to launch an assessment, some external tool or resource, or to specific points in assessment content."
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "6.2.9.2 Identifying LTI resources in a manifest",
+      "quote": "two have a type of imsbasiclti_xmlv1p3, which identifies that they are LTI resource links"
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "6.2.9.3 LTI Launching an item",
+      "quote": "if the LTI resource is referenced by an qti-assessment-item-ref then it should act as an Assessment Item"
+    }
+  ],
+  "interpretations": ["INT-038"],
+  "scenarios": ["qti/content-packages#LTI resource link"],
+  "expect": {
+    "schema": "QTI Package",
+    "documents": [
+      {
+        "resource": "galilean-moons",
+        "kind": "test",
+        "path": "test.xml",
+        "identifier": "galilean-moons-test",
+        "references": {
+          "items/io.xml": "items/io.xml",
+          "links/europa.lti": "links/europa.lti"
+        }
+      },
+      {
+        "resource": "io",
+        "kind": "item",
+        "path": "items/io.xml",
+        "identifier": "io"
+      }
+    ],
+    "ltiLinks": [
+      {
+        "resource": "europa",
+        "path": "links/europa.lti"
+      }
+    ]
+  }
+}

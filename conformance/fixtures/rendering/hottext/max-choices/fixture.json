@@ -1,0 +1,49 @@
+{
+  "title": "A hottext interaction with max-choices of 2 records the two hottexts selected, and a third cannot be selected",
+  "features": ["Q-11"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.4 QTI 3.0 Interactions, Q-11 Hot-text Interaction"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.4.2.4 Hot Text Interaction",
+      "quote": "The hottext interaction presents a set of choices to the candidate represented as selectable runs of text embedded within a surrounding context, such as a simple passage of text."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.66.1 \"max-choices\" Characteristic Description",
+      "quote": "The maximum number of choices that can be selected by the candidate."
+    }
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "actions": [
+    {
+      "type": "select",
+      "interaction": "RESPONSE",
+      "choice": "W1"
+    },
+    {
+      "type": "select",
+      "interaction": "RESPONSE",
+      "choice": "W3"
+    },
+    {
+      "type": "select",
+      "interaction": "RESPONSE",
+      "choice": "W2"
+    }
+  ],
+  "expect": {
+    "responses": {
+      "RESPONSE": {
+        "list": {
+          "identifier": ["W1", "W3"]
+        }
+      }
+    }
+  }
+}

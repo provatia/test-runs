@@ -1,0 +1,985 @@
+{
+  "title": "Each element of the fixture html-subset/global-attributes that names screen-reader in data-qti-suppress-tts is shown, hidden from assistive technology unless it is or holds a control",
+  "features": ["A-2a", "A-2b", "A-40f", "I-6", "I-8"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.5 QTI 3.0 Accessibility, A-40f Text-to-Speech Suppression",
+      "quote": "For candidates who have the spoken support in their PNP, content that is within an element that contains the attribute “data-qti-suppress-tts” must not be read aloud to the candidate based on their reading-type and the vocabulary provided in the attribute."
+    },
+    {
+      "document": "QTI 3 shared vocabulary and CSS classes",
+      "section": "1.1.1.3 Data-attribute = data-qti-suppress-tts",
+      "quote": "To suppress text-to-speech (i.e., to hide content from assistive technology like screen readers) the accepted web practice and the QTI 3 recommended practice is to use the aria-hidden=\"true\" attribute in the element you are trying to hide and prevent that content from being read aloud."
+    }
+  ],
+  "interpretations": ["INT-107"],
+  "scenarios": ["player/accessibility#Screen reader suppression"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "id": "p-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "a-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "abbr-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "acronym-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "b-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "bdi-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "bdo-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "big-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "br-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "cite-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "code-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "dfn-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "em-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "i-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "img-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "kbd-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "label-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "q-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "ruby-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "rb-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "rt-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "rtc-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "rt-xml-2",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "samp-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "small-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "span-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "strong-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "sub-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "sup-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "tt-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "var-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "picture-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "img-xml-2",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "object-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "address-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "article-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "aside-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "blockquote-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "p-xml-2",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "div-xml",
+        "attributes": {
+          "aria-hidden": "false"
+        }
+      },
+      {
+        "id": "details-xml",
+        "attributes": {
+          "aria-hidden": "false"
+        }
+      },
+      {
+        "id": "summary-xml",
+        "attributes": {
+          "aria-hidden": "false"
+        }
+      },
+      {
+        "id": "p-xml-3",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "dl-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "dt-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "dd-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "figure-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "img-xml-3",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "figcaption-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "footer-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "h1-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "h2-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "h3-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "h4-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "h5-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "h6-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "header-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "hr-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "nav-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "ol-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "li-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "pre-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "section-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "table-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "caption-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "colgroup-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "col-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "thead-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "tr-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "th-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "tbody-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "tr-xml-2",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "td-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "tfoot-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "tr-xml-3",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "td-xml-2",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "ul-xml",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "li-xml-2",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "audio-xml",
+        "attributes": {
+          "aria-hidden": "false"
+        }
+      },
+      {
+        "id": "video-xml",
+        "attributes": {
+          "aria-hidden": "false"
+        }
+      },
+      {
+        "id": "p-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "a-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "abbr-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "acronym-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "b-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "bdi-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "bdo-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "big-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "br-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "cite-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "code-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "dfn-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "em-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "i-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "img-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "kbd-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "label-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "q-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "ruby-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "rb-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "rt-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "rtc-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "rt-lang-2",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "samp-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "small-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "span-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "strong-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "sub-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "sup-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "tt-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "var-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "picture-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "img-lang-2",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "object-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "address-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "article-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "aside-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "blockquote-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "p-lang-2",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "div-lang",
+        "attributes": {
+          "aria-hidden": null
+        }
+      },
+      {
+        "id": "details-lang",
+        "attributes": {
+          "aria-hidden": null
+        }
+      },
+      {
+        "id": "summary-lang",
+        "attributes": {
+          "aria-hidden": null
+        }
+      },
+      {
+        "id": "p-lang-3",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "dl-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "dt-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "dd-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "figure-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "img-lang-3",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "figcaption-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "footer-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "h1-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "h2-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "h3-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "h4-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "h5-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "h6-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "header-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "hr-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "nav-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "ol-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "li-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "pre-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "section-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "table-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "caption-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "colgroup-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "col-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "thead-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "tr-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "th-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "tbody-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "tr-lang-2",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "td-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "tfoot-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "tr-lang-3",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "td-lang-2",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "ul-lang",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "li-lang-2",
+        "attributes": {
+          "aria-hidden": "true"
+        }
+      },
+      {
+        "id": "audio-lang",
+        "attributes": {
+          "aria-hidden": null
+        }
+      },
+      {
+        "id": "video-lang",
+        "attributes": {
+          "aria-hidden": null
+        }
+      }
+    ]
+  }
+}

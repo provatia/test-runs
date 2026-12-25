@@ -1,0 +1,197 @@
+import {
+  findThroughShadowRoots,
+  focusedElement,
+  whenShown,
+} from "@provatia/browser-testing/shadow-roots";
+import { startAttemptOf } from "@provatia/kernel-testing/management";
+import { SAMPLE, TIMING } from "@provatia/kernel-testing/test-packages";
+import {
+  LIMIT_TEST_MILLISECONDS,
+  LIMIT_WAIT_MILLISECONDS,
+} from "@provatia/kernel-testing/waits";
+import { ENGLISH } from "@provatia/player-components/locales";
+import { expect, onTestFinished, test, vi } from "vitest";
+import { commands } from "vitest/browser";
+
+import "../../src/index.ts";
+import {
+  noticesOf,
+  placePlayer,
+  recordRequests,
+  textOf,
+} from "./placed-player.ts";
+
+/**
+ * player/shell#Elapsed section time
+ * player/shell#Linear part
+ * player/shell#First question of a linear part
+ */
+test(
+  "when a section's time ends, the player shows the item the kernel moved the candidate to and tells that the section's time ended",
+  { timeout: LIMIT_TEST_MILLISECONDS },
+  async () => {
+    const { candidateSessionToken } = await startAttemptOf(TIMING);
+    const element = placePlayer(candidateSessionToken);
+    await expect
+      .poll(() => textOf(element, '[slot="prompt"]'))
+      .toBe("Which planet is nearest the Sun?");
+    const { noReturn } = ENGLISH.strings.notices;
+    expect(noticesOf(element)).toContain(noReturn);
+    (await whenShown(element, "input[data-choice-identifier]")).focus();
+    await expect
+      .poll(() => textOf(element, '[slot="prompt"]'), {
+        timeout: LIMIT_WAIT_MILLISECONDS,
+      })
+      .toBe("Which planet has the hottest surface?");
+    expect(noticesOf(element)).toContain(
+      ENGLISH.strings.notices.ended("Warm-up"),
+    );
+    expect(noticesOf(element)).not.toContain(noReturn);
+    // The focus was on what is gone.
+    await expect
+      .poll(() => focusedElement()?.getAttribute("part"))
+      .toBe("item");
+    // Only the test has a time limit now, so its time stands alone.
+    expect(textOf(element, '[part="time"]')).toMatch(/^0[45]:\d\d$/);
+    // The test part is navigated in linear mode, so the kernel reports no
+    // move back.
+    expect(findThroughShadowRoots(element, '[part="next"]')).toBeDefined();
+    expect(
+      findThroughShadowRoots(element, '[part="previous"]'),
+    ).toBeUndefined();
+
+    element.remove();
+    const again = placePlayer(candidateSessionToken);
+    await expect.poll(() => noticesOf(again)).toContain(noReturn);
+  },
+);
+
+/** player/shell#Time of a question ends */
+test(
+  "when the time of the question on screen ends in a linear part, the player shows the next and tells once that the time of the question ended",
+  { timeout: LIMIT_TEST_MILLISECONDS },
+  async () => {
+    const { candidateSessionToken } = await commands.startBriefQuestion();
+    const element = placePlayer(candidateSessionToken);
+    await expect
+      .poll(() => textOf(element, '[slot="prompt"]'))
+      .toBe("Which planet is known as the red planet?");
+    (await whenShown(element, "input[data-choice-identifier]")).focus();
+    await expect
+      .poll(() => textOf(element, '[slot="prompt"]'), {
+        timeout: LIMIT_WAIT_MILLISECONDS,
+      })
+      .toBe("Which planet is the largest?");
+    const ended = ENGLISH.strings.notices.ended("Red planet");
+    expect(noticesOf(element).filter((notice) => notice === ended)).toEqual([
+      ended,
+    ]);
+    await expect
+      .poll(() => focusedElement()?.getAttribute("part"))
+      .toBe("item");
+  },
+);
+
+/** player/shell#Press as the question changes */
+test(
+  "a press as the time of a question ends chooses nothing of the question that took its place, and one a second later does",
+  { timeout: LIMIT_TEST_MILLISECONDS },
+  async () => {
+    const { candidateSessionToken } = await commands.startBriefQuestion();
+    const element = placePlayer(candidateSessionToken);
+    await whenShown(element, "input[data-choice-identifier]");
+    await expect
+      .poll(() => textOf(element, '[slot="prompt"]'), {
+        timeout: LIMIT_WAIT_MILLISECONDS,
+        interval: 20,
+      })
+      .toBe("Which planet is the largest?");
+    const option = (await whenShown(
+      element,
+      "input[data-choice-identifier]",
+    )) as HTMLInputElement;
+    option.click();
+    expect(option.checked).toBe(false);
+    await expect
+      .poll(() => {
+        option.click();
+        return option.checked;
+      })
+      .toBe(true);
+  },
+);
+
+/** player/shell#Next asked for as the time of a question ends */
+test(
+  "Next pressed at a question whose time ends before its answer is read passes over no other question",
+  { timeout: LIMIT_TEST_MILLISECONDS },
+  async () => {
+    const { candidateSessionToken } = await commands.startBriefQuestion();
+    const requests = recordRequests();
+    const element = placePlayer(candidateSessionToken);
+    await whenShown(element, "input[data-choice-identifier]");
+    const item = element.shadowRoot?.querySelector("provatia-item");
+    const navigation = element.shadowRoot?.querySelector("provatia-navigation");
+    if (!item || !navigation) {
+      throw new Error("the player shows no item");
+    }
+    const prompt = () => textOf(element, '[slot="prompt"]');
+    // An interaction that takes as long to report as is left of the time, as
+    // a portable custom interaction may.
+    const reported = Promise.withResolvers<undefined>();
+    vi.spyOn(item, "readResponses").mockReturnValue(reported.promise);
+    (await whenShown(element, '[part="next"]')).click();
+    await expect
+      .poll(prompt, { timeout: LIMIT_WAIT_MILLISECONDS })
+      .toBe("Which planet is the largest?");
+    reported.resolve(undefined);
+    await expect.poll(() => navigation.busy).toBe(false);
+    expect(prompt()).toBe("Which planet is the largest?");
+    expect(
+      findThroughShadowRoots(element, '[part="check"]')?.checkVisibility(),
+    ).toBe(false);
+    expect(requests().filter(({ url }) => url.endsWith("/moves"))).toEqual([]);
+  },
+);
+
+/** player/shell#Delivery's end reached */
+test(
+  "when the delivery's end completes the attempt, the player says so and shows no item",
+  { timeout: LIMIT_TEST_MILLISECONDS },
+  async () => {
+    const { candidateSessionToken } = await startAttemptOf(SAMPLE, {
+      endsInSeconds: 2,
+    });
+    const element = placePlayer(candidateSessionToken);
+    await expect
+      .poll(() => textOf(element, ".over h2"), {
+        timeout: LIMIT_WAIT_MILLISECONDS,
+      })
+      .toBe(ENGLISH.strings.player.over.delivery_ended);
+    expect(findThroughShadowRoots(element, '[slot="prompt"]')).toBeUndefined();
+  },
+);
+
+test("10 ticks of a timer parse nothing of the item on screen", async () => {
+  const { candidateSessionToken } = await startAttemptOf(SAMPLE, {
+    endsInSeconds: 600,
+  });
+  // The player counts by the page's timers and its monotonic clock.
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const element = placePlayer(candidateSessionToken);
+  await whenShown(element, "provatia-choice-interaction");
+  const shown = () => textOf(element, '[part="time"]') ?? "";
+  const seconds = (time: string) => {
+    const [minutes = 0, rest = 0] = time.split(":").map(Number);
+    return minutes * 60 + rest;
+  };
+  const before = seconds(shown());
+  const parsing = vi.spyOn(DOMParser.prototype, "parseFromString");
+  onTestFinished(() => parsing.mockRestore());
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(before - seconds(shown())).toBe(10);
+  expect(parsing).not.toHaveBeenCalled();
+});

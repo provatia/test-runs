@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="text-entry-record" title="Gravity on Mars" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="RESPONSE" cardinality="record"/>
+  <qti-outcome-declaration identifier="FLOAT" cardinality="single" base-type="float"/>
+  <qti-outcome-declaration identifier="INTEGER" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="LEFT" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="RIGHT" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="FRACTIONAL" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="SIGNIFICANT" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="EXPONENT" cardinality="single" base-type="integer"/>
+  <qti-item-body>
+    <p>The gravity at the surface of Mars is <qti-text-entry-interaction response-identifier="RESPONSE" expected-length="5"/> metres per second squared.</p>
+  </qti-item-body>
+  <qti-response-processing>
+    <qti-set-outcome-value identifier="FLOAT">
+      <qti-field-value field-identifier="floatValue">
+        <qti-variable identifier="RESPONSE"/>
+      </qti-field-value>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="INTEGER">
+      <qti-field-value field-identifier="integerValue">
+        <qti-variable identifier="RESPONSE"/>
+      </qti-field-value>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="LEFT">
+      <qti-field-value field-identifier="leftDigits">
+        <qti-variable identifier="RESPONSE"/>
+      </qti-field-value>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="RIGHT">
+      <qti-field-value field-identifier="rightDigits">
+        <qti-variable identifier="RESPONSE"/>
+      </qti-field-value>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="FRACTIONAL">
+      <qti-field-value field-identifier="ndp">
+        <qti-variable identifier="RESPONSE"/>
+      </qti-field-value>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="SIGNIFICANT">
+      <qti-field-value field-identifier="nsf">
+        <qti-variable identifier="RESPONSE"/>
+      </qti-field-value>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="EXPONENT">
+      <qti-field-value field-identifier="exponent">
+        <qti-variable identifier="RESPONSE"/>
+      </qti-field-value>
+    </qti-set-outcome-value>
+  </qti-response-processing>
+</qti-assessment-item>

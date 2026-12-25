@@ -1,0 +1,39 @@
+{
+  "title": "An item with a portable custom interaction resolves the module it names through the module resolution files at their default locations, each location waited for as long as its file states, or 7 seconds",
+  "features": ["Q-16"],
+  "sources": [
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "6.2.10 Package with a Portable Custom Interaction in an item",
+      "quote": "By default an assessment engine will look for module resolution configuration files in a directory called modules, and this is also where the AMD modules implementing the PCI would be placed."
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "3.7.12.2 PCI AMD Module Resolution File Format",
+      "quote": "Otherwise it should be assumed to be a QTI content package relative path."
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "3.7.12.2 PCI AMD Module Resolution File Format",
+      "quote": "If \"waitSeconds\" is not specified then a default of 7 seconds should be assumed."
+    }
+  ],
+  "interpretations": ["INT-026", "INT-073"],
+  "expect": {
+    "schema": "QTI Package",
+    "documents": [
+      {
+        "resource": "pluto",
+        "kind": "item",
+        "path": "pluto.xml",
+        "identifier": "pluto",
+        "modules": {
+          "orbit": {
+            "primary": { "file": "modules/orbit.js", "waitSeconds": 15 },
+            "fallback": { "file": "modules/orbit.js", "waitSeconds": 7 }
+          }
+        }
+      }
+    ]
+  }
+}

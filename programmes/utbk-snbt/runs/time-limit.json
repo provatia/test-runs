@@ -1,0 +1,194 @@
+{
+  "title": "The practice closes at 5 minutes, Pengetahuan dan Pemahaman Umum 15 minutes after it starts, and Literasi Ilmu Pengetahuan 42 minutes 30 seconds after it starts, each refusing an answer a second later and going on to the next subtest",
+  "session": {
+    "at": "2027-04-20T07:00:00+07:00",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2027-04-20T07:00:02+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-20T07:04:59+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "LATIHAN-02"
+        }
+      },
+      "expect": {
+        "test": {
+          "state": "interacting",
+          "remaining": {
+            "latihan": 1
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-20T07:05:01+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "LATIHAN-03"
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "position": {
+            "testPart": "penalaran-umum",
+            "item": "PU-INDUKTIF-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-20T07:05:10+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2027-04-20T07:05:15+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-20T07:05:20+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-20T07:20:09+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "PPU-02"
+        }
+      },
+      "expect": {
+        "test": {
+          "state": "interacting",
+          "remaining": {
+            "pengetahuan-pemahaman-umum": 1
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-20T07:20:11+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "PPU-03"
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "position": {
+            "testPart": "pemahaman-bacaan-menulis",
+            "item": "PBM-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-20T07:20:20+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2027-04-20T07:20:30+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2027-04-20T07:20:35+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-20T07:20:40+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-20T08:02:59+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "LIP-02"
+        }
+      },
+      "expect": {
+        "test": {
+          "state": "interacting",
+          "remaining": {
+            "literasi-ilmu-pengetahuan": 1
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-20T08:03:01+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "LIP-03"
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "state": "interacting",
+          "position": {
+            "testPart": "literasi-bahasa-inggris",
+            "item": "LBING-01"
+          },
+          "variables": {
+            "PPU": {
+              "base": {
+                "float": 1
+              }
+            },
+            "LIP": {
+              "base": {
+                "float": 1
+              }
+            },
+            "SCORE": {
+              "base": {
+                "float": 2
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

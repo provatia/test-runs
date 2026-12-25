@@ -1,0 +1,50 @@
+{
+  "form-to-blueprint-recorded": {
+    "verdict": "met",
+    "runs": ["form.json"]
+  },
+  "identity-confirmed-before-start": {
+    "verdict": "met",
+    "runs": ["browser: details before start"]
+  },
+  "kinds-of-question": {
+    "verdict": "met",
+    "runs": ["scores.json", "browser: three kinds of question"]
+  },
+  "level-from-score": {
+    "verdict": "met",
+    "runs": ["predikat.json"]
+  },
+  "part-score": {
+    "verdict": "met",
+    "runs": ["scores.json"]
+  },
+  "part-scores-shown-to-candidate": {
+    "verdict": "met",
+    "runs": ["browser: all scores read"]
+  },
+  "practice-before-test": {
+    "verdict": "met",
+    "runs": ["scores.json"]
+  },
+  "results-released-later": {
+    "verdict": "met",
+    "runs": ["browser: result after release"]
+  },
+  "scaled-score-from-a-table": {
+    "verdict": "met",
+    "runs": ["scores.json"]
+  },
+  "start-code": {
+    "verdict": "met",
+    "runs": ["browser: start code"]
+  },
+  "time-limit-of-a-part": {
+    "verdict": "met",
+    "runs": ["time-limit.json"]
+  },
+  "unscored-items": {
+    "verdict": "met",
+    "runs": ["scores.json"]
+  }
+}

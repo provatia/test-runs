@@ -1,0 +1,733 @@
+//! Descriptions of documents: the outcomes, interactions, and adaptive
+//! sections of items, tests, section documents, and shared stimuli, with
+//! the documents they refer to.
+
+use std::collections::BTreeMap;
+use std::fmt::Write as _;
+
+use provatia_qti::{
+    AdaptiveSection, AssessmentItem, AssessmentSection, AssessmentStimulus, AssessmentTest,
+    BaseType, Cardinality, ContextVariable, Description, DocumentKind, ExternalScored, Identifier,
+    InteractionKind, NavigationMode, PartStructure, SectionStructure, SectionsDescription,
+    SubmissionMode, TestStructure, TimeLimitsDescription, View, Views,
+};
+
+use crate::support;
+
+/// The description of an item whose body holds `body`, binding the
+/// response `RESPONSE` of base type `base_type`.
+fn item(identifier: &str, base_type: &str, body: &str) -> Description {
+    AssessmentItem::read(&format!(
+        r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="{identifier}" title="{identifier}" time-dependent="false">
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="{base_type}"/>
+  <qti-item-body>{body}</qti-item-body>
+</qti-assessment-item>"#
+    ))
+    .expect("the item reads")
+    .describe()
+}
+
+/// What the sections of the test `description` describes hold.
+fn sections(description: &Description) -> &SectionsDescription {
+    let DocumentKind::Test(sections, _) = &description.kind else {
+        panic!("a test is described")
+    };
+    sections
+}
+
+/// The test parts and sections of the test `description` describes.
+fn structure(description: &Description) -> &TestStructure {
+    let DocumentKind::Test(_, structure) = &description.kind else {
+        panic!("a test is described")
+    };
+    structure
+}
+
+/// The item references `count`, numbered from `first`.
+fn item_refs(first: usize, count: usize) -> String {
+    (first..first + count).fold(String::new(), |mut references, number| {
+        let _ = write!(
+            references,
+            r#"<qti-assessment-item-ref identifier="I{number}" href="items/{number}.xml"/>"#
+        );
+        references
+    })
+}
+
+/// The identifiers of the item references [`item_refs`] writes.
+fn identifiers(first: usize, count: usize) -> Vec<Identifier> {
+    (first..first + count)
+        .map(|number| format!("I{number}").parse().expect("an identifier"))
+        .collect()
+}
+
+/// A section at `depth` without a time limit of its own, holding
+/// `count` item references numbered from `first`.
+fn untimed(
+    identifier: &'static str,
+    depth: usize,
+    (first, count): (usize, usize),
+) -> SectionStructure {
+    SectionStructure {
+        depth,
+        identifier: Identifier::from_static(identifier),
+        title: identifier.to_owned(),
+        time_limits: TimeLimitsDescription::default(),
+        item_references: identifiers(first, count),
+        presented: None,
+    }
+}
+
+/// qti/content-inspection#One part of three sections
+#[test]
+fn a_part_of_three_sections_is_described_with_its_limit_and_their_items() {
+    let section = |identifier: &str, first: usize, count: usize| {
+        format!(
+            r#"<qti-assessment-section identifier="{identifier}" title="{identifier}" visible="true">{}</qti-assessment-section>"#,
+            item_refs(first, count)
+        )
+    };
+    let test = AssessmentTest::read(&format!(
+        r#"<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="skd" title="SKD">
+  <qti-test-part identifier="SKD" navigation-mode="nonlinear" submission-mode="individual">
+    <qti-time-limits max-time="6000"/>{}{}{}
+  </qti-test-part>
+</qti-assessment-test>"#,
+        section("TWK", 1, 30),
+        section("TIU", 31, 35),
+        section("TKP", 66, 45),
+    ))
+    .expect("the test reads");
+    let description = test.describe(|_, _| None, |_, _| None);
+    assert_eq!(
+        structure(&description),
+        &TestStructure {
+            time_limits: TimeLimitsDescription::default(),
+            parts: vec![PartStructure {
+                identifier: Identifier::from_static("SKD"),
+                title: None,
+                navigation_mode: NavigationMode::Nonlinear,
+                submission_mode: SubmissionMode::Individual,
+                time_limits: TimeLimitsDescription {
+                    minimum_seconds: None,
+                    maximum_seconds: Some(6000.0),
+                },
+                sections: vec![
+                    untimed("TWK", 0, (1, 30)),
+                    untimed("TIU", 0, (31, 35)),
+                    untimed("TKP", 0, (66, 45)),
+                ],
+            }],
+        }
+    );
+}
+
+/// qti/content-inspection#Section that selects
+#[test]
+fn a_section_that_selects_is_described_with_what_it_holds_and_presents() {
+    let selecting = AssessmentSection::read(&format!(
+        r#"<qti-assessment-section xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="PM" title="Penalaran Matematika" visible="true"><qti-time-limits min-time="60" max-time="2550"/><qti-selection select="20"/><qti-assessment-section identifier="INNER" title="INNER" visible="false">{}</qti-assessment-section>{}</qti-assessment-section>"#,
+        item_refs(1, 2),
+        item_refs(3, 40),
+    ))
+    .expect("the section document reads");
+    let test = test(
+        r#"<qti-assessment-section-ref identifier="R1" href="pm.xml"/><qti-assessment-section-ref identifier="R2" href="pm.xml"/><qti-assessment-section-ref identifier="R3" href="missing.xml"/>"#,
+    );
+    let description = test.describe(
+        |_, _| None,
+        |_, href| (href == "pm.xml").then_some(("pm.xml", &selecting)),
+    );
+    let described = SectionStructure {
+        depth: 0,
+        identifier: Identifier::from_static("PM"),
+        title: "Penalaran Matematika".to_owned(),
+        time_limits: TimeLimitsDescription {
+            minimum_seconds: Some(60.0),
+            maximum_seconds: Some(2550.0),
+        },
+        item_references: identifiers(3, 40),
+        presented: Some(20),
+    };
+    assert_eq!(
+        structure(&description).parts[0].sections,
+        [described.clone(), untimed("INNER", 1, (1, 2)), described],
+        "a section document met again is given without its sections, and one not given is left out"
+    );
+}
+
+/// The adaptive section `identifier`, whose CAT engine is
+/// `https://cat.example.org/engine`.
+fn adaptive(identifier: &'static str) -> AdaptiveSection {
+    AdaptiveSection {
+        identifier: Identifier::from_static(identifier),
+        engine: "https://cat.example.org/engine".to_owned(),
+    }
+}
+
+/// A test of one part holding `sections`.
+fn test(sections: &str) -> AssessmentTest {
+    AssessmentTest::read(&format!(
+        r#"<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xi="http://www.w3.org/2001/XInclude" identifier="planets" title="Planets">
+  <qti-test-part identifier="P" navigation-mode="linear" submission-mode="individual">{sections}</qti-test-part>
+</qti-assessment-test>"#
+    ))
+    .expect("the test reads")
+}
+
+/// The adaptive section `identifier` choosing among `members`, with the
+/// attributes of a section document's root when `root` is set.
+fn adaptive_section(identifier: &str, members: &str, root: bool) -> String {
+    let namespace = if root {
+        r#" xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0""#
+    } else {
+        ""
+    };
+    format!(
+        r#"<qti-assessment-section{namespace} identifier="{identifier}" title="Chosen for you" visible="true"><qti-adaptive-selection><qti-adaptive-engine-ref identifier="engine" href="https://cat.example.org/engine"/></qti-adaptive-selection>{members}</qti-assessment-section>"#
+    )
+}
+
+/// qti/content-inspection#Test with a declared score range
+#[test]
+fn a_tests_declared_score_range_is_described() {
+    let test = AssessmentTest::read(
+        r#"<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
+            identifier="geography" title="Geography">
+          <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="40"/>
+          <qti-outcome-declaration identifier="PASSED" cardinality="single" base-type="boolean"/>
+          <qti-outcome-declaration identifier="BAND" cardinality="single" base-type="integer" normal-minimum="1" normal-maximum="5"/>
+          <qti-test-part identifier="P1" navigation-mode="linear" submission-mode="individual">
+            <qti-assessment-section identifier="S1" title="Rivers" visible="true">
+              <qti-assessment-item-ref identifier="I1" href="items/rivers.xml"/>
+            </qti-assessment-section>
+          </qti-test-part>
+        </qti-assessment-test>"#,
+    )
+    .expect("the test reads");
+    let description = test.describe(|_, _| None, |_, _| None);
+    assert_eq!(
+        (description.identifier.as_str(), description.title.as_str()),
+        ("geography", "Geography")
+    );
+    assert_eq!(
+        sections(&description).unresolved_items,
+        ["items/rivers.xml"]
+    );
+    let score = &description.outcomes[0];
+    assert_eq!(
+        (
+            score.identifier.as_str(),
+            score.cardinality,
+            score.base_type,
+            score.minimum,
+            score.maximum
+        ),
+        (
+            "SCORE",
+            Cardinality::Single,
+            Some(BaseType::Float),
+            None,
+            Some(40.0)
+        )
+    );
+    let passed = &description.outcomes[1];
+    assert_eq!(
+        (passed.base_type, passed.maximum),
+        (Some(BaseType::Boolean), None)
+    );
+    let band = &description.outcomes[2];
+    assert_eq!((band.minimum, band.maximum), (Some(1.0), Some(5.0)));
+    assert_eq!(
+        support::kinds(&description),
+        [],
+        "no item is given, and a test uses no interaction of its own"
+    );
+}
+
+#[test]
+fn the_planets_test_is_described_with_its_score_range_and_choice_items() {
+    let items: Vec<(String, Description)> = (1..=3)
+        .map(|number| {
+            let href = format!("items/item-{number}.xml");
+            let item = AssessmentItem::read(&support::document(&format!("content/planets/{href}")))
+                .expect("the item reads");
+            (href, item.describe())
+        })
+        .collect();
+    let test = AssessmentTest::read(&support::document("content/planets/test.xml"))
+        .expect("the test reads");
+    let description = test.describe(
+        |_, href| {
+            items
+                .iter()
+                .find(|(item_href, _)| item_href == href)
+                .map(|(_, item)| item)
+        },
+        |_, _| None,
+    );
+    let [score] = &description.outcomes[..] else {
+        panic!("the planets test declares one outcome")
+    };
+    assert_eq!(
+        (
+            score.identifier.as_str(),
+            score.base_type,
+            score.minimum,
+            score.maximum
+        ),
+        ("SCORE", Some(BaseType::Float), None, Some(3.0))
+    );
+    assert_eq!(support::kinds(&description), [InteractionKind::Choice]);
+    assert_eq!(
+        sections(&description),
+        &SectionsDescription {
+            adaptive_sections: Vec::new(),
+            unresolved_items: Vec::new(),
+            unresolved_sections: Vec::new(),
+            questions: BTreeMap::new(),
+        }
+    );
+}
+
+/// qti/content-inspection#Outcome for candidates
+#[test]
+fn an_outcomes_view_and_interpretation_are_described() {
+    let test = AssessmentTest::read(
+        r#"<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
+            identifier="skd" title="SKD">
+          <qti-outcome-declaration identifier="TWK" cardinality="single" base-type="float"
+            view="candidate scorer" interpretation="Tes Wawasan Kebangsaan"/>
+          <qti-outcome-declaration identifier="PASS" cardinality="single" base-type="boolean"/>
+          <qti-test-part identifier="P1" navigation-mode="linear" submission-mode="individual">
+            <qti-assessment-section identifier="S1" title="TWK" visible="true">
+              <qti-assessment-item-ref identifier="I1" href="items/twk.xml"/>
+            </qti-assessment-section>
+          </qti-test-part>
+        </qti-assessment-test>"#,
+    )
+    .expect("the test reads");
+    let description = test.describe(|_, _| None, |_, _| None);
+    let described: Vec<_> = description
+        .outcomes
+        .iter()
+        .map(|outcome| {
+            (
+                outcome.identifier.as_str(),
+                outcome.view.clone(),
+                outcome.interpretation.as_deref(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        described,
+        [
+            (
+                "TWK",
+                Some(Views(vec![View::Candidate, View::Scorer])),
+                Some("Tes Wawasan Kebangsaan")
+            ),
+            ("PASS", None, None)
+        ]
+    );
+}
+
+/// qti/content-inspection#Outcome scored by a person
+#[test]
+fn an_outcome_scored_by_a_person_is_described_with_its_maximum() {
+    let item = AssessmentItem::read(
+        r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
+            identifier="essay" title="Essay" time-dependent="false">
+          <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/>
+          <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"
+            external-scored="human" normal-maximum="5"/>
+          <qti-outcome-declaration identifier="FEEDBACK" cardinality="single" base-type="identifier"/>
+          <qti-item-body>
+            <qti-extended-text-interaction response-identifier="RESPONSE"/>
+          </qti-item-body>
+        </qti-assessment-item>"#,
+    )
+    .expect("the item reads");
+    let description = item.describe();
+    let scored: Vec<_> = description
+        .outcomes
+        .iter()
+        .map(|outcome| {
+            (
+                outcome.identifier.as_str(),
+                outcome.external_scored,
+                outcome.maximum,
+            )
+        })
+        .collect();
+    assert_eq!(
+        scored,
+        [
+            ("SCORE", Some(ExternalScored::Human), Some(5.0)),
+            ("FEEDBACK", None, None)
+        ]
+    );
+}
+
+/// qti/content-inspection#Test with an adaptive section
+#[test]
+fn a_tests_adaptive_sections_and_its_items_interactions_are_described() {
+    let choice = item(
+        "mars",
+        "identifier",
+        r#"<qti-choice-interaction response-identifier="RESPONSE" max-choices="1"><qti-simple-choice identifier="MARS">Mars</qti-simple-choice><qti-simple-choice identifier="VENUS">Venus</qti-simple-choice></qti-choice-interaction>"#,
+    );
+    let text_entry = item(
+        "moons",
+        "integer",
+        r#"<p>Mars has <qti-text-entry-interaction response-identifier="RESPONSE"/> moons.</p>"#,
+    );
+    let test = AssessmentTest::read(
+        r#"<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="planets" title="Planets">
+  <qti-test-part identifier="P" navigation-mode="linear" submission-mode="individual">
+    <qti-assessment-section identifier="ADAPTIVE" title="Planets chosen for you" visible="true">
+      <qti-adaptive-selection>
+        <qti-adaptive-engine-ref identifier="engine" href="https://cat.example.org/engine"/>
+      </qti-adaptive-selection>
+      <qti-assessment-item-ref identifier="POOL1" href="pool/jupiter.xml"/>
+      <qti-assessment-item-ref identifier="POOL2" href="pool/saturn.xml"/>
+    </qti-assessment-section>
+    <qti-assessment-section identifier="FIXED" title="Mars" visible="true">
+      <qti-assessment-item-ref identifier="I1" href="items/mars.xml"/>
+      <qti-assessment-item-ref identifier="I2" href="items/moons.xml"/>
+    </qti-assessment-section>
+  </qti-test-part>
+</qti-assessment-test>"#,
+    )
+    .expect("the test reads");
+    let description = test.describe(
+        |_, href| match href {
+            "items/mars.xml" => Some(&choice),
+            "items/moons.xml" => Some(&text_entry),
+            _ => None,
+        },
+        |_, _| None,
+    );
+    assert_eq!(
+        sections(&description).adaptive_sections,
+        [adaptive("ADAPTIVE")]
+    );
+    assert_eq!(
+        support::kinds(&description),
+        [InteractionKind::Choice, InteractionKind::TextEntry]
+    );
+}
+
+#[test]
+fn an_adaptive_section_of_a_referenced_section_document_is_described() {
+    let pool = r#"<qti-assessment-item-ref identifier="POOL" href="pool/jupiter.xml"/>"#;
+    let further = AssessmentSection::read(&adaptive_section("CAT", pool, true))
+        .expect("the section document reads");
+    let test = test(
+        r#"<qti-assessment-section-ref identifier="CAT" href="further.xml"/><qti-assessment-section-ref identifier="R2" href="missing.xml"/>"#,
+    );
+    let description = test.describe(
+        |_, _| None,
+        |_, href| (href == "further.xml").then_some(("further.xml", &further)),
+    );
+    assert_eq!(
+        sections(&description),
+        &SectionsDescription {
+            adaptive_sections: vec![adaptive("CAT")],
+            unresolved_items: vec!["pool/jupiter.xml".to_owned()],
+            unresolved_sections: vec!["missing.xml".to_owned()],
+            questions: BTreeMap::new(),
+        }
+    );
+}
+
+#[test]
+fn a_document_that_several_references_name_is_described_once() {
+    let missing = r#"<qti-assessment-item-ref identifier="I" href="missing-item.xml"/>"#;
+    let pool = AssessmentSection::read(&adaptive_section("POOL", missing, true))
+        .expect("the section reads");
+    let reference = |identifier: &str, href: &str| {
+        format!(r#"<qti-assessment-section-ref identifier="{identifier}" href="{href}"/>"#)
+    };
+    let test = test(
+        &[
+            reference("R1", "pool.xml"),
+            reference("R2", "pool.xml"),
+            reference("R3", "same/../pool.xml"),
+            reference("R4", "missing.xml"),
+            reference("R5", "missing.xml"),
+        ]
+        .concat(),
+    );
+    let description = test.describe(
+        |_, _| None,
+        |_, href| href.ends_with("pool.xml").then_some(("pool", &pool)),
+    );
+    assert_eq!(
+        *sections(&description),
+        SectionsDescription {
+            adaptive_sections: vec![adaptive("POOL")],
+            unresolved_items: vec!["missing-item.xml".to_owned()],
+            unresolved_sections: vec!["missing.xml".to_owned()],
+            questions: BTreeMap::new(),
+        }
+    );
+}
+
+#[test]
+fn an_item_in_a_fallback_is_described() {
+    let mars = item(
+        "mars",
+        "integer",
+        r#"<p>Mars has <qti-text-entry-interaction response-identifier="RESPONSE"/> moons.</p>"#,
+    );
+    let test = test(
+        r#"<qti-assessment-section identifier="S" title="Planets" visible="true"><xi:include href="pool.xml"><xi:fallback><qti-assessment-item-ref identifier="I" href="items/mars.xml"/></xi:fallback></xi:include></qti-assessment-section>"#,
+    );
+    let description = test.describe(
+        |_, href| (href == "items/mars.xml").then_some(&mars),
+        |_, _| None,
+    );
+    assert_eq!(support::kinds(&description), [InteractionKind::TextEntry]);
+}
+
+#[test]
+fn a_section_document_that_refers_to_itself_is_described_once() {
+    let again = AssessmentSection::read(
+        r#"<qti-assessment-section xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="AGAIN" title="Again" visible="true"><qti-assessment-item-ref identifier="I" href="items/mars.xml"/><qti-assessment-section-ref identifier="R2" href="again.xml"/></qti-assessment-section>"#,
+    )
+    .expect("the section document reads");
+    let test = test(r#"<qti-assessment-section-ref identifier="R" href="again.xml"/>"#);
+    let description = test.describe(
+        |_, _| None,
+        |_, href| (href == "again.xml").then_some(("again.xml", &again)),
+    );
+    assert_eq!(sections(&description).unresolved_items, ["items/mars.xml"]);
+}
+
+#[test]
+fn an_items_description_is_of_the_item_kind() {
+    let description = item(
+        "moons",
+        "integer",
+        r#"<p>Mars has <qti-text-entry-interaction response-identifier="RESPONSE"/> moons.</p>"#,
+    );
+    assert_eq!(
+        (support::kinds(&description), description.kind),
+        (vec![InteractionKind::TextEntry], DocumentKind::Item(1))
+    );
+}
+
+#[test]
+fn a_reference_is_given_with_the_section_document_that_holds_it() {
+    let mars = item(
+        "mars",
+        "identifier",
+        r#"<qti-choice-interaction response-identifier="RESPONSE" max-choices="1"><qti-simple-choice identifier="MARS">Mars</qti-simple-choice></qti-choice-interaction>"#,
+    );
+    let moons = item(
+        "moons",
+        "integer",
+        r#"<p>Mars has <qti-text-entry-interaction response-identifier="RESPONSE"/> moons.</p>"#,
+    );
+    let further = AssessmentSection::read(
+        r#"<qti-assessment-section xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="FURTHER" title="Further planets" visible="true"><qti-assessment-item-ref identifier="I2" href="item.xml"/></qti-assessment-section>"#,
+    )
+    .expect("the section document reads");
+    let test = test(
+        r#"<qti-assessment-section identifier="S" title="Planets" visible="true"><qti-assessment-item-ref identifier="I1" href="item.xml"/><qti-assessment-section-ref identifier="R" href="further/section.xml"/></qti-assessment-section>"#,
+    );
+    let description = test.describe(
+        |document, href| match (document, href) {
+            (None, "item.xml") => Some(&mars),
+            (Some("further/section.xml"), "item.xml") => Some(&moons),
+            _ => None,
+        },
+        |_, href| (href == "further/section.xml").then_some(("further/section.xml", &further)),
+    );
+    assert_eq!(
+        support::kinds(&description),
+        [InteractionKind::Choice, InteractionKind::TextEntry]
+    );
+}
+
+/// qti/content-inspection#Section document and shared stimulus
+#[test]
+fn a_section_document_and_a_shared_stimulus_are_described() {
+    let choice = item(
+        "mars",
+        "identifier",
+        r#"<qti-choice-interaction response-identifier="RESPONSE" max-choices="1"><qti-simple-choice identifier="MARS">Mars</qti-simple-choice></qti-choice-interaction>"#,
+    );
+    let section = AssessmentSection::read(
+        r#"<qti-assessment-section xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="moons" title="Moons" visible="true">
+  <qti-assessment-item-ref identifier="I1" href="items/mars.xml"/>
+</qti-assessment-section>"#,
+    )
+    .expect("the section document reads");
+    let items = |_: Option<&str>, href: &str| (href == "items/mars.xml").then_some(&choice);
+    assert_eq!(
+        section.describe(items, |_, _| None),
+        Description {
+            kind: DocumentKind::Section(SectionsDescription {
+                adaptive_sections: Vec::new(),
+                unresolved_items: Vec::new(),
+                unresolved_sections: Vec::new(),
+                questions: BTreeMap::new(),
+            }),
+            identifier: Identifier::from_static("moons"),
+            title: "Moons".to_owned(),
+            outcomes: Vec::new(),
+            interactions: choice.interactions.clone(),
+            context_variables: Vec::new(),
+        }
+    );
+    let stimulus = AssessmentStimulus::read(
+        r#"<qti-assessment-stimulus xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="passage" title="The red planet">
+  <qti-stimulus-body><p>Mars has two moons.</p></qti-stimulus-body>
+</qti-assessment-stimulus>"#,
+    )
+    .expect("the stimulus reads");
+    assert_eq!(
+        stimulus.describe(),
+        Description {
+            kind: DocumentKind::Stimulus,
+            identifier: Identifier::from_static("passage"),
+            title: "The red planet".to_owned(),
+            outcomes: Vec::new(),
+            interactions: Vec::new(),
+            context_variables: Vec::new(),
+        }
+    );
+}
+
+/// A description follows the section documents one after the other, however
+/// long their chain, as the stored sections of a package may refer to one
+/// another without a test that would be rejected for it.
+#[test]
+fn a_chain_of_section_documents_is_described_whatever_its_length() {
+    const DOCUMENTS: usize = 20_000;
+    let document = |number: usize| {
+        let next = number + 1;
+        AssessmentSection::read(&format!(
+            r#"<qti-assessment-section xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="S{number}" title="S" visible="true"><qti-assessment-section-ref identifier="R{next}" href="{next}"/></qti-assessment-section>"#
+        ))
+        .expect("the section reads")
+    };
+    let documents: Vec<(String, AssessmentSection)> = (0..DOCUMENTS)
+        .map(|number| (number.to_string(), document(number)))
+        .collect();
+    let description = documents[0].1.describe(
+        |_, _| None,
+        |_, href| {
+            let (name, section) = documents.get(href.parse::<usize>().ok()?)?;
+            Some((name.as_str(), section))
+        },
+    );
+    let DocumentKind::Section(sections) = description.kind else {
+        panic!("a section is described")
+    };
+    assert_eq!(sections.unresolved_sections, [DOCUMENTS.to_string()]);
+}
+
+/// qti/content-inspection#Context variables of a test and its items
+#[test]
+fn a_tests_context_variables_are_its_own_then_those_of_its_items_each_type_once() {
+    let declaring = |identifier: &str, declarations: &str| {
+        AssessmentItem::read(&format!(
+            r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="{identifier}" title="{identifier}" time-dependent="false">{declarations}<qti-item-body><p>Mars</p></qti-item-body></qti-assessment-item>"#
+        ))
+        .expect("the item reads")
+        .describe()
+    };
+    let first = declaring(
+        "first",
+        r#"<qti-context-declaration identifier="SUBJECTS" cardinality="multiple" base-type="identifier"/><qti-context-declaration identifier="COHORT" cardinality="single" base-type="string"/>"#,
+    );
+    let second = declaring(
+        "second",
+        r#"<qti-context-declaration identifier="COHORT" cardinality="single" base-type="integer"/>"#,
+    );
+    let further = AssessmentSection::read(
+        r#"<qti-assessment-section xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="FURTHER" title="Further" visible="true"><qti-assessment-item-ref identifier="I2" href="second.xml"/></qti-assessment-section>"#,
+    )
+    .expect("the section document reads");
+    let test = AssessmentTest::read(
+        r#"<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="planets" title="Planets">
+  <qti-context-declaration identifier="COHORT" cardinality="single" base-type="string"/>
+  <qti-test-part identifier="P" navigation-mode="linear" submission-mode="individual">
+    <qti-assessment-section identifier="S" title="Planets" visible="true"><qti-assessment-item-ref identifier="I1" href="first.xml"/><qti-assessment-section-ref identifier="R" href="further.xml"/></qti-assessment-section>
+  </qti-test-part>
+</qti-assessment-test>"#,
+    )
+    .expect("the test reads");
+
+    let description = test.describe(
+        |_, href| match href {
+            "first.xml" => Some(&first),
+            "second.xml" => Some(&second),
+            _ => None,
+        },
+        |_, href| (href == "further.xml").then_some(("further.xml", &further)),
+    );
+
+    let variable = |identifier: &'static str, cardinality, base_type| ContextVariable {
+        identifier: Identifier::from_static(identifier),
+        cardinality,
+        base_type: Some(base_type),
+    };
+    assert_eq!(
+        description.context_variables,
+        [
+            variable("COHORT", Cardinality::Single, BaseType::String),
+            variable("SUBJECTS", Cardinality::Multiple, BaseType::Identifier),
+            variable("COHORT", Cardinality::Single, BaseType::Integer),
+        ]
+    );
+    assert_eq!(
+        first.context_variables,
+        description.context_variables[..2]
+            .iter()
+            .rev()
+            .cloned()
+            .collect::<Vec<_>>()
+    );
+}
+
+#[test]
+fn a_test_is_described_with_the_questions_of_each_reference_to_an_item_that_is_not_one() {
+    let item = |stated: &str| {
+        AssessmentItem::read(&format!(
+            r#"<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="notes" title="Notes" time-dependent="false" {stated}/>"#
+        ))
+        .expect("the item reads")
+        .describe()
+    };
+    let notes = item(r#"data-questions="10""#);
+    let (page, plain) = (item(r#"data-questions="0""#), item(""));
+    let pool = AssessmentSection::read(&adaptive_section(
+        "POOL",
+        r#"<qti-assessment-item-ref identifier="I3" href="notes.xml"/>"#,
+        true,
+    ))
+    .expect("the section reads");
+    let test = test(
+        r#"<qti-assessment-section identifier="S" title="Notes" visible="true"><qti-assessment-item-ref identifier="I1" href="notes.xml"/><qti-assessment-item-ref identifier="I2" href="plain.xml"/><qti-assessment-item-ref identifier="I4" href="notes.xml"/><qti-assessment-item-ref identifier="I5" href="page.xml"/></qti-assessment-section><qti-assessment-section-ref identifier="R" href="pool.xml"/>"#,
+    );
+    let description = test.describe(
+        |_, href| {
+            Some(match href {
+                "notes.xml" => &notes,
+                "page.xml" => &page,
+                _ => &plain,
+            })
+        },
+        |_, _| Some(("pool.xml", &pool)),
+    );
+    assert_eq!(
+        sections(&description).questions,
+        [("I1", 10), ("I3", 10), ("I4", 10), ("I5", 0)]
+            .map(|(reference, questions)| (Identifier::from_static(reference), questions))
+            .into()
+    );
+}

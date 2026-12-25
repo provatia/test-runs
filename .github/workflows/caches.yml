@@ -1,0 +1,67 @@
+# Makes the caches that the commands of run.yml start from, which a ref can
+# read only from itself and from main.
+name: Caches
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    name: The compiled crates, and the QTI schemas
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: .github/run/environment.sh >> "$GITHUB_ENV"
+      - run: .github/run/compile-all.sh
+      - run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends libxml2-utils
+      - run: conformance/fetch-sources.sh
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            target
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/index
+            conformance/sources
+          key: rust-${{ github.sha }}
+  browsers:
+    name: The browsers, and the fonts of score reports
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: kept
+        with:
+          path: ~/.cache/ms-playwright
+          key: browsers-${{ hashFiles('pnpm-lock.yaml') }}
+          lookup-only: true
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: steps.kept.outputs.cache-hit != 'true'
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: pnpm install --frozen-lockfile && pnpm exec playwright install chromium firefox webkit
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.kept.outputs.cache-hit != 'true'
+        with:
+          path: ~/.cache/ms-playwright
+          key: browsers-${{ hashFiles('pnpm-lock.yaml') }}
+      # As .github/actions/report-fonts keeps them.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: fonts
+        with:
+          path: crates/provatia-platform/fonts/fetched
+          key: report-fonts-${{ hashFiles('crates/provatia-platform/fonts/fetch-fonts.sh', 'crates/provatia-platform/fonts/fonts.sha256') }}
+      - run: crates/provatia-platform/fonts/fetch-fonts.sh
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.fonts.outputs.cache-hit != 'true'
+        with:
+          path: crates/provatia-platform/fonts/fetched
+          key: ${{ steps.fonts.outputs.cache-primary-key }}

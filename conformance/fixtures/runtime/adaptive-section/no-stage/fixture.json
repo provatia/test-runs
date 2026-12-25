@@ -1,0 +1,120 @@
+{
+  "title": "An adaptive section awaiting a stage that the engine cannot supply ends with the items already presented, and the session continues with the section after it",
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.3 AdaptiveSelection Class Description",
+      "quote": "This information is required when a CAT engine is to be used to determine which items are to be supplied next."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.8.4 Adaptive Sequencing using IMS CAT",
+      "quote": "The delivery engine adds the new items sent in the Submit Results response to the end of the section;"
+    }
+  ],
+  "interpretations": ["INT-043", "INT-118"],
+  "scenarios": ["qti/test-processing#Engine unable to supply a stage"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "expect": {
+      "test": {
+        "state": "awaitingStage",
+        "stageRequest": {
+          "section": "S1",
+          "itemResults": []
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "stage",
+        "section": "S1",
+        "items": ["q1"]
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "q1"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:25Z",
+      "input": {
+        "type": "submit"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "state": "awaitingStage",
+          "stageRequest": {
+            "section": "S1"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:30Z",
+      "input": {
+        "type": "noStage",
+        "section": "S1"
+      },
+      "expect": {
+        "test": {
+          "state": "interacting",
+          "position": {
+            "testPart": "P1",
+            "item": "z1"
+          },
+          "stageRequest": null,
+          "items": {
+            "q1": {
+              "state": "closed",
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

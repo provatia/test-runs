@@ -1,0 +1,176 @@
+/**
+ * The record of an entry: what happened to it, in order of time, each with
+ * who did it, so that a disputed attempt can be reconstructed.
+ */
+import type {
+  EntryRecord,
+  Happening,
+  Incident,
+} from "@provatia/platform-client";
+import { type ReactNode, useCallback, useMemo } from "react";
+
+import { ActorName, useActorNames } from "../../../api/actor-names.tsx";
+import { usePagedRows } from "../../../api/lists.ts";
+import { type Loaded } from "../../../api/loading.ts";
+import { Button, Row } from "../../../components/index.ts";
+import { Listing } from "../../../lists/listing.tsx";
+import { useLanguage, useStrings } from "../../../locales/localization.tsx";
+import {
+  type ExaminationsStrings,
+  examinationsStrings,
+} from "../../../locales/part-strings.ts";
+import { shownTime } from "../../../time/shown.ts";
+import { MINUTE_SECONDS } from "../../../time/units.ts";
+
+/**
+ * How the QTI identifier of a test that the platform assembled begins, which
+ * it made up, and which tells nobody anything.
+ */
+const ASSEMBLED = "assembled-";
+
+/** A happening, with its place in the record, which tells it from its like. */
+type PlacedHappening = Happening & { readonly place: number };
+
+/** The entry of `words` for `name`, or `name` itself without one. */
+function wordsFor(
+  words: Readonly<Record<string, string>>,
+  name: string,
+): string {
+  return Object.hasOwn(words, name) ? (words[name] ?? name) : name;
+}
+
+/** What `happening` was, in `words`: a pause that is a break is called one. */
+function titleOf(
+  { type, reason }: Happening,
+  words: ExaminationsStrings["incidents"],
+): string {
+  return reason === "break" && (type === "suspended" || type === "resumed")
+    ? words.breaks[type]
+    : wordsFor(words.types, type);
+}
+
+/** Where an entry was moved, and why, as whoever moved it wrote both. */
+export function movedText({
+  to_title: title,
+  reason,
+}: NonNullable<Happening["moved"]>): string {
+  return `${title}: ${reason}`;
+}
+
+/** What was written down of `incident`. */
+export function Written({
+  incident: { text, severity, code },
+}: {
+  readonly incident: Pick<Incident, "text" | "severity" | "code">;
+}): ReactNode {
+  const words = examinationsStrings.useStrings().incidents;
+  const number = new Intl.NumberFormat(useLanguage());
+  return (
+    <>
+      <p className="staff-written">{text}</p>
+      {severity === undefined ? null : (
+        <p>{words.severityOf(number.format(severity))}</p>
+      )}
+      {code === undefined ? null : (
+        <p>
+          <code>{code}</code>
+        </p>
+      )}
+    </>
+  );
+}
+
+/** What the record tells of `happening` besides its type and who did it. */
+function Details({ happening }: { readonly happening: Happening }): ReactNode {
+  const areaStrings = examinationsStrings.useStrings();
+  const words = areaStrings.incidents;
+  const number = new Intl.NumberFormat(useLanguage());
+  const {
+    incident,
+    item,
+    moved,
+    number: place,
+    stated_reason: why,
+    unit,
+    seconds,
+  } = happening;
+  return (
+    <>
+      {place !== undefined ? (
+        `, ${areaStrings.marking.question(place)}`
+      ) : item === undefined ? null : (
+        <>
+          , <code>{item}</code>
+        </>
+      )}
+      {unit === undefined || unit.startsWith(ASSEMBLED) ? null : (
+        <>
+          , <code>{unit}</code>
+        </>
+      )}
+      {seconds === undefined
+        ? null
+        : `, ${words.minutesGiven(number.format(seconds / MINUTE_SECONDS))}`}
+      {moved === undefined ? null : (
+        <p className="staff-written">{movedText(moved)}</p>
+      )}
+      {why === undefined ? null : <p className="staff-written">{why}</p>}
+      {incident === undefined ? null : <Written incident={incident} />}
+    </>
+  );
+}
+
+/** The record `loaded`, the last thing that happened first. */
+export function EntryRecordSection({
+  loaded,
+}: {
+  readonly loaded: Loaded<EntryRecord>;
+}): ReactNode {
+  const strings = useStrings();
+  const words = examinationsStrings.useStrings().incidents;
+  const language = useLanguage();
+  const names = useActorNames();
+  const { value, refusal, reload } = loaded;
+  const happenings = useMemo(
+    () =>
+      value?.happenings
+        .map((happening, place): PlacedHappening => ({ ...happening, place }))
+        .toReversed(),
+    [value],
+  );
+  const pages = usePagedRows("record", happenings, { refusal, reload });
+  const row = useCallback(
+    (happening: PlacedHappening) => (
+      <Row
+        title={titleOf(happening, words)}
+        value={
+          <time dateTime={happening.occurred_at}>
+            {shownTime(happening.occurred_at, language, "second")}
+          </time>
+        }
+      >
+        <ActorName actor={happening.actor} names={names} />
+        <Details happening={happening} />
+      </Row>
+    ),
+    [words, language, names],
+  );
+  return (
+    <section className="staff-section">
+      <div className="staff-head">
+        <h2>{words.entryRecord}</h2>
+        <Button variant="text" onPress={reload}>
+          {strings.refresh}
+        </Button>
+      </div>
+      <Listing
+        label={words.entryRecord}
+        pages={pages}
+        rowKey={({ place }) => String(place)}
+        emptyText={words.nothing}
+      >
+        {row}
+      </Listing>
+    </section>
+  );
+}

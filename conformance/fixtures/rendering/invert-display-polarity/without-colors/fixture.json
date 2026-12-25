@@ -1,0 +1,24 @@
+{
+  "title": "Inverted display polarity without colours shows item text light on a dark background",
+  "features": ["A-20"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.5 QTI 3.0 Accessibility, A-20 invert-display-polarity",
+      "quote": "The values (the dark and light aspect) of the default presentation colors are inverted in the user interface. White is black, black is white. The purpose of inverting the values is to display text as light text over a dark background."
+    }
+  ],
+  "scenarios": ["player/accessibility#Inverted polarity"],
+  "subject": {
+    "item": "item.xml",
+    "pnp": "pnp.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "text": "Jupiter is the largest planet.",
+        "lightOnDark": true
+      }
+    ]
+  }
+}

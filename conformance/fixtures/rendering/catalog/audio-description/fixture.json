@@ -1,0 +1,35 @@
+{
+  "title": "An active audio-description support offers the audio of the audio-description card of the catalog a video refers to, with controls, at the video",
+  "features": ["I-14", "A-9"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.5 QTI 3.0 Accessibility, A-9 audio-description",
+      "quote": "Candidates with \"audio-description\" in their PNP indicate a user's preference that they have access to audio descriptions for media containing video."
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "3.7.10 PNP Activated Content and the Use of Catalogs for Resource Storage",
+      "quote": "Catalog content in a QTI 3 Item is considered \"dormant\" because it is only presented to candidates if their PNP information or their program's business rules indicate that the delivery system should provide them with the support-specific content within the catalog."
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "3.7.10.2 How to Reference Catalog Content",
+      "quote": "A reference is made to the catalog using the attribute \"data-catalog-idref\" from within an element in the qti-item-body - or on the qti-item-body element itself - where the value of the attribute is the id of the catalog you are referencing."
+    }
+  ],
+  "scenarios": ["player/accessibility#Every predefined card support"],
+  "subject": {
+    "item": "item.xml",
+    "pnp": "pnp.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "media": "audio",
+        "controls": true,
+        "source": "tone.wav"
+      }
+    ]
+  }
+}

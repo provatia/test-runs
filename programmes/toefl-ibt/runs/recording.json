@@ -1,0 +1,65 @@
+{
+  "title": "The recording of a question of Listening plays once, and a second play is refused",
+  "session": {
+    "at": "2027-04-10T09:00:00+07:00",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2027-04-10T09:00:05+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:06+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:07+07:00",
+      "input": {
+        "type": "endTestPart"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:10+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:11+07:00",
+      "input": {
+        "type": "play",
+        "interaction": "PLAYS"
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "LISTENING1-01": {
+              "variables": {
+                "PLAYS": {
+                  "base": {
+                    "integer": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-04-10T09:00:25+07:00",
+      "input": {
+        "type": "play",
+        "interaction": "PLAYS"
+      },
+      "expect": {
+        "rejected": true
+      }
+    }
+  ]
+}

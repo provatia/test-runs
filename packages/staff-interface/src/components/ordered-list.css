@@ -1,0 +1,96 @@
+/*
+ * The number of a row whose place counts stands before the rest, on the line
+ * of its name, which a target is high. A marker of the list would stand on the
+ * line of the row's first text.
+ */
+ol.provatia-rows {
+  counter-reset: provatia-place;
+}
+
+ol.provatia-rows > li {
+  counter-increment: provatia-place;
+}
+
+[data-layout="lines"] > li::before {
+  align-self: flex-start;
+  min-width: var(--provatia-semantic-size-icon);
+  color: var(--provatia-semantic-color-text-muted);
+  content: counter(provatia-place);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--provatia-semantic-size-target);
+  text-align: end;
+}
+
+/* An ordered list is a list of numbered rows whose buttons move them. */
+.provatia-ordered-list {
+  position: relative;
+}
+
+/* An arrow needs no room beside it to be as large as any target. */
+.provatia-ordered-list [data-direction] > .provatia-button {
+  padding-inline: 0;
+}
+
+/* What an entry shows: its name takes the room its actions leave. */
+.provatia-ordered-list-content {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--provatia-semantic-space-gap-small)
+    var(--provatia-semantic-space-gap-medium);
+}
+
+.provatia-ordered-list-content > :first-child {
+  flex: 1 1 calc(var(--provatia-semantic-size-column) / 2);
+  min-width: 0;
+  margin: 0;
+}
+
+/* On a phone the name has a line, and all that is done with it the next. */
+@media (width < 40rem) {
+  [data-layout="lines"] > li > .provatia-row-body {
+    justify-content: flex-end;
+  }
+
+  .provatia-ordered-list-content {
+    display: contents;
+  }
+
+  .provatia-ordered-list-content > :first-child {
+    flex-basis: 100%;
+  }
+
+  .provatia-ordered-list-content + .provatia-row-actions {
+    margin-inline-start: 0;
+  }
+}
+
+/* A form stands under the line of its heading and its buttons. */
+.provatia-ordered-list-form {
+  flex-basis: 100%;
+  min-width: 0;
+}
+
+/* A form stands as far from the lines above and below it as its fields
+   stand from each other; the last of a form within a form ends with it. */
+[data-layout="forms"] > li {
+  padding-block: var(--provatia-semantic-space-gap-medium);
+}
+
+[data-layout="forms"] [data-layout="forms"] > li:last-child {
+  padding-block-end: 0;
+}
+
+/* The first has no line above it: under a heading, the gap of the part of
+   the screen is enough. */
+.staff-section
+  > h2
+  + .provatia-ordered-list
+  > [data-layout="forms"]
+  > li:first-child {
+  padding-block-start: 0;
+}
+
+[data-layout="forms"] > li > div > .provatia-row-text > * {
+  margin: 0;
+}

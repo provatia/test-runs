@@ -1,0 +1,84 @@
+{
+  "title": "I1.n.SCORE is the SCORE of the n-th instance of an item selected with replacement, and I1.SCORE is NULL where the test part submits each item",
+  "features": ["T-9", "S-3"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.1.2 Variable Expression",
+      "quote": "a number that denotes the instance's place in the sequence of the item's instantiation is inserted between the item variable identifier and the item variable, separated by a period character."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.1.2 Variable Expression",
+      "quote": "is taken from the last instance submitted if submission is simultaneous, otherwise it is undefined."
+    }
+  ],
+  "interpretations": ["INT-104", "INT-108"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:08Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:12Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "endTest"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "NAMED": {
+              "base": null
+            },
+            "FIRST": {
+              "base": {
+                "float": 0
+              }
+            },
+            "SECOND": {
+              "base": {
+                "float": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,148 @@
+{
+  "title": "The first part closes at 120 minutes and the interview at 10 minutes after it, each refusing an answer a second later, and the answers given before count",
+  "session": {
+    "at": "2024-12-02T08:00:00+07:00",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2024-12-02T08:00:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2024-12-02T08:00:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2024-12-02T09:59:59+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TEKNIS-02"
+        }
+      },
+      "expect": {
+        "test": {
+          "state": "interacting",
+          "remaining": {
+            "SELEKSI_KOMPETENSI": 1
+          }
+        }
+      }
+    },
+    {
+      "at": "2024-12-02T10:00:01+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "TEKNIS-03"
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "state": "interacting",
+          "position": {
+            "testPart": "SELEKSI_WAWANCARA",
+            "item": "WAWANCARA-01"
+          },
+          "variables": {
+            "TEKNIS": {
+              "base": {
+                "float": 5
+              }
+            },
+            "SCORE": {
+              "base": {
+                "float": 5
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2024-12-02T10:00:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2024-12-02T10:00:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2024-12-02T10:09:59+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "WAWANCARA-02"
+        }
+      },
+      "expect": {
+        "test": {
+          "state": "interacting",
+          "remaining": {
+            "SELEKSI_WAWANCARA": 1
+          }
+        }
+      }
+    },
+    {
+      "at": "2024-12-02T10:10:01+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "state": "closed",
+          "variables": {
+            "TEKNIS": {
+              "base": {
+                "float": 5
+              }
+            },
+            "WAWANCARA": {
+              "base": {
+                "float": 4
+              }
+            },
+            "SCORE": {
+              "base": {
+                "float": 9
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

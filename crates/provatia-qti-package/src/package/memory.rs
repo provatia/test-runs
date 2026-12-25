@@ -1,0 +1,220 @@
+//! The memory that reading a package takes for its documents, estimated
+//! from the text of each before it is taken, and held to the limit that the
+//! caller gives.
+//!
+//! The estimates are upper bounds, measured in a release build on documents
+//! that repeat one construct of QTI content. A model takes at most two
+//! thirds of what reading its document takes.
+
+use super::{PackagedItem, PackagedStimulus};
+use crate::path::PackagePath;
+
+/// The bytes that an element or an attribute of a QTI document takes while
+/// the document is read, as a tree and as a model. A table of one cell takes
+/// the most, 863.
+pub(super) const DOCUMENT_NODE: u64 = 1_000;
+
+/// The bytes that an element or an attribute of a manifest takes while the
+/// manifest is read.
+pub(super) const MANIFEST_NODE: u64 = 500;
+
+/// The bytes that each byte of a document takes while the document is read:
+/// the text, the tree, and the model hold it once each.
+const TEXT_BYTE: u64 = 3;
+
+/// The bytes that a separator of a document takes while the document is
+/// read: it may stand between two identifiers of a list, such as
+/// `aria-labelledby`, which the model holds each in a string of its own.
+const SEPARATOR: u64 = 100;
+
+/// The bytes that an item or a stimulus takes once its model is dropped,
+/// beside the members of its lists.
+const PACKAGED: u64 = 2_000;
+
+/// The bytes that a member of a list takes, beside its texts.
+const MEMBER: u64 = 300;
+
+/// The memory that the documents of a package take while it is read, and
+/// when a caller reads an item or a stimulus again after that.
+#[derive(Debug)]
+pub(super) struct Memory {
+    limit: u64,
+    /// What the package holds of the documents read so far.
+    held: u64,
+    /// What reading the document being read takes.
+    reading: u64,
+    /// The most that reading a document took whose model is dropped.
+    largest_dropped: u64,
+    /// The most that the documents took at once so far.
+    peak: u64,
+    /// Whether the limit has been passed, which is reported once.
+    passed: bool,
+}
+
+/// Whether a count stays within the limit: the limit when it is first
+/// passed, and `None` from then on.
+pub(super) type Counted = Result<(), Option<u64>>;
+
+impl Memory {
+    pub(super) const fn new(limit: u64) -> Self {
+        Self {
+            limit,
+            held: 0,
+            reading: 0,
+            largest_dropped: 0,
+            peak: 0,
+            passed: false,
+        }
+    }
+
+    /// What the package holds of the documents counted so far.
+    pub(super) const fn held(&self) -> u64 {
+        self.held
+    }
+
+    /// The most that the documents took at once so far.
+    pub(super) const fn peak(&self) -> u64 {
+        self.peak
+    }
+
+    /// Counts the reading of the document `text`, each of whose elements and
+    /// attributes takes `node` bytes.
+    pub(super) fn read(&mut self, text: &str, node: u64) -> Counted {
+        self.reading = 0;
+        self.include(text, node)
+    }
+
+    /// Counts the reading of `text`, which the document being read includes.
+    pub(super) fn include(&mut self, text: &str, node: u64) -> Counted {
+        self.reading = self.reading.saturating_add(reading(text, node));
+        self.count(0)
+    }
+
+    /// Counts the model of the document read, which the package holds.
+    pub(super) fn hold_model(&mut self) -> Counted {
+        let model = self.reading / 3 * 2;
+        self.reading = 0;
+        self.count(model)
+    }
+
+    /// Counts `bytes`, which the package holds of the document read in the
+    /// place of its model.
+    pub(super) fn drop_model(&mut self, bytes: u64) -> Counted {
+        self.largest_dropped = self.largest_dropped.max(self.reading);
+        self.reading = 0;
+        self.count(bytes)
+    }
+
+    /// Counts `bytes` more that the package holds.
+    pub(super) fn count(&mut self, bytes: u64) -> Counted {
+        self.held = self.held.saturating_add(bytes);
+        if self.passed {
+            return Err(None);
+        }
+        let one = self.reading.max(self.largest_dropped);
+        self.peak = self.peak.max(self.held.saturating_add(one));
+        self.passed = self.peak > self.limit;
+        if self.passed {
+            return Err(Some(self.limit));
+        }
+        Ok(())
+    }
+}
+
+/// The bytes of memory that reading the QTI document `text` takes, at most,
+/// as [`Limits::document_memory_bytes`](crate::Limits) counts them, for a
+/// caller that reads documents outside a package.
+///
+/// ```
+/// let item = "<qti-assessment-item identifier='mars'/>";
+/// assert!(provatia_qti_package::reading_bytes(item) > 2_000);
+/// ```
+#[must_use]
+pub fn reading_bytes(text: &str) -> u64 {
+    reading(text, DOCUMENT_NODE)
+}
+
+/// The bytes that reading `text` takes, each of whose elements and
+/// attributes takes `node`. A start tag begins with a `<` before its name,
+/// and an attribute's value with a quote after its `=`, so that no document
+/// holds more of either than are counted, wherever else they stand.
+fn reading(text: &str, node: u64) -> u64 {
+    let mut nodes: u64 = 0;
+    let mut separators: u64 = 0;
+    // The last character that is not whitespace, and the last of all.
+    let (mut written, mut last) = (b' ', b' ');
+    for byte in text.bytes() {
+        let space = byte.is_ascii_whitespace();
+        let tag = last == b'<' && !matches!(byte, b'/' | b'!' | b'?');
+        let value = written == b'=' && matches!(byte, b'"' | b'\'');
+        nodes += u64::from(tag || value);
+        // A reference may stand for whitespace.
+        separators += u64::from(byte == b'&' || (space && !last.is_ascii_whitespace()));
+        if !space {
+            written = byte;
+        }
+        last = byte;
+    }
+    wide(text.len())
+        .saturating_mul(TEXT_BYTE)
+        .saturating_add(nodes.saturating_mul(node))
+        .saturating_add(separators.saturating_mul(SEPARATOR))
+}
+
+/// The bytes that a package holds of `item`.
+pub(super) fn held_by_item(item: &PackagedItem) -> u64 {
+    let modules = item.modules.values();
+    let locations = modules.flat_map(|module| [&module.primary, &module.fallback]);
+    let paths = item
+        .stimulus_paths
+        .values()
+        .chain(&item.resolution_files)
+        .chain(locations.flatten().map(|location| &location.file));
+    let assets = item
+        .assets
+        .iter()
+        .flat_map(|asset| [asset.href.as_str(), asset.path.as_str()]);
+    let tool = [
+        &item.qti_metadata.tool_name,
+        &item.qti_metadata.tool_version,
+    ];
+    let texts = paths
+        .map(PackagePath::as_str)
+        .chain(assets)
+        .chain(tool.into_iter().flatten().map(String::as_str));
+    let members = item.variables.len().saturating_add(item.modules.len());
+    held(&item.title, members, texts)
+}
+
+/// The bytes that a package holds of `stimulus`.
+pub(super) fn held_by_stimulus(stimulus: &PackagedStimulus) -> u64 {
+    let assets = stimulus
+        .assets
+        .iter()
+        .flat_map(|asset| [asset.href.as_str(), asset.path.as_str()]);
+    held(&stimulus.title, 0, assets)
+}
+
+/// The bytes that a module resolution file of `text` holds: each location
+/// it gives follows a colon.
+pub(super) fn held_by_resolution_file(text: &[u8]) -> u64 {
+    let locations = text.split(|byte| *byte == b':').count();
+    wide(locations)
+        .saturating_mul(MEMBER)
+        .saturating_add(wide(text.len()).saturating_mul(2))
+}
+
+/// The bytes of a document titled `title` whose lists have `members` and
+/// `texts` as members.
+fn held<'t>(title: &str, members: usize, texts: impl Iterator<Item = &'t str>) -> u64 {
+    let listed = wide(members).saturating_mul(MEMBER);
+    texts
+        .map(|text| wide(text.len()).saturating_add(MEMBER))
+        .fold(wide(title.len()), u64::saturating_add)
+        .saturating_add(listed)
+        .saturating_add(PACKAGED)
+}
+
+fn wide(length: usize) -> u64 {
+    u64::try_from(length).unwrap_or(u64::MAX)
+}

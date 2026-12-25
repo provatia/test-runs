@@ -1,0 +1,4 @@
+name,email_address,roles,examination,room,invitation_link,expires_at
+Sari,sari@example.org,invigilator,,,https://provatia.example/invitation#sari,2027-01-14T08:00:00Z
+Budi,budi@example.org,invigilator,,,https://provatia.example/invitation#budi,2027-01-14T08:00:00Z
+Citra,citra@example.org,invigilator,,,https://provatia.example/invitation#citra,2027-01-14T08:00:00Z

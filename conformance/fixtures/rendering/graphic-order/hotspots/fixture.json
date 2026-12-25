@@ -1,0 +1,36 @@
+{
+  "title": "Ordering the hotspots H1, H2, and H3 of a graphic order interaction as H2, H3, H1 records the ordered list H2, H3, H1",
+  "features": ["Q-9"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.4 QTI 3.0 Interactions, Q-9 Graphic Order Interaction"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.4.3.2 Graphic Order Interaction",
+      "quote": "The candidate's task is to impose an ordering on the areas (hotspots)."
+    }
+  ],
+  "interpretations": ["INT-061"],
+  "scenarios": ["player/rendering#Graphic order"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "actions": [
+    {
+      "type": "order",
+      "interaction": "RESPONSE",
+      "choices": ["H2", "H3", "H1"]
+    }
+  ],
+  "expect": {
+    "responses": {
+      "RESPONSE": {
+        "list": {
+          "identifier": ["H2", "H3", "H1"]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,56 @@
+/** The words of the components that no first question needs, in English. */
+export const ENGLISH_LATER = {
+  check: {
+    /** One of the two numbers may be none; a question may count in both. */
+    open: (unanswered: number, flagged: number) => {
+      const questions = (count: number) =>
+        `${String(count)} question${count === 1 ? "" : "s"}`;
+      if (unanswered === 0) {
+        return `${questions(flagged)} flagged`;
+      }
+      const open = `${questions(unanswered)} not answered`;
+      return flagged === 0 ? open : `${open}, ${String(flagged)} flagged`;
+    },
+    complete: "Every question is answered",
+    /**
+     * Heads the page asked for while more questions follow, in a part that has
+     * no list of them.
+     */
+    early: "More questions follow",
+    /** Heads the page of a part whose questions cannot be opened again. */
+    last: "This was the last question",
+    lastUnanswered: "You have not answered this question",
+    openQuestion: "Open",
+    final: "Once you end, you cannot change your answers.",
+    finalEarly:
+      "If you end now, they stay unanswered, and you cannot change your answers.",
+    finalPart: "After that, you cannot come back to these questions.",
+    waits:
+      "You can end once every question is answered. Until then, the test ends by itself when the time is up.",
+    goOn: "Go on without an answer",
+    back: "Back to the questions",
+    /** Stands in a part that has no list of its questions. */
+    backToLast: "Back to the question",
+  },
+  comment: {
+    label: "Your comment on this question",
+    save: "Save comment",
+    saved: "Comment saved",
+    tooLong: "This comment is too long to save.",
+    refused: "The comment could not be saved.",
+  },
+  feedback: {
+    label: "Feedback",
+    close: "Continue",
+  },
+  review: {
+    notOpened: "Not opened",
+    /** Stands for a question that the test keeps out of the review. */
+    notShown: "Not shown here",
+    response: "Your answer",
+    correct: "Correct answer",
+    explanation: "Explanation",
+    score: (score: number, maximum?: number) =>
+      `Score: ${score.toLocaleString("en")}${maximum === undefined ? "" : ` of ${maximum.toLocaleString("en")}`}`,
+  },
+};

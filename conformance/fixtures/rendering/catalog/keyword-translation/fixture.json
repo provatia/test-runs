@@ -1,0 +1,59 @@
+{
+  "title": "An active keyword-translation support for Spanish presents the Spanish entry of a term's card, nothing at a term whose card has no Spanish entry and none marked default, and nothing at a term without a keyword-translation card",
+  "features": ["I-14", "A-24"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.5 QTI 3.0 Accessibility, A-24 keyword-translation",
+      "quote": "When content contains keyword-translation content within a catalog, that content is presented to candidates who have the support listed in their PNP."
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "3.7.10 PNP Activated Content and the Use of Catalogs for Resource Storage",
+      "quote": "Catalog content in a QTI 3 Item is considered \"dormant\" because it is only presented to candidates if their PNP information or their program's business rules indicate that the delivery system should provide them with the support-specific content within the catalog."
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "3.7.10.2 How to Reference Catalog Content",
+      "quote": "A reference is made to the catalog using the attribute \"data-catalog-idref\" from within an element in the qti-item-body - or on the qti-item-body element itself - where the value of the attribute is the id of the catalog you are referencing."
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "3.7.10.2 How to Reference Catalog Content",
+      "quote": "In this example, the keyword-translations are provided in multiple languages (the languages are specified using [BCP 47] language tags), and the expectation is only the language requested by the candidate in their PNP will be presented to them."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.27.2 \"default\" Characteristic Description",
+      "quote": "If the CardEntry attribute values do not identify the proper content for a candidate, use the content designated as default."
+    }
+  ],
+  "scenarios": [
+    "player/accessibility#Every predefined card support",
+    "player/accessibility#No card entry in the language",
+    "player/accessibility#Support without a card"
+  ],
+  "subject": {
+    "item": "item.xml",
+    "pnp": "pnp.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "text": "preciso",
+        "language": "es"
+      }
+    ],
+    "hidden": [
+      {
+        "text": "genau"
+      },
+      {
+        "text": "faux"
+      },
+      {
+        "text": "Unclear means hard to understand."
+      }
+    ]
+  }
+}

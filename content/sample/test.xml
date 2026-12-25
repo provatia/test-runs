@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="sample" title="Every interaction">
+  <qti-test-part identifier="P1" navigation-mode="nonlinear" submission-mode="individual">
+    <qti-assessment-section identifier="S1" title="Interactions" visible="true">
+      <qti-assessment-item-ref identifier="CHOICE" href="items/choice/max-choices/item.xml"/>
+      <qti-assessment-item-ref identifier="ORDER" href="items/order/all-choices/item.xml"/>
+      <qti-assessment-item-ref identifier="ASSOCIATE" href="items/associate/pair/item.xml"/>
+      <qti-assessment-item-ref identifier="MATCH" href="items/match/max-associations/item.xml"/>
+      <qti-assessment-item-ref identifier="GAP_MATCH" href="items/gap-match/choice-in-gap/item.xml"/>
+      <qti-assessment-item-ref identifier="INLINE_CHOICE" href="items/inline-choice/pick/item.xml"/>
+      <qti-assessment-item-ref identifier="TEXT_ENTRY" href="items/text-entry/string-identifier/item.xml"/>
+      <qti-assessment-item-ref identifier="EXTENDED_TEXT" href="items/extended-text/paragraphs/item.xml"/>
+      <qti-assessment-item-ref identifier="HOTTEXT" href="items/hottext/single/item.xml"/>
+      <qti-assessment-item-ref identifier="HOTSPOT" href="items/hotspot/single/item.xml"/>
+      <qti-assessment-item-ref identifier="SELECT_POINT" href="items/select-point/single/item.xml"/>
+      <qti-assessment-item-ref identifier="GRAPHIC_ORDER" href="items/graphic-order/hotspots/item.xml"/>
+      <qti-assessment-item-ref identifier="GRAPHIC_ASSOCIATE" href="items/graphic-associate/pair/item.xml"/>
+      <qti-assessment-item-ref identifier="GRAPHIC_GAP_MATCH" href="items/graphic-gap-match/image-on-hotspot/item.xml"/>
+      <qti-assessment-item-ref identifier="POSITION_OBJECT" href="items/position-object/at-point/item.xml"/>
+      <qti-assessment-item-ref identifier="SLIDER" href="items/slider/step/item.xml"/>
+      <qti-assessment-item-ref identifier="DRAWING" href="items/drawing/stroke/item.xml"/>
+      <qti-assessment-item-ref identifier="UPLOAD" href="items/upload/accepted-type/item.xml"/>
+      <qti-assessment-item-ref identifier="MEDIA" href="items/media/max-plays/item.xml"/>
+      <qti-assessment-item-ref identifier="END_ATTEMPT" href="items/end-attempt/hint/item.xml"/>
+      <qti-assessment-item-ref identifier="PORTABLE_CUSTOM" href="items/portable-custom/response/item.xml"/>
+    </qti-assessment-section>
+  </qti-test-part>
+</qti-assessment-test>

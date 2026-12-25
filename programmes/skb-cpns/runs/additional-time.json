@@ -1,0 +1,95 @@
+{
+  "title": "1,800 seconds added to SKB give it 120 minutes, the limit the decree sets for a blind applicant",
+  "session": {
+    "at": "2027-01-11T08:00:00+07:00",
+    "seed": 1,
+    "additionalSeconds": {
+      "SKB": 1800
+    },
+    "expect": {
+      "test": {
+        "remaining": {
+          "SKB": 7200
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2027-01-11T08:00:03+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "BIDANG-001"
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T08:00:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2027-01-11T08:00:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T09:59:59+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "BIDANG-002"
+        }
+      },
+      "expect": {
+        "test": {
+          "state": "interacting",
+          "remaining": {
+            "SKB": 1
+          }
+        }
+      }
+    },
+    {
+      "at": "2027-01-11T10:00:01+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "test": {
+          "state": "closed",
+          "variables": {
+            "BIDANG": {
+              "base": {
+                "float": 5
+              }
+            },
+            "SCORE": {
+              "base": {
+                "float": 5
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

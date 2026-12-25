@@ -1,0 +1,28 @@
+{
+  "name": "@provatia/kernel-client",
+  "version": "0.0.0",
+  "description": "Client for the candidate endpoints of the Provatia kernel API.",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "openapi-typescript \"../../docs/kernel-api/openapi.json\" --immutable --empty-objects-unknown --output src/openapi.ts && tsc --project tsconfig.build.json",
+    "check-types": "tsc",
+    "test": "vitest run --project unit",
+    "test-kernel": "vitest run --project \"kernel *\""
+  },
+  "devDependencies": {
+    "@provatia/browser-testing": "workspace:*",
+    "@provatia/kernel-testing": "workspace:*",
+    "openapi-typescript": "catalog:"
+  }
+}

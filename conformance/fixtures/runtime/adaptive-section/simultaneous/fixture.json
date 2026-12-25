@@ -1,0 +1,147 @@
+{
+  "title": "In a test part that submits simultaneously, an item left for the next stage is scored in the results the CAT engine is sent, and its attempt stays open until the part ends",
+  "features": ["T-4"],
+  "sources": [
+    {
+      "document": "CAT 1.0 implementation guide",
+      "section": "2.4 Item Processing Flow",
+      "quote": "If adaptive sections are included in simultaneous submission test parts the steps above for individual submission test parts should still be followed by a delivery engine, except that Step 4 should be omitted item-by-item and instead item submission should be deferred until the end of the test part."
+    },
+    {
+      "document": "CAT 1.0 implementation guide",
+      "section": "2.4 Item Processing Flow",
+      "quote": "a delivery engine interfaced to an external CAT engine may no longer defer Response and Outcome Processing to the end of the test part, but must do it before sending Submit Results requests to the CAT engine."
+    },
+    {
+      "document": "CAT 1.0 information model",
+      "section": "7.3.6 SessionStatus Vocabulary Description",
+      "quote": "The value to use when the item variables represent the values at the end of an attempt after response processing has taken place."
+    }
+  ],
+  "scenarios": [
+    "qti/test-processing#Results of a part that submits simultaneously"
+  ],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "stage",
+        "section": "A",
+        "items": ["Q1"]
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "state": "awaitingStage",
+          "stageRequest": {
+            "section": "A",
+            "itemResults": [
+              {
+                "identifier": "Q1",
+                "sessionStatus": "final",
+                "responseVariables": [
+                  {
+                    "identifier": "RESPONSE",
+                    "candidateResponse": {
+                      "value": [
+                        {
+                          "value": "B"
+                        }
+                      ]
+                    }
+                  }
+                ],
+                "outcomeVariables": [
+                  {
+                    "identifier": "numAttempts",
+                    "value": [
+                      {
+                        "value": "1"
+                      }
+                    ]
+                  },
+                  {
+                    "identifier": "duration"
+                  },
+                  {
+                    "identifier": "completionStatus"
+                  },
+                  {
+                    "identifier": "SCORE",
+                    "value": [
+                      {
+                        "value": "1"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "items": {
+            "Q1": {
+              "state": "suspended"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:40Z",
+      "input": {
+        "type": "stage",
+        "section": "A",
+        "items": []
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "items": {
+            "Q1": {
+              "state": "closed",
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

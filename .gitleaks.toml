@@ -1,0 +1,41 @@
+# What the secret scan takes for a secret and is none, beside the rules that
+# gitleaks brings.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "The development key, the bytes 0 to 31, in base64 and in hexadecimal"
+regexes = [
+    '''^AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=$''',
+    '''^000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f$''',
+]
+
+[[allowlists]]
+description = "The access codes of the API guide's examples"
+condition = "AND"
+paths = ['''^docs/platform-api/''']
+regexes = ['''^[0-9A-Z]{12}$''']
+
+[[allowlists]]
+description = "The key and the common password of the unit tests that read them"
+condition = "AND"
+paths = ['''^crates/provatia-platform/src/(configuration|staff/passwords)\.rs$''']
+regexes = [
+    '''^D2xNGhl0J3JAGzCYUbQ7sR3pM1cTmfB6V7l9b2Kj0aE=$''',
+    '''^1QAZ2wsx3edc4RFV$''',
+]
+
+[[allowlists]]
+description = "The Browser Exam Key of the tests, the SHA-256 of the word browser"
+regexes = ['''^d4c3e8a11256ab82a4fc72560eb4a2b0e87bad820c290dd9b03616de240aa6db$''']
+
+[[allowlists]]
+description = "The example configuration of Safe Exam Browser's developer page Config Key, whose key a unit test computes"
+paths = ['''^crates/provatia-platform/src/safe_exam_browser/example-seb-json\.txt$''']
+
+[[allowlists]]
+description = "The quit password of the tests, and the SHA-256 of the word abc, an example of the NIST's, as the hash of one"
+regexes = [
+    '''^k7m2-qxr9-4tnd$''',
+    '''^ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad$''',
+]

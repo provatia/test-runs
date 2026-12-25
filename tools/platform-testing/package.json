@@ -1,0 +1,32 @@
+{
+  "name": "@provatia/platform-testing",
+  "version": "0.0.0",
+  "description": "What the tests of the assessment platform share. Not released.",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./authenticator": "./src/authenticator.ts",
+    "./candidates": "./src/candidates.ts",
+    "./packages": "./src/packages.ts",
+    "./platform": "./src/platform.ts",
+    "./portable-answer": "./src/portable-answer.ts",
+    "./screen-check": "./src/screen-check.ts",
+    "./staff-members": "./src/staff-members.ts",
+    "./staff-screens": "./src/staff-screens.ts",
+    "./staff-session": "./src/staff-session.ts",
+    "./stand-in": "./src/stand-in.ts",
+    "./string-pairs": "./src/string-pairs.ts"
+  },
+  "scripts": {
+    "check-types": "tsc",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "catalog:",
+    "@playwright/test": "catalog:",
+    "@provatia/browser-testing": "workspace:*",
+    "@provatia/kernel-testing": "workspace:*",
+    "@provatia/platform-client": "workspace:*",
+    "@provatia/tokens": "workspace:*"
+  }
+}

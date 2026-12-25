@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="upper-secondary-economics" title="Upper secondary school: economics">
+  <qti-outcome-declaration identifier="EKO_COHORT" view="candidate" interpretation="Ekonomi, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="float" external-scored="externalMachine"/>
+  <qti-outcome-declaration identifier="EKO_COHORT_LEVEL" view="candidate" interpretation="Predikat Ekonomi, perkiraan simulasi (simulation estimate)" cardinality="single" base-type="string">
+    <qti-interpolation-table>
+      <qti-interpolation-table-entry source-value="725" target-value="Istimewa"/>
+    </qti-interpolation-table>
+  </qti-outcome-declaration>
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="30"/>
+  <qti-outcome-declaration identifier="EKO" cardinality="single" base-type="float" normal-maximum="30"/>
+  <qti-test-part identifier="ekonomi" title="Ekonomi" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-item-session-control show-feedback="true" show-solution="true"/>
+    <qti-time-limits max-time="3600"/>
+    <qti-assessment-section identifier="EKO" title="Ekonomi" visible="true">
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-outcome-processing>
+    <qti-set-outcome-value identifier="EKO">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="EKO"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="SCORE">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE" section-identifier="EKO"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+    <qti-lookup-outcome-value identifier="EKO_COHORT_LEVEL">
+      <qti-variable identifier="EKO_COHORT"/>
+    </qti-lookup-outcome-value>
+  </qti-outcome-processing>
+</qti-assessment-test>

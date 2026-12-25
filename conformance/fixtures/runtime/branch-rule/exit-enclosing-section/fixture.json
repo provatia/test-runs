@@ -1,0 +1,75 @@
+{
+  "title": "A true branch rule targeting EXIT_SECTION on a section leaves the section that holds it, and on a section of the test part leads to the section that follows",
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.23 BranchRule Class Description",
+      "quote": "A branch-rule is a simple expression attached to an assessment-item-ref, assessment-section or test-part that is evaluated after the item, section or part has been presented to the candidate."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.23.1 \"target\" Characteristic Description",
+      "quote": "EXIT_SECTION jumps over all the remaining children of the current section to the item (or section) immediately following it; EXIT_TESTPART finishes the current test-part immediately and EXIT_TEST finishes the entire assessment-test immediately."
+    }
+  ],
+  "interpretations": ["INT-057"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "I2"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "I4"
+          },
+          "items": {
+            "I3": {
+              "state": "initial"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "navigate",
+        "target": "next"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "P1",
+            "item": "I5"
+          }
+        }
+      }
+    }
+  ]
+}

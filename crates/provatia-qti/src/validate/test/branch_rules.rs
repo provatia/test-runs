@@ -1,0 +1,233 @@
+//! The targets of branch rules: what the QTI 3.0.1 information model allows
+//! (sections 5.23, 5.98, and 7.5).
+
+use super::structure::{NodeKind, Structure};
+use crate::simple_types::Identifier;
+use crate::test::BranchRule;
+use crate::validate::Report;
+
+/// The targets of a branch rule that name no node of the test.
+const RESERVED_TARGETS: [&str; 3] = ["EXIT_SECTION", "EXIT_TESTPART", "EXIT_TEST"];
+
+/// A branch rule, with the kind and the identifier of the node it belongs
+/// to, and the inclusion of the section document it is written in, if it is
+/// written in one.
+pub(super) struct Rule<'m> {
+    pub(super) owner_kind: NodeKind,
+    pub(super) owner: &'m Identifier,
+    pub(super) branch: &'m BranchRule,
+    pub(super) inclusion: Option<usize>,
+}
+
+impl Structure<'_> {
+    /// Reports each branch rule whose target the information model does not
+    /// allow. A target that names no node is reported when the walk knows
+    /// every node and `whole_test` is set: a section document read alone
+    /// may branch to a node of the test that includes it.
+    pub(super) fn check_targets(&self, report: &mut Report<'_>, whole_test: bool) {
+        for Rule {
+            owner_kind,
+            owner,
+            branch,
+            inclusion,
+        } in &self.rules
+        {
+            let target = &branch.target;
+            if RESERVED_TARGETS.contains(&target.as_str()) {
+                continue;
+            }
+            let Some(owner) = self.nodes.get(owner.as_str()) else {
+                continue;
+            };
+            let problem = match self.nodes.get(target.as_str()) {
+                None if whole_test && self.complete => {
+                    Some("which names no test part, section, or item reference of the test")
+                }
+                Some(node) if !self.is_visible_from(node.inclusion, *inclusion) => Some(
+                    "which is inside a section document a qti-assessment-section-ref includes; a \
+                     branch rule may target the reference but nothing inside the section it \
+                     includes",
+                ),
+                Some(node) if *owner_kind == NodeKind::TestPart => {
+                    (node.kind != NodeKind::TestPart || node.start <= owner.start)
+                        .then_some("but a branch rule of a test part must target a later test part")
+                }
+                Some(node) if node.kind == NodeKind::TestPart || node.part != owner.part => Some(
+                    "but a branch rule of a section or an item reference must target a section or \
+                     an item reference of its own test part",
+                ),
+                Some(node) if node.start <= owner.end => Some(
+                    "which does not follow the section or item reference the rule belongs to; a \
+                     branch rule targets what has not been presented",
+                ),
+                Some(node) if node.selected_with_replacement => Some(
+                    "an item reference its section selects with replacement, which a branch rule \
+                     must not target",
+                ),
+                _ => None,
+            };
+            if let Some(problem) = problem {
+                self.report_in(report, *inclusion).at(
+                    &branch.location,
+                    format!("qti-branch-rule targets {target}, {problem}"),
+                );
+            }
+        }
+    }
+
+    /// Whether a branch rule written in the section document `from`, or in
+    /// the document checked for `None`, may target a node of the section
+    /// document `target`: the document that holds the rule, or one that
+    /// includes it, holds the node, since a referenced section is a leaf
+    /// for branching.
+    fn is_visible_from(&self, target: Option<usize>, from: Option<usize>) -> bool {
+        let (Some(target), Some(from)) = (target, from) else {
+            return target.is_none();
+        };
+        self.inclusions
+            .get(target)
+            .and_then(|including| including.last)
+            .is_some_and(|last| (target..=last).contains(&from))
+    }
+}
+
+#[cfg(test)]
+pub(super) mod tests {
+    use crate::AssessmentTest;
+    use crate::test_support::diagnostics;
+    use crate::validate::test::tests::{section_document, with_sections};
+    use crate::validate::tests::test_document;
+
+    const TRUE: &str = "<qti-base-value base-type=\"boolean\">true</qti-base-value>";
+
+    /// A branch rule that targets `target` when true.
+    pub(in crate::validate::test) fn branch_rule(target: &str) -> String {
+        format!("<qti-branch-rule target=\"{target}\">{TRUE}</qti-branch-rule>")
+    }
+
+    /// qti/content-model#Backward branch target
+    #[test]
+    fn a_branch_rule_targets_what_follows_it() {
+        let sections = format!(
+            "    <qti-assessment-section identifier=\"S\" title=\"s\" visible=\"true\">\n      <qti-assessment-item-ref identifier=\"I1\" href=\"a.xml\"/>\n      <qti-assessment-item-ref identifier=\"I2\" href=\"b.xml\">{}</qti-assessment-item-ref>\n      <qti-assessment-item-ref identifier=\"I3\" href=\"c.xml\">{}</qti-assessment-item-ref>\n    </qti-assessment-section>\n    <qti-assessment-section identifier=\"T\" title=\"s\" visible=\"true\">{}<qti-assessment-item-ref identifier=\"I4\" href=\"d.xml\"/></qti-assessment-section>",
+            branch_rule("I1"),
+            branch_rule("S"),
+            branch_rule("I4"),
+        );
+        assert_eq!(
+            diagnostics(AssessmentTest::read, &test_document("", &sections, "")),
+            [
+                "6:61: qti-branch-rule targets I1, which does not follow the section or item reference the rule belongs to; a branch rule targets what has not been presented",
+                "7:61: qti-branch-rule targets S, which does not follow the section or item reference the rule belongs to; a branch rule targets what has not been presented",
+                "9:69: qti-branch-rule targets I4, which does not follow the section or item reference the rule belongs to; a branch rule targets what has not been presented",
+            ]
+        );
+    }
+
+    /// qti/content-model#Branch to an item selected with replacement
+    #[test]
+    fn a_branch_rule_does_not_target_an_item_selected_with_replacement() {
+        let sections = format!(
+            "    <qti-assessment-section identifier=\"S1\" title=\"s\" visible=\"true\">\n      <qti-assessment-item-ref identifier=\"I1\" href=\"a.xml\">{}</qti-assessment-item-ref>\n    </qti-assessment-section>\n    <qti-assessment-section identifier=\"S2\" title=\"s\" visible=\"true\">\n      <qti-selection select=\"3\" with-replacement=\"true\"/>\n      <qti-assessment-item-ref identifier=\"I2\" href=\"b.xml\"/>\n      <qti-assessment-item-ref identifier=\"I3\" href=\"c.xml\"/>\n    </qti-assessment-section>",
+            branch_rule("I3"),
+        );
+        assert_eq!(
+            diagnostics(AssessmentTest::read, &test_document("", &sections, "")),
+            [
+                "5:61: qti-branch-rule targets I3, an item reference its section selects with replacement, which a branch rule must not target"
+            ]
+        );
+    }
+
+    /// qti/content-model#Branch into a referenced section
+    #[test]
+    fn a_branch_rule_does_not_target_inside_a_referenced_section() {
+        let documents = [(
+            "moons.xml".to_owned(),
+            section_document(
+                "moons",
+                "<qti-assessment-item-ref identifier=\"q7\" href=\"q7.xml\"/>",
+            ),
+        )];
+        let sections = format!(
+            "    <qti-assessment-section identifier=\"s1\" title=\"s\" visible=\"true\">\n      <qti-assessment-item-ref identifier=\"q1\" href=\"q1.xml\">{}{}{}</qti-assessment-item-ref>\n    </qti-assessment-section>\n    <qti-assessment-section-ref identifier=\"s2\" href=\"moons.xml\"/>",
+            branch_rule("q7"),
+            branch_rule("s2"),
+            branch_rule("moons"),
+        );
+        let text = test_document("", &sections, "");
+        assert_eq!(
+            with_sections(&text, &documents),
+            [
+                "5:62: qti-branch-rule targets q7, which is inside a section document a qti-assessment-section-ref includes; a branch rule may target the reference but nothing inside the section it includes"
+            ]
+        );
+    }
+
+    /// qti/content-model#Branch to a later section of the same test part
+    #[test]
+    fn a_branch_rule_may_target_a_later_section_of_its_test_part() {
+        let sections = format!(
+            "    <qti-assessment-section identifier=\"S1\" title=\"s\" visible=\"true\">\n      <qti-assessment-item-ref identifier=\"I1\" href=\"a.xml\">{}</qti-assessment-item-ref>\n    </qti-assessment-section>\n    <qti-assessment-section identifier=\"S2\" title=\"s\" visible=\"true\"/>\n    <qti-assessment-section identifier=\"S3\" title=\"s\" visible=\"true\"/>",
+            branch_rule("S3"),
+        );
+        assert!(AssessmentTest::read(&test_document("", &sections, "")).is_ok());
+    }
+
+    #[test]
+    fn a_branch_rule_of_a_test_part_targets_a_later_test_part() {
+        let text = format!(
+            "<qti-assessment-test xmlns=\"http://www.imsglobal.org/xsd/imsqtiasi_v3p0\" identifier=\"t\" title=\"t\">\n  <qti-test-part identifier=\"P1\" navigation-mode=\"linear\" submission-mode=\"individual\">{}<qti-assessment-section identifier=\"S1\" title=\"s\" visible=\"true\">{}</qti-assessment-section></qti-test-part>\n  <qti-test-part identifier=\"P2\" navigation-mode=\"linear\" submission-mode=\"individual\">{}<qti-assessment-section identifier=\"S2\" title=\"s\" visible=\"true\"/></qti-test-part>\n</qti-assessment-test>",
+            branch_rule("S1"),
+            branch_rule("S2"),
+            branch_rule("P2"),
+        );
+        assert_eq!(
+            diagnostics(AssessmentTest::read, &text),
+            [
+                "2:88: qti-branch-rule targets S1, but a branch rule of a test part must target a later test part",
+                "2:257: qti-branch-rule targets S2, but a branch rule of a section or an item reference must target a section or an item reference of its own test part",
+                "3:88: qti-branch-rule targets P2, but a branch rule of a test part must target a later test part",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_branch_rule_targets_a_node_of_the_test() {
+        let sections = format!(
+            "    <qti-assessment-section identifier=\"S\" title=\"s\" visible=\"true\">\n      <qti-assessment-item-ref identifier=\"I\" href=\"a.xml\">{}{}</qti-assessment-item-ref>\n    </qti-assessment-section>",
+            branch_rule("NOWHERE"),
+            branch_rule("EXIT_TESTPART"),
+        );
+        assert_eq!(
+            diagnostics(AssessmentTest::read, &test_document("", &sections, "")),
+            [
+                "5:60: qti-branch-rule targets NOWHERE, which names no test part, section, or item reference of the test"
+            ]
+        );
+    }
+
+    #[test]
+    fn a_branch_rule_of_an_included_section_document_is_checked() {
+        let documents = [(
+            "moons.xml".to_owned(),
+            section_document(
+                "moons",
+                &format!(
+                    "<qti-assessment-item-ref identifier=\"q1\" href=\"phobos.xml\"/><qti-assessment-item-ref identifier=\"q2\" href=\"deimos.xml\">{}</qti-assessment-item-ref>",
+                    branch_rule("I"),
+                ),
+            ),
+        )];
+        let sections = "    <qti-assessment-section identifier=\"S\" title=\"s\" visible=\"true\">\n      <qti-assessment-item-ref identifier=\"I\" href=\"mars.xml\"/>\n    </qti-assessment-section>\n    <qti-assessment-section-ref identifier=\"R\" href=\"moons.xml\"/>";
+        assert_eq!(
+            with_sections(&test_document("", sections, ""), &documents),
+            [
+                "7:5: in the section document moons.xml that qti-assessment-section-ref R \
+                 includes, at 1:240: qti-branch-rule targets I, which does not follow the section \
+                 or item reference the rule belongs to; a branch rule targets what has not been \
+                 presented"
+            ]
+        );
+    }
+}

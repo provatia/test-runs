@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="interactions-overlapping-hotspots" title="Mars" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="HOTSPOT" cardinality="single" base-type="identifier"/>
+  <qti-response-declaration identifier="ORDER" cardinality="ordered" base-type="identifier"/>
+  <qti-response-declaration identifier="ASSOCIATE" cardinality="single" base-type="pair"/>
+  <qti-response-declaration identifier="GAPS" cardinality="multiple" base-type="directedPair"/>
+  <qti-item-body>
+    <qti-hotspot-interaction response-identifier="HOTSPOT" max-choices="1">
+      <qti-prompt>Select the planet in the middle.</qti-prompt>
+      <img src="orbits.svg" alt="The Sun and three planets in a row" width="400" height="200"/>
+      <qti-hotspot-choice identifier="Planet" shape="circle" coords="200,100,60" hotspot-label="The planet"/>
+      <qti-hotspot-choice identifier="Elsewhere" shape="default" coords="0,0,1" hotspot-label="Elsewhere"/>
+    </qti-hotspot-interaction>
+    <qti-graphic-order-interaction response-identifier="ORDER" min-choices="1" max-choices="1">
+      <qti-prompt>Which planet comes first?</qti-prompt>
+      <img src="orbits.svg" alt="The Sun and three planets in a row" width="400" height="200"/>
+      <qti-hotspot-choice identifier="Inner" shape="rect" coords="100,40,300,160" hotspot-label="The inner area"/>
+      <qti-hotspot-choice identifier="Outer" shape="rect" coords="50,20,350,180" hotspot-label="The outer area"/>
+    </qti-graphic-order-interaction>
+    <qti-graphic-associate-interaction response-identifier="ASSOCIATE" max-associations="1">
+      <qti-prompt>Connect the planet in the middle with the Sun.</qti-prompt>
+      <img src="orbits.svg" alt="The Sun and three planets in a row" width="400" height="200"/>
+      <qti-associable-hotspot identifier="Sun" shape="ellipse" coords="30,100,25,40" match-max="1" hotspot-label="The Sun"/>
+      <qti-associable-hotspot identifier="Inner" shape="poly" coords="200,40,280,100,200,160,120,100" match-max="1" hotspot-label="The planet"/>
+      <qti-associable-hotspot identifier="Outer" shape="rect" coords="70,20,330,180" match-max="1" hotspot-label="Around the planet"/>
+    </qti-graphic-associate-interaction>
+    <qti-graphic-gap-match-interaction response-identifier="GAPS" max-associations="1">
+      <qti-prompt>Name the planet in the middle.</qti-prompt>
+      <img src="orbits.svg" alt="The Sun and three planets in a row" width="400" height="200"/>
+      <qti-gap-text identifier="Earth" match-max="1">Earth</qti-gap-text>
+      <qti-gap-text identifier="Mars" match-max="1">Mars</qti-gap-text>
+      <qti-associable-hotspot identifier="Inner" shape="rect" coords="100,40,300,160" match-max="1" hotspot-label="The planet"/>
+      <qti-associable-hotspot identifier="Outer" shape="rect" coords="50,20,350,180" match-max="1" hotspot-label="Around the planet"/>
+    </qti-graphic-gap-match-interaction>
+  </qti-item-body>
+</qti-assessment-item>

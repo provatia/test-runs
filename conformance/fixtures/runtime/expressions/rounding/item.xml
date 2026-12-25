@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="expressions-rounding" title="Measured length" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="float"/>
+  <qti-outcome-declaration identifier="ROUNDED" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="ROUNDED_NEGATIVE" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="TRUNCATED" cardinality="single" base-type="integer"/>
+  <qti-outcome-declaration identifier="SIGNIFICANT" cardinality="single" base-type="float"/>
+  <qti-outcome-declaration identifier="DECIMAL" cardinality="single" base-type="float"/>
+  <qti-outcome-declaration identifier="EQUAL_SIGNIFICANT" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="UNEQUAL_SIGNIFICANT" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="EQUAL_DECIMAL" cardinality="single" base-type="boolean"/>
+  <qti-outcome-declaration identifier="UNEQUAL_DECIMAL" cardinality="single" base-type="boolean"/>
+  <qti-item-body>
+    <p>The rod measures <qti-text-entry-interaction response-identifier="RESPONSE"/> metres.</p>
+  </qti-item-body>
+  <qti-response-processing>
+    <qti-set-outcome-value identifier="ROUNDED">
+      <qti-round>
+        <qti-base-value base-type="float">6.5</qti-base-value>
+      </qti-round>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="ROUNDED_NEGATIVE">
+      <qti-round>
+        <qti-base-value base-type="float">-6.5</qti-base-value>
+      </qti-round>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="TRUNCATED">
+      <qti-truncate>
+        <qti-base-value base-type="float">-6.8</qti-base-value>
+      </qti-truncate>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="SIGNIFICANT">
+      <qti-round-to rounding-mode="significantFigures" figures="3">
+        <qti-variable identifier="RESPONSE"/>
+      </qti-round-to>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="DECIMAL">
+      <qti-round-to rounding-mode="decimalPlaces" figures="2">
+        <qti-base-value base-type="float">1.68572</qti-base-value>
+      </qti-round-to>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="EQUAL_SIGNIFICANT">
+      <qti-equal-rounded figures="3">
+        <qti-variable identifier="RESPONSE"/>
+        <qti-base-value base-type="float">3.183</qti-base-value>
+      </qti-equal-rounded>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="UNEQUAL_SIGNIFICANT">
+      <qti-equal-rounded figures="3">
+        <qti-variable identifier="RESPONSE"/>
+        <qti-base-value base-type="float">3.1749</qti-base-value>
+      </qti-equal-rounded>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="EQUAL_DECIMAL">
+      <qti-equal-rounded rounding-mode="decimalPlaces" figures="2">
+        <qti-base-value base-type="float">1.68572</qti-base-value>
+        <qti-base-value base-type="float">1.69</qti-base-value>
+      </qti-equal-rounded>
+    </qti-set-outcome-value>
+    <qti-set-outcome-value identifier="UNEQUAL_DECIMAL">
+      <qti-equal-rounded rounding-mode="decimalPlaces" figures="2">
+        <qti-base-value base-type="float">1.68572</qti-base-value>
+        <qti-base-value base-type="float">1.68432</qti-base-value>
+      </qti-equal-rounded>
+    </qti-set-outcome-value>
+  </qti-response-processing>
+</qti-assessment-item>

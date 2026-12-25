@@ -1,0 +1,12 @@
+/*
+ * An icon, an `svg` with a view box of 20 by 20: a line in the ink of the text
+ * it stands in. `@provatia/tokens/icons` holds what each one draws.
+ */
+.provatia-icon {
+  flex-shrink: 0;
+  inline-size: var(--provatia-semantic-size-icon);
+  block-size: var(--provatia-semantic-size-icon);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}

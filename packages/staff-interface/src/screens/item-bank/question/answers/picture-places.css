@@ -1,0 +1,178 @@
+/* A picture as wide as the form, and over it its places. */
+.staff-picture {
+  position: relative;
+}
+
+.staff-picture > img {
+  display: block;
+  border-radius: var(--provatia-semantic-radius-control);
+  width: 100%;
+  height: auto;
+}
+
+.staff-picture > svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  cursor: crosshair;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+}
+
+.staff-picture-place {
+  outline: none;
+  cursor: move;
+  touch-action: none;
+}
+
+.staff-picture-focus,
+.staff-picture-dark,
+.staff-picture-light {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+}
+
+.staff-picture-focus {
+  stroke: none;
+  stroke-width: calc(
+    2 * var(--provatia-semantic-size-border-selected) + 2 *
+      var(--provatia-semantic-size-focus-width)
+  );
+}
+
+.staff-picture-place:focus-visible .staff-picture-focus {
+  stroke: var(--provatia-semantic-color-focus);
+}
+
+.staff-picture-dark {
+  stroke: var(--provatia-semantic-color-text-default);
+  stroke-width: calc(2 * var(--provatia-semantic-size-border-selected));
+}
+
+/* A place is held anywhere within its line. */
+.staff-picture-light {
+  stroke: var(--provatia-semantic-color-surface-default);
+  stroke-width: var(--provatia-semantic-size-border-selected);
+  pointer-events: all;
+}
+
+/* The number, dark on the place whose position is shown. */
+.staff-picture-number > rect {
+  transform: translateY(-100%);
+  transform-box: fill-box;
+  fill: var(--provatia-semantic-color-surface-default);
+  stroke: var(--provatia-semantic-color-text-default);
+  width: var(--provatia-semantic-size-icon);
+  height: var(--provatia-semantic-size-icon);
+}
+
+.staff-picture-number > text {
+  transform: translate(
+    calc(var(--provatia-semantic-size-icon) / 2),
+    calc(var(--provatia-semantic-size-icon) / -2)
+  );
+  fill: var(--provatia-semantic-color-text-default);
+  font-weight: var(--provatia-semantic-font-weight-strong);
+  font-size: var(--provatia-semantic-font-size-small);
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.staff-picture-place[aria-current] > .staff-picture-number > rect {
+  fill: var(--provatia-semantic-color-text-default);
+  stroke: var(--provatia-semantic-color-surface-default);
+}
+
+.staff-picture-place[aria-current] > .staff-picture-number > text {
+  fill: var(--provatia-semantic-color-surface-default);
+}
+
+/* A dot, held anywhere within a wider ring around it. */
+.staff-picture-handle {
+  cursor: nwse-resize;
+}
+
+.staff-picture-handle > circle {
+  fill: var(--provatia-semantic-color-text-default);
+  stroke: var(--provatia-semantic-color-surface-default);
+  stroke-width: var(--provatia-semantic-size-border-selected);
+  r: calc(var(--provatia-semantic-size-badge) / 2);
+}
+
+.staff-picture-handle > circle:first-child {
+  fill: none;
+  stroke: none;
+  pointer-events: all;
+  r: calc(var(--provatia-semantic-size-target) / 3);
+}
+
+.staff-picture-adding {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--provatia-semantic-space-gap-medium);
+}
+
+.staff-picture-adding > :first-child {
+  flex: 1 1 calc(5 * var(--provatia-semantic-size-target));
+}
+
+/* A place by its name, and under it the word that is right on it. */
+.staff-picture-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  column-gap: var(--provatia-semantic-space-gap-medium);
+}
+
+.staff-picture-row:has(> button + [id]) {
+  row-gap: var(--provatia-semantic-space-gap-small);
+  padding-block-end: var(--provatia-semantic-space-gap-small);
+}
+
+.staff-picture-row > .provatia-choice {
+  min-width: 0;
+}
+
+.staff-picture-row > [id] {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.staff-picture-row > button + [id] {
+  flex-basis: 100%;
+  margin-inline-start: calc(
+    var(--provatia-semantic-size-icon) +
+      var(--provatia-semantic-space-gap-medium)
+  );
+}
+
+.staff-picture-row-number {
+  min-width: var(--provatia-semantic-size-icon);
+  color: var(--provatia-semantic-color-text-muted);
+  line-height: var(--provatia-semantic-size-target);
+  text-align: center;
+}
+
+.staff-picture-row[data-shown] > .staff-picture-row-number {
+  color: var(--provatia-semantic-color-text-default);
+  font-weight: var(--provatia-semantic-font-weight-strong);
+}
+
+.staff-picture-position {
+  margin: 0;
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.staff-picture-position > div {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(calc(2.4 * var(--provatia-semantic-size-target)), 1fr)
+  );
+  gap: var(--provatia-semantic-space-gap-medium);
+}

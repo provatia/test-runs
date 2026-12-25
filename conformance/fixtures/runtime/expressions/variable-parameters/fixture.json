@@ -1,0 +1,74 @@
+{
+  "title": "An attribute of an operator that names a variable takes the value the variable holds when the operator is evaluated: a tolerance, a number of figures, the bounds of qti-any-n, and those of qti-random-integer; and the operator is NULL where the variable holds none",
+  "features": ["I-9a"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.7.2 Using Template Variables in Operator Attributes Values",
+      "quote": "integerOrVariableRef - the type used for attributes of integer type that may be replaced with the value of a template or outcome variable of base-type integer and single cardinality;"
+    }
+  ],
+  "interpretations": ["INT-052"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "item": {
+          "state": "closed",
+          "variables": {
+            "TWO": {
+              "base": {
+                "integer": 2
+              }
+            },
+            "NOTHING": {
+              "base": null
+            },
+            "NEAR": {
+              "base": {
+                "boolean": true
+              }
+            },
+            "FIGURES": {
+              "base": {
+                "float": 1.23
+              }
+            },
+            "AT_LEAST_TWO": {
+              "base": {
+                "boolean": true
+              }
+            },
+            "DRAWN": {
+              "base": {
+                "integer": 2
+              }
+            },
+            "NO_FIGURES": {
+              "base": null
+            },
+            "NO_BOUND": {
+              "base": null
+            }
+          }
+        }
+      }
+    }
+  ]
+}

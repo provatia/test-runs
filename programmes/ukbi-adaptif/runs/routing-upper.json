@@ -1,0 +1,500 @@
+{
+  "title": "Six of the ten points of the first testlet of Mendengarkan lead to the second, twelve of twenty to the third, and seventeen of thirty past the fourth, to Merespons Kaidah",
+  "session": {
+    "at": "2026-12-14T08:00:00+07:00",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-12-14T08:00:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-14T08:00:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:00:15+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "DENGAR_SINTAS-02"
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:00:20+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-14T08:00:25+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:00:30+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "DENGAR_SINTAS-03"
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:00:35+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-14T08:00:40+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "C"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:00:45+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "DENGAR_SINTAS-04"
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:00:50+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-14T08:00:55+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "D"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:01:00+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "DENGAR_SINTAS-05"
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:01:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-14T08:01:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:01:15+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "DENGAR_SINTAS-06"
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:01:20+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-14T08:01:25+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:01:30+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "dengar-sosial",
+            "item": "DENGAR_SOSIAL-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:01:35+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-14T08:01:40+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:01:45+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "DENGAR_SOSIAL-02"
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:01:50+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-14T08:01:55+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:02:00+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "DENGAR_SOSIAL-03"
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:02:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-14T08:02:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "C"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:02:15+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "DENGAR_SOSIAL-04"
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:02:20+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-14T08:02:25+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "D"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:02:30+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "DENGAR_SOSIAL-05"
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:02:35+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-14T08:02:40+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:02:45+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "DENGAR_SOSIAL-06"
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:02:50+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-14T08:02:55+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:03:00+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "dengar-vokasional",
+            "item": "DENGAR_VOKASIONAL-01"
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:03:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-14T08:03:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:03:15+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "DENGAR_VOKASIONAL-02"
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:03:20+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-14T08:03:25+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:03:30+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "DENGAR_VOKASIONAL-03"
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:03:35+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-14T08:03:40+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "C"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:03:45+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "DENGAR_VOKASIONAL-04"
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:03:50+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-14T08:03:55+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "D"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:04:00+07:00",
+      "input": {
+        "type": "navigate",
+        "target": {
+          "item": "DENGAR_VOKASIONAL-05"
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:04:05+07:00",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-12-14T08:04:10+07:00",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-12-14T08:04:15+07:00",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "position": {
+            "testPart": "kaidah-sintas",
+            "item": "KAIDAH_SINTAS-01"
+          }
+        }
+      }
+    }
+  ]
+}

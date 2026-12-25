@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="rendering-position-object-max-choices" title="Landing sites" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="RESPONSE" cardinality="multiple" base-type="point"/>
+  <qti-item-body>
+    <p>Place a rover on each of two landing sites.</p>
+    <qti-position-object-stage>
+      <img src="stage.svg" alt="A plain on Mars with a marked landing site at its centre" width="400" height="300"/>
+      <qti-position-object-interaction response-identifier="RESPONSE" max-choices="2">
+        <img src="rover.svg" alt="A rover" width="40" height="40"/>
+      </qti-position-object-interaction>
+    </qti-position-object-stage>
+  </qti-item-body>
+</qti-assessment-item>

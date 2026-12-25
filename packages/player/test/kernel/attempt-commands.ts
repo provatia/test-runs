@@ -1,0 +1,316 @@
+/**
+ * The attempts of tests that no package of `content/` holds, which commands
+ * start in Node.js for a test in the browser.
+ */
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { pathToFileURL } from "node:url";
+
+import { releaseStage } from "@provatia/kernel-testing/cat-engine";
+import { asCommands } from "@provatia/kernel-testing/commands";
+import {
+  importedTest,
+  startAttemptOf,
+  type StartedAttempt,
+} from "@provatia/kernel-testing/management";
+import { pnpDocument } from "@provatia/kernel-testing/pnp-document";
+import {
+  CONTENT,
+  OPERATIONS,
+  PLANETS,
+  type TestPackage,
+} from "@provatia/kernel-testing/test-packages";
+import { SAMPLE_RATE, wave } from "@provatia/media-testing/wave";
+
+/** The packages written so far, by the identifier of their test. */
+const written = new Map<string, TestPackage>();
+
+/**
+ * A copy of the planets package whose test is `test`, of the identifier
+ * `identifier`, with `items`, by their identifiers, and `files`, by their
+ * paths, which each of the items may use.
+ */
+function planetsWith(
+  identifier: string,
+  test: string,
+  items: Readonly<Record<string, string>> = {},
+  files: Readonly<Record<string, string | Uint8Array>> = {},
+): TestPackage {
+  const held = written.get(identifier);
+  if (held !== undefined) {
+    return held;
+  }
+  const directory = mkdtempSync(join(tmpdir(), "provatia-planets-"));
+  cpSync(new URL(PLANETS.directory, CONTENT), directory, { recursive: true });
+  const paths = Object.keys(files);
+  for (const [path, content] of Object.entries(files)) {
+    mkdirSync(join(directory, dirname(path)), { recursive: true });
+    writeFileSync(join(directory, path), content);
+  }
+  writeFileSync(join(directory, "test.xml"), test);
+  const names = Object.keys(items);
+  for (const [name, item] of Object.entries(items)) {
+    writeFileSync(join(directory, "items", `${name}.xml`), item);
+  }
+  const uses = paths
+    .map((_, index) => `<dependency identifierref="file-${index}"/>`)
+    .join("");
+  const manifest = join(directory, "imsmanifest.xml");
+  writeFileSync(
+    manifest,
+    readFileSync(manifest, "utf8")
+      .replace(
+        '<dependency identifierref="item-3"/>',
+        `<dependency identifierref="item-3"/>${names
+          .map((name) => `<dependency identifierref="${name}"/>`)
+          .join("")}`,
+      )
+      .replace(
+        "</resources>",
+        `${names
+          .map(
+            (name) =>
+              `<resource identifier="${name}" type="imsqti_item_xmlv3p0" href="items/${name}.xml"><file href="items/${name}.xml"/>${uses}</resource>`,
+          )
+          .join("")}
+${paths
+  .map(
+    (path, index) =>
+      `<resource identifier="file-${index}" type="webcontent" href="${path}"><file href="${path}"/></resource>`,
+  )
+  .join("")}
+  </resources>`,
+      ),
+  );
+  const testPackage = {
+    directory: pathToFileURL(`${directory}/`).href,
+    test: identifier,
+  };
+  written.set(identifier, testPackage);
+  return testPackage;
+}
+
+/**
+ * The test of the planets items in two test parts navigated in nonlinear
+ * mode: `math`, titled "Matematika Dasar", of `I1`, and `english`, titled
+ * "Bahasa Inggris", of `I2` and `I3`.
+ */
+const SUBTESTS = `<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="planets-subtests" title="Planets in two parts">
+  <qti-test-part identifier="math" title="Matematika Dasar" navigation-mode="nonlinear" submission-mode="individual">
+    <qti-assessment-section identifier="S1" title="Planets" visible="true">
+      <qti-assessment-item-ref identifier="I1" href="items/item-1.xml"/>
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-test-part identifier="english" title="Bahasa Inggris" navigation-mode="nonlinear" submission-mode="individual">
+    <qti-assessment-section identifier="S2" title="Planets" visible="true">
+      <qti-assessment-item-ref identifier="I2" href="items/item-2.xml"/>
+      <qti-assessment-item-ref identifier="I3" href="items/item-3.xml"/>
+    </qti-assessment-section>
+  </qti-test-part>
+</qti-assessment-test>`;
+
+/**
+ * Starts an attempt of {@link SUBTESTS} whose `math` opens `mathOpens` seconds
+ * from now and closes as `english` opens, `turn` seconds from now, which closes
+ * an hour from now.
+ */
+async function startScheduledAttempt(
+  mathOpens: number,
+  turn: number,
+): Promise<StartedAttempt & { readonly englishOpensAt: string }> {
+  const subtests = planetsWith("planets-subtests", SUBTESTS);
+  // An import takes seconds, and the times of the parts run from here.
+  await importedTest(subtests);
+  const at = (seconds: number) =>
+    new Date(Date.now() + seconds * 1000).toISOString();
+  const englishOpensAt = at(turn);
+  const started = await startAttemptOf(subtests, {
+    part_schedule: [
+      { test_part: "math", opens_at: at(mathOpens), closes_at: englishOpensAt },
+      { test_part: "english", opens_at: englishOpensAt, closes_at: at(3600) },
+    ],
+  });
+  return { ...started, englishOpensAt };
+}
+
+/**
+ * Starts an attempt of the planets items in a linear part, the first of
+ * which is open for 3 seconds.
+ */
+function startBriefQuestion(): Promise<StartedAttempt> {
+  return startAttemptOf(
+    planetsWith(
+      "planets-brief",
+      `<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="planets-brief" title="Planets in a line">
+  <qti-test-part identifier="P1" navigation-mode="linear" submission-mode="simultaneous">
+    <qti-assessment-section identifier="S1" title="Planets" visible="true">
+      <qti-assessment-item-ref identifier="I1" href="items/item-1.xml"><qti-time-limits max-time="3"/></qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="I2" href="items/item-2.xml"/>
+      <qti-assessment-item-ref identifier="I3" href="items/item-3.xml"/>
+    </qti-assessment-section>
+  </qti-test-part>
+</qti-assessment-test>`,
+    ),
+  );
+}
+
+/** An item that plays a tone twice beside a question about it. */
+const LISTENING = `<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="listening" title="Listening" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"/>
+  <qti-response-declaration identifier="PLAYS" cardinality="single" base-type="integer"/>
+  <qti-item-body>
+    <qti-media-interaction response-identifier="PLAYS" autostart="false" max-plays="2">
+      <audio src="../sounds/tone.wav"/>
+    </qti-media-interaction>
+    <qti-choice-interaction response-identifier="RESPONSE" max-choices="1">
+      <qti-prompt>How many tones did you hear?</qti-prompt>
+      <qti-simple-choice identifier="ChoiceA">One</qti-simple-choice>
+      <qti-simple-choice identifier="ChoiceB">Two</qti-simple-choice>
+    </qti-choice-interaction>
+  </qti-item-body>
+</qti-assessment-item>`;
+
+/** An item of two recordings, each played twice at most, that asks nothing else. */
+const TONE = `<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="tone-alone" title="Tone" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="PLAYS" cardinality="single" base-type="integer"/>
+  <qti-response-declaration identifier="PLAYS_AGAIN" cardinality="single" base-type="integer"/>
+  <qti-item-body>
+    <qti-media-interaction response-identifier="PLAYS" autostart="false" max-plays="2">
+      <qti-prompt>Listen to the tone.</qti-prompt>
+      <audio src="../sounds/tone.wav"/>
+    </qti-media-interaction>
+    <qti-media-interaction response-identifier="PLAYS_AGAIN" autostart="false" max-plays="2">
+      <qti-prompt>Or to the same tone here.</qti-prompt>
+      <audio src="../sounds/tone.wav"/>
+    </qti-media-interaction>
+  </qti-item-body>
+</qti-assessment-item>`;
+
+/**
+ * Starts an attempt of {@link LISTENING}, {@link TONE}, and the planets item
+ * `I3` in a linear part.
+ */
+function startListeningAttempt(): Promise<StartedAttempt> {
+  return startAttemptOf(
+    planetsWith(
+      "planets-listening",
+      `<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="planets-listening" title="Listening in a line">
+  <qti-test-part identifier="P1" navigation-mode="linear" submission-mode="simultaneous">
+    <qti-assessment-section identifier="S1" title="Listening" visible="true">
+      <qti-assessment-item-ref identifier="I1" href="items/listening.xml"/>
+      <qti-assessment-item-ref identifier="I2" href="items/tone-alone.xml"/>
+      <qti-assessment-item-ref identifier="I3" href="items/item-3.xml"/>
+    </qti-assessment-section>
+  </qti-test-part>
+</qti-assessment-test>`,
+      { listening: LISTENING, "tone-alone": TONE },
+      {
+        "sounds/tone.wav": readFileSync(
+          new URL(`${OPERATIONS.directory}sounds/tone.wav`, CONTENT),
+        ),
+      },
+    ),
+  );
+}
+
+/** An item "Olympus Mons" that asks for a text. */
+const OLYMPUS = `<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="olympus" title="Olympus Mons" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="string"/>
+  <qti-item-body>
+    <qti-extended-text-interaction response-identifier="RESPONSE">
+      <qti-prompt>How high is this volcano of Mars?</qti-prompt>
+    </qti-extended-text-interaction>
+  </qti-item-body>
+</qti-assessment-item>`;
+
+/** An item of a recording that is played once. */
+const PLAYED_ONCE = `<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="played-once" title="Once" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="PLAYS" cardinality="single" base-type="integer"/>
+  <qti-item-body>
+    <qti-media-interaction response-identifier="PLAYS" autostart="false" max-plays="1">
+      <qti-prompt>Listen once.</qti-prompt>
+      <audio src="../sounds/tone.wav"/>
+    </qti-media-interaction>
+  </qti-item-body>
+</qti-assessment-item>`;
+
+/** An item that records an answer of 45 seconds without a preparation. */
+const SPOKEN = `<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="spoken" title="Your town" adaptive="false" time-dependent="false">
+  <qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="file"/>
+  <qti-item-body>
+    <qti-portable-custom-interaction response-identifier="RESPONSE" module="recording" custom-interaction-type-identifier="urn:provatia:interaction:recording" data-preparation-seconds="0" data-response-seconds="45">
+      <qti-prompt>Describe your town.</qti-prompt>
+      <qti-interaction-modules><qti-interaction-module id="recording" primary-path="modules/recording"/></qti-interaction-modules>
+      <qti-interaction-markup/>
+    </qti-portable-custom-interaction>
+  </qti-item-body>
+</qti-assessment-item>`;
+
+/** The seconds of the recording of {@link PLAYED_ONCE}. */
+const PLAYED_SECONDS = 60;
+
+/**
+ * Starts an attempt of 20 minutes of {@link OLYMPUS}, {@link PLAYED_ONCE}, and
+ * {@link SPOKEN}, whose candidate is granted breaks, of `breakSeconds`
+ * together where they are given.
+ */
+export function startAttemptWithBreaks(
+  breakSeconds?: number,
+): Promise<StartedAttempt> {
+  return startAttemptOf(
+    planetsWith(
+      "planets-breaks",
+      `<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="planets-breaks" title="Planets with breaks">
+  <qti-time-limits max-time="1200"/>
+  <qti-test-part identifier="P1" navigation-mode="nonlinear" submission-mode="simultaneous">
+    <qti-item-session-control allow-comment="true"/>
+    <qti-assessment-section identifier="S1" title="Mars" visible="true">
+      <qti-assessment-item-ref identifier="OLYMPUS" href="items/olympus.xml"/>
+      <qti-assessment-item-ref identifier="ONCE" href="items/played-once.xml"/>
+      <qti-assessment-item-ref identifier="SPOKEN" href="items/spoken.xml"/>
+    </qti-assessment-section>
+  </qti-test-part>
+</qti-assessment-test>`,
+      { olympus: OLYMPUS, "played-once": PLAYED_ONCE, spoken: SPOKEN },
+      {
+        "sounds/tone.wav": wave(
+          new Uint8Array(PLAYED_SECONDS * SAMPLE_RATE).fill(128),
+        ),
+        // The player records itself, and never runs the module.
+        "modules/recording.js": "",
+      },
+    ),
+    {
+      pnpDocument: pnpDocument(
+        "<environment><breaks>true</breaks></environment>",
+      ),
+      break_seconds: breakSeconds,
+    },
+  );
+}
+
+/** The commands, for the configuration of the project. */
+export const ATTEMPT_COMMANDS = asCommands({
+  releaseStage,
+  startAttemptWithBreaks,
+  startBriefQuestion,
+  startListeningAttempt,
+  startScheduledAttempt,
+});
+
+declare module "vitest/browser" {
+  interface BrowserCommands {
+    releaseStage: typeof releaseStage;
+    startAttemptWithBreaks: typeof startAttemptWithBreaks;
+    startBriefQuestion: typeof startBriefQuestion;
+    startListeningAttempt: typeof startListeningAttempt;
+    startScheduledAttempt: typeof startScheduledAttempt;
+  }
+}

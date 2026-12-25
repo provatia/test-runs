@@ -1,0 +1,134 @@
+{
+  "title": "An associate interaction accepts at most max-associations pairs, and map_response maps each pair in either order",
+  "features": ["Q-1", "I-9b"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.4 QTI 3.0 Interactions, Q-1 Associate Interaction"
+    },
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-9b Response Processing: Fixed-Template"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.8.2 \"max-associations\" Characteristic Description",
+      "quote": "The maximum number of associations that the candidate is allowed to make."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "8.14 BaseTypeEnum Vocabulary Description",
+      "quote": "\"pair\" - a pair value represents a pair of identifiers corresponding to an association between two objects. The association is undirected so (A,B) and (B,A) are equivalent."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.1.5 Map Response Exprssion",
+      "quote": "If the response variable has multiple or ordered cardinality then the value returned is the sum of the mapped target values."
+    },
+    {
+      "document": "QTI 3 standard response processing templates",
+      "section": "map_response.xml"
+    }
+  ],
+  "scenarios": ["qti/item-processing#Too many associations"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      },
+      "expect": {
+        "item": {
+          "state": "interacting",
+          "variables": {
+            "RESPONSE": {
+              "list": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "pair": [
+                ["A", "B"],
+                ["C", "D"],
+                ["A", "C"]
+              ]
+            }
+          }
+        }
+      },
+      "expect": {
+        "rejected": true,
+        "item": {
+          "variables": {
+            "RESPONSE": {
+              "list": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "list": {
+              "pair": [
+                ["B", "A"],
+                ["C", "D"]
+              ]
+            }
+          }
+        }
+      },
+      "expect": {
+        "item": {
+          "variables": {
+            "RESPONSE": {
+              "list": {
+                "pair": [
+                  ["B", "A"],
+                  ["C", "D"]
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:40Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "item": {
+          "state": "closed",
+          "variables": {
+            "SCORE": {
+              "base": {
+                "float": 1.5
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

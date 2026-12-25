@@ -1,0 +1,175 @@
+{
+  "screens": [
+    {
+      "screen": "Every section",
+      "statements": [
+        {
+          "statement": "The candidate sees the section, the time remaining of the test, and which questions are answered.",
+          "cites": [
+            {
+              "document": "JFA",
+              "at": "3",
+              "quote": "the section name, test name, time remaining and status of answers are displayed on the borders of the screen"
+            },
+            {
+              "document": "JFD",
+              "at": "p. 5",
+              "quote": "Gray : Answered"
+            }
+          ],
+          "demands": ["remaining-time-shown", "question-list-marks-answered"]
+        },
+        {
+          "statement": "The candidate flags a question for review.",
+          "cites": [
+            {
+              "document": "JFD",
+              "at": "p. 5",
+              "quote": "Flag for reviewing answer"
+            }
+          ],
+          "demands": ["flag-for-review"]
+        },
+        {
+          "statement": "The problems are displayed in English, and the candidate reads them in their own language with the Your Language button.",
+          "cites": [
+            {
+              "document": "JFA",
+              "at": "3",
+              "quote": "Problems can be read in your local language* by clicking on the Your Language button."
+            }
+          ],
+          "demands": ["directions-in-candidates-language"],
+          "note": "The reference simulation translates the directions into Indonesian, one of the languages of Your Language 1."
+        },
+        {
+          "statement": "The questions are in Japanese, in hiragana, katakana, and kanji, with spaces between words; the candidate answers each by clicking an option.",
+          "cites": [
+            {
+              "document": "JFD",
+              "at": "p. 20",
+              "quote": "だんだん 日本の しゅうかんに （ ）きました。"
+            },
+            {
+              "document": "JFA",
+              "at": "3",
+              "quote": "To answer, click on your choice."
+            }
+          ],
+          "demands": ["non-latin-scripts-shown", "kinds-of-question"]
+        },
+        {
+          "statement": "Within a section the candidate reviews and answers again at any time; once they move to the next section they cannot go back.",
+          "cites": [
+            {
+              "document": "JFA",
+              "at": "4",
+              "quote": "once you move to the next section, you cannot go back to the previous section"
+            }
+          ],
+          "demands": ["free-movement-within-a-part", "no-return-to-ended-part"]
+        },
+        {
+          "statement": "Finish Section asks for confirmation, saying that the answers will be submitted and the section cannot be returned to.",
+          "cites": [
+            {
+              "document": "PMO",
+              "at": "Message after clicking Finish section and Next buttons",
+              "quote": "If you select Exit Section, your answer will be submitted and you will not be able to return to this section."
+            }
+          ],
+          "demands": ["confirm-before-end"]
+        },
+        {
+          "statement": "When the time limit is reached, the test ends.",
+          "cites": [
+            {
+              "document": "PMO",
+              "at": "Test time end message",
+              "quote": "The time limit has been reached, so we will end this test."
+            }
+          ],
+          "demands": ["time-limit-of-a-part"]
+        }
+      ]
+    },
+    {
+      "screen": "Listening Comprehension",
+      "statements": [
+        {
+          "statement": "The candidate presses the play button, and can listen to the recording up to two times.",
+          "cites": [
+            {
+              "document": "JFA",
+              "at": "3",
+              "quote": "For listening comprehension, press the play button to play the audio playback. You can listen to the audio up to two times."
+            }
+          ],
+          "demands": ["audio-played-at-most-twice"]
+        },
+        {
+          "statement": "The candidate cannot go back to a question; going on from one not answered asks them to confirm.",
+          "cites": [
+            {
+              "document": "JFA",
+              "at": "4",
+              "quote": "In the Listening Comprehension section, you cannot go to the previous or next question to review and answer again."
+            },
+            {
+              "document": "PMO",
+              "at": "Message after clicking the [Next] button in the listening test",
+              "quote": "I haven't answered the question yet, are you sure you want to move on?"
+            }
+          ],
+          "demands": [
+            "no-return-to-previous-question",
+            "move-on-confirmed-when-unanswered"
+          ]
+        }
+      ]
+    },
+    {
+      "screen": "Result",
+      "statements": [
+        {
+          "statement": "The total score and the level are displayed on the screen at the end of the test, and the level appears as ＊ below 145.",
+          "cites": [
+            {
+              "document": "JFA",
+              "at": "6",
+              "quote": "The total score and assessment results will be displayed on the screen at the end of the test."
+            },
+            {
+              "document": "JFA",
+              "at": "6",
+              "quote": "For scores below 145, assessment results will not be displayed and will appear as ＊."
+            }
+          ],
+          "demands": ["score-shown-at-end", "level-from-score"]
+        },
+        {
+          "statement": "A candidate whose total is 199 or lower may take the test again after 45 days.",
+          "cites": [
+            {
+              "document": "JFQ",
+              "at": "1, Q8",
+              "quote": "you must ensure that there is an interval of 45 days between the previous test date and the next test date"
+            }
+          ],
+          "demands": ["retake-after-a-wait"]
+        },
+        {
+          "statement": "The official notification adds the share of right answers in each of the four sections.",
+          "cites": [
+            {
+              "document": "JFA",
+              "at": "6",
+              "quote": "The percentage of correct answers for each section will also be included for the examinee’s reference."
+            }
+          ],
+          "demands": ["part-scores-shown-to-candidate"]
+        }
+      ]
+    }
+  ]
+}

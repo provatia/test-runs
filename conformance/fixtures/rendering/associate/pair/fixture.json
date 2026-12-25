@@ -1,0 +1,35 @@
+{
+  "title": "Pairing the choices A and B of an associate interaction records the pair A B",
+  "features": ["Q-1"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.4 QTI 3.0 Interactions, Q-1 Associate Interaction"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.4.1.3 Associate Interaction",
+      "quote": "An associate interaction is a blockInteraction that presents candidates with a number of choices and allows them to create associations between them."
+    }
+  ],
+  "scenarios": ["player/rendering#Associate"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "actions": [
+    {
+      "type": "associate",
+      "interaction": "RESPONSE",
+      "pair": ["A", "B"]
+    }
+  ],
+  "expect": {
+    "responses": {
+      "RESPONSE": {
+        "list": {
+          "pair": [["A", "B"]]
+        }
+      }
+    }
+  }
+}

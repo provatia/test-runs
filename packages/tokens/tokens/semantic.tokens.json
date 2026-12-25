@@ -1,0 +1,233 @@
+{
+  "semantic": {
+    "font": {
+      "family": {
+        "$type": "fontFamily",
+        "body": {
+          "$value": "{primitive.font.family.system}"
+        },
+        "code": {
+          "$description": "Text whose characters keep their widths and spacing, as a preformatted response does.",
+          "$value": "{primitive.font.family.monospace}"
+        },
+        "japanese": {
+          "$description": "Content whose declared language is Japanese.",
+          "$value": "{primitive.font.family.japanese}"
+        },
+        "korean": {
+          "$description": "Content whose declared language is Korean.",
+          "$value": "{primitive.font.family.korean}"
+        },
+        "arabic": {
+          "$description": "Content whose declared language is Arabic.",
+          "$value": "{primitive.font.family.arabic}"
+        }
+      },
+      "size": {
+        "$type": "dimension",
+        "small": {
+          "$description": "What stands beside the text.",
+          "$value": "{primitive.font.size.14}"
+        },
+        "body": {
+          "$value": "{primitive.font.size.16}"
+        },
+        "minor-heading": {
+          "$description": "A heading of the fourth level, under a subheading, as a section within its part is, a step above the labels of fields.",
+          "$value": "{primitive.font.size.18}"
+        },
+        "subheading": {
+          "$description": "A heading of the third level, under one of a section of a screen, as a part of a test is.",
+          "$value": "{primitive.font.size.20}"
+        },
+        "question": {
+          "$value": "{primitive.font.size.24}"
+        },
+        "heading": {
+          "$value": "{primitive.font.size.28}"
+        },
+        "code": {
+          "$description": "A code that staff read out to a room, as a start code.",
+          "$value": "{primitive.font.size.56}"
+        },
+        "score": {
+          "$value": "{primitive.font.size.88}"
+        }
+      },
+      "weight": {
+        "$type": "fontWeight",
+        "body": {
+          "$value": "{primitive.font.weight.400}"
+        },
+        "strong": {
+          "$description": "A question, a label, and a button.",
+          "$value": "{primitive.font.weight.560}"
+        },
+        "heading": {
+          "$value": "{primitive.font.weight.640}"
+        }
+      },
+      "line-height": {
+        "$type": "number",
+        "body": {
+          "$value": "{primitive.font.line-height.normal}"
+        },
+        "question": {
+          "$value": "{primitive.font.line-height.snug}"
+        },
+        "heading": {
+          "$value": "{primitive.font.line-height.tight}"
+        },
+        "score": {
+          "$value": "{primitive.font.line-height.solid}"
+        },
+        "arabic": {
+          "$description": "Content whose declared language is Arabic, whatever its size: the marks of Noto Naskh Arabic stand 1.71 em from the top of its glyphs to the bottom, which a shorter line lets out of the element that holds them.",
+          "$value": "{primitive.font.line-height.loose}"
+        }
+      },
+      "tracking": {
+        "$type": "dimension",
+        "heading": {
+          "$value": "{primitive.font.tracking.28}"
+        },
+        "score": {
+          "$value": "{primitive.font.tracking.88}"
+        }
+      }
+    },
+    "space": {
+      "$type": "dimension",
+      "gap": {
+        "small": {
+          "$value": "{primitive.dimension.8}"
+        },
+        "medium": {
+          "$value": "{primitive.dimension.16}"
+        },
+        "large": {
+          "$description": "Between a question and its answer, and between the things of a page that does one thing.",
+          "$value": "{primitive.dimension.28}"
+        },
+        "section": {
+          "$description": "Between the parts of a screen of work.",
+          "$value": "{primitive.dimension.40}"
+        }
+      },
+      "inset": {
+        "control": {
+          "$value": "{primitive.dimension.12}"
+        },
+        "control-wide": {
+          "$description": "The inline padding of a control, such as a button or a field.",
+          "$value": "{primitive.dimension.16}"
+        },
+        "region": {
+          "$description": "The space at the edges of a page, and of what floats over it.",
+          "$value": "{primitive.dimension.20}"
+        }
+      }
+    },
+    "size": {
+      "$type": "dimension",
+      "target": {
+        "$description": "The least width and height of anything the candidate touches or clicks, which specs/player/design-system requires.",
+        "$value": "{primitive.dimension.44}"
+      },
+      "column": {
+        "$description": "The width of the narrowest column of content: the viewport width of WCAG 2.2 success criterion 1.4.10 Reflow, in which specs/player/design-system requires every component to be usable.",
+        "$value": "{primitive.dimension.320}"
+      },
+      "page": {
+        "$description": "The greatest width of a page that does one thing, and of a dialog.",
+        "$value": "{primitive.dimension.440}"
+      },
+      "measure": {
+        "$description": "The greatest width of a column of text and of a form's fields.",
+        "$value": "{primitive.dimension.620}"
+      },
+      "question": {
+        "$description": "The greatest width of a question with its answer.",
+        "$value": "{primitive.dimension.660}"
+      },
+      "work": {
+        "$description": "The greatest width of a screen of work.",
+        "$value": "{primitive.dimension.720}"
+      },
+      "score-on-phone": {
+        "$description": "The most a score grows to on a phone whose text is enlarged, so that its digits stay on one line.",
+        "$value": "{primitive.dimension.88}"
+      },
+      "scanned-code": {
+        "$description": "The side of a code a camera reads from the screen, such as the QR code of a two-step verification key an authenticator app scans.",
+        "$value": "{primitive.dimension.192}"
+      },
+      "icon": {
+        "$value": "{primitive.dimension.20}"
+      },
+      "marker": {
+        "$description": "The radius of a mark drawn on an image, such as a point the candidate marks.",
+        "$value": "{primitive.dimension.8}"
+      },
+      "badge": {
+        "$description": "The radius of a badge drawn on an image, such as a hotspot's place in an order.",
+        "$value": "{primitive.dimension.12}"
+      },
+      "border": {
+        "default": {
+          "$value": "{primitive.dimension.1}"
+        },
+        "selected": {
+          "$value": "{primitive.dimension.2}"
+        }
+      },
+      "focus": {
+        "width": {
+          "$value": "{primitive.dimension.3}"
+        },
+        "offset": {
+          "$value": "{primitive.dimension.2}"
+        }
+      },
+      "halo": {
+        "$description": "The width of the band of the surface's colour drawn under a line over an image, which keeps the line visible whatever the colours of the image.",
+        "default": {
+          "$value": "{primitive.dimension.6}"
+        },
+        "selected": {
+          "$value": "{primitive.dimension.12}"
+        }
+      }
+    },
+    "radius": {
+      "$type": "dimension",
+      "control": {
+        "$description": "What is pressed.",
+        "$value": "{primitive.dimension.10}"
+      },
+      "floating": {
+        "$description": "What floats over a page.",
+        "$value": "{primitive.dimension.14}"
+      }
+    },
+    "motion": {
+      "duration": {
+        "$type": "duration",
+        "short": {
+          "$description": "A control answers.",
+          "$value": "{primitive.duration.100}"
+        },
+        "arrival": {
+          "$description": "A screen arrives.",
+          "$value": "{primitive.duration.220}"
+        }
+      },
+      "easing": {
+        "$type": "cubicBezier",
+        "standard": {
+          "$value": "{primitive.easing.standard}"
+        }
+      }
+    }
+  }
+}

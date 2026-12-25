@@ -1,0 +1,5 @@
+{
+  "paths": {
+    "count": "modules/count"
+  }
+}

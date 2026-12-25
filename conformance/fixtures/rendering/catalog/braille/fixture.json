@@ -1,0 +1,33 @@
+{
+  "title": "An active braille support presents the content of the braille card of the catalog an element refers to, at that element",
+  "features": ["I-14", "A-10a"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.5 QTI 3.0 Accessibility, A-10a braille",
+      "quote": "While refreshable braille displays should use the default content of the assessment, encoded braille files can be associated with all or portions of the content using catalog resources and making the file(s) available to the candidate."
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "3.7.10 PNP Activated Content and the Use of Catalogs for Resource Storage",
+      "quote": "Catalog content in a QTI 3 Item is considered \"dormant\" because it is only presented to candidates if their PNP information or their program's business rules indicate that the delivery system should provide them with the support-specific content within the catalog."
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "3.7.10.2 How to Reference Catalog Content",
+      "quote": "A reference is made to the catalog using the attribute \"data-catalog-idref\" from within an element in the qti-item-body - or on the qti-item-body element itself - where the value of the attribute is the id of the catalog you are referencing."
+    }
+  ],
+  "scenarios": ["player/accessibility#Every predefined card support"],
+  "subject": {
+    "item": "item.xml",
+    "pnp": "pnp.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "text": "⠠⠍⠁⠗⠎"
+      }
+    ]
+  }
+}

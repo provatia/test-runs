@@ -1,0 +1,25 @@
+{
+  "title": "With a single-column layout, two columns of a layout row of the content are shown one above the other in a viewport 1280 CSS pixels wide",
+  "features": ["A-26"],
+  "sources": [
+    {
+      "document": "AccessForAll PNP 3.0 information model",
+      "section": "4.1.37 \"layout-single-column\" Attribute Description",
+      "quote": "The term 'layout-single-column' indicates that the user requests that the content be displayed in a single column of text when possible."
+    }
+  ],
+  "scenarios": ["player/accessibility#Two-column item in one column"],
+  "subject": {
+    "item": "item.xml",
+    "pnp": "pnp.xml"
+  },
+  "viewportWidth": 1280,
+  "expect": {
+    "shown": [
+      {
+        "text": "Mars takes 687 Earth days to orbit the Sun.",
+        "above": "The Earth takes 365 days to orbit the Sun."
+      }
+    ]
+  }
+}

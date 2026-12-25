@@ -1,0 +1,100 @@
+{
+  "title": "Template processing draws integers from a range in steps, and response processing picks a value from a container at random",
+  "features": ["I-3", "I-5", "I-9a"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-3 Template Declaration"
+    },
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-5 Template Processing"
+    },
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-9a Response Processing: Full"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.34 RandomInteger Class Description",
+      "quote": "Selects a random integer from the specified range [min,max] satisfying min + step * n for some integer n. For example, with min=2, max=11 and step=3 the values {2,5,8,11} are possible."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.34.3 \"step\" Characteristic Description",
+      "quote": "The step value for the random integer generation."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.25 Integer Modulus Expression",
+      "quote": "If z is the result of the corresponding qti-integer-divide operator then the result is x-z*y."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.11.3.36 Random Expression",
+      "quote": "The result is a single value randomly selected from the container. The result has the same base-type as the sub-expression but single cardinality."
+    }
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "expect": {
+      "item": {
+        "state": "initial",
+        "variables": {
+          "START": {
+            "$range": [2, 11]
+          }
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "integer": 8
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:35Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "item": {
+          "state": "closed",
+          "variables": {
+            "START": {
+              "$range": [2, 11]
+            },
+            "STEP_REMAINDER": {
+              "base": {
+                "integer": 0
+              }
+            },
+            "PICKED": {
+              "$range": [4, 6]
+            }
+          }
+        }
+      }
+    }
+  ]
+}

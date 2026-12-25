@@ -1,0 +1,171 @@
+{
+  "title": "A session of a test with two test parts begins in the first part and enters the second when the first ends, and the test ends when the second ends",
+  "features": ["T-11", "T-9", "S-7", "T-4"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.1 QTI Tests, T-11 Multiple Test Parts"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.8 Tests, Testparts and Sections",
+      "quote": "A TestPart is used to divide a Test into parts that would normally be undertaken in separate test sessions."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.159 TestPart Class Description",
+      "quote": "A test is composed of one or more test parts."
+    }
+  ],
+  "scenarios": ["qti/test-processing#Two test parts"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "expect": {
+      "test": {
+        "state": "initial",
+        "position": {
+          "testPart": "P1",
+          "item": "I1"
+        },
+        "presented": ["I1", "I2"],
+        "moves": {
+          "endTestPart": true,
+          "items": ["I1"]
+        },
+        "items": {
+          "I1": {
+            "state": "initial"
+          },
+          "I2": {
+            "state": "initial"
+          }
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "items": {
+            "I1": {
+              "state": "closed",
+              "variables": {
+                "SCORE": {
+                  "base": {
+                    "float": 1
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:00Z",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "state": "interacting",
+          "position": {
+            "testPart": "P2",
+            "item": "I2"
+          },
+          "moves": {
+            "items": ["I2"]
+          },
+          "items": {
+            "I1": {
+              "state": "closed"
+            },
+            "I2": {
+              "state": "initial"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:20Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "A"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:01:30Z",
+      "input": {
+        "type": "submit"
+      }
+    },
+    {
+      "at": "2026-01-05T09:02:00Z",
+      "input": {
+        "type": "endTestPart"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "position": null,
+          "variables": {
+            "SCORE": {
+              "base": {
+                "float": 1
+              }
+            }
+          },
+          "items": {
+            "I1": {
+              "state": "closed"
+            },
+            "I2": {
+              "state": "closed"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

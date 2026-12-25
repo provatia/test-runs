@@ -1,0 +1,70 @@
+{
+  "title": "A printed variable prints the value of a container, a record, and a number as its index, field, delimiter, mapping indicator, format, power form, and base say",
+  "features": ["I-3"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-3 Template Declaration"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.30 PrintedVariable Class Description",
+      "quote": "For variables of ordered cardinality, if the attribute index is set, the single value corresponding to the indexed member is printed, otherwise an ordered list of the values within the container is printed, delimited by the string value of the delimiter attribute."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.30.9 \"index\" Characteristic Description",
+      "quote": "The index to use when displaying a variable of ordered cardinality."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.30.12 \"delimiter\" Characteristic Description",
+      "quote": "The delimiter to use between values when displaying variables of ordered, multiple or record cardinality."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.30.10 \"power-form\" Characteristic Description",
+      "quote": "If the powerform is set to 'true', the form \"e+n\" is changed to \"x 10 to the power n\"."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.30.8 \"base\" Characteristic Description",
+      "quote": "The number base to use when converting integer variables to strings with the 'i' conversion type code."
+    }
+  ],
+  "interpretations": ["INT-045", "INT-049"],
+  "scenarios": ["qti/item-processing#Printed template variable"],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "expect": {
+      "item": {
+        "presented": {
+          "moons": {
+            "text": "Its moons are Phobos and Deimos, the nearer Phobos."
+          },
+          "facts": {
+            "text": "It has 2 moons, and moons: 2."
+          },
+          "distance": {
+            "text": "Its mean distance from the Sun is 2.279 x 10 to the power 8 km."
+          },
+          "radius": {
+            "text": "Its radius is 3390 km, or d3e in base 16."
+          }
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    }
+  ]
+}

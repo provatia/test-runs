@@ -1,0 +1,62 @@
+{
+  "title": "A section included into another by XInclude contributes its items at the place of the inclusion",
+  "features": ["S-6"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.2 QTI Sections, S-6 Section Include"
+    },
+    {
+      "document": "QTI 3.0.1 XSD",
+      "section": "The content model of qti-assessment-section, which admits xi:include among its children"
+    }
+  ],
+  "interpretations": ["INT-055"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "expect": {
+      "test": {
+        "presented": ["I1", "I2", "I3"],
+        "items": {
+          "I1": {
+            "state": "initial"
+          },
+          "I2": {
+            "state": "initial"
+          },
+          "I3": {
+            "state": "initial"
+          }
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "endTest"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "items": {
+            "I1": {
+              "state": "closed"
+            },
+            "I2": {
+              "state": "closed"
+            },
+            "I3": {
+              "state": "closed"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

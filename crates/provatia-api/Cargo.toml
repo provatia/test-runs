@@ -1,0 +1,32 @@
+[package]
+name = "provatia-api"
+description = "What the HTTP APIs of the Provatia kernel and assessment platform share."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+aws-lc-rs.workspace = true
+axum = { workspace = true, features = ["json"] }
+base64.workspace = true
+base16ct.workspace = true
+getrandom.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+time = { workspace = true, features = ["parsing"] }
+tokio = { workspace = true, features = ["rt", "time"] }
+utoipa.workspace = true
+utoipa-axum.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+futures-util.workspace = true
+peak_alloc.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "test-util"] }
+
+[lints]
+workspace = true

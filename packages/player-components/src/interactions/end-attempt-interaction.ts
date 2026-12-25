@@ -1,0 +1,58 @@
+import { BUTTON } from "@provatia/tokens/parts/button";
+import { html, nothing } from "lit";
+
+import { SubmitItemEvent } from "../events.js";
+import {
+  INLINE_INTERACTION_STYLES,
+  INTERACTION_STYLES,
+  InteractionElement,
+} from "./interaction-element.js";
+
+/**
+ * The end-attempt interaction: a button, named by the interaction's
+ * `title`, that ends the attempt at the item. Activating it asks the host
+ * to submit the item through the interaction, by a `SubmitItemEvent` that
+ * names its response, which the submission sets to `true` for response
+ * processing to see; the interaction reports no response of its own.
+ */
+class ProvatiaEndAttemptInteraction extends InteractionElement {
+  static override styles = [
+    INTERACTION_STYLES,
+    INLINE_INTERACTION_STYLES,
+    BUTTON,
+  ];
+
+  /**
+   * Asks the host to submit the item through the interaction, unless the
+   * interaction is read-only.
+   */
+  #end(): void {
+    if (this.readOnly) {
+      return;
+    }
+    this.dispatchEvent(new SubmitItemEvent(this.responseIdentifier));
+  }
+
+  protected override render() {
+    const title = this.interaction.getAttribute("title");
+    return html`<button
+        class="provatia-button"
+        lang=${title === null ? this.locale.language : nothing}
+        aria-disabled=${this.readOnly ? "true" : nothing}
+        @click=${() => this.#end()}
+      >
+        ${title ?? this.locale.strings.endAttempt.label}</button
+      >${this.messagesTemplate()}`;
+  }
+}
+
+customElements.define(
+  "provatia-end-attempt-interaction",
+  ProvatiaEndAttemptInteraction,
+);
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "provatia-end-attempt-interaction": ProvatiaEndAttemptInteraction;
+  }
+}

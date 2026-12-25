@@ -1,0 +1,16 @@
+{
+  // Type-checks the sources, scripts, and tests; tsconfig.build.json emits
+  // the sources.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // The DOM is for the examples of the sources, which run in a page.
+    "lib": ["es2024", "dom"],
+    "types": ["node"],
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    // The declarations of style-dictionary's dependency @zip.js/zip.js name
+    // browser types that a Node.js script does not have.
+    "skipLibCheck": true
+  },
+  "include": ["src", "scripts", "test"]
+}

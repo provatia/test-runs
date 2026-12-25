@@ -1,0 +1,274 @@
+//! The kernel as an endpoint reaches it: a client that carries the API
+//! credential of the request's organisation, what is passed on of an item as
+//! the kernel sends it, and the answer to a request the kernel did not serve
+//! or refused.
+
+use axum::body::Body;
+use axum::http::header;
+use axum::response::IntoResponse;
+use provatia_api::InvalidField;
+use provatia_kernel_client::{
+    Client, FileId, PresentedStimulus, Problem, ProblemCode, RequestError,
+};
+use provatia_service::log;
+use provatia_service::transactions::Transaction;
+use serde::Serialize;
+use serde_json::json;
+use sqlx::PgConnection;
+use utoipa::ToSchema;
+
+use super::change;
+use super::idempotency::reused;
+use super::problem::{ApiError, Code, ProblemEntry};
+use crate::access::Scope;
+use crate::id::OrganizationId;
+use crate::kernel::TenantError;
+use crate::organizations::CredentialError;
+use crate::records::Actor;
+use crate::state::ApiState;
+
+/// A client of the kernel with the API credential of `organization`.
+///
+/// # Errors
+///
+/// Returns the database's error, or the assessment platform's failure when
+/// the credential stored does not open.
+pub(crate) async fn client(
+    state: &ApiState,
+    organization: OrganizationId,
+) -> Result<Client, ApiError> {
+    state
+        .kernel
+        .client(state.pool(), &state.secret_keys, organization)
+        .await
+        .map_err(credential_failure)
+}
+
+/// As [`client`], the credential read in `transaction`, which acts for
+/// `organization`.
+///
+/// # Errors
+///
+/// As [`client`].
+pub(crate) async fn client_in(
+    state: &ApiState,
+    transaction: &mut PgConnection,
+    organization: OrganizationId,
+) -> Result<Client, ApiError> {
+    state
+        .kernel
+        .client_in(transaction, &state.secret_keys, organization)
+        .await
+        .map_err(credential_failure)
+}
+
+/// As [`client`], once the roles of `actor` give `scope`, the credential
+/// read in the transaction that reads them.
+///
+/// # Errors
+///
+/// Returns 403 and `missing_scope`, or as [`client`].
+pub(crate) async fn authorized(
+    state: &ApiState,
+    organization: OrganizationId,
+    actor: Actor,
+    scope: Scope,
+) -> Result<Client, ApiError> {
+    let (transaction, _) = change::authorized(state.pool(), organization, actor, scope).await?;
+    committed_client(state, transaction, organization).await
+}
+
+/// As [`authorized`], once the roles of `actor` give either of `scopes`.
+///
+/// # Errors
+///
+/// As [`authorized`], naming the first scope.
+pub(crate) async fn authorized_either(
+    state: &ApiState,
+    organization: OrganizationId,
+    actor: Actor,
+    scopes: [Scope; 2],
+) -> Result<Client, ApiError> {
+    let transaction = change::authorized_either(state.pool(), organization, actor, scopes).await?;
+    committed_client(state, transaction, organization).await
+}
+
+/// As [`client`], the credential read in `transaction`, which it commits.
+async fn committed_client(
+    state: &ApiState,
+    mut transaction: Transaction,
+    organization: OrganizationId,
+) -> Result<Client, ApiError> {
+    let client = client_in(state, &mut transaction, organization).await?;
+    transaction.commit().await?;
+    Ok(client)
+}
+
+/// A shared stimulus an item presents.
+#[derive(Debug, Serialize, ToSchema)]
+pub(crate) struct ShownStimulus {
+    /// The identifier of the item's stimulus reference that names it.
+    identifier: String,
+    /// The stimulus, as QTI XML.
+    markup: String,
+}
+
+impl From<PresentedStimulus> for ShownStimulus {
+    fn from(stimulus: PresentedStimulus) -> Self {
+        Self {
+            identifier: stimulus.identifier,
+            markup: stimulus.markup,
+        }
+    }
+}
+
+/// The file `file` as a download, which a browser does not show, passed on
+/// as the kernel sends it.
+pub(crate) async fn download(
+    client: &Client,
+    file: &FileId,
+) -> Result<impl IntoResponse + use<>, ApiError> {
+    let held = client
+        .get_file(file)
+        .await
+        .map_err(|error| failure(&error))?;
+    Ok((
+        [
+            (header::CONTENT_TYPE, held.media_type),
+            (header::CONTENT_DISPOSITION, "attachment".to_owned()),
+        ],
+        Body::new(held.body),
+    ))
+}
+
+/// The answer to a request the kernel did not serve: the suspension of the
+/// organisation, for the operator to end, is `organization_suspended`; a
+/// refusal of what the assessment platform sent is its own failure, reported
+/// to the operator; no answer, or a failure of the kernel's, is
+/// `kernel_unavailable`, and the request may be repeated.
+pub(crate) fn failure(error: &RequestError) -> ApiError {
+    match error.problem() {
+        _ if error.is_suspension() => ApiError::new(
+            Code::OrganizationSuspended,
+            "the operator of the installation has suspended the organisation; ask them when its \
+             service goes on",
+        ),
+        Some(problem) if problem.status.is_client_error() => ApiError::internal(
+            "the kernel refused a request of the assessment platform",
+            [("error", json!(log::chain(error)))],
+        ),
+        _ => {
+            log::warning(
+                "the kernel did not serve a request",
+                [("error", json!(log::chain(error)))],
+            );
+            ApiError::new(
+                Code::KernelUnavailable,
+                "the kernel did not answer, or failed; the request may be repeated",
+            )
+        }
+    }
+}
+
+/// The answer to work on the organisation and its tenant that failed with
+/// `error`: the database's error, or as [`failure`] answers.
+pub(crate) fn tenant_failure(error: TenantError) -> ApiError {
+    match error {
+        TenantError::Database(error) => error.into(),
+        TenantError::Credential(error) => credential_failure(error),
+        TenantError::Kernel(error) => failure(&error),
+        TenantError::ReportKey(error) => ApiError::internal(
+            "no report key signs",
+            [("error", json!(log::chain(error.as_ref())))],
+        ),
+    }
+}
+
+/// The answer to a request the kernel refused for what the client asked, with
+/// the kernel's code, detail, and invalid fields or places in the content,
+/// when the client's request named what the kernel's did by the same members:
+/// the content the kernel does not deliver, a CAT engine it does not call or
+/// that failed, a section's item pool, or an invalid field; and otherwise as
+/// [`failure`] answers.
+pub(crate) fn refusal(error: &RequestError) -> ApiError {
+    let Some(problem) = error.problem() else {
+        return failure(error);
+    };
+    let code = match problem.code {
+        ProblemCode::InvalidRequest => {
+            return provatia_api::RequestError::Invalid(invalid_fields(problem)).into();
+        }
+        ProblemCode::ContentNotDeliverable => Code::ContentNotDeliverable,
+        ProblemCode::CatEngineRefused => Code::CatEngineRefused,
+        ProblemCode::ItemPoolMismatch => Code::ItemPoolMismatch,
+        ProblemCode::CatEngineFailed => Code::CatEngineFailed,
+        _ => return failure(error),
+    };
+    let of_files = problem
+        .errors
+        .iter()
+        .filter_map(|entry| Some(ProblemEntry::of_kernel(entry, entry.file.as_deref()?)));
+    ApiError::new(code, problem.detail.clone()).with_errors(
+        invalid_fields(problem)
+            .into_iter()
+            .map(Into::into)
+            .chain(of_files),
+    )
+}
+
+/// The answer to a document at `path` of its root that the kernel did not
+/// store: its code and its diagnostics, where it refused the document, and
+/// otherwise as [`failure`] answers.
+pub(crate) fn document_refusal(error: &RequestError, path: &str) -> ApiError {
+    let Some(problem) = error.problem() else {
+        return failure(error);
+    };
+    match problem.code {
+        ProblemCode::InvalidContent => ApiError::new(Code::InvalidContent, problem.detail.clone())
+            .with_errors(
+                problem
+                    .errors
+                    .iter()
+                    .map(|entry| ProblemEntry::of_kernel(entry, path)),
+            ),
+        ProblemCode::QtiIdentifierInUse => {
+            ApiError::new(Code::QtiIdentifierInUse, problem.detail.clone())
+        }
+        ProblemCode::StaleVersion => ApiError::new(
+            Code::TestChanged,
+            "the test has a later version than the one the request names; read it again",
+        ),
+        // The kernel's keys are derived from this request's, so a repeat
+        // that states something else than a first still in progress, which
+        // the check of the key did not see, is refused here.
+        ProblemCode::IdempotencyKeyReused => reused(),
+        _ => failure(error),
+    }
+}
+
+/// The invalid fields of the kernel's refusal `problem`, of a request whose
+/// body has the members of the client's, so each pointer names a member
+/// the client sent.
+pub(crate) fn invalid_fields(problem: &Problem) -> Vec<InvalidField> {
+    problem
+        .errors
+        .iter()
+        .filter_map(|entry| {
+            entry
+                .field
+                .as_ref()
+                .map(|field| InvalidField::new(field.clone(), entry.detail.clone()))
+        })
+        .collect()
+}
+
+/// The answer to a request whose organisation's API credential cannot be
+/// read.
+fn credential_failure(error: CredentialError) -> ApiError {
+    match error {
+        CredentialError::Database(error) => error.into(),
+        CredentialError::Sealed(_) | CredentialError::Unreadable => {
+            ApiError::internal(&error.to_string(), [("error", json!(log::chain(&error)))])
+        }
+    }
+}

@@ -1,0 +1,47 @@
+{
+  "title": "A portable custom interaction is constructed from its module, and the response it reports with a qti-interaction-changed event is recorded for the response it is bound to",
+  "features": ["Q-16"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.4 QTI 3.0 Interactions, Q-16 Portable Custom Interaction (PCI)"
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "3.7.12.4 Associating a PCI module to the interaction",
+      "quote": "The value of the \"module\" attribute (or the qti-interaction-modules element) MUST be the name of an AMD module defined in the module resolution configuration."
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "3.7.12.7 PCI Communication Bridge Methods",
+      "quote": "the Communication Bridge will then look up the factory the PCI registered with that typeIdentifier and then call getInstance on that factory"
+    },
+    {
+      "document": "QTI 3 Best Practices and Implementation Guide",
+      "section": "3.7.12.7.5 Notifying Changes to the Delivery Engine",
+      "quote": "When the value of a PCI changes (e.g. the value which would be returned by getResponse() changes) a PCI MUST send a qti-interaction-changed event by firing a custom event to the DOM element passed to getInstance."
+    }
+  ],
+  "scenarios": [
+    "player/portable-custom-interactions#Interaction constructed and responding"
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "actions": [
+    {
+      "type": "type",
+      "interaction": "RESPONSE",
+      "text": "2"
+    }
+  ],
+  "expect": {
+    "responses": {
+      "RESPONSE": {
+        "base": {
+          "integer": 2
+        }
+      }
+    }
+  }
+}

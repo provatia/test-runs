@@ -1,0 +1,63 @@
+# The local services; README.md beside this file describes them.
+name: provatia
+
+services:
+  postgres:
+    image: postgres:17.12@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+    # For tests alone: PostgreSQL writes every changed page to the disk
+    # before it drops a database, and waits for the disk unless told not to.
+    # Each test drops one of its own.
+    command: -c fsync=off
+    environment:
+      POSTGRES_USER: provatia
+      POSTGRES_PASSWORD: provatia
+      POSTGRES_DB: postgres
+      # JSON lines, which the tests read with pg_read_file to count the
+      # statements of a request (tools/provatia-service-testing), and the
+      # connections docs/testing.md derives. The log is a file for each minute
+      # of the hour, emptied when its minute comes round again: only a
+      # rotation by age empties a file, so none is made by size.
+      POSTGRES_INITDB_ARGS: >-
+        -c logging_collector=on -c log_destination=jsonlog -c max_connections=1000
+        -c log_filename=postgresql-%M.log -c log_rotation_age=1min -c log_rotation_size=0
+        -c log_truncate_on_rotation=on
+    volumes:
+      - ./postgres-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - postgres:/var/lib/postgresql/data
+    ports:
+      - 127.0.0.1:5433:5432
+    # Over TCP, on which the server that initialises the database on the
+    # first start does not listen.
+    healthcheck:
+      test: [CMD, pg_isready, --host=127.0.0.1, --username=provatia]
+      interval: 2s
+      retries: 15
+
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.56@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d
+    # weed mini serves S3 on port 8333 with no credential configured, so
+    # every S3 operation is permitted without authentication (SeaweedFS
+    # wiki, "S3-Credentials"). The image keeps its data in an anonymous
+    # volume at /data, which down --volumes deletes. Each bucket takes a
+    # volume of its own, and without -volume.max weed mini allows as many as
+    # the free disk space holds volumes of 128 MB, so that a write to a new
+    # bucket past them answers 500; the kernel's tests create a bucket for
+    # each test. A volume takes disk space only as it is written, since
+    # -master.volumePreallocate is off.
+    command: mini -dir=/data -volume.max=1000
+    ports:
+      - 127.0.0.1:8334:8333
+    healthcheck:
+      test:
+        [
+          CMD,
+          wget,
+          --quiet,
+          --output-document=/dev/null,
+          http://127.0.0.1:8333/,
+        ]
+      interval: 2s
+      retries: 15
+
+volumes:
+  postgres:

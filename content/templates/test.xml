@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.imsglobal.org/xsd/imsqtiasi_v3p0 https://purl.imsglobal.org/spec/qti/v3p0/schema/xsd/imsqti_asiv3p0p1_v1p0.xsd"
+    identifier="templates-mars" title="Mars">
+  <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"/>
+  <qti-test-part identifier="P1" navigation-mode="linear" submission-mode="individual">
+    <qti-assessment-section identifier="S1" title="Numbers" visible="true">
+      <qti-assessment-item-ref identifier="SUM" href="items/sum.xml">
+        <qti-branch-rule target="PRODUCT">
+          <qti-gte>
+            <qti-variable identifier="SUM.SCORE"/>
+            <qti-base-value base-type="float">1</qti-base-value>
+          </qti-gte>
+        </qti-branch-rule>
+        <qti-template-default template-identifier="A">
+          <qti-base-value base-type="integer">5</qti-base-value>
+        </qti-template-default>
+      </qti-assessment-item-ref>
+      <qti-assessment-item-ref identifier="MOONS" href="items/moons.xml"/>
+      <qti-assessment-item-ref identifier="PRODUCT" href="items/product.xml"/>
+    </qti-assessment-section>
+    <qti-assessment-section identifier="S2" title="Quick question" visible="true">
+      <qti-time-limits max-time="2"/>
+      <qti-assessment-item-ref identifier="LARGER" href="items/larger.xml"/>
+    </qti-assessment-section>
+    <qti-assessment-section identifier="S3" title="Essay" visible="true">
+      <qti-assessment-item-ref identifier="ESSAY" href="items/essay.xml"/>
+    </qti-assessment-section>
+  </qti-test-part>
+  <qti-outcome-processing>
+    <qti-set-outcome-value identifier="SCORE">
+      <qti-sum>
+        <qti-test-variables variable-identifier="SCORE"/>
+      </qti-sum>
+    </qti-set-outcome-value>
+  </qti-outcome-processing>
+</qti-assessment-test>

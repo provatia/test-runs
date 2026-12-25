@@ -1,0 +1,91 @@
+{
+  "title": "The choices of an interaction that does not shuffle them are shown in the order the item gives them",
+  "features": ["Q-1", "Q-2", "Q-6", "Q-13", "Q-15"],
+  "sources": [
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.30.7 \"qti-simple-choice\" Attribute Description",
+      "quote": "The order is the order of the choices presented to the user unless shuffle is true."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.97.8 \"qti-simple-choice\" Attribute Description",
+      "quote": "The order is the initial order of the choices presented to the user unless shuffle is true."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.8.1 \"shuffle\" Characteristic Description",
+      "quote": "If the shuffle characteristic is 'true' then the delivery engine must randomize the order in which the choices are initially presented, subject to the value of the fixed attribute of each choice."
+    }
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "text": "Mercury",
+        "after": "Neptune",
+        "within": {
+          "interaction": "CHOICE"
+        }
+      },
+      {
+        "text": "Jupiter",
+        "after": "Mercury",
+        "within": {
+          "interaction": "CHOICE"
+        }
+      },
+      {
+        "text": "Uranus",
+        "after": "Venus",
+        "within": {
+          "interaction": "ORDER"
+        }
+      },
+      {
+        "text": "Saturn",
+        "after": "Uranus",
+        "within": {
+          "interaction": "ORDER"
+        }
+      },
+      {
+        "text": "Phobos",
+        "after": "Titan",
+        "within": {
+          "interaction": "ASSOCIATE"
+        }
+      },
+      {
+        "text": "Europa",
+        "after": "Phobos",
+        "within": {
+          "interaction": "ASSOCIATE"
+        }
+      },
+      {
+        "text": "Ceres",
+        "after": "Pallas",
+        "within": {
+          "interaction": "MATCH"
+        }
+      },
+      {
+        "text": "Asteroid",
+        "after": "Planet",
+        "within": {
+          "interaction": "MATCH"
+        }
+      },
+      {
+        "text": "Hygiea",
+        "after": "Vesta",
+        "within": {
+          "interaction": "GAP"
+        }
+      }
+    ]
+  }
+}

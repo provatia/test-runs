@@ -1,0 +1,1480 @@
+{
+  "programme": "TOEIC",
+  "owners": [
+    {
+      "name": "ETS",
+      "hosts": ["ets.org"]
+    }
+  ],
+  "documents": {
+    "LR": {
+      "title": "About the TOEIC Listening and Reading Test",
+      "address": "https://www.ets.org/toeic/about/listening-reading.html",
+      "read": "2026-12-22"
+    },
+    "HLR": {
+      "title": "Examinee Handbook, TOEIC Listening & Reading, paper-delivered",
+      "address": "https://www.ets.org/content/dam/ets-org/pdfs/toeic/toeic-listening-reading-test-examinee-handbook.pdf",
+      "read": "2026-12-22"
+    },
+    "GLR": {
+      "title": "Score User Guide, TOEIC Listening & Reading",
+      "address": "https://www.ets.org/content/dam/ets-org/pdfs/toeic/toeic-listening-reading-score-user-guide.pdf",
+      "read": "2026-12-22"
+    },
+    "HSW": {
+      "title": "Examinee Handbook, TOEIC Speaking & Writing, computer-delivered",
+      "address": "https://www.ets.org/content/dam/ets-org/pdfs/toeic/toeic-speaking-writing-examinee-handbook.pdf",
+      "read": "2026-12-22"
+    },
+    "GSW": {
+      "title": "Score User Guide, TOEIC Speaking & Writing, computer-delivered",
+      "address": "https://www.ets.org/content/dam/ets-org/pdfs/toeic/toeic-speaking-writing-score-user-guide.pdf",
+      "read": "2026-12-22"
+    },
+    "EG4": {
+      "title": "Examinee Handbook, TOEIC 4-Skills tests, computer- and paper-delivered, ETS Global, latest update 20 August 2025",
+      "address": "https://www.eu.ets.org/content/dam/ets-org/eu/pdfs/toeic/toeic-4-skills-tests-examinee-handbook.pdf",
+      "read": "2026-12-22"
+    }
+  },
+  "edition": {
+    "edition": "The TOEIC Listening and Reading test of 200 questions, and the computer-delivered TOEIC Speaking and Writing tests, as ETS's handbooks of 2025 state them",
+    "cites": [
+      {
+        "document": "HLR",
+        "at": "p. 7",
+        "quote": "a two-hour multiple-choice test that consists of 200 questions divided into two sections"
+      },
+      {
+        "document": "HSW",
+        "at": "p. 4"
+      },
+      {
+        "document": "GLR",
+        "at": "p. 7",
+        "quote": "The computer-delivered version of the test is identical to the paper-and-pencil version in terms of scoring, timing, content, and test format."
+      }
+    ],
+    "demands": [],
+    "note": "Listening and Reading is one test, and Speaking and Writing another, each taken alone; the reference simulation holds the four parts, each taken by a candidate who chose it. ETS describes the computer screens of Listening and Reading only through ETS Global's handbook. ETS Global also offers a multistage adaptive version of Listening and Reading, of 45 questions in 25 minutes and 45 in 37, whose first unit determines the questions of the second (EG4, pp. 15 to 17); it has no sheet of its own."
+  },
+  "total": {
+    "rule": "sum",
+    "of": ["LISTENING", "READING"],
+    "maximum": 990,
+    "cites": [
+      {
+        "document": "HLR",
+        "at": "p. 11",
+        "quote": "The TOEIC® scaled score range is from 5 to 495 on both the listening and reading sections."
+      },
+      {
+        "document": "HLR",
+        "at": "p. 32",
+        "quote": "Your Listening score, Reading score, and Total test score (10–990)"
+      }
+    ],
+    "demands": ["overall-from-part-scores"]
+  },
+  "reported": [
+    {
+      "score": "The scores of Listening and of Reading, and their total",
+      "read": [
+        {
+          "outcome": "SCORE",
+          "label": "Total, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "LISTENING_SCALED",
+          "label": "Listening, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "READING_SCALED",
+          "label": "Reading, perkiraan simulasi (simulation estimate)"
+        }
+      ],
+      "cites": [
+        {
+          "document": "HLR",
+          "at": "p. 34",
+          "quote": "The official score certificates and score reports will provide you with your score on each section of the test."
+        },
+        {
+          "document": "HLR",
+          "at": "p. 32",
+          "quote": "Your Listening score, Reading score, and Total test score (10–990)"
+        }
+      ],
+      "demands": []
+    },
+    {
+      "score": "The scores of Speaking and of Writing",
+      "read": [
+        {
+          "outcome": "SPEAKING_SCALED",
+          "label": "Speaking, perkiraan simulasi (simulation estimate)"
+        },
+        {
+          "outcome": "WRITING_SCALED",
+          "label": "Writing, perkiraan simulasi (simulation estimate)"
+        }
+      ],
+      "cites": [
+        {
+          "document": "HSW",
+          "at": "p. 35",
+          "quote": "A Speaking test score and a Writing test score will be reported separately and should not be compared to each other. There is no combined score."
+        }
+      ],
+      "demands": []
+    },
+    {
+      "score": "The share of right answers in each ability of Listening and Reading",
+      "leftOut": "The handbook names ten abilities, and not which questions measure each.",
+      "cites": [
+        {
+          "document": "HLR",
+          "at": "p. 35",
+          "quote": "You will receive a percent correct for each of the following abilities measured"
+        }
+      ],
+      "demands": []
+    },
+    {
+      "score": "The levels of pronunciation and of intonation and stress",
+      "leftOut": "A marker gives each spoken answer one score, from which no such level follows.",
+      "cites": [
+        {
+          "document": "HSW",
+          "at": "p. 33",
+          "quote": "Pronunciation level*"
+        }
+      ],
+      "demands": []
+    },
+    {
+      "score": "The descriptions of the ability at each score",
+      "leftOut": "They are texts of ETS, which a simulation does not copy.",
+      "cites": [
+        {
+          "document": "HLR",
+          "at": "p. 35",
+          "quote": "The official score certificates and score reports provide a description of the English-language abilities typical of test takers scoring at around a particular scaled score level."
+        },
+        {
+          "document": "HSW",
+          "at": "p. 36"
+        }
+      ],
+      "demands": []
+    }
+  ],
+  "scores": [
+    {
+      "identifier": "LISTENING",
+      "title": "Listening",
+      "sections": [
+        "PHOTOGRAPHS",
+        "QUESTION_RESPONSE",
+        "CONVERSATIONS",
+        "TALKS"
+      ],
+      "maximum": 100,
+      "cites": [
+        {
+          "document": "HLR",
+          "at": "p. 7"
+        }
+      ],
+      "demands": ["part-score"],
+      "scale": {
+        "minimum": 5,
+        "maximum": 495,
+        "cites": [
+          {
+            "document": "HLR",
+            "at": "p. 11",
+            "quote": "from 5 to 495"
+          }
+        ],
+        "demands": ["scaled-score-from-a-table"]
+      },
+      "conversion": {
+        "table": [
+          [96, 495],
+          [75, 400],
+          [50, 275],
+          [25, 110],
+          [10, 60],
+          [0, 5]
+        ],
+        "placeholder": "ETS converts the number of right answers to its scale by a table of each form, which it does not release.",
+        "demands": ["scaled-score-from-a-table"]
+      }
+    },
+    {
+      "identifier": "READING",
+      "title": "Reading",
+      "sections": [
+        "INCOMPLETE_SENTENCES",
+        "TEXT_COMPLETION",
+        "SINGLE_PASSAGES",
+        "MULTIPLE_PASSAGES"
+      ],
+      "maximum": 100,
+      "cites": [
+        {
+          "document": "HLR",
+          "at": "p. 7"
+        }
+      ],
+      "demands": ["part-score"],
+      "scale": {
+        "minimum": 5,
+        "maximum": 495,
+        "cites": [
+          {
+            "document": "HLR",
+            "at": "p. 11",
+            "quote": "from 5 to 495"
+          }
+        ],
+        "demands": ["scaled-score-from-a-table"]
+      },
+      "conversion": {
+        "table": [
+          [96, 495],
+          [75, 385],
+          [50, 275],
+          [25, 115],
+          [10, 60],
+          [0, 5]
+        ],
+        "placeholder": "ETS converts the number of right answers to its scale by a table of each form, which it does not release.",
+        "demands": ["scaled-score-from-a-table"]
+      }
+    },
+    {
+      "identifier": "SPEAKING",
+      "title": "Speaking",
+      "sections": [
+        "READ_ALOUD",
+        "PICTURE",
+        "RESPOND",
+        "INFORMATION",
+        "OPINION"
+      ],
+      "maximum": 35,
+      "cites": [
+        {
+          "document": "GSW",
+          "at": "p. 12"
+        }
+      ],
+      "demands": ["part-score", "marker-scored-response"],
+      "scale": {
+        "minimum": 0,
+        "maximum": 200,
+        "cites": [
+          {
+            "document": "HSW",
+            "at": "pp. 35 and 36",
+            "quote": "0 to 200 in increments of 10"
+          }
+        ],
+        "demands": ["scaled-score-from-a-table"]
+      },
+      "conversion": {
+        "table": [
+          [33, 200],
+          [27, 160],
+          [21, 120],
+          [14, 90],
+          [7, 50],
+          [0, 0]
+        ],
+        "placeholder": "ETS converts the ratings to its scale by a table it does not publish.",
+        "demands": ["scaled-score-from-a-table"]
+      }
+    },
+    {
+      "identifier": "WRITING",
+      "title": "Writing",
+      "sections": ["SENTENCES", "EMAIL", "ESSAY"],
+      "maximum": 28,
+      "cites": [
+        {
+          "document": "GSW",
+          "at": "p. 12"
+        }
+      ],
+      "demands": ["part-score", "marker-scored-response"],
+      "scale": {
+        "minimum": 0,
+        "maximum": 200,
+        "cites": [
+          {
+            "document": "HSW",
+            "at": "pp. 35 and 36",
+            "quote": "0 to 200 in increments of 10"
+          }
+        ],
+        "demands": ["scaled-score-from-a-table"]
+      },
+      "conversion": {
+        "table": [
+          [26, 200],
+          [21, 150],
+          [16, 120],
+          [10, 70],
+          [5, 30],
+          [0, 0]
+        ],
+        "placeholder": "ETS converts the ratings to its scale by a table it does not publish.",
+        "demands": ["scaled-score-from-a-table"]
+      }
+    }
+  ],
+  "parts": [
+    {
+      "identifier": "listening",
+      "title": "Listening",
+      "timeLimit": {
+        "seconds": 2700,
+        "cites": [
+          {
+            "document": "HLR",
+            "at": "p. 7",
+            "quote": "approximately 45 minutes"
+          }
+        ],
+        "demands": ["time-limit-of-a-part"],
+        "note": "Approximately 45 minutes, which the recording sets on paper; the reference simulation gives 45."
+      },
+      "chosen": {
+        "cites": [
+          {
+            "document": "LR",
+            "at": "About the TOEIC Listening and Reading Test",
+            "quote": "When taken together with the TOEIC Speaking and Writing tests"
+          }
+        ],
+        "demands": ["chosen-subjects-per-candidate"]
+      },
+      "navigation": {
+        "mode": "linear",
+        "cites": [
+          {
+            "document": "EG4",
+            "at": "pp. 20 and 21",
+            "quote": "The system requires you to answer the questions in the correct order and by the deadline"
+          }
+        ],
+        "demands": ["no-return-to-previous-question"]
+      },
+      "sections": [
+        {
+          "identifier": "PHOTOGRAPHS",
+          "title": "Photographs",
+          "questions": {
+            "count": 6,
+            "cites": [
+              {
+                "document": "HLR",
+                "at": "p. 7",
+                "quote": "Photographs: 6 questions"
+              }
+            ],
+            "demands": []
+          },
+          "questionKinds": [
+            {
+              "interaction": "choice",
+              "choices": 4,
+              "options": "heard",
+              "cites": [
+                {
+                  "document": "HLR",
+                  "at": "p. 7"
+                },
+                {
+                  "document": "HLR",
+                  "at": "p. 18",
+                  "quote": "you will hear four statements about a picture in your test book"
+                }
+              ],
+              "demands": ["kinds-of-question"],
+              "recording": true,
+              "figure": true
+            }
+          ],
+          "scoring": {
+            "correct": 1,
+            "incorrect": 0,
+            "unanswered": 0,
+            "cites": [
+              {
+                "document": "HLR",
+                "at": "p. 12",
+                "quote": "There is no penalty for guessing."
+              }
+            ],
+            "demands": ["score-by-option-weight"]
+          }
+        },
+        {
+          "identifier": "QUESTION_RESPONSE",
+          "title": "Question-Response",
+          "questions": {
+            "count": 25,
+            "cites": [
+              {
+                "document": "HLR",
+                "at": "p. 7",
+                "quote": "Question-Response: 25 questions"
+              }
+            ],
+            "demands": []
+          },
+          "questionKinds": [
+            {
+              "interaction": "choice",
+              "choices": 3,
+              "options": "heard",
+              "cites": [
+                {
+                  "document": "HLR",
+                  "at": "p. 7"
+                },
+                {
+                  "document": "HLR",
+                  "at": "p. 20",
+                  "quote": "You will hear a question or statement and three responses spoken in English."
+                }
+              ],
+              "demands": ["kinds-of-question"],
+              "recording": true
+            }
+          ],
+          "scoring": {
+            "correct": 1,
+            "incorrect": 0,
+            "unanswered": 0,
+            "cites": [
+              {
+                "document": "HLR",
+                "at": "p. 12",
+                "quote": "There is no penalty for guessing."
+              }
+            ],
+            "demands": ["score-by-option-weight"]
+          }
+        },
+        {
+          "identifier": "CONVERSATIONS",
+          "title": "Conversations",
+          "questions": {
+            "count": 39,
+            "cites": [
+              {
+                "document": "HLR",
+                "at": "p. 7",
+                "quote": "13 conversations with 3 questions each"
+              }
+            ],
+            "demands": []
+          },
+          "questionKinds": [
+            {
+              "interaction": "choice",
+              "choices": 4,
+              "cites": [
+                {
+                  "document": "HLR",
+                  "at": "p. 7"
+                },
+                {
+                  "document": "HLR",
+                  "at": "p. 20",
+                  "quote": "mark the letter (A), (B), (C), or (D) on your answer sheet"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            }
+          ],
+          "sharing": [
+            {
+              "questions": [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
+              "shares": "recording",
+              "cites": [
+                {
+                  "document": "HLR",
+                  "at": "p. 7",
+                  "quote": "13 conversations with 3 questions each"
+                }
+              ],
+              "demands": []
+            }
+          ],
+          "scoring": {
+            "correct": 1,
+            "incorrect": 0,
+            "unanswered": 0,
+            "cites": [
+              {
+                "document": "HLR",
+                "at": "p. 12",
+                "quote": "There is no penalty for guessing."
+              }
+            ],
+            "demands": ["score-by-option-weight"]
+          }
+        },
+        {
+          "identifier": "TALKS",
+          "title": "Talks",
+          "questions": {
+            "count": 30,
+            "cites": [
+              {
+                "document": "HLR",
+                "at": "p. 7",
+                "quote": "10 talks with 3 questions each"
+              }
+            ],
+            "demands": []
+          },
+          "questionKinds": [
+            {
+              "interaction": "choice",
+              "choices": 4,
+              "cites": [
+                {
+                  "document": "HLR",
+                  "at": "p. 7"
+                },
+                {
+                  "document": "HLR",
+                  "at": "p. 22",
+                  "quote": "mark the letter (A), (B), (C), or (D) on your answer sheet"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            }
+          ],
+          "sharing": [
+            {
+              "questions": [3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
+              "shares": "recording",
+              "cites": [
+                {
+                  "document": "HLR",
+                  "at": "p. 7",
+                  "quote": "10 talks with 3 questions each"
+                }
+              ],
+              "demands": []
+            }
+          ],
+          "scoring": {
+            "correct": 1,
+            "incorrect": 0,
+            "unanswered": 0,
+            "cites": [
+              {
+                "document": "HLR",
+                "at": "p. 12",
+                "quote": "There is no penalty for guessing."
+              }
+            ],
+            "demands": ["score-by-option-weight"]
+          }
+        }
+      ]
+    },
+    {
+      "identifier": "reading",
+      "title": "Reading",
+      "timeLimit": {
+        "seconds": 4500,
+        "cites": [
+          {
+            "document": "HLR",
+            "at": "p. 7",
+            "quote": "75 minutes"
+          }
+        ],
+        "demands": ["time-limit-of-a-part"]
+      },
+      "chosen": {
+        "cites": [
+          {
+            "document": "LR",
+            "at": "About the TOEIC Listening and Reading Test",
+            "quote": "When taken together with the TOEIC Speaking and Writing tests"
+          }
+        ],
+        "demands": ["chosen-subjects-per-candidate"]
+      },
+      "sections": [
+        {
+          "identifier": "INCOMPLETE_SENTENCES",
+          "title": "Incomplete Sentences",
+          "questions": {
+            "count": 30,
+            "cites": [
+              {
+                "document": "HLR",
+                "at": "p. 7",
+                "quote": "Incomplete Sentences: 30 questions"
+              }
+            ],
+            "demands": []
+          },
+          "questionKinds": [
+            {
+              "interaction": "choice",
+              "choices": 4,
+              "sentence": "blank",
+              "text": "en",
+              "cites": [
+                {
+                  "document": "HLR",
+                  "at": "p. 7"
+                },
+                {
+                  "document": "HLR",
+                  "at": "p. 23",
+                  "quote": "Four answer choices are given below each sentence."
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            }
+          ],
+          "scoring": {
+            "correct": 1,
+            "incorrect": 0,
+            "unanswered": 0,
+            "cites": [
+              {
+                "document": "HLR",
+                "at": "p. 12",
+                "quote": "There is no penalty for guessing."
+              }
+            ],
+            "demands": ["score-by-option-weight"]
+          }
+        },
+        {
+          "identifier": "TEXT_COMPLETION",
+          "title": "Text Completion",
+          "questions": {
+            "count": 16,
+            "cites": [
+              {
+                "document": "HLR",
+                "at": "p. 7",
+                "quote": "Text Completion: 16 questions"
+              }
+            ],
+            "demands": []
+          },
+          "questionKinds": [
+            {
+              "interaction": "choice",
+              "choices": 4,
+              "cites": [
+                {
+                  "document": "HLR",
+                  "at": "p. 7"
+                },
+                {
+                  "document": "HLR",
+                  "at": "p. 23",
+                  "quote": "Four answer choices are given below each of the sentences."
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            }
+          ],
+          "sharing": [
+            {
+              "questions": [4, 4, 4, 4],
+              "shares": "gappedPassage",
+              "length": 100,
+              "text": "en",
+              "cites": [
+                {
+                  "document": "HLR",
+                  "at": "pp. 23 and 24",
+                  "quote": "Questions 131–134 refer to the following e-mail."
+                }
+              ],
+              "demands": [],
+              "note": "The length of a text is the reference simulation's own."
+            }
+          ],
+          "scoring": {
+            "correct": 1,
+            "incorrect": 0,
+            "unanswered": 0,
+            "cites": [
+              {
+                "document": "HLR",
+                "at": "p. 12",
+                "quote": "There is no penalty for guessing."
+              }
+            ],
+            "demands": ["score-by-option-weight"]
+          }
+        },
+        {
+          "identifier": "SINGLE_PASSAGES",
+          "title": "Single Passages",
+          "questions": {
+            "count": 29,
+            "cites": [
+              {
+                "document": "HLR",
+                "at": "p. 7",
+                "quote": "10 reading texts with 2–4 questions each"
+              }
+            ],
+            "demands": []
+          },
+          "questionKinds": [
+            {
+              "interaction": "choice",
+              "choices": 4,
+              "cites": [
+                {
+                  "document": "HLR",
+                  "at": "p. 7"
+                },
+                {
+                  "document": "HLR",
+                  "at": "p. 24",
+                  "quote": "mark the letter (A), (B), (C), or (D) on your answer sheet"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            }
+          ],
+          "sharing": [
+            {
+              "questions": [2, 2, 2, 2, 3, 3, 3, 4, 4, 4],
+              "shares": "passage",
+              "length": 150,
+              "text": "en",
+              "cites": [
+                {
+                  "document": "HLR",
+                  "at": "p. 7",
+                  "quote": "10 reading texts with 2–4 questions each"
+                }
+              ],
+              "demands": [],
+              "note": "The numbers of questions of each text and the length of a text are the reference simulation's own."
+            }
+          ],
+          "scoring": {
+            "correct": 1,
+            "incorrect": 0,
+            "unanswered": 0,
+            "cites": [
+              {
+                "document": "HLR",
+                "at": "p. 12",
+                "quote": "There is no penalty for guessing."
+              }
+            ],
+            "demands": ["score-by-option-weight"]
+          }
+        },
+        {
+          "identifier": "MULTIPLE_PASSAGES",
+          "title": "Multiple Passages",
+          "questions": {
+            "count": 25,
+            "cites": [
+              {
+                "document": "HLR",
+                "at": "p. 7",
+                "quote": "5 sets of double or triple passages with 5 questions per set"
+              }
+            ],
+            "demands": []
+          },
+          "questionKinds": [
+            {
+              "interaction": "choice",
+              "choices": 4,
+              "cites": [
+                {
+                  "document": "HLR",
+                  "at": "p. 7"
+                },
+                {
+                  "document": "HLR",
+                  "at": "p. 24",
+                  "quote": "mark the letter (A), (B), (C), or (D) on your answer sheet"
+                }
+              ],
+              "demands": ["kinds-of-question"]
+            }
+          ],
+          "sharing": [
+            {
+              "questions": [5, 5],
+              "shares": "passage",
+              "length": 120,
+              "texts": 2,
+              "text": "en",
+              "cites": [
+                {
+                  "document": "HLR",
+                  "at": "p. 7",
+                  "quote": "5 sets of double or triple passages with 5 questions per set"
+                }
+              ],
+              "demands": []
+            },
+            {
+              "questions": [5, 5, 5],
+              "shares": "passage",
+              "length": 120,
+              "texts": 3,
+              "text": "en",
+              "cites": [
+                {
+                  "document": "HLR",
+                  "at": "p. 7",
+                  "quote": "5 sets of double or triple passages with 5 questions per set"
+                }
+              ],
+              "demands": [],
+              "note": "The numbers of sets of two and of three texts, and the length of a text, are the reference simulation's own."
+            }
+          ],
+          "scoring": {
+            "correct": 1,
+            "incorrect": 0,
+            "unanswered": 0,
+            "cites": [
+              {
+                "document": "HLR",
+                "at": "p. 12",
+                "quote": "There is no penalty for guessing."
+              }
+            ],
+            "demands": ["score-by-option-weight"]
+          }
+        }
+      ]
+    },
+    {
+      "identifier": "speaking",
+      "title": "Speaking",
+      "timeLimit": {
+        "seconds": 1200,
+        "cites": [
+          {
+            "document": "HSW",
+            "at": "p. 4",
+            "quote": "eleven tasks and takes approximately 20 minutes"
+          }
+        ],
+        "demands": ["time-limit-of-a-part"]
+      },
+      "chosen": {
+        "cites": [
+          {
+            "document": "HSW",
+            "at": "p. 4"
+          }
+        ],
+        "demands": ["chosen-subjects-per-candidate"]
+      },
+      "navigation": {
+        "mode": "linear",
+        "cites": [
+          {
+            "document": "EG4",
+            "at": "p. 26",
+            "quote": "The system requires you to answer the questions in the right order and within the time limit."
+          }
+        ],
+        "demands": ["no-return-to-previous-question"]
+      },
+      "sections": [
+        {
+          "identifier": "READ_ALOUD",
+          "title": "Read a text aloud",
+          "questions": {
+            "count": 2,
+            "cites": [
+              {
+                "document": "HSW",
+                "at": "pp. 17 to 24"
+              }
+            ],
+            "demands": []
+          },
+          "questionKinds": [
+            {
+              "interaction": "spokenAnswer",
+              "material": "textToRead",
+              "preparationSeconds": 45,
+              "responseSeconds": 45,
+              "cites": [
+                {
+                  "document": "HSW",
+                  "at": "pp. 17 to 24",
+                  "quote": "Begin reading aloud now."
+                }
+              ],
+              "demands": [
+                "kinds-of-question",
+                "preparation-then-response",
+                "spoken-response-recorded"
+              ]
+            }
+          ],
+          "scoring": {
+            "markedOutOf": 3,
+            "cites": [
+              {
+                "document": "GSW",
+                "at": "p. 12"
+              }
+            ],
+            "demands": ["marker-scored-response"]
+          }
+        },
+        {
+          "identifier": "PICTURE",
+          "title": "Describe a picture",
+          "questions": {
+            "count": 2,
+            "cites": [
+              {
+                "document": "HSW",
+                "at": "pp. 17 to 24"
+              }
+            ],
+            "demands": []
+          },
+          "questionKinds": [
+            {
+              "interaction": "spokenAnswer",
+              "figure": true,
+              "preparationSeconds": 45,
+              "responseSeconds": 30,
+              "cites": [
+                {
+                  "document": "HSW",
+                  "at": "pp. 17 to 24",
+                  "quote": "Begin speaking now."
+                }
+              ],
+              "demands": [
+                "kinds-of-question",
+                "preparation-then-response",
+                "spoken-response-recorded"
+              ]
+            }
+          ],
+          "scoring": {
+            "markedOutOf": 3,
+            "cites": [
+              {
+                "document": "GSW",
+                "at": "p. 12"
+              }
+            ],
+            "demands": ["marker-scored-response"]
+          }
+        },
+        {
+          "identifier": "RESPOND",
+          "title": "Respond to questions",
+          "questions": {
+            "count": 3,
+            "cites": [
+              {
+                "document": "HSW",
+                "at": "p. 21",
+                "quote": "three short questions about a single topic"
+              }
+            ],
+            "demands": []
+          },
+          "questionKinds": [
+            {
+              "interaction": "spokenAnswer",
+              "count": 2,
+              "material": "question",
+              "recording": true,
+              "preparationSeconds": 3,
+              "responseSeconds": 15,
+              "cites": [
+                {
+                  "document": "HSW",
+                  "at": "p. 21",
+                  "quote": "three short questions about a single topic"
+                },
+                {
+                  "document": "HSW",
+                  "at": "p. 21",
+                  "quote": "You will have 15 seconds to respond to Questions 5 and 6, and 30 seconds to"
+                }
+              ],
+              "demands": [
+                "kinds-of-question",
+                "preparation-then-response",
+                "spoken-response-recorded"
+              ]
+            },
+            {
+              "interaction": "spokenAnswer",
+              "count": 1,
+              "material": "question",
+              "recording": true,
+              "preparationSeconds": 3,
+              "responseSeconds": 30,
+              "cites": [
+                {
+                  "document": "HSW",
+                  "at": "p. 21",
+                  "quote": "three short questions about a single topic"
+                },
+                {
+                  "document": "HSW",
+                  "at": "p. 21",
+                  "quote": "You will have 15 seconds to respond to Questions 5 and 6, and 30 seconds to"
+                }
+              ],
+              "demands": [
+                "kinds-of-question",
+                "preparation-then-response",
+                "spoken-response-recorded"
+              ]
+            }
+          ],
+          "scoring": {
+            "markedOutOf": 3,
+            "cites": [
+              {
+                "document": "GSW",
+                "at": "p. 12"
+              }
+            ],
+            "demands": ["marker-scored-response"]
+          }
+        },
+        {
+          "identifier": "INFORMATION",
+          "title": "Respond to questions using information provided",
+          "questions": {
+            "count": 3,
+            "cites": [
+              {
+                "document": "HSW",
+                "at": "p. 22",
+                "quote": "three short questions based on a schedule of events"
+              }
+            ],
+            "demands": []
+          },
+          "questionKinds": [
+            {
+              "interaction": "spokenAnswer",
+              "count": 1,
+              "recording": true,
+              "preparationSeconds": 48,
+              "responseSeconds": 15,
+              "cites": [
+                {
+                  "document": "HSW",
+                  "at": "p. 22",
+                  "quote": "three short questions based on a schedule of events"
+                }
+              ],
+              "demands": [
+                "kinds-of-question",
+                "preparation-then-response",
+                "spoken-response-recorded"
+              ],
+              "note": "The 45 seconds to read the schedule before the first question is heard count towards the preparation of that question, which is heard at their start."
+            },
+            {
+              "interaction": "spokenAnswer",
+              "count": 1,
+              "recording": true,
+              "preparationSeconds": 3,
+              "responseSeconds": 15,
+              "cites": [
+                {
+                  "document": "HSW",
+                  "at": "p. 22",
+                  "quote": "three short questions based on a schedule of events"
+                }
+              ],
+              "demands": [
+                "kinds-of-question",
+                "preparation-then-response",
+                "spoken-response-recorded"
+              ]
+            },
+            {
+              "interaction": "spokenAnswer",
+              "count": 1,
+              "recording": true,
+              "plays": 2,
+              "preparationSeconds": 3,
+              "responseSeconds": 30,
+              "cites": [
+                {
+                  "document": "HSW",
+                  "at": "p. 22",
+                  "quote": "three short questions based on a schedule of events"
+                },
+                {
+                  "document": "HSW",
+                  "at": "p. 22",
+                  "quote": "This third question will be played twice."
+                }
+              ],
+              "demands": [
+                "kinds-of-question",
+                "preparation-then-response",
+                "spoken-response-recorded"
+              ]
+            }
+          ],
+          "sharing": [
+            {
+              "questions": [3],
+              "shares": "schedule",
+              "cites": [
+                {
+                  "document": "HSW",
+                  "at": "p. 22",
+                  "quote": "three short questions based on a schedule of events"
+                }
+              ],
+              "demands": []
+            }
+          ],
+          "scoring": {
+            "markedOutOf": 3,
+            "cites": [
+              {
+                "document": "GSW",
+                "at": "p. 12"
+              }
+            ],
+            "demands": ["marker-scored-response"]
+          }
+        },
+        {
+          "identifier": "OPINION",
+          "title": "Express an opinion",
+          "questions": {
+            "count": 1,
+            "cites": [
+              {
+                "document": "HSW",
+                "at": "pp. 17 to 24"
+              }
+            ],
+            "demands": []
+          },
+          "questionKinds": [
+            {
+              "interaction": "spokenAnswer",
+              "material": "question",
+              "recording": true,
+              "preparationSeconds": 45,
+              "responseSeconds": 60,
+              "cites": [
+                {
+                  "document": "HSW",
+                  "at": "pp. 17 to 24",
+                  "quote": "Begin speaking now."
+                }
+              ],
+              "demands": [
+                "kinds-of-question",
+                "preparation-then-response",
+                "spoken-response-recorded"
+              ]
+            }
+          ],
+          "scoring": {
+            "markedOutOf": 5,
+            "cites": [
+              {
+                "document": "GSW",
+                "at": "p. 12"
+              }
+            ],
+            "demands": ["marker-scored-response"]
+          }
+        }
+      ]
+    },
+    {
+      "identifier": "writing-sentences",
+      "title": "Writing, questions 1 to 5",
+      "timeLimit": {
+        "seconds": 480,
+        "cites": [
+          {
+            "document": "EG4",
+            "at": "pp. 42 and 43"
+          },
+          {
+            "document": "HSW",
+            "at": "p. 27",
+            "quote": "8 minutes to complete all 5 questions"
+          }
+        ],
+        "demands": ["time-limit-of-a-part"]
+      },
+      "chosen": {
+        "cites": [
+          {
+            "document": "HSW",
+            "at": "p. 5"
+          }
+        ],
+        "demands": ["chosen-subjects-per-candidate"]
+      },
+      "sections": [
+        {
+          "identifier": "SENTENCES",
+          "title": "Write a sentence based on a picture",
+          "questions": {
+            "count": 5,
+            "cites": [
+              {
+                "document": "HSW",
+                "at": "p. 5"
+              }
+            ],
+            "demands": []
+          },
+          "questionKinds": [
+            {
+              "interaction": "extendedText",
+              "material": "twoWords",
+              "figure": true,
+              "counter": "words",
+              "clipboard": "interaction",
+              "cites": [
+                {
+                  "document": "HSW",
+                  "at": "p. 27",
+                  "quote": "Below the picture are two words."
+                },
+                {
+                  "document": "EG4",
+                  "at": "pp. 42 and 43",
+                  "quote": "Each Writing item has a box where you will type your response. Keyboard shortcut keys have been disabled but you can use the editing options on top of the text box."
+                },
+                {
+                  "document": "EG4",
+                  "at": "p. 42",
+                  "quote": "The word count is displayed in the upper right of the text box."
+                }
+              ],
+              "demands": [
+                "kinds-of-question",
+                "word-count-shown",
+                "writing-box-keeps-text-in"
+              ]
+            }
+          ],
+          "scoring": {
+            "markedOutOf": 3,
+            "cites": [
+              {
+                "document": "GSW",
+                "at": "p. 12"
+              }
+            ],
+            "demands": ["marker-scored-response"]
+          }
+        }
+      ]
+    },
+    {
+      "identifier": "writing-tasks",
+      "title": "Writing, questions 6 to 8",
+      "timeLimit": {
+        "seconds": 3000,
+        "cites": [
+          {
+            "document": "HSW",
+            "at": "pp. 29 to 31"
+          }
+        ],
+        "demands": ["time-limit-of-a-part"],
+        "note": "Ten minutes for each email and thirty for the essay."
+      },
+      "chosen": {
+        "cites": [
+          {
+            "document": "HSW",
+            "at": "p. 5"
+          }
+        ],
+        "demands": ["chosen-subjects-per-candidate"]
+      },
+      "navigation": {
+        "mode": "linear",
+        "cites": [
+          {
+            "document": "EG4",
+            "at": "pp. 42 and 43",
+            "quote": "Once a test taker moves to question 6, they cannot return to their previous responses."
+          }
+        ],
+        "demands": ["no-return-to-ended-part", "no-return-to-previous-question"]
+      },
+      "sections": [
+        {
+          "identifier": "EMAIL",
+          "title": "Respond to a written request",
+          "questions": {
+            "count": 2,
+            "cites": [
+              {
+                "document": "HSW",
+                "at": "p. 5"
+              }
+            ],
+            "demands": []
+          },
+          "questionTimeLimit": {
+            "seconds": 600,
+            "cites": [
+              {
+                "document": "HSW",
+                "at": "p. 29",
+                "quote": "10 minutes to read and answer each email"
+              }
+            ],
+            "demands": ["time-limit-per-question"]
+          },
+          "questionKinds": [
+            {
+              "interaction": "extendedText",
+              "material": "receivedEmail",
+              "counter": "words",
+              "clipboard": "interaction",
+              "cites": [
+                {
+                  "document": "HSW",
+                  "at": "p. 29"
+                },
+                {
+                  "document": "EG4",
+                  "at": "pp. 42 and 43",
+                  "quote": "Each Writing item has a box where you will type your response. Keyboard shortcut keys have been disabled but you can use the editing options on top of the text box."
+                },
+                {
+                  "document": "EG4",
+                  "at": "p. 42",
+                  "quote": "The word count is displayed in the upper right of the text box."
+                }
+              ],
+              "demands": [
+                "kinds-of-question",
+                "word-count-shown",
+                "writing-box-keeps-text-in"
+              ]
+            }
+          ],
+          "scoring": {
+            "markedOutOf": 4,
+            "cites": [
+              {
+                "document": "GSW",
+                "at": "p. 12"
+              }
+            ],
+            "demands": ["marker-scored-response"]
+          }
+        },
+        {
+          "identifier": "ESSAY",
+          "title": "Write an opinion essay",
+          "questions": {
+            "count": 1,
+            "cites": [
+              {
+                "document": "HSW",
+                "at": "p. 5"
+              }
+            ],
+            "demands": []
+          },
+          "questionTimeLimit": {
+            "seconds": 1800,
+            "cites": [
+              {
+                "document": "HSW",
+                "at": "p. 31",
+                "quote": "30 minutes to plan, write, and revise"
+              }
+            ],
+            "demands": ["time-limit-per-question"]
+          },
+          "questionKinds": [
+            {
+              "interaction": "extendedText",
+              "material": "question",
+              "counter": "words",
+              "clipboard": "interaction",
+              "cites": [
+                {
+                  "document": "HSW",
+                  "at": "p. 31",
+                  "quote": "Typically, an effective essay will contain a minimum of 300 words."
+                },
+                {
+                  "document": "EG4",
+                  "at": "pp. 42 and 43",
+                  "quote": "Each Writing item has a box where you will type your response. Keyboard shortcut keys have been disabled but you can use the editing options on top of the text box."
+                },
+                {
+                  "document": "EG4",
+                  "at": "p. 42",
+                  "quote": "The word count is displayed in the upper right of the text box."
+                }
+              ],
+              "demands": [
+                "kinds-of-question",
+                "word-count-shown",
+                "writing-box-keeps-text-in"
+              ]
+            }
+          ],
+          "scoring": {
+            "markedOutOf": 5,
+            "cites": [
+              {
+                "document": "GSW",
+                "at": "p. 12"
+              }
+            ],
+            "demands": ["marker-scored-response"]
+          }
+        }
+      ]
+    }
+  ]
+}

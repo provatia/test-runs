@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lom xmlns="http://ltsc.ieee.org/xsd/LOM"
+    xmlns:imsqti="http://www.imsglobal.org/xsd/imsqti_metadata_v3p0">
+  <general>
+    <title>
+      <string language="en">Titan</string>
+    </title>
+  </general>
+  <imsqti:qtiMetadata>
+    <imsqti:composite>false</imsqti:composite>
+    <imsqti:interactionType>choiceInteraction</imsqti:interactionType>
+    <imsqti:feedbackType>none</imsqti:feedbackType>
+  </imsqti:qtiMetadata>
+</lom>

@@ -1,0 +1,36 @@
+{
+  "title": "Text appearance with the font name Atkinson Hyperlegible and the generic font face sans serif shows item text in the first of them the device has",
+  "features": ["A-42a", "A-42b"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.5 QTI 3.0 Accessibility, A-42b Text-appearance, other",
+      "quote": "For candidates with text-appearance with any of the optional user preferences in their PNP, the delivery system presents the text content using the preferences supplied in the PNP."
+    },
+    {
+      "document": "AccessForAll PNP 3.0 information model",
+      "section": "5.10.1 \"font-name\" Attribute Description",
+      "quote": "The name of the font to be used for text display."
+    },
+    {
+      "document": "AccessForAll PNP 3.0 information model",
+      "section": "5.10.2 \"generic-font-face\" Attribute Description",
+      "quote": "The generic font face to be use for text. This is based upon an enumerated vocabulary."
+    }
+  ],
+  "scenarios": ["player/accessibility#Font face"],
+  "subject": {
+    "item": "item.xml",
+    "pnp": "pnp.xml"
+  },
+  "expect": {
+    "shown": [
+      {
+        "text": "Saturn has the widest rings of any planet.",
+        "style": {
+          "font-family": "\"Atkinson Hyperlegible\", sans-serif"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,664 @@
+//! Descriptions of documents: what a document declares and uses, read
+//! without executing it.
+
+use std::collections::{BTreeMap, HashSet};
+use std::fmt::{self, Display, Formatter};
+use std::vec::IntoIter;
+
+use crate::content::BodyPart;
+use crate::content::interaction::InteractionKind;
+use crate::item::{AssessmentItem, AssessmentStimulus};
+use crate::simple_types::{Identifier, Views};
+use crate::test::{
+    AssessmentItemRef, AssessmentSection, AssessmentTest, Member, NavigationMode, SectionAssembly,
+    SubmissionMode, TestPartSection, TimeLimits,
+};
+use crate::variables::{
+    BaseType, Cardinality, ContextDeclaration, ExternalScored, OutcomeDeclaration,
+};
+
+/// The kind of a described document, with what only that kind holds.
+#[derive(Debug, Clone, PartialEq)]
+pub enum DocumentKind {
+    /// A `qti-assessment-item`, described by [`AssessmentItem::describe`],
+    /// with how many questions it stands for ([`AssessmentItem::questions`]).
+    Item(usize),
+    /// A `qti-assessment-stimulus`, described by
+    /// [`AssessmentStimulus::describe`]: it declares no outcome and its
+    /// body admits no interaction.
+    Stimulus,
+    /// A section document, described by [`AssessmentSection::describe`]:
+    /// it declares no outcome.
+    Section(SectionsDescription),
+    /// A `qti-assessment-test`, described by [`AssessmentTest::describe`],
+    /// with its test parts and sections.
+    Test(SectionsDescription, TestStructure),
+}
+
+/// The time limits of a test, a test part, or a section, in seconds, as its
+/// `qti-time-limits` declares them.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct TimeLimitsDescription {
+    /// Its `min-time`, when declared.
+    pub minimum_seconds: Option<f64>,
+    /// Its `max-time`, when declared.
+    pub maximum_seconds: Option<f64>,
+}
+
+impl TimeLimitsDescription {
+    /// The time limits `limits` declare, if any.
+    fn of(limits: Option<&TimeLimits>) -> Self {
+        limits.map_or_else(Self::default, |limits| Self {
+            minimum_seconds: limits.min_time.as_ref().map(|time| *time.value()),
+            maximum_seconds: limits.max_time.as_ref().map(|time| *time.value()),
+        })
+    }
+}
+
+/// The test parts and sections of a test, in order.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TestStructure {
+    /// The test's own time limits.
+    pub time_limits: TimeLimitsDescription,
+    /// Its test parts.
+    pub parts: Vec<PartStructure>,
+}
+
+/// A test part, with its sections in order.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PartStructure {
+    /// Its identifier.
+    pub identifier: Identifier,
+    /// Its title, when it has one.
+    pub title: Option<String>,
+    /// How a candidate moves through its items.
+    pub navigation_mode: NavigationMode,
+    /// When its responses are processed.
+    pub submission_mode: SubmissionMode,
+    /// Its own time limits.
+    pub time_limits: TimeLimitsDescription,
+    /// Its sections, inline or by a reference whose section document was
+    /// given, in document order, each section a section holds after it.
+    pub sections: Vec<SectionStructure>,
+}
+
+/// A section of a test part, whose place among the sections it is nested
+/// in its depth gives: the list is flat, so that no section document
+/// chain, however long, is followed or dropped further than the stack
+/// reaches.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SectionStructure {
+    /// How many sections hold it: 0 for one its test part holds, and one
+    /// more than the section before it of one less for a section that
+    /// section holds.
+    pub depth: usize,
+    /// Its identifier: a section document's own for one met by reference.
+    pub identifier: Identifier,
+    /// Its title.
+    pub title: String,
+    /// Its own time limits.
+    pub time_limits: TimeLimitsDescription,
+    /// The identifiers of the item references it holds itself, those of
+    /// its fallbacks included, in document order.
+    pub item_references: Vec<Identifier>,
+    /// How many of its members its `qti-selection` presents, when it has
+    /// one.
+    pub presented: Option<i32>,
+}
+
+/// What a document declares and uses.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Description {
+    /// The kind of document.
+    pub kind: DocumentKind,
+    /// Its QTI identifier.
+    pub identifier: Identifier,
+    /// The title the document declares.
+    pub title: String,
+    /// Its outcome variables, in the order declared.
+    pub outcomes: Vec<Outcome>,
+    /// Each interaction it uses, once, in order of first use; for a test or
+    /// a section document, those of the items its sections refer to.
+    pub interactions: Vec<UsedInteraction>,
+    /// Its context variables, in order of first declaration; for a test or
+    /// a section document, those of the items its sections refer to as
+    /// well, after a test's own. A variable declared with another
+    /// cardinality or base type elsewhere is listed with each.
+    pub context_variables: Vec<ContextVariable>,
+}
+
+/// What the sections of a test or a section document hold, those of the
+/// section documents its section references name included, met in document
+/// order with each section document in the place of the first reference to
+/// it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SectionsDescription {
+    /// The sections whose items a CAT engine chooses.
+    pub adaptive_sections: Vec<AdaptiveSection>,
+    /// The `href` of each item reference whose item was not given, as
+    /// written, once for each document that holds it.
+    pub unresolved_items: Vec<String>,
+    /// The `href` of each section reference whose section document was not
+    /// given, as written, once for each document that holds it.
+    pub unresolved_sections: Vec<String>,
+    /// How many questions the item of each item reference stands for that
+    /// does not stand for one, by the identifier of the reference.
+    pub questions: BTreeMap<Identifier, usize>,
+}
+
+/// An interaction that a document uses, by what tells it from another. It is
+/// written as the name of its element, followed for a portable custom
+/// interaction by a colon and its type.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UsedInteraction {
+    /// Its kind.
+    pub kind: InteractionKind,
+    /// The `custom-interaction-type-identifier` of a portable custom
+    /// interaction; absent for one of another kind.
+    pub custom_type: Option<String>,
+}
+
+impl UsedInteraction {
+    /// The interaction that `part` is, or `None` for a part that is none.
+    fn of(part: BodyPart<'_>) -> Option<Self> {
+        let custom_type = match part {
+            BodyPart::PortableCustomInteraction(custom) => {
+                Some(custom.custom_interaction_type_identifier.clone())
+            }
+            _ => None,
+        };
+        part.interaction_kind()
+            .map(|kind| Self { kind, custom_type })
+    }
+}
+
+impl Display for UsedInteraction {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        f.write_str(self.kind.token())?;
+        match &self.custom_type {
+            Some(custom_type) => write!(f, ":{custom_type}"),
+            None => Ok(()),
+        }
+    }
+}
+
+/// An outcome variable as declared.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Outcome {
+    /// The identifier processing and feedback name the variable by.
+    pub identifier: Identifier,
+    /// How many values it holds.
+    pub cardinality: Cardinality,
+    /// The type of its values; absent for a record.
+    pub base_type: Option<BaseType>,
+    /// The least value it normally takes, declared as `normal-minimum`.
+    pub minimum: Option<f64>,
+    /// The greatest value it normally takes, declared as `normal-maximum`.
+    pub maximum: Option<f64>,
+    /// Who, other than response processing, gives it its value, declared
+    /// as `external-scored`.
+    pub external_scored: Option<ExternalScored>,
+    /// The audiences it is declared for, as `view`.
+    pub view: Option<Views>,
+    /// What its value means, declared as `interpretation`.
+    pub interpretation: Option<String>,
+}
+
+impl From<&OutcomeDeclaration> for Outcome {
+    fn from(declaration: &OutcomeDeclaration) -> Self {
+        Self {
+            identifier: declaration.identifier.clone(),
+            cardinality: declaration.cardinality,
+            base_type: declaration.base_type,
+            minimum: declaration
+                .normal_minimum
+                .as_ref()
+                .map(|minimum| *minimum.value()),
+            maximum: declaration
+                .normal_maximum
+                .as_ref()
+                .map(|maximum| *maximum.value()),
+            external_scored: declaration.external_scored,
+            view: declaration.view.clone(),
+            interpretation: declaration.interpretation.clone(),
+        }
+    }
+}
+
+/// A context variable as declared.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct ContextVariable {
+    /// Its identifier.
+    pub identifier: Identifier,
+    /// How many values it holds.
+    pub cardinality: Cardinality,
+    /// The type of its values; absent for a record.
+    pub base_type: Option<BaseType>,
+}
+
+/// A section whose items a CAT engine chooses.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AdaptiveSection {
+    /// The identifier branch rules and outcome processing name it by.
+    pub identifier: Identifier,
+    /// The `href` of its `qti-adaptive-engine-ref`, which names the CAT
+    /// engine.
+    pub engine: String,
+}
+
+impl AssessmentItem {
+    /// What the item declares and uses.
+    #[must_use]
+    pub fn describe(&self) -> Description {
+        let mut interactions = Vec::new();
+        if let Some(body) = &self.item_body {
+            body.visit(|part| {
+                if let Some(used) = UsedInteraction::of(part)
+                    && !interactions.contains(&used)
+                {
+                    interactions.push(used);
+                }
+            });
+        }
+        let mut context_variables = ContextVariables::default();
+        context_variables.add(self.context_declarations.iter().map(variable));
+        Description {
+            kind: DocumentKind::Item(self.questions()),
+            identifier: self.identifier.clone(),
+            title: self.title.clone(),
+            outcomes: outcomes(&self.outcome_declarations),
+            interactions,
+            context_variables: context_variables.listed,
+        }
+    }
+}
+
+impl AssessmentStimulus {
+    /// What the shared stimulus declares: its identifier and title.
+    #[must_use]
+    pub fn describe(&self) -> Description {
+        Description {
+            kind: DocumentKind::Stimulus,
+            identifier: self.identifier.clone(),
+            title: self.title.clone(),
+            outcomes: Vec::new(),
+            interactions: Vec::new(),
+            context_variables: Vec::new(),
+        }
+    }
+}
+
+impl AssessmentSection {
+    /// What the section document uses: the interactions of the items whose
+    /// descriptions `items` gives, and the sections whose items a CAT engine chooses, the
+    /// section's own included, through the section documents `sections`
+    /// gives, as [`AssessmentTest::describe`] describes those of a test,
+    /// `None` naming the section document itself.
+    #[must_use]
+    pub fn describe<'i, 's>(
+        &self,
+        items: impl Fn(Option<&str>, &str) -> Option<&'i Description>,
+        sections: impl Fn(Option<&str>, &str) -> Option<(&'s str, &'s AssessmentSection)>,
+    ) -> Description {
+        let mut walk = SectionWalk::new(items, sections);
+        // A section document's own structure is not described.
+        let _ = walk.section(None, self);
+        Description {
+            kind: DocumentKind::Section(walk.described),
+            identifier: self.identifier.clone(),
+            title: self.title.clone(),
+            outcomes: Vec::new(),
+            interactions: walk.interactions,
+            context_variables: walk.context_variables.listed,
+        }
+    }
+}
+
+impl AssessmentTest {
+    /// What the test declares and uses: its outcomes, and through its
+    /// sections the interactions and the context variables of the items
+    /// whose descriptions `items` gives, and the sections whose items a CAT
+    /// engine chooses. As [`AssessmentTest::read_tree_with_sections`] takes
+    /// them, since the library resolves no file, `items` gives the
+    /// [`AssessmentItem::describe`] of an item from the name of the section
+    /// document that holds its reference, or `None` for the test, and the
+    /// `href` of the reference as written, so that a caller holds no item
+    /// longer than describing it takes; and `sections` gives a section
+    /// document likewise from a `qti-assessment-section-ref`, with a name
+    /// that identifies it among those it gives, which the references it
+    /// holds are given with. Each document is described once. The members
+    /// in the fallback of an inclusion are described as the content they
+    /// stand in for.
+    ///
+    /// ```
+    /// use provatia_qti::{AssessmentItem, AssessmentSection, AssessmentTest, DocumentKind};
+    /// use provatia_qti::InteractionKind;
+    ///
+    /// let mars = AssessmentItem::read(r#"
+    ///     <qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
+    ///         identifier="mars" title="Mars" time-dependent="false">
+    ///       <qti-response-declaration identifier="RESPONSE" cardinality="single"
+    ///           base-type="string"/>
+    ///       <qti-item-body>
+    ///         <p>Mars has <qti-text-entry-interaction response-identifier="RESPONSE"/> moons.</p>
+    ///       </qti-item-body>
+    ///     </qti-assessment-item>"#)?
+    /// .describe();
+    /// let further = AssessmentSection::read(r#"
+    ///     <qti-assessment-section xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
+    ///         identifier="CAT" title="Further planets" visible="true">
+    ///       <qti-adaptive-selection>
+    ///         <qti-adaptive-engine-ref identifier="engine" href="https://cat.example.org/engine"/>
+    ///       </qti-adaptive-selection>
+    ///       <qti-assessment-item-ref identifier="I2" href="items/venus.xml"/>
+    ///     </qti-assessment-section>"#)?;
+    /// let test = AssessmentTest::read(r#"
+    ///     <qti-assessment-test xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0"
+    ///         identifier="planets" title="Planets">
+    ///       <qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float"
+    ///           normal-maximum="3"/>
+    ///       <qti-test-part identifier="P" navigation-mode="nonlinear"
+    ///           submission-mode="individual">
+    ///         <qti-assessment-section identifier="S" title="Planets" visible="true">
+    ///           <qti-assessment-item-ref identifier="I1" href="items/mars.xml"/>
+    ///         </qti-assessment-section>
+    ///         <qti-assessment-section-ref identifier="CAT" href="further.xml"/>
+    ///       </qti-test-part>
+    ///     </qti-assessment-test>"#)?;
+    /// let description = test.describe(
+    ///     |_, href| (href == "items/mars.xml").then_some(&mars),
+    ///     |_, href| (href == "further.xml").then_some(("further.xml", &further)),
+    /// );
+    /// assert_eq!(description.outcomes[0].maximum, Some(3.0));
+    /// assert_eq!(description.interactions[0].kind, InteractionKind::TextEntry);
+    /// let DocumentKind::Test(sections, structure) = &description.kind else {
+    ///     panic!("a test is described")
+    /// };
+    /// assert_eq!(structure.parts[0].sections.len(), 2);
+    /// assert_eq!(sections.adaptive_sections[0].engine, "https://cat.example.org/engine");
+    /// assert_eq!(sections.unresolved_items, ["items/venus.xml"]);
+    /// # Ok::<(), provatia_qti::DocumentError>(())
+    /// ```
+    #[must_use]
+    pub fn describe<'i, 's>(
+        &self,
+        items: impl Fn(Option<&str>, &str) -> Option<&'i Description>,
+        sections: impl Fn(Option<&str>, &str) -> Option<(&'s str, &'s AssessmentSection)>,
+    ) -> Description {
+        let mut walk = SectionWalk::new(items, sections);
+        walk.context_variables
+            .add(self.context_declarations.iter().map(variable));
+        let parts = self
+            .test_parts
+            .iter()
+            .map(|part| PartStructure {
+                identifier: part.identifier.clone(),
+                title: part.title.clone(),
+                navigation_mode: part.navigation_mode,
+                submission_mode: part.submission_mode,
+                time_limits: TimeLimitsDescription::of(part.controls.time_limits.as_ref()),
+                sections: part
+                    .sections
+                    .iter()
+                    .flat_map(|section| match section {
+                        TestPartSection::Section(section) => walk.section(None, section),
+                        TestPartSection::SectionRef(section_ref) => walk
+                            .section_ref(None, &section_ref.href)
+                            .map_or_else(Vec::new, |(name, section, again)| {
+                                walk.referenced(name, section, again)
+                            }),
+                    })
+                    .collect(),
+            })
+            .collect();
+        let structure = TestStructure {
+            time_limits: TimeLimitsDescription::of(self.time_limits.as_ref()),
+            parts,
+        };
+        Description {
+            kind: DocumentKind::Test(walk.described, structure),
+            identifier: self.identifier.clone(),
+            title: self.title.clone(),
+            outcomes: outcomes(&self.outcome_declarations),
+            interactions: walk.interactions,
+            context_variables: walk.context_variables.listed,
+        }
+    }
+}
+
+/// The context variable `declaration` declares.
+fn variable(declaration: &ContextDeclaration) -> ContextVariable {
+    ContextVariable {
+        identifier: declaration.identifier.clone(),
+        cardinality: declaration.cardinality,
+        base_type: declaration.base_type,
+    }
+}
+
+/// The context variables of a description, each listed once.
+#[derive(Default)]
+struct ContextVariables {
+    listed: Vec<ContextVariable>,
+    seen: HashSet<ContextVariable>,
+}
+
+impl ContextVariables {
+    /// Lists each of `variables` that is not listed with the same
+    /// cardinality and base type, in order.
+    fn add(&mut self, variables: impl IntoIterator<Item = ContextVariable>) {
+        for variable in variables {
+            if self.seen.insert(variable.clone()) {
+                self.listed.push(variable);
+            }
+        }
+    }
+}
+
+/// The outcomes `declarations` declare, in order.
+fn outcomes(declarations: &[OutcomeDeclaration]) -> Vec<Outcome> {
+    declarations.iter().map(Outcome::from).collect()
+}
+
+/// The walk of the sections of a document, which follows each item and
+/// section reference to the document the caller gives for it.
+struct SectionWalk<'s, I, S> {
+    items: I,
+    sections: S,
+    /// Each item reference met, by the name of the section document that
+    /// holds it, or `None` for the document described, and its `href`.
+    met_items: HashSet<(Option<&'s str>, String)>,
+    /// Each section reference met, likewise.
+    met_section_refs: HashSet<(Option<&'s str>, String)>,
+    /// The name of each section document described: each is described
+    /// once, so a section document that refers to itself ends the walk of
+    /// that reference.
+    met_sections: HashSet<&'s str>,
+    interactions: Vec<UsedInteraction>,
+    context_variables: ContextVariables,
+    described: SectionsDescription,
+}
+
+/// The structure of `section`, at `depth`, without the sections it holds.
+fn structure_of(
+    section: &AssessmentSection,
+    members: &[Member<'_>],
+    depth: usize,
+) -> SectionStructure {
+    SectionStructure {
+        depth,
+        identifier: section.identifier.clone(),
+        title: section.title.clone(),
+        time_limits: TimeLimitsDescription::of(section.controls.time_limits.as_ref()),
+        item_references: members
+            .iter()
+            .filter_map(|member| match member {
+                Member::ItemRef(item_ref) => Some(item_ref.identifier.clone()),
+                Member::Section(_) | Member::SectionRef(_) => None,
+            })
+            .collect(),
+        presented: match &section.assembly {
+            SectionAssembly::Rules {
+                selection: Some(selection),
+                ..
+            } => Some(*selection.select.value()),
+            SectionAssembly::Rules { .. } | SectionAssembly::Adaptive(_) => None,
+        },
+    }
+}
+
+impl<'i, 's, I, S> SectionWalk<'s, I, S>
+where
+    I: Fn(Option<&str>, &str) -> Option<&'i Description>,
+    S: Fn(Option<&str>, &str) -> Option<(&'s str, &'s AssessmentSection)>,
+{
+    fn new(items: I, sections: S) -> Self {
+        Self {
+            items,
+            sections,
+            met_items: HashSet::new(),
+            met_section_refs: HashSet::new(),
+            met_sections: HashSet::new(),
+            interactions: Vec::new(),
+            context_variables: ContextVariables::default(),
+            described: SectionsDescription {
+                adaptive_sections: Vec::new(),
+                unresolved_items: Vec::new(),
+                unresolved_sections: Vec::new(),
+                questions: BTreeMap::new(),
+            },
+        }
+    }
+
+    /// Describes `section`, held by the section document named `document`,
+    /// or by the document described for `None`, and what its members hold,
+    /// returning its structure and that of the sections it holds, in
+    /// document order. The sections entered are kept in a list, since
+    /// section documents may lead from one to the next further than the
+    /// stack reaches.
+    fn section<'m>(
+        &mut self,
+        document: Option<&'s str>,
+        section: &'m AssessmentSection,
+    ) -> Vec<SectionStructure>
+    where
+        's: 'm,
+    {
+        let mut structure = Vec::new();
+        let mut open = vec![(document, self.enter(section, 0, &mut structure))];
+        loop {
+            let depth = open.len();
+            let Some((document, members)) = open.last_mut() else {
+                break;
+            };
+            let document = *document;
+            match members.next() {
+                None => {
+                    open.pop();
+                }
+                Some(Member::ItemRef(item_ref)) => {
+                    self.item_ref(document, item_ref);
+                }
+                Some(Member::Section(section)) => {
+                    let members = self.enter(section, depth, &mut structure);
+                    open.push((document, members));
+                }
+                Some(Member::SectionRef(section_ref)) => {
+                    match self.section_ref(document, &section_ref.href) {
+                        Some((name, section, false)) => {
+                            let members = self.enter(section, depth, &mut structure);
+                            open.push((Some(name), members));
+                        }
+                        Some((_, section, true)) => structure.push(structure_of(
+                            section,
+                            &section.members_with_fallbacks(),
+                            depth,
+                        )),
+                        None => {}
+                    }
+                }
+            }
+        }
+        structure
+    }
+
+    /// The structure of the section document `section`, named `name`, which
+    /// a reference of a test part names: described whole unless a
+    /// reference met it `again`, and then without the sections it holds.
+    fn referenced(
+        &mut self,
+        name: &'s str,
+        section: &'s AssessmentSection,
+        again: bool,
+    ) -> Vec<SectionStructure> {
+        if again {
+            vec![structure_of(section, &section.members_with_fallbacks(), 0)]
+        } else {
+            self.section(Some(name), section)
+        }
+    }
+
+    /// The members of `section`, whose CAT engine is described where it has
+    /// one, and whose structure at `depth` is added to `structure`.
+    fn enter<'m>(
+        &mut self,
+        section: &'m AssessmentSection,
+        depth: usize,
+        structure: &mut Vec<SectionStructure>,
+    ) -> IntoIter<Member<'m>> {
+        if let SectionAssembly::Adaptive(adaptive) = &section.assembly {
+            self.described.adaptive_sections.push(AdaptiveSection {
+                identifier: section.identifier.clone(),
+                engine: adaptive.adaptive_engine_ref.href.clone(),
+            });
+        }
+        let members = section.members_with_fallbacks();
+        structure.push(structure_of(section, &members, depth));
+        members.into_iter()
+    }
+
+    /// Adds the interactions and the context variables of the item that
+    /// `item_ref` of `document` names, unless a reference to it was met, and
+    /// its questions where it does not stand for one.
+    fn item_ref(&mut self, document: Option<&'s str>, item_ref: &AssessmentItemRef) {
+        let href = item_ref.href.as_str();
+        if let Some(DocumentKind::Item(questions)) =
+            (self.items)(document, href).map(|item| &item.kind)
+            && *questions != 1
+        {
+            self.described
+                .questions
+                .insert(item_ref.identifier.clone(), *questions);
+        }
+        if !self.met_items.insert((document, href.to_owned())) {
+            return;
+        }
+        match (self.items)(document, href) {
+            Some(item) => {
+                for used in &item.interactions {
+                    if !self.interactions.contains(used) {
+                        self.interactions.push(used.clone());
+                    }
+                }
+                self.context_variables
+                    .add(item.context_variables.iter().cloned());
+            }
+            None => self.described.unresolved_items.push(href.to_owned()),
+        }
+    }
+
+    /// The section document that the reference `href` of `document` names,
+    /// with its name and whether it was met before, through this reference
+    /// or another; one not given is reported once for each reference.
+    fn section_ref(
+        &mut self,
+        document: Option<&'s str>,
+        href: &str,
+    ) -> Option<(&'s str, &'s AssessmentSection, bool)> {
+        let first = self.met_section_refs.insert((document, href.to_owned()));
+        let named = (self.sections)(document, href);
+        if named.is_none() && first {
+            self.described.unresolved_sections.push(href.to_owned());
+        }
+        named.map(|(name, section)| (name, section, !self.met_sections.insert(name)))
+    }
+}

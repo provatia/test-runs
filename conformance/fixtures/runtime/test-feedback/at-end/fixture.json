@@ -1,0 +1,98 @@
+{
+  "title": "Test feedback with access atEnd, shown when the outcome RESULT is pass, is visible once the test ends with RESULT pass and was not visible before",
+  "features": ["T-10"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.1 QTI Tests, T-10 Test Feedback (test-level)"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.157.1 \"access\" Characteristic Description",
+      "quote": "This is used to define when the test feedback will be available."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.10 Test-level Feedback",
+      "quote": "Test feedback is shown to the candidate either directly following outcome processing (during the test) or at the end of the test-part or assessment-test as appropriate (referred to as atEnd)."
+    }
+  ],
+  "scenarios": ["qti/test-processing#Feedback at the end of the test"],
+  "subject": {
+    "test": "test.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "expect": {
+      "test": {
+        "feedback": []
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:10Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "B"
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:15Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "test": {
+          "variables": {
+            "RESULT": {
+              "base": {
+                "identifier": "pass"
+              }
+            }
+          },
+          "feedback": []
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "endTest"
+      },
+      "expect": {
+        "test": {
+          "state": "closed",
+          "variables": {
+            "RESULT": {
+              "base": {
+                "identifier": "pass"
+              }
+            }
+          },
+          "feedback": [
+            {
+              "access": "atEnd",
+              "outcome": "RESULT",
+              "identifier": "pass",
+              "showHide": "show"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,129 @@
+{
+  "title": "Template processing follows a template condition, sets a correct response and an outcome default, draws a float, and stops at qti-exit-template",
+  "features": ["I-3", "I-5"],
+  "sources": [
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-3 Template Declaration"
+    },
+    {
+      "document": "QTI 3 Conformance Certification Guide",
+      "section": "A.3 QTI 3.0 Items, I-5 Template Processing"
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.7 Item Templates",
+      "quote": "A qti-assessment-item is therefore an item template if it contains one or more template declarations and a set of template processing rules for assigning them values."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "5.149 TemplateCondition Class Description",
+      "quote": "This class enables the definition of the template processing 'If..Then..Else' clause."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "6.51.2 \"qti-exit-template\" Attribute Description",
+      "quote": "The exit template rule terminates template processing immediately."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "6.51.4 \"qti-set-default-value\" Attribute Description",
+      "quote": "The response variable or outcome variable to have its default value set."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "7.33 RandomFloat Class Description",
+      "quote": "Selects a random float from the specified range [min,max]."
+    },
+    {
+      "document": "QTI 3.0.1 information model",
+      "section": "2.5 Response Processing",
+      "quote": "For a Non-adaptive Item the values of the outcome variables are reset to their default values (or NULL if no default is given) before each invocation of response processing."
+    }
+  ],
+  "subject": {
+    "item": "item.xml"
+  },
+  "session": {
+    "at": "2026-01-05T09:00:00Z",
+    "seed": 1,
+    "expect": {
+      "item": {
+        "state": "initial",
+        "variables": {
+          "N": {
+            "$range": [3, 5]
+          },
+          "RATE": {
+            "$range": [0, 1]
+          }
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "at": "2026-01-05T09:00:05Z",
+      "input": {
+        "type": "begin"
+      },
+      "expect": {
+        "item": {
+          "state": "interacting"
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:30Z",
+      "input": {
+        "type": "respond",
+        "responses": {
+          "RESPONSE": {
+            "base": {
+              "identifier": "Few"
+            }
+          }
+        }
+      },
+      "expect": {
+        "item": {
+          "variables": {
+            "RESPONSE": {
+              "base": {
+                "identifier": "Few"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "at": "2026-01-05T09:00:40Z",
+      "input": {
+        "type": "submit"
+      },
+      "expect": {
+        "item": {
+          "state": "closed",
+          "variables": {
+            "SCORE": {
+              "base": {
+                "float": -1
+              }
+            },
+            "N": {
+              "$range": [3, 5]
+            }
+          },
+          "solution": {
+            "RESPONSE": {
+              "base": {
+                "identifier": "Many"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
